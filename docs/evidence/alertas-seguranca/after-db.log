@@ -1,0 +1,26 @@
+# DEPOIS (16/10/2026): suítes de banco (banco de teste próprio, um arquivo por vez, --testTimeout=30000 --hookTimeout=60000)
+# ops.test.ts: 2 falhas do AMBIENTE WINDOWS local, anteriores a este PR (comando 'zip' ausente; guarda dos scripts de demonstração por CRLF nos scripts antigos) — passam no CI Linux; o teste 'jobs cadastrados' (inclui security-alerts) passa.
+=== tests/db/security-alerts.test.ts ===
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+=== tests/db/security-alerts-settings.test.ts ===
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+=== tests/db/ops.test.ts ===
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== tests/db/production-blockers.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+=== tests/db/stage26-support.test.ts ===
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+=== tests/db/orders.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+=== tests/db/stage26a-support.test.ts ===
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+=== FIM ===

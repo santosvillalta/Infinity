@@ -17,6 +17,7 @@ import { getEmailSender } from "./notifications.service";
 import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTemplate } from "./templates";
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
+import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -31,7 +32,7 @@ export async function enqueueDelivery(tx: Tx, d: { eventKey: string; template: S
 
 /** Monta o e-mail do atendimento lendo o estado ATUAL (destinatário resolvido na hora; nada guardado). */
 async function renderSupport(template: SupportTemplate, caseId: string, eventKey: string) {
-  const c = await db.supportCase.findUnique({ where: { id: caseId }, select: { number: true, category: true, status: true, origin: true, quoteId: true, orderId: true, customerId: true,
+  const c = await db.supportCase.findUnique({ where: { id: caseId }, select: { number: true, category: true, status: true, origin: true, quoteId: true, orderId: true, customerId: true, afterSalesRequestId: true,
     customer: { select: { email: true, deletedAt: true } }, order: { select: { number: true } } } });
   if (!c) return { error: "entity_missing" as const };
   if (!c.customer.email || c.customer.deletedAt) return { error: "no_recipient" as const };
@@ -44,7 +45,7 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
     if (!t) return { error: "entity_missing" as const };
     if (t.blocked) return { error: "no_recipient" as const };
     return { to: t.recipient, mail: staffConversationEmail({ kind: t.kind, number: t.number, link: staffCustomerLink(t, String(c.number), base, c.customerId), viaCode: !staffLinkInAccount(t, c.customerId),
-      brand: await loadEmailBrand({ contacts: false }) }) };   // e-mail iniciado pela equipe: sem contatos de Empresa (M-3 do #62: vetor de golpe)
+      afterSalesType: t.afterSalesType, brand: await loadEmailBrand({ contacts: false }) }) };   // e-mail iniciado pela equipe: sem contatos de Empresa (M-3 do #62: vetor de golpe)
   }
   const ctx = { number: String(c.number), category: c.category, orderNumber: c.order ? String(c.order.number) : null, link: `${base}/minha-conta/suporte/${c.number}`, brand: await loadEmailBrand() };
   const mail = template === "support_reply" ? supportTemplates.support_reply({ ...ctx, resolved: eventKey.endsWith(":resolved") }) : supportTemplates[template](ctx);
@@ -70,9 +71,10 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
-  // avisos para o DONO (venda, pedido de orçamento): montados pelo módulo próprio (import tardio: sem ciclo de módulos)
+  // avisos para o DONO: venda e pedido de orçamento (`owner_*`, módulo próprio, import tardio) e alertas de segurança (`alert_*`, lê a auditoria); o resto é do atendimento
   const r = await (d.template.startsWith("owner_")
     ? import("./owner-notices").then((m) => (m.isOwnerTemplate(d.template) ? m.renderOwnerNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
+    : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
     : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
   if ("error" in r && r.error) return fail(r.error);
   if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");

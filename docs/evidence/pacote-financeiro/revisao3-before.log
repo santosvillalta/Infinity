@@ -1,0 +1,201 @@
+# Conferência final do PR #77 (doc §11) — ANTES, em e7de363: com filtro de produto, o gráfico da Visão Geral soma 7475 (itens + frete) e o card 4975
+=== tests/db/finance-net-revenue.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/finance-net-revenue.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 estornado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit.semcusto@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit.semcusto@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit
+[e-mail:dev] para=pf.kit.componentes@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit
+[e-mail:dev] para=pf.kit.componentes@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido
+[e-mail:dev] para=pf.rateio3@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido
+[e-mail:dev] para=pf.rateio3@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01)
+[e-mail:dev] para=pf.rateio7@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01)
+[e-mail:dev] para=pf.rateio7@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15: reembolso concluído
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15 estornado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado'
+[e-mail:dev] para=pf.unrecognized@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado'
+[e-mail:dev] para=pf.unrecognized@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato
+[e-mail:dev] para=pf.mp.aprovado@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato
+[e-mail:dev] para=pf.mp.aprovado@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado
+[e-mail:dev] para=pf.porproduto@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado
+[e-mail:dev] para=pf.porproduto@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete
+[e-mail:dev] para=pf.m1@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete
+[e-mail:dev] para=pf.m1@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > N-1 (conferência final): com filtro de PRODUTO, a soma do GRÁFICO da Visão Geral = o card (receita, lucro e canal) — itens, sem frete
+[e-mail:dev] para=pf.n1@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > N-1 (conferência final): com filtro de PRODUTO, a soma do GRÁFICO da Visão Geral = o card (receita, lucro e canal) — itens, sem frete
+[e-mail:dev] para=pf.n1@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+ ❯ tests/db/finance-net-revenue.test.ts (21 tests | 1 failed) 19816ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00) 517ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento 580ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando 798ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem 631ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento 449ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado') 407ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133) 483ms
+   ✓ R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado 399ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero) 940ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma 339ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit 393ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido 677ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01) 1919ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido 2742ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado' 424ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato 420ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado 399ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete 508ms
+   × revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > N-1 (conferência final): com filtro de PRODUTO, a soma do GRÁFICO da Visão Geral = o card (receita, lucro e canal) — itens, sem frete 610ms
+     → expected 7475 to be 4975 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > N-1 (conferência final): com filtro de PRODUTO, a soma do GRÁFICO da Visão Geral = o card (receita, lucro e canal) — itens, sem frete
+AssertionError: expected 7475 to be 4975 // Object.is equality
+
+- Expected
++ Received
+
+- 4975
++ 7475
+
+ ❯ tests/db/finance-net-revenue.test.ts:414:57
+    412|     const pts = v.charts!.current;
+    413|     expect(card.revenueCents).toBe(4975);
+    414|     expect(pts.reduce((s, x) => s + x.revenueCents, 0)).toBe(card.reve…
+       |                                                         ^
+    415|     expect(pts.reduce((s, x) => s + (x.profitCents ?? 0), 0)).toBe(car…
+    416|     expect(v.charts!.channels).toMatchObject({ site: 4975, ml: 0 });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+   Start at  07:49:24
+   Duration  26.92s (transform 1.81s, setup 76ms, collect 6.29s, tests 19.82s, environment 0ms, prepare 328ms)
+
+=== exit 1 tests/db/finance-net-revenue.test.ts
+=== DONE

@@ -9,7 +9,7 @@ independente; capturas para o "sim" do dono. Risco residual: **R-120**.
 | Parte | O que entra |
 |---|---|
 | **1 (este PR)** | o serviço único no módulo `support`; o componente único do painel; **orçamento** e **pedido**; a separação no Atendimento (abas e vínculo); a migration (já com as regras de unicidade das quatro entidades) |
-| **2 (PR seguinte)** | solicitação de pós-venda (cancelamento/troca/devolução) e devolução/estorno — mesmo serviço, mesmo componente, só o vínculo muda |
+| **2 (PR seguinte — §10)** | solicitação de pós-venda (cancelamento ou devolução) — que já cobre a devolução e o estorno dela; mesmo serviço, mesmo componente, só o vínculo muda |
 
 ## 1. O que a equipe vê e faz
 
@@ -210,3 +210,98 @@ e-mail foi trocado ou digitado errado (R-111/R-120). Por isso:
   Atendimento, migration `20261028170000` + rollback, `config/admin-actions.ts` (`support.staff_message`).
 - No detalhe do caso iniciado pela loja: "Iniciada pela loja em …", sem o selo de tipo (Dúvida/Problema/Reclamação, que é do
   cliente) e "Aberta a partir de: Iniciada pela loja — Orçamento #N".
+
+## 10. Parte 2 — pós-venda (cancelamento e devolução)
+
+Escrito **antes** do código da parte 2 (rito completo: acesso e dados pessoais). Primeiro numa branch empilhada sobre a parte 1;
+**refeita sobre a `main` com o #62 já integrado** (`claude/staff-conversation-part2-v2`, §10.4). Sem migration nova: os índices únicos
+da parte 1 já valem para a pós-venda.
+
+### 10.1 Decisões
+- **Âncora = a solicitação de pós-venda** (`after_sales_requests`: cancelamento ou devolução). A devolução (`return_cases`)
+  pertence a **uma** solicitação (`after_sales_request_id` único) — a conversa da solicitação cobre também a devolução e o
+  estorno dela. **Não** se abre uma segunda conversa para a devolução (o histórico não se parte em dois); o índice único
+  "uma conversa da loja por devolução" da migration fica reservado, sem uso.
+- **Uma conversa por solicitação**, separada da conversa do pedido (o pedido pode ter a sua). Caso da loja com
+  `order_id` (o pedido da solicitação) + `after_sales_request_id`; assunto gerado no servidor: "Cancelamento do pedido #N" /
+  "Devolução do pedido #N".
+- **Painel:** o mesmo bloco "Conversa com o cliente" em `/admin/pos-venda/[id]` (mesmo componente, mesma ação
+  `support.staff_message` do painel de impacto, mesmas permissões).
+- **Destino e link = os do pedido da solicitação** (a mesma função do C1): e-mail do cliente do pedido; pela **conta** se o
+  pedido foi feito com ela (R-87), senão "Meus pedidos" com o número (código por e-mail → página do pedido).
+- **E-mail sem o texto:** assunto "Mensagem da equipe sobre a sua solicitação de cancelamento do pedido nº N" (ou "de
+  devolução"); corpo "A equipe da Infinity enviou uma mensagem sobre a sua solicitação de cancelamento do pedido nº N. Toque para
+  ver a mensagem e responder." Mesma regra de limite de e-mails (§3).
+- **Cliente:** na **página do pedido** (mesmo acesso: cookie assinado do pedido neste navegador ou conta dona), um bloco
+  "Conversa com a loja — sua solicitação de cancelamento/devolução" para cada solicitação que tem conversa; resposta pelo
+  mesmo endereço do pedido (`/pedido/[id]/conversa`) levando o id da solicitação — o servidor confere que a solicitação é
+  **deste** pedido. Com conta: no Atendimento da conta (mesma regra de visibilidade do pedido).
+- **Atendimento:** na aba "Iniciados pela loja", o filtro ganha **"Pós-venda"**; o vínculo mostra "Cancelamento do pedido #N"
+  / "Devolução do pedido #N" com link para `/admin/pos-venda/[id]`.
+- **Nada na conversa altera** a solicitação (situação, versão), a devolução, o estorno ou o estoque — só texto (teste).
+
+### 10.2 Cenários de falha (além do §6)
+| Cenário | Resultado |
+|---|---|
+| Id de solicitação de **outro** pedido no envio do cliente (com o acesso do meu pedido) | "não encontrado": o caso é procurado pela solicitação **e** pelo pedido do acesso |
+| Solicitação de pedido feito **sem conta**, vista por quem tem a conta do mesmo e-mail (R-87) | não aparece na conta; só pela página do pedido com código |
+| Dois atendentes abrem a conversa da mesma solicitação ao mesmo tempo | índice único (`support_cases_staff_after_sales_uq`): o segundo reaproveita |
+| Conversa do pedido × conversa da solicitação | casos diferentes (o filtro do pedido exige `after_sales_request_id` nulo); nenhum se mistura |
+| Solicitação concluída/recusada | a conversa continua possível (a equipe pode precisar explicar); nada muda na solicitação |
+| Conta do cliente excluída | bloqueado, como na parte 1 |
+
+### 10.3 Impacto e rollback
+- Código: `staff-target.ts` (alvo, destino, link e vínculo da solicitação), `support.service.ts` (entidade nova no serviço
+  único, conversas da página do pedido), `support-model.ts` (assunto), `templates.ts` (texto do e-mail), `deliveries.service.ts`
+  (alvo pelo caso), ação do Atendimento (aceita a solicitação), página `/admin/pos-venda/[id]`, página do pedido e a rota de
+  resposta, filtro da lista do Atendimento.
+- Rollback: reverter o PR — sem migration; casos já abertos continuam "iniciados pela loja" com o vínculo da solicitação (a
+  lista mostra o pedido); o rollback da parte 1 (`docs/rollback/20261028170000_…down.sql`) continua válido.
+- Testes (antes do código): abrir/reaproveitar pela solicitação; separada da conversa do pedido; destino e texto do e-mail
+  (cancelamento × devolução, sem o texto da mensagem); cliente lê e responde pela página do pedido e é recusado com o pedido
+  errado/sem acesso; R-87 na conta; nada muda na solicitação/devolução; filtro "Pós-venda" e vínculo na lista.
+
+### 10.4 Refeita sobre a `main` (17/10)
+Os três commits (desenho, testes antes, código) foram reaplicados sobre a `main` `257a31a`, que já tem as correções da revisão do
+#62. O que a parte 2 herda delas, sem código novo:
+- **M-1** — a conversa abre pela conta só se o cliente do caso for o do e-mail atual (`staffLinkInAccount`); a pós-venda usa o
+  cliente do PEDIDO da solicitação, então o link segue a mesma regra do aviso do pedido.
+- **M-3** — os tetos diários no banco (conversas novas por pessoa e da loja, mensagens por conversa), a recusa e o destino mascarado
+  na auditoria e o aviso fixo "a Infinity nunca pede senha, código de acesso ou pagamento por aqui" valem também para a conversa da
+  solicitação (mesmo serviço e mesmo componente; o aviso fixo continua no bloco da página do pedido).
+Conflitos resolvidos: o bloco do cliente (`entity-conversation.tsx`) junta o título da solicitação com o aviso fixo do M-3; o aviso por
+e-mail (`deliveries.service.ts`) usa o link e a regra de conta do M-1 e o tipo da solicitação. Testes: a parte 2 (9) e a parte 1
+(`staff-conversation`, `staff-conversation-review`) verdes sobre a `main`.
+### 10.5 Empilhada no PR #68 (17/10, decisão da coordenação)
+Para o aviso por e-mail da solicitação já sair no layout e nas regras do #68, a parte 2 foi reaplicada sobre o `claude/email-brand-layout`
+(`4171dd2`); a base do PR é o #68 e troca para a `main` quando ele entrar. Nos arquivos de e-mail do #68, **só acréscimos**:
+- `templates.ts`: a variante "sobre a sua solicitação de cancelamento/devolução do pedido nº X" em `staffConversationEmail`, sem o texto
+  da conversa — o resto (layout da marca, "por que você recebeu", aviso de segurança, link só do site) é o do #68;
+- `deliveries.service.ts`: o campo `afterSalesType` ao lado do `brand` sem contatos de Empresa que o #68 já usa (M-3 do #62) — a
+  conversa pode falar de estorno, então não leva contatos; a ajuda é a página do pedido (o botão).
+- prévias (`scripts/dev/email-previews.ts`, 32 e 33) e o teste das regras de texto do #68 (`email-texts.test.ts`) com a variante nova.
+Testes: parte 2 (9), parte 1 (18 + 7), devoluções (20) e os de texto de e-mail verdes sobre o #68 (`docs/evidence/falar-com-o-cliente/parte2-after.log`).
+
+### 10.6 Estorno e dados bancários na conversa (revisão independente do PR #79, M-1; decisão da coordenação, 17/10/2026)
+A conversa da solicitação de pós-venda vira o canal natural de falar de **estorno**. Para a pessoa errada (e-mail digitado errado, R-111) ou
+para o golpe do "falso reembolso" não encontrarem um roteiro pronto, ficam escritas estas regras (decisão da coordenação, pela delegação do dono):
+- **A equipe NÃO coleta dados bancários pela conversa** — chave Pix, conta, CPF para depósito, nem "taxa" ou depósito "para liberar o estorno".
+  O estorno volta **pelo mesmo meio de pagamento da compra**; quando o estorno for **manual** (sem gateway para aquele pagamento), ele só vai
+  **ao pagador** (titular do pagamento conferido por uma pessoa), **nunca** a uma chave ou conta informada na conversa.
+- **O aviso fixo** das telas do cliente (`STAFF_CONVERSATION_SAFETY_NOTE`, fonte única, em todas as páginas de conversa com a loja) agora diz:
+  "O estorno volta pelo mesmo meio de pagamento da compra: a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar ou devolver."
+- **O e-mail da variante da pós-venda** (`staffConversationEmail`, `kind: "after_sales"`) leva a mesma frase ("Se o assunto for estorno: o estorno volta
+  pelo mesmo meio de pagamento da compra, e a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar."). As variantes de
+  orçamento e de pedido não falam de estorno (teste).
+- **Testes:** `staff-conversation-safety.test.ts` (o aviso fixo), `email-texts.test.ts` (o e-mail, e que só a pós-venda fala de estorno) e
+  `email-single-layout.test.ts` (B-2: a prévia 32 usa o link real `/meus-pedidos?numero=N`, nunca `/pedido/N`) — falhavam antes
+  (`docs/evidence/falar-com-o-cliente/parte2-texto-before.log`) e passam depois (`parte2-texto-after.log`).
+- **Rollback:** reverter o commit (só texto: o aviso volta à frase antiga e o e-mail perde o parágrafo); sem migration.
+- **Regra para a equipe (processo, não código):** estorno manual só ao pagador; dados bancários não vão pela conversa nem ficam em `support_messages`.
+
+### 10.7 Junção com a `main` `64a0c07` (17/10/2026)
+A `main` já tem o #68 (layout único), o #69 (2FA do painel), o #72 e o #80 (estilo único de link). A parte 2 foi atualizada por **merge** (sem rebase): o único conflito de
+código foi o bloco de `import`s de `admin/pos-venda/[id]/page.tsx` (ficam os dois lados: `StaffConversationPanel` e `StepUpField`/`stepUpView`) e a
+`<Section>` da conversa (`staff-conversation.tsx`: a descrição da pós-venda da parte 2 + o `ui-link` do #80). **I-3 da revisão:** o painel de impacto de
+`support.staff_message` agora cita a solicitação de pós-venda. Falar com o cliente **não** pede o código do 2FA (não move dinheiro). Provas:
+`docs/evidence/falar-com-o-cliente/parte2-main-before.log` (1 falha) e `parte2-main-after.log`.

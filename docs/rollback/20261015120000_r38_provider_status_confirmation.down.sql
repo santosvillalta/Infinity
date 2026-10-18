@@ -2,6 +2,8 @@
 -- ANTES do rollback de 20261014 (sequência: 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte
 -- ainda está aplicado). FAIL-CLOSED — a prova anterior aceitava transação de origem NOMINAL e perderia as confirmações reais:
 -- recusa com qualquer confirmação gravada ou obrigação de efeitos pendente/retida. Requer drenagem. Backup antes.
+-- Para descer até a 20261012 ou antes com o pacote financeiro aplicado (20261028190000), desfaça-o primeiro
+-- (docs/rollback/20261028190000_finance_net_revenue.down.sql; só views): a 20261012 recusa enquanto ele estiver aplicado.
 BEGIN;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND (backend_type = 'client backend' OR backend_type IS NULL)) THEN

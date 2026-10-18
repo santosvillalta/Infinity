@@ -29,7 +29,8 @@ describe("26A.3 — visão geral", () => {
     expect(bo.charts!.current).toHaveLength(7);
     const sum = bo.charts!.current.reduce((s, p) => s + p.revenueCents, 0);
     expect(sum).toBe(bo.totals!.current.revenueCents);
-    expect(sum).toBe(4975 * 4);
+    // pacote financeiro (R-130): o faturamento inclui o frete cobrado — 4 pacotes + o frete da tabela de teste (R$ 25,00) dos 2 pedidos
+    expect(sum).toBe(4975 * 4 + 2 * 2500);
     expect(bo.charts!.current.filter((p) => p.revenueCents === 0).length).toBeGreaterThanOrEqual(5);
     expect(bo.charts!.top[0]).toMatchObject({ id: ctx.productId, units: 4 });
   });

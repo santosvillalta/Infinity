@@ -71,6 +71,8 @@ async function seedSettings() {
     // aviso de venda/pedido de orçamento para a loja (docs/03-funcionalidades/AVISO_DE_VENDA.md): vazio = não envia
     { key: "notifications.owner_email", value: "", type: "string", group: "notifications", label: "E-mail para avisos de venda" },
     { key: "notifications.owner_quote_requests", value: true, type: "boolean", group: "notifications", label: "Avisar também novos pedidos de orçamento e manutenção" },
+    // alertas de segurança por e-mail (R-23): vazio = usa o e-mail de avisos de venda; os dois vazios = nenhum alerta
+    { key: "notifications.alerts_email", value: "", type: "string", group: "notifications", label: "E-mail para alertas de segurança" },
     { key: "store.pickup_address", value: "[CONFIGURAR_RETIRADA]", type: "string", group: "shipping", label: "Endereço de retirada" },
     { key: "finance.tax_regime", value: "MEI", type: "string", group: "finance", label: "Regime tributário (da planilha; alterável)" },
     { key: "finance.tax_rate", value: 0, type: "number", group: "finance", label: "Alíquota de imposto sobre faturamento (%)" },

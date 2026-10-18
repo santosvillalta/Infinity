@@ -4,7 +4,7 @@
  * do frete, dias sem venda como zero e a situação de cada produto em Custos. Nada disso é regra de dinheiro nova.
  */
 import { describe, expect, it } from "vitest";
-import { barParts, costCounts, costSituation, fillSeries, filterCostRows, revenueBreakdown, shippingBalance, type CostRow } from "../finance-model";
+import { barParts, costCounts, costSituation, estimatedProfitNote, fillSeries, filterCostRows, revenueBreakdown, revenueParts, shippingBalance, type CostRow } from "../finance-model";
 
 const k = (o: Partial<Parameters<typeof revenueBreakdown>[0]> = {}) => ({
   revenueCents: 100_000, costCents: 40_000, channelFeeCents: 10_000, gatewayFeeCents: 2_000, shippingCostCents: 8_000, taxCents: 6_000, profitCents: 34_000, missingCostLines: 0, ...o,
@@ -51,6 +51,22 @@ describe("frete da loja própria: cobrado do cliente × pago pela loja", () => {
     expect(shippingBalance(15_000, 12_000)).toMatchObject({ diffCents: 3_000, kind: "sobra" });
     expect(shippingBalance(5_000, 9_000)).toMatchObject({ diffCents: -4_000, kind: "falta" });
     expect(shippingBalance(7_000, 7_000)).toMatchObject({ diffCents: 0, kind: "empate" });
+  });
+});
+
+describe("pacote financeiro: de onde vem o faturamento e o lucro estimado", () => {
+  it("as partes somam o faturamento; parte zerada (fora os itens) não aparece", () => {
+    const k = { itemsRevenueCents: 9_950, shippingChargedCents: 2_500, discountCents: 1_000, refundedCents: 500 };
+    const p = revenueParts(k);
+    expect(p.map((x) => x.key)).toEqual(["items", "shipping", "discount", "refund"]);
+    expect(p.reduce((t, x) => t + x.sign * x.cents, 0)).toBe(9_950 + 2_500 - 1_000 - 500);
+    expect(revenueParts({ itemsRevenueCents: 4_975, shippingChargedCents: 0, discountCents: 0, refundedCents: 0 }).map((x) => x.key)).toEqual(["items"]);
+  });
+  it("lucro estimado: diz as duas contagens; sem nenhuma, nada (o lucro é exato)", () => {
+    expect(estimatedProfitNote(0, 27, 0)).toBeNull();
+    expect(estimatedProfitNote(9, 27, 0)).toBe("estimado: 9 de 27 pedido(s) da loja própria sem custo de frete registrado (o lucro pode ser menor)");
+    expect(estimatedProfitNote(0, 27, 1)).toBe("estimado: 1 pedido(s) com estorno sem resultado confirmado (nada foi abatido deles)");
+    expect(estimatedProfitNote(2, 5, 1)).toMatch(/^estimado: 2 de 5 .* · 1 pedido\(s\) com estorno/);
   });
 });
 

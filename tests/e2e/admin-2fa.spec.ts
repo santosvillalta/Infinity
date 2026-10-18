@@ -95,19 +95,21 @@ test.describe.serial("2FA do painel — administrador", () => {
     await page.getByRole("button", { name: "Confirmar e entrar" }).click();
     await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
     await page.goto("/admin/empresa");
+    // a tela Empresa tem VÁRIOS formulários com o campo do código (dados da empresa, alertas de segurança e avisos de venda): o teste mira o dos DADOS DA EMPRESA
+    const form = page.locator("form", { has: page.locator("#su-empresa") });
     // entrou com código há pouco: o campo aparece sempre (revisão do #69, 8baf75f), mas opcional — "pode enviar sem digitar"
-    const campo = page.getByLabel("Código do aplicativo autenticador");
+    const campo = form.getByLabel("Código do aplicativo autenticador");
     await expect(campo).toHaveAttribute("data-step-up-required", "false");
-    await expect(page.getByText(/Você confirmou com o código há pouco/)).toBeVisible();
+    await expect(form.getByText(/Você confirmou com o código há pouco/)).toBeVisible();
     envelhecerReautenticacao(PESSOA.email);
     await page.reload();
     await expect(campo).toHaveAttribute("data-step-up-required", "true");                                 // venceu: obrigatório de novo
-    await expect(page.getByText(/Ação crítica: confirme que é você/)).toBeVisible();
+    await expect(form.getByText(/Ação crítica: confirme que é você/)).toBeVisible();
     await expect(page.getByTestId("impacto-store.company")).toContainText(/pede o código do aplicativo/);
-    await page.getByRole("button", { name: "Salvar dados" }).click();
+    await form.getByRole("button", { name: "Salvar dados" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /pede o código de 6 dígitos/ })).toBeVisible();
-    await page.getByLabel("Código do aplicativo autenticador").fill(await freshTotp(segredo));
-    await page.getByRole("button", { name: "Salvar dados" }).click();
+    await campo.fill(await freshTotp(segredo));
+    await form.getByRole("button", { name: "Salvar dados" }).click();
     await expect(page.getByText(/Nada mudou|Salvo:/)).toBeVisible();
     await page.context().close();
   });

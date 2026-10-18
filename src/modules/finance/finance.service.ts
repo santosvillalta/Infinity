@@ -5,10 +5,14 @@
  * Regras preservadas: lucro = receita − custo − tarifa de canal − taxa de gateway − frete − imposto;
  * custo ausente → custo/lucro/margem NULL (nunca zero); pedidos são distintos (não itens);
  * frete negativo do ML é somado como está; semana começa na segunda; centavos inteiros.
- * RBAC: `finance.read` para KPIs e relatórios; custo por produto também exige `costs.read`.
+ * Pacote financeiro (docs/03-funcionalidades/PACOTE_FINANCEIRO.md; R-130/R-131): na loja própria, receita = itens − desconto do
+ * pedido + frete cobrado − estorno CONFIRMADO (a view rateia por linha, soma exata). Lucro com custo de frete não registrado ou
+ * com estorno sem resultado confirmado continua calculado, mas sai como ESTIMADO, com as contagens (nunca apresentado como exato).
+ * RBAC: `finance.read` para KPIs e relatórios; custo, lucro e margem por produto também exigem `costs.read` (R-132).
  */
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
+import { productRevenueSql } from "./product-revenue";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { civilDayBounds, weekStart } from "@/lib/dates";
@@ -37,7 +41,18 @@ export type FinanceKpis = {
   profitCents: Money; marginRatio: number | null;
   ordersCount: number; itemsCount: number; lineCount: number; avgTicketCents: Money;
   missingCostLines: number; taxRatePercent: number;
+  /** De onde vem o faturamento: itens − desconto do pedido + frete cobrado − estorno confirmado (= `revenueCents`). */
+  itemsRevenueCents: number; discountCents: number; shippingChargedCents: number; refundedCents: number;
+  /** R-131: pedidos da loja própria sem custo de frete registrado (contam R$ 0 no frete pago). */
+  ordersWithoutShippingCost: number;
+  /** Pedidos com estorno sem resultado confirmado (ou pagamento ambíguo): nada foi abatido deles. */
+  ordersWithRefundPending: number;
+  /** Lucro calculado, mas com custo de frete ausente ou estorno não confirmado: é ESTIMADO (a tela mostra as contagens). */
+  profitEstimated: boolean;
 };
+
+/** Pedidos que deixam o lucro "estimado" (a mesma marca nas três leituras: KPIs, série e canais). */
+const ESTIMATED = Prisma.sql`(NOT shipping_cost_known OR NOT refund_settled)`;
 
 /**
  * KPIs do período. `cost`, `profit` e `margin` ficam NULL quando alguma linha está sem custo —
@@ -52,7 +67,11 @@ export async function getKpis(user: SessionUser, raw: unknown): Promise<FinanceK
            COALESCE(SUM(revenue_cents),0) AS revenue_cents, SUM(cost_cents) AS cost_cents,
            COALESCE(SUM(channel_fee_cents),0) AS channel_fee_cents, COALESCE(SUM(gateway_fee_cents),0) AS gateway_fee_cents,
            COALESCE(SUM(shipping_cost_cents),0) AS shipping_cost_cents, COALESCE(SUM(tax_cents),0) AS tax_cents,
-           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines
+           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines,
+           COALESCE(SUM(items_revenue_cents),0) AS items_revenue_cents, COALESCE(SUM(discount_cents),0) AS discount_cents,
+           COALESCE(SUM(shipping_charged_cents),0) AS shipping_charged_cents, COALESCE(SUM(refunded_cents),0) AS refunded_cents,
+           COUNT(DISTINCT order_ref) FILTER (WHERE NOT shipping_cost_known) AS without_shipping_cost,
+           COUNT(DISTINCT order_ref) FILTER (WHERE NOT refund_settled) AS refund_pending
       FROM v_sale_lines_profit
      WHERE ordered_at >= ${from} AND ordered_at <= ${to} AND ${channelFilter}`;
   const revenue = n(row?.revenue_cents);
@@ -63,6 +82,7 @@ export async function getKpis(user: SessionUser, raw: unknown): Promise<FinanceK
   const shipping = n(row?.shipping_cost_cents);
   const tax = n(row?.tax_cents);
   const profit = cost === null ? null : Math.round(revenue - cost - fees - shipping - tax);
+  const withoutShippingCost = n(row?.without_shipping_cost); const refundPending = n(row?.refund_pending);
   return {
     from, to, channel: p.channel,
     revenueCents: revenue, costCents: cost, channelFeeCents: n(row?.channel_fee_cents), gatewayFeeCents: Math.round(n(row?.gateway_fee_cents)),
@@ -71,6 +91,10 @@ export async function getKpis(user: SessionUser, raw: unknown): Promise<FinanceK
     ordersCount: orders, itemsCount: n(row?.items_count), lineCount: n(row?.line_count),
     avgTicketCents: orders > 0 ? Math.round(revenue / orders) : null,
     missingCostLines: missing, taxRatePercent: await getTaxRatePercent(),
+    itemsRevenueCents: n(row?.items_revenue_cents), discountCents: n(row?.discount_cents),
+    shippingChargedCents: n(row?.shipping_charged_cents), refundedCents: n(row?.refunded_cents),
+    ordersWithoutShippingCost: withoutShippingCost, ordersWithRefundPending: refundPending,
+    profitEstimated: profit !== null && (withoutShippingCost > 0 || refundPending > 0),
   };
 }
 
@@ -87,7 +111,8 @@ export async function getSeries(user: SessionUser, raw: unknown, granularity: "d
            COALESCE(SUM(revenue_cents),0) AS revenue_cents, SUM(cost_cents) AS cost_cents,
            COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fee_cents,
            COALESCE(SUM(shipping_cost_cents),0) AS shipping_cents, COALESCE(SUM(tax_cents),0) AS tax_cents,
-           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines
+           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines,
+           COUNT(DISTINCT order_ref) FILTER (WHERE ${ESTIMATED}) AS estimated_orders
       FROM v_sale_lines_profit
      WHERE ordered_at >= ${from} AND ordered_at <= ${to} AND ${channelFilter}
      GROUP BY 1 ORDER BY 1`;
@@ -99,7 +124,8 @@ export async function getSeries(user: SessionUser, raw: unknown, granularity: "d
     return { bucket: String(r.bucket instanceof Date ? r.bucket.toISOString().slice(0, 10) : r.bucket),
       ordersCount: n(r.orders_count), revenueCents: revenue, costCents: cost, feeCents: Math.round(n(r.fee_cents)),
       shippingCents: Math.round(n(r.shipping_cents)), taxCents: n(r.tax_cents), profitCents: profit,
-      marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, missingCostLines: missing };
+      marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, missingCostLines: missing,
+      estimatedOrders: n(r.estimated_orders) };
   });
 }
 
@@ -131,7 +157,8 @@ export async function getChannelComparison(user: SessionUser, raw: unknown) {
     SELECT channel_code, COUNT(DISTINCT order_ref) AS orders_count, COALESCE(SUM(revenue_cents),0) AS revenue_cents,
            SUM(cost_cents) AS cost_cents, COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fee_cents,
            COALESCE(SUM(shipping_cost_cents),0) AS shipping_cents, COALESCE(SUM(tax_cents),0) AS tax_cents,
-           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines
+           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing_cost_lines,
+           COUNT(DISTINCT order_ref) FILTER (WHERE ${ESTIMATED}) AS estimated_orders
       FROM v_sale_lines_profit WHERE ordered_at >= ${from} AND ordered_at <= ${to}
      GROUP BY 1 ORDER BY 2 DESC`;
   return rows.map((r) => {
@@ -142,7 +169,8 @@ export async function getChannelComparison(user: SessionUser, raw: unknown) {
     return { channel: String(r.channel_code), ordersCount: orders, revenueCents: revenue, costCents: cost,
       feeCents: Math.round(n(r.fee_cents)), shippingCents: Math.round(n(r.shipping_cents)), taxCents: n(r.tax_cents),
       profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue,
-      avgTicketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing };
+      avgTicketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing,
+      estimatedOrders: n(r.estimated_orders) };
   });
 }
 
@@ -168,16 +196,21 @@ export async function getSiteShippingCharged(user: SessionUser, raw: unknown): P
   return { ordersCount: n(row?.orders_count), chargedCents: n(row?.charged_cents), ordersWithoutShippingCost: n(row?.without_shipping_cost) };
 }
 
-/** Desempenho por produto: mais vendidos, melhores e piores margens. Custo exige `costs.read`. */
+/**
+ * Desempenho por produto: mais vendidos, melhores e piores margens. Custo, lucro e MARGEM exigem `costs.read` (R-132: da margem
+ * e do faturamento se deduz o custo); sem ela, as listas por margem vêm vazias (a ordem já revelaria a margem).
+ */
 export async function getProductPerformance(user: SessionUser, raw: unknown, limit = 10) {
   requirePermission(user, "finance.read");
   const p = periodSchema.parse(raw ?? {});
   const { from, to, channelFilter } = range(p);
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT l.product_id, p.sku, p.name, COALESCE(SUM(l.quantity),0) AS items_count,
-           COUNT(DISTINCT l.order_ref) AS orders_count, COALESCE(SUM(l.revenue_cents),0) AS revenue_cents,
+           COUNT(DISTINCT l.order_ref) AS orders_count,
+           -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e o lucro sem o frete pago — o frete é do pedido
+           COALESCE(SUM(${productRevenueSql("l.")}),0) AS revenue_cents,
            SUM(l.cost_cents) AS cost_cents, COALESCE(SUM(l.channel_fee_cents + l.gateway_fee_cents),0) AS fee_cents,
-           COALESCE(SUM(l.shipping_cost_cents),0) AS shipping_cents, COALESCE(SUM(l.tax_cents),0) AS tax_cents,
+           COALESCE(SUM(l.tax_cents),0) AS tax_cents,
            COUNT(*) FILTER (WHERE l.cost_cents IS NULL) AS missing_cost_lines
       FROM v_sale_lines_profit l JOIN products p ON p.id = l.product_id
      WHERE l.ordered_at >= ${from} AND l.ordered_at <= ${to} AND ${channelFilter}
@@ -186,11 +219,11 @@ export async function getProductPerformance(user: SessionUser, raw: unknown, lim
   const items = rows.map((r) => {
     const revenue = n(r.revenue_cents); const missing = n(r.missing_cost_lines);
     const cost = missing > 0 ? null : n(r.cost_cents);
-    const profit = cost === null ? null : Math.round(revenue - cost - n(r.fee_cents) - n(r.shipping_cents) - n(r.tax_cents));
+    const profit = cost === null ? null : Math.round(revenue - cost - n(r.fee_cents) - n(r.tax_cents));
     return { productId: String(r.product_id), sku: String(r.sku), name: String(r.name),
       itemsCount: n(r.items_count), ordersCount: n(r.orders_count), revenueCents: revenue,
       costCents: canSeeCost ? cost : null, profitCents: canSeeCost ? profit : null,
-      marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, missingCostLines: missing };
+      marginRatio: !canSeeCost || profit === null || revenue <= 0 ? null : profit / revenue, missingCostLines: missing };
   });
   const withMargin = items.filter((i) => i.marginRatio !== null);
   return {

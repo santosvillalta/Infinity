@@ -21,7 +21,7 @@ import { requestOrderAfterSalesAction } from "./actions";
 import { ReturnCard } from "@/components/store/account/returns-ui";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { EntityConversation } from "@/components/store/account/entity-conversation";
-import { getEntityConversationForCustomer } from "@/modules/support/support.service";
+import { afterSalesConversationsForCustomer, getEntityConversationForCustomer } from "@/modules/support/support.service";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -36,11 +36,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
-  const [order, contact, payment, checkoutPro, pv, conv] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
+  const [order, contact, payment, checkoutPro, pv, conv, pvConvs] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
     // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
     inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id),
     // "Falar com o cliente": a conversa da loja sobre ESTE pedido, com o mesmo acesso da página (abrir marca como lida)
-    getEntityConversationForCustomer({ kind: "order", orderId: id }, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } })]);
+    getEntityConversationForCustomer({ kind: "order", orderId: id }, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } }),
+    // parte 2: conversas da loja sobre as SOLICITAÇÕES de pós-venda deste pedido (mesmo acesso da página)
+    afterSalesConversationsForCustomer(id, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } })]);
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
@@ -105,6 +107,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {pv.otherRefunds.length > 0 && <ul className="mt-4 grid gap-1" aria-label="Reembolso">{pv.otherRefunds.map((x, n) => <li key={n} className="font-medium">{x.label}: {formatBRL(x.amountCents)} <span className="font-normal text-st-muted">· {dateBR(x.at, true)}</span></li>)}</ul>}
       <div className="mt-4"><AfterSalesActions orderNumber={pv.orderNumber} cancel={pv.cancel} ret={pv.ret} reasons={{ cancel: REASONS.cancel, return: REASONS.return }} submit={requestOrderAfterSalesAction.bind(null, order.id)} /></div>
     </section>}
+    {pvConvs.map((x) => <EntityConversation key={x.requestId} conv={x.conv} kind="order" number={order.number} afterSales={x.typeLabel} anchor={`conversa-pv-${x.requestId.slice(0, 8)}`}
+      endpoint={`/pedido/${order.id}/conversa`} fields={{ requestId: x.requestId }} />)}
     <div className="mt-4"><ReturnNotice policyHref="/institucional/trocas" /></div>
     <Link href="/c" className="mt-6 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
   </div>);

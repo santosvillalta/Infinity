@@ -50,6 +50,9 @@ const WA_RE = /^https:\/\/wa\.me\/\d{8,15}(\?[^\s"'<>]*)?$/;
 /** Endereço SIMPLES: vira `mailto:`, então nada de `?bcc=`, `&`, `%`, vírgula, aspas ou espaço (revisão do #68, M-2d). */
 const EMAIL_RE = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 
+/** Endereço de e-mail SIMPLES (o mesmo que vira `mailto:` no rodapé): sem `?`, `&`, `%`, vírgula, aspas nem espaço. */
+export const isSimpleEmail = (v: string): boolean => EMAIL_RE.test(v);
+
 function phoneDisplay(digits: string | null | undefined): string | null {
   let d = (digits ?? "").replace(/\D/g, "");
   if (!d) return null;

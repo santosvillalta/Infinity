@@ -11,7 +11,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   return entityReplyRoute(req, async (f) => {
     const [jar, me] = await Promise.all([cookies(), currentCustomer().catch(() => null)]);
-    return addEntityCustomerMessage({ kind: "order", orderId: id }, { order: { ownedOrderIds: parseOwnedOrders(jar.get(ORDERS_COOKIE)?.value), customerId: me?.id ?? null } },
-      { message: f.message, clientKey: f.clientKey });
+    const access = { order: { ownedOrderIds: parseOwnedOrders(jar.get(ORDERS_COOKIE)?.value), customerId: me?.id ?? null } };
+    // parte 2: com `requestId`, a conversa da SOLICITAÇÃO de pós-venda — o serviço confere que ela é deste pedido
+    const ref = f.requestId ? { kind: "after_sales" as const, orderId: id, requestId: f.requestId } : { kind: "order" as const, orderId: id };
+    return addEntityCustomerMessage(ref, access, { message: f.message, clientKey: f.clientKey });
   });
 }

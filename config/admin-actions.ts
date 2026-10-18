@@ -301,6 +301,10 @@ export const ADMIN_ACTIONS = {
   "store.owner_notices": { stepUp: true, label: "Avisos por e-mail para a loja", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; e-mail vazio para de enviar.",
     customer: "Nada muda para o cliente.", operation: "As próximas vendas pagas (e, se ligado, os pedidos de orçamento e manutenção do site) geram aviso para o e-mail informado — itens, total, frete e só a cidade do cliente.",
     money: "Nenhum.", permission: "settings.write", risk: "Confira o e-mail: os avisos de venda vão para ele." },
+  // alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
+  "store.security_alerts": { stepUp: true, label: "E-mail para alertas de segurança", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o e-mail anterior. Vazio volta a usar o e-mail de avisos de venda, mas só dá para esvaziar se ele estiver preenchido.",
+    customer: "Nada muda para o cliente.", operation: "Os alertas de login errado, login novo, estorno alto pedido pelo painel (o feito direto no Mercado Pago ainda não alerta), dinheiro em dúvida, papéis e usuários, 2FA e dados da empresa passam a ir para este e-mail (vazio: para o e-mail de avisos de venda; esvaziar o único destino é recusado). A troca do destino avisa também o e-mail que recebia antes.",
+    money: "Nenhum.", permission: "settings.write", risk: "Confira o destino: quem recebe os alertas vê quem entrou, quando e de onde (mascarado). Se os dois e-mails ficarem vazios, nenhum alerta sai." },
   // ------------------------------------------------------------------ acesso (users.service)
   "access.user_create": { stepUp: true, label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
     customer: "Nada.", operation: "A pessoa entra no painel com os papéis escolhidos, usando a senha provisória mostrada UMA vez, e troca a senha no primeiro acesso.",
@@ -355,8 +359,8 @@ export const ADMIN_ACTIONS = {
   // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md) — registrada no ACTION_IMPACT como atendimento/staffConversationAction
   "support.staff_message": { label: "Falar com o cliente", cls: "sensitive", reversibility: "irreversible",
     undo: "Mensagem enviada não se apaga nem se edita (fica na conversa). Se errar, escreva a correção na mesma conversa.",
-    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
-    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
+    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento — ou, na conversa de uma solicitação de pós-venda (cancelamento ou devolução), pela página do pedido —, com um código enviado ao e-mail.",
+    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento, na solicitação de pós-venda ou no estoque.",
     money: "Nenhum.", permission: "support.reply",
     // M-3 (revisão do PR #62): o volume tem teto e trilha — quem abre, quando e para qual destino (mascarado), nunca o texto
     risk: `Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso. Limites contra uso indevido: ${STAFF_LIMITS.newPerUserDay} conversas novas por pessoa e ${STAFF_LIMITS.newGlobalDay} da loja em 24 h; ${STAFF_LIMITS.staffMessagesPerCaseDay} mensagens da equipe por conversa em 24 h — tudo fica na auditoria.` },

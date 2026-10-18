@@ -1,0 +1,79 @@
+# DEPOIS (17/10/2026): stepUp em store.security_alerts + requireStepUp + campo do código na tela Empresa. typecheck e eslint limpos; ops.test.ts 15/17 (2 falhas só do Windows); links OK.
+
+=== config/__tests__/admin-step-up.test.ts ===
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 1686ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 774ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 686ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== config/__tests__/admin-action-impact.test.ts ===
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 867ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 632ms
+ Test Files  1 passed (1)
+      Tests  39 passed (39)
+=== src/components/__tests__/link-style.test.ts ===
+ ✓ src/components/__tests__/link-style.test.ts (13 tests) 15ms
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+=== src/modules/security-alerts/__tests__/alert-rules.test.ts ===
+ ✓ src/modules/security-alerts/__tests__/alert-rules.test.ts (22 tests) 43ms
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+ ✓ src/modules/security-alerts/__tests__/alert-email.test.ts (24 tests) 208ms
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+=== tests/db/security-alerts.test.ts ===
+ ✓ tests/db/security-alerts.test.ts (27 tests) 10949ms
+   ✓ destino e uma vez só > sem e-mail do dono (vazio, marcador, inválido) nada é enfileirado nem enviado 471ms
+   ✓ destino e uma vez só > 5 falhas de login: UM e-mail ao dono, com a identidade da loja; repetir a varredura não duplica 341ms
+   ✓ enxurrada: agrupar, janela e contagem acumulada > 400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois 464ms
+   ✓ destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > e-mail de alertas vazio, marcador ou inválido: cai no e-mail de avisos de venda 393ms
+   ✓ revisão do #70 — M-3, M-5, M-6 > M-3: uma enxurrada de login errado (5.200 linhas mais novas) não esconde a troca de papéis mais antiga; e o e-mail da enxurrada diz 'ou mais' 1833ms
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== tests/db/security-alerts-settings.test.ts ===
+ ✓ tests/db/security-alerts-settings.test.ts (7 tests) 3674ms
+   ✓ tela Empresa — e-mail para alertas de segurança > A-2 da revisão do #70: a prontidão BLOQUEIA em produção quando nenhum alerta pode sair (e só avisa fora dela); com destino, fica pronta 380ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== tests/db/admin-stepup-side-doors.test.ts ===
+ ✓ tests/db/admin-stepup-side-doors.test.ts (7 tests) 8419ms
+   ✓ N-3 — preço pelas portas laterais pede o código > orçamento JÁ ENVIADO: mudar preço do item sem o código é recusado; em análise, muda sem código 318ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado 797ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada 1934ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação) 695ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== tests/db/production-blockers.test.ts ===
+ ✓ tests/db/production-blockers.test.ts (15 tests) 8667ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar) 600ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO 756ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 1383ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 932ms
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+=== tests/db/ops.test.ts ===
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 1040ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 2334ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 978ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 322ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 448ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 22ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 737ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 317ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 379ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 43078ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh C:\Users\evo\AppData\Local\Temp\export-zU0fhT\pacote.zip
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 44ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== FIM ===
