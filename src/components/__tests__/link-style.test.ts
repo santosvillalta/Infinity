@@ -95,6 +95,22 @@ const ehBotao = (t: string) => /(^|[\s"'`])st-btn/.test(t);
 const antigos = todas.filter((t) => ANTIGO.test(t.texto) && !/ui-link/.test(t.texto) && !ehBotao(t.texto));
 
 /**
+ * className por CONSTANTE (`const link = "…underline…"; <Link className={link}>`): a varredura acima só lê o texto escrito dentro da tag e
+ * não enxergava este caso (a barra lateral do painel usava assim: achado B-1 do #80). Devolve as constantes de texto do arquivo que têm o
+ * padrão antigo E aparecem dentro de um `className={…}` do mesmo arquivo — em qualquer tag (`<Link>`, `<a>`, `<button>`…).
+ */
+function constantesAntigas(src: string): string[] {
+  const out: string[] = []; const re = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)/g; let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) {
+    const [, nome, valor] = m;
+    if (!ANTIGO.test(valor) || /ui-link/.test(valor)) continue;
+    if (new RegExp(`className=\\{[^}]*\\b${nome.replace(/\$/g, "\\$")}\\b`).test(src)) out.push(`${nome} = ${valor.slice(0, 80)}`);
+  }
+  return out;
+}
+const porConstante = arquivos.flatMap((arquivo) => constantesAntigas(readFileSync(arquivo, "utf8").replace(/\r\n/g, "\n")).map((texto) => ({ texto, arquivo })));
+
+/**
  * Arquivos que PRs abertos (#64, #70, #72, #71; o #69 já entrou e foi migrado) ou o Financeiro/Custos (Arquiteto) tocam em paralelo: mantêm o padrão antigo
  * por ora, para não gerar conflito. Cada um migra no PR seguinte, depois de o PR que o toca entrar; a lista só encolhe.
  */
@@ -123,5 +139,24 @@ describe("estilo único de link — varredura de todos os <Link> e <a> do projet
   });
   it("os botões em forma de link (st-btn) não levam sublinhado de link (são botões)", () => {
     expect(todas.filter((t) => ehBotao(t.texto) && /(^|[\s"'`])underline(\s|"|'|`|$)/.test(t.texto)).map((t) => t.arquivo)).toEqual([]);
+  });
+});
+
+describe("estilo único de link — className por constante (a varredura enxerga o que não está escrito dentro da tag)", () => {
+  it("o varredor acusa a constante com o padrão antigo usada em className (o caso da barra lateral) e ignora o que não vale", () => {
+    const sujo = 'const link = "rounded text-slate-600 underline underline-offset-2 hover:text-slate-900";\nreturn <Link href="/x" className={link}>A</Link>;';
+    expect(constantesAntigas(sujo)).toHaveLength(1);
+    expect(constantesAntigas('const t = `text-sky-700 hover:underline`; const x = <a className={`mt-2 ${t}`}>A</a>;')).toHaveLength(1);   // por template
+    expect(constantesAntigas('const link = "ui-link"; const x = <Link className={link}>A</Link>;')).toEqual([]);                               // já migrada
+    expect(constantesAntigas('const nota = "texto com underline solto"; const x = <p>{nota}</p>;')).toEqual([]);                              // não vai para className
+  });
+  it("nenhuma constante de classe com o padrão antigo alimenta um className fora das exceções", () => {
+    expect(porConstante.filter((t) => !EXCECOES.includes(t.arquivo)).map((t) => `${t.arquivo}: ${t.texto}`)).toEqual([]);
+  });
+  it("a barra lateral do painel (layout.tsx): 'Segurança' e 'Sair' usam ui-link; 'Sair' segue sendo o botão do formulário de saída", () => {
+    const layout = readFileSync("src/app/(admin)/admin/layout.tsx", "utf8").replace(/\r\n/g, "\n");
+    expect(layout).toMatch(/<Link href="\/admin\/seguranca" className="ui-link">Segurança<\/Link>/);
+    expect(layout).toMatch(/<form action=\{signOutAction\}><button type="submit" className="ui-link">Sair<\/button><\/form>/);
+    expect(layout).not.toMatch(/const link = /);
   });
 });

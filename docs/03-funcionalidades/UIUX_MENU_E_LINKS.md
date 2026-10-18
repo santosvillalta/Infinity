@@ -151,3 +151,45 @@ em cor de texto principal, sublinhado (contraste ≥ 4,5:1 sobre o fundo âmbar,
 **Rollback.** Reverter o PR (4 `className` e uma linha de lista). Sem migration, dado, configuração nem rota. Reverter **deixa a `main`
 vermelha de novo** no `link-style.test.ts`; se for preciso reverter só a aparência e manter o CI verde, o caminho é pôr os 4 arquivos
 em `EXCECOES` (dívida visível), não afrouxar o teste.
+
+## 8. Barra lateral do painel: "Segurança" e "Sair" (achado B-1 do #80)
+**Por quê.** Os dois itens do rodapé da barra lateral (e da gaveta no celular) saem de `src/app/(admin)/admin/layout.tsx`, que monta a classe
+numa constante (`const link = "… underline … text-slate-600 … ring-sky-600"`) e a passa como `className={link}`. O varredor do
+`link-style.test.ts` lê só o texto escrito **dentro** da tag, então **não via** esse padrão antigo (cinza fino, sublinhado avulso, anel azul
+avulso). Era a única ocorrência em `src` (conferido por varredura de todas as constantes de texto usadas em `className`).
+
+**O que muda.**
+1. **O teste passa a enxergar o caso:** para cada `.tsx`, toda constante de texto do **mesmo arquivo** com o padrão antigo (sublinhado
+   avulso, sublinhado só no hover, azul "sky") que apareça dentro de um `className={…}` (em `<Link>`, `<a>`, `<button>` ou qualquer tag) falha
+   o teste, a não ser que o arquivo esteja em `EXCECOES`. Nenhuma regra existente foi tocada ou afrouxada; é uma regra a mais.
+2. **Os dois itens usam `ui-link`** (o estilo único aprovado): "Segurança" é um `<Link>`; "Sair" continua sendo um **`<button type="submit">`
+   dentro do formulário de saída** (é uma ação: encerra a sessão), só com a aparência de link, igual ao "Segurança" ao lado. Some a constante.
+
+**O dono vai ver** (rodapé da barra lateral, computador e gaveta do celular): "Segurança" e "Sair" deixam de ser cinza e finos e passam à cor do
+texto principal, sublinhados o tempo todo, peso 500 (como todos os links de texto do painel); o anel de foco passa a ser o do painel
+(`.adm :focus-visible`, azul `--ad-focus`) em vez do `ring-sky-600` avulso. **Nada mais muda:** texto, destino, ordem, tamanho do alvo,
+formulário e ação de saída são os de antes.
+
+**Impacto.** O arquivo é o `layout` do painel, o mesmo que decide a troca obrigatória de senha e a ativação obrigatória do 2FA, mas **só a
+classe do rodapé muda**: nenhuma linha dessa lógica (`mustChangePassword`, `mustEnrollMfa`, `visibleNav`, permissões) é tocada, e o teste
+confere por leitura que o `<form action={signOutAction}>` e o `type="submit"` continuam. Sem dado pessoal, dinheiro, pedido, estoque,
+migration, rota ou configuração.
+
+| Cenário | Como fica |
+|---|---|
+| Celular/toque (sem hover) | O sublinhado está sempre lá; a pista do link não depende de hover (antes dependia da cor cinza) |
+| Teclado | Tab alcança os dois; anel de foco de 2 px do painel (o `.ui-link` nunca o esconde) |
+| Escuro | Mesmos tokens do tema escuro (`--ad-ink`); contraste calculado no teste sobre todos os fundos do painel |
+| Menu recolhido (só ícones) | O rodapé fica numa coluna estreita: o "antes e depois" fotografa esse estado (o peso 500 deixa o texto um pouco mais largo) |
+| Clique duplo em "Sair" / outra aba | Igual a antes: o mesmo formulário e a mesma ação do servidor (`signOutAction`); nada na ação muda |
+| Alvo de toque | Igual ao de antes (não mudei `padding`/`min-h`); os links ficam em `text-xs`. **Sugestão fora desta rodada** (decisão do dono): altura mínima de toque nos dois |
+| Outro arquivo com a mesma constante antiga | O teste novo falha (e a lista `EXCECOES` continua sendo o único jeito de adiar, com dívida visível) |
+| Login, código e 2FA | Não tocados |
+
+**Teste (antes e depois).** Antes: contra a `main` `afc7fb1`, o `link-style.test.ts` com o varredor novo e a conferência do rodapé falha em **2
+testes** (a constante antiga do `layout.tsx` e o rodapé sem `ui-link`) — `docs/evidence/sidebar-links/before.log`. Depois: passa. O varredor
+novo tem também **teste do próprio varredor** (um trecho de código de exemplo com a constante antiga é acusado; com `ui-link`, ou sem uso em
+`className`, não é).
+
+**Rollback.** Reverter o PR (um `className` duas vezes e o teste). Sem migration, dado, configuração nem rota. Reverter só o código deixaria o
+teste novo vermelho; o caminho para adiar sem afrouxar é pôr `layout.tsx` em `EXCECOES`.
