@@ -5,7 +5,8 @@
 #   verify-db     → Postgres efêmero do job → migrations (mesmo comando da produção) → Vitest com banco _test (tests/)
 #   verify-e2e    → build de produção → E2E hermético (cada suíte recria o banco e as fixtures e sobe o build) → artefatos se falhar
 #   verify        → o check OBRIGATÓRIO do merge (um nome só): verde só se as três partes estiverem verdes
-# Dois runners no mesmo PC não colidem: a porta do Postgres de serviço é escolhida pelo Docker e a do E2E é sorteada livre.
+# Dois runners no mesmo PC não colidem: o Postgres de cada job roda na rede do host, só em 127.0.0.1, numa porta livre da faixa
+# 30000–31999 (scripts/ci/job-postgres.sh), e a porta do E2E é sorteada livre em 20000–29999.
 # Nenhum serviço externo real: sem credenciais de integração (a config do Playwright recusa rodar se houver uma).
 # Arquitetura e troubleshooting: docs/08-historico/HANDOFF_26C.md §26C.2.
 name: ci
@@ -43,15 +44,6 @@ jobs:
   verify-db:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
-    services:
-      postgres:
-        # mesma Docker Official Image (namespace docker/library, publicada pela Docker no ECR Public; digest idêntico ao do
-        # Docker Hub) — evita o rate limit de pull anônimo do Docker Hub, que derrubava o job em "Initialize containers"
-        image: public.ecr.aws/docker/library/postgres:16
-        env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
-        ports: ["5432"]            # porta do PC escolhida pelo Docker: dois runners no mesmo PC nunca disputam a mesma
-        options: >-
-          --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       APP_ENV: test
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
@@ -59,8 +51,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      # sem `services:` do GitHub: no runner do PC (contêiner --network host no Docker Desktop) a porta sorteada pelo Docker não
+      # é alcançável (run 39098671985). O script sobe o Postgres na rede do host, só em 127.0.0.1 (scripts/ci/job-postgres.sh)
       - name: Banco EFÊMERO do job (o sufixo _test é exigido pelas travas destrutivas)
-        run: echo "DATABASE_URL=postgresql://infinity:infinity@localhost:${{ job.services.postgres.ports['5432'] }}/infinity_store_test" >> "$GITHUB_ENV"
+        run: bash scripts/ci/job-postgres.sh up
       - uses: ./.github/actions/setup
       # teste de exportação (zip/unzip/tar/bash) e cópia de segurança (pg_dump/pg_restore): instalados e conferidos, nunca presumidos
       - name: Ferramentas de sistema dos testes
@@ -72,26 +66,23 @@ jobs:
         run: pnpm db:migrate
       - name: Vitest — com banco _test (tests/)
         run: pnpm exec vitest run tests/ --testTimeout=30000 --hookTimeout=60000
+      - name: Remove o banco do job (sempre, mesmo com falha ou cancelamento)
+        if: ${{ always() }}
+        run: bash scripts/ci/job-postgres.sh down
 
   verify-e2e:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16
-        env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
-        ports: ["5432"]
-        options: >-
-          --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       APP_ENV: test
       SEED_ADMIN_PASSWORD: dev-only-change-me
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - name: Banco do job e porta do E2E (sorteada entre as livres, abaixo da faixa que o Docker usa — outro runner no mesmo PC não colide)
+      - name: Banco EFÊMERO do job (rede do host, só 127.0.0.1; scripts/ci/job-postgres.sh)
+        run: bash scripts/ci/job-postgres.sh up
+      - name: Porta do E2E (sorteada entre as livres de 20000–29999, abaixo da faixa que o Docker usa — outro runner no mesmo PC não colide)
         run: |
-          echo "DATABASE_URL=postgresql://infinity:infinity@localhost:${{ job.services.postgres.ports['5432'] }}/infinity_store_test" >> "$GITHUB_ENV"
           for i in $(seq 1 50); do
             p=$((20000 + RANDOM % 10000))
             if ! (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
@@ -120,6 +111,9 @@ jobs:
           path: e2e-artifacts/
           retention-days: 7
           if-no-files-found: warn
+      - name: Remove o banco do job (sempre, mesmo com falha ou cancelamento)
+        if: ${{ always() }}
+        run: bash scripts/ci/job-postgres.sh down
 
   verify:
     # o check OBRIGATÓRIO do merge (START_HERE §10) continua sendo um nome só: "verify". Roda SEMPRE (always), para nunca ficar

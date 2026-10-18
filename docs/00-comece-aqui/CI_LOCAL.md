@@ -64,8 +64,9 @@ docker exec infinity-ci-runner-2 ./config.sh --unattended --replace --url https:
 
 Se o `docker run` disser que a imagem não existe, rode antes o `docker build` do §3. Conferir: `docker logs --tail 5
 infinity-ci-runner-2` mostra "Listening for Jobs", e `infinity-pc` e `infinity-pc-2` aparecem *Idle* em Settings → Actions →
-Runners. Os dois não disputam nada: a porta do Postgres de cada job é escolhida pelo Docker, a do E2E é sorteada entre as livres
-(20000–29999) e cada contêiner tem a sua pasta `_work`.
+Runners. Os dois não disputam nada: o Postgres de cada job roda na rede do host, só em 127.0.0.1, numa porta livre de
+30000–31999 (`scripts/ci/job-postgres.sh`); a porta do E2E é sorteada entre as livres (20000–29999); e cada contêiner tem a sua
+pasta `_work`.
 
 **Memória:** com dois jobs ao mesmo tempo (E2E com o navegador e o servidor; testes com banco), o Docker Desktop precisa de folga.
 Se a rodada ficar muito lenta ou algum job morrer sem motivo, aumente a memória em Docker Desktop → Settings → Resources, ou pare o
@@ -122,9 +123,14 @@ Settings → Actions → Runners.
   suspensão do Windows pode travar o runner. Com outras sessões rodando suítes ao mesmo tempo, o Vitest chegou a levar o dobro do
   tempo, e testes de concorrência estouraram o prazo padrão. Por isso o CI roda com `--testTimeout=30000 --hookTimeout=60000`. As
   sessões devem rodar localmente só as suítes afetadas e deixar a suíte completa para o CI.
-- **Portas.** A porta do Postgres de serviço de cada job é escolhida pelo Docker (uma porta alta livre), e a do servidor do E2E é
-  sorteada entre as livres de 20000 a 29999 — fora da 5432 do banco de desenvolvimento, das faixas das sessões (3240–3299) e da
-  faixa que o Docker usa (32768+). Se não houver porta livre, o job falha antes de começar, sem tocar em dado nenhum.
+- **Portas.** O Postgres de cada job **não** é um `services:` do GitHub: no runner do PC (contêiner `--network host` no Docker
+  Desktop), a porta que o Docker sorteia para um serviço não é alcançável em 127.0.0.1 (só a fixa é). Foi isso que derrubou a 1ª
+  rodada do #84, com `P1001`. O `scripts/ci/job-postgres.sh` sobe o Postgres na rede do host, ouvindo **só em 127.0.0.1** (nada
+  exposto ao Windows nem à rede), numa porta livre de 30000 a 31999. O banco só é aceito se quem responde na porta for o servidor
+  do próprio job; se outro runner tomar a porta no meio, o script tenta outra. O banco é removido no fim, mesmo com falha
+  (`if: always()`), e tem teto de vida de 90 min. A porta do servidor do E2E é sorteada entre as livres de 20000 a 29999. As duas
+  faixas ficam fora da 5432 do banco de desenvolvimento, das faixas das sessões (3240–3299) e da faixa que o Docker usa (32768+).
+  Se não houver porta livre, o job falha antes de começar, sem tocar em dado nenhum.
 
 ## 6. Se o CI ficar parado ou falhar sem motivo
 
@@ -132,5 +138,6 @@ Settings → Actions → Runners.
    Docker Desktop.
 2. `docker logs --tail 20 infinity-ci-runner`: o normal é "Listening for Jobs" ou "Running job". Se aparecer "runner ainda
    não registrado", o contêiner foi recriado e perdeu o registro: repita o `docker exec … ./config.sh` do §3 (ou do §3.1).
-3. Se sobrou um contêiner `postgres` de um job interrompido, apague esse contêiner. Ele é do CI: não tem volume nem dado.
+3. Se sobrou um contêiner `ci-pg-…` de um job interrompido (`docker ps --filter label=infinity-ci-pg=1`), apague esse contêiner.
+   Ele é do CI: não tem volume nem dado. De qualquer forma, ele se desliga sozinho em 90 min.
 4. Depois, rode a rodada de novo: botão "Re-run" no GitHub, ou feche e reabra o PR.

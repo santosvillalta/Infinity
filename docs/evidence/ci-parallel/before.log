@@ -1,0 +1,50 @@
+# #84 — CI em partes paralelas: ANTES da correção (em cima de 834ba52).
+# 1) Rodada 39098671985 do próprio PR (trechos do log dos jobs que falharam; senha mascarada pelo GitHub).
+# 2) Reprodução no Docker Desktop do PC: o runner (--network host) não alcança a porta SORTEADA de um serviço.
+# 3) O teste de estrutura novo (config/__tests__/ci-workflow.test.ts) falhando no workflow antigo, e de novo antes da
+#    checagem de identidade que o ensaio mostrou ser necessária.
+
+=== 1) rodada 39098671985 — verify-db
+verify-db | ##[command]/usr/bin/docker create --name 48e727fae12b40d99eedd9cd7a9914d1_publicecrawsdockerlibrarypostgres16_37e0cf --label 204281 --network github_network_c375293685c44fbe95447d4ca5b50269 --network-alias postgres -p 5432 --hea
+verify-db | ##[command]/usr/bin/docker port fd575bc245dcbe20581cd2d1c649bdc764d8556a7e16d552f044529c6c0e77f0
+verify-db | 5432/tcp -> 0.0.0.0:63147
+verify-db | 5432/tcp -> [::]:63147
+verify-db | Datasource "db": PostgreSQL database "infinity_store_test", schema "public" at "localhost:63147"
+verify-db | 
+verify-db | Error: P1001: Can't reach database server at `localhost:63147`
+verify-db | 
+verify-db | Please make sure your database server is running at `localhost:63147`.
+verify-db |  ELIFECYCLE  Command failed with exit code 1.
+verify-db | ##[error]Process completed with exit code 1.
+
+=== 1) rodada 39098671985 — verify-e2e
+verify-e2e | 
+verify-e2e | == E2E suíte: main
+verify-e2e | ◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+verify-e2e | [WebServer] psql: error: connection to server at "localhost" (::1), port 58660 failed: Connection refused
+verify-e2e | [WebServer] 	Is the server running on that host and accepting TCP/IP connections?
+verify-e2e | [WebServer] connection to server at "localhost" (127.0.0.1), port 58660 failed: Connection refused
+verify-e2e | [WebServer] 	Is the server running on that host and accepting TCP/IP connections?
+verify-e2e | Error: Process from config.webServer was not able to start. Exit code: 2
+
+=== 2) reprodução no PC
+$ docker port (sorteada) → 0.0.0.0:60467
+$ docker port (fixa)     → 0.0.0.0:55499
+--- de um contêiner --network host (como o runner):
+127.0.0.1:60467 - no response
+localhost:60467 - no response
+127.0.0.1:55499 - accepting connections
+--- a sorteada só responde pelo Windows (host.docker.internal):
+host.docker.internal:60467 - accepting connections
+
+=== 3a) teste de estrutura no workflow antigo
+   × CI em partes paralelas > dois runners no mesmo PC não colidem: Postgres do job na rede do host, porta livre da faixa própria; E2E sorteado livre 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '# Etapa 22 · 26C.2 — portão de qualid…' not to match /^\s+services:/m
+      Tests  1 failed | 3 passed (4)
+
+=== 3b) teste com a checagem de identidade, antes de ela existir no script
+   × CI em partes paralelas > dois runners no mesmo PC não colidem: Postgres do job na rede do host, porta livre da faixa própria; E2E sorteado livre 26ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '#!/usr/bin/env bash\n# Postgres EFÊME…' to match /-h \/var\/run\/postgresql/var\
+      Tests  1 failed | 3 passed (4)
