@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+ RUN  v2.1.9 <repo>
 
 stdout | tests/db/owner-sale-notice.test.ts
 
