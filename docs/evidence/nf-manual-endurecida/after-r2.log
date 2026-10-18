@@ -42,3 +42,17 @@
       Tests  1027 passed (1027)
 === typecheck (saída: 0)
 === lint dos arquivos .ts tocados (saída: 0)
+
+=== junção com a main 6746cd1 (#84 CI em 3 partes, #86 Manual, #87, #90, #91) feita pela coordenação em 3af2850; aqui, o cap. 7
+=== do MANUAL_DO_DONO combinado: fica o texto do #86 ("Pronto"/"Falta configurar") e entra só o do comando (DECLARO/REVOGAR)
+=== unitários src/ + config/ (limite do CI, --testTimeout=30000; inclui o teste de caminho local do #90)
+ Test Files  114 passed (114)
+      Tests  1054 passed (1054)
+=== suítes do banco (_test próprio, uma por vez)
+      Tests  23 passed (23)
+=== exit 0 tests/db/fiscal-declaration.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/production-blockers.test.ts
+      Tests  14 passed (14)
+=== exit 0 tests/db/owner-sale-notice.test.ts
+=== typecheck (saída: 0)
