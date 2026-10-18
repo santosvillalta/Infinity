@@ -9,7 +9,7 @@ celular, a ação de sair, as regras de acesso e as permissões são os de antes
 | Arquivo | O que mostra |
 |---|---|
 | [`before.log`](before.log) | **Rodada 1:** base `claude/sidebar-links` `d1eec4b` + doc e teste novo (commit `6f231219`), sem a mudança: 3 vermelhos pelo motivo certo (a casca não tem `signOutCompact`, a coluna não tem `z-20`, o layout não monta o componente) e 6 de renderização pulados (o componente não existia). **Rodada 2:** o teste revisado (WCAG 1.4.13) contra o código da rodada 1: o componente de cliente não existe e 11 testes ficam bloqueados. |
-| [`after.log`](after.log) | Código final (`3c35a11f`): `shell-rodape` **14/14**, `link-style` **16/16**, suítes vizinhas (`src/components/admin/__tests__` e `admin-menu`) 13 arquivos, 160 testes. |
+| [`after.log`](after.log) | Código final (`b275762e`): `shell-rodape` **14/14**, `link-style` **16/16**, suítes vizinhas (`src/components/admin/__tests__` e `admin-menu`) 13 arquivos, 160 testes. |
 | [`checks.log`](checks.log) | `typecheck` (`tsc --noEmit`) e `eslint` nos 6 arquivos tocados, saída bruta, ambos com saída 0. Build e E2E não rodados (pedido da coordenação); o CI roda. |
 
 **Testes não afrouxados.** Nenhuma asserção existente foi removida ou enfraquecida. O teste do #85 sobre o rodapé (`link-style.test.ts`) só troca o arquivo que lê (o markup mora agora em
@@ -35,6 +35,18 @@ ou ação de saída mudou; `signOutCompact` é opcional (cai no rodapé antigo);
 | BAIXO: doc imprecisa (zoom 200 % vira gaveta; `z-50` efetivo; "falham" × 6 pulados; "40 px úteis") | **Corrigida** na §9 |
 | SUGESTÃO: coluna de 64 px tem borda de 1 px (39 px úteis) | Registrado na §9 ("cerca de 39 px úteis"); o alvo de 40 px passa 0,5 px de cada lado sem aparecer na tela |
 | Limitação: leitor de tela e tablet com toque não verificados | Declarado no LEIA-ME e na §9 |
+
+## Segunda passada (Opus, só o componente de cliente novo, commit `3c35a11f`) — APROVADO COM RESSALVAS; só achados BAIXOS
+Confirmou: hidratação sem divergência (estado inicial fechado; o recolhido nem é renderizado no servidor), ouvinte do Esc removido na limpeza do efeito, `esc` nunca fica preso, o rótulo não é área de clique
+(fica fora do `<form>` e do `<button>`), a ação do servidor por prop não expõe nada novo (a mesma referência que o `<form action>` já mandava), `layout.tsx` intacto nas linhas de acesso, sem conflito de Esc com a casca, sem regressão no expandido e na gaveta.
+
+| Achado | Destino |
+|---|---|
+| BAIXO: `matches(":focus-visible")` dá erro em Safari < 15.4 e Firefox < 85 (o rótulo não abriria pelo teclado; o nome acessível continua valendo) | **Corrigido**: `focoDeTeclado()` com `try/catch` e plano B (qualquer foco abre) |
+| BAIXO: em tablet, o toque dispara "mouse entrou" simulado e o rótulo fica preso até tocar em outro lugar (sem Esc) | **Corrigido**: o hover vale só para `pointerType === "mouse"` (`onPointerEnter`/`onPointerLeave`) |
+| BAIXO: o teste do código passava sem provar a ligação de cada evento (trocar `"saiu"` por `"desfocou"` no JSX passaria) | **Corrigido**: o teste fixa cada evento ao evento certo do estado, o rótulo dentro do mesmo invólucro, o `aria-hidden` no rótulo, e o ouvinte removido na limpeza do efeito; **checado por mutação** (a troca acima agora reprova) |
+| BAIXO: foco veio de clique e depois o teclado: o anel aparece e o rótulo não | Cosmético, aceito (o nome acessível vale; o rótulo abre ao focar de novo por teclado) |
+| Não verificado pelo revisor: build/SSR real, iPad/Safari | Declarado; o comportamento foi verificado no navegador por script (capturas 6 e 8, e a saída do script no `LEIA-ME.md`) |
 
 ## Capturas
 Na pasta da coordenação `capturas/menu-recolhido-rodape/`, fora do repositório: antes e depois, computador (1280 px) e celular (390 px), claro e escuro, com um `LEIA-ME.md`. Servidor de
