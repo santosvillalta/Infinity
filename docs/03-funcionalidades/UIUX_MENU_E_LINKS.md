@@ -52,14 +52,15 @@ hoje" (o que despachar) vai para **Entregas** junto com o Frete; **Equipe e segu
 ## 3. Estilo único de link
 - **Onde vale:** links **de texto** — no meio de frases, "Ver…", "Voltar", paginação, títulos que são links em listas — no painel e
   na loja. **Não vale** para itens de navegação (o menu do painel e o cabeçalho e rodapé da loja têm o seu padrão), botões
-  (`Button`, `st-btn`) e cartões clicáveis.
+  (`Button`, `st-btn`) e cartões clicáveis. **Exceção deliberada (§8):** "Segurança" e "Sair" no rodapé da barra lateral do painel são links
+  de texto da conta, não itens de navegação do menu, e usam `ui-link` ("Sair" continua sendo o botão do formulário de saída, só com a aparência de link).
 - **O estilo (`.ui-link`, em `globals.css`):** **sublinhado sempre visível** (a cor sozinha não distingue o link: WCAG 1.4.1;
   antes, parte dos links só sublinhava ao passar o mouse, o que deixa o toque sem pista); espessura 1 px, 2 px no hover; a cor é o
   **tom principal de texto da área** (`--ad-ink` no painel, `--st-ink` na loja), peso 500; o **foco** é o anel de foco da área
   (2 px; azul `--ad-focus` no painel, `--st-ink` na loja), que já existia e não é escondido em nenhum caso.
 - **Contraste (calculado no teste, WCAG 1.4.3 e 1.4.11), com as cores efetivamente definidas:** texto do link **≥ 14,9:1** no
   painel claro, **≥ 11,8:1** no escuro e **≥ 14,0:1** na loja (claro e escuro), sobre todos os fundos onde o link aparece (página,
-  cartão, área suave e as faixas de aviso, perigo, info e sucesso); anel de foco **≥ 4,1:1** (o mínimo exigido é 3:1).
+  cartão, área suave e as faixas de aviso, perigo, info e sucesso); anel de foco **≥ 3,9:1** (o mínimo exigido é 3:1; o valor mais baixo é sobre o fundo da barra lateral, no tema claro, que o teste passou a conferir no §8; sobre a página e o cartão é ≥ 4,1:1).
 - **Migração:** **125 links de texto** (120 por regra mecânica e 5 de paginação e abas ajustados à mão) que usavam outros padrões
   (sublinhado avulso, sublinhado só no hover, azul "sky") passam a usar `ui-link`; dois botões em forma de link (`st-btn`) perdem o
   sublinhado de link (são botões). As classes de **layout** (`inline-flex min-h-10 items-center gap-1`, `mt-2`, `text-sm`) ficam: o alvo de toque dos links
@@ -161,13 +162,16 @@ avulso). Era a única ocorrência em `src` (conferido por varredura de todas as 
 **O que muda.**
 1. **O teste passa a enxergar o caso:** para cada `.tsx`, toda constante de texto do **mesmo arquivo** com o padrão antigo (sublinhado
    avulso, sublinhado só no hover, azul "sky") que apareça dentro de um `className={…}` (em `<Link>`, `<a>`, `<button>` ou qualquer tag) falha
-   o teste, a não ser que o arquivo esteja em `EXCECOES`. Nenhuma regra existente foi tocada ou afrouxada; é uma regra a mais.
+   o teste, a não ser que o arquivo esteja em `EXCECOES`. Nenhuma regra existente foi tocada ou afrouxada; é uma regra a mais. O teste do anel de foco ganhou **um fundo a mais**, o da barra lateral
+   (`--ad-subtle`: 3,9:1 no claro e 6,3:1 no escuro, acima do mínimo de 3:1); nada foi removido. **Limites do varredor novo (declarados):** ele só lê constantes de texto do
+   **mesmo arquivo** `.tsx`; não enxerga classe montada em objeto (como a variante `link` do `Button` em `ui/index.tsx`, hoje só usada em arquivo que já está em `EXCECOES`),
+   vinda de outro arquivo, de um `.ts` ou calculada em tempo de execução. Hoje só o `layout.tsx` tinha esse padrão em `src`.
 2. **Os dois itens usam `ui-link`** (o estilo único aprovado): "Segurança" é um `<Link>`; "Sair" continua sendo um **`<button type="submit">`
    dentro do formulário de saída** (é uma ação: encerra a sessão), só com a aparência de link, igual ao "Segurança" ao lado. Some a constante.
 
 **O dono vai ver** (rodapé da barra lateral, computador e gaveta do celular): "Segurança" e "Sair" deixam de ser cinza e finos e passam à cor do
 texto principal, sublinhados o tempo todo, peso 500 (como todos os links de texto do painel); o anel de foco passa a ser o do painel
-(`.adm :focus-visible`, azul `--ad-focus`) em vez do `ring-sky-600` avulso. **Nada mais muda:** texto, destino, ordem, tamanho do alvo,
+(`.adm :focus-visible`, azul `--ad-focus`) em vez do `ring-sky-600` avulso. **Nada mais muda:** texto, destino, ordem, altura do alvo (a largura cresce só um pouco, pelo peso 500),
 formulário e ação de saída são os de antes.
 
 **Impacto.** O arquivo é o `layout` do painel, o mesmo que decide a troca obrigatória de senha e a ativação obrigatória do 2FA, mas **só a
@@ -180,7 +184,7 @@ migration, rota ou configuração.
 | Celular/toque (sem hover) | O sublinhado está sempre lá; a pista do link não depende de hover (antes dependia da cor cinza) |
 | Teclado | Tab alcança os dois; anel de foco de 2 px do painel (o `.ui-link` nunca o esconde) |
 | Escuro | Mesmos tokens do tema escuro (`--ad-ink`); contraste calculado no teste sobre todos os fundos do painel |
-| Menu recolhido (só ícones) | O rodapé fica numa coluna estreita: o "antes e depois" fotografa esse estado (o peso 500 deixa o texto um pouco mais largo) |
+| Menu recolhido (só ícones) | **Já estava cortado antes** e continua: na coluna de 64 px o rodapé não cabe ("Segurança" aparece cortada à esquerda e "Sair" à direita, no antes e no depois; as capturas, em `coordenacao\capturas\barra-lateral-links\` (fora do repositório), mostram os dois). Não é deste PR; achado novo, sugestão de PR próprio (só ícones, com nome para leitor de tela). Pelo teclado os dois continuam alcançáveis |
 | Clique duplo em "Sair" / outra aba | Igual a antes: o mesmo formulário e a mesma ação do servidor (`signOutAction`); nada na ação muda |
 | Alvo de toque | Igual ao de antes (não mudei `padding`/`min-h`); os links ficam em `text-xs`. **Sugestão fora desta rodada** (decisão do dono): altura mínima de toque nos dois |
 | Outro arquivo com a mesma constante antiga | O teste novo falha (e a lista `EXCECOES` continua sendo o único jeito de adiar, com dívida visível) |

@@ -1,4 +1,4 @@
-== DEPOIS: layout.tsx com 'Seguranca' e 'Sair' em ui-link; o varredor novo e a conferencia do rodape passam ==
+== DEPOIS: layout.tsx com 'Seguranca' e 'Sair' em ui-link; o varredor novo (com os ajustes da autorrevisao) e a conferencia do rodape passam ==
  ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > existe a classe .ui-link: sublinhado SEMPRE visível (a cor sozinha não distingue o link), espessura e distância definidas
  ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > a cor é o tom principal de texto de cada área (painel: --ad-ink; loja: --st-ink), nunca azul avulso
  ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > o foco continua visível: o anel de 2 px de cada área existe e .ui-link nunca o esconde

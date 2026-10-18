@@ -47,9 +47,9 @@ describe("estilo único de link — as regras", () => {
 
 describe("estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja)", () => {
   const conjuntos: [string, () => { ink: string; fundos: Record<string, string>; foco: string; fundosFoco: string[] }][] = [
-    ["painel claro", () => { const b = bloco("\n.adm {"); return { ink: tok(b, "--ad-ink"), foco: tok(b, "--ad-focus"), fundosFoco: ["--ad-base", "--ad-raised"],
+    ["painel claro", () => { const b = bloco("\n.adm {"); return { ink: tok(b, "--ad-ink"), foco: tok(b, "--ad-focus"), fundosFoco: ["--ad-base", "--ad-raised", "--ad-subtle"],
       fundos: Object.fromEntries(["--ad-base", "--ad-raised", "--ad-subtle", "--ad-success-bg", "--ad-warning-bg", "--ad-info-bg", "--ad-danger-bg", "--ad-neutral-bg"].map((t) => [t, tok(b, t)])) }; }],
-    ["painel escuro", () => { const b = bloco("  .adm {", css.indexOf("@media (prefers-color-scheme: dark) {\n  .adm {")); return { ink: tok(b, "--ad-ink"), foco: tok(b, "--ad-focus"), fundosFoco: ["--ad-base", "--ad-raised"],
+    ["painel escuro", () => { const b = bloco("  .adm {", css.indexOf("@media (prefers-color-scheme: dark) {\n  .adm {")); return { ink: tok(b, "--ad-ink"), foco: tok(b, "--ad-focus"), fundosFoco: ["--ad-base", "--ad-raised", "--ad-subtle"],
       fundos: Object.fromEntries(["--ad-base", "--ad-raised", "--ad-subtle", "--ad-success-bg", "--ad-warning-bg", "--ad-info-bg", "--ad-danger-bg", "--ad-neutral-bg"].map((t) => [t, tok(b, t)])) }; }],
     ["loja clara", () => { const b = bloco("\n.store {"); return { ink: tok(b, "--st-ink"), foco: tok(b, "--st-ink"), fundosFoco: ["--st-bg", "--st-surface"],
       fundos: Object.fromEntries(["--st-bg", "--st-surface", "--st-soft"].map((t) => [t, tok(b, t)])) }; }],
@@ -103,8 +103,9 @@ function constantesAntigas(src: string): string[] {
   const out: string[] = []; const re = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)/g; let m: RegExpExecArray | null;
   while ((m = re.exec(src))) {
     const [, nome, valor] = m;
-    if (!ANTIGO.test(valor) || /ui-link/.test(valor)) continue;
-    if (new RegExp(`className=\\{[^}]*\\b${nome.replace(/\$/g, "\\$")}\\b`).test(src)) out.push(`${nome} = ${valor.slice(0, 80)}`);
+    if (!ANTIGO.test(valor) || /ui-link/.test(valor) || ehBotao(valor)) continue;
+    const id = nome.replace(/\$/g, "\\$");   // `${…}` dentro de um template em className não encerra a busca; o nome pode ter `$` (sem \b)
+    if (new RegExp(`className=\\{(?:[^}]|\\$\\{[^}]*\\})*?(?<![\\w$])${id}(?![\\w$])`).test(src)) out.push(`${nome} = ${valor.slice(0, 80)}`);
   }
   return out;
 }
@@ -147,6 +148,10 @@ describe("estilo único de link — className por constante (a varredura enxerga
     const sujo = 'const link = "rounded text-slate-600 underline underline-offset-2 hover:text-slate-900";\nreturn <Link href="/x" className={link}>A</Link>;';
     expect(constantesAntigas(sujo)).toHaveLength(1);
     expect(constantesAntigas('const t = `text-sky-700 hover:underline`; const x = <a className={`mt-2 ${t}`}>A</a>;')).toHaveLength(1);   // por template
+    expect(constantesAntigas('const link = "underline"; const x = <a className={`${a} ${link}`}>A</a>;')).toHaveLength(1);                     // com outra expressão antes dela
+    expect(constantesAntigas('const $l = "underline underline-offset-2"; const x = <a className={$l}>A</a>;')).toHaveLength(1);                // nome com `$`
+    expect(constantesAntigas('const links = "underline"; const x = <a className={link}>A</a>;')).toEqual([]);                                  // outro nome (não é prefixo)
+    expect(constantesAntigas('const b = "st-btn underline"; const x = <a className={b}>A</a>;')).toEqual([]);                                 // botão st-btn: igual à varredura das tags
     expect(constantesAntigas('const link = "ui-link"; const x = <Link className={link}>A</Link>;')).toEqual([]);                               // já migrada
     expect(constantesAntigas('const nota = "texto com underline solto"; const x = <p>{nota}</p>;')).toEqual([]);                              // não vai para className
   });
