@@ -61,7 +61,7 @@
  FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
 AssertionError: scripts/dev/email-previews.ts: expected '/**\r\n * Prévia de TODOS os e-mails …' to match /async function main\(\) \{\n\s+assert…/
  FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
-Error: Command failed: bash scripts/ops/export.sh C:\Users\evo\AppData\Local\Temp\export-m0FeMw\pacote.zip
+Error: Command failed: bash scripts/ops/export.sh <pasta temporária>\export-m0FeMw\pacote.zip
  Test Files  1 failed (1)
       Tests  2 failed | 15 passed (17)
 === src/modules/notifications/__tests__/email-single-layout.test.ts ===

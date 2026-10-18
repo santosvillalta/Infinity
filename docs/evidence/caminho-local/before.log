@@ -1,0 +1,14 @@
+# Teste que barra caminho local do PC (config/__tests__/evidence-local-paths.test.ts; detector em scripts/ops/local-paths.ts).
+# ANTES, na main 99d3736: o teste acha o vazamento que entrou com o #64 (evidência do aviso de venda, linha 64: a pasta
+# temporária do Windows com o nome do usuário). A mensagem diz só arquivo:linha e o tipo, nunca o conteúdo. O resto do
+# repositório (1400+ arquivos versionados) já está limpo de pasta do usuário, pasta AppData e do nome do usuário do PC.
+
+   × docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC 260ms
+     → docs/evidence/aviso-venda/after-n1-stepup.log:64 — pasta do usuário do Windows
+docs/evidence/aviso-venda/after-n1-stepup.log:64 — pasta AppData
+docs/evidence/aviso-venda/after-n1-stepup.log:64 — nome do usuário do PC: expected 3 to be +0 // Object.is equality
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 731ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+docs/evidence/aviso-venda/after-n1-stepup.log:64 — pasta AppData
+docs/evidence/aviso-venda/after-n1-stepup.log:64 — nome do usuário do PC: expected 3 to be +0 // Object.is equality
+      Tests  1 failed | 7 passed (8)

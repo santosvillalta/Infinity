@@ -62,6 +62,9 @@ mesmo PR.
       Número novo só com reserva da coordenação em `docs/06-riscos-e-bugs/RESERVAS.md`. **O PR não edita `RESERVAS.md`**: é
       convenção (não há trava técnica) — a coordenação confere no diff e devolve o PR que mexer nele.
 - [ ] Nenhuma credencial, token, e-mail ou telefone real em código, teste, log, captura ou documento.
+- [ ] Nenhum caminho local do PC: pasta do usuário, pasta AppData, pasta de trabalho do Claude em `docs/evidence`, nem o nome do
+      usuário do Windows (nem em comentário). O teste `config/__tests__/evidence-local-paths.test.ts` barra e diz só arquivo:linha;
+      troque o caminho por um marcador (`<pasta temporária>`, `<repo>`).
 - [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
 - [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.
 - [ ] Depois do push, peça a revisão independente: `infinity-reviewer` sempre, e `infinity-financial-review` quando tocar
