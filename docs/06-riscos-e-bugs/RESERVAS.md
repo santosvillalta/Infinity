@@ -1,0 +1,38 @@
+# Reservas de números de risco e bug (R-xx, B-xx)
+
+> [Índice da documentação](../README.md) › [Riscos e bugs](RISK_REGISTER.md) › **Reservas**
+
+> **Arquivo só da coordenação** (decisão do dono, 18/10/2026): saiu do `RISK_REGISTER.md` para que nenhum PR precise editar uma linha
+> compartilhada ao registrar um risco. A coordenação reserva o número (ID → PR) aqui **antes** do PR usá-lo; o PR só acrescenta a
+> linha dele no `RISK_REGISTER.md`. Resumo por severidade: `pnpm risk:summary`.
+
+## Numeração de IDs — regra de coordenação (10/10/2026; arquivo próprio desde 18/10/2026)
+
+Motivo: PRs abertos em paralelo criaram IDs iguais com significados diferentes (R-41 na `main` = patch do Next; R-41–R-44
+no trilho de IA = provedor de IA e renumeração do patch; R-42–R-50 no PR #9; R-50 também no trilho do orçamento).
+
+**Regra:**
+1. Todo trilho de trabalho (PR ou PRs empilhados) tem a **própria faixa** (o próximo bloco livre) registrada nesta tabela **pela
+   coordenação**, depois de conferir os PRs abertos. Duas
+   reservas do mesmo bloco ⇒ quem fizer merge depois renumera.
+2. Um PR **nunca renumera** IDs da `main` nem de outro trilho. Colisão ⇒ quem renumera é o PR que está fora da sua faixa.
+3. Risco descoberto num PR mas que **existe na `main`** recebe o próximo número livre da faixa da `main` (bloco "71–90",
+   depois "91–110", "111–130" e agora "131–140", abaixo); a reserva (ID → PR) é anotada nesta tabela pela coordenação. Se o PR não for integrado, a linha vai para a `main`
+   num PR só de documentação. Vale para riscos registrados a partir de 10/10/2026 (não é retroativa: o R-42 do PR #9 e o
+   R-57 do trilho do orçamento ficam nas faixas dos trilhos). Antes de reservar, conferir as reservas dos PRs abertos; o
+   mesmo ID reservado por dois PRs ⇒ quem fizer merge depois renumera.
+4. `B-xx` (`BUG_TRIAGE.md`) não tem faixas: usa o próximo livre da `main` (hoje B-11), com a reserva (ID → PR) anotada aqui,
+   com o mesmo desempate da regra 3.
+
+Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encontra só riscos, nunca faixas.
+
+| Bloco | Dono | Situação / reservas |
+|---|---|---|
+| bloco 01–41 | `main` | usados; R-41 = patch do Next (definitivo) |
+| bloco 42–50 | PR #9 (Checkout Pro) | usados no PR como estão |
+| bloco 51–60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-59. O antigo R-50 desse trilho (cookie de pedido) é o **R-71** — a linha sai do trilho e as referências passam a R-71 |
+| bloco 61–70 | trilho de IA (PR #15 → #17 → #19 → #23) | **ao retomar:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
+| bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; corrigido no PR #21); R-72 (PR #13: pedido de orçamento público sem limite); R-73 (PR #13: frete a combinar pagável sem frete); R-74 – R-80 (PR de documentação de 10/10: achados baixos das revisões de #9, #21, #22, #24 e do trilho do orçamento); R-81 (PR #27: demonstração local não distingue token de teste de token real); B-10 (PR de documentação: e-mail de "orçamento pronto" prometido e não enviado); R-82 (PR #25: acompanhamento da revisão — testes e rótulo da auditoria); R-83 – R-90 (revisão do sistema de 10/10). **Faixa esgotada** |
+| bloco 91–110 | riscos da `main` (continuação da 71–90) | R-91 – R-98 (revisão do sistema de 10/10); R-99, R-100 (PR #34: conferência do delta, riscos preexistentes); R-101 (PR #36: revisão independente); R-102 (PR #43: revisão do PR #37, A6); reservados: R-103 – R-105 (PR #38), R-106 (PR #46), R-107, R-108 (PR #48); R-109 (PR #52), R-110 (PR #53: revisão independente); **bloco esgotado** |
+| bloco 111–130 | riscos da `main` (continuação da 91–110; decisão da coordenação, 11/10) | R-111 (PR #55: aviso do orçamento para e-mail digitado errado); R-112 – R-115 (PR dos baixos, parte 3: conferência do PR #54); R-116 (PR #58, login com o Google); R-117 – R-118 (PR #59, painel de impacto: e-mails do estorno e avisos que não saem); R-119 (PR #61, lembrete de pagamento); R-120 (reservado: PR #62, falar com o cliente); R-121 (reservado: PR #68, e-mails com a identidade da loja); R-122 – R-124 (reservados: sessão de E-mails, alertas por e-mail ao dono); R-125 (B1, 2FA do painel: sessão antiga revivia depois da troca de senha); R-126 (B1, revisão do #69: 1º cadastro do 2FA só com a senha); R-127 (B3, plano de emergência: sem tela de auditoria no painel — renumerado de R-126, que ficou com o 1º cadastro do 2FA do #69); R-128 (B3: acompanhamentos do plano de emergência); R-129 (PR #63, Financeiro e Custos: kit vendido sem custo gravado); R-130 (PR #63: lucro sem o frete cobrado; cupom e estorno parcial); **bloco esgotado** |
+| bloco 131–140 | riscos da `main` (continuação da 111–130) | R-131 – R-133 (PR #63, Financeiro e Custos: custo de frete ausente conta R$ 0 no lucro; margem sem `costs.read`; centavos do rateio do frete); R-134 (PR #69, 2FA do painel: resíduos da 3ª e da 4ª revisão); R-135 (pacote financeiro: orçamento com kit de estoque pelos componentes não vira pedido); R-136, R-137 (R-04, backup fora do PC — `claude/offsite-backup`: proteção do destino e origem não assinada; limites aceitos); **próximo livre: R-138** |

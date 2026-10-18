@@ -69,7 +69,8 @@
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
 | | [`R-02_2FA_PAINEL.md`](05-seguranca/R-02_2FA_PAINEL.md) | verificação em duas etapas no painel (senha + código do celular), códigos de recuperação, sessão com prazo, aviso de aparelho novo e reautenticação nas ações críticas; R-125 (sessão antiga revivia) | vivo |
 | | [`LOGIN_GOOGLE.md`](05-seguranca/LOGIN_GOOGLE.md) | "Entrar com o Google" na conta do cliente, atrás de uma chave desligada: fluxo, regras da conta (R-104/R-106 c), falhas, rollback; Apple planejada | vivo |
-| **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
+| **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; resumo gerado por `pnpm risk:summary` | vivo — **fonte de verdade dos riscos** |
+| | [`RESERVAS.md`](06-riscos-e-bugs/RESERVAS.md) | regra de numeração, blocos e reservas de R-xx/B-xx (próximo livre) | vivo — **só a coordenação edita** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | | [`BAIXOS_DINHEIRO_ACESSO.md`](06-riscos-e-bugs/BAIXOS_DINHEIRO_ACESSO.md) | PR dos baixos (parte 1): R-91, R-92, R-96, R-98 — cancelar × abrir Checkout Pro, notificação sem efeito, "Sair" e permissões, ordem de subida | vivo |
 | | [`BAIXOS_TEXTOS_TESTES.md`](06-riscos-e-bugs/BAIXOS_TEXTOS_TESTES.md) | PR dos baixos (parte 2a): B7 (orçamento aberto no painel não grava fora da trava), textos e testes das revisões dos PRs #33, #36, #37, #47 | vivo |
