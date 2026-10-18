@@ -1,0 +1,675 @@
+=== aviso de venda para o dono: DEPOIS do código, sobre 79e3a45 (main def5eab) — um arquivo por vez, banco de teste descartável, e-mail em memória
+=== typecheck 0 erros; eslint 0 erros (3 avisos antigos do payments.service); next build compila e gera as 18 páginas
+=== unidade 8/8 (aviso 5 — o 'sem fotos' entrou depois como asserção no mesmo teste —, templates 3); banco 149/151 (aviso 11, Atendimento 24, R-37 estoque 17, orçamentos 11 + 10, manutenção 17, admin-ops 27, prontidão do Google 1, insights 16, ops 15/17 — as 2 falhas só deste Windows: CRLF e zip)
+=== src/modules/notifications/__tests__/owner-notices.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/owner-notices.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/owner-notices.test.ts (5 tests) 33ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  20:16:41
+   Duration  4.67s (transform 1.11s, setup 73ms, collect 4.05s, tests 33ms, environment 0ms, prepare 224ms)
+
+=== exit 0 src/modules/notifications/__tests__/owner-notices.test.ts
+=== src/modules/notifications/__tests__/templates.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/templates.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/notifications/__tests__/templates.test.ts (3 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  20:16:47
+   Duration  4.80s (transform 1.15s, setup 47ms, collect 4.15s, tests 4ms, environment 0ms, prepare 260ms)
+
+=== exit 0 src/modules/notifications/__tests__/templates.test.ts
+=== tests/db/owner-sale-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/owner-sale-notice.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | tests/db/owner-sale-notice.test.ts > aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez
+[entrega] owner_sale falhou: send_failed
+
+ ✓ tests/db/owner-sale-notice.test.ts (11 tests) 8737ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 757ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 695ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 447ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 329ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 863ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 524ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  20:16:54
+   Duration  14.90s (transform 1.41s, setup 43ms, collect 5.59s, tests 8.74s, environment 0ms, prepare 202ms)
+
+=== exit 0 tests/db/owner-sale-notice.test.ts
+=== tests/db/stage26-support.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26-support.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/stage26-support.test.ts > 26 — criar e ownership > idempotência da criação: mesma chave (sequencial e simultânea) → UM atendimento, UMA mensagem, UM e-mail
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:129:38
+
+  126 try {
+  127   const number = await db.$transaction(async (tx) => {
+  128     const now = new Date();
+→ 129     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/stage26-support.test.ts > 26 — criar e ownership > idempotência da criação: mesma chave (sequencial e simultânea) → UM atendimento, UMA mensagem, UM e-mail
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:129:38
+
+  126 try {
+  127   const number = await db.$transaction(async (tx) => {
+  128     const now = new Date();
+→ 129     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > NOTA INTERNA nunca aparece para o cliente, nunca vai por e-mail, nem para analytics/auditoria; não muda estado
+prisma:error 
+Invalid `expect(db.supportMessage.create()` invocation in
+<repo>\tests\db\stage26-support.test.ts:168:36
+
+  165 const leaks = await db.$queryRaw<{ n: number }[]>`SELECT (SELECT count(*) FROM analytics_events WHERE meta::text LIKE '%SIGILOSA%') + (SELECT count(*) FROM audit_logs WHERE coalesce(after::text,'') || coalesce(before::text,'') LIKE '%SIGILOSA%') AS n`;
+  166 expect(Number(leaks[0].n)).toBe(0);
+  167 // cliente não pode ler anexo de nota (não há), nem nota via consulta de outra rota: nada interno no DTO
+→ 168 await expect(db.supportMessage.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_messages\" violates check constraint \"support_messages_internal_staff\"", severity: "ERROR", detail: Some("Failing row contains (5d476a91-737c-47e3-9e36-3a2db2d585c2, a647ff94-d302-4a0d-b678-c63d97adad49, customer, null, internal, tentativa, null, null, 2026-10-15 23:17:36.059+00)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.update()` invocation in
+<repo>\tests\db\stage26-support.test.ts:174:36
+
+  171 it("mensagem é imutável no banco (thread nunca é sobrescrita)", async () => {
+  172   const r = await create(A.id);
+  173   const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+→ 174   await expect(db.supportMessage.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.delete()` invocation in
+<repo>\tests\db\stage26-support.test.ts:175:36
+
+  172 const r = await create(A.id);
+  173 const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+  174 await expect(db.supportMessage.update({ where: { id: m.id }, data: { body: "reescrito" } })).rejects.toThrow(/imutável/);
+→ 175 await expect(db.supportMessage.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > provedor fora: a mensagem FICA gravada, o aviso vira 'failed'; o retry envia uma vez só e nunca duplica a mensagem
+[entrega] support_reply falhou: send_failed
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > sem Resend configurado não finge envio: 'failed/not_configured' e o adapter de console nem é chamado
+[entrega] support_case_created falhou: not_configured
+
+ ✓ tests/db/stage26-support.test.ts (24 tests) 23326ms
+   ✓ 26 — criar e ownership > cria com pedido do PRÓPRIO cliente: assunto do servidor, contexto, 1ª mensagem, aviso por e-mail sem o texto 797ms
+   ✓ 26 — criar e ownership > pedido de OUTRA pessoa = não encontrado (nada criado); categoria que exige pedido sem pedido = recusada 539ms
+   ✓ 26 — criar e ownership > regressão (E2E): pedido antigo vindo do atalho do pedido entra na lista mesmo com mais de 20 pedidos; pedido alheio nunca 14153ms
+   ✓ 26 — vínculo com pós-venda: comunicação NÃO altera o domínio > dúvida sobre a devolução: liga devolução + solicitação do mesmo pedido, NÃO cria devolução nem muda pedido/solicitação/devolução 1183ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  20:17:10
+   Duration  28.52s (transform 1.37s, setup 37ms, collect 4.68s, tests 23.33s, environment 0ms, prepare 185ms)
+
+=== exit 0 tests/db/stage26-support.test.ts
+=== tests/db/r37-stock-settlement.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r37-stock-settlement.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=a.753f34@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=b.e0835f@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: pedido 1 com pagamento recebido sem estoque alocado: expedição bloqueada até alocar o estoque ou estornar o pagamento`
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=a.753f34@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção
+[e-mail:dev] para=a2.3ff12b@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção
+[e-mail:dev] para=a2.3ff12b@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente
+[e-mail:dev] para=h1.8dd5a6@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente
+[e-mail:dev] para=h2.8458c0@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais
+[e-mail:dev] para=pixa.a07110@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais
+[e-mail:dev] para=pixa.a07110@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
+[e-mail:dev] para=pixb.34da73@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
+[e-mail:dev] para=pixb-outro.3cd948@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.6dc767@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc-outro.77a006@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.6dc767@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.6dc767@exemplo.com assunto=Pedido 9: reembolso concluído
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção
+[e-mail:dev] para=pixd.0ac0dd@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção
+[e-mail:dev] para=pixd.0ac0dd@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race0.1d31f0@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race0.1d31f0@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race1.fc9f3e@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race1.fc9f3e@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race2.30b0a4@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race2.30b0a4@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race3.c89d9b@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race3.c89d9b@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race4.133d98@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race4.133d98@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race5.626793@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race5.626793@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race6.f3ce5b@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race6.f3ce5b@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race7.6efd04@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race7.6efd04@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race8.24a3ce@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race8.24a3ce@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race9.ff604b@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race9.ff604b@exemplo.com assunto=Pagamento do pedido 21 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.975371@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.975371@exemplo.com assunto=Pedido 22: reembolso iniciado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.975371@exemplo.com assunto=Pedido 22: reembolso concluído
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr0.f069ca@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr0.f069ca@exemplo.com assunto=Pagamento do pedido 23 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr1.7e52c0@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr1.7e52c0@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr2.f43176@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr2.f43176@exemplo.com assunto=Pagamento do pedido 25 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr3.d288ef@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr3.d288ef@exemplo.com assunto=Pagamento do pedido 26 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr4.0c4a94@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr4.0c4a94@exemplo.com assunto=Pagamento do pedido 27 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado)
+[e-mail:dev] para=man.71ec38@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado
+[e-mail:dev] para=card.7e19ec@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado
+[e-mail:dev] para=card.7e19ec@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7.76c39b@exemplo.com assunto=Pedido 30 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7-b.7281fd@exemplo.com assunto=Pedido 31 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7.76c39b@exemplo.com assunto=Pagamento do pedido 30 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 8: UNKNOWN → cliente tenta outro método (10× em paralelo) → nenhuma cobrança concorrente
+[e-mail:dev] para=unk8.8ebee6@exemplo.com assunto=Pedido 32 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera
+[e-mail:dev] para=unk9u.e7a85b@exemplo.com assunto=Pedido 33 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera
+[e-mail:dev] para=unk9.e85ae6@exemplo.com assunto=Pedido 34 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > limite de tentativas por pedido (anti-abuso da realocação)
+[e-mail:dev] para=lim.eeaab8@exemplo.com assunto=Pedido 35 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc0.099f65@exemplo.com assunto=Pedido 36 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc0.099f65@exemplo.com assunto=Pagamento do pedido 36 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc1.548762@exemplo.com assunto=Pedido 37 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc1.548762@exemplo.com assunto=Pagamento do pedido 37 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc2.7744cc@exemplo.com assunto=Pedido 38 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc2.7744cc@exemplo.com assunto=Pagamento do pedido 38 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc3.ca2796@exemplo.com assunto=Pedido 39 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc3.ca2796@exemplo.com assunto=Pagamento do pedido 39 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc4.62107f@exemplo.com assunto=Pedido 40 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc4.62107f@exemplo.com assunto=Pagamento do pedido 40 aprovado
+
+ ✓ tests/db/r37-stock-settlement.test.ts (17 tests) 31091ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível 1645ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção 648ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente 769ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais 673ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo 1170ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve 1265ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção 783ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa 6737ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve 1075ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum 3697ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado) 890ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado 715ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra 1216ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 8: UNKNOWN → cliente tenta outro método (10× em paralelo) → nenhuma cobrança concorrente 622ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera 1047ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > limite de tentativas por pedido (anti-abuso da realocação) 917ms
+   ✓ 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×) 3541ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  20:17:40
+   Duration  37.09s (transform 1.47s, setup 56ms, collect 5.24s, tests 31.09s, environment 0ms, prepare 328ms)
+
+=== exit 0 tests/db/r37-stock-settlement.test.ts
+=== tests/db/quote-review-fixes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-review-fixes.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 9731ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1384ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido 470ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado 646ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número 442ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 1708ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  20:18:19
+   Duration  16.74s (transform 1.80s, setup 51ms, collect 6.30s, tests 9.73s, environment 0ms, prepare 256ms)
+
+=== exit 0 tests/db/quote-review-fixes.test.ts
+=== tests/db/maintenance.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/maintenance.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/maintenance.test.ts (17 tests) 5415ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  20:18:39
+   Duration  12.26s (transform 1.64s, setup 45ms, collect 6.19s, tests 5.42s, environment 0ms, prepare 247ms)
+
+=== exit 0 tests/db/maintenance.test.ts
+=== tests/db/quotes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quotes.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual
+[e-mail:dev] para=estado@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=cliente@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=expirado@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 foi atualizado
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=comlivre@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=sempreco@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=semfrete@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=desativada@exemplo.com assunto=Seu orçamento 15 está pronto
+
+ ✓ tests/db/quotes.test.ts (10 tests) 14018ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 587ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 531ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 796ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 1313ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 2450ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  20:18:55
+   Duration  22.47s (transform 2.86s, setup 69ms, collect 7.22s, tests 14.02s, environment 1ms, prepare 414ms)
+
+=== exit 0 tests/db/quotes.test.ts
+=== tests/db/admin-ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:288:42
+
+  285 return db.$transaction(async (tx) => {
+  286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  287   const before = await ownStock(tx, input.productId);
+→ 288   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 1caee670-a3e2-4a74-aeb2-bd444cf848c1 (atual 1, movimento -4)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 15802ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 354ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1738ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  20:19:22
+   Duration  25.72s (transform 4.24s, setup 57ms, collect 8.97s, tests 15.80s, environment 1ms, prepare 335ms)
+
+=== exit 0 tests/db/admin-ops.test.ts
+=== tests/db/google-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-readiness.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/google-readiness.test.ts (1 test) 394ms
+   ✓ prontidão × adaptador de teste do login com o Google > GOOGLE_OAUTH_MODE=fixture → BLOCKED e citado; real (padrão) → não conta 389ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  20:19:50
+   Duration  6.82s (transform 2.01s, setup 65ms, collect 5.52s, tests 394ms, environment 1ms, prepare 380ms)
+
+=== exit 0 tests/db/google-readiness.test.ts
+=== tests/db/insights.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/insights.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/insights.test.ts (16 tests) 15506ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  20:20:00
+   Duration  25.03s (transform 2.99s, setup 163ms, collect 7.97s, tests 15.51s, environment 1ms, prepare 698ms)
+
+=== exit 0 tests/db/insights.test.ts
+=== tests/db/ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/ops.test.ts (17 tests | 2 failed) 57777ms
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 1545ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83) 2254ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 893ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 458ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 17ms
+     → scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 627ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 322ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 1250ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 42578ms
+     → Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/** Verificação HTTP-equivalente do fluxo prévia → confirmação usando os serviços reais. */
+import { db } from \"@/lib/db\";
+import { roles } from \"@config/roles\";
+import { previewMercadoLivreSales, applyMercadoLivreSales, parseSalesCsv } from \"@/modules/imports/imports.service\";
+import { readFileSync } from \"node:fs\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+async function main() {
+  assertNotProduction(\"scripts/dev/import-http-check.ts\");
+  const u = { id: (await db.user.findFirstOrThrow()).id, email: \"a\", name: \"a\", roles: [\"admin\"], permissions: [...roles.admin] } as never;
+  const rows = parseSalesCsv(readFileSync(\"/tmp/vendas.csv\", \"utf8\"));
+  const p = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  console.log(\"PREVIA\", JSON.stringify(p.counts), \"pedidos_antes=\", await db.channelOrder.count());
+  const r = await applyMercadoLivreSales(u, p.importId);
+  console.log(\"APLICADA criados=\", r.created.channelOrders.length, \"itens=\", r.created.items);
+  const p2 = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  const r2 = await applyMercadoLivreSales(u, p2.importId);
+  console.log(\"REIMPORT criados=\", r2.created.channelOrders.length, \"duplicados=\", r2.skipped.duplicated.length, \"total_pedidos=\", await db.channelOrder.count());
+  const k = await db.$queryRaw`SELECT revenue_cents, cost_cents, channel_fee_cents, shipping_cost_cents, profit_cents, orders_count, items_count FROM v_weekly_kpis WHERE week_start='2026-09-07' AND channel_code='mercado_livre'`;
+  console.log(\"KPI\", JSON.stringify(k, (_, v) => (typeof v === \"bigint\" ? Number(v) : v)));
+  console.log(\"ID_PREVIA\", p2.importId);
+  await db.$disconnect();
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:159:66
+    157|     const { readdirSync, readFileSync } = await import("node:fs");
+    158|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    159|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    160|   });
+    161| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:242:5
+    240|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    241|     const zip = path.join(dir, "pacote.zip");
+    242|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    243|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    244|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  20:20:29
+   Duration  66.64s (transform 2.61s, setup 54ms, collect 7.58s, tests 57.78s, environment 0ms, prepare 387ms)
+
+=== exit 1 tests/db/ops.test.ts
+=== DONE

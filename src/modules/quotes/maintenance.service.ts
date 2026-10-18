@@ -8,6 +8,7 @@
  *  - schema `.strict()`: campo extra é recusado (sem mass assignment); preço/estado/origem nunca vêm do cliente.
  */
 import { randomUUID } from "node:crypto";
+import { notifyOwnerQuoteRequest } from "@/modules/notifications/owner-notices";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -74,7 +75,7 @@ export async function requestPublicMaintenance(raw: unknown, photos: IncomingPho
   const clean = cleanPhotos(photos);
   const hit = hitPublicQuoteRequest(input.contact.email, ctx.ip);
   if (!hit.allowed) throw await publicQuoteRefused("criacao", hit, input.contact.email, ctx.ip);
-  return createMaintenance(input, clean);
+  return createMaintenance(input, clean, { notifyOwner: true });
 }
 
 /** Cria a solicitação. Fotos validadas/limpas ANTES de qualquer gravação; falha no banco apaga o que foi salvo. */
@@ -98,7 +99,7 @@ function cleanPhotos(photos: IncomingPhoto[]) {
   });
 }
 
-async function createMaintenance(input: MaintenanceRequest, clean: ReturnType<typeof cleanPhotos>) {
+async function createMaintenance(input: MaintenanceRequest, clean: ReturnType<typeof cleanPhotos>, opts: { notifyOwner?: boolean } = {}) {
   // chaves geradas aqui — nada do nome/caminho do cliente
   const folder = `maintenance/${new Date().toISOString().slice(0, 7)}/${randomUUID()}`;
   const stored = clean.map((c) => ({ key: `${folder}/${randomUUID()}.${c.ext}`, ...c }));
@@ -125,6 +126,8 @@ async function createMaintenance(input: MaintenanceRequest, clean: ReturnType<ty
         after: { number: String(q.number), issues: input.issues, photos: stored.length, idempotencyKey: input.idempotencyKey ?? null } }, tx);
       return q;
     });
+    // aviso ao dono de NOVO pedido de manutenção (só o pedido público; uma vez; falha não afeta o pedido do cliente)
+    if (opts.notifyOwner) await notifyOwnerQuoteRequest(quote.id).catch(() => undefined);
     return { quoteNumber: String(quote.number), reused: false, groups };
   } catch (e) {
     await Promise.all(stored.map((s) => storage.delete(s.key)));     // sem arquivo órfão

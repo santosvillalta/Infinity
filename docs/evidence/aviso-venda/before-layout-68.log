@@ -1,0 +1,49 @@
+# ANTES (17/10/2026, #64 sobre o #68 d0ae056): o aviso de venda e o de orçamento/manutenção ainda usam o 'extra' (removido pelo #68) — os testes novos (blocos, textos explicativos, sem contatos) falham
+
+=== src/modules/notifications/__tests__/owner-notices.test.ts ===
+   × aviso de venda > itens com foto, opção, quantidade, preço unitário e total; total do pedido; frete; destino só cidade/UF; botão do painel 10ms
+     → Pixel LED P3.9 outdoor: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'Pixel LED P3.9 outdoor'
+   × aviso de venda > texto do produto é escapado no HTML (pelo layout, sem escapeHtml à mão) 7ms
+     → expected '<!doctype html><html lang="pt-BR"><he…' to contain '&lt;5V&gt;'
+   × aviso de venda > textos explicativos: o que aconteceu, o que fazer agora, de onde vem o prazo, por que não vêm os dados do cliente, onde ver 2ms
+     → O que fazer agora:: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'O que fazer agora:'
+   × aviso de novo pedido de orçamento / manutenção > orçamento: assunto, itens do catálogo com quantidade; item descrito pelo cliente sem o texto; botão do painel 1ms
+     → expected 'Novo pedido de orçamento nº 77\n\nUm …' to contain '3× Pixel LED P3.9 outdoor (100 unidad…'
+   × aviso de novo pedido de orçamento / manutenção > textos explicativos: o que aconteceu, o que fazer agora e por que o contato do cliente não vem; sem contatos de Empresa; texto livre nunca 1ms
+     → Um cliente pediu um orçamento pelo site.: expected 'Novo pedido de orçamento nº 77\n\nUm …' to contain 'Um cliente pediu um orçamento pelo si…'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de venda > itens com foto, opção, quantidade, preço unitário e total; total do pedido; frete; destino só cidade/UF; botão do painel
+AssertionError: Pixel LED P3.9 outdoor: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'Pixel LED P3.9 outdoor'
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de venda > texto do produto é escapado no HTML (pelo layout, sem escapeHtml à mão)
+AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain '&lt;5V&gt;'
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de venda > textos explicativos: o que aconteceu, o que fazer agora, de onde vem o prazo, por que não vêm os dados do cliente, onde ver
+AssertionError: O que fazer agora:: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'O que fazer agora:'
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de novo pedido de orçamento / manutenção > orçamento: assunto, itens do catálogo com quantidade; item descrito pelo cliente sem o texto; botão do painel
+AssertionError: expected 'Novo pedido de orçamento nº 77\n\nUm …' to contain '3× Pixel LED P3.9 outdoor (100 unidad…'
+- 3× Pixel LED P3.9 outdoor (100 unidades)
++ 3 × Pixel LED P3.9 outdoor (100 unidades)
++ 2 × item descrito pelo cliente
+     74|     expect(m.text).toContain("3× Pixel LED P3.9 outdoor (100 unidades)…
+     75|     expect(m.text).toContain("2× item descrito pelo cliente");
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de novo pedido de orçamento / manutenção > textos explicativos: o que aconteceu, o que fazer agora e por que o contato do cliente não vem; sem contatos de Empresa; texto livre nunca
+AssertionError: Um cliente pediu um orçamento pelo site.: expected 'Novo pedido de orçamento nº 77\n\nUm …' to contain 'Um cliente pediu um orçamento pelo si…'
++ 2 × item descrito pelo cliente
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+=== tests/db/owner-sale-notice.test.ts ===
+   × aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 592ms
+     → expected 'Nova venda nº 1\n\nPagamento confirma…' to contain 'São Paulo/SP'
+   × aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 409ms
+     → O que fazer agora:: expected 'Nova venda nº 2\n\nPagamento confirma…' to contain 'O que fazer agora:'
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 408ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 373ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 594ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 493ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/owner-sale-notice.test.ts > aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente)
+AssertionError: expected 'Nova venda nº 1\n\nPagamento confirma…' to contain 'São Paulo/SP'
+ FAIL  tests/db/owner-sale-notice.test.ts > aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site
+AssertionError: O que fazer agora:: expected 'Nova venda nº 2\n\nPagamento confirma…' to contain 'O que fazer agora:'
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+=== FIM ===

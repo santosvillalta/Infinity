@@ -30,6 +30,7 @@ const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { lab
   DOMAIN_MATCH: { scope: "tecnica" }, MP_CREDENTIALS: { scope: "tecnica" }, MP_WEBHOOK_SECRET: { scope: "tecnica" }, MP_WEBHOOK_URL: { scope: "tecnica" },
   EMAIL: { scope: "tecnica" }, IMAGES_STORAGE: { scope: "tecnica" }, MERCADO_LIVRE: { scope: "tecnica", action: { label: "Ver integrações", href: "/admin/integracoes" } },
   SEED_PASSWORD_ENV: { scope: "tecnica" },
+  OWNER_SALE_NOTICE: { scope: "comercial", action: { label: "Configurar em Empresa", href: "/admin/empresa" } },
   MELHOR_ENVIO: { scope: "tecnica", action: { label: "Configurar frete", href: "/admin/frete" } },
   ADMIN: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
   ADMIN_MFA: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
@@ -341,6 +342,15 @@ async function shippingCheck(env: Env): Promise<Check[]> {
   ];
 }
 
+/** Aviso de venda por e-mail para a loja (AVISO_DE_VENDA.md): sem e-mail, vendas pagas não geram aviso — só um aviso, não bloqueia. */
+async function ownerSaleNoticeCheck(): Promise<Check> {
+  // import tardio: o aviso de venda chega ao layout dos e-mails e ao `runtime-guard`, que importa este arquivo (evita ciclo de módulos — o #68 trouxe o layout)
+  const { ownerNoticeEmail } = await import("@/modules/notifications/owner-notices");
+  const on = await ownerNoticeEmail();
+  return { id: "OWNER_SALE_NOTICE", area: "operação", label: "Aviso de venda por e-mail para a loja", status: on ? "READY" : "WARNING",
+    detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };
+}
+
 async function legalChecks(): Promise<Check[]> {
   const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
     ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
@@ -371,7 +381,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

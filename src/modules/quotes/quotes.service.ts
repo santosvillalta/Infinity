@@ -13,6 +13,7 @@
  *  - RBAC (`quotes.write`) e auditoria em toda mutação administrativa.
  */
 import { createHash } from "node:crypto";
+import { notifyOwnerQuoteRequest } from "@/modules/notifications/owner-notices";
 import { computeQuoteTotals, quoteValuesFingerprint } from "./quote-values";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
@@ -208,7 +209,10 @@ export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null 
   const lines = await quoteRequestLines(input);
   const hit = hitPublicQuoteRequest(input.email, ctx.ip);
   if (!hit.allowed) throw await publicQuoteRefused("criacao", hit, input.email, ctx.ip);
-  return createRequestedQuote(input, lines, "site");
+  const created = await createRequestedQuote(input, lines, "site");
+  // aviso ao dono de NOVO pedido (opção ligada por padrão; uma vez por orçamento; falha não afeta o pedido do cliente)
+  await notifyOwnerQuoteRequest(created.quoteId).catch(() => undefined);
+  return created;
 }
 
 /**
