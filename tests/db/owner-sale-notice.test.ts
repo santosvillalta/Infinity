@@ -19,6 +19,7 @@ import { getOwnerNoticeSettings, updateOwnerNoticeSettings } from "@/modules/sto
 import { runReadiness } from "@/modules/ops/readiness";
 
 const OWNER = "dono.loja@exemplo.com";
+const ALERTS_KEY = "notifications.alerts_email";
 const sent: EmailMessage[] = [];
 let failMail = false;
 let n = 0;
@@ -172,8 +173,31 @@ describe("painel Empresa e prontidão", () => {
     await updateOwnerNoticeSettings(admin, { email: "vendas@exemplo.com", quoteRequests: false });
     expect(await getOwnerNoticeSettings(admin)).toEqual({ email: "vendas@exemplo.com", quoteRequests: false });
     await expect(updateOwnerNoticeSettings(admin, { email: "nao-e-email", quoteRequests: true })).rejects.toThrow();
-    await updateOwnerNoticeSettings(admin, { email: "", quoteRequests: true });                      // apagar = parar de enviar
+    // M-1 do Revisor (#64): o e-mail de avisos de venda é o destino de RESERVA dos alertas de segurança (#70) — só se esvazia quando o campo de alertas
+    // tem um e-mail válido (aqui, o de alertas do próprio teste); sem isso, esvaziar desligaria os alertas em silêncio
+    await db.setting.upsert({ where: { key: ALERTS_KEY }, update: { value: "alertas@exemplo.com" as never }, create: { key: ALERTS_KEY, value: "alertas@exemplo.com" as never, type: "string", group: "notifications", label: "E-mail para alertas de segurança" } });
+    await updateOwnerNoticeSettings(admin, { email: "", quoteRequests: true });                      // apagar = parar de enviar (os alertas seguem pelo campo próprio)
     expect(await getOwnerNoticeSettings(admin)).toEqual({ email: "", quoteRequests: true });
+    await db.setting.deleteMany({ where: { key: ALERTS_KEY } });
+  });
+
+  it("M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa", async () => {
+    const auditar = () => db.auditLog.count({ where: { action: "setting.updated", entityId: OWNER_SETTINGS.email } });
+    for (const alertas of [null, "", "   ", "[CONFIGURAR_ALERTS_EMAIL]", "isso-nao-e-email"] as const) {
+      if (alertas === null) await db.setting.deleteMany({ where: { key: ALERTS_KEY } });
+      else await db.setting.upsert({ where: { key: ALERTS_KEY }, update: { value: alertas as never }, create: { key: ALERTS_KEY, value: alertas as never, type: "string", group: "notifications", label: "E-mail para alertas de segurança" } });
+      await setOwner(OWNER);
+      const antes = await auditar();
+      await expect(updateOwnerNoticeSettings(admin, { email: "", quoteRequests: true }), String(alertas)).rejects.toThrow(/alertas de seguran/i);
+      expect((await getOwnerNoticeSettings(admin)).email, String(alertas)).toBe(OWNER);                // nada mudou
+      expect(await auditar(), String(alertas)).toBe(antes);                                           // e nada foi auditado
+    }
+    // trocar por OUTRO e-mail válido é permitido (o destino de reserva continua existindo)
+    await updateOwnerNoticeSettings(admin, { email: "outro.dono@exemplo.com", quoteRequests: true });
+    expect((await getOwnerNoticeSettings(admin)).email).toBe("outro.dono@exemplo.com");
+    // e a prontidão de produção segue com destino: o campo de avisos preenchido sustenta os alertas
+    await setOwner(OWNER);
+    await db.setting.deleteMany({ where: { key: ALERTS_KEY } });
   });
 
   it("prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto", async () => {

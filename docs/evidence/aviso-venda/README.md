@@ -32,3 +32,9 @@ Também: `readiness.ts` e `owner-notices.ts` passaram a importar `owner-notices`
 |---|---|
 | `before-n1-stepup.log` | ANTES: com o 2FA do #69 na `main`, o teste estático `admin-step-up.test.ts` (listas de chaves e de actions atualizadas) falha — `store.owner_notices` é chave `store.*` sem `stepUp` nem `stepUpExempt`. |
 | `after-n1-stepup.log` | DEPOIS: `stepUp: true` + `await requireStepUp(u, fd, "store.owner_notices")` como primeira espera de `saveOwnerNoticesAction` + `<StepUpField id="su-avisos">` na seção da tela Empresa: estático 12/12, impacto 38, link-style 13, aviso de venda (unitário 9, banco 12), portas laterais 7, `production-blockers` 15, layout/textos, `ops` 15/17 (2 falhas só do Windows). Doc §11 do `AVISO_DE_VENDA.md`. |
+
+**Junção com a `main` `13be590` (#70 já dentro) e M-1 do Revisor (17/10/2026)**
+| Arquivo | O que prova |
+|---|---|
+| `before-m1-reserva.log` | ANTES: `updateOwnerNoticeSettings` esvazia `notifications.owner_email` com o campo de alertas vazio, só com espaços, com marcador `[CONFIGURAR…]` ou inválido — o teste novo ("M-1 do Revisor") falha. |
+| `after-m1-reserva.log` | DEPOIS: recusa com mensagem clara (nada gravado, nada auditado); com o campo de alertas válido, esvaziar pode; trocar por outro e-mail válido pode. As suítes do #64 e do #70 juntas verdes (aviso de venda 13, alertas 27 + 7, estático de reautenticação 12, impacto 39, link-style 13, portas laterais 7, bloqueios de produção 15, layout/textos, Falar com o cliente). Doc: `AVISO_DE_VENDA.md` §2. |

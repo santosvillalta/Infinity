@@ -36,7 +36,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
     <Section title="Avisos por e-mail para a loja" description="A cada venda paga, um e-mail “Nova venda nº … — prepare o pacote e despache até …”, com fotos, itens, total, frete e só a cidade do cliente. Nada vai ao cliente."
       actions={owner.email ? <Badge tone="success">Ligado</Badge> : <Badge tone="warning">Sem e-mail — nenhum aviso sai</Badge>}>
       <form action={saveOwnerNoticesAction} className="grid gap-4 md:grid-cols-2" data-testid="avisos-loja">
-        <FieldLabel label="E-mail para avisos de venda" hint="Vazio = não envia. Pode ser o seu e-mail ou o da equipe que despacha.">
+        <FieldLabel label="E-mail para avisos de venda" hint="Vazio = não envia. Pode ser o seu e-mail ou o da equipe que despacha. Este e-mail também recebe os alertas de segurança enquanto o campo de alertas estiver vazio — por isso só dá para esvaziá-lo se o campo de alertas estiver preenchido.">
           <Input name="email" type="email" defaultValue={owner.email} placeholder="ex.: vendas@suaempresa.com.br" /></FieldLabel>
         <label className="flex min-h-11 items-start gap-3 self-end text-sm md:pb-2">
           <input type="checkbox" name="quoteRequests" defaultChecked={owner.quoteRequests} className="mt-0.5 h-5 w-5 shrink-0" />

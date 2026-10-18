@@ -23,7 +23,7 @@ vem **antes** do código; teste antes; revisão independente; capturas do e-mail
 
 ## 2. Configuração (painel → Empresa)
 
-- **"E-mail para avisos de venda"** (`notifications.owner_email`): vazio = **não envia** nada; a prontidão avisa (WARNING).
+- **"E-mail para avisos de venda"** (`notifications.owner_email`): vazio = **não envia** nada; a prontidão avisa (WARNING). **Destino de reserva dos alertas de segurança (#70):** enquanto o campo "E-mail para alertas de segurança" estiver vazio, com marcador ou inválido, é este e-mail que recebe os alertas. Por isso (M-1 do Revisor) `updateOwnerNoticeSettings` **recusa esvaziar** este e-mail quando o campo de alertas não tem um e-mail válido — a mesma regra, espelhada, que o #70 já aplica ao campo de alertas. Trocar por OUTRO e-mail válido pode. Teste: `tests/db/owner-sale-notice.test.ts` ("M-1 do Revisor"); `before-m1-reserva.log` falha, `after-m1-reserva.log` passa. **Rollback:** reverter o commit (volta a poder esvaziar).
 - **"Avisar também novos pedidos de orçamento e manutenção"** (`notifications.owner_quote_requests`): ligado por padrão.
 - As duas chaves entram no seed (bancos novos) e são criadas na primeira gravação se faltarem (bancos existentes: o seed só
   cria o que falta, nunca sobrescreve).

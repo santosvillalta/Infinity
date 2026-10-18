@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting } from "@/modules/settings/settings.service";
+import { alertConfig } from "@config/security-alerts";
 
 const PENDENTE = (key: string) => `[CONFIGURAR_${key.replace(/^.*\./, "").toUpperCase()}]`;
 const real = (v: unknown) => (typeof v === "string" && v.trim() !== "" && !v.startsWith("[CONFIGURAR") ? v : "");
@@ -96,6 +97,13 @@ const ownerSchema = z.object({
   quoteRequests: z.union([z.boolean(), z.literal("on")]).optional().transform((v) => v === true || v === "on"),
 });
 
+/** O campo próprio dos alertas de segurança tem um e-mail válido? (vazio, marcador `[CONFIGURAR…]` ou inválido = os alertas caem no e-mail de avisos de venda.) */
+async function alertsEmailValid(): Promise<boolean> {
+  const row = await db.setting.findUnique({ where: { key: alertConfig.settings.alertsEmail } });
+  const v = real(row?.value).trim();
+  return !!v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+}
+
 /** Salva a seção (auditado por `updateSetting`). Banco existente sem as chaves: cria antes (só o que falta — o seed faz igual). */
 export async function updateOwnerNoticeSettings(user: SessionUser, raw: unknown) {
   requirePermission(user, "settings.write");
@@ -103,7 +111,13 @@ export async function updateOwnerNoticeSettings(user: SessionUser, raw: unknown)
   for (const r of OWNER_ROWS) await db.setting.upsert({ where: { key: r.key }, update: {}, create: { ...r, value: r.value as never } });
   const atual = await getOwnerNoticeSettings(user);
   const alterados: string[] = [];
-  if (input.email.toLowerCase() !== atual.email.toLowerCase()) { await updateSetting(user, OWNER.email, input.email.toLowerCase()); alterados.push("e-mail para avisos de venda"); }
+  if (input.email.toLowerCase() !== atual.email.toLowerCase()) {
+    // M-1 do Revisor (#64): este e-mail é também o destino de RESERVA dos alertas de segurança (#70) enquanto o campo próprio dos alertas estiver
+    // vazio, marcador ou inválido — esvaziá-lo desligaria os alertas em silêncio (mesma regra, espelhada, do campo de alertas)
+    if (!input.email && atual.email && !(await alertsEmailValid()))
+      throw new ValidationError("Este e-mail também recebe os alertas de segurança enquanto o campo “E-mail para alertas de segurança” estiver vazio. Preencha esse campo antes de esvaziar este, ou troque por outro endereço.", "email");
+    await updateSetting(user, OWNER.email, input.email.toLowerCase()); alterados.push("e-mail para avisos de venda");
+  }
   if (input.quoteRequests !== atual.quoteRequests) { await updateSetting(user, OWNER.quoteRequests, input.quoteRequests); alterados.push("avisos de pedidos de orçamento"); }
   return { changed: alterados };
 }

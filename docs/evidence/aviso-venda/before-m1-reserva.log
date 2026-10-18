@@ -1,0 +1,19 @@
+# ANTES (17/10/2026, #64 sobre a main 13be590 com o #70 — M-1 do Revisor): updateOwnerNoticeSettings deixa esvaziar notifications.owner_email mesmo com o campo de alertas vazio/marcador/inválido (destino de reserva dos alertas)
+
+=== tests/db/owner-sale-notice.test.ts ===
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 864ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 494ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 525ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 434ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 330ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 799ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 645ms
+   × painel Empresa e prontidão > M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa 81ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 337ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/owner-sale-notice.test.ts > painel Empresa e prontidão > M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa
+AssertionError: promise resolved "{ changed: [ 'e-mail para avisos d…' ] }" instead of rejecting
+- [Error: rejected promise]
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+=== FIM ===
