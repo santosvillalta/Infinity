@@ -1,0 +1,22 @@
+# ANTES (17/10/2026, #64 sobre a main 64a0c07 com o 2FA do #69 — N-1 da revisão): o teste estático do #69 reprova store.owner_notices (sem stepUp) e as duas listas novas
+
+=== config/__tests__/admin-step-up.test.ts ===
+   × reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento 12ms
+     → expected [ 'access.deactivate', …(31) ] to deeply equal [ 'access.deactivate', …(32) ]
+   × reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança) 2ms
+     → expected [ …(35) ] to deeply equal [ …(36) ]
+   × reautenticação nas ações críticas > chave financeira, de acesso, da loja, de cliente ou COM EFEITO EM DINHEIRO sem reautenticação tem o motivo escrito (`stepUpExempt`) 2ms
+     → chaves sensíveis sem `stepUp` e sem `stepUpExempt`: expected [ 'store.owner_notices' ] to deeply equal []
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 2707ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69) 349ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 1025ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento
+AssertionError: expected [ 'access.deactivate', …(31) ] to deeply equal [ 'access.deactivate', …(32) ]
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)
+AssertionError: expected [ …(35) ] to deeply equal [ …(36) ]
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > chave financeira, de acesso, da loja, de cliente ou COM EFEITO EM DINHEIRO sem reautenticação tem o motivo escrito (`stepUpExempt`)
+AssertionError: chaves sensíveis sem `stepUp` e sem `stepUpExempt`: expected [ 'store.owner_notices' ] to deeply equal []
+ Test Files  1 failed (1)
+      Tests  3 failed | 9 passed (12)
+=== FIM ===

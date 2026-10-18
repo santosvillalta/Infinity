@@ -1,0 +1,64 @@
+# DEPOIS (17/10/2026): blocos do layout único do #68, textos explicativos e sem contatos de Empresa. typecheck e eslint limpos; ops.test.ts 15/17 (2 falhas só do Windows).
+
+=== src/modules/notifications/__tests__/owner-notices.test.ts ===
+   × aviso de venda > textos explicativos: o que aconteceu, o que fazer agora, de onde vem o prazo, por que não vêm os dados do cliente, onde ver 16ms
+     → o cliente só recebe o aviso de envio quando o pedido for marcado como enviado: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'o cliente só recebe o aviso de envio …'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts > aviso de venda > textos explicativos: o que aconteceu, o que fazer agora, de onde vem o prazo, por que não vêm os dados do cliente, onde ver
+AssertionError: o cliente só recebe o aviso de envio quando o pedido for marcado como enviado: expected 'Nova venda nº 1234\n\nPagamento confi…' to contain 'o cliente só recebe o aviso de envio …'
++ 2× Pixel LED P3.9 outdoor (100 unidades) — R$ 99,75 cada — R$ 199,50
++ 1× Fonte <5V> 40A — R$ 25,00 cada — R$ 25,00
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+=== tests/db/owner-sale-notice.test.ts ===
+ ✓ tests/db/owner-sale-notice.test.ts (12 tests) 9926ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 925ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 569ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 533ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 528ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 421ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 749ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 824ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 392ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 82ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 25ms
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (17 tests) 58ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (23 tests) 64ms
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+=== config/__tests__/admin-action-impact.test.ts ===
+ ✓ config/__tests__/admin-action-impact.test.ts (38 tests) 842ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 609ms
+ Test Files  1 passed (1)
+      Tests  38 passed (38)
+=== FIM ===
+
+# Vizinhas
+=== tests/db/ops.test.ts ===
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 11ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 43490ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+=== tests/db/production-blockers.test.ts ===
+      Tests  15 passed (15)
+=== tests/db/payment-reminder.test.ts ===
+      Tests  16 passed (16)
+=== tests/db/r121-refund-emails-contacts.test.ts ===
+      Tests  4 passed (4)
+=== tests/db/quote-admin-flow.test.ts ===
+      Tests  8 passed (8)
+=== tests/db/orders.test.ts ===
+      Tests  14 passed (14)
+=== FIM ===

@@ -1,0 +1,145 @@
+/**
+ * Avisos por e-mail para o DONO (docs/03-funcionalidades/AVISO_DE_VENDA.md): NOVA VENDA (no mesmo ponto em que o pedido vira
+ * pago e sai o "pagamento aprovado" ao cliente) e NOVO PEDIDO de orçamento/manutenção (opção, ligada por padrão).
+ *  - Uma vez por evento: fila de avisos da Etapa 26 (`notification_deliveries`, `event_key` único + claim atômico + retry).
+ *  - Chamado DEPOIS do commit e sempre em try/catch por quem chama: falha aqui nunca mexe em pedido, pagamento ou estoque.
+ *  - Montado na hora do envio, lendo o estado atual. Do cliente, só cidade/UF; nunca nome, endereço, contato, documento ou
+ *    texto livre (orçamento).
+ *  - Layout ÚNICO do #68 (blocos, sem HTML cru) e textos explicativos (docs/03-funcionalidades/AVISO_DE_VENDA.md §10): o que aconteceu,
+ *    o que fazer agora, de onde vem o prazo, por que o cliente não aparece, onde ver. Aviso interno: SEM os contatos de Empresa no rodapé.
+ */
+import { db } from "@/lib/db";
+import { formatBRL } from "@/lib/money";
+import { getSetting } from "@/modules/settings/settings.service";
+import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
+import { groupByCode } from "@config/maintenance";
+import { loadEmailBrand } from "./email-brand";
+import { publicBaseUrl, renderEmail, type EmailBlock, type EmailBrand, type RenderedEmail } from "./email-layout";
+
+export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
+export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request"] as const;
+export type OwnerTemplate = (typeof OWNER_TEMPLATES)[number];
+export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLATES as readonly string[]).includes(t);
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** E-mail do dono para avisos (vazio, marcador "[CONFIGURAR…]" ou inválido = não envia). */
+export async function ownerNoticeEmail(): Promise<string | null> {
+  const v = String(await getSetting<string>(OWNER_SETTINGS.email, "") ?? "").trim();
+  return v && !v.startsWith("[CONFIGURAR") && EMAIL.test(v) ? v.toLowerCase() : null;
+}
+/** Avisar também novos pedidos de orçamento e manutenção? Ligado por padrão (sem configuração = ligado). */
+export async function ownerQuoteRequestsOn(): Promise<boolean> {
+  return (await getSetting<unknown>(OWNER_SETTINGS.quoteRequests, true)) !== false;
+}
+
+// ------------------------------------------------------------------ montagem (pura; exportada para teste)
+export type SaleView = {
+  number: string; deadline: Date | null; totalCents: number; shipping: string | null; city: string | null; uf: string | null; adminUrl: string;
+  items: { name: string; option: string | null; quantity: number; unitPriceCents: number; totalCents: number; photoUrl: string | null }[];
+};
+export type QuoteRequestView = { kind: "products" | "maintenance"; number: string; adminUrl: string;
+  /** `name: null` = item descrito pelo cliente (o texto livre não vai no e-mail) */
+  items: { name: string | null; quantity: number }[]; issueGroups: string[]; photos: number };
+
+const brl = (c: number) => formatBRL(c).replace(/\s/g, " ");
+const ddmm = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
+
+const bold = (text: string) => ({ b: text });
+const para = (...text: (string | { b: string })[]): EmailBlock => ({ kind: "p", text });
+const SALE_FOOTER = "Infinity Technology — aviso automático de venda para a loja. Dados do cliente ficam no painel.";
+const NOTICE_FOOTER = "Infinity Technology — aviso automático para a loja. Dados do cliente ficam no painel.";
+
+/** `brand`: a marca SEM contatos de Empresa (aviso interno; sem marca informada, o layout usa a padrão, também sem contatos). */
+export function saleNoticeEmail(v: SaleView, brand?: EmailBrand): RenderedEmail {
+  const subject = v.deadline ? `Nova venda nº ${v.number} — prepare o pacote e despache até ${ddmm(v.deadline)}` : `Nova venda nº ${v.number} — prepare o pacote`;
+  const where = v.city ? `${v.city}${v.uf ? `/${v.uf}` : ""}` : "não informado";
+  return renderEmail({
+    subject, title: `Nova venda nº ${v.number}`, brand,
+    blocks: [
+      para(v.deadline ? `Pagamento confirmado. Prepare o pacote e despache até ${ddmm(v.deadline)}.` : "Pagamento confirmado. Prepare o pacote para o envio."),
+      para(bold("O que fazer agora:"), " separe e embale os itens abaixo, poste o pacote e registre o envio no painel (botão abaixo). O cliente só recebe o aviso de envio quando o pedido for marcado como enviado."),
+      ...(v.deadline ? [para(bold("De onde vem o prazo:"), " é o prazo de despacho do produto (ou o padrão da loja), em dias úteis a partir do pagamento.")] : []),
+      { kind: "items", photos: true,
+        rows: v.items.map((i) => ({ name: i.name, option: i.option, qty: i.quantity, unit: `${brl(i.unitPriceCents)} cada`, amount: brl(i.totalCents), imageUrl: i.photoUrl })),
+        totals: [{ label: "Total do pedido", value: brl(v.totalCents), strong: true }] },
+      { kind: "facts", rows: [{ label: "Frete", value: v.shipping ?? "a combinar" }, { label: "Destino", value: `${where} (endereço completo no painel)` }] },
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, o nome, endereço e contato do cliente ficam no pedido, no painel — este e-mail só leva o que você precisa para separar o pacote."),
+    ],
+    cta: { label: "Ver pedido no painel", href: v.adminUrl },
+    footer: SALE_FOOTER,
+  });
+}
+
+export function quoteRequestNoticeEmail(v: QuoteRequestView, brand?: EmailBrand): RenderedEmail {
+  const what = v.kind === "maintenance" ? "manutenção" : "orçamento";
+  const fotos = v.photos === 0 ? "sem fotos" : v.photos === 1 ? "1 foto" : `${v.photos} fotos`;
+  const facts = [...(v.issueGroups.length ? [{ label: "Defeitos marcados", value: v.issueGroups.join(", ") }] : []), ...(v.kind === "maintenance" ? [{ label: "Fotos", value: fotos }] : [])];
+  return renderEmail({
+    subject: `Novo pedido de ${what} nº ${v.number}`, title: `Novo pedido de ${what} nº ${v.number}`, brand,
+    blocks: [
+      para(`Um cliente pediu ${v.kind === "maintenance" ? "uma" : "um"} ${what} pelo site.`),
+      para(bold("O que fazer agora:"), " abra o pedido no painel (botão abaixo), confira o que o cliente pediu e responda."),
+      ...(v.items.length ? [{ kind: "items", rows: v.items.map((i) => ({ name: i.name ?? "item descrito pelo cliente", qty: i.quantity })) } as EmailBlock] : []),
+      ...(facts.length ? [{ kind: "facts", rows: facts } as EmailBlock] : []),
+      para(bold("Por que o cliente não aparece aqui?"), " O nome, e-mail, telefone e a mensagem do cliente ficam no pedido, no painel."),
+    ],
+    cta: { label: "Ver no painel", href: v.adminUrl },
+    footer: NOTICE_FOOTER,
+  });
+}
+
+// ------------------------------------------------------------------ fila (uma vez por evento)
+async function enqueueOwner(eventKey: string, template: OwnerTemplate, entityType: "order" | "quote", entityId: string) {
+  const now = new Date();
+  await db.notificationDelivery.createMany({ data: [{ eventKey, template, entityType, entityId, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });
+  const d = await db.notificationDelivery.findUnique({ where: { eventKey }, select: { id: true, status: true } });
+  if (d && d.status !== "sent") { const { deliver } = await import("./deliveries.service"); await deliver(d.id); }   // claim atômico: nunca duplica
+  return { queued: !!d };
+}
+
+/** NOVA VENDA — chamado no ponto do "pagamento aprovado" ao cliente (pedido pago e atendível). Sem e-mail do dono → nada. */
+export async function notifyOwnerSale(orderId: string) {
+  if (!(await ownerNoticeEmail())) return { queued: false };
+  return enqueueOwner(`owner.sale:${orderId}`, "owner_sale", "order", orderId);
+}
+
+/** NOVO PEDIDO de orçamento/manutenção feito pelo SITE. Opção desligada ou sem e-mail → nada. */
+export async function notifyOwnerQuoteRequest(quoteId: string) {
+  if (!(await ownerNoticeEmail()) || !(await ownerQuoteRequestsOn())) return { queued: false };
+  return enqueueOwner(`owner.quote_request:${quoteId}`, "owner_quote_request", "quote", quoteId);
+}
+
+// ------------------------------------------------------------------ entrega (chamada pela fila)
+type Rendered = { to: string; mail: RenderedEmail } | { error: "no_recipient" | "no_public_url" | "entity_missing" };
+
+/** Monta o aviso na hora do envio (estado atual). Venda que deixou de valer (cancelada/estornada antes do envio) não sai. */
+export async function renderOwnerNotice(template: OwnerTemplate, entityId: string): Promise<Rendered> {
+  const to = await ownerNoticeEmail();
+  if (!to) return { error: "no_recipient" };
+  const base = publicBaseUrl();
+  if (!base) return { error: "no_public_url" };
+  const brand = await loadEmailBrand({ contacts: false });                       // aviso interno: sem o WhatsApp/e-mail de Empresa no rodapé
+  const abs = (u: string | null) => (!u ? null : /^https?:\/\//i.test(u) ? u : `${base}${u.startsWith("/") ? u : `/${u}`}`);
+  if (template === "owner_sale") {
+    const o = await db.order.findUnique({ where: { id: entityId }, select: { id: true, number: true, status: true, paidAt: true, totalCents: true, shippingSelected: true, shippingAddress: true,
+      items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true, unitPriceCents: true, totalCents: true, product: { select: { leadTimeDays: true, ...PRODUCT_THUMB_SELECT } } } } } });
+    if (!o || !["paid", "preparing"].includes(o.status)) return { error: "entity_missing" };
+    const fallback = await getSetting<number>("shipping.default_lead_time_days", 0);
+    // import tardio: `insights.service` puxa o suporte e a conta do cliente (ciclo com `ops/readiness` → layout dos e-mails, trazido pelo #68)
+    const { shipDeadline } = await import("@/modules/insights/insights.service");
+    const deadline = await shipDeadline(o.paidAt, o.items.map((i) => i.product.leadTimeDays), fallback);
+    const ship = o.shippingSelected as { displayName?: string; serviceName?: string; provider?: string } | null;
+    const addr = (o.shippingAddress ?? {}) as { city?: string; state?: string };
+    return { to, mail: saleNoticeEmail({ number: String(o.number), deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
+      city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,
+      items: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, photoUrl: abs(toThumb(i.product).url) })) }, brand) };
+  }
+  const q = await db.quote.findUnique({ where: { id: entityId }, select: { id: true, number: true, kind: true,
+    items: { select: { description: true, quantity: true, productId: true } }, issues: { select: { groupCode: true } }, attachments: { select: { id: true } } } });
+  if (!q) return { error: "entity_missing" };
+  const maintenance = q.kind === "maintenance";
+  return { to, mail: quoteRequestNoticeEmail({ kind: maintenance ? "maintenance" : "products", number: String(q.number), adminUrl: `${base}/admin/orcamentos/${q.id}`,
+    // manutenção: o item é fixo do servidor (sem valor para o dono) — vão os grupos de defeito e quantas fotos
+    items: maintenance ? [] : q.items.map((i) => ({ name: i.productId ? i.description : null, quantity: i.quantity })),
+    issueGroups: [...new Set(q.issues.map((i) => groupByCode(i.groupCode)?.label ?? i.groupCode))], photos: q.attachments.length }, brand) };
+}
