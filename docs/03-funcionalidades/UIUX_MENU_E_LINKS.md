@@ -199,19 +199,25 @@ novo tem também **teste do próprio varredor** (um trecho de código de exemplo
 teste novo vermelho; o caminho para adiar sem afrouxar é pôr `layout.tsx` em `EXCECOES`.
 
 ## 9. Menu recolhido: o rodapé vira dois ícones (achado do #85)
-**Por quê.** Com o menu recolhido a barra lateral fica com 64 px (40 px úteis) e o rodapé continuava sendo o texto "Segurança" + "Sair" + ícone, cerca de 110 px,
+**Por quê.** Com o menu recolhido a barra lateral fica com 64 px (cerca de 39 px úteis, descontada a borda) e o rodapé continuava sendo o texto "Segurança" + "Sair" + ícone, cerca de 110 px,
 centralizado e sem quebra: vaza dos dois lados e **"Segurança" aparece cortada à esquerda e "Sair" cortado à direita** (provas: `5-menu-recolhido/` das capturas
 do #85, em `coordenacao\capturas\barra-lateral-links\`, antes e depois; já era assim na `main`). "Sair" é uma ação essencial.
 
 **O que muda.**
-1. **Componente novo de servidor `AccountActions`** (`src/components/admin/account-actions.tsx`), com o `<form action={signOutAction}>` num lugar só. *Expandido*: exatamente o
-   markup do #85 ("Segurança" como `<Link>` e "Sair" como `<button type="submit">`, ambos `ui-link`). *Recolhido*: dois botões-ícone de **40 × 40 px** empilhados e
-   centrados (Segurança: escudo com visto; Sair: seta de saída), cada um com **nome acessível (`aria-label`)** e um **rótulo visível ao receber foco por teclado e ao passar o
-   mouse**, aberto à direita da coluna (o rótulo é `aria-hidden`: o nome já vem do `aria-label`, sem leitura dupla).
+1. **Componente novo de servidor `AccountActions`** (`src/components/admin/account-actions.tsx`). *Expandido*: exatamente o markup do #85 ("Segurança" como `<Link>` e "Sair" como
+   `<button type="submit">` num formulário, ambos `ui-link`). *Recolhido*: um **componente de cliente `AccountActionsCompact`** (`account-actions-compact.tsx`, cliente por causa do estado do
+   rótulo; a ação do servidor chega por prop) com dois botões-ícone de **40 × 40 px** empilhados a **8 px** um do outro e centrados (Segurança: escudo com visto; Sair: seta de saída), cada um com **nome
+   acessível (`aria-label`)** e um **rótulo visível ao receber foco por teclado e ao passar o mouse**, aberto à direita da coluna (o rótulo é `aria-hidden`: o nome já vem do `aria-label`, sem leitura dupla).
+   O formulário de saída é um só em cada modo.
 2. `layout.tsx` monta os dois nós (`signOut` e `signOutCompact`) do mesmo componente e da mesma `signOutAction`.
 3. `shell.tsx`: o rodapé do menu recolhido usa `signOutCompact` (sem o ícone solto de saída que ficava ao lado do texto); o expandido e a **gaveta do celular não mudam**; a
-   coluna recolhida ganha `z-20` para o rótulo aparecer por cima do conteúdo.
+   coluna recolhida ganha `z-20` para o rótulo aparecer por cima do conteúdo (a coluna é `sticky` e cria o próprio contexto de empilhamento: o rótulo vale `z-20` frente à página, e o mais alto do conteúdo do painel é `z-10`).
 4. Teste que lê o #85 passa a ler o componente novo (mesmas expressões; só mudou o arquivo onde o markup mora).
+
+**Rótulo e a WCAG 1.4.13 (conteúdo que aparece no foco ou no hover, AA).** Achado da autorrevisão: a primeira versão (rótulo só em CSS, `pointer-events-none`) não deixava levar o ponteiro até o rótulo
+e não tinha como dispensá-lo sem mexer no foco. Agora o rótulo é **sobrevoável** (mora dentro do invólucro que escuta o mouse e encosta no ícone, `pl-2`, sem vão), **dispensável** (Esc o fecha sem mover o foco nem o
+ponteiro; ouvido na janela só enquanto aberto) e **persistente** (fica enquanto o foco ou o mouse ficam; Esc vale até os dois saírem). O estado é uma função pura testada (`rotuloReducer`). Só **foco de teclado**
+(`:focus-visible`) abre pelo foco: o clique de mouse no botão não conta.
 
 **Regra "nada essencial só no hover".** O nome vem do `aria-label` (leitor de tela) e aparece na tela **no foco por teclado** e ao passar o mouse. Declarado: em tela de toque com o menu
 recolhido (tablet ≥ 768 px) o rótulo não aparece, mas os ícones são os convencionais (escudo e seta de saída) e o recolhido é uma escolha da pessoa; o celular usa a gaveta, que não muda.
@@ -223,20 +229,21 @@ redirects é tocada) e um componente novo. A ação de sair é a mesma (`signOut
 
 | Cenário | Como fica |
 |---|---|
-| Teclado | Tab alcança os dois ícones; o rótulo aparece no foco; Enter/Espaço ativam (link e botão nativos); anel de foco do painel |
+| Teclado | Tab alcança os dois ícones; o rótulo aparece no foco; **Esc o fecha** sem tirar o foco; Enter/Espaço ativam (link e botão nativos); anel de foco do painel |
 | Leitor de tela | "Segurança, link" e "Sair, botão" (o `aria-label`); ícones e rótulo visual são `aria-hidden` |
-| Mouse | O rótulo aparece ao passar; o clique funciona na área toda de 40 × 40 px |
-| Alvo de toque / clique | 40 × 40 px (antes: texto de ~16 px de altura, cortado) |
+| Mouse | O rótulo aparece ao passar e **não some ao levar o ponteiro até ele** (WCAG 1.4.13); Esc o fecha; o clique funciona na área toda de 40 × 40 px (o rótulo não é área de clique) |
+| Alvo de toque / clique | 40 × 40 px, a 8 px um do outro (antes: texto de ~16 px de altura, cortado). "Sair" não pede confirmação (também não pedia antes): o espaço de 8 px reduz o toque por engano |
 | Clique duplo em "Sair" / outra aba | Igual a antes: o mesmo formulário e a mesma ação do servidor |
 | Primeira pintura | O estado recolhido vem do `localStorage` depois do carregamento (já era assim): a página abre expandida e recolhe em seguida; o rodapé acompanha |
 | Expandido e gaveta do celular | Não mudam (o teste confere o markup e as capturas mostram os dois) |
 | Escuro | Mesmos tokens do tema escuro; o contraste dos ícones sobre o fundo da barra é conferido no teste (≥ 4,5:1) |
-| Rótulo na borda da tela | Abre para a direita da coluna, dentro da janela; fica por cima do conteúdo (`z-20` na coluna, `z-50` no rótulo) |
-| Zoom de 200 % ou texto grande | A coluna continua de 64 px; o rótulo abre ao lado e não depende da largura da coluna |
+| Rótulo na borda da tela | Abre para a direita da coluna, dentro da janela; fica por cima do conteúdo (a coluna é `z-20`, o conteúdo chega a `z-10`; o `z-50` do rótulo vale dentro da coluna) |
+| Zoom de 200 % ou texto grande | Com zoom alto a janela fica abaixo de 768 px CSS e o painel vira **gaveta** (texto expandido, sem mudança); com zoom menor a coluna continua de 64 px e o rótulo abre ao lado, sem depender da largura da coluna |
 | Login, código e 2FA | Não tocados |
 
 **Teste (antes e depois).** `src/components/admin/__tests__/shell-rodape.test.ts` (novo) renderiza o componente nos dois modos e lê a casca e o layout. Antes (base `claude/sidebar-links`
-`d1eec4b`, com o doc e o teste, sem a mudança): vermelhos pelo motivo certo (a casca não tem `signOutCompact`; o layout não monta o componente; o componente ainda não existe, então os de
-renderização falham ao carregá-lo) — `docs/evidence/menu-recolhido-rodape/before.log`. Depois: passa. Nenhuma asserção existente foi afrouxada (o teste do #85 só troca o arquivo que lê).
+`d1eec4b`, com o doc e o teste, sem a mudança): 3 vermelhos pelo motivo certo (a casca não tem `signOutCompact`; a coluna não tem `z-20`; o layout não monta o componente) e os 6 de renderização **pulados**
+(o componente ainda não existia, o carregamento falha). Rodada 2, depois da autorrevisão (WCAG 1.4.13), com o teste revisado contra o código da rodada 1: o componente de cliente ainda não existe e os 11 testes de
+renderização e do rótulo ficam bloqueados — `docs/evidence/menu-recolhido-rodape/before.log` (as duas rodadas). Depois: passa. Nenhuma asserção existente foi afrouxada (o teste do #85 só troca o arquivo que lê). O teste novo ganhou, na rodada 2, o contraste do rótulo e os testes do estado do rótulo.
 
 **Rollback.** Reverter o PR (um componente, um prop e um teste). Sem migration, dado, configuração nem rota; volta ao rodapé de texto (cortado) do menu recolhido.
