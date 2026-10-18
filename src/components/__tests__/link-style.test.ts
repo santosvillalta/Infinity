@@ -158,10 +158,12 @@ describe("estilo único de link — className por constante (a varredura enxerga
   it("nenhuma constante de classe com o padrão antigo alimenta um className fora das exceções", () => {
     expect(porConstante.filter((t) => !EXCECOES.includes(t.arquivo)).map((t) => `${t.arquivo}: ${t.texto}`)).toEqual([]);
   });
-  it("a barra lateral do painel (layout.tsx): 'Segurança' e 'Sair' usam ui-link; 'Sair' segue sendo o botão do formulário de saída", () => {
+  it("a barra lateral do painel (o layout.tsx monta o AccountActions): 'Segurança' e 'Sair' usam ui-link; 'Sair' segue sendo o botão do formulário de saída", () => {
     const layout = readFileSync("src/app/(admin)/admin/layout.tsx", "utf8").replace(/\r\n/g, "\n");
-    expect(layout).toMatch(/<Link href="\/admin\/seguranca" className="ui-link">Segurança<\/Link>/);
-    expect(layout).toMatch(/<form action=\{signOutAction\}><button type="submit" className="ui-link">Sair<\/button><\/form>/);
+    const acoes = readFileSync("src/components/admin/account-actions.tsx", "utf8").replace(/\r\n/g, "\n");   // o markup mora aqui desde o menu recolhido (UIUX_MENU_E_LINKS.md §9)
+    expect(layout).toMatch(/<AccountActions\b/);
+    expect(acoes).toMatch(/<Link href="\/admin\/seguranca" className="ui-link">Segurança<\/Link>/);
+    expect(acoes).toMatch(/<form action=\{signOutAction\}><button type="submit" className="ui-link">Sair<\/button><\/form>/);
     expect(layout).not.toMatch(/const link = /);
   });
 });

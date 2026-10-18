@@ -1,0 +1,57 @@
+# #84 — DEPOIS da correção: o Postgres de cada job sobe pelo scripts/ci/job-postgres.sh (rede do host, só 127.0.0.1, porta
+# livre de 30000-31999, aceito só se quem responde é o servidor do próprio contêiner), removido com if: always().
+# Ensaio dentro de um contêiner da IMAGEM DO RUNNER (infinity-ci-runner, --network host, Docker do PC). O 1º ensaio achou um
+# defeito no caso de corrida (passo 7: com a porta tomada por OUTRO Postgres, o 'pronto' respondia pelo banco alheio) — corrigido
+# com a checagem de system_identifier; o 2º ensaio mostra todos os caminhos certos. A prova final é a rodada do CI do PR.
+
+=== ensaio 1 (antes da checagem de identidade) — passo 7 errado: 'Postgres do job em 127.0.0.1:30777' era o banco de outro
+== 7) a porta é tomada ENTRE a sondagem e o início (sondagem forçada a 'livre') → o Postgres não sobe, tenta de novo, erro claro
+Postgres do job em 127.0.0.1:30777 (contêiner ci-pg-ensaio-1-corrida)
+(saída: 0)
+contêineres que sobraram: 1
+== FIM
+
+=== ensaio 2 (código final)
+== 1) dois jobs ao mesmo tempo (verify-db e verify-e2e), como os dois runners
+Postgres do job em 127.0.0.1:31673 (contêiner ci-pg-ensaio-1-verify-e2e)
+Postgres do job em 127.0.0.1:31113 (contêiner ci-pg-ensaio-1-verify-db)
+(saída verify-db: 0)
+(saída verify-e2e: 0)
+--- /tmp/env-db
+DATABASE_URL=postgresql://infinity:***@127.0.0.1:31113/infinity_store_test
+CI_PG_CONTAINER=ci-pg-ensaio-1-verify-db
+--- /tmp/env-e2e
+DATABASE_URL=postgresql://infinity:***@127.0.0.1:31673/infinity_store_test
+CI_PG_CONTAINER=ci-pg-ensaio-1-verify-e2e
+portas: verify-db=31113 verify-e2e=31673 (diferentes: sim)
+== 2) o runner (rede do host) alcança 127.0.0.1 nas duas
+127.0.0.1:31113 aceita conexão
+127.0.0.1:31673 aceita conexão
+== 3) o banco NÃO fica exposto ao Windows (host.docker.internal)
+host.docker.internal:31113 - no response
+== 4) migração de verdade não é o objetivo aqui; consulta simples pelo cliente do contêiner
+infinity_store_test|127.0.0.1
+== 5) down dos dois (o passo if: always())
+Postgres do job removido (ci-pg-ensaio-1-verify-db)
+Postgres do job removido (ci-pg-ensaio-1-verify-e2e)
+nada a remover (ci-pg-ensaio-1-verify-db)
+contêineres do ensaio que sobraram: 0
+== 6) porta ocupada: faixa de uma porta só, já tomada → 5 tentativas e erro claro, nada fica ligado
+::error::não deu para subir o Postgres do job (porta livre na faixa 30777-30777)
+(saída: 1)
+== 7) a porta é tomada ENTRE a sondagem e o início (sondagem forçada a 'livre') → o Postgres não sobe, tenta de novo, erro claro
+::error::não deu para subir o Postgres do job (porta livre na faixa 30777-30777)
+(saída: 1)
+contêineres que sobraram: 0
+== FIM
+
+=== teste de estrutura (config/__tests__/ci-workflow.test.ts) no código final
+ ✓ config/__tests__/ci-workflow.test.ts (4 tests) 17ms
+      Tests  4 passed (4)
+
+=== todos os testes de config/
+ Test Files  16 passed (16)
+      Tests  126 passed (126)
+=== lint do teste (saída: 0)
+=== bash -n scripts/ci/job-postgres.sh
+ok

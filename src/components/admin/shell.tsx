@@ -30,10 +30,10 @@ export type NavBadge = { count: number; severity: "ok" | "atencao" | "acao"; hin
  * com a explicação em `title` (mouse) e em texto para leitor de tela (nada essencial depende de hover).
  * A preferência de recolher fica em localStorage — conveniência de exibição, nada sensível.
  */
-export function AdminShell({ nav, user, storeName, signOut, children, badges = {} }: {
+export function AdminShell({ nav, user, storeName, signOut, signOutCompact, children, badges = {} }: {
   nav: AdminMenuGroup[]; user: { name: string; roles: string[] }; storeName: string;
   badges?: Record<string, NavBadge>;
-  signOut: React.ReactNode; children: React.ReactNode;
+  signOut: React.ReactNode; signOutCompact?: React.ReactNode; children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
@@ -105,7 +105,9 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
         <span className="block truncate font-medium text-ad-ink">{user.name}</span>
         <span className="block truncate text-ad-muted">{roles}</span>
       </div>
-      <div className={cn("flex items-center gap-2 text-ad-muted", compact && "justify-center")}>{signOut}<LogOut aria-hidden="true" className="h-3.5 w-3.5" /></div>
+      {compact && signOutCompact
+        ? signOutCompact   // recolhido (64 px): só ícones, com nome acessível e rótulo no foco (account-actions.tsx; o texto não cabia e saía cortado)
+        : <div className={cn("flex items-center gap-2 text-ad-muted", compact && "justify-center")}>{signOut}<LogOut aria-hidden="true" className="h-3.5 w-3.5" /></div>}
     </div>
   );
 
@@ -135,7 +137,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
 
       <div className="flex">
         {/* sidebar desktop */}
-        <aside id="menu-lateral" className={cn("sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ad-line bg-ad-subtle md:flex", collapsed ? "w-16" : "w-64")}>
+        <aside id="menu-lateral" className={cn("sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ad-line bg-ad-subtle md:flex", collapsed ? "z-20 w-16" : "w-64")}>
           <div className={cn("flex min-h-14 items-center justify-between gap-2 border-b border-ad-line px-3", collapsed && "justify-center")}>
             {marca(collapsed, "lateral")}
             <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} title={collapsed ? "Expandir menu" : "Recolher menu"}
