@@ -1,0 +1,19 @@
+# Preparo comum das partes do CI (.github/workflows/ci.yml): pnpm + Node (cache só do store do pnpm), segredos EFÊMEROS do job,
+# install congelado pelo lockfile e o cliente do Prisma. Vem depois do checkout (a ação mora no próprio repositório).
+name: setup
+description: pnpm, Node, segredos efêmeros do job, install congelado e prisma generate
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with: { version: 9.15.9 }
+    - uses: actions/setup-node@v4
+      with: { node-version-file: .nvmrc, cache: pnpm }          # cache só do store do pnpm (nada de banco/.env/sessão)
+    - name: Segredos efêmeros do job (gerados aqui, mascarados, descartados no fim)
+      shell: bash
+      run: |
+        for k in AUTH_SECRET APP_ENCRYPTION_KEY; do v="$(openssl rand -base64 32)"; echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; done
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: pnpm prisma generate

@@ -13,8 +13,11 @@ START_HERE).
 
 - **Um worktree por sessão.** Não troque de branch na pasta principal do repositório. Se a branch estiver aberta no worktree
   de outra sessão, trabalhe em HEAD destacado e dê push com `git push origin HEAD:<branch>`, sem forçar.
-- **Portas por faixa** (definidas pela coordenação): Arquiteto 3240–3259, IA 3260–3279, UI/UX 3290–3299. O E2E do CI usa a
-  3200 e o Postgres do CI usa a 55432. A demonstração usa a 3000. Antes de subir um servidor, confira quem está na porta e
+- **Portas por faixa** (definidas pela coordenação): Arquiteto 3240–3259, IA 3260–3279, UI/UX 3290–3299. No CI do PC (até
+  dois runners), o E2E sorteia uma porta livre de 20000 a 29999 e o Postgres do job usa uma livre de 30000 a 31999, na rede do
+  host, só em 127.0.0.1 (`docs/00-comece-aqui/CI_LOCAL.md` §5); não use essas faixas. **Armadilha do Docker Desktop:** um contêiner
+  `--network host` (o runner) **não** alcança em 127.0.0.1 a porta que o Docker *sorteia* para outro contêiner (`-p 5432`); só a
+  fixa (`-p 55432:5432`) ou um serviço na própria rede do host. A demonstração usa a 3000. Antes de subir um servidor, confira quem está na porta e
   encerre **só o PID que você mesmo subiu**.
 - **Banco de teste seu**, num container seu, com nome terminado em `_test`. Nunca rode duas suítes, ou suíte e reset do E2E,
   no mesmo banco ao mesmo tempo: isso gera falhas falsas.
