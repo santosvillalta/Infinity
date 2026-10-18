@@ -1,0 +1,12 @@
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/owner-sale-notice.test.ts
+
+ ✓ tests/db/owner-sale-notice.test.ts (14 tests | 12 skipped) 4155ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 12 skipped (14)
+   Start at  07:07:26
+   Duration  10.37s (transform 1.54s, setup 32ms, collect 5.82s, tests 4.15s, environment 0ms, prepare 136ms)
+
