@@ -1,0 +1,39 @@
+
+ RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+
+stdout | tests/db/owner-sale-notice.test.ts
+
+ ❯ tests/db/owner-sale-notice.test.ts (14 tests | 1 failed | 13 skipped) 3304ms
+   × painel Empresa e prontidão > sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens: o estado 'nenhum destino válido' não é alcançável pela tela; a recusa não grava nem audita (baixa da conferência do #64) 174ms
+     → promise resolved "{ changed: [ 'e-mail para avisos d…' ] }" instead of rejecting
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/owner-sale-notice.test.ts > painel Empresa e prontidão > sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens: o estado 'nenhum destino válido' não é alcançável pela tela; a recusa não grava nem audita (baixa da conferência do #64)
+AssertionError: promise resolved "{ changed: [ 'e-mail para avisos d…' ] }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "changed": Array [
++     "e-mail para avisos de venda",
++   ],
++ }
+
+ ❯ tests/db/owner-sale-notice.test.ts:223:86
+    221|     expect(await campos()).toEqual({ avisos: OWNER, alertas: "" });
+    222|     antes = await auditar();
+    223|     await expect(updateOwnerNoticeSettings(admin, { email: "", quoteRe…
+       |                                                                                      ^
+    224|     expect(await campos()).toEqual({ avisos: OWNER, alertas: "" });
+    225|     expect(await auditar()).toBe(antes);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+   Start at  07:07:49
+   Duration  9.48s (transform 1.28s, setup 28ms, collect 5.80s, tests 3.30s, environment 0ms, prepare 126ms)
+

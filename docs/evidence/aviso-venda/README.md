@@ -38,3 +38,13 @@ Também: `readiness.ts` e `owner-notices.ts` passaram a importar `owner-notices`
 |---|---|
 | `before-m1-reserva.log` | ANTES: `updateOwnerNoticeSettings` esvazia `notifications.owner_email` com o campo de alertas vazio, só com espaços, com marcador `[CONFIGURAR…]` ou inválido — o teste novo ("M-1 do Revisor") falha. |
 | `after-m1-reserva.log` | DEPOIS: recusa com mensagem clara (nada gravado, nada auditado); com o campo de alertas válido, esvaziar pode; trocar por outro e-mail válido pode. As suítes do #64 e do #70 juntas verdes (aviso de venda 13, alertas 27 + 7, estático de reautenticação 12, impacto 39, link-style 13, portas laterais 7, bloqueios de produção 15, layout/textos, Falar com o cliente). Doc: `AVISO_DE_VENDA.md` §2. |
+
+**Baixas da conferência do #64 (18/10/2026)** — só teste e uma frase no R-124 (sem código de produção):
+| Arquivo | O que prova |
+|---|---|
+| `sequencia-travas-after.log` | COM as duas travas: o teste novo "sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens" passa (junto do "M-1 do Revisor"): esvaziar avisos e depois alertas → recusado; esvaziar alertas e depois avisos → recusado; a recusa não grava nem audita e `alertsDestination()` continua válido. |
+| `sequencia-travas-sem-m1.log` | PROVA DE QUE O TESTE DETECTA: sem a trava do M-1 (condição trocada por `false &&`, desfeita depois) o teste FALHA ("promise resolved … instead of rejecting"). |
+| `sequencia-travas-sem-a2.log` | Idem para a trava A-2 do #70 (`alerts-settings.service.ts`): sem ela o teste FALHA. |
+
+Como as travas já funcionavam, não há "antes" de código: o teste passa com o código atual e falha quando uma das travas é retirada. A corrida entre os dois
+formulários (dois envios simultâneos) ficou descrita no R-124, sem número novo; a melhoria opcional é um `pg_advisory_xact_lock` comum às duas funções.
