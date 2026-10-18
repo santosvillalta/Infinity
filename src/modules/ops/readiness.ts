@@ -95,6 +95,8 @@ function declaredDateProblem(v: string | undefined, now = Date.now()): string | 
 /**
  * R-83 (revisão do sistema inteiro, 10/10/2026): o portão de go-live não chega a PRONTO sem fiscal (R-39), backup com restore
  * provado (R-04) e alertas (R-23). FISCAL: declaração da nota emitida à mão (decisão do dono, 15/10 — `fiscalCheck`).
+ * NÃO é portão sozinha (revisão do #88, S-10): aqui o FISCAL só olha o ambiente; ele só vale depois da conferência do REGISTRO
+ * no `runReadiness` (`requireFiscalRecord`). Quem usar esta função fora dele tem de chamar a conferência também.
  */
 export function launchGateChecks(env: Env): Check[] {
   const declared = (id: string, label: string, ref: string, key: string, what: string): Check => {
@@ -135,9 +137,10 @@ function fiscalCheck(env: Env): Check {
 
 /**
  * NF_EMITIDA_A_MAO.md §7 (revisão do #67): a declaração do ambiente só vale se bater com o ÚLTIMO registro do comando
- * `pnpm ops:fiscal-declare` na auditoria (e não revogada). Sem banco, não dá para conferir → BLOQUEADO.
+ * `pnpm ops:fiscal-declare` na auditoria (e não revogada; §8: confirmada num terminal). Sem banco, não dá para conferir → BLOQUEADO.
+ * Exportada para o teste do "banco fora".
  */
-async function requireFiscalRecord(checks: Check[], env: Env, dbDown = false) {
+export async function requireFiscalRecord(checks: Check[], env: Env, dbDown = false) {
   const i = checks.findIndex((c) => c.id === "FISCAL");
   if (i < 0 || checks[i]!.status !== "READY") return;
   const problem = dbDown ? "não deu para conferir o registro da declaração (banco fora do ar)" : await fiscalRecordProblem(env);

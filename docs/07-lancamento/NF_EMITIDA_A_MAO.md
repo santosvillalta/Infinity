@@ -53,12 +53,13 @@ revisão independente; captura da tela de Status do painel em `coordenacao/captu
 | Comprador CNPJ sem nota | hoje o CPF/CNPJ é **opcional** no checkout e aparece só no detalhe do pedido ("Documento: …"): o dono confere pedido a pedido. Selo/filtro "CNPJ" na lista e no aviso de venda fica para depois do lançamento |
 | Etapa 27 entra depois | a trava volta a ser do código da emissão; a declaração deixa de ser necessária (decisão futura) |
 
-**Reabre / volta a travar se:** a empresa deixar de ser MEI ou o faturamento se aproximar do limite (número definido pelo dono/contador, nunca no código); o Sebrae ou o contador responder contra a leitura do dono; ou a emissão à mão atrasar ou não acompanhar as vendas → apagar as declarações (`FISCAL` volta a BLOQUEADO), a Etapa 27 volta ao caminho do lançamento e o R-39 volta a CRITICAL. Nada disso tem número no código: o limite e a avaliação são do dono e do contador.
+**Reabre / volta a travar se:** a empresa deixar de ser MEI ou o faturamento se aproximar do limite (número definido pelo dono/contador, nunca no código); o Sebrae ou o contador responder contra a leitura do dono; ou a emissão à mão atrasar ou não acompanhar as vendas → revogar a declaração (`pnpm ops:fiscal-declare --revogar --por "<nome>"`, digitando REVOGAR — §7/§8: `FISCAL` volta a "Falta configurar" na hora), a Etapa 27 volta ao caminho do lançamento e o R-39 volta a CRITICAL. Nada disso tem número no código: o limite e a avaliação são do dono e do contador.
 
 ## 5. Rollback
 
-- **Sem código novo:** apagar `FISCAL_MANUAL_INVOICE_DECLARED_AT` (ou `_BY`) → `FISCAL` volta a BLOQUEADO (o `pnpm ops:readiness`
-  vê na hora; a tela de Status do painel lê o ambiente do processo em execução — **reinicie o app**).
+- **Sem código novo:** `pnpm ops:fiscal-declare --revogar --por "<nome>"` (digite REVOGAR) → `FISCAL` volta a BLOQUEADO na hora
+  (§7/§8). Apagar `FISCAL_MANUAL_INVOICE_DECLARED_AT` (ou `_BY`) do ambiente também trava (a tela de Status lê o ambiente do
+  processo em execução — **reinicie o app**).
 - **Com deploy:** reverter o PR (a trava volta a ser "sempre BLOQUEADO"). Sem migration.
 
 ## 6. Testes (escritos antes do código)
@@ -74,17 +75,17 @@ processo nº 1 dela — **"declaração por variável de ambiente libera o port�
 
 | Resíduo | Decisão |
 |---|---|
-| **Rastro da declaração** (ideia nº 1) | Comando novo **`pnpm ops:fiscal-declare --por "<nome>"`**, rodado **no servidor, num terminal**: mostra a decisão (nota à mão, sob pedido, sempre para CNPJ, limite do MEI, sem confirmação do Sebrae), pede **SIM** e grava a auditoria `fiscal.manual_invoice.declared` (data de hoje em Brasília e o responsável); depois imprime as duas linhas do `.env.production`. Sem terminal, **recusado em produção** (como a senha da chave e o SIM do backup) — assim um agente sem terminal não declara. A prontidão `FISCAL` só fica PRONTA se a declaração do ambiente **bater com o último registro** (mesma data, mesmo responsável); sem registro, divergente ou **revogado** (`pnpm ops:fiscal-declare --revogar --por "<nome>"`, auditoria `fiscal.manual_invoice.revoked`) → BLOQUEADO, dizendo o que fazer. Banco fora do ar → BLOQUEADO ("não deu para conferir o registro"). |
+| **Rastro da declaração** (ideia nº 1) | Comando novo **`pnpm ops:fiscal-declare --por "<nome>"`**, rodado **no servidor, num terminal**: mostra a decisão (nota à mão, sob pedido, sempre para CNPJ, limite do MEI, sem confirmação do Sebrae), pede a palavra da ação (**DECLARO**; §8) e grava a auditoria `fiscal.manual_invoice.declared` (data de hoje em Brasília e o responsável); depois imprime as duas linhas do `.env.production`. Sem terminal, **recusado em produção**; fora dela, só ensaio num banco `_test`, que **não vale** na prontidão (§8). Isso **não** impede quem tem o servidor de simular um terminal (§8). A prontidão `FISCAL` só fica PRONTA se a declaração do ambiente **bater com o último registro** (mesma data, mesmo responsável); sem registro, divergente ou **revogado** (`pnpm ops:fiscal-declare --revogar --por "<nome>"`, auditoria `fiscal.manual_invoice.revoked`) → BLOQUEADO, dizendo o que fazer. Banco fora do ar → BLOQUEADO ("não deu para conferir o registro"). |
 | **B-1** responsável aceitava qualquer texto de 3+ caracteres ("TODO", "null", "...", controle, 10.000 caracteres) | Validação única de "quem declarou": pelo menos 3 **letras**, no máximo 80 caracteres, **sem** caractere de controle/invisível, e não pode ser marcador ("todo", "null", "undefined", "n/a", "tbd", "xxx", "[configurar…", "change-me", "exemplo"). Sem aspas, `\`, `$` ou crase (achado da autorrevisão: o `.env` não devolve o nome igual, porque o Next expande `$`, e o registro não bateria). Vale para `FISCAL_MANUAL_INVOICE_DECLARED_BY`, para o `--por` do comando e para `BACKUP_PROTECTION_DECLARED_BY` (mesma classe de declaração). |
-| **B-2** data sem piso; "futuro" medido em UTC | Piso: a declaração fiscal não pode ser **anterior à decisão do dono (2026-10-15)**; toda data declarada abaixo de **2026-01-01** é recusada como implausível (`0000-01-01`, `1900-01-01`). O corte do "futuro" em UTC fica como está (**limitação aceita**: só deixa declarar "amanhã" das 21h à meia-noite de Brasília, e o registro do comando grava a data de Brasília). |
-| **B-3** testes faltando | dia inexistente (`2026-02-30`), data com espaço ou horário, vazia; só o responsável; responsável marcador, com controle, invisível, longo ou sem letras; declaração sem registro, divergente, revogada; comando sem terminal em produção. |
+| **B-2** data sem piso; "futuro" medido em UTC | Piso: a declaração fiscal não pode ser **anterior à decisão do dono (2026-10-15)**; as datas declaradas de `FISCAL` e `ALERTS` abaixo de **2026-01-01** são recusadas como implausíveis (`0000-01-01`, `1900-01-01`); `BACKUP_PROTECTION_DECLARED_AT` e a data de homologação do Mercado Pago têm validação própria, sem esse piso. O corte do "futuro" em UTC fica como está (**limitação aceita**: só deixa declarar "amanhã" das 21h à meia-noite de Brasília, e o registro do comando grava a data de Brasília). |
+| **B-3** testes faltando | dia inexistente (`2026-02-30`), data com espaço ou horário, vazia; só o responsável; responsável marcador, com controle, invisível, longo ou sem letras; declaração sem registro, divergente, revogada. O comando sem terminal em produção só foi ENSAIADO à mão nesta rodada; o teste automático veio na 2ª (§8, S-7). |
 | **B-4** evidência sem SHA | `docs/evidence/nf-manual-endurecida/` com antes/depois e o SHA, e a saída do typecheck e do lint. |
 | **B-9** histórico do `R-83_R-86_BLOQUEIOS_PRODUCAO.md` | nota "(regra até 15/10/2026; hoje vale a declaração da nota à mão)" nos trechos citados. |
 | **B-5** "Pronto" × "Atenção" | **já decidido pelo dono** em 16/10 ("O sim, Pronto", registrado em `CURRENT_STATE.md`): com a declaração, o item fica **Pronto**. Nada muda no código. O Manual (cap. 7) passa a dizer que "Pronto" quer dizer "declarado", não "fiscal resolvido". |
 | **B-10** a citação da decisão em ~15 arquivos | **não feito** (mexeria em arquivos de PRs abertos); fica para um PR só de texto depois do #64. |
 
 **Cenários de falha (novos).** Alguém põe a variável sem rodar o comando → BLOQUEADO (sem registro). Agente sem terminal tenta
-declarar em produção → recusado. Responsável "TODO" → recusado no comando e na prontidão. Dono quer voltar a travar (gatilho de
+declarar em produção → recusado (e o ensaio fora de produção não vale, §8). Responsável "TODO" → recusado no comando e na prontidão. Dono quer voltar a travar (gatilho de
 reabertura do §4) → `--revogar`: BLOQUEADO na hora, mesmo com a variável. Banco fora → BLOQUEADO. Dois registros → vale o último.
 
 **Impacto.** Código: `readiness.ts` (a validação e a conferência do registro; **sem** número novo de checagem — continua o
@@ -96,7 +97,7 @@ histórico.
 
 **Resíduos aceitos (revisão de segurança do autor).** (1) Quem tem **escrita no banco** consegue gravar a linha de auditoria sem
 o comando — mas aí já controla a loja inteira (mesmo limite da prova do backup, R-04). (2) Quem tem um **terminal** no servidor
-roda o comando: a barreira é o "SIM" digitado e o registro com data e nome — a regra "agente nunca preenche declaração do dono"
+roda o comando: a barreira é a palavra digitada (DECLARO) e o registro com data, nome e procedência (§8) — a regra "agente nunca preenche declaração do dono"
 está na skill `infinity-secure-change`. (3) O "futuro" da data no ambiente continua medido em UTC (3 h por dia em que "amanhã"
 passa); o registro grava a data de Brasília e a prontidão exige que o ambiente seja igual a ela. (4) B-10 (citação repetida) para um
 PR só de texto depois do #64.

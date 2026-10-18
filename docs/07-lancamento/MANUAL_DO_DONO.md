@@ -135,17 +135,25 @@ confirmação do Sebrae ou do seu contador** — vale confirmar antes de abrir a
 Atendimento (**depois de configurados** o WhatsApp e o e-mail da loja em "Dados da empresa"; antes disso só há a página), informando o número do pedido.
 
 **Declarar a decisão (uma vez, antes de abrir ao público, com o técnico no terminal do servidor).** O técnico roda
-`pnpm ops:fiscal-declare --por "<seu nome>"`; a tela mostra a decisão e **você confere e digita SIM**. Isso fica **registrado** no
-sistema (data e nome) e o comando mostra duas linhas que o técnico põe na configuração do servidor. Ninguém declara só mudando a
-configuração: sem o registro, o item continua bloqueado — e sem um terminal (por exemplo, um robô) o comando recusa.
+`pnpm ops:fiscal-declare --por "<seu nome>"`. A tela mostra a decisão, avisa que **isto libera a trava fiscal do lançamento**, e
+**você confere e digita DECLARO**. Isso fica **registrado** no sistema (data, nome e de onde veio), e o comando mostra duas linhas que
+o técnico põe na configuração do servidor. Só mudar a configuração não basta: sem o registro, o item continua em "Falta
+configurar".
+
+**O que isso protege, e o que não protege.** O comando só aceita a confirmação digitada num terminal. Um teste feito sem terminal
+fica marcado como "ensaio" e não vale. Mesmo assim, **quem tem acesso ao servidor ou ao banco consegue contornar**: dá para simular
+um terminal ou escrever direto no banco. Por isso cada declaração e cada revogação aparecem no relatório de segurança
+(`pnpm ops:security-audit`), com a máquina e se havia terminal. Peça ao técnico para conferir esse relatório. O aviso automático por
+e-mail a cada declaração ainda vai ser feito.
 
 **O que a tela Status da loja mostra.** "Pronto" quer dizer **"declarado"**, não "fiscal resolvido": você continua responsável por
 emitir a nota à mão quando o cliente pede e **sempre** para quem compra com CNPJ (o CPF/CNPJ aparece no detalhe do pedido, em
-"Documento"), e por acompanhar o **limite de faturamento do MEI**. "Bloqueado" quer dizer que falta a declaração ou o registro.
+"Documento"), e por acompanhar o **limite de faturamento do MEI**. "Falta configurar" quer dizer que falta a declaração ou o registro.
 
 **Voltar a travar.** Se a empresa deixar de ser MEI, o faturamento chegar perto do limite, o Sebrae ou o contador disserem o
-contrário, ou a emissão à mão não estiver dando conta: o técnico roda `pnpm ops:fiscal-declare --revogar --por "<seu nome>"` e o
-item volta a "Bloqueado" na hora. Detalhes: [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md). A nota **automática** fica para depois do
+contrário, ou a emissão à mão não estiver dando conta: o técnico roda `pnpm ops:fiscal-declare --revogar --por "<seu nome>"`, você
+digita **REVOGAR**, e o item volta a "Falta configurar" na hora. Se um dia a loja for restaurada de um backup antigo, revogue de novo
+se a decisão tiver mudado. Detalhes: [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md). A nota **automática** fica para depois do
 lançamento.
 
 ## 8. Segurança e acessos

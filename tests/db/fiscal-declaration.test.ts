@@ -156,7 +156,7 @@ describe("S-1 — só vale o registro confirmado num terminal", () => {
     expect(((await fiscalRows())[0]!.after as { via?: string }).via).toBe("ensaio");
     const c = await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: declaredAt(r.out), FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" });
     expect(c?.status).toBe("BLOCKED");
-    expect(c?.detail).toMatch(/ensaio/);
+    expect(c?.detail).toMatch(/ensaio/i);
   });
   it("registro da 1ª rodada (sem `via`) não vale", async () => {
     await db.auditLog.create({ data: { actorType: "system", action: "fiscal.manual_invoice.declared", entityType: "fiscal", entityId: "manual_invoice",
@@ -191,6 +191,17 @@ describe("S-4/S-9/S-6/banco fora/S-3", () => {
     await db.auditLog.create({ data: { ...base, action: "fiscal.manual_invoice.revoked", after: { revokedAt: AT, by: "Eduardo (dono)", via: "terminal" } } });
     await db.auditLog.create({ data: { ...base, action: "fiscal.manual_invoice.declared", after: { declaredAt: AT, by: "Eduardo (dono)", via: "terminal" } } });
     expect((await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }))?.status).toBe("BLOCKED");
+    // três no mesmo instante (declara, revoga, declara): a revogação não some por ler só os dois últimos
+    await db.auditLog.create({ data: { ...base, action: "fiscal.manual_invoice.declared", after: { declaredAt: AT, by: "Eduardo (dono)", via: "terminal" } } });
+    expect((await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }))?.status).toBe("BLOCKED");
+  });
+  it("S-4: duas declarações no mesmo instante (sem revogação) → BLOQUEADO, pede declarar de novo", async () => {
+    const base = { actorType: "system" as const, entityType: "fiscal", entityId: "manual_invoice", createdAt: new Date("2026-10-18T15:00:00Z") };
+    await db.auditLog.create({ data: { ...base, action: "fiscal.manual_invoice.declared", after: { declaredAt: AT, by: "Eduardo (dono)", via: "terminal" } } });
+    await db.auditLog.create({ data: { ...base, action: "fiscal.manual_invoice.declared", after: { declaredAt: AT, by: "Outra Pessoa", via: "terminal" } } });
+    const c = await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" });
+    expect(c?.status).toBe("BLOCKED");
+    expect(c?.detail).toMatch(/mesmo instante/);
   });
   it("S-9: o que vem do registro sai sem caractere de controle (um registro forjado com ESC não reescreve o terminal)", async () => {
     await db.auditLog.create({ data: { actorType: "system", action: "fiscal.manual_invoice.declared", entityType: "fiscal", entityId: "manual_invoice",
