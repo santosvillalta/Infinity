@@ -309,7 +309,9 @@ body { background: var(--background); color: var(--foreground); }
    Sublinhado SEMPRE visível (a cor sozinha não distingue o link: WCAG 1.4.1; sublinhado só no hover deixa o toque sem pista),
    espessura 1 px (2 px no hover), cor = o tom principal de texto da área (contraste calculado no teste), peso 500.
    O foco é o anel de foco da área (`.adm :focus-visible` e `.store :focus-visible`): este estilo nunca o esconde.
-   Não vale para itens de navegação (menu do painel, cabeçalho e rodapé da loja), botões e cartões clicáveis. */
+   Não vale para itens de navegação (menu do painel, cabeçalho e rodapé da loja), botões e cartões clicáveis.
+   Exceção deliberada: "Segurança" e "Sair" no rodapé da barra lateral do painel (links de texto da conta; "Sair" é o botão do formulário de
+   saída com aparência de link) usam este estilo (UIUX_MENU_E_LINKS.md §8). */
 .ui-link {
   color: var(--link-ink, currentColor);
   font-weight: 500;
