@@ -155,3 +155,26 @@ stdout | tests/db/backup-review.test.ts
       Tests  999 passed (999)
 === lint dos arquivos .ts tocados (saída: 0)
 === typecheck (saída: 0)
+
+=== junção com a main 99d3736 (#64 aviso de venda, #83 registro de riscos, #85 links do menu): conflito só no package.json (ficaram os dois scripts)
+=== unitários src/ + config/
+ Test Files  110 passed (110)
+      Tests  1021 passed (1021)
+=== suítes do banco (uma por vez, banco _test próprio)
+      Tests  9 passed (9)
+=== exit 0 tests/db/fiscal-declaration.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/production-blockers.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/owner-sale-notice.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/backup-readiness.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/ops.test.ts
+      Tests  27 passed (27)
+=== exit 0 tests/db/admin-ops.test.ts
+(ops.test.ts: as 2 falhas conhecidas do Windows — regex num arquivo CRLF e 'zip' ausente no Git Bash)
+=== typecheck (saída: 0)

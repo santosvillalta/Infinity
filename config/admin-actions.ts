@@ -297,6 +297,10 @@ export const ADMIN_ACTIONS = {
     risk: "O WhatsApp e o e-mail daqui vão no rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento (não nos de estorno, reembolso e cancelamento): confira o número antes de salvar." },
   "store.policy": { stepUp: true, label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  // aviso de venda/pedido de orçamento para a LOJA (docs/03-funcionalidades/AVISO_DE_VENDA.md)
+  "store.owner_notices": { stepUp: true, label: "Avisos por e-mail para a loja", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; e-mail vazio para de enviar — mas só dá para esvaziar se o e-mail dos alertas de segurança estiver preenchido (este também é o destino de reserva dos alertas).",
+    customer: "Nada muda para o cliente.", operation: "As próximas vendas pagas (e, se ligado, os pedidos de orçamento e manutenção do site) geram aviso para o e-mail informado — itens, total, frete e só a cidade do cliente.",
+    money: "Nenhum.", permission: "settings.write", risk: "Confira o e-mail: os avisos de venda vão para ele." },
   // alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
   "store.security_alerts": { stepUp: true, label: "E-mail para alertas de segurança", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o e-mail anterior. Vazio volta a usar o e-mail de avisos de venda, mas só dá para esvaziar se ele estiver preenchido.",
     customer: "Nada muda para o cliente.", operation: "Os alertas de login errado, login novo, estorno alto pedido pelo painel (o feito direto no Mercado Pago ainda não alerta), dinheiro em dúvida, papéis e usuários, 2FA e dados da empresa passam a ir para este e-mail (vazio: para o e-mail de avisos de venda; esvaziar o único destino é recusado). A troca do destino avisa também o e-mail que recebia antes.",

@@ -80,7 +80,7 @@ processo nº 1 dela — **"declaração por variável de ambiente libera o port�
 | **B-3** testes faltando | dia inexistente (`2026-02-30`), data com espaço ou horário, vazia; só o responsável; responsável marcador, com controle, invisível, longo ou sem letras; declaração sem registro, divergente, revogada; comando sem terminal em produção. |
 | **B-4** evidência sem SHA | `docs/evidence/nf-manual-endurecida/` com antes/depois e o SHA, e a saída do typecheck e do lint. |
 | **B-9** histórico do `R-83_R-86_BLOQUEIOS_PRODUCAO.md` | nota "(regra até 15/10/2026; hoje vale a declaração da nota à mão)" nos trechos citados. |
-| **B-5** "Pronto" × "Atenção" | **decisão do dono** (não muda aqui): a pergunta vai no PR. O Manual (cap. 7) passa a dizer que "Pronto" quer dizer "declarado", não "fiscal resolvido". |
+| **B-5** "Pronto" × "Atenção" | **já decidido pelo dono** em 16/10 ("O sim, Pronto", registrado em `CURRENT_STATE.md`): com a declaração, o item fica **Pronto**. Nada muda no código. O Manual (cap. 7) passa a dizer que "Pronto" quer dizer "declarado", não "fiscal resolvido". |
 | **B-10** a citação da decisão em ~15 arquivos | **não feito** (mexeria em arquivos de PRs abertos); fica para um PR só de texto depois do #64. |
 
 **Cenários de falha (novos).** Alguém põe a variável sem rodar o comando → BLOQUEADO (sem registro). Agente sem terminal tenta

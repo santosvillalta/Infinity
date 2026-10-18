@@ -223,7 +223,8 @@ export function addBusinessDays(start: Date, days: number) {
   return d;
 }
 
-async function shipDeadline(paidAt: Date | null, leadTimes: (number | null)[], fallback: number) {
+/** Prazo de despacho do pedido (fonte única: painel e aviso de venda ao dono). */
+export async function shipDeadline(paidAt: Date | null, leadTimes: (number | null)[], fallback: number) {
   if (!paidAt) return null;
   const lead = Math.max(0, ...leadTimes.map((x) => x ?? fallback));
   return lead > 0 ? addBusinessDays(paidAt, lead) : null;

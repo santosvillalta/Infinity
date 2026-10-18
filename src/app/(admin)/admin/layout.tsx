@@ -30,13 +30,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   const nav = visibleNav((p) => hasPermission(user, p));
   const badges = await getNavBadges(user).catch(() => ({}));
-  const link = "rounded text-slate-600 underline underline-offset-2 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-400 dark:hover:text-slate-100";
   const sair = (
     // `key`: o shell renderiza este elemento ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
     <div key="conta" className="flex items-center gap-3">
       {/* B1: a própria segurança (2 etapas, códigos, sessões) — para qualquer papel */}
-      <Link href="/admin/seguranca" className={link}>Segurança</Link>
-      <form action={signOutAction}><button type="submit" className={link}>Sair</button></form>
+      <Link href="/admin/seguranca" className="ui-link">Segurança</Link>
+      <form action={signOutAction}><button type="submit" className="ui-link">Sair</button></form>
     </div>
   );
   return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} badges={badges}>{children}</AdminShell>;

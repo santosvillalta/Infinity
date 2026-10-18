@@ -1,0 +1,62 @@
+=== aviso de venda para o dono: testes escritos ANTES do código, sobre o plano (15a7f17, main def5eab)
+=== esperado: os dois arquivos falham — o módulo do aviso (montagem, fila, configuração) não existe
+=== src/modules/notifications/__tests__/owner-notices.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/owner-notices.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/modules/notifications/__tests__/owner-notices.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/notifications/__tests__/owner-notices.test.ts [ src/modules/notifications/__tests__/owner-notices.test.ts ]
+Error: Failed to load url ../owner-notices (resolved id: ../owner-notices) in <repo>/src/modules/notifications/__tests__/owner-notices.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:10:38
+   Duration  1.78s (transform 111ms, setup 106ms, collect 0ms, tests 0ms, environment 0ms, prepare 1.14s)
+
+=== exit 1 src/modules/notifications/__tests__/owner-notices.test.ts
+=== tests/db/owner-sale-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/owner-sale-notice.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/owner-sale-notice.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/owner-sale-notice.test.ts [ tests/db/owner-sale-notice.test.ts ]
+Error: Cannot find module '@/modules/notifications/owner-notices' imported from '<repo>/tests/db/owner-sale-notice.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/owner-sale-notice.test.ts:11:32
+      9| import * as Pay from "@/modules/payments/payments.service";
+     10| import { allocateStockForException } from "@/modules/payments/payment-…
+     11| import * as Q from "@/modules/quotes/quotes.service";
+       |                                ^
+     12| import { requestPublicMaintenance } from "@/modules/quotes/maintenance…
+     13| import { setEmailSenderForTests } from "@/modules/notifications/notifi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:10:41
+   Duration  5.32s (transform 1.61s, setup 27ms, collect 0ms, tests 0ms, environment 0ms, prepare 132ms)
+
+=== exit 1 tests/db/owner-sale-notice.test.ts
+=== DONE

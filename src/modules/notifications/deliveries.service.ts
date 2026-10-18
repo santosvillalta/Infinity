@@ -71,9 +71,11 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
-  // alertas de segurança ao dono (`alert_*`) têm o seu próprio montador (lê a auditoria); o resto é do atendimento
-  const r = await (isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key) : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key))
-    .catch(() => ({ error: "send_failed" as const }));
+  // avisos para o DONO: venda e pedido de orçamento (`owner_*`, módulo próprio, import tardio) e alertas de segurança (`alert_*`, lê a auditoria); o resto é do atendimento
+  const r = await (d.template.startsWith("owner_")
+    ? import("./owner-notices").then((m) => (m.isOwnerTemplate(d.template) ? m.renderOwnerNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
+    : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
+    : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
   if ("error" in r && r.error) return fail(r.error);
   if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");
   const sender = getEmailSender();
