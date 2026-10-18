@@ -1,0 +1,589 @@
+# 2ª conferência de e584b78 (R-04 §11) — ANTES, em e584b78 com os testes novos: N-5 (escritas simultâneas na cifra repetem nonce: o bloco 2 não confere),
+# N-1 (sem versões do S3 nem --versao; aviso de datas só com 1 dia), N-4 (sem limpeza no Ctrl+C/sinal nem varredura das sobras da restauração), N-10 (SIM por ambiente vale em produção),
+# N-6 (Drive aceita nome repetido e escolhe a 1ª duplicata), N-2 (sem rows/proofHash; recibo montado com o que está na auditoria e data inventada são aceitos), N-7 (papel membro de
+# pg_execute_server_program ou de um superusuário RESTAURA), N-8 (erro no pacote não aborta a cifra), N-11 (a varredura apaga a pasta infinity-backup-notas do técnico).
+# O teste antigo tests/db/backup-review.test.ts passa com os ajustes N-9 (regex 'espaço livre insuficiente') e N-11 (sobra com o formato e a marca).
+
+=== src/modules/backup/__tests__/review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review2.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ src/modules/backup/__tests__/review2.test.ts (8 tests | 8 failed) 1305ms
+   × N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido 1185ms
+     → Backup adulterado ou cortado: a conferência de integridade do bloco 2 falhou — nada foi restaurado.
+   × N-1 — versões do mesmo nome e datas > uma versão só → segue; mais de uma sem --versao → RECUSA e recomenda a mais antiga; --versao existente → usa; inexistente → recusa 19ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × N-1 — versões do mesmo nome e datas > data do NOME × data de GRAVAÇÃO: 7 h de diferença já avisa (antes só 1 dia); 1 h não 4ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × N-4 / N-11 — temporários da restauração e do backup > sinal durante a restauração → apaga as pastas guardadas e sai com 130 7ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × N-4 / N-11 — temporários da restauração e do backup > varredura: só pasta com o formato exato E a marca do próprio processo, e (se pedido) mais velha que o limite 4ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × N-4 / N-10 — a pergunta do SIM > Ctrl+C na pergunta = NÃO (cancelar), mesmo com BACKUP_RESTORE_CONFIRM=SIM no ambiente 79ms
+     → expected true to be false // Object.is equality
+   × N-4 / N-10 — a pergunta do SIM > no terminal, digitar SIM confirma 1ms
+     → expected false to be true // Object.is equality
+   × N-4 / N-10 — a pergunta do SIM > N-10: sem terminal, em PRODUÇÃO, BACKUP_RESTORE_CONFIRM=SIM é ignorado 2ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido
+BackupIntegrityError: Backup adulterado ou cortado: a conferência de integridade do bloco 2 falhou — nada foi restaurado.
+ ❯ Module.decryptFile src/modules/backup/crypto.ts:215:15
+    213|         plain = Buffer.concat([d.update(cur.subarray(0, cur.length - T…
+    214|       } catch {
+    215|         throw new BackupIntegrityError(`Backup adulterado ou cortado: …
+       |               ^
+    216|       }
+    217|       await fout.write(plain);
+ ❯ src/modules/backup/__tests__/review2.test.ts:33:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — versões do mesmo nome e datas > uma versão só → segue; mais de uma sem --versao → RECUSA e recomenda a mais antiga; --versao existente → usa; inexistente → recusa
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:44:27
+     42|     const m = await load("../restore-source");
+     43|     const choose = m.versionChoice as (vs: unknown[], requested?: stri…
+     44|     expect(typeof choose).toBe("function");
+       |                           ^
+     45|     expect(choose([v("v1", "2026-10-17T06:04:00Z", true)]).refuse).toB…
+     46|     const two = [v("v2", "2026-10-17T09:00:00Z", true), v("v1", "2026-…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — versões do mesmo nome e datas > data do NOME × data de GRAVAÇÃO: 7 h de diferença já avisa (antes só 1 dia); 1 h não
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:56:25
+     54|     const m = await load("../restore-source");
+     55|     const warn = m.writtenAtWarning as (key: string, at?: Date) => str…
+     56|     expect(typeof warn).toBe("function");
+       |                         ^
+     57|     expect(warn(KEY, new Date("2026-10-17T13:00:00Z"))).toMatch(/ATENÇ…
+     58|     expect(warn(KEY, new Date("2026-10-17T07:00:00Z"))).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-4 / N-11 — temporários da restauração e do backup > sinal durante a restauração → apaga as pastas guardadas e sai com 130
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:66:26
+     64|     const m = await load("../temp-guard");
+     65|     const guard = m.cleanupOnSignal as (paths: () => string[], proc?: …
+     66|     expect(typeof guard).toBe("function");
+       |                          ^
+     67|     const a = path.join(dir, "guard-a"), b = path.join(dir, "guard-b.p…
+     68|     mkdirSync(a); writeFileSync(path.join(a, "db.dump"), "em claro"); …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-4 / N-11 — temporários da restauração e do backup > varredura: só pasta com o formato exato E a marca do próprio processo, e (se pedido) mais velha que o limite
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:81:26
+     79|     const sweep = m.sweepTemp as (root: string, prefix: string, o?: { …
+     80|     const marker = m.TEMP_MARKER as string;
+     81|     expect(typeof sweep).toBe("function");
+       |                          ^
+     82|     const root = path.join(dir, "varre"); mkdirSync(root);
+     83|     const mk = (n: string, withMarker: boolean, hoursOld = 0) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-4 / N-10 — a pergunta do SIM > Ctrl+C na pergunta = NÃO (cancelar), mesmo com BACKUP_RESTORE_CONFIRM=SIM no ambiente
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-4 / N-10 — a pergunta do SIM > N-10: sem terminal, em PRODUÇÃO, BACKUP_RESTORE_CONFIRM=SIM é ignorado
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-4 / N-10 — a pergunta do SIM > no terminal, digitar SIM confirma
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  16:15:56
+   Duration  2.04s (transform 179ms, setup 62ms, collect 189ms, tests 1.30s, environment 0ms, prepare 204ms)
+
+=== exit 1 src/modules/backup/__tests__/review2.test.ts
+=== src/integrations/backup/__tests__/destinations-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts (5 tests | 5 failed) 42ms
+   × N-1 — versões no S3 > lista as versões SÓ daquele nome (não as de nomes parecidos), da mais antiga para a mais nova, marcando a atual 8ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × N-1 — versões no S3 > baixa a versão pedida (VersionId); sem versão, a atual 14ms
+     → expected { Bucket: 'infinity-backup', …(1) } to match object { …(2) }
+(1 matching property omitted from actual)
+   × N-1 — versões no S3 > Drive e pasta não têm versões: pedir uma versão → recusa clara 7ms
+     → promise resolved "undefined" instead of rejecting
+   × N-6 — Google Drive: nome repetido e duplicata > enviar um nome que já existe no Drive → recusa SEM iniciar o envio 6ms
+     → expected [Function] to throw error matching /já existe/i but got 'Google Drive não devolveu o endereço …'
+   × N-6 — Google Drive: nome repetido e duplicata > baixar ou apagar um nome com DUPLICATA → recusa (possível adulteração), nada vai para a lixeira 3ms
+     → promise resolved "undefined" instead of rejecting
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review2.test.ts > N-1 — versões no S3 > lista as versões SÓ daquele nome (não as de nomes parecidos), da mais antiga para a mais nova, marcando a atual
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts:31:31
+     29|       { Key: `${KEY}.outro`, VersionId: "x1", LastModified: new Date("…
+     30|       { Key: KEY, VersionId: "v1", LastModified: new Date("2026-10-17T…
+     31|     expect(typeof d.versions).toBe("function");
+       |                               ^
+     32|     const vs = await d.versions!(KEY);
+     33|     expect(vs.map((v) => v.versionId)).toEqual(["v1", "v2"]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review2.test.ts > N-1 — versões no S3 > baixa a versão pedida (VersionId); sem versão, a atual
+AssertionError: expected { Bucket: 'infinity-backup', …(1) } to match object { …(2) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "Key": "infinity/2026/10/infinity-20261017T060000Z-abcd1234.ibk",
+-   "VersionId": "v1",
+  }
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts:42:49
+     40|     await d.get(KEY, path.join(dir, "v1.ibk"), { versionId: "v1" });
+     41|     await d.get(KEY, path.join(dir, "atual.ibk"));
+     42|     expect((sent[0] as GetObjectCommand).input).toMatchObject({ Key: K…
+       |                                                 ^
+     43|     expect((sent[1] as GetObjectCommand).input.VersionId).toBeUndefine…
+     44|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review2.test.ts > N-1 — versões no S3 > Drive e pasta não têm versões: pedir uma versão → recusa clara
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts:48:124
+     46|     const root = path.join(dir, "destino"); mkdirSync(path.join(root, …
+     47|     writeFileSync(path.join(root, ...KEY.split("/")), "cifrado");
+     48|     await expect((new DirBackupDestination(root) as unknown as GetV).g…
+       |                                                                                                                            ^
+     49|     const g = new GDriveBackupDestination({ clientId: "c", clientSecre…
+     50|       (async () => new Response("{}", { status: 200 })) as unknown as …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review2.test.ts > N-6 — Google Drive: nome repetido e duplicata > enviar um nome que já existe no Drive → recusa SEM iniciar o envio
+AssertionError: expected [Function] to throw error matching /já existe/i but got 'Google Drive não devolveu o endereço …'
+
+- Expected: 
+/já existe/i
+
++ Received: 
+"Google Drive não devolveu o endereço do envio"
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts:71:5
+     69|   it("enviar um nome que já existe no Drive → recusa SEM iniciar o env…
+     70|     const f = drive([{ id: "arq-1", key: KEY }]);
+     71|     await expect(new GDriveBackupDestination(CFG, f.http).put(KEY, fil…
+       |     ^
+     72|     expect(f.calls.some((c) => c.url.includes("/upload/"))).toBe(false…
+     73|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review2.test.ts > N-6 — Google Drive: nome repetido e duplicata > baixar ou apagar um nome com DUPLICATA → recusa (possível adulteração), nada vai para a lixeira
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ src/integrations/backup/__tests__/destinations-review2.test.ts:77:55
+     75|     const f = drive([{ id: "arq-1", key: KEY }, { id: "arq-plantado", …
+     76|     const d = new GDriveBackupDestination(CFG, f.http);
+     77|     await expect(d.get(KEY, path.join(dir, "dup.ibk"))).rejects.toThro…
+       |                                                       ^
+     78|     await expect(d.delete(KEY)).rejects.toThrow(/mais de um/i);
+     79|     expect(f.calls.some((c) => c.init.method === "PATCH")).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  16:16:00
+   Duration  996ms (transform 106ms, setup 33ms, collect 507ms, tests 42ms, environment 0ms, prepare 166ms)
+
+=== exit 1 src/integrations/backup/__tests__/destinations-review2.test.ts
+=== tests/db/backup-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+(node:24076) Warning: Closing file descriptor 4 on garbage collection
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24076) [DEP0137] DeprecationWarning: Closing a FileHandle object on garbage collection is deprecated. Please close FileHandle objects explicitly using FileHandle.prototype.close(). In the future, an error will be thrown if a file descriptor is closed during garbage collection.
+ ❯ tests/db/backup-review2.test.ts (9 tests | 9 failed) 16427ms
+   × N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o sucesso grava o total de linhas e SÓ o hash da marca (proofHash) 1196ms
+     → expected NaN to be greater than 0
+   × N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o recibo da restauração traz a marca (o hash dela é o da auditoria); a auditoria não tem a marca 3189ms
+     → expected '' to match /^[0-9a-f]{64}$/
+   × N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > recibo MONTADO com o que está na auditoria (sem a marca ou com marca errada) → recusado 26ms
+     → promise resolved "{ objectKey: 'infinity/2026/10/infin…' }" instead of rejecting
+   × N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > tabelas ou linhas diferentes das da auditoria → recusado; data do backup inventada → vale a da auditoria 12ms
+     → promise resolved "{ objectKey: 'infinity/2026/10/infin…' }" instead of rejecting
+   × N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de pg_execute_server_program → recusado antes de abrir a chave 2312ms
+     → promise resolved "{ v: 1, …(10) }" instead of rejecting
+   × N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de um papel superusuário (poderia SET ROLE) → recusado 2494ms
+     → promise resolved "{ v: 1, …(10) }" instead of rejecting
+   × N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 935ms
+     → expected "abort" to be called at least once
+   × N-8 / N-11 — temporários do backup > a varredura só apaga a sobra com o formato e a marca do próprio processo; a pasta infinity-backup-notas do técnico fica 1012ms
+     → expected false to be true // Object.is equality
+   × N-4 — sobras da restauração > ao começar (mesmo se for recusada depois), apaga as sobras infinity-restore-* com a marca e mais de 6 h; o resto fica 137ms
+     → expected [ true, true, true ] to deeply equal [ false, true, true ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o sucesso grava o total de linhas e SÓ o hash da marca (proofHash)
+AssertionError: expected NaN to be greater than 0
+ ❯ tests/db/backup-review2.test.ts:83:40
+     81|     const a = await db.auditLog.findFirstOrThrow({ where: { action: "b…
+     82|     success = { createdAt: a.createdAt, after: a.after as Record<strin…
+     83|     expect(Number(success.after.rows)).toBeGreaterThan(0);
+       |                                        ^
+     84|     expect(String(success.after.proofHash ?? "")).toMatch(/^[0-9a-f]{6…
+     85|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o recibo da restauração traz a marca (o hash dela é o da auditoria); a auditoria não tem a marca
+AssertionError: expected '' to match /^[0-9a-f]{64}$/
+
+- Expected: 
+/^[0-9a-f]{64}$/
+
++ Received: 
+""
+
+ ❯ tests/db/backup-review2.test.ts:89:41
+     87|     const n = await newDb("ok", ROLE);
+     88|     receipt = await restoreBackup(restoreOpts(urlAs(n, ROLE), "r-ok"))…
+     89|     expect(String(receipt.proof ?? "")).toMatch(/^[0-9a-f]{64}$/);
+       |                                         ^
+     90|     expect(sha(Buffer.from(String(receipt.proof), "hex"))).toBe(succes…
+     91|     expect(JSON.stringify(success!.after)).not.toContain(String(receip…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > recibo MONTADO com o que está na auditoria (sem a marca ou com marca errada) → recusado
+AssertionError: promise resolved "{ objectKey: 'infinity/2026/10/infin…' }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "objectKey": "infinity/2026/10/infinity-20261017T191634Z-503c02d3.ibk",
++ }
+
+ ❯ tests/db/backup-review2.test.ts:95:55
+     93|   it("recibo MONTADO com o que está na auditoria (sem a marca ou com m…
+     94|     const { proof: _p, ...semMarca } = receipt; void _p;
+     95|     await expect(recordRestoreProof(semMarca as never)).rejects.toThro…
+       |                                                       ^
+     96|     await expect(recordRestoreProof({ ...receipt, proof: "0".repeat(64…
+     97|     expect(await db.auditLog.count({ where: { action: "backup.restore.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > tabelas ou linhas diferentes das da auditoria → recusado; data do backup inventada → vale a da auditoria
+AssertionError: promise resolved "{ objectKey: 'infinity/2026/10/infin…' }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "objectKey": "infinity/2026/10/infinity-20261017T191634Z-503c02d3.ibk",
++ }
+
+ ❯ tests/db/backup-review2.test.ts:100:93
+     98|   });
+     99|   it("tabelas ou linhas diferentes das da auditoria → recusado; data d…
+    100|     await expect(recordRestoreProof({ ...receipt, rows: Number(receipt…
+       |                                                                                             ^
+    101|     await expect(recordRestoreProof({ ...receipt, tables: Number(recei…
+    102|     await recordRestoreProof({ ...receipt, backupCreatedAt: "2020-01-0…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de pg_execute_server_program → recusado antes de abrir a chave
+AssertionError: promise resolved "{ v: 1, …(10) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "backupCreatedAt": "2026-10-17T19:16:34.003Z",
++   "backupId": "20261017T191634Z-503c02d3",
++   "files": 2,
++   "ibkSha256": "3ffbc54b813b2cab6e8482f43c682afe001d2d271575befe348834d09e0bbc9d",
++   "keyId": "bb5fd2dd1569bf1f",
++   "kind": "infinity-backup-restore-receipt",
++   "lastMigration": "20261028180000_admin_mfa",
++   "rows": 216,
++   "tables": 87,
++   "v": 1,
++   "verifiedAt": "2026-10-17T19:16:40.732Z",
++ }
+
+ ❯ tests/db/backup-review2.test.ts:114:69
+    112|   it("papel comum MEMBRO de pg_execute_server_program → recusado antes…
+    113|     const n = await newDb("x", ROLE_X);
+    114|     await expect(restoreBackup(restoreOpts(urlAs(n, ROLE_X), "r-x"))).…
+       |                                                                     ^
+    115|   });
+    116|   it("papel comum MEMBRO de um papel superusuário (poderia SET ROLE) →…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de um papel superusuário (poderia SET ROLE) → recusado
+AssertionError: promise resolved "{ v: 1, …(10) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "backupCreatedAt": "2026-10-17T19:16:34.003Z",
++   "backupId": "20261017T191634Z-503c02d3",
++   "files": 2,
++   "ibkSha256": "3ffbc54b813b2cab6e8482f43c682afe001d2d271575befe348834d09e0bbc9d",
++   "keyId": "bb5fd2dd1569bf1f",
++   "kind": "infinity-backup-restore-receipt",
++   "lastMigration": "20261028180000_admin_mfa",
++   "rows": 216,
++   "tables": 87,
++   "v": 1,
++   "verifiedAt": "2026-10-17T19:16:43.226Z",
++ }
+
+ ❯ tests/db/backup-review2.test.ts:118:69
+    116|   it("papel comum MEMBRO de um papel superusuário (poderia SET ROLE) →…
+    117|     const n = await newDb("s", ROLE_S);
+    118|     await expect(restoreBackup(restoreOpts(urlAs(n, ROLE_S), "r-s"))).…
+       |                                                                     ^
+    119|   });
+    120| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra
+AssertionError: expected "abort" to be called at least once
+ ❯ tests/db/backup-review2.test.ts:130:19
+    128|     const r = await runOffsiteBackup(opts({ dumper: broken, tmpDir: t …
+    129|     expect(r.status).toBe("failed");
+    130|     expect(abort).toHaveBeenCalled();
+       |                   ^
+    131|     expect(readdirSync(t).filter((n) => n.startsWith("infinity-backup-…
+    132|     abort.mockRestore();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-8 / N-11 — temporários do backup > a varredura só apaga a sobra com o formato e a marca do próprio processo; a pasta infinity-backup-notas do técnico fica
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/backup-review2.test.ts:139:31
+    137|     const dead = path.join(t, "infinity-backup-Ab12Cd"); mkdirSync(dea…
+    138|     expect((await runOffsiteBackup(opts({ tmpDir: t }))).status).toBe(…
+    139|     expect(existsSync(notes)).toBe(true);
+       |                               ^
+    140|     expect(existsSync(dead)).toBe(false);
+    141|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > N-4 — sobras da restauração > ao começar (mesmo se for recusada depois), apaga as sobras infinity-restore-* com a marca e mais de 6 h; o resto fica
+AssertionError: expected [ true, true, true ] to deeply equal [ false, true, true ]
+
+- Expected
++ Received
+
+  Array [
+-   false,
++   true,
+    true,
+    true,
+  ]
+
+ ❯ tests/db/backup-review2.test.ts:155:69
+    153|     const n = await newDb("su4");
+    154|     await expect(restoreBackup(restoreOpts(urlAs(n), "r-su4", { tmpDir…
+    155|     expect([existsSync(old), existsSync(fresh), existsSync(notes)]).to…
+       |                                                                     ^
+    156|   });
+    157| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+   Start at  16:16:26
+   Duration  20.76s (transform 1.40s, setup 46ms, collect 3.68s, tests 16.43s, environment 0ms, prepare 243ms)
+
+=== exit 1 tests/db/backup-review2.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 11851ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 961ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1235ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 824ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 2529ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 340ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 431ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  16:16:49
+   Duration  16.24s (transform 1.21s, setup 42ms, collect 3.78s, tests 11.85s, environment 0ms, prepare 221ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== DONE
+
+# --- Achado no ensaio dos comandos, DEPOIS da 1ª versão da correção (não estava no e584b78): "--objeto ... --versao" num destino sem versões
+# (a pasta) era IGNORADO e a restauração seguia com a versão atual; com a lista de versões negada pelo provedor, idem. A lógica saiu do script
+# para fetchBackupObject (restore-source.ts) e estes 2 testes falharam antes do conserto:
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/backup/__tests__/review2.test.ts (11 tests | 2 failed | 8 skipped) 203ms
+   × N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > --versao num destino SEM versões (pasta, Drive) → recusa; nunca baixa a atual calado 185ms
+     → promise resolved "[ …(2) ]" instead of rejecting
+   × N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > listar versões falhou (sem permissão) mas o técnico pediu uma versão → baixa ESSA versão, com aviso 9ms
+     → expected [ {} ] to deeply equal [ { versionId: 'v1' } ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > --versao num destino SEM versões (pasta, Drive) → recusa; nunca baixa a atual calado
+AssertionError: promise resolved "[ …(2) ]" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+Array [
+  "Gravado pelo provedor em: 2026-10-17T19:42:25.957Z",
+  "ATENÇÃO: a data do NOME e a data de GRAVAÇÃO do provedor diferem em mais de 6 horas — pode ser um backup forjado ou gravado por cima. Confira as versões no painel do provedor antes de seguir.",
+]
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:143:71
+    141|     writeFileSync(path.join(root, ...KEY.split("/")), "cifrado");
+    142|     const out = path.join(dir, "n1-dir.ibk");
+    143|     await expect(fetch(new DirBackupDestination(root), KEY, "v1", out)…
+       |                                                                       ^
+    144|     expect(existsSync(out)).toBe(false);
+    145|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > listar versões falhou (sem permissão) mas o técnico pediu uma versão → baixa ESSA versão, com aviso
+AssertionError: expected [ {} ] to deeply equal [ { versionId: 'v1' } ]
+
+- Expected
++ Received
+
+  Array [
+-   Object {
+-     "versionId": "v1",
+-   },
++   Object {},
+  ]
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:150:20
+    148|     const f = fake({ versions: async () => { throw new Error("AccessDe…
+    149|     const notes = await (m.fetchBackupObject as Fetch)(f.d, KEY, "v1",…
+    150|     expect(f.gets).toEqual([{ versionId: "v1" }]);
+       |                    ^
+    151|     expect(notes.join("\n")).toMatch(/não consegui listar/i);
+    152|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 8 skipped (11)
+   Start at  16:42:25
+   Duration  992ms (transform 181ms, setup 39ms, collect 209ms, tests 203ms, environment 0ms, prepare 217ms)
+

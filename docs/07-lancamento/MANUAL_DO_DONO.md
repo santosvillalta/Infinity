@@ -21,6 +21,7 @@
 | o cliente pediu nota fiscal | [7. Nota fiscal](#7-nota-fiscal-emitida-à-mão) |
 | criar um usuário, trocar senha, proteger a conta | [8. Segurança e acessos](#8-segurança-e-acessos) |
 | algo deu errado e não sei o que fazer | [9. Quando algo foge do normal](#9-quando-algo-foge-do-normal) |
+| guardar a cópia de segurança da loja (backup) e testar se ela abre | [10. Backup fora do computador](#10-backup-fora-do-computador-cópia-de-segurança) |
 
 ## Antes de começar: a vida de um pedido
 Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em cada uma — você não precisa escrever nada:
@@ -162,6 +163,87 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
 | Errei o **rastreio** | No pedido, **Salvar expedição** de novo com os dados certos; o histórico guarda o anterior. |
 | Errei um **movimento de estoque** | Use **"Estornar movimento de estoque"**: o movimento errado não se apaga, o estorno fica ao lado dele no histórico. |
 | Não sei se posso fazer algo | Antes de cada ação sensível o painel mostra **"o que acontece"**: para o cliente, na operação e no dinheiro, e se dá para desfazer. **Leia antes de confirmar.** |
+
+## 10. Backup fora do computador (cópia de segurança)
+**Para que serve.** Se o servidor queimar, for roubado ou alguém apagar tudo, a loja volta a partir da cópia da madrugada: pedidos,
+clientes, documentos dos pedidos e as fotos que os clientes mandaram.
+
+**Como funciona (sozinho, todo dia).** De madrugada (a partir das 3h), o servidor junta o banco de dados e os arquivos, **tranca** tudo
+com a **sua chave** e manda para um **cofre fora do servidor**. O servidor consegue trancar, mas **não consegue abrir**: só você abre,
+com o **arquivo da chave** e a **senha**. Assim, quem invadir o servidor não lê as cópias.
+
+**O que o cofre precisa ter (senão as cópias não aguentam um invasor).** Quem invadir o servidor também vê a senha de acesso ao cofre.
+Para ele não conseguir **apagar** as cópias boas, o cofre tem de ter, ligados pelo técnico no painel do provedor:
+- **versionamento** (se alguém gravar por cima de uma cópia, a anterior continua guardada como **versão anterior**);
+- **bloqueio de objeto** com retenção de pelo menos **30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
+  modo "governance" a conta principal ainda apaga);
+- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**;
+- uma regra de limpeza que **não apague versões antigas antes de 12 meses** (no painel, "expirar versões não atuais" com 365 dias ou
+  mais) — senão a cópia original some e sobra só a que o invasor gravou por cima;
+- para o teste de restauração, uma **segunda senha de acesso, só de leitura**, guardada com o técnico (nunca no servidor), que
+  possa **ler e listar as versões** (no S3: `GetObject`, `GetObjectVersion`, `ListBucket` e `ListBucketVersions`; nada de gravar ou
+  apagar). Sem poder listar as versões, o comando recusa baixar a cópia.
+
+Atenção: **gravar**, a senha do servidor sempre consegue. Um invasor pode gravar uma cópia falsa **por cima** de uma boa — com o versionamento, a
+boa continua lá como versão anterior, e o teste de restauração abaixo ensina a escolhê-la.
+
+O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `…_BY`); sem essa anotação, a prontidão bloqueia.
+
+**Uma vez só (com o técnico):**
+1. **Escolher o cofre.** Recomendado: um serviço "S3-compatível", barato, só para o backup, que tenha **bloqueio de objeto** e aceite
+   "gravação condicional" (o técnico confere; por exemplo AWS S3 ou Cloudflare R2). Alternativa mais simples: uma pasta no **seu
+   Google Drive** — mas o Drive **não tem** bloqueio de objeto: quem invadir o servidor consegue apagar as cópias que o sistema criou
+   (elas vão para a lixeira, e o invasor também pode esvaziá-la). Com o Drive, a prontidão fica em **aviso**, não em verde.
+2. **Se for o Google Drive:** o técnico cria um aplicativo do tipo **"App para computador"** no Google Cloud (só com a permissão de
+   arquivos criados pelo app), roda no computador dele `pnpm ops:backup-gdrive-auth`, **você** entra na sua conta Google e autoriza,
+   e o comando mostra o código (`BACKUP_GDRIVE_REFRESH_TOKEN`) que vai para o servidor. Se alguém autorizar com acesso ao Drive
+   inteiro, o servidor recusa.
+3. **Gerar a chave no SEU computador** (nunca no servidor), **fora da pasta do projeto** — por exemplo em Documentos ou num pendrive:
+   o técnico roda `pnpm ops:backup-keygen <Documentos>\infinity-backup`. O comando **gera a senha** e a mostra **uma vez**: anote
+   **na hora** no seu gerenciador de senhas. (Se o lugar escolhido for dentro da pasta do projeto, o comando recusa — de lá a chave
+   poderia ir parar no GitHub.)
+4. **Guardar a chave e a senha.** O arquivo `infinity-backup.chave-backup` em **dois lugares** (um pendrive guardado em casa e outro
+   lugar que **não** seja a mesma conta do cofre, nem o seu e-mail, nem o servidor) e a **senha só no gerenciador de senhas**.
+   **Sem o arquivo E a senha, nenhuma cópia abre — nem para você.** Anote também a versão da loja que o técnico informar.
+5. O técnico coloca no servidor só a **chave pública** (a linha `BACKUP_PUBLIC_KEY=…` que o comando mostra) e os dados do cofre, e
+   liga o serviço de backup.
+
+**Todo dia (você não faz nada).** Na tela de prontidão, "Backup do dia fora do servidor" fica verde. Se ficar vermelho (mais de 36 horas
+sem cópia, cópia sem os arquivos, ou a chave pública do servidor trocada sem ninguém ter pedido), avise o técnico — chave trocada sem
+pedido é sinal de invasão.
+
+**A cada 3 meses: o teste de restauração (com o técnico, no computador DELE ou no seu — nunca no servidor; cerca de 30 minutos).**
+1. Pegue a cópia mais recente do cofre (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.
+   **A loja nunca grava duas vezes o mesmo nome**: se a cópia tiver **mais de uma versão**, alguém gravou por cima — use a versão
+   **mais antiga** (a original) e avise o técnico. Pelo comando (`--objeto <nome>`, com a senha só de leitura), ele mostra as versões
+   e **recusa** seguir até o técnico escolher uma com `--versao <id>` — e também recusa se não conseguir listar as versões, ou se a
+   cópia aparecer como "apagada" (marcador de exclusão). Baixando pelo painel do provedor, confira lá a lista de versões e baixe a
+   original.
+2. O técnico cria no computador dele um **banco de teste novo** com um usuário **comum** (não o administrador do banco, sem nenhum
+   vínculo de administrador ou de "executar programas do servidor" e sem o poder de criar usuários — `NOCREATEROLE`) — o comando
+   recusa restaurar com esses, porque uma cópia forjada poderia mandar comandos para o computador.
+3. Ele roda `pnpm ops:backup-restore`; **você digita a senha** da chave. Antes de restaurar, a tela mostra a **data** da cópia e um
+   código comprido (o SHA-256): confira se a data bate com a do provedor e digite **SIM**. Para desistir, aperte **Ctrl+C**: a
+   restauração é cancelada e o que foi aberto é apagado (se a tela disser **"APAGUE esta pasta"**, apague-a na hora — tem dados de
+   clientes; se a luz cair no meio, a próxima restauração apaga as sobras).
+4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida). Ele não abre nenhuma cópia: só prova que
+   esta cópia foi aberta com a sua chave. O técnico roda, **no servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o
+   recibo for de uma cópia que a própria loja gravou **e** trouxer a marca que só existe dentro dela. Depois anota a data no servidor
+   (`BACKUP_RESTORE_PROVEN_AT`).
+5. **Apague** o banco e a pasta de teste no computador do técnico — eles têm dados de clientes.
+6. Por que a cada 3 meses: prova que a cópia abre **e** que você ainda tem a chave e a senha. Sem esse teste, a prontidão volta a
+   bloquear o lançamento.
+
+**Trocar a chave** (perdeu um pendrive, desconfia que alguém viu a senha, ou a cada poucos anos). Com o técnico: gere um par **novo**
+(passo 3 acima), troque no servidor a `BACKUP_PUBLIC_KEY` pela nova, espere o backup da madrugada e faça o teste de restauração com a
+chave nova (a prontidão fica vermelha até isso). **Guarde a chave ANTIGA e a senha dela** enquanto existirem cópias antigas que você
+possa querer abrir (até 12 meses): cada cópia só abre com a chave da época em que foi feita.
+
+**Se o pior acontecer (servidor perdido).** O técnico sobe um servidor novo, restaura a última cópia num banco **novo** com a sua chave e
+a sua senha — conferindo as versões como no teste (passo 1) — e só depois aponta a loja para ele; a loja volta com tudo até a madrugada anterior (o que entrou depois, como uma compra
+feita de manhã, precisa ser conferido no Mercado Pago). Ele precisa também dos **segredos do servidor** (o arquivo `.env.production`),
+que **não** vão na cópia, de propósito: ficam no cofre de senhas do provedor e na sua cópia guardada. Se algum cliente tinha pedido
+para apagar os dados dele depois da data da cópia, refaça esse pedido (a cópia ainda tinha os dados).
 
 ## O que ainda não está neste manual
 - Cadastro de produtos, preços, promoções, estoque e frete (cada tela tem a sua explicação; entram na próxima versão).

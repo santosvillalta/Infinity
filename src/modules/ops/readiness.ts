@@ -16,6 +16,7 @@ import path from "node:path";
 import { verify } from "@node-rs/argon2";
 import { db } from "@/lib/db";
 import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
+import { backupOffsiteCheck, backupRestoreCheck } from "@/modules/backup/config";
 
 export type CheckStatus = "READY" | "WARNING" | "BLOCKED";
 export type Check = { id: string; area: string; label: string; status: CheckStatus; detail: string; ref?: string;
@@ -100,8 +101,9 @@ export function launchGateChecks(env: Env): Check[] {
   };
   return [
     fiscalCheck(env),
-    declared("BACKUP_RESTORE", "Backup com restauração provada", "R-04", "BACKUP_RESTORE_PROVEN_AT",
-      "defina a data (AAAA-MM-DD) só depois de restaurar de verdade o banco E os arquivos, a partir de backup criptografado com cópia externa"),
+    // R-04 (backup fora do PC): destino fora do servidor + chave pública + prova de restauração de no máximo 92 dias — só a data
+    // declarada não basta mais (docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md §2.4)
+    backupRestoreCheck(env),
     declared("ALERTS", "Alertas de operação", "R-23", "ALERTS_CONFIGURED_AT",
       "defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout, webhook, refund.*, email.failed, jobs e um monitor externo do /api/health"),
   ];
@@ -377,6 +379,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
+    checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck());
   } catch {

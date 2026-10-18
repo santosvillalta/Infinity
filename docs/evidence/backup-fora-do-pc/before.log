@@ -1,0 +1,314 @@
+# R-04 backup fora do PC — ANTES, na main d1f95a0: só a data declarada deixa BACKUP_RESTORE PRONTO e BACKUP_OFFSITE não existe (10 de 11 falham pelo motivo certo); os testes de ponta a ponta, de criptografia e do pacote falham porque o backup fora do PC ainda não existe
+=== tests/db/backup-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-readiness.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ tests/db/backup-readiness.test.ts (11 tests | 10 failed) 7576ms
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta 260ms
+     → expected { id: 'BACKUP_RESTORE', …(6) } to match object { status: 'BLOCKED', ref: 'R-04' }
+(5 matching properties omitted from actual)
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 313ms
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > pasta local (`dir`) em produção não é fora do servidor → BLOQUEADO 140ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 134ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > variável do destino faltando → BLOQUEADO, citando a variável 134ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 128ms
+     → 2026-07-16: expected 'READY' to be 'BLOCKED' // Object.is equality
+   × BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem nenhum backup registrado → BLOQUEADO 142ms
+     → expected undefined to match object { status: 'BLOCKED', ref: 'R-04' }
+   × BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > backup com arquivos há 2 h e restauração verificada há 10 dias → PRONTO 154ms
+     → expected undefined to match object { status: 'READY' }
+   × BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > último backup há mais de 36 h → BLOQUEADO (e cita a falha mais recente, se houver) 174ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+   × BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > backup SEM os arquivos → BLOQUEADO 198ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+   × BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO 211ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta
+AssertionError: expected { id: 'BACKUP_RESTORE', …(6) } to match object { status: 'BLOCKED', ref: 'R-04' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "ref": "R-04",
+-   "status": "BLOCKED",
++   "status": "READY",
+  }
+
+ ❯ tests/db/backup-readiness.test.ts:45:15
+     43|   it("o problema do R-04: só a data declarada (sem destino nem chave) …
+     44|     const c = await check({ ...PROD, BACKUP_RESTORE_PROVEN_AT: daysAgo…
+     45|     expect(c).toMatchObject({ status: "BLOCKED", ref: "R-04" });
+       |               ^
+     46|     expect(c?.detail).toMatch(/BACKUP_TARGET/);
+     47|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > pasta local (`dir`) em produção não é fora do servidor → BLOQUEADO
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-readiness.test.ts:54:23
+     52|   it("pasta local (`dir`) em produção não é fora do servidor → BLOQUEA…
+     53|     const c = await check({ ...PROD, BACKUP_TARGET: "dir", BACKUP_DIR_…
+     54|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+     55|     expect(c?.detail).toMatch(/fora do servidor/);
+     56|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-readiness.test.ts:60:28
+     58|     for (const k of ["", "infbk1pub:curta", "nao-e-chave", '{"kind":"i…
+     59|       const c = await check({ ...PROD, ...S3, BACKUP_PUBLIC_KEY: k, BA…
+     60|       expect(c?.status, k).toBe("BLOCKED");
+       |                            ^
+     61|       expect(c?.detail, k).toMatch(/BACKUP_PUBLIC_KEY/);
+     62|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > variável do destino faltando → BLOQUEADO, citando a variável
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-readiness.test.ts:66:23
+     64|   it("variável do destino faltando → BLOQUEADO, citando a variável", a…
+     65|     const c = await check({ ...PROD, ...S3, BACKUP_S3_SECRET_KEY: "", …
+     66|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+     67|     expect(c?.detail).toMatch(/BACKUP_S3_SECRET_KEY/);
+     68|     const g = await check({ ...PROD, ...GDRIVE, BACKUP_GDRIVE_FOLDER_I…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO
+AssertionError: 2026-07-16: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-readiness.test.ts:74:28
+     72|     for (const d of [daysAgo(93), "", "ontem", "2999-01-01"]) {
+     73|       const c = await check({ ...PROD, ...S3, BACKUP_RESTORE_PROVEN_AT…
+     74|       expect(c?.status, d).toBe("BLOCKED");
+       |                            ^
+     75|       expect(c?.detail, d).toMatch(/BACKUP_RESTORE_PROVEN_AT/);
+     76|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem nenhum backup registrado → BLOQUEADO
+AssertionError: expected undefined to match object { status: 'BLOCKED', ref: 'R-04' }
+
+- Expected: 
+Object {
+  "ref": "R-04",
+  "status": "BLOCKED",
+}
+
++ Received: 
+undefined
+
+ ❯ tests/db/backup-readiness.test.ts:87:15
+     85|   it("sem nenhum backup registrado → BLOQUEADO", async () => {
+     86|     const c = await check(ENV, "BACKUP_OFFSITE");
+     87|     expect(c).toMatchObject({ status: "BLOCKED", ref: "R-04" });
+       |               ^
+     88|   });
+     89|   it("backup com arquivos há 2 h e restauração verificada há 10 dias →…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > backup com arquivos há 2 h e restauração verificada há 10 dias → PRONTO
+AssertionError: expected undefined to match object { status: 'READY' }
+
+- Expected: 
+Object {
+  "status": "READY",
+}
+
++ Received: 
+undefined
+
+ ❯ tests/db/backup-readiness.test.ts:91:48
+     89|   it("backup com arquivos há 2 h e restauração verificada há 10 dias →…
+     90|     await evidence({ backupAt: hoursAgo(2), restoreAt: hoursAgo(240) }…
+     91|     expect(await check(ENV, "BACKUP_OFFSITE")).toMatchObject({ status:…
+       |                                                ^
+     92|   });
+     93|   it("último backup há mais de 36 h → BLOQUEADO (e cita a falha mais r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > último backup há mais de 36 h → BLOQUEADO (e cita a falha mais recente, se houver)
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/backup-readiness.test.ts:96:23
+     94|     await evidence({ backupAt: hoursAgo(40), restoreAt: hoursAgo(240),…
+     95|     const c = await check(ENV, "BACKUP_OFFSITE");
+     96|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+     97|     expect(c?.detail).toMatch(/36 h/);
+     98|     expect(c?.detail).toMatch(/falh/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > backup SEM os arquivos → BLOQUEADO
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/backup-readiness.test.ts:102:58
+    100|   it("backup SEM os arquivos → BLOQUEADO", async () => {
+    101|     await evidence({ backupAt: hoursAgo(2), includesFiles: false, rest…
+    102|     expect((await check(ENV, "BACKUP_OFFSITE"))?.status).toBe("BLOCKED…
+       |                                                          ^
+    103|   });
+    104|   it("sem restauração verificada, ou verificada há mais de 92 dias → B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/backup-readiness.test.ts:106:58
+    104|   it("sem restauração verificada, ou verificada há mais de 92 dias → B…
+    105|     await evidence({ backupAt: hoursAgo(2), restoreAt: null });
+    106|     expect((await check(ENV, "BACKUP_OFFSITE"))?.status).toBe("BLOCKED…
+       |                                                          ^
+    107|     await evidence({ backupAt: hoursAgo(2), restoreAt: new Date(Date.n…
+    108|     const c = await check(ENV, "BACKUP_OFFSITE");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 1 passed (11)
+   Start at  14:22:54
+   Duration  15.92s (transform 2.62s, setup 103ms, collect 7.41s, tests 7.58s, environment 0ms, prepare 357ms)
+
+=== exit 1 tests/db/backup-readiness.test.ts
+=== tests/db/backup-offsite.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-offsite.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/backup-offsite.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-offsite.test.ts [ tests/db/backup-offsite.test.ts ]
+Error: Cannot find module '@/modules/backup/crypto' imported from '<local>'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/backup-offsite.test.ts:9:31
+      7|  *    com conteúdo → recusa; destino que falha → `backup.offsite.faile…
+      8|  * `pg_dump`/`pg_restore` de verdade: no CI estão no PATH (postgresql-…
+      9|  * usa os do container do Postgres local (`docker exec`). Sem nenhum d…
+       |                               ^
+     10|  */
+     11| import { spawnSync } from "node:child_process";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  14:23:12
+   Duration  4.10s (transform 1.05s, setup 86ms, collect 0ms, tests 0ms, environment 1ms, prepare 456ms)
+
+=== exit 1 tests/db/backup-offsite.test.ts
+=== src/modules/backup/__tests__/crypto.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/crypto.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/backup/__tests__/crypto.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/crypto.test.ts [ src/modules/backup/__tests__/crypto.test.ts ]
+Error: Failed to load url ../crypto (resolved id: ../crypto) in <local> Does the file exist?
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  14:23:19
+   Duration  646ms (transform 55ms, setup 70ms, collect 0ms, tests 0ms, environment 0ms, prepare 184ms)
+
+=== exit 1 src/modules/backup/__tests__/crypto.test.ts
+=== src/modules/backup/__tests__/archive-retention.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/archive-retention.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/backup/__tests__/archive-retention.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/archive-retention.test.ts [ src/modules/backup/__tests__/archive-retention.test.ts ]
+Error: Failed to load url ../archive (resolved id: ../archive) in <local> Does the file exist?
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  14:23:21
+   Duration  765ms (transform 83ms, setup 57ms, collect 0ms, tests 0ms, environment 0ms, prepare 248ms)
+
+=== exit 1 src/modules/backup/__tests__/archive-retention.test.ts
+=== DONE

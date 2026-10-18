@@ -52,6 +52,17 @@ CMD ["node", "server.js"]
 
 FROM deps AS tools
 ENV NODE_ENV=production
+# R-04 (backup fora do PC, serviço `backup` do compose): pg_dump/pg_restore do PostgreSQL 16 — o MESMO major do banco (o Debian
+# bookworm só traz o 15, que recusa um servidor 16). Repositório oficial PGDG; a chave de assinatura é conferida pela impressão
+# digital publicada (B97B 0AFC AA1A 47F0 44F2 44A0 7FCC 7D46 ACCC 4CF8) antes de entrar no apt. curl e gnupg saem no fim.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && gpg --show-keys --with-colons /tmp/pgdg.asc | grep -q '^fpr:::::::::B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8:$' \
+ && install -d /usr/share/postgresql-common/pgdg && mv /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 \
+ && apt-get purge -y curl gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
+ && pg_dump --version | grep -q ' 16\.'
 COPY . .
 RUN groupadd -r app && useradd -r -g app app && chown -R app:app /app
 USER app

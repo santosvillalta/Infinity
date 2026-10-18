@@ -1,0 +1,230 @@
+# 3ª conferência de 989ca1d (R-04 §12) — ANTES, em 989ca1d com os testes novos: N3-1 (sem poder listar versões e sem --versao, baixa a atual), N3-4 (com o
+# marcador de exclusão como atual, uma versão só segue sem recusa), N3-3 (a limpeza por sinal não tenta de novo nem avisa), N3-2 (papel CREATEROLE restaura),
+# N3-5 (a varredura do servidor apaga a sobra recente de outra execução). Os testes antigos passam com a sobra envelhecida para 13 h (N3-5).
+
+=== src/modules/backup/__tests__/review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/backup/__tests__/review3.test.ts (5 tests | 5 failed) 18ms
+   × N3-1 — sem poder listar as versões > sem --versao → RECUSA sem baixar, dizendo a permissão que falta (ou --arquivo pelo painel) 8ms
+     → expected 'ATENÇÃO: não consegui listar as VERSÕ…' to match /ListBucketVersions/
+   × N3-4 — marcador de exclusão > nenhuma versão é a atual (a atual é um marcador de exclusão) → recusa sem --versao, mesmo com uma versão só 2ms
+     → .toMatch() expects to receive a string, but got undefined
+   × N3-4 — marcador de exclusão > o S3 lê os marcadores: com o marcador como atual, nenhuma versão volta como `latest` 2ms
+     → expected 'Error: o provedor não devolveu o cont…' to match /marcador|apagad/i
+   × N3-3 — limpeza por sinal que não consegue apagar > tenta de novo (arquivo preso por um instante) e apaga 2ms
+     → expected +0 to be 3 // Object.is equality
+   × N3-3 — limpeza por sinal que não consegue apagar > não conseguiu → manda o técnico apagar ESTA pasta (dado em claro) 1ms
+     → expected '' to match /APAGUE/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/review3.test.ts > N3-1 — sem poder listar as versões > sem --versao → RECUSA sem baixar, dizendo a permissão que falta (ou --arquivo pelo painel)
+AssertionError: expected 'ATENÇÃO: não consegui listar as VERSÕ…' to match /ListBucketVersions/
+
+- Expected: 
+/ListBucketVersions/
+
++ Received: 
+"ATENÇÃO: não consegui listar as VERSÕES deste backup (a credencial de leitura precisa poder listar versões) — confira no painel do provedor se o nome tem mais de uma versão antes de seguir."
+
+ ❯ src/modules/backup/__tests__/review3.test.ts:30:25
+     28|     const f = fake(async () => { throw Object.assign(new Error("Access…
+     29|     const err = await fetchBackupObject(f.d as never, KEY, undefined, …
+     30|     expect(String(err)).toMatch(/ListBucketVersions/);
+       |                         ^
+     31|     expect(String(err)).toMatch(/--arquivo/);
+     32|     expect(f.gets).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/modules/backup/__tests__/review3.test.ts > N3-4 — marcador de exclusão > nenhuma versão é a atual (a atual é um marcador de exclusão) → recusa sem --versao, mesmo com uma versão só
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ src/modules/backup/__tests__/review3.test.ts:39:40
+     37|   it("nenhuma versão é a atual (a atual é um marcador de exclusão) → r…
+     38|     const only = [{ versionId: "v1", writtenAt: new Date("2026-10-17T0…
+     39|     expect(versionChoice(only).refuse).toMatch(/marcador|apagad/i);
+       |                                        ^
+     40|     expect(versionChoice(only, "v1")).toMatchObject({ versionId: "v1" …
+     41|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/modules/backup/__tests__/review3.test.ts > N3-4 — marcador de exclusão > o S3 lê os marcadores: com o marcador como atual, nenhuma versão volta como `latest`
+AssertionError: expected 'Error: o provedor não devolveu o cont…' to match /marcador|apagad/i
+
+- Expected: 
+/marcador|apagad/i
+
++ Received: 
+"Error: o provedor não devolveu o conteúdo do backup"
+
+ ❯ src/modules/backup/__tests__/review3.test.ts:50:25
+     48|     expect(vs.map((v) => [v.versionId, v.latest])).toEqual([["v1", fal…
+     49|     const err = await fetchBackupObject(d, KEY, undefined, path.join(d…
+     50|     expect(String(err)).toMatch(/marcador|apagad/i);
+       |                         ^
+     51|   });
+     52| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/modules/backup/__tests__/review3.test.ts > N3-3 — limpeza por sinal que não consegue apagar > tenta de novo (arquivo preso por um instante) e apaga
+AssertionError: expected +0 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ src/modules/backup/__tests__/review3.test.ts:62:19
+     60|       { rm: () => { calls++; if (calls < 3) throw Object.assign(new Er…
+     61|     p.emit("SIGINT");
+     62|     expect(calls).toBe(3);
+       |                   ^
+     63|     expect(warns).toEqual([]);
+     64|     expect(p.exitCode).toBe(130);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/modules/backup/__tests__/review3.test.ts > N3-3 — limpeza por sinal que não consegue apagar > não conseguiu → manda o técnico apagar ESTA pasta (dado em claro)
+AssertionError: expected '' to match /APAGUE/
+
+- Expected: 
+/APAGUE/
+
++ Received: 
+""
+
+ ❯ src/modules/backup/__tests__/review3.test.ts:73:30
+     71|       { rm: () => { throw Object.assign(new Error("busy"), { code: "EB…
+     72|     p.emit("SIGINT");
+     73|     expect(warns.join("\n")).toMatch(/APAGUE/);
+       |                              ^
+     74|     expect(warns.join("\n")).toContain("pasta-com-o-dump");
+     75|     expect(p.exitCode).toBe(130);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  17:14:11
+   Duration  1.02s (transform 107ms, setup 63ms, collect 424ms, tests 18ms, environment 0ms, prepare 195ms)
+
+=== exit 1 src/modules/backup/__tests__/review3.test.ts
+=== tests/db/backup-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/backup-review2.test.ts (11 tests | 2 failed) 19308ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o sucesso grava o total de linhas e SÓ o hash da marca (proofHash) 1338ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o recibo da restauração traz a marca (o hash dela é o da auditoria); a auditoria não tem a marca 3563ms
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de pg_execute_server_program → recusado antes de abrir a chave 322ms
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de um papel superusuário (poderia SET ROLE) → recusado 316ms
+   ✓ N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 1156ms
+   ✓ N-8 / N-11 — temporários do backup > a varredura só apaga a sobra com o formato e a marca do próprio processo; a pasta infinity-backup-notas do técnico fica 1069ms
+   ✓ N-4 — sobras da restauração > ao começar (mesmo se for recusada depois), apaga as sobras infinity-restore-* com a marca e mais de 6 h; o resto fica 321ms
+   × 3ª conferência (§12) — N3-2 e N3-5 > N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave 3627ms
+     → promise resolved "{ v: 1, …(11) }" instead of rejecting
+   × 3ª conferência (§12) — N3-2 e N3-5 > N3-5: no servidor, a varredura só apaga sobra com mais de 12 h — a de outra execução recente (outro ambiente) fica 1024ms
+     → expected [ false, false ] to deeply equal [ true, false ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-review2.test.ts > 3ª conferência (§12) — N3-2 e N3-5 > N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave
+AssertionError: promise resolved "{ v: 1, …(11) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "backupCreatedAt": "2026-10-17T20:14:31.178Z",
++   "backupId": "20261017T201431Z-916fc86e",
++   "files": 2,
++   "ibkSha256": "caea45b1b2d1df74f2202847aaed5d851ebc627a94f4813eaba18b1a9a5a73cd",
++   "keyId": "ec23a8a54c150562",
++   "kind": "infinity-backup-restore-receipt",
++   "lastMigration": "20261028180000_admin_mfa",
++   "proof": "ca13a627ca67549e9f97b9877e933a1bc4ccbe07a1f66288bce5f460a09fc18c",
++   "rows": 219,
++   "tables": 87,
++   "v": 1,
++   "verifiedAt": "2026-10-17T20:14:36.159Z",
++ }
+
+ ❯ tests/db/backup-review2.test.ts:164:69
+    162|   it("N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_exec…
+    163|     const n = await newDb("c", ROLE_C);
+    164|     await expect(restoreBackup(restoreOpts(urlAs(n, ROLE_C), "r-c"))).…
+       |                                                                     ^
+    165|   });
+    166|   it("N3-5: no servidor, a varredura só apaga sobra com mais de 12 h —…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/backup-review2.test.ts > 3ª conferência (§12) — N3-2 e N3-5 > N3-5: no servidor, a varredura só apaga sobra com mais de 12 h — a de outra execução recente (outro ambiente) fica
+AssertionError: expected [ false, false ] to deeply equal [ true, false ]
+
+- Expected
++ Received
+
+  Array [
+-   true,
++   false,
+    false,
+  ]
+
+ ❯ tests/db/backup-review2.test.ts:174:51
+    172|     const recent = mk("infinity-backup-Rc3nt1", 1), old = mk("infinity…
+    173|     expect((await runOffsiteBackup(opts({ tmpDir: t }))).status).toBe(…
+    174|     expect([existsSync(recent), existsSync(old)]).toEqual([true, false…
+       |                                                   ^
+    175|   });
+    176| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  17:14:16
+   Duration  23.45s (transform 1.23s, setup 43ms, collect 3.61s, tests 19.31s, environment 1ms, prepare 171ms)
+
+=== exit 1 tests/db/backup-review2.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 15410ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 948ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1189ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 1179ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 4136ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 379ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 434ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 350ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  17:14:41
+   Duration  20.21s (transform 1.88s, setup 28ms, collect 4.22s, tests 15.41s, environment 0ms, prepare 161ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== DONE
