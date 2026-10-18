@@ -1,0 +1,180 @@
+# NF à mão — endurecimento da declaração (NF_EMITIDA_A_MAO.md §7): DEPOIS, com o código (em cima de f426549). declarations 3/3;
+# fiscal-declaration 9/9, production-blockers 15/15, backup-readiness 11/11, backup-review 12/12 (banco _test, um arquivo por vez);
+# unitários src/ + config/ 108 arquivos, 999 testes; typecheck e lint limpos (saída no fim). ops.test.ts: 15/17 — as 2 falhas
+# conhecidas do Windows ('zip' ausente no Git Bash; regex num arquivo CRLF); o teste "nenhum bloqueio com a nota declarada"
+# (que agora registra pelo comando) passa. Demais suítes que usam a prontidão: resumo no fim. Primeira rodada com 2 testes de
+# declarations (998 unitários); a autorrevisão acrescentou o 3º (aspas/\/$/crase) — antes e depois dele no fim do arquivo.
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/lib/__tests__/declarations.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/declarations.test.ts (2 tests) 47ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  02:29:52
+   Duration  1.73s (transform 142ms, setup 82ms, collect 91ms, tests 47ms, environment 0ms, prepare 1.00s)
+
+=== tests/db/fiscal-declaration.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/fiscal-declaration.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/fiscal-declaration.test.ts (9 tests) 9927ms
+   ✓ rastro da declaração (registro na auditoria) > variável no ambiente SEM o registro do comando → BLOQUEADO, dizendo para rodar o comando 450ms
+   ✓ rastro da declaração (registro na auditoria) > ambiente diferente do registro (outro responsável ou outra data) → BLOQUEADO 369ms
+   ✓ rastro da declaração (registro na auditoria) > revogada (gatilho de reabertura) → BLOQUEADO na hora, mesmo com a variável; declarar de novo volta a valer 619ms
+   ✓ B-1 — quem declarou tem de ser um nome > FISCAL: marcador, controle, invisível, sem letras ou enorme → BLOQUEADO (antes ficavam PRONTO) 2236ms
+   ✓ B-2/B-3 — datas declaradas > FISCAL antes da decisão do dono (2026-10-14), dia inexistente, espaço, horário, vazia ou só o responsável → BLOQUEADO 1052ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  02:09:37
+   Duration  15.68s (transform 2.14s, setup 48ms, collect 4.76s, tests 9.93s, environment 0ms, prepare 312ms)
+
+=== exit 0 tests/db/fiscal-declaration.test.ts
+=== tests/db/production-blockers.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/production-blockers.test.ts (15 tests) 9567ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar) 471ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO 684ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 1293ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 900ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  02:09:56
+   Duration  14.65s (transform 1.88s, setup 60ms, collect 4.24s, tests 9.57s, environment 0ms, prepare 347ms)
+
+=== exit 0 tests/db/production-blockers.test.ts
+=== tests/db/backup-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-readiness.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/backup-readiness.test.ts (11 tests) 7646ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta 445ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 577ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 698ms
+   ✓ BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO 333ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  02:10:13
+   Duration  12.13s (transform 1.52s, setup 62ms, collect 3.69s, tests 7.65s, environment 0ms, prepare 244ms)
+
+=== exit 0 tests/db/backup-readiness.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 24468ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 1962ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1805ms
+   ✓ restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco) 1121ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 1272ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 4939ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 825ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração 372ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 629ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 381ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  02:10:27
+   Duration  28.99s (transform 1.56s, setup 49ms, collect 3.89s, tests 24.47s, environment 0ms, prepare 252ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== DONE
+
+=== resumo das outras suítes (exit 0 = verde)
+=== exit 1 tests/db/ops.test.ts
+=== exit 0 tests/db/backup-offsite.test.ts
+=== exit 0 tests/db/backup-review2.test.ts
+=== exit 0 tests/db/admin-2fa.test.ts
+=== exit 0 tests/db/admin-ops.test.ts
+=== exit 0 tests/db/checkout-pro-charges.test.ts
+=== exit 0 tests/db/checkout-pro-homolog-fixes.test.ts
+=== exit 0 tests/db/db-timezone.test.ts
+=== exit 0 tests/db/google-readiness.test.ts
+=== exit 0 tests/db/payment-direct-off.test.ts
+=== exit 0 tests/db/r33-r57-trusted-ip.test.ts
+=== exit 0 tests/db/r37-payment-creation.test.ts
+=== exit 0 tests/db/r37-stock-settlement.test.ts
+=== exit 0 tests/db/r82-ip-followup.test.ts
+=== exit 0 tests/db/stage26c3-refunds.test.ts
+
+=== unitários src/ + config/
+ Test Files  108 passed (108)
+      Tests  998 passed (998)
+=== typecheck
+(saída: 0)
+
+=== autorrevisão (Opus) — achado: nome com aspas, barra invertida, $ ou crase não volta igual do .env (o Next expande $) e o
+=== registro não bateria. Teste novo ANTES da correção (falha):
+   × declarerProblem > recusa aspas, barra invertida, $ e crase — o .env não devolve o nome igual (o Next expande $) e o registro não bateria 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 2 passed (3)
+=== DEPOIS da correção (src/lib/declarations.ts):
+ ✓ src/lib/__tests__/declarations.test.ts (3 tests) 50ms
+      Tests  3 passed (3)
+=== suítes do banco de novo depois da correção:
+      Tests  9 passed (9)
+=== exit 0 tests/db/fiscal-declaration.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/backup-readiness.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/production-blockers.test.ts
+=== unitários src/ + config/ depois da correção
+ Test Files  108 passed (108)
+      Tests  999 passed (999)
+=== lint dos arquivos .ts tocados (saída: 0)
+=== typecheck (saída: 0)
+
+=== junção com a main 99d3736 (#64 aviso de venda, #83 registro de riscos, #85 links do menu): conflito só no package.json (ficaram os dois scripts)
+=== unitários src/ + config/
+ Test Files  110 passed (110)
+      Tests  1021 passed (1021)
+=== suítes do banco (uma por vez, banco _test próprio)
+      Tests  9 passed (9)
+=== exit 0 tests/db/fiscal-declaration.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/production-blockers.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/owner-sale-notice.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/backup-readiness.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/ops.test.ts
+      Tests  27 passed (27)
+=== exit 0 tests/db/admin-ops.test.ts
+(ops.test.ts: as 2 falhas conhecidas do Windows — regex num arquivo CRLF e 'zip' ausente no Git Bash)
+=== typecheck (saída: 0)

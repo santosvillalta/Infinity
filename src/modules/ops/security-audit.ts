@@ -32,8 +32,9 @@ const GROUPS: { title: string; actions: string[]; prefixes?: string[] }[] = [
   // 3ª revisão (B-6): o que um invasor usaria para mexer na loja ou falar com cliente em nome dela
   { title: "Catálogo, pedidos e conversas com clientes", actions: ["product.updated", "product.status.changed", "order.status.cancelled", "return.label.created",
     "support.case.started_by_staff", "support.staff_message", "support.staff_conversation.limit_reached"] },
+  // revisão do #88 (S-3): declarar ou revogar a nota fiscal à mão libera ou trava o lançamento — com como foi confirmado
   { title: "Loja e integrações", actions: ["setting.updated", "integration.connected", "integration.disconnected", "import.applied", "import.rolled_back",
-    "customer.access_codes_unlocked"] },
+    "customer.access_codes_unlocked"], prefixes: ["fiscal."] },
 ];
 const EXACT = GROUPS.flatMap((g) => g.actions);
 const PREFIXES = GROUPS.flatMap((g) => g.prefixes ?? []);
@@ -60,6 +61,13 @@ export type SecurityAuditSummary = {
 /** Detalhe de uma linha do resumo: cabe a lista de contas desativadas no restore (4ª revisão do #72, B4-5); a lista inteira: ops:admin-list-users */
 const DETAIL_MAX = 600;
 const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
+/** Declaração/revogação fiscal (S-3 do #88): como foi confirmada e de onde veio — "via" ausente = registro anterior à 2ª rodada. */
+const fiscalDetail = (after: Record<string, unknown>) => {
+  const o = (after.origem && typeof after.origem === "object" ? after.origem : {}) as Record<string, unknown>;
+  const s = (v: unknown, max = 40) => termSafe(String(v ?? "?"), max) || "?";
+  return `via: ${s(after.via, 12)} · terminal: ${o.terminal === true ? "sim" : o.terminal === false ? "não" : "?"} · máquina: ${s(o.maquina)} · usuário do sistema: ${s(o.usuarioSistema)}`
+    + ` · NODE_ENV/APP_ENV: ${s(o.nodeEnv, 20)}/${s(o.appEnv, 20)}`;
+};
 
 /**
  * `limit` = últimas ocorrências POR AÇÃO (padrão 5; com `action`, padrão 50). `action` = só aquela ação (`--acao`).
@@ -93,6 +101,7 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "auth.login.new_device" && typeof after.device === "string" ? `${termSafe(after.device, 60)} (${termSafe(String(after.method ?? ""), 20)})` : null,
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
+      r.action.startsWith("fiscal.") ? fiscalDetail(after) : null,
     ].filter((x): x is string => !!x);
     const by = typeof after.by === "string" ? termSafe(after.by, 80) : null;
     const actor = r.actorId ? users.get(r.actorId) ?? r.actorId : by ? `sistema (por: ${by})` : "sistema";

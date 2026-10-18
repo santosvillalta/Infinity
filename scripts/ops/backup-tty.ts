@@ -31,19 +31,27 @@ export async function passphrase(question: string) {
   return p;
 }
 
-type Io = { input?: Readable; output?: Writable; interactive?: boolean };
+type Io = { input?: Readable; output?: Writable; interactive?: boolean; envVar?: string };
 
 /**
- * Confirmação explícita: digitar SIM. Sem terminal, só com BACKUP_RESTORE_CONFIRM=SIM (ensaio) — e nunca em produção (2ª conferência
- * N-10). Ctrl+C = não.
+ * Confirmação explícita: digitar a PALAVRA da ação (revisão do #88, S-2: "DECLARO" e "REVOGAR" no comando fiscal, para que o
+ * "SIM" de uma ação nunca confirme outra). Sem terminal, só com a variável de ensaio DESTE comando (`envVar`) contendo a palavra
+ * — e nunca em produção (2ª conferência N-10). Ctrl+C = não. Quem chama decide se o ensaio sem terminal é permitido (o fiscal
+ * exige também um banco `_test`).
  */
-export async function confirmYes(question: string, io: Io = {}) {
+export async function confirmWord(question: string, word: string, io: Io = {}) {
   if (!(io.interactive ?? interactive())) {
     if (isProductionRuntime()) { console.error("Sem terminal interativo em produção: a confirmação só vale digitada no terminal."); return false; }
-    return (process.env.BACKUP_RESTORE_CONFIRM ?? "") === "SIM";
+    return (process.env[io.envVar ?? "BACKUP_RESTORE_CONFIRM"] ?? "") === word;
   }
   const rl = createInterface({ input: io.input ?? process.stdin, output: io.output ?? process.stdout, terminal: true });
   const a = await new Promise<string>((r) => { rl.on("SIGINT", () => r("")); rl.question(question, r); });
   rl.close();
-  return a.trim() === "SIM";
+  return a.trim() === word;
 }
+
+/** Confirmação "SIM" (restore do backup). Sem terminal, só `BACKUP_RESTORE_CONFIRM=SIM`, e nunca em produção. */
+export const confirmYes = (question: string, io: Io = {}) => confirmWord(question, "SIM", io);
+
+/** Há um terminal de verdade nos dois lados (entrada e saída)? */
+export const isInteractive = interactive;

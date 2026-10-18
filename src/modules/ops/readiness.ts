@@ -17,6 +17,8 @@ import { verify } from "@node-rs/argon2";
 import { db } from "@/lib/db";
 import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
 import { backupOffsiteCheck, backupRestoreCheck } from "@/modules/backup/config";
+import { declarerProblem } from "@/lib/declarations";
+import { FISCAL_DECISION_DATE, FISCAL_DECLARE_HOW, fiscalRecordProblem } from "@/modules/fiscal/manual-invoice-declaration";
 
 export type CheckStatus = "READY" | "WARNING" | "BLOCKED";
 export type Check = { id: string; area: string; label: string; status: CheckStatus; detail: string; ref?: string;
@@ -85,6 +87,7 @@ function declaredDateProblem(v: string | undefined, now = Date.now()): string | 
   if (!v || v.trim() === "") return "ausente";
   const t = Date.parse(`${v}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v) return "inválida (esperado AAAA-MM-DD)";
+  if (v < "2026-01-01") return "anterior a 2026 (data implausível)";   // revisão do #67, B-2: 0000-01-01 e 1900-01-01 passavam
   if (t > now) return "no futuro";
   return null;
 }
@@ -92,6 +95,8 @@ function declaredDateProblem(v: string | undefined, now = Date.now()): string | 
 /**
  * R-83 (revisão do sistema inteiro, 10/10/2026): o portão de go-live não chega a PRONTO sem fiscal (R-39), backup com restore
  * provado (R-04) e alertas (R-23). FISCAL: declaração da nota emitida à mão (decisão do dono, 15/10 — `fiscalCheck`).
+ * NÃO é portão sozinha (revisão do #88, S-10): aqui o FISCAL só olha o ambiente; ele só vale depois da conferência do REGISTRO
+ * no `runReadiness` (`requireFiscalRecord`). Quem usar esta função fora dele tem de chamar a conferência também.
  */
 export function launchGateChecks(env: Env): Check[] {
   const declared = (id: string, label: string, ref: string, key: string, what: string): Check => {
@@ -113,17 +118,33 @@ export function launchGateChecks(env: Env): Check[] {
  * FISCAL (R-39) — decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae): a loja
  * lança com nota fiscal EMITIDA À MÃO, sob pedido do cliente e sempre que o comprador for CNPJ; a NF-e automática (Etapa 27) é
  * pós-lançamento. A trava aceita a DECLARAÇÃO disso no mesmo formato de BACKUP_RESTORE/ALERTS, com data e responsável
- * (docs/07-lancamento/NF_EMITIDA_A_MAO.md). Sem a declaração completa, continua BLOQUEADA.
+ * (docs/07-lancamento/NF_EMITIDA_A_MAO.md). Sem a declaração completa, continua BLOQUEADA. Endurecida (§7, revisão do #67): o
+ * responsável é um nome de verdade (B-1), a data não é anterior à decisão (B-2) e, no `runReadiness`, a declaração só vale com o
+ * REGISTRO do comando `pnpm ops:fiscal-declare` na auditoria (`requireFiscalRecord`).
  */
 function fiscalCheck(env: Env): Check {
   const base = { id: "FISCAL", area: "fiscal", label: "Nota fiscal no lançamento (emitida à mão, sob pedido)", ref: "R-39" } as const;
-  const how = "declare FISCAL_MANUAL_INVOICE_DECLARED_AT (AAAA-MM-DD) e FISCAL_MANUAL_INVOICE_DECLARED_BY (quem responde pela emissão à mão) só com a decisão do dono: nota emitida à mão, sob pedido e sempre para comprador CNPJ";
-  const dateProblem = declaredDateProblem(env.FISCAL_MANUAL_INVOICE_DECLARED_AT);
+  const how = `só com a decisão do dono (nota emitida à mão, sob pedido e sempre para comprador CNPJ): ${FISCAL_DECLARE_HOW} — ele registra a declaração e mostra FISCAL_MANUAL_INVOICE_DECLARED_AT e FISCAL_MANUAL_INVOICE_DECLARED_BY para o ambiente`;
+  const at = env.FISCAL_MANUAL_INVOICE_DECLARED_AT;
+  const dateProblem = declaredDateProblem(at) ?? (String(at) < FISCAL_DECISION_DATE ? `anterior à decisão do dono (${FISCAL_DECISION_DATE})` : null);
   const by = (env.FISCAL_MANUAL_INVOICE_DECLARED_BY ?? "").trim();
+  const byProblem = declarerProblem(by);
   if (dateProblem) return { ...base, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_AT ${dateProblem} — ${how}` };
-  if (by.length < 3) return { ...base, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_BY ${by ? "curto demais" : "ausente"} — ${how}` };
+  if (byProblem) return { ...base, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_BY ${byProblem} — ${how}` };
   return { ...base, status: "READY",
     detail: `nota emitida à mão, sob pedido e sempre para comprador CNPJ — declarado em ${env.FISCAL_MANUAL_INVOICE_DECLARED_AT} por ${by}; NF-e automática (Etapa 27) é pós-lançamento; acompanhe o limite de faturamento do MEI` };
+}
+
+/**
+ * NF_EMITIDA_A_MAO.md §7 (revisão do #67): a declaração do ambiente só vale se bater com o ÚLTIMO registro do comando
+ * `pnpm ops:fiscal-declare` na auditoria (e não revogada; §8: confirmada num terminal). Sem banco, não dá para conferir → BLOQUEADO.
+ * Exportada para o teste do "banco fora".
+ */
+export async function requireFiscalRecord(checks: Check[], env: Env, dbDown = false) {
+  const i = checks.findIndex((c) => c.id === "FISCAL");
+  if (i < 0 || checks[i]!.status !== "READY") return;
+  const problem = dbDown ? "não deu para conferir o registro da declaração (banco fora do ar)" : await fiscalRecordProblem(env);
+  if (problem) checks[i] = { ...checks[i]!, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_AT/BY: ${problem}` };
 }
 
 function envChecks(env: Env): Check[] {
@@ -379,11 +400,13 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
+    await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
+    await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro
   }
   for (const c of checks) Object.assign(c, RESOLUCAO[c.id] ?? { scope: "tecnica" });
   const status: CheckStatus = checks.some((c) => c.status === "BLOCKED") ? "BLOCKED" : checks.some((c) => c.status === "WARNING") ? "WARNING" : "READY";

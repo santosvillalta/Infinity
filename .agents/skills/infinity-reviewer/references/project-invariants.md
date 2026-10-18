@@ -98,7 +98,9 @@ Dados públicos (loja, APIs públicas, HTML, JSON de páginas, logs acessíveis 
 - **Não implementar multi-tenancy prematuramente.**
 - **Nota fiscal no lançamento é emitida à mão** (decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae)): sob pedido e sempre para comprador CNPJ; a NF-e
   **automática** (Etapa 27) é pós-lançamento. BLOCKER DE PRODUÇÃO é a trava `FISCAL` da prontidão sem a declaração
-  (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY`); afrouxar essa trava, ou tratá-la como pronta sem a declaração, é BLOQUEANTE.
+  (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY`) **e o registro dela na auditoria** (`pnpm ops:fiscal-declare`, `fiscal.manual_invoice.*`,
+  confirmado num terminal — `via: "terminal"`; ensaio não vale; NF_EMITIDA_A_MAO.md §7 e §8); afrouxar essa trava, aceitar a variável
+  sem o registro, aceitar registro de ensaio, ou tratá-la como pronta sem a declaração, é BLOQUEANTE.
   Ver `docs/07-lancamento/NF_EMITIDA_A_MAO.md` e o R-39 (com o gatilho que a faz voltar a travar).
 
 ## 9. Banco e migrations

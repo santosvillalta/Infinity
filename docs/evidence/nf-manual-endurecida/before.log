@@ -1,0 +1,223 @@
+# NF à mão — endurecimento da declaração (NF_EMITIDA_A_MAO.md §7): ANTES, na main afc7fb1 com os testes novos. Falham pelo motivo de cada resíduo:
+# sem o registro do comando a variável já deixava PRONTO; não há comando nem registro; 'TODO', 'null', controle, invisível e 81 caracteres
+# passavam como responsável (fiscal e backup); 2026-10-14 (antes da decisão do dono) e 1900-01-01 (ALERTS) passavam.
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/lib/__tests__/declarations.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ src/lib/__tests__/declarations.test.ts (2 tests | 2 failed) 28ms
+   × declarerProblem > aceita nomes (com acento, parênteses, hífen) 24ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × declarerProblem > recusa ausente, curto, sem letras, marcador, controle, invisível e enorme — com a razão 3ms
+     → declarerProblem is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/declarations.test.ts > declarerProblem > aceita nomes (com acento, parênteses, hífen)
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/lib/__tests__/declarations.test.ts:12:36
+     10|   it("aceita nomes (com acento, parênteses, hífen)", async () => {
+     11|     const { declarerProblem } = await load();
+     12|     expect(typeof declarerProblem).toBe("function");
+       |                                    ^
+     13|     for (const ok of ["Eduardo (dono)", "Ana", "José da Silva", "técni…
+     14|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/lib/__tests__/declarations.test.ts > declarerProblem > recusa ausente, curto, sem letras, marcador, controle, invisível e enorme — com a razão
+TypeError: declarerProblem is not a function
+ ❯ src/lib/__tests__/declarations.test.ts:22:41
+     20|       ["a\u0007bc", /controle|invisível/], ["​​Ana", /controle|invisív…
+     21|     ];
+     22|     for (const [v, re] of cases) expect(declarerProblem!(v), JSON.stri…
+       |                                         ^
+     23|   });
+     24| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  02:03:42
+   Duration  647ms (transform 61ms, setup 43ms, collect 57ms, tests 28ms, environment 0ms, prepare 215ms)
+
+=== tests/db/fiscal-declaration.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/fiscal-declaration.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/fiscal-declaration.test.ts (9 tests | 9 failed) 6293ms
+   × rastro da declaração (registro na auditoria) > variável no ambiente SEM o registro do comando → BLOQUEADO, dizendo para rodar o comando 494ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × rastro da declaração (registro na auditoria) > com o registro (mesma data de Brasília e mesmo responsável) → PRONTO, com o texto de sempre 9ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × rastro da declaração (registro na auditoria) > ambiente diferente do registro (outro responsável ou outra data) → BLOQUEADO 6ms
+     → declareManualInvoice is not a function
+   × rastro da declaração (registro na auditoria) > revogada (gatilho de reabertura) → BLOQUEADO na hora, mesmo com a variável; declarar de novo volta a valer 6ms
+     → declareManualInvoice is not a function
+   × rastro da declaração (registro na auditoria) > o comando recusa responsável sem sentido e não grava nada 7ms
+     → declareManualInvoice is not a function
+   × B-1 — quem declarou tem de ser um nome > FISCAL: marcador, controle, invisível, sem letras ou enorme → BLOQUEADO (antes ficavam PRONTO) 158ms
+     → "TODO": expected 'READY' to be 'BLOCKED' // Object.is equality
+   × B-1 — quem declarou tem de ser um nome > backup: BACKUP_PROTECTION_DECLARED_BY "TODO" → BLOQUEADO (mesma regra da classe de declarações) 169ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × B-2/B-3 — datas declaradas > FISCAL antes da decisão do dono (2026-10-14), dia inexistente, espaço, horário, vazia ou só o responsável → BLOQUEADO 163ms
+     → {"FISCAL_MANUAL_INVOICE_DECLARED_AT":"2026-10-14","FISCAL_MANUAL_INVOICE_DECLARED_BY":"Eduardo (dono)"}: expected 'READY' to be 'BLOCKED' // Object.is equality
+   × B-2/B-3 — datas declaradas > nenhuma data declarada antes de 2026 (ALERTS 1900-01-01 → BLOQUEADO; antes ficava PRONTO) 172ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > rastro da declaração (registro na auditoria) > variável no ambiente SEM o registro do comando → BLOQUEADO, dizendo para rodar o comando
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/fiscal-declaration.test.ts:35:23
+     33|   it("variável no ambiente SEM o registro do comando → BLOQUEADO, dize…
+     34|     const c = await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FI…
+     35|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+     36|     expect(c?.detail).toMatch(/pnpm ops:fiscal-declare/);
+     37|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > rastro da declaração (registro na auditoria) > com o registro (mesma data de Brasília e mesmo responsável) → PRONTO, com o texto de sempre
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/fiscal-declaration.test.ts:40:41
+     38|   it("com o registro (mesma data de Brasília e mesmo responsável) → PR…
+     39|     const { declareManualInvoice } = await api();
+     40|     expect(typeof declareManualInvoice).toBe("function");
+       |                                         ^
+     41|     const r = await declareManualInvoice!({ by: "Eduardo (dono)", now:…
+     42|     expect(r).toEqual({ declaredAt: AT, by: "Eduardo (dono)" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > rastro da declaração (registro na auditoria) > ambiente diferente do registro (outro responsável ou outra data) → BLOQUEADO
+TypeError: declareManualInvoice is not a function
+ ❯ tests/db/fiscal-declaration.test.ts:50:11
+     48|   it("ambiente diferente do registro (outro responsável ou outra data)…
+     49|     const { declareManualInvoice } = await api();
+     50|     await declareManualInvoice!({ by: "Eduardo (dono)", now: NOW });
+       |           ^
+     51|     for (const env of [{ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL…
+     52|       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-16", FISCAL_MANUAL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > rastro da declaração (registro na auditoria) > revogada (gatilho de reabertura) → BLOQUEADO na hora, mesmo com a variável; declarar de novo volta a valer
+TypeError: declareManualInvoice is not a function
+ ❯ tests/db/fiscal-declaration.test.ts:60:11
+     58|   it("revogada (gatilho de reabertura) → BLOQUEADO na hora, mesmo com …
+     59|     const { declareManualInvoice, revokeManualInvoice } = await api();
+     60|     await declareManualInvoice!({ by: "Eduardo (dono)", now: NOW });
+       |           ^
+     61|     await revokeManualInvoice!({ by: "Eduardo (dono)", reason: "contad…
+     62|     const env = { FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL_MANUAL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > rastro da declaração (registro na auditoria) > o comando recusa responsável sem sentido e não grava nada
+TypeError: declareManualInvoice is not a function
+ ❯ tests/db/fiscal-declaration.test.ts:70:18
+     68|   it("o comando recusa responsável sem sentido e não grava nada", asyn…
+     69|     const { declareManualInvoice } = await api();
+     70|     await expect(declareManualInvoice!({ by: "TODO", now: NOW })).reje…
+       |                  ^
+     71|     expect(await db.auditLog.count({ where: { action: { startsWith: "f…
+     72|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > B-1 — quem declarou tem de ser um nome > FISCAL: marcador, controle, invisível, sem letras ou enorme → BLOQUEADO (antes ficavam PRONTO)
+AssertionError: "TODO": expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/fiscal-declaration.test.ts:81:45
+     79|     for (const by of ["TODO", "null", "undefined", "n/a", "...", "---"…
+     80|       const c = await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, …
+     81|       expect(c?.status, JSON.stringify(by)).toBe("BLOCKED");
+       |                                             ^
+     82|       expect(c?.detail, JSON.stringify(by)).toMatch(/FISCAL_MANUAL_INV…
+     83|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > B-1 — quem declarou tem de ser um nome > backup: BACKUP_PROTECTION_DECLARED_BY "TODO" → BLOQUEADO (mesma regra da classe de declarações)
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/fiscal-declaration.test.ts:91:23
+     89|       BACKUP_RESTORE_PROVEN_AT: new Date(Date.now() - 2 * 86_400_000).…
+     90|     const c = (await runReadiness({ ...PROD, ...S3, BACKUP_PROTECTION_…
+     91|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+     92|     expect(c?.detail).toMatch(/BACKUP_PROTECTION_DECLARED/);
+     93|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > B-2/B-3 — datas declaradas > FISCAL antes da decisão do dono (2026-10-14), dia inexistente, espaço, horário, vazia ou só o responsável → BLOQUEADO
+AssertionError: {"FISCAL_MANUAL_INVOICE_DECLARED_AT":"2026-10-14","FISCAL_MANUAL_INVOICE_DECLARED_BY":"Eduardo (dono)"}: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/fiscal-declaration.test.ts:104:64
+    102|       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "", FISCAL_MANUAL_INVOICE_D…
+    103|       { FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }])
+    104|       expect((await fiscal(env))?.status, JSON.stringify(env)).toBe("B…
+       |                                                                ^
+    105|     expect((await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10…
+    106|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/fiscal-declaration.test.ts > B-2/B-3 — datas declaradas > nenhuma data declarada antes de 2026 (ALERTS 1900-01-01 → BLOQUEADO; antes ficava PRONTO)
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/fiscal-declaration.test.ts:109:23
+    107|   it("nenhuma data declarada antes de 2026 (ALERTS 1900-01-01 → BLOQUE…
+    108|     const c = (await runReadiness({ ...PROD, ALERTS_CONFIGURED_AT: "19…
+    109|     expect(c?.status).toBe("BLOCKED");
+       |                       ^
+    110|   });
+    111| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+   Start at  02:03:46
+   Duration  13.01s (transform 1.83s, setup 43ms, collect 5.97s, tests 6.29s, environment 0ms, prepare 238ms)
+
+=== exit 1 tests/db/fiscal-declaration.test.ts
+=== DONE

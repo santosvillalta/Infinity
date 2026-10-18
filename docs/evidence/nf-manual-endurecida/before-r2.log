@@ -1,0 +1,36 @@
+# 2ª rodada (revisão do #88, NF_EMITIDA_A_MAO.md §8): os testes novos ANTES da correção, no código 8239df0 (junção com a main 99d3736).
+# Unitários (opções do comando, palavra por ação, nomes S-6) e com banco (comando inteiro com terminal simulado, ensaio,
+# produção, banco que não é _test, opção errada, registro de ensaio, empate, banco fora, controle no texto, relatório).
+
+=== unitários
+   × S-2 — opções do comando numa lista fechada > declarar e revogar, com e sem motivo 34ms
+   × S-2 — opções do comando numa lista fechada > recusa (nunca cai em DECLARAR) opção desconhecida, opção=valor, repetida, valor que começa com '-', argumento solto e sem --por 3ms
+   × S-2 — opções do comando numa lista fechada > o nome do banco de teste termina em _test (mesma regra das travas destrutivas) 3ms
+   × S-2/S-7 — palavra de confirmação por ação > no terminal: a palavra certa confirma; SIM ou outra palavra não 111ms
+   × S-2/S-7 — palavra de confirmação por ação > sem terminal: só a variável deste comando com a palavra certa; em produção, nunca 2ms
+   × declarerProblem > S-6 (revisão do #88): recusa letra invisível (U+3164), 'Seu Nome', 'admin', 'agente', 'Claude' e 'TODO: …' 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  6 failed | 3 passed (9)
+
+=== tests/db/fiscal-declaration.test.ts (banco _test próprio)
+   ✓ rastro da declaração (registro na auditoria) > variável no ambiente SEM o registro do comando → BLOQUEADO, dizendo para rodar o comando 495ms
+   ✓ rastro da declaração (registro na auditoria) > ambiente diferente do registro (outro responsável ou outra data) → BLOQUEADO 400ms
+   ✓ rastro da declaração (registro na auditoria) > revogada (gatilho de reabertura) → BLOQUEADO na hora, mesmo com a variável; declarar de novo volta a valer 910ms
+   ✓ B-1 — quem declarou tem de ser um nome > FISCAL: marcador, controle, invisível, sem letras ou enorme → BLOQUEADO (antes ficavam PRONTO) 2529ms
+   ✓ B-1 — quem declarou tem de ser um nome > backup: BACKUP_PROTECTION_DECLARED_BY "TODO" → BLOQUEADO (mesma regra da classe de declarações) 830ms
+   × S-1 — só vale o registro confirmado num terminal > terminal + DECLARO → registra via terminal, mostra as linhas; a prontidão fica PRONTA com elas 42ms
+   × S-1 — só vale o registro confirmado num terminal > terminal + SIM (palavra antiga) → nada registrado 10ms
+   × S-1 — só vale o registro confirmado num terminal > sem terminal em PRODUÇÃO, mesmo com a variável e a palavra certa → recusado, nada registrado 14ms
+   × S-1 — só vale o registro confirmado num terminal > sem terminal com APP_ENV=test mas banco que NÃO é _test (o atalho da revisão) → recusado, nada registrado 9ms
+   × S-1 — só vale o registro confirmado num terminal > ensaio sem terminal num banco _test → registra via ENSAIO, que NÃO libera a trava 14ms
+   × S-1 — só vale o registro confirmado num terminal > registro da 1ª rodada (sem `via`) não vale 250ms
+   × S-2 — opção errada nunca declara; revogar pede REVOGAR > --revoke / --revogar=sim / --por --motivo depois de uma declaração → recusado, nada novo 10ms
+   × S-2 — opção errada nunca declara; revogar pede REVOGAR > revogar no terminal com REVOGAR → BLOQUEADO; com DECLARO → nada 7ms
+   × S-4/S-9/S-6/banco fora/S-3 > S-9: o que vem do registro sai sem caractere de controle (um registro forjado com ESC não reescreve o terminal) 238ms
+   × S-4/S-9/S-6/banco fora/S-3 > S-6: NFC e espaço especial no ambiente não tornam diferente o mesmo nome 256ms
+   × S-4/S-9/S-6/banco fora/S-3 > banco fora do ar → FISCAL BLOQUEADO, mesmo com a declaração certa 8ms
+   × S-4/S-9/S-6/banco fora/S-3 > S-3: a declaração aparece no relatório de segurança, com como foi confirmada 16ms
+   ✓ B-2/B-3 — datas declaradas > FISCAL antes da decisão do dono (2026-10-14), dia inexistente, espaço, horário, vazia ou só o responsável → BLOQUEADO 1362ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  12 failed | 10 passed (22)
+=== exit 1 tests/db/fiscal-declaration.test.ts

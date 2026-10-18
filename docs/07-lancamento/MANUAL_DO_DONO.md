@@ -215,10 +215,27 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
 ## 7. Nota fiscal emitida à mão
 Decisão sua (15/10): **a nota é emitida à mão, quando o cliente pede e sempre para comprador com CNPJ.** É uma decisão **sua, ainda sem
 confirmação do Sebrae ou do seu contador** — vale confirmar antes de abrir ao público. O cliente pede pelo WhatsApp ou pela página de
-Atendimento (**depois de configurados** o WhatsApp e o e-mail da loja em "Dados da empresa"; antes disso só há a página), informando o número do pedido. Antes de abrir a loja ao público é preciso **declarar essa decisão** na configuração do servidor (a data e o nome de
+Atendimento (**depois de configurados** o WhatsApp e o e-mail da loja em "Dados da empresa"; antes disso só há a página), informando o número do pedido. Antes de abrir a loja ao público é preciso **declarar essa decisão** com o comando abaixo (a data e o nome de
 quem responde pela emissão — quem cuida do servidor faz isso); a tela **Status da loja** mostra o item como "Pronto" quando a declaração existe
 e como "Falta configurar" quando falta — veja [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md). A nota **automática** fica para depois do lançamento.
-Acompanhe você mesmo o **limite de faturamento do MEI**.
+Acompanhe você mesmo o **limite de faturamento do MEI**. "Pronto" quer dizer **declarado**, não "fiscal resolvido": você continua
+emitindo a nota à mão quando o cliente pede e **sempre** para quem compra com CNPJ (o CPF/CNPJ aparece no detalhe do pedido, em
+"Documento"), e acompanhando o limite do MEI.
+
+**Declarar (uma vez, com o técnico no terminal do servidor).** O técnico roda `pnpm ops:fiscal-declare --por "<seu nome>"`. A tela
+mostra a decisão, avisa que **isto libera a trava fiscal do lançamento**, e **você confere e digita DECLARO**. Isso fica
+**registrado** no sistema (data, nome e de onde veio), e o comando mostra duas linhas que o técnico põe na configuração do servidor.
+Só mudar a configuração não basta: sem o registro, o item continua em "Falta configurar".
+
+**O que isso protege, e o que não protege.** O comando só aceita a confirmação digitada num terminal; um teste sem terminal fica
+marcado como "ensaio" e não vale. Mesmo assim, **quem tem acesso ao servidor ou ao banco consegue contornar** (simulando um terminal
+ou escrevendo direto no banco). Por isso cada declaração e cada revogação aparecem no relatório de segurança
+(`pnpm ops:security-audit`), com a máquina e se havia terminal. Peça ao técnico para conferir. O aviso por e-mail ainda vai ser feito.
+
+**Voltar a travar.** Se a empresa deixar de ser MEI, o faturamento chegar perto do limite, o Sebrae ou o contador disserem o
+contrário, ou a emissão à mão não estiver dando conta: o técnico roda `pnpm ops:fiscal-declare --revogar --por "<seu nome>"`, você
+digita **REVOGAR**, e o item volta a "Falta configurar" na hora. Se a loja for restaurada de um backup antigo, revogue de novo se a
+decisão tiver mudado.
 
 ## 8. Segurança e acessos
 
