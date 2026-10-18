@@ -6,7 +6,8 @@
 > Atualize este arquivo ao fim de cada bloco; se divergir do código ou dos documentos oficiais, o código e os documentos
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 > Este arquivo **não fixa** o SHA da `main`, o estado de cada PR aberto nem o próximo número de risco livre (envelhecem em horas):
-> veja `git log origin/main`, a página de cada PR e a linha "bloco 111–130" do `RISK_REGISTER.md`.
+> veja `git log origin/main`, a página de cada PR e o "próximo livre" em
+> [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (o resumo dos riscos abertos sai de `pnpm risk:summary`).
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.

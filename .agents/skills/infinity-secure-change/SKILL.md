@@ -55,8 +55,12 @@ mesmo PR.
 - [ ] O teste novo passa, e a prova está em `docs/evidence/<item>/after.log`.
 - [ ] Rodou **só as suítes afetadas**, uma por vez, num banco de teste **seu**. O CI completo roda no runner do PC do dono
       (`docs/00-comece-aqui/CI_LOCAL.md`).
-- [ ] `RISK_REGISTER.md`: a linha do risco foi atualizada e as contagens MEDIUM/LOW foram recontadas. O número novo segue o
-      bloco vigente (§ "faixas" do próprio registro).
+- [ ] `RISK_REGISTER.md`: só a **linha do risco** muda (nova, ou com a severidade riscada quando fecha); não há contagem à mão — o
+      resumo sai de `pnpm risk:summary` e o teste `config/__tests__/risk-register.test.ts` confere o formato (`| R-123 | …`, um
+      espaço de cada lado, sem negrito no id). **Ao fechar, risque a severidade E diga o que fechou e onde** (PR ou commit) logo
+      depois do riscado — riscado sem motivo é recusado pelo teste; "corrigido no código, falta CI/merge/operação" ainda é aberto.
+      Número novo só com reserva da coordenação em `docs/06-riscos-e-bugs/RESERVAS.md`. **O PR não edita `RESERVAS.md`**: é
+      convenção (não há trava técnica) — a coordenação confere no diff e devolve o PR que mexer nele.
 - [ ] Nenhuma credencial, token, e-mail ou telefone real em código, teste, log, captura ou documento.
 - [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
 - [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.

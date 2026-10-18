@@ -100,8 +100,10 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   vira comentário no PR. Modelo por tipo de trabalho: **Opus 5.5** no trabalho normal (código, documentos, revisão de PR);
   **Sonnet 5.5** em conferências simples (delta pequeno, só texto ou só incorporação da `main`); **Fable 5.1** só na revisão
   final de dinheiro e segurança (Checkout Pro, estorno, estoque, login e contas, dados pessoais).
-- IDs de risco/bug (`R-xx`, `B-xx`): cada trilho de PRs usa a faixa reservada na tabela "Numeração de IDs" do
-  [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md); um PR nunca renumera IDs da `main` nem de outro trilho.
+- IDs de risco/bug (`R-xx`, `B-xx`): número novo só com reserva da coordenação, em
+  [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (arquivo só da coordenação); um PR nunca renumera IDs da `main` nem de outro
+  trilho. No [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) o PR acrescenta só a sua linha — o resumo por severidade
+  é gerado (`pnpm risk:summary`), não contado à mão.
 - Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (lista em
   [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
   existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback. **No merge:** se a `main` já
