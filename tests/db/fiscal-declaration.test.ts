@@ -100,7 +100,7 @@ describe("B-2/B-3 — datas declaradas", () => {
       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-16 ", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" },
       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-16T10:00", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" },
       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" },
-      { FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }])
+      { FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }] as Record<string, string>[])
       expect((await fiscal(env))?.status, JSON.stringify(env)).toBe("BLOCKED");
     expect((await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-14", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }))?.detail).toMatch(/2026-10-15/);
   });

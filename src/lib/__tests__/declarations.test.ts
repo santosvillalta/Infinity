@@ -21,4 +21,8 @@ describe("declarerProblem", () => {
     ];
     for (const [v, re] of cases) expect(declarerProblem!(v), JSON.stringify(v)).toMatch(re);
   });
+  it("recusa aspas, barra invertida, $ e crase — o .env não devolve o nome igual (o Next expande $) e o registro não bateria", async () => {
+    const { declarerProblem } = await load();
+    for (const v of ['Eduardo "dono"', "Ana\\Beto", "Ana $HOME", "Ana `x`"]) expect(declarerProblem!(v), v).toMatch(/aspas|\.env/);
+  });
 });

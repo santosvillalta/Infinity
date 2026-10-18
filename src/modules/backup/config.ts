@@ -4,6 +4,7 @@
  */
 import { db } from "@/lib/db";
 import { isProductionRuntime } from "@/lib/runtime-env";
+import { declarerProblem } from "@/lib/declarations";
 import { publicKeyId, publicKeyProblem } from "./crypto";
 import type { RetentionPolicy } from "./retention";
 
@@ -77,7 +78,8 @@ export function backupRestoreCheck(env: Env, now = Date.now()): BackupCheck {
       : "o dono sabe que o Google Drive não tem bloqueio de objeto (quem invadir o servidor pode apagar os backups)";
     const at = val(env, "BACKUP_PROTECTION_DECLARED_AT"), by = val(env, "BACKUP_PROTECTION_DECLARED_BY");
     const p = at ? proofDateProblem(at, now, false) : "ausente";
-    if (p || by.length < 3) return blocked(`BACKUP_PROTECTION_DECLARED_AT/BY ${p ?? "sem responsável"} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que ${what} (${HOW})`);
+    const byProblem = declarerProblem(by);   // revisão do #67, B-1: um nome de verdade (não "TODO", "null", controle…)
+    if (p || byProblem) return blocked(`BACKUP_PROTECTION_DECLARED_AT/BY ${p ?? `responsável ${byProblem}`} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que ${what} (${HOW})`);
     if (target === "gdrive") return { ...base, status: "WARNING",
       detail: `destino gdrive: NÃO RESISTE a quem invadir o servidor (o Drive não tem bloqueio de objeto; risco aceito em ${at} por ${by}) — prefira S3-compatível com bloqueio de objeto; restauração provada em ${proof}, refazer até ${until}` };
     return { ...base, status: "READY", detail: `destino s3 (fora do servidor; versionamento + bloqueio de objeto declarados em ${at} por ${by}), chave pública ok; restauração provada em ${proof} — refazer até ${until}` };

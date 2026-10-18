@@ -1,0 +1,80 @@
+# Ensaio do comando pnpm ops:fiscal-declare num banco _test DESCARTÁVEL (sem terminal: o SIM vem de FISCAL_DECLARE_CONFIRM=SIM, só fora
+# de produção). Sequência: só a variável → BLOQUEADO (sem registro); 'TODO' → recusado; produção sem terminal → recusado; sem SIM →
+# cancelado; com SIM → registrado e as duas linhas; prontidão PRONTO com elas; outro responsável → não bate; revogar → BLOQUEADO.
+
+$ (1) só a variável no ambiente, sem o registro do comando)
+
+$ sh -c pnpm -s ops:readiness 2>/dev/null | grep -E "Nota fiscal"
+✖ BLOCKED Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — FISCAL_MANUAL_INVOICE_DECLARED_AT/BY: sem registro da declaração — a variável sozinha não vale: rode pnpm ops:fiscal-declare --por "<nome>" no terminal do servidor
+(saída: 0)
+
+$ (2) responsável sem sentido → recusado, nada registrado)
+
+$ pnpm -s ops:fiscal-declare --por TODO
+Recusado: responsável é um marcador de modelo, não um nome. Informe o nome de quem responde pela emissão à mão.
+(saída: 2)
+
+$ (3) sem terminal, em PRODUÇÃO → recusado (um agente sem terminal não declara))
+
+$ pnpm -s ops:fiscal-declare --por Eduardo (dono)
+Declaração da nota fiscal EMITIDA À MÃO (decisão do dono de 15/10/2026 — docs/07-lancamento/NF_EMITIDA_A_MAO.md):
+  - a nota é emitida à mão, quando o cliente pede e SEMPRE para comprador com CNPJ;
+  - a NF-e automática (Etapa 27) fica para depois do lançamento;
+  - o dono acompanha o limite de faturamento do MEI;
+  - é uma decisão do dono, ainda sem confirmação do Sebrae ou do contador.
+Responsável pela emissão à mão: Eduardo (dono)
+Sem terminal interativo em produção: a confirmação só vale digitada no terminal.
+Cancelado — nada foi registrado.
+(saída: 1)
+
+$ (4) sem o SIM → cancelado)
+
+$ pnpm -s ops:fiscal-declare --por Eduardo (dono)
+Declaração da nota fiscal EMITIDA À MÃO (decisão do dono de 15/10/2026 — docs/07-lancamento/NF_EMITIDA_A_MAO.md):
+  - a nota é emitida à mão, quando o cliente pede e SEMPRE para comprador com CNPJ;
+  - a NF-e automática (Etapa 27) fica para depois do lançamento;
+  - o dono acompanha o limite de faturamento do MEI;
+  - é uma decisão do dono, ainda sem confirmação do Sebrae ou do contador.
+Responsável pela emissão à mão: Eduardo (dono)
+Cancelado — nada foi registrado.
+(saída: 1)
+
+$ (5) com o SIM (ensaio sem terminal, fora de produção) → registrado; mostra as duas linhas)
+
+$ pnpm -s ops:fiscal-declare --por Eduardo (dono)
+Declaração da nota fiscal EMITIDA À MÃO (decisão do dono de 15/10/2026 — docs/07-lancamento/NF_EMITIDA_A_MAO.md):
+  - a nota é emitida à mão, quando o cliente pede e SEMPRE para comprador com CNPJ;
+  - a NF-e automática (Etapa 27) fica para depois do lançamento;
+  - o dono acompanha o limite de faturamento do MEI;
+  - é uma decisão do dono, ainda sem confirmação do Sebrae ou do contador.
+Responsável pela emissão à mão: Eduardo (dono)
+
+Declaração registrada (auditoria fiscal.manual_invoice.declared). Ponha estas duas linhas no .env.production e reinicie o app:
+FISCAL_MANUAL_INVOICE_DECLARED_AT=2026-10-18
+FISCAL_MANUAL_INVOICE_DECLARED_BY="Eduardo (dono)"
+(saída: 0)
+
+$ (6) prontidão com as linhas que o comando mostrou)
+
+$ sh -c pnpm -s ops:readiness 2>/dev/null | grep -E "Nota fiscal"
+✔ READY   Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — nota emitida à mão, sob pedido e sempre para comprador CNPJ — declarado em 2026-10-18 por Eduardo (dono); NF-e automática (Etapa 27) é pós-lançamento; acompanhe o limite de faturamento do MEI
+(saída: 0)
+
+$ (7) outro responsável no ambiente → não bate com o registro)
+
+$ sh -c pnpm -s ops:readiness 2>/dev/null | grep -E "Nota fiscal"
+✖ BLOCKED Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — FISCAL_MANUAL_INVOICE_DECLARED_AT/BY: a declaração do ambiente não bate com o registro (registrada em 2026-10-18 por Eduardo (dono)) — use as linhas que o comando mostrou
+(saída: 0)
+
+$ (8) revogar (gatilho de reabertura) → volta a BLOQUEADO na hora, mesmo com a variável)
+
+$ pnpm -s ops:fiscal-declare --revogar --por Eduardo (dono) --motivo ensaio: contador pediu NF-e automática
+Revogar a declaração da nota fiscal emitida à mão: a trava FISCAL da prontidão volta a BLOQUEADO na hora
+(gatilho de reabertura — deixou de ser MEI, perto do limite, Sebrae/contador contra, ou a emissão não acompanha as vendas).
+Revogada (auditoria fiscal.manual_invoice.revoked). Apague FISCAL_MANUAL_INVOICE_DECLARED_AT e _BY do .env.production e reinicie o app.
+(saída: 0)
+
+$ sh -c pnpm -s ops:readiness 2>/dev/null | grep -E "Nota fiscal"
+✖ BLOCKED Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — FISCAL_MANUAL_INVOICE_DECLARED_AT/BY: declaração revogada em 2026-10-18 por Eduardo (dono) — só volta a valer com uma declaração nova: rode pnpm ops:fiscal-declare --por "<nome>" no terminal do servidor
+(saída: 0)
+

@@ -31,16 +31,16 @@ export async function passphrase(question: string) {
   return p;
 }
 
-type Io = { input?: Readable; output?: Writable; interactive?: boolean };
+type Io = { input?: Readable; output?: Writable; interactive?: boolean; envVar?: string };
 
 /**
- * Confirmação explícita: digitar SIM. Sem terminal, só com BACKUP_RESTORE_CONFIRM=SIM (ensaio) — e nunca em produção (2ª conferência
- * N-10). Ctrl+C = não.
+ * Confirmação explícita: digitar SIM. Sem terminal, só com a variável de ensaio (`BACKUP_RESTORE_CONFIRM=SIM` por padrão; o
+ * comando fiscal usa `FISCAL_DECLARE_CONFIRM`) — e nunca em produção (2ª conferência N-10). Ctrl+C = não.
  */
 export async function confirmYes(question: string, io: Io = {}) {
   if (!(io.interactive ?? interactive())) {
     if (isProductionRuntime()) { console.error("Sem terminal interativo em produção: a confirmação só vale digitada no terminal."); return false; }
-    return (process.env.BACKUP_RESTORE_CONFIRM ?? "") === "SIM";
+    return (process.env[io.envVar ?? "BACKUP_RESTORE_CONFIRM"] ?? "") === "SIM";
   }
   const rl = createInterface({ input: io.input ?? process.stdin, output: io.output ?? process.stdout, terminal: true });
   const a = await new Promise<string>((r) => { rl.on("SIGINT", () => r("")); rl.question(question, r); });

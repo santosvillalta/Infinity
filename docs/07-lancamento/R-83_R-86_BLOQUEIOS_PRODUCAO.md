@@ -75,6 +75,8 @@ cobranças existentes; a observação de sessões do Checkout Pro; o worker; mig
 ## Análise de impacto
 - **Produção real:** ainda não existe. Quem publicar precisa de `NODE_ENV=production`, `APP_ENV` vazio, segredos fortes e, para
   a prontidão chegar a PRONTO, das três declarações por data e da emissão fiscal — o que já era pré-condição documentada.
+  *(Regra até 15/10/2026; hoje o `FISCAL` vale com a declaração da nota emitida à mão, registrada pelo `pnpm ops:fiscal-declare` —
+  [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md).)*
 - **Homologação real:** precisa declarar `APP_ENV=homologation` (antes, `APP_ENV` vazio). Sem isso, o Checkout Pro não abre
   sessão (mensagem clara no painel e na prontidão). Ainda não houve homologação.
 - **Dinheiro:** o único efeito é RECUSAR abrir sessão nova numa configuração errada — lado seguro. Nenhuma cobrança, estorno ou
@@ -93,7 +95,8 @@ cobranças existentes; a observação de sessões do Checkout Pro; o worker; mig
 ## Testes (antes da correção)
 `tests/db/production-blockers.test.ts`, que falha no código atual:
 - prontidão com ambiente de produção completo → `FISCAL`, `BACKUP_RESTORE` e `ALERTS` BLOQUEADOS; com as datas válidas, só
-  `FISCAL`; data inválida ou no futuro → BLOQUEADO;
+  `FISCAL`; data inválida ou no futuro → BLOQUEADO *(teste deste PR, até 15/10/2026; o `FISCAL` com a declaração registrada está
+  em `tests/db/fiscal-declaration.test.ts`)*;
 - `RUNTIME`: `staging-demo`, `development`, `e2e`, `homologation` → BLOQUEADO; produção com `APP_ENV` vazio ou `production`
   → PRONTO;
 - `PAYMENT_PATH` com cobrança direta em runtime de produção → BLOQUEADO;
