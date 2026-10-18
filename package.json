@@ -37,6 +37,11 @@
     "ops:smoke": "bash scripts/ops/smoke.sh",
     "ops:backup": "bash scripts/ops/backup.sh",
     "ops:restore": "bash scripts/ops/restore.sh",
+    "ops:backup-offsite": "tsx --tsconfig tsconfig.json scripts/ops/backup-offsite.ts",
+    "ops:backup-restore": "tsx --tsconfig tsconfig.json scripts/ops/backup-restore.ts",
+    "ops:backup-keygen": "tsx --tsconfig tsconfig.json scripts/ops/backup-keygen.ts",
+    "ops:backup-proof": "tsx --tsconfig tsconfig.json scripts/ops/backup-proof.ts",
+    "ops:backup-gdrive-auth": "tsx --tsconfig tsconfig.json scripts/ops/backup-gdrive-auth.ts",
     "ops:export": "bash scripts/ops/export.sh"
   },
   "dependencies": {

@@ -1,0 +1,159 @@
+# 3ª conferência de 989ca1d (R-04 §12) — DEPOIS, com as correções N3-1..N3-5 (em cima de 4ec669a). Unitários (review3 5/5, review2, destinations-review2) e, no banco
+# (Postgres 16 local, _test, pg_dump/pg_restore reais pelo container), backup-review2 11/11 (com N3-2 CREATEROLE e N3-5 varredura de 12 h), backup-review 12/12,
+# backup-offsite 9/9, backup-readiness 11/11. O comandos.log (ensaio) é o da 2ª conferência: os caminhos que ele exercita não mudaram.
+
+=== src/modules/backup/__tests__/review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/backup/__tests__/review3.test.ts (5 tests) 11ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:22:58
+   Duration  1.44s (transform 136ms, setup 86ms, collect 651ms, tests 11ms, environment 0ms, prepare 298ms)
+
+=== exit 0 src/modules/backup/__tests__/review3.test.ts
+=== src/modules/backup/__tests__/review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | src/modules/backup/__tests__/review2.test.ts > N-4 / N-10 — a pergunta do SIM > N-10: sem terminal, em PRODUÇÃO, BACKUP_RESTORE_CONFIRM=SIM é ignorado
+Sem terminal interativo em produção: a confirmação só vale digitada no terminal.
+
+ ✓ src/modules/backup/__tests__/review2.test.ts (11 tests) 1720ms
+   ✓ N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido 1250ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  17:23:02
+   Duration  2.55s (transform 190ms, setup 57ms, collect 188ms, tests 1.72s, environment 0ms, prepare 225ms)
+
+=== exit 0 src/modules/backup/__tests__/review2.test.ts
+=== src/integrations/backup/__tests__/destinations-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/integrations/backup/__tests__/destinations-review2.test.ts (5 tests) 32ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:23:08
+   Duration  1.36s (transform 144ms, setup 52ms, collect 624ms, tests 32ms, environment 0ms, prepare 269ms)
+
+=== exit 0 src/integrations/backup/__tests__/destinations-review2.test.ts
+=== tests/db/backup-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/backup-review2.test.ts (11 tests) 24380ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o sucesso grava o total de linhas e SÓ o hash da marca (proofHash) 1793ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o recibo da restauração traz a marca (o hash dela é o da auditoria); a auditoria não tem a marca 5231ms
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de pg_execute_server_program → recusado antes de abrir a chave 366ms
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de um papel superusuário (poderia SET ROLE) → recusado 363ms
+   ✓ N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 1523ms
+   ✓ N-8 / N-11 — temporários do backup > a varredura só apaga a sobra com o formato e a marca do próprio processo; a pasta infinity-backup-notas do técnico fica 1494ms
+   ✓ N-4 — sobras da restauração > ao começar (mesmo se for recusada depois), apaga as sobras infinity-restore-* com a marca e mais de 6 h; o resto fica 331ms
+   ✓ 3ª conferência (§12) — N3-2 e N3-5 > N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave 428ms
+   ✓ 3ª conferência (§12) — N3-2 e N3-5 > N3-5: no servidor, a varredura só apaga sobra com mais de 12 h — a de outra execução recente (outro ambiente) fica 1447ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  17:17:34
+   Duration  32.52s (transform 3.42s, setup 75ms, collect 6.79s, tests 24.38s, environment 1ms, prepare 606ms)
+
+=== exit 0 tests/db/backup-review2.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 28038ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 2435ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 2318ms
+   ✓ restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco) 469ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 2449ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 5377ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 600ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração 460ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 1040ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 861ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  17:18:12
+   Duration  34.56s (transform 2.19s, setup 84ms, collect 5.36s, tests 28.04s, environment 0ms, prepare 427ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== tests/db/backup-offsite.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-offsite.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/backup-offsite.test.ts (9 tests) 34325ms
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 2604ms
+   ✓ backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 8127ms
+   ✓ backup → restauração (banco e arquivos) > backup ADULTERADO (1 byte trocado) → recusa antes de mexer no banco ou na pasta 1805ms
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 3032ms
+   ✓ backup → restauração (banco e arquivos) > recusa restaurar por cima: o banco de produção, um banco com tabelas e uma pasta com conteúdo 453ms
+   ✓ falhas do backup > destino fora do ar → `backup.offsite.failed`, nada de retenção, temporários apagados 1866ms
+   ✓ falhas do backup > retenção no modo `app`: apaga os antigos fora da janela, nunca o mais recente 3558ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  17:18:50
+   Duration  42.92s (transform 3.12s, setup 85ms, collect 7.11s, tests 34.32s, environment 0ms, prepare 574ms)
+
+=== exit 0 tests/db/backup-offsite.test.ts
+=== tests/db/backup-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-readiness.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/backup-readiness.test.ts (11 tests) 11841ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta 321ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 435ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 936ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > variável do destino faltando → BLOQUEADO, citando a variável 401ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 1052ms
+   ✓ BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO 472ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  17:19:37
+   Duration  18.54s (transform 2.30s, setup 110ms, collect 5.21s, tests 11.84s, environment 1ms, prepare 632ms)
+
+=== exit 0 tests/db/backup-readiness.test.ts
+=== DONE

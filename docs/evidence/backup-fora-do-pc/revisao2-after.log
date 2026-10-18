@@ -1,0 +1,293 @@
+# 2ª conferência de e584b78 (R-04 §11) — DEPOIS, com as correções N-1..N-11 (em cima de 0b93f2a). Unitários de cada arquivo e, no banco (Postgres 16 local, _test,
+# pg_dump/pg_restore reais pelo container), backup-review2 9/9 (N-2 marca + dados da auditoria, N-7 papéis, N-8 abort, N-11 varredura, N-4 sobras),
+# backup-review 12/12, backup-offsite 9/9, backup-readiness 11/11; e as suítes que usam a prontidão. ops.test.ts: 15/17 — as 2 falhas são as conhecidas do
+# Windows ('zip' não instalado no Git Bash — o export.sh passa da checagem de segredos; regex com \n num arquivo CRLF de scripts/dev). No CI (Linux) rodam.
+
+=== src/modules/backup/__tests__/review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | src/modules/backup/__tests__/review2.test.ts > N-4 / N-10 — a pergunta do SIM > N-10: sem terminal, em PRODUÇÃO, BACKUP_RESTORE_CONFIRM=SIM é ignorado
+Sem terminal interativo em produção: a confirmação só vale digitada no terminal.
+
+ ✓ src/modules/backup/__tests__/review2.test.ts (11 tests) 3045ms
+   ✓ N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido 2437ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  16:46:02
+   Duration  4.97s (transform 388ms, setup 95ms, collect 295ms, tests 3.05s, environment 0ms, prepare 614ms)
+
+=== exit 0 src/modules/backup/__tests__/review2.test.ts
+=== src/integrations/backup/__tests__/destinations-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/integrations/backup/__tests__/destinations-review2.test.ts (5 tests) 38ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:46:15
+   Duration  2.13s (transform 248ms, setup 79ms, collect 810ms, tests 38ms, environment 0ms, prepare 429ms)
+
+=== exit 0 src/integrations/backup/__tests__/destinations-review2.test.ts
+=== src/integrations/backup/__tests__/destinations.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/integrations/backup/__tests__/destinations.test.ts (9 tests) 151ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  16:46:22
+   Duration  3.52s (transform 339ms, setup 149ms, collect 1.28s, tests 151ms, environment 1ms, prepare 966ms)
+
+=== exit 0 src/integrations/backup/__tests__/destinations.test.ts
+=== src/integrations/backup/__tests__/destinations-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/integrations/backup/__tests__/destinations-review.test.ts (8 tests) 90ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  16:46:33
+   Duration  4.34s (transform 659ms, setup 292ms, collect 1.61s, tests 90ms, environment 2ms, prepare 1.24s)
+
+=== exit 0 src/integrations/backup/__tests__/destinations-review.test.ts
+=== src/modules/backup/__tests__/review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/backup/__tests__/review.test.ts (7 tests) 4963ms
+   ✓ M-4 — força do arquivo da chave > scrypt com N ≥ 2^17; senha própria com menos de 16 caracteres é recusada 828ms
+   ✓ M-6 — cifra em fluxo > escrever o pacote em pedaços de tamanhos variados dá o mesmo conteúdo decifrado (e o mesmo formato do .ibk) 2065ms
+   ✓ B-3 — cabeçalho com bloco absurdo > chunk de 2 GiB no cabeçalho → recusa como cabeçalho inválido, sem alocar 1968ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  16:46:45
+   Duration  6.42s (transform 228ms, setup 88ms, collect 299ms, tests 4.96s, environment 0ms, prepare 435ms)
+
+=== exit 0 src/modules/backup/__tests__/review.test.ts
+=== src/modules/backup/__tests__/crypto.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/crypto.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/backup/__tests__/crypto.test.ts (15 tests) 9752ms
+   ✓ ida e volta > 0 bytes 2137ms
+   ✓ recusa (fail-closed) > chave privada de OUTRO par não abre 2323ms
+   ✓ chaves > arquivo da chave privada: senha errada recusa; a certa devolve a mesma pública 3286ms
+   ✓ chaves > publicKeyProblem: aceita a pública; recusa vazia, curta, lixo e o arquivo da privada colado por engano 1241ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  16:46:58
+   Duration  11.48s (transform 204ms, setup 85ms, collect 255ms, tests 9.75s, environment 1ms, prepare 582ms)
+
+=== exit 0 src/modules/backup/__tests__/crypto.test.ts
+=== src/modules/backup/__tests__/archive-retention.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/archive-retention.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/backup/__tests__/archive-retention.test.ts (6 tests) 134ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  16:47:20
+   Duration  2.48s (transform 707ms, setup 299ms, collect 609ms, tests 134ms, environment 1ms, prepare 565ms)
+
+=== exit 0 src/modules/backup/__tests__/archive-retention.test.ts
+=== src/modules/backup/__tests__/scheduler-config.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/scheduler-config.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/backup/__tests__/scheduler-config.test.ts (5 tests) 131ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:47:40
+   Duration  10.31s (transform 4.54s, setup 439ms, collect 7.34s, tests 131ms, environment 1ms, prepare 709ms)
+
+=== exit 0 src/modules/backup/__tests__/scheduler-config.test.ts
+=== config/__tests__/backup-infra.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | config/__tests__/backup-infra.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/backup-infra.test.ts (7 tests) 21ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  16:47:56
+   Duration  1.05s (transform 88ms, setup 62ms, collect 99ms, tests 21ms, environment 0ms, prepare 357ms)
+
+=== exit 0 config/__tests__/backup-infra.test.ts
+=== tests/db/backup-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/backup-review2.test.ts (9 tests) 12254ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o sucesso grava o total de linhas e SÓ o hash da marca (proofHash) 1105ms
+   ✓ N-2 — a prova vem da auditoria e da marca dentro do backup cifrado > o recibo da restauração traz a marca (o hash dela é o da auditoria); a auditoria não tem a marca 3183ms
+   ✓ N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 922ms
+   ✓ N-8 / N-11 — temporários do backup > a varredura só apaga a sobra com o formato e a marca do próprio processo; a pasta infinity-backup-notas do técnico fica 1058ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  16:27:22
+   Duration  16.66s (transform 1.22s, setup 35ms, collect 3.95s, tests 12.25s, environment 0ms, prepare 157ms)
+
+=== exit 0 tests/db/backup-review2.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 13467ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 1100ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1081ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 1188ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 2827ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 330ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 461ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 319ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  16:27:41
+   Duration  18.03s (transform 1.31s, setup 45ms, collect 3.90s, tests 13.47s, environment 0ms, prepare 225ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== tests/db/backup-offsite.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-offsite.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/backup-offsite.test.ts (9 tests) 15628ms
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 1063ms
+   ✓ backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 2960ms
+   ✓ backup → restauração (banco e arquivos) > backup ADULTERADO (1 byte trocado) → recusa antes de mexer no banco ou na pasta 1043ms
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 1855ms
+   ✓ falhas do backup > destino fora do ar → `backup.offsite.failed`, nada de retenção, temporários apagados 1015ms
+   ✓ falhas do backup > retenção no modo `app`: apaga os antigos fora da janela, nunca o mais recente 2136ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  16:28:00
+   Duration  20.05s (transform 1.26s, setup 42ms, collect 3.81s, tests 15.63s, environment 0ms, prepare 233ms)
+
+=== exit 0 tests/db/backup-offsite.test.ts
+=== tests/db/backup-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-readiness.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/backup-readiness.test.ts (11 tests) 6954ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 334ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 650ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 758ms
+   ✓ BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO 318ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  16:28:22
+   Duration  11.15s (transform 1.23s, setup 39ms, collect 3.63s, tests 6.95s, environment 0ms, prepare 199ms)
+
+=== exit 0 tests/db/backup-readiness.test.ts
+=== DONE
+
+=== tests/db/ops.test.ts (só o resumo e as 2 falhas conhecidas do Windows)
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 738ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 2032ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 1275ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 464ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 495ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 16ms
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 305ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 324ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 1667ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 46577ms
+scripts/ops/export.sh: line 42: zip: command not found
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+scripts/ops/export.sh: line 42: zip: command not found
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/ops.test.ts
+
+=== resumo das outras suítes (exit 0 = verde)
+=== exit 1 tests/db/ops.test.ts
+=== exit 0 tests/db/production-blockers.test.ts
+=== exit 0 tests/db/admin-2fa.test.ts
+=== exit 0 tests/db/admin-ops.test.ts
+=== exit 0 tests/db/checkout-pro-charges.test.ts
+=== exit 0 tests/db/checkout-pro-homolog-fixes.test.ts
+=== exit 0 tests/db/db-timezone.test.ts
+=== exit 0 tests/db/google-readiness.test.ts
+=== exit 0 tests/db/payment-direct-off.test.ts
+=== exit 0 tests/db/r33-r57-trusted-ip.test.ts
+=== exit 0 tests/db/r37-payment-creation.test.ts
+=== exit 0 tests/db/r37-stock-settlement.test.ts
+=== exit 0 tests/db/r82-ip-followup.test.ts
+=== exit 0 tests/db/stage26c3-refunds.test.ts

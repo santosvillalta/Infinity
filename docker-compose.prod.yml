@@ -42,6 +42,20 @@ services:
     command: ["pnpm", "jobs:run"]
     stop_grace_period: 60s
 
+  # R-04 — backup FORA do servidor (docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md): uma vez por dia, depois de BACKUP_HOUR (Brasília),
+  # banco + anexos/documentos cifrados com a chave PÚBLICA do dono e enviados ao destino (BACKUP_TARGET). Lê os arquivos SÓ LEITURA;
+  # sem porta; a chave PRIVADA nunca vem para o servidor. Logs: `docker compose -f docker-compose.prod.yml logs backup`.
+  backup:
+    build: { context: ., target: tools }
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment: { UPLOAD_DIR: /data/uploads, PRIVATE_UPLOAD_DIR: /data/private }
+    depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }
+    volumes: ["uploads:/data/uploads:ro", "private:/data/private:ro"]
+    command: ["pnpm", "ops:backup-offsite", "--agendado"]
+    stop_grace_period: 60s
+
 volumes:
   pgdata: {}
   uploads: {}
