@@ -197,3 +197,46 @@ novo tem também **teste do próprio varredor** (um trecho de código de exemplo
 
 **Rollback.** Reverter o PR (um `className` duas vezes e o teste). Sem migration, dado, configuração nem rota. Reverter só o código deixaria o
 teste novo vermelho; o caminho para adiar sem afrouxar é pôr `layout.tsx` em `EXCECOES`.
+
+## 9. Menu recolhido: o rodapé vira dois ícones (achado do #85)
+**Por quê.** Com o menu recolhido a barra lateral fica com 64 px (40 px úteis) e o rodapé continuava sendo o texto "Segurança" + "Sair" + ícone, cerca de 110 px,
+centralizado e sem quebra: vaza dos dois lados e **"Segurança" aparece cortada à esquerda e "Sair" cortado à direita** (provas: `5-menu-recolhido/` das capturas
+do #85, em `coordenacao\capturas\barra-lateral-links\`, antes e depois; já era assim na `main`). "Sair" é uma ação essencial.
+
+**O que muda.**
+1. **Componente novo de servidor `AccountActions`** (`src/components/admin/account-actions.tsx`), com o `<form action={signOutAction}>` num lugar só. *Expandido*: exatamente o
+   markup do #85 ("Segurança" como `<Link>` e "Sair" como `<button type="submit">`, ambos `ui-link`). *Recolhido*: dois botões-ícone de **40 × 40 px** empilhados e
+   centrados (Segurança: escudo com visto; Sair: seta de saída), cada um com **nome acessível (`aria-label`)** e um **rótulo visível ao receber foco por teclado e ao passar o
+   mouse**, aberto à direita da coluna (o rótulo é `aria-hidden`: o nome já vem do `aria-label`, sem leitura dupla).
+2. `layout.tsx` monta os dois nós (`signOut` e `signOutCompact`) do mesmo componente e da mesma `signOutAction`.
+3. `shell.tsx`: o rodapé do menu recolhido usa `signOutCompact` (sem o ícone solto de saída que ficava ao lado do texto); o expandido e a **gaveta do celular não mudam**; a
+   coluna recolhida ganha `z-20` para o rótulo aparecer por cima do conteúdo.
+4. Teste que lê o #85 passa a ler o componente novo (mesmas expressões; só mudou o arquivo onde o markup mora).
+
+**Regra "nada essencial só no hover".** O nome vem do `aria-label` (leitor de tela) e aparece na tela **no foco por teclado** e ao passar o mouse. Declarado: em tela de toque com o menu
+recolhido (tablet ≥ 768 px) o rótulo não aparece, mas os ícones são os convencionais (escudo e seta de saída) e o recolhido é uma escolha da pessoa; o celular usa a gaveta, que não muda.
+
+**O dono vai ver** (computador, menu recolhido): no pé da coluna, dois ícones centrados em vez de texto cortado; ao navegar por teclado ou passar o mouse, o nome aparece ao lado.
+
+**Impacto.** Arquivos: a casca (`shell.tsx`), o `layout` do painel (só a montagem do rodapé; nenhuma linha de `mustChangePassword`, `mustEnrollMfa`, `visibleNav`, permissões ou
+redirects é tocada) e um componente novo. A ação de sair é a mesma (`signOutAction`), no mesmo formulário. Sem dado pessoal, dinheiro, pedido, estoque, migration, rota ou configuração.
+
+| Cenário | Como fica |
+|---|---|
+| Teclado | Tab alcança os dois ícones; o rótulo aparece no foco; Enter/Espaço ativam (link e botão nativos); anel de foco do painel |
+| Leitor de tela | "Segurança, link" e "Sair, botão" (o `aria-label`); ícones e rótulo visual são `aria-hidden` |
+| Mouse | O rótulo aparece ao passar; o clique funciona na área toda de 40 × 40 px |
+| Alvo de toque / clique | 40 × 40 px (antes: texto de ~16 px de altura, cortado) |
+| Clique duplo em "Sair" / outra aba | Igual a antes: o mesmo formulário e a mesma ação do servidor |
+| Primeira pintura | O estado recolhido vem do `localStorage` depois do carregamento (já era assim): a página abre expandida e recolhe em seguida; o rodapé acompanha |
+| Expandido e gaveta do celular | Não mudam (o teste confere o markup e as capturas mostram os dois) |
+| Escuro | Mesmos tokens do tema escuro; o contraste dos ícones sobre o fundo da barra é conferido no teste (≥ 4,5:1) |
+| Rótulo na borda da tela | Abre para a direita da coluna, dentro da janela; fica por cima do conteúdo (`z-20` na coluna, `z-50` no rótulo) |
+| Zoom de 200 % ou texto grande | A coluna continua de 64 px; o rótulo abre ao lado e não depende da largura da coluna |
+| Login, código e 2FA | Não tocados |
+
+**Teste (antes e depois).** `src/components/admin/__tests__/shell-rodape.test.ts` (novo) renderiza o componente nos dois modos e lê a casca e o layout. Antes (base `claude/sidebar-links`
+`d1eec4b`, com o doc e o teste, sem a mudança): vermelhos pelo motivo certo (a casca não tem `signOutCompact`; o layout não monta o componente; o componente ainda não existe, então os de
+renderização falham ao carregá-lo) — `docs/evidence/menu-recolhido-rodape/before.log`. Depois: passa. Nenhuma asserção existente foi afrouxada (o teste do #85 só troca o arquivo que lê).
+
+**Rollback.** Reverter o PR (um componente, um prop e um teste). Sem migration, dado, configuração nem rota; volta ao rodapé de texto (cortado) do menu recolhido.

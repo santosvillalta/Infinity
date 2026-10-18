@@ -1,0 +1,17 @@
+== ANTES: base claude/sidebar-links d1eec4b + doc e teste novo, sem a mudanca. 3 vermelhos pelo motivo certo; 6 testes de renderizacao ficam PULADOS porque o componente ainda nao existe (o carregamento falha) ==
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > a casca recebe `signOutCompact` e o usa só no recolhido; o expandido e a gaveta continuam com `signOut`
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > a coluna recolhida fica por cima do conteúdo (o rótulo do foco abre para fora dela)
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > o layout monta os dois nós do MESMO componente e da mesma ação; o formulário de saída não mora mais nele
+Error: Failed to load url ../account-actions (resolved id: ../account-actions) in <local> Does the file exist?
+AssertionError: expected '"use client";\nimport { useEffect, us…' to match /signOutCompact\?: React\.ReactNode/
+AssertionError: expected '"use client";\nimport { useEffect, us…' to match /collapsed \? "[^"]*\bz-20\b[^"]*" : "…/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /import \{ AccountActions \…/components\
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 skipped (9)
+== Os 6 testes pulados (resumo do vitest, sem cores) ==
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > cada item é um alvo de 40 × 40 px com aria-label; o ícone e o rótulo visual são aria
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o rótulo aparece no FOCO por teclado e no hover (nada essencial só no hover); o toque n
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o recolhido NÃO repete o texto cortado: nada de 'ui-link' nem do ícone de saída solto 
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > expandido: igual ao do #85 — 'Segurança' (link) e 'Sair' (botão do formulário de sa�
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o formulário de saída é um só em cada modo (a ação do servidor mora num lugar só)
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o contraste dos ícones (text-ad-ink-2) sobre o fundo da barra (--ad-subtle) é ≥ 4,5:1
