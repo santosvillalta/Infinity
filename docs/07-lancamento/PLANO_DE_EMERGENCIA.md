@@ -33,8 +33,8 @@ link para entrar é golpe — não clique; entre digitando o endereço do painel
 |---|---|---|---|
 | 0 | Anotar a hora e o que foi visto | dono | papel ou celular |
 | 1 | **A conta do DONO foi tomada, desativada ou rebaixada?** Então, no servidor, **um comando só**: `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"` — com o app **parado** (§3.0): desativa **todas** as outras contas do painel (administradores e equipe), devolve ao dono o papel de administrador com senha provisória nova e 2FA zerado, e derruba todas as sessões. Sem janela entre comandos; com o app parado, nenhuma requisição em voo. Depois: o dono entra, troca a senha, ativa o 2FA e segue o passo 2 (conferir Usuários) | quem tem o servidor | §3.0 e §3.1 |
-| 2 | **O dono ainda está no controle?** Derrubar **todas** as sessões do painel e **desativar** cada conta suspeita (criada ou promovida sem pedido, entrada estranha) | dono (painel) · ou quem tem o servidor | Usuários → Emergência e Usuários → Desativar · no servidor `ops:admin-revoke-sessions` e `ops:admin-deactivate` (§3.1a). Para achar a conta: `pnpm ops:admin-list-users` |
-| 3 | **Trocar as senhas** (painel e contas externas). Conta promovida que deve continuar: tirar o papel **e** gerar senha provisória **e** redefinir o 2FA, e só então reativar | dono e equipe | §3.1a e §3.2 |
+| 2 | **O dono ainda está no controle?** **Desativar** cada conta suspeita (criada ou promovida sem pedido, entrada estranha) e **só depois** derrubar **todas** as sessões do painel (ao contrário, quem tem senha e código entra de novo no meio — §3.1) | dono (painel) · ou quem tem o servidor | Usuários → Desativar e depois Usuários → Emergência · no servidor `ops:admin-deactivate` e depois `ops:admin-revoke-sessions` (§3.1a). Para achar a conta: `pnpm ops:admin-list-users` |
+| 3 | **Trocar as senhas** (painel e contas externas). Conta promovida que deve continuar: **desativar primeiro** (tirar só o papel não encerra a sessão), gerar senha provisória **e** redefinir o 2FA, e só então reativar com o papel certo | dono e equipe | §3.1a e §3.2 |
 | 4 | **Mercado Pago:** renovar a chave de acesso e o segredo do webhook; conferir estornos (**não estornar durante a troca**) | quem tem o servidor + dono no painel do MP | §3.3 |
 | 5 | Trocar `AUTH_SECRET` / `APP_ENCRYPTION_KEY` **só se a própria chave pode ter vazado** (servidor, `.env.production`, cofre, máquina com o arquivo) — **nunca** por "backup vazou" | quem tem o servidor | §3.4 |
 | 6 | **Revisar a auditoria** | quem tem o servidor (mostra ao dono) | `pnpm ops:security-audit --horas 72` |
@@ -120,9 +120,9 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
   papel, desativação, senha e 2FA.
 - **Conta que ninguém reconhece** → **Desativar** (tela ou `ops:admin-deactivate`). A desativação encerra as sessões dela na hora e
   recusa os logins que estavam no meio. Fica na auditoria (`user.deactivated`).
-- **Pessoa da equipe promovida a administrador sem pedido** → **tirar o papel e trocar senha e 2FA**: Alterar papéis (tirar
-  administrador), **Gerar nova senha provisória** e **Redefinir 2 etapas** — o invasor pode ter trocado a senha ou o 2FA dela. Na dúvida,
-  desative primeiro e reative depois, já com senha e 2FA novos.
+- **Pessoa da equipe promovida a administrador sem pedido** → **desativar primeiro** (tirar só o papel não encerra a sessão: ela continua
+  logada), depois **Gerar nova senha provisória**, **Redefinir 2 etapas** e **Alterar papéis** (tirar administrador), e só então **Reativar** —
+  o invasor pode ter trocado a senha ou o 2FA dela.
 - **Nunca reative** uma conta que o invasor pode ter tocado sem antes trocar a senha e o 2FA dela. Conta desativada **pelo servidor**
   (`restore-owner` ou `ops:admin-deactivate`): a tela e o `ops:admin-reactivate` só reativam depois de uma senha provisória nova **e** do 2FA
   redefinido (no servidor: `ops:admin-reset-2fa` antes).
@@ -282,7 +282,7 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 - **R-126 (MEDIUM, do B1):** o 1º cadastro do 2FA pede só a senha — por isso a receita do §3.1 troca a senha **antes**.
 - Girar a `APP_ENCRYPTION_KEY` destrói o 2FA de todos e o token do Mercado Livre (sem recifragem): por isso só com a chave vazada.
 - O plano não automatiza a troca no Mercado Pago, no cofre nem nas contas externas: são passos humanos, listados aqui.
-- Alertas por e-mail de "sessões derrubadas", "2FA ativado/trocado" e "administrador desativado" já geram alerta por e-mail (PR #70, R-122–R-124); o estorno feito direto no painel do Mercado Pago ainda não.
+- Já geram alerta por e-mail (PR #70, R-122–R-124): "Encerrar todas as sessões do painel", a sessão derrubada por código errado, "2FA ativado/trocado" e usuário desativado. "Encerrar" e "Encerrar todas as outras" em Segurança não geram; o estorno feito direto no painel do Mercado Pago também não.
 - O corte do "Encerrar todas" é **agora**: quem tem senha e código entra de novo até a credencial mudar (por isso §3.1/§3.2).
 - Acompanhamentos do B3 sem número próprio de cada um: **R-128** (lista no RISK_REGISTER).
 - **Deveres de casa do dono, ANTES de um incidente** (3ª revisão, B-12): ligar o 2FA nas contas externas (§3.2); guardar os

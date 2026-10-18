@@ -3,12 +3,12 @@
 > [Índice da documentação](../README.md) › **Lançamento**
 
 > **Rascunho (atualizado em 18/10/2026).** Escrito para quem não é de tecnologia: frases curtas, um assunto por vez, organizado por **tarefa**.
-> Tudo o que está aqui já existe no site e no painel na versão atual do sistema. A única exceção é o [capítulo 12](#12-aviso-de-venda-por-e-mail-depende-do-pr-64)
-> (e a frase que o cita no capítulo 8.5), marcado **"depende do PR #64"**: o aviso de venda por e-mail só vale depois que esse PR for publicado.
+> Tudo o que está aqui já existe no site e no painel na versão atual do sistema.
 > Os nomes do menu do painel estão na tabela "Onde fica cada coisa no painel", logo abaixo. Cada pessoa só vê os itens que o papel dela
 > permite: se não achar um item, confira se o seu papel pode usá-lo (capítulo 8) e procure pelo **assunto**.
-> Cada passo diz o que o **cliente** recebe e o que acontece com o **dinheiro** — são os mesmos textos do aviso "o que acontece"
-> que o painel mostra antes de cada ação sensível. Se o painel e este manual divergirem, **vale o painel** (e avise a coordenação).
+> Cada passo diz o que o **cliente** recebe e o que acontece com o **dinheiro**, com base nos avisos "o que acontece" que o painel mostra
+> antes de cada ação sensível. **Os nomes em negrito são o nome da ação; o botão na tela pode ter um texto mais curto** (por exemplo, "Cancelar
+> pedido") — procure pela ideia. Se o painel e este manual divergirem, **vale o painel** (e avise a coordenação).
 
 ## Como achar o que você procura
 | Eu quero… | Vá para |
@@ -28,7 +28,7 @@
 | algo deu errado e não sei o que fazer | [9. Quando algo foge do normal](#9-quando-algo-foge-do-normal) |
 | guardar a cópia de segurança da loja (backup) e testar se ela abre | [10. Backup fora do computador](#10-backup-fora-do-computador-cópia-de-segurança) |
 | ver o faturamento, o lucro e saber de onde vêm os números | [11. Faturamento e lucro](#11-faturamento-e-lucro) |
-| receber um e-mail a cada venda paga (depende do PR #64) | [12. Aviso de venda por e-mail](#12-aviso-de-venda-por-e-mail-depende-do-pr-64) |
+| receber um e-mail a cada venda paga | [12. Aviso de venda por e-mail](#12-aviso-de-venda-por-e-mail) |
 
 ## Onde fica cada coisa no painel
 O menu tem oito grupos. Cada pessoa vê só os itens que o papel dela permite.
@@ -50,8 +50,9 @@ Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em 
 
 1. **Aguardando pagamento** — o cliente fechou o pedido. Os itens ficam separados por **30 minutos**. O cliente recebe "Pedido recebido".
    Perto do fim do prazo sai um lembrete (só se não houver cobrança em andamento).
-2. **Pago** — o Mercado Pago confirmou. O cliente recebe "Pagamento aprovado". **Você não clica em nada** para isso.
-3. **Em preparação** — você separa e embala. (Botão **"Marcar em preparação"**; o cliente não recebe e-mail.)
+2. **Pago** — o Mercado Pago confirmou. O cliente recebe "Pagamento aprovado". **Você não clica em nada** para isso. (Se o pagamento
+   chegou mas **faltou estoque**, o pedido fica parado como exceção e esse e-mail só sai quando o estoque for alocado — veja o [capítulo 9](#9-quando-algo-foge-do-normal).)
+3. **Em preparação** — você separa e embala. (Botão **"Marcar em preparação"**; o cliente não recebe e-mail, mas vê "Em preparação" na página do pedido.)
 4. **Enviado** — você registra a transportadora e o código de rastreio e marca como enviado. O cliente recebe "Pedido enviado".
 5. **Entregue** — você confirma a entrega. O cliente recebe "Pedido entregue". **A data que você confirma é a data que conta os 7 dias de
    arrependimento do cliente.**
@@ -62,16 +63,23 @@ Pagamento: a loja vende **só pelo Mercado Pago** (cartão ou Pix, na página do
 - Abra **Operação de hoje** (no menu, grupo **Entregas**): ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
   *Registrar expedição*, *Postar e informar rastreio*, *Marcar como enviado* ou *Acompanhar entrega*.
 - Abra o pedido (**Pedidos**): no topo há a **"Próxima ação"** em destaque, e o botão leva direto à parte da página certa.
-- Se o topo disser **"Resolver a exceção de pagamento"**, **"Verificar o pagamento no Mercado Pago"** ou **"Conferir a cobrança retida no
-  Mercado Pago"**, **pare**: há dinheiro em dúvida. Veja o [capítulo 9](#9-quando-algo-foge-do-normal). Nada é enviado nem estornado "por
-  suposição".
-- O **Centro de atenção** (no menu, grupo **Início**) junta o que é mais urgente.
+- Se o topo disser **qualquer coisa que não seja uma das próximas ações acima**, **pare**: há dinheiro ou pedido em dúvida. Por exemplo:
+  **"Resolver a exceção de pagamento"**, **"Verificar o pagamento no Mercado Pago"**, **"Conferir a cobrança retida no Mercado Pago"**,
+  **"Resolver a disputa no Mercado Pago"**, **"Conferir o estorno sem resultado confirmado"**, **"Conferir o estorno antes de expedir"** ou
+  **"Ver o pedido de cancelamento do cliente"**. Veja o [capítulo 9](#9-quando-algo-foge-do-normal). Nada é enviado nem estornado "por suposição".
+  (Na **Operação de hoje**, um pedido com o prazo de despacho vencido aparece como **"Despachar — prazo vencido"**: é urgente, mas é uma próxima
+  ação normal; no topo do pedido ele aparece como "Separar e preparar". E num pedido ainda não pago o topo diz **"Aguardar pagamento"**: isso é
+  normal. Mas, se o bloco "Pagamento pelo Mercado Pago" disser **"Criação não confirmada"**, não cancele nem ofereça outro pagamento.)
+- O **Centro de atenção** (no menu, grupo **Início**) junta sinais de **vendas e estoque** (estoque acabando, funil de compra, buscas, canais).
+  Ele **não mostra pagamento**: dinheiro em dúvida aparece no topo de cada pedido, em **Pedidos** (aviso vermelho para pagamento que exige ação;
+  aviso amarelo para cobrança ou estorno sem resultado confirmado) e no alerta por e-mail "dinheiro em dúvida" (8.5). Cobrança retida e disputa
+  só aparecem no topo do próprio pedido e nesse e-mail.
 
 ## 2. Enviar um pedido (etiqueta à mão)
 No lançamento a **etiqueta é feita por você, fora do site** (no site do Melhor Envio ou dos Correios). O site guarda a transportadora e o
 código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
 
-1. **Marcar em preparação.** Só mostra que você começou. Nada muda para o cliente.
+1. **Marcar em preparação.** Só mostra que você começou. O cliente não recebe e-mail; só vê "Em preparação" na página do pedido.
 2. **Compre e imprima a etiqueta** no site do Melhor Envio ou dos Correios, embale e poste. (O site **não** compra etiqueta.)
 3. **Salvar expedição:** informe a **transportadora**, o **serviço** (SEDEX, PAC…), o **código de rastreio** e o **custo real do envio**.
    Com o código, o cliente já vê a transportadora e o código na página do pedido. Se errou, salve de novo: o histórico guarda o anterior.
@@ -89,6 +97,8 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
    repete o prazo de entrega que o cliente viu na compra, quando existe. Se você ainda não salvou o código, o e-mail diz que ele ainda
    não foi informado e que vai aparecer na página do pedido. Nas expedições salvas antes da regra do passo 3, um texto que o e-mail não aceita
    fica de fora (e um código inválido aparece como "ainda não informado").
+   **O e-mail sai uma vez só:** se você corrigir o código ou a transportadora **depois** de marcar como enviado, o e-mail **não é reenviado**
+   — avise o cliente pelo Atendimento.
    **Não tem volta**: pedido enviado não "desenvia"; se o cliente desistir, o caminho é a [devolução](#4-devolução-e-arrependimento-7-dias).
    (Na prática, "enviado" começa quando você salva a expedição **com o código de rastreio** — veja o passo 3.)
 5. **Acompanhar:** o botão **"Atualizar rastreio"** consulta a transportadora (só quando há rastreio automático configurado; no começo, o
@@ -98,25 +108,39 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
    entregue sozinho pelo rastreio.
 
 ## 3. Cancelar e estornar (devolver o dinheiro)
-**Pedido ainda NÃO pago** → **"Cancelar pedido não pago".** O cliente recebe "Pedido cancelado"; os itens voltam para a venda; nada foi
-cobrado. Se havia um link de pagamento aberto, o site pede o fim dele — mas **sem garantia de que o link pare**: se o cliente pagar depois,
-o dinheiro aparece no pedido como **pendência** (guardado, não perdido) e você resolve. O pedido cancelado **não volta**.
+**Pedido ainda NÃO pago** → **"Cancelar pedido"** (botão do pedido). O cliente recebe "Pedido cancelado"; os itens voltam para a venda; nada foi
+cobrado. Quem cancela é o administrador ou o atendimento (o financeiro não). O painel **recusa** cancelar enquanto a criação ou o resultado da
+cobrança no Mercado Pago não estiver confirmado: use **"Verificar no Mercado Pago"** (no bloco "Pagamento pelo Mercado Pago" do pedido) e
+tente de novo. Se continuar sem confirmação, o pedido não pode ser cancelado: ele fica parado e visível, a reserva dos itens vence no prazo
+normal e, se o cliente quiser comprar, ele faz um pedido novo. Se havia um link de pagamento aberto, o site pede o fim dele — mas **sem garantia de que o link pare**: se o cliente pagar
+depois, o dinheiro aparece no pedido como **pendência** (guardado, não perdido) e você resolve. O pedido cancelado **não volta**.
 
-**Pedido JÁ pago** — o dinheiro volta **pelo painel do Mercado Pago**, não por um botão do site (regra A-10):
-1. No painel do **Mercado Pago**, ache o pagamento (data, valor e e-mail do cliente ajudam; a referência dos pagamentos da loja começa com
-   **`INFS-`**) e faça o **estorno** (total ou parcial).
-2. A Infinity **atualiza sozinha**. Se demorar, no pedido use **"Verificar estorno ou devolução no Mercado Pago"**.
-3. O cliente pode receber os avisos de estorno/reembolso (veja a observação abaixo; o prazo para aparecer na fatura ou no extrato **depende
-   do banco dele** — não prometa data).
+**Pedido JÁ pago** — hoje **todo estorno é feito no painel do Mercado Pago**, não por um botão do site (regra A-10: a loja só vende pelo
+Checkout Pro, e o servidor recusa estornar por ele). Por isso, **o estorno não gera alerta da loja** e **quem tem o login do Mercado Pago
+consegue estornar**: não compartilhe esse login, ative os avisos do próprio Mercado Pago e **confira os estornos lá toda semana**. Passo a passo:
+1. No pedido, no bloco **"Pagamento pelo Mercado Pago (Checkout Pro)"**, copie a **ref `INFS-…`** e o **número da "Cobrança"**. No painel do
+   **Mercado Pago**, ache o pagamento **por essa referência ou pelo número da cobrança** — valor, data e e-mail ajudam, mas dois pedidos do
+   mesmo valor no mesmo dia se confundem, e o estorno concluído não volta. Faça o **estorno** (total ou parcial).
+2. A Infinity **atualiza sozinha**. Se demorar, no pedido toque em **"Verificar no Mercado Pago"** (no mesmo bloco) até aparecer, na parte
+   **Pagamento** do pedido, a linha **"Estorno de R$ … feito no Mercado Pago"** e, sendo o estorno total, o pedido ficar **Estornado**. **Antes de estornar de novo, veja os
+   estornos no próprio Mercado Pago**: a Infinity pode estar só atrasada.
+3. **Cancelamento aprovado no Pós-venda:** a solicitação **não conclui sozinha** nesse caminho. O pedido continua "Pago" até o estorno
+   aparecer; **só conclua a solicitação depois de o pedido aparecer como Estornado**. Concluir antes encerra a retenção da expedição: o topo
+   do pedido volta a dizer "Separar e preparar" e o pacote pode sair com o dinheiro já devolvido. Enquanto o pedido não estiver Estornado,
+   **não prepare nem poste**.
+4. **O site não manda e-mail de estorno nesse caminho** (a tela do pedido não avisa isso). **Sempre avise o cliente você mesmo, pelo
+   Atendimento.** O prazo para o valor aparecer na fatura ou no extrato **depende do banco dele** — não prometa data.
 - **Estorno concluído não se desfaz.** Confira o valor e o pedido antes.
-- Resultado desconhecido **nunca** vira "falhou" nem "estornado": o valor fica reservado até a confirmação. Se o painel pedir para
-  **"Registrar análise de estorno desconhecido"**, confira no Mercado Pago (data, hora, origem) e registre.
-- Pedido **já enviado** (isto é, com o **código de rastreio salvo** na expedição): estornar devolve o dinheiro mas **não devolve a mercadoria
-  ao estoque**, e "Cancelar com estorno total" é recusado — a mercadoria volta pela devolução. Por isso só salve o código quando for postar.
-- Os e-mails de estorno e reembolso **não são garantidos** (quando o estorno é feito no painel do Mercado Pago, o site não manda e-mail
-  nenhum; e há casos de e-mail repetido ou que não sai — riscos R-117 e R-118). **Avise o cliente você mesmo, pelo Atendimento**, quando o
-  painel disser que nenhum e-mail sai.
-- Quem pode estornar: perfil **financeiro** ou **administrador** (o atendimento **não** mexe em dinheiro).
+- Resultado desconhecido **nunca** vira "falhou" nem "estornado": o valor fica reservado até a confirmação. Se o painel mostrar um estorno
+  sem resultado confirmado e oferecer **"Registrar análise"**, confira no Mercado Pago (data, hora, origem) e registre. Isso só aparece em
+  estorno pedido pela Infinity, o que hoje não acontece.
+- Pedido **já enviado** (marcado como Enviado, ou com o **código de rastreio salvo** na expedição): estornar devolve o dinheiro mas **não
+  devolve a mercadoria ao estoque**, e "Cancelar com estorno total" não é oferecido (a tela diz que a mercadoria já saiu) — a mercadoria volta
+  pela devolução. Por isso só salve o código quando for postar.
+- Os e-mails "Pedido estornado" e de reembolso só saem quando o estorno é **pedido pelo site**, o que hoje não acontece (riscos R-117 e
+  R-118 descrevem os casos de e-mail repetido ou que não sai). No Checkout Pro, **não sai e-mail de estorno**: avise o cliente você mesmo.
+- Quem pode estornar: **quem tem o login do painel do Mercado Pago**. A Infinity só mostra esse estorno **depois** (na linha "Estorno de R$ …
+  feito no Mercado Pago" do pedido), **não sabe quem o fez** e **não manda alerta**. No painel da Infinity, o atendimento **não** mexe em dinheiro.
 
 ## 4. Devolução e arrependimento (7 dias)
 O cliente pode pedir **cancelamento** ou **devolução** pelo site, **com ou sem conta** (é lei). Os pedidos caem em **Pós-venda**. Nada é
@@ -129,17 +153,20 @@ cancelado, estornado ou devolvido sozinho: **uma pessoa analisa** e cada efeito 
 - **Desistir com o pedido a caminho:** o cliente usa **"Desistir da compra"** e a página mostra **"Como fazer a devolução"**.
 
 Passo a passo de uma devolução:
-1. **Marcar solicitação em análise** (ou direto **Aprovar solicitação** / **Não aprovar**). O cliente recebe o e-mail de cada decisão.
+1. **Marcar em análise** (ou direto **Aprovar solicitação** / **Não aprovar**). O cliente recebe o e-mail de cada decisão.
 2. **Autorizar devolução** (escolha os itens). O cliente recebe "devolução autorizada" e vê as instruções na página do pedido.
-3. No lançamento, use **Registrar envio manual da devolução**, com o **código de postagem pago pela loja** (uma autorização de logística
+3. No lançamento, use **Registrar envio** (o bloco se chama "Registrar envio manual"), com o **código de postagem pago pela loja** (uma autorização de logística
    reversa ou uma etiqueta comprada na conta da loja, que você manda ao cliente). **Nunca peça que o cliente pague a postagem.** Se ele
    pagar mesmo assim, o ressarcimento é **fora do sistema** — fale com a coordenação (o estorno do pedido não inclui esse valor). O botão
    **"Gerar etiqueta de devolução"** só passa a funcionar quando houver etiqueta reversa por um provedor real; hoje não há.
-4. **Registrar recebimento da devolução** (quantidade real de cada item). Não repõe estoque nem reembolsa ainda.
-5. **Registrar inspeção.** Se o item voltou bom: **Liberar da quarentena para venda**; se não: **Descartar da quarentena**.
-6. **Reembolse pelo painel do Mercado Pago** (como no capítulo 3 — o pedido pago pelo Checkout Pro **não tem botão de estorno** no site):
-   estorne o valor **integral, inclusive o frete pago na compra**, e não só o valor dos itens. A Infinity atualiza sozinha; se demorar,
-   use **"Verificar estorno ou devolução no Mercado Pago"**. O risco aqui é **esquecer o frete** (R-107): confira o valor antes de confirmar.
+4. **Registrar recebimento** (quantidade real de cada item). Não repõe estoque nem reembolsa ainda.
+5. **Registrar inspeção.** A inspeção tem três saídas: voltar ao estoque vendável, quarentena (não vendável) ou danificado. Na quarentena, depois,
+   use **Liberar da quarentena para venda** (se o item serve) ou **Descartar da quarentena (não vendável)**.
+6. **Reembolse pelo painel do Mercado Pago** (como no capítulo 3, achando o pagamento pela **ref `INFS-…`** ou pelo número da cobrança — o
+   pedido pago pelo Checkout Pro **não tem botão de estorno** no site): estorne o valor **integral, inclusive o frete pago na compra**, e não só
+   o valor dos itens. A Infinity atualiza sozinha; se demorar, toque em **"Verificar no Mercado Pago"** no pedido. **Antes de estornar de novo,
+   veja os estornos no próprio Mercado Pago.** O risco aqui é **esquecer o frete** (R-107): confira o valor antes de confirmar. O site **não manda
+   e-mail** desse estorno: avise o cliente pelo Atendimento.
 
 ## 5. Orçamentos
 O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
@@ -147,13 +174,14 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
 2. **Marcar como enviado ao cliente** (é o botão que manda o orçamento). Ele recebe um e-mail com o link (sem valores) e vê os valores no site, com **código enviado ao e-mail
    dele**. Pode **aprovar** ou **recusar** até a validade. **Nada é cobrado ao aprovar.**
 3. Se o cliente aprovou, **os valores ficam travados**. Para mudar, **reabra** o orçamento: o cliente precisa aprovar de novo.
-4. **Converter orçamento em pedido.** Cria o pedido "aguardando pagamento" com os valores aprovados e reserva o estoque; o cliente recebe
+4. **Converter em pedido.** Cria o pedido "aguardando pagamento" com os valores aprovados e reserva o estoque; o cliente recebe
    "Pedido recebido" e paga pela página do pedido.
 - **Avisar pelo WhatsApp:** botão com a mensagem pronta (o e-mail do cliente aparece **mascarado** na mensagem; confira se o endereço está certo).
 - Orçamento vencido: marque como **expirado**; recusado: **recusar**.
 
 ## 6. Atendimento e "Falar com o cliente"
-- **Atendimento** lista as conversas. **Responder ao cliente** manda um aviso por e-mail (**sem o texto da resposta**: o cliente lê na conta).
+- **Atendimento** lista as conversas. **Responder ao cliente** manda um aviso por e-mail (**sem o texto da resposta**: o cliente lê na conta;
+  se ele ainda não abriu a conversa desde o aviso anterior, o sistema não manda outro e-mail).
   **Marcar atendimento como resolvido** fecha; se o cliente responder, **reabre**. Não existe prazo de resposta prometido no site.
 - **Falar com o cliente:** aqui **você** começa a conversa. O botão **Falar com o cliente** fica dentro de um **pedido**, de um **orçamento**
   ou de uma **solicitação de pós-venda** (cancelamento ou devolução). A conversa da solicitação cobre também a devolução e o estorno dela:
@@ -163,8 +191,8 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
     Quem não pode ver dados de clientes vê o e-mail com parte escondida. **Não escreva dado sensível** na mensagem.
   - **O que o cliente recebe:** um e-mail **sem o texto** da mensagem ("A equipe da Infinity enviou uma mensagem sobre o seu pedido nº N.
     Toque para ver a mensagem e responder."; nas outras telas ele fala do orçamento ou da solicitação). O texto ele lê no site, e **o link
-    nunca dispensa o código**: com conta, a conversa abre em **Minha conta → Atendimento**; sem conta, ele cai em "Meus pedidos" (ou na
-    consulta do orçamento) e digita o código que a loja manda para o e-mail dele. Na página do pedido ou do orçamento aparece o bloco
+    nunca abre a conversa sozinho**: com conta, ele precisa entrar na conta (**Minha conta → Atendimento**); sem conta, cai em "Meus pedidos"
+    (ou na consulta do orçamento) e digita o código que a loja manda para o e-mail dele. Na página do pedido ou do orçamento aparece o bloco
     **"Conversa com a loja"**, onde ele responde. Nessas páginas há um aviso fixo: a Infinity nunca pede senha, código de acesso ou pagamento
     por ali (pagamento, só no checkout do site).
   - **Nem toda mensagem manda e-mail.** Sai e-mail na primeira mensagem, quando o cliente respondeu desde o último aviso, e quando ele
@@ -204,32 +232,47 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
   10 códigos…" para continuar. Eles não aparecem de novo.
 - **O painel fecha sozinho** depois de **30 minutos sem uso** ou **8 horas** desde a entrada. É só entrar de novo.
 - Em **Segurança** (embaixo no menu) você vê se a verificação está ativa, quantos códigos de recuperação ainda não foram usados e as
-  **sessões abertas** da sua conta (cada aparelho em que o painel está aberto: aparelho, hora da entrada e último uso). Não reconhece um
-  aparelho? Use **Encerrar** (ou **Encerrar todas as outras**) e troque a senha.
+  **sessões abertas** da sua conta (cada aparelho em que o painel está aberto: aparelho, hora da entrada e último uso). Essa tela mostra só as
+  sessões da **sua** conta; para a equipe, veja o **Último acesso** de cada pessoa em **Usuários e acessos**.
+  **Não reconhece um aparelho na sua conta?** Isso quer dizer que alguém passou pela senha **e** pelo código. Use **Encerrar** (ou **Encerrar
+  todas as outras**), troque a senha, gere **novos códigos de recuperação** e siga a Emergência (8.6): trocar só a senha não basta.
 
 ### 8.2 Ações que pedem o código de novo
 - As ações **críticas** pedem o código de 6 dígitos mais uma vez, num campo do próprio formulário ("Código do aplicativo autenticador").
   Depois que você confirma, vale por **5 minutos**: várias ações seguidas não pedem de novo. Quando a ação pede o código, o aviso "o que
   acontece" dela traz a linha **Confirmação**; sem essa linha, ela não pede.
 - **Pedem o código:**
-  - **dinheiro:** estornar um pagamento, reembolsar uma devolução, confirmar um estorno manual e cancelar com estorno total;
+  - **dinheiro:** estornar um pagamento, reembolsar uma devolução, confirmar um estorno manual e cancelar com estorno total. **Hoje essas quatro
+    não aparecem** no painel, porque o estorno é feito no Mercado Pago (capítulo 3); ficam prontas para o caso de o estorno voltar a ser pelo site;
   - **preço:** alterar preço, preço promocional, de atacado e preço ativo, faixas por quantidade, publicar, alterar e reativar uma promoção,
     mudar a composição de um kit, mudar a categoria de um produto e alterar uma categoria (em Categorias e marcas);
   - **orçamento:** enviar ao cliente, converter em pedido e mudar itens ou condições de um orçamento já enviado;
   - **frete:** origem e retirada, faixas da tabela e frete grátis;
-  - **loja:** dados da empresa (inclui o WhatsApp e o e-mail de contato), políticas e o e-mail dos alertas de segurança;
+  - **loja:** dados da empresa (inclui o WhatsApp e o e-mail de contato), políticas, o e-mail dos alertas de segurança e os avisos por e-mail
+    para a loja (capítulo 12);
   - **clientes:** liberar os códigos de um e-mail.
-- As ações de **acesso** pedem o código **toda vez**, mesmo que você tenha confirmado há pouco: criar usuário, gerar nova senha provisória,
-  alterar papéis, desativar ou reativar, redefinir a verificação de outra pessoa, trocar de celular, gerar novos códigos de recuperação e
-  **encerrar todas as sessões**.
+- A **entrada com o código** já conta como confirmação por 5 minutos. As ações de **acesso** são a exceção: pedem o código **toda vez**,
+  mesmo que você tenha confirmado há pouco, e o código que acabou de usar para entrar é recusado ("Este código já foi usado"): espere o
+  próximo (30 segundos). São elas: criar usuário, gerar nova senha, alterar papéis, desativar ou reativar, redefinir a verificação de outra
+  pessoa, trocar de celular, gerar novos códigos de recuperação e **encerrar todas as sessões**.
 - **Errou o código?** No 5º erro seguido, a sua sessão é encerrada e você entra de novo. Quem ainda não ativou a verificação nem chega a essas
   telas: o painel leva direto à ativação (8.1).
 
 ### 8.3 Usuários, senha e contatos da empresa
-- **Usuários e acessos** (grupo **Equipe e segurança**): criar usuário do painel, **gerar nova senha provisória**, alterar o papel (cada papel —
+- **Usuários e acessos** (grupo **Equipe e segurança**): criar usuário do painel, **Gerar nova senha** (provisória), alterar o papel (cada papel —
   administrador, financeiro, estoque, atendimento — pode só o que lhe cabe; por exemplo, o atendimento **não** mexe em dinheiro),
   **desativar** e reativar. Dê a cada pessoa **só o papel de que ela precisa**. A lista mostra quem já tem a verificação em duas etapas
-  ("2 etapas ativa"). Trocar a senha, gerar senha provisória e desativar uma pessoa encerram as sessões abertas dela.
+  ("2 etapas ativa"). Trocar a senha, gerar senha provisória e desativar uma pessoa encerram as sessões abertas dela. **Tirar um papel não
+  encerra a sessão**: a pessoa continua logada, só com menos permissões.
+- **O que cada papel pode.** Vale esta tabela: a descrição que aparece na tela **Novo usuário** está errada em dois pontos (diz "leitura" para o
+  Financeiro e "estornos" para o Atendimento) e deve ser corrigida.
+
+  | Papel | Pode | Não pode |
+  |---|---|---|
+  | **Administrador** | tudo, inclusive usuários e dados da empresa | — |
+  | **Financeiro** | ver faturamento, lucro e pedidos; ver e **mudar custos**; acompanhar o Centro de atenção; estornar, quando o estorno for pelo site | mexer em produtos, preços, estoque, andamento dos pedidos ou usuários |
+  | **Estoque e catálogo** | produtos, preços, promoções, fotos e movimentação de estoque; ver custos | mexer em dinheiro, andamento dos pedidos, orçamentos ou usuários |
+  | **Atendimento** | clientes, andamento dos pedidos (preparar, enviar, entregar e cancelar pedido não pago), orçamentos e conversas | mexer em dinheiro (estornos), produtos, preços, estoque (exceto "Alocar estoque agora" num pedido pago sem estoque) ou usuários |
 - **Trocar a própria senha:** use uma senha que você não usa em nenhum outro lugar. A tela **Trocar senha** não tem item no menu: o endereço
   é `/admin/trocar-senha`, no mesmo site do painel.
 - **Dados da empresa:** o **WhatsApp e o e-mail de contato** que você cadastra aparecem na loja, na nota fiscal sob pedido e no **rodapé dos
@@ -247,12 +290,17 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
    recuperação** e digite um dos 10 códigos (cada um vale uma vez). Depois vá em **Segurança → Trocar de celular** e confirme com **outro**
    código de recuperação **e a sua senha**. Escaneie o QR code no celular novo, digite o código que ele mostrar e guarde os **10 códigos
    novos** (os antigos deixam de valer). Em Segurança também dá para **Gerar novos códigos** — a tela avisa quando restam 3 ou menos.
+   **Atenção:** esse caminho gasta **dois** códigos de recuperação (um para entrar, outro para trocar de celular); o QR code vale **15
+   minutos** e recomeçar gasta outro código. Com **só um** código sobrando, não dá: use o passo 2.
 2. **Sem o celular e sem os códigos.** Peça a **outro administrador**: em **Usuários e acessos**, na pessoa, **Gerenciar acesso → Redefinir
    2 etapas**. As sessões dela são encerradas e ela ativa a verificação de novo no próximo acesso. Ninguém redefine a própria verificação por
-   essa tela.
+   essa tela. **Antes de redefinir, confirme que é a pessoa** (ligação ou pessoalmente, por um canal que você já conhecia): é o golpe do "perdi
+   o celular" — quem roubou a senha pede a redefinição para cadastrar o celular dele. A redefinição **não troca a senha**; na menor dúvida,
+   gere uma **nova senha** provisória **antes** de redefinir e entregue em mãos.
 3. **Você é o único administrador** e perdeu o celular e os códigos: quem cuida do servidor roda lá `pnpm ops:admin-reset-2fa <seu e-mail> "<quem
-   faz — motivo>"`. Ele deve rodar num terminal interativo: o comando mostra uma senha provisória **uma única vez**, na tela; você entra com
-   ela, define a senha e ativa a verificação de novo. Fica registrado na auditoria (o histórico de quem fez o quê no painel).
+   faz — motivo>"`, seguindo o passo a passo do plano (`PLANO_DE_EMERGENCIA.md`, §3.0: os comandos rodam num contêiner novo no servidor).
+   Ele deve rodar num terminal interativo: o comando mostra uma senha provisória **uma única vez**, na tela; você entra com ela, define a senha
+   e ativa a verificação de novo. Fica registrado na auditoria (o histórico de quem fez o quê no painel).
 - **Errou muitas vezes o código do aplicativo?** A cada 5 erros seguidos ele fica bloqueado por 15 minutos (30, 60… a cada novo bloco, até 24
   horas). O **código de recuperação certo continua entrando**. Isso também gera um alerta por e-mail para você, porque pode ser sinal de que
   alguém descobriu a sua senha.
@@ -264,30 +312,42 @@ A loja manda um e-mail curto para você quando algo pede atenção. Nada de senh
   Se você trocar o e-mail, o aviso da troca vai também ao endereço que valia antes. A tela não deixa esvaziar o **único** endereço de destino.
   Enquanto não houver nenhum, a tela **Status da loja** mostra o item "Alertas de segurança por e-mail ao dono" como **Falta configurar** (em
   produção) ou **Atenção** (fora dela).
-- **Campo vazio [depende do PR #64]:** quando o aviso de venda estiver publicado ([capítulo 12](#12-aviso-de-venda-por-e-mail-depende-do-pr-64)),
-  o campo pode ficar vazio e os alertas passam a ir para o **E-mail para avisos de venda**.
+- **Campo vazio:** se o campo ficar vazio (ou inválido), os alertas vão para o **E-mail para avisos de venda**
+  ([capítulo 12](#12-aviso-de-venda-por-e-mail)). Por isso a tela só deixa esvaziar um dos dois se o outro estiver preenchido.
 - **O que avisa:**
   - **login errado** no painel: 5 erros na mesma conta, ou 10 erros no total, em até 15 minutos; ou o bloqueio por excesso de tentativas;
   - **aparelho novo:** uma entrada num navegador que a conta ainda não tinha usado;
-  - **estorno alto** (a partir de R$ 1.000,00) ou **3 estornos em 1 hora**, quando o estorno é pedido pelo painel da Infinity;
+  - **estorno alto** (a partir de R$ 1.000,00) ou **3 estornos em 1 hora** — mas **só quando o estorno é pedido pelo painel da Infinity**. Hoje
+    todo estorno é feito no Mercado Pago (capítulo 3), então **este alerta não dispara**;
   - **dinheiro em dúvida:** valor de pagamento que não bate, cobrança sem pedido pago, cobrança retida ou em disputa, estorno que precisa de conferência;
   - **usuários:** criar, ativar, desativar, mudar papel ou gerar senha provisória para outra pessoa;
-  - **dados da empresa:** nome, razão social, CNPJ, WhatsApp, e-mail, endereço, endereço de retirada, CEP de origem e o e-mail dos alertas;
+  - **dados da empresa:** nome, razão social, CNPJ, WhatsApp, e-mail, endereço, o e-mail dos alertas e o e-mail dos avisos de venda — além do
+    endereço de retirada e do CEP de origem, que se mudam em **Frete**;
   - **verificação em duas etapas:** código errado várias vezes, código de recuperação usado, verificação ativada, trocada ou redefinida, novos
     códigos, "Encerrar todas as sessões do painel" e sessão derrubada por código errado.
 - **Quanto chega:** no máximo **um e-mail por tipo** a cada 5 a 30 minutos. Se houver muitos eventos, o e-mail seguinte soma tudo desde o
   anterior ("Foram N ocorrências desde…") e, nos avisos de aparelho novo, usuários, dados da empresa e verificação em duas etapas, lista os 10
   mais recentes.
-- **O que o e-mail mostra:** o tipo, quantos, quando (horário de Brasília), de onde (o IP, o "endereço" do aparelho na internet, com o final
-  escondido), quem (o nome da pessoa da equipe; no login errado, o e-mail da conta com parte escondida) e, nas mudanças da empresa, o valor
+- **O que o e-mail mostra:** o tipo, quantos, quando (horário de Brasília), de onde (nos avisos de login errado, de aparelho novo e de verificação
+  em duas etapas: o IP, o "endereço" do aparelho na internet, com o final escondido), quem (o nome da pessoa da equipe; no login errado, o e-mail da conta com
+  parte escondida) e, nas mudanças da empresa, o valor
   antigo e o novo: WhatsApp, e-mails e endereços **com parte escondida**; nome, razão social e CNPJ inteiros, porque são públicos. Se a parte
   visível do antigo e do novo for igual, a linha começa com "MUDOU" e manda conferir no painel. Traz um botão para a tela certa do painel.
   **Não traz** senha, código nem os contatos da empresa no rodapé.
 - **Cuidado com golpe:** um alerta de verdade nunca pede senha nem código. Na dúvida, não clique no botão do e-mail: abra o painel digitando
   você mesmo o endereço.
-- **O que o alerta ainda não cobre:** o estorno feito **direto no painel do Mercado Pago** não gera alerta (confira lá de vez em quando); um
-  ataque bem devagar, abaixo dos limites, também não. Os alertas saem por um programa que roda em segundo plano (o "worker"): se ele parar, os
-  avisos atrasam e o painel não mostra isso. Quem cuida do servidor confere se o worker está rodando.
+- **O que o alerta NÃO cobre.** Estas mudanças só aparecem se você olhar (ou no `ops:security-audit` do técnico, 8.6):
+  - **estorno feito no painel do Mercado Pago** — hoje, todos eles: ative os avisos do próprio Mercado Pago e confira os estornos lá toda semana
+    (este não aparece nem no `ops:security-audit`: só no Mercado Pago e na linha "Estorno de R$ … feito no Mercado Pago" do pedido);
+  - **preço, promoção (inclusive um desconto enorme), composição de kit, faixas de preço, tabela de frete e frete grátis**;
+  - **políticas** (privacidade, trocas, envio, garantia) — onde alguém poderia colocar uma chave Pix ou um link de golpe;
+  - **orçamentos** (enviar, converter, mudar valores), as mensagens do **"Falar com o cliente"** e **"Liberar códigos de um e-mail"**;
+  - um ataque bem devagar, abaixo dos limites.
+
+  Depois de qualquer alerta de acesso suspeito, confira também Preços, Promoções, Frete e Políticas.
+- **Se o "worker" parar.** Os alertas saem por um programa que roda em segundo plano (o "worker"). Se ele parar, os avisos **atrasam**, e se
+  ficar parado por **mais de 2 horas, o que aconteceu antes disso nunca vira e-mail** (a varredura só olha as últimas 2 horas). O painel não
+  mostra que o worker parou: quem cuida do servidor confere se ele está rodando.
 
 ### 8.6 Emergência: suspeita de invasão
 **Sinais:** entrada de aparelho novo que ninguém da equipe reconhece; código errado várias vezes; código de recuperação usado ou verificação
@@ -299,15 +359,16 @@ obriga alguém a entrar de novo. **Reativar** uma conta, ao contrário, não é 
 
 1. **Anote** a hora e o que viu.
 2. **Desative** a conta suspeita ou desconhecida: **Usuários e acessos** → a pessoa → **Gerenciar acesso** → **Desativar**. Se alguém da equipe foi
-   promovido a administrador sem pedido, tire o papel, gere uma **nova senha provisória** e use **Redefinir 2 etapas** (primeiro a senha,
-   depois a verificação).
+   promovido a administrador sem pedido, **desative primeiro** (tirar só o papel **não encerra a sessão** dela: ela continua logada). Depois
+   gere uma **nova senha** provisória, use **Redefinir 2 etapas** (primeiro a senha, depois a verificação) e só então reative, com o papel certo.
 3. **Depois**, ainda em **Usuários e acessos**, na seção **Emergência**, use **Encerrar todas as sessões do painel**. Pede o código do
    celular. Todos saem — **inclusive você** — e entram de novo com senha e código; as entradas que estavam no meio também são recusadas. A ordem
    importa: derrubar antes de desativar deixaria quem tem senha e código entrar de novo no meio. Se o seu código não funcionar mais, quem cuida
    do servidor faz o mesmo lá, com `pnpm ops:admin-revoke-sessions "<quem — motivo>"`.
    **Duas dicas:** (a) duas ações de acesso seguidas pedem **dois códigos diferentes** do aplicativo — o mesmo código é recusado ("Este código já
    foi usado"), então depois de desativar espere o código mudar (30 segundos) antes de encerrar as sessões; (b) depois de encerrar todas, a
-   próxima entrada de cada pessoa gera um alerta de "aparelho novo" para você (8.5): não é invasão, é o efeito do passo.
+   próxima entrada de cada pessoa gera um alerta de "aparelho novo" para você (8.5): isso é **esperado**, mas confira em cada aviso o nome, o
+   aparelho e o IP — quem ainda tiver a senha e o código aparece igual a esses avisos.
 4. **Troque as senhas** de todos: cada pessoa na tela **Trocar senha**; para a equipe, **Gerar nova senha provisória**. Troque também as das
    contas de fora (e-mail do dono, hospedagem, GitHub, Mercado Pago, Mercado Livre, Resend, domínio), com a verificação em dois passos ligada.
 5. **Mercado Pago (com quem cuida do servidor):** renovar a chave de acesso e o segredo dos avisos, e conferir movimentações e estornos. **Não
@@ -319,23 +380,27 @@ obriga alguém a entrar de novo. **Reativar** uma conta, ao contrário, não é 
 8. **Registre** o que houve e o que foi feito.
 
 **Se a SUA conta foi tomada, desativada ou perdeu o papel de administrador:** quem cuida do servidor, com o app parado, roda **um comando só**:
-`pnpm ops:admin-restore-owner <seu e-mail> "<quem — motivo>"`. Ele desativa todas as outras contas do painel, devolve a você o papel de
-administrador com senha provisória nova e verificação zerada e derruba todas as sessões. Você entra, define a senha, ativa a verificação e
-confere **Usuários e acessos**. A equipe legítima volta **uma pessoa por vez**, depois de conferir a auditoria: nova senha provisória, redefinir
+`pnpm ops:admin-restore-owner <seu e-mail> "<quem — motivo>"` (o plano, §3.0, mostra como). Ele pede o e-mail de novo para confirmar, desativa
+todas as outras contas do painel, devolve a você o papel de administrador com senha provisória nova e verificação zerada e derruba todas as
+sessões. **Entre logo com a senha provisória**: o comando recomenda entrar em até 15 minutos e, se não der, o técnico roda de novo (vale só a
+senha da última execução). Você entra, define a senha, ativa a verificação e confere **Usuários e acessos**. A equipe legítima volta **uma pessoa por vez**, depois de conferir a auditoria: nova senha provisória, redefinir
 2 etapas e só então reativar.
 
 **Trocar as chaves do servidor** (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) é com o técnico, e só se o próprio servidor ou o arquivo de segredos
-podem ter vazado — **nunca** por "um backup vazou". Trocar a `APP_ENCRYPTION_KEY` faz **toda a equipe** perder a verificação em duas etapas; trocar
-a `AUTH_SECRET` invalida os códigos de recuperação e derruba todos os logins. Se o servidor foi tomado, este passo a passo sozinho não basta:
+podem ter vazado — **nunca** por "um backup vazou". **Nunca troque as duas chaves juntas.** Trocar a `APP_ENCRYPTION_KEY` faz o **código do celular
+parar de conferir para toda a equipe** (cada erro conta, o código fica bloqueado por 15 minutos e chegam muitos alertas de bloqueio: é esperado depois dessa troca) e
+também faz perder o token do Mercado Livre; os **códigos de recuperação continuam valendo**. Cada pessoa sai entrando com um código de
+recuperação e usando **Segurança → Trocar de celular**, ou o técnico roda `ops:admin-reset-2fa` por pessoa. Trocar a `AUTH_SECRET` invalida os
+códigos de recuperação e derruba todos os logins. Se o servidor foi tomado, este passo a passo sozinho não basta:
 é preciso reconstruir a máquina e trocar todos os segredos, com ajuda profissional. O plano completo, com todos os comandos, está em
 [`PLANO_DE_EMERGENCIA.md`](PLANO_DE_EMERGENCIA.md).
 
 ## 9. Quando algo foge do normal
 | Situação | O que fazer |
 |---|---|
-| O cliente diz que **pagou**, mas o pedido está "Aguardando pagamento" | **Não peça para pagar de novo.** No pedido, use **"Verificar cobrança no Mercado Pago"**. Se o topo pedir "Resolver a exceção de pagamento", siga a tela. |
+| O cliente diz que **pagou**, mas o pedido está "Aguardando pagamento" | **Não peça para pagar de novo.** No pedido, no bloco "Pagamento pelo Mercado Pago", toque em **"Verificar no Mercado Pago"**. Se o topo pedir "Resolver a exceção de pagamento", siga a tela. |
 | O topo do pedido diz **"Conferir a cobrança retida no Mercado Pago"** ou **"Resolver a disputa no Mercado Pago"** | O pedido **fica parado de propósito**: não prepare nem envie. Confira e responda no painel do Mercado Pago. Cancelar **não devolve** esse dinheiro. |
-| Pagamento chegou **depois** de os itens voltarem à venda e **falta estoque** | O pedido vira exceção ("Pagamento recebido — em análise"): **fale com o cliente** antes de enviar. Use **"Alocar estoque agora"** só se houver mercadoria. |
+| Pagamento chegou **depois** de os itens voltarem à venda e **falta estoque** | O pedido vira exceção ("Pagamento recebido — em análise"): **fale com o cliente** antes de enviar. Use **"Alocar estoque agora"** só se houver mercadoria. Esse caso aparece em **Pedidos** (aviso vermelho "pagamento(s) recebido(s) que exigem ação", com o filtro "Abrir pedidos que exigem ação"), no topo do pedido e no **Status da loja** (item "Pagamentos recebidos que exigem ação") — **não** no Centro de atenção. |
 | O cliente diz que **recebeu o lembrete de pagamento mas já pagou** | O e-mail já diz "se você já pagou, não pague de novo", mas o lembrete pode chegar **depois** do pagamento (risco conhecido, R-119). Confira o pedido: se estiver pago, não há nada a fazer. |
 | Cliente digitou o **e-mail errado** | O aviso de orçamento mostra para qual e-mail foi (mascarado). Confirme com o cliente pelo WhatsApp se o endereço está certo antes de contar com o e-mail. |
 | O cliente **perdeu o código** de acesso | Ele pede outro na própria página. Se ele errou muitas vezes e ficou bloqueado, use **"Liberar códigos de um e-mail"** (no Atendimento). |
@@ -343,7 +408,7 @@ a `AUTH_SECRET` invalida os códigos de recuperação e derruba todos os logins.
 | Errei um **movimento de estoque** | Use **"Estornar movimento de estoque"**: o movimento errado não se apaga, o estorno fica ao lado dele no histórico. |
 | Chegou um **alerta de segurança** por e-mail que você não reconhece (aparelho novo, código errado, estorno, mudança de usuário ou dos dados da empresa) | Não clique no botão do e-mail. Abra o painel digitando você mesmo o endereço e confira **Usuários e acessos**, **Segurança** (sessões abertas) e **Dados da empresa**. Na dúvida, siga a [Emergência](#86-emergência-suspeita-de-invasão). |
 | **Não consigo entrar** no painel porque perdi o celular do código | Veja a [parte 8.4](#84-perdeu-o-celular-do-código): código de recuperação, outro administrador ou, sendo o único administrador, o comando do servidor. |
-| O cliente avisa de uma mensagem estranha **"da Infinity"** (pedindo Pix, senha, código ou "taxa") | Não é da loja: a Infinity nunca pede isso. Peça o print, avise os clientes nas redes e no WhatsApp da loja, registre um boletim de ocorrência e confira **Dados da empresa** (o WhatsApp ou o e-mail foram trocados?) e **Usuários e acessos**. Na dúvida, siga a [Emergência](#86-emergência-suspeita-de-invasão). |
+| O cliente avisa de uma mensagem estranha **"da Infinity"** (pedindo Pix, senha, código ou "taxa") | A Infinity nunca pede senha, código nem dados do cartão, e **nunca pede Pix fora da página do Mercado Pago**. Peça o print e confira se a loja mandou: uma conta da equipe tomada pode escrever pelo próprio **"Falar com o cliente"**, com e-mail verdadeiro da loja — veja **Atendimento → Iniciados pela loja**. Avise os clientes nas redes e no WhatsApp da loja, registre um boletim de ocorrência e confira **Dados da empresa** (o WhatsApp ou o e-mail foram trocados?) e **Usuários e acessos**. Na dúvida, siga a [Emergência](#86-emergência-suspeita-de-invasão). |
 | Não sei se posso fazer algo | Antes de cada ação sensível o painel mostra **"o que acontece"**: para o cliente, na operação e no dinheiro, e se dá para desfazer. **Leia antes de confirmar.** |
 
 ## 10. Backup fora do computador (cópia de segurança)
@@ -441,6 +506,9 @@ confirmados**. A tela mostra cada parte em "De onde vem o faturamento". No Merca
 comparação de canais usam a mesma conta; as listas **por produto** (mais vendidos, margem) contam só os itens, sem o frete, porque o frete é do pedido.
 - **Estorno só desconta quando é confirmado** (pelo Mercado Pago ou por você, no estorno manual). Estorno sem resultado confirmado **não é
   abatido** — a loja nunca supõe que o dinheiro voltou.
+- Um estorno confirmado **depois** reduz o faturamento do período **em que o pedido foi feito**, não do dia em que o estorno aconteceu: meses
+  já fechados podem mudar (isso importa para o limite de faturamento do MEI). E um pedido **estornado por inteiro** sai do relatório,
+  levando junto o frete que a loja pagou para enviá-lo: o lucro de quem teve devoluções aparece **maior** que o real.
 
 **Como o lucro é calculado:** faturamento − custo dos produtos − tarifas do canal − taxa do meio de pagamento − frete pago pela loja − imposto
 (a tela mostra a alíquota). A seção **Para onde vai o faturamento** divide cada real entre essas partes.
@@ -463,11 +531,7 @@ preço, anúncio ou estoque).
 **Custos** mostra o custo de cada produto e, para cada opção de venda, o preço no site, o custo do pacote e a margem. Dá para filtrar por **Sem
 custo**, **Prejuízo**, **Abaixo do mínimo** e **Sem preço no site**.
 
-## 12. Aviso de venda por e-mail (depende do PR #64)
-> **Este capítulo depende do PR #64.** Enquanto ele não for publicado, a seção "Avisos por e-mail para a loja" **não existe** em Dados da empresa
-> e nenhum e-mail de venda é enviado a você. Quando o #64 entrar, é só seguir o texto abaixo, tirar esta marca e a da parte 8.5, e acrescentar
-> "avisos por e-mail para a loja" à lista "loja" da parte 8.2 (essa ação também pede o código do celular).
-
+## 12. Aviso de venda por e-mail
 **Para que serve.** Cada vez que um pedido é **pago**, você recebe um e-mail para separar e despachar. Nada vai ao cliente por causa dele.
 
 **Como ligar.** Em **Dados da empresa**, na seção **Avisos por e-mail para a loja**, preencha **E-mail para avisos de venda** (pode ser o seu ou o
@@ -480,15 +544,15 @@ de segurança" estiver vazio ou inválido, os alertas vão para ele. Por isso a 
 só trocar por outro endereço válido, ou preencher antes o e-mail dos alertas.
 
 **O e-mail de venda** tem o assunto "Nova venda nº N — prepare o pacote e despache até DD/MM" (sem a data, se a loja não tiver prazo
-configurado). Traz: cada item com foto, nome, opção, quantidade, preço unitário e total da linha; o **total do pedido**; o **frete escolhido**;
-e o destino **só com cidade e estado**. O botão **Ver pedido no painel** abre o pedido (pede login). **O prazo** é o mesmo que o painel mostra:
+configurado). Traz: cada item com foto, nome, opção, quantidade, preço unitário e total da linha; o **total do pedido**; o **nome do frete
+escolhido**; e o destino **só com cidade e estado**. O botão **Ver pedido no painel** abre o pedido (pede login). **O prazo** é o mesmo que o painel mostra:
 a data do pagamento mais o maior prazo de despacho dos produtos (ou o padrão da loja), em dias úteis. **Nome, endereço, telefone, e-mail e
 documento do cliente ficam no painel**, nunca no e-mail.
 
 **Quando sai.** Uma única vez por pedido, quando o pagamento é aprovado e o estoque está garantido. Pedido pago **sem estoque** não gera o aviso na
-hora: o caso aparece no **Centro de atenção**, e o aviso sai quando você resolve e o estoque é alocado. Não sai para pedido aguardando
-pagamento, em análise ou cancelado, nem de novo se o mesmo pagamento for reprocessado. Se o e-mail falhar, o sistema tenta de novo sozinho, e a
-venda segue normal.
+hora: o caso aparece em **Pedidos** (aviso vermelho "pagamento(s) recebido(s) que exigem ação", com o filtro "exigem ação") e no topo do pedido,
+e o aviso sai quando você resolve e o estoque é alocado. Não sai para pedido aguardando pagamento, em análise ou cancelado, nem de novo se o
+mesmo pagamento for reprocessado. Se o e-mail falhar, o sistema tenta de novo sozinho (até 4 tentativas), e a venda segue normal.
 
 **Pedido de orçamento ou manutenção.** Com a caixa ligada, cada novo pedido feito pelo **site** gera um e-mail "Novo pedido de orçamento nº N"
 (ou de manutenção) com o resumo — no orçamento, itens e quantidades (o item que o cliente descreveu à mão aparece só como "item descrito pelo
@@ -504,4 +568,4 @@ orçamento no painel. O que a equipe cria pelo painel não gera aviso.
 `docs/03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md`, `docs/07-lancamento/POS_LANCAMENTO.md`, `docs/07-lancamento/NF_EMITIDA_A_MAO.md`,
 `docs/05-seguranca/R-02_2FA_PAINEL.md`, `docs/07-lancamento/PLANO_DE_EMERGENCIA.md`, `docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md`,
 `docs/03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md`, `docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md`, `docs/03-funcionalidades/PACOTE_FINANCEIRO.md`,
-`docs/03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md` e `docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md`. O capítulo 12 segue o `AVISO_DE_VENDA.md` do PR #64.*
+`docs/03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md` e `docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md`. O capítulo 12 segue o [`AVISO_DE_VENDA.md`](../03-funcionalidades/AVISO_DE_VENDA.md).*
