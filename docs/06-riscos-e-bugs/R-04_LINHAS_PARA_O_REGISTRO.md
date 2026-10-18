@@ -34,7 +34,7 @@ Coluna "Mitigação/Plano" passa a dizer:
 > **Prontidão:** `BACKUP_RESTORE` exige destino fora do servidor + chave pública + declaração de proteção + prova ≤ 92 dias;
 > `BACKUP_OFFSITE` exige backup com arquivos ≤ 36 h e `keyId` da `BACKUP_PUBLIC_KEY` = do último backup = da prova (trocar a chave
 > pública bloqueia na hora), prova com linhas e de backup gravado até 14 dias antes. Revisão independente de `f4502d3` e 2ª
-> conferência de `e584b78` e 3ª de `989ca1d` (Revisor 2): A-1, A-2, M-1..M-7, N-1..N-11, N3-1..N3-5 e baixas corrigidos ou
+> conferência de `e584b78`, 3ª de `989ca1d` e 4ª de `21e1a2e` (Revisor 2; a 4ª liberou o push): A-1, A-2, M-1..M-7, N-1..N-11, N3-1..N3-5 e baixas corrigidos ou
 > registrados (§10, §11 e §12 do desenho).
 > **Falta (operação):** escolher o destino e declarar a proteção, gerar a chave, construir a imagem `tools` (cliente do PostgreSQL
 > 16) e fazer o 1º teste de restauração com o dono.
