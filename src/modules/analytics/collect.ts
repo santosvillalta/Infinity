@@ -19,6 +19,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { issueByCode } from "@config/maintenance";
 import { SUPPORT_CATEGORY_CODES } from "@config/support";
 import { ingestSearchEvent } from "@/modules/search/search-events";
+import { statsChoiceFromCookieHeader } from "./stats-choice";
 
 export const BROWSER_TYPES = ["product_view", "cart_view", "checkout_started", "shipping_calculated", "shipping_option_selected",
   // 24A.4 — manutenção guiada: só códigos categóricos (sintoma, grupo, etapa, nº de fotos). Nunca PII/texto/arquivo.
@@ -71,7 +72,13 @@ export function sourceOf(referrerHost: string | null | undefined, siteHost: stri
 
 // ------------------------------------------------------------------ contexto da requisição
 export type RequestContext = { sessionId: string | null; userAgent: string | null; optOut: boolean; ip: string | null; siteHost: string | null };
-export const optedOut = (h: { get(n: string): string | null }) => h.get("sec-gpc") === "1" || h.get("dnt") === "1";
+/** Recusa do próprio navegador (Sec-GPC / DNT). */
+export const optedOutByBrowser = (h: { get(n: string): string | null }) => h.get("sec-gpc") === "1" || h.get("dnt") === "1";
+/**
+ * Recusa por qualquer caminho: o navegador (Sec-GPC / DNT) OU o botão "Recusar estatística" da loja (cookie `infinity_stats=off`,
+ * LGPD parte 1 — R-08 §12). É a MESMA chave de sempre: quem recusa não gera evento de navegação nem sessão de estatística.
+ */
+export const optedOut = (h: { get(n: string): string | null }) => optedOutByBrowser(h) || statsChoiceFromCookieHeader(h.get("cookie")) === "off";
 
 let enabledCache: { v: boolean; at: number } | null = null;
 export async function analyticsEnabled() {

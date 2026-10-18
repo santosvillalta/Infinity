@@ -1,0 +1,35 @@
+# DEPOIS do código: os testes novos passam e as vizinhas continuam verdes
+## unitários e de tela (sem banco): stats-choice, stats-notice, link-style, step-up e demais de src/components
+stdout | src/components/__tests__/link-style.test.ts
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 12ms
+stdout | src/components/store/__tests__/stats-notice.test.ts
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 7ms
+stdout | src/modules/analytics/__tests__/stats-choice.test.ts
+ ✓ src/modules/analytics/__tests__/stats-choice.test.ts (28 tests) 9ms
+ Test Files  32 passed (32)
+      Tests  320 passed (320)
+
+## banco: tests/db/lgpd-parte1.test.ts
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+## banco: tests/db/analytics.test.ts
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+
+## banco: tests/db/search-insights.test.ts
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+
+## banco: tests/db/owner-sale-notice.test.ts
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+
+## E2E novo (contra o servidor local da branch: 5 testes)
+5 passed (stats: 1ª visita, Entendi/canal, celular, sem JavaScript, página de produto com barra de compra)
+
+## eslint
+eslint limpo
+
+## tsc
+tsc limpo

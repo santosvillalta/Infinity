@@ -1,5 +1,9 @@
 import Link from "next/link";
+import { cookies, headers } from "next/headers";
 import { navCategories, storeContact } from "@/modules/catalog/catalog.service";
+import { optedOutByBrowser } from "@/modules/analytics/collect";
+import { STATS_COOKIE, parseStatsChoice } from "@/modules/analytics/stats-choice";
+import { StatsNotice } from "@/components/store/stats-notice";
 import { getCart } from "@/modules/cart/cart.service";
 import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
@@ -24,6 +28,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const cart = token ? await getCart(token) : null;
   const [organization, contact, categories, customer] = await Promise.all([organizationJsonLd(), storeContact(), navCategories(), currentCustomer()]);
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
+  // LGPD parte 1 (R-08 §12, D-7): a faixa discreta de estatística só aparece na 1ª visita — sem escolha feita e sem Sec-GPC/DNT (que já recusam)
+  // (lê pelo `cookies()`, não pelo cabeçalho: logo depois do envio SEM JavaScript, a resposta do próprio envio já enxerga a escolha nova)
+  const showStatsNotice = parseStatsChoice((await cookies()).get(STATS_COOKIE)?.value) === null && !optedOutByBrowser(await headers());
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
@@ -53,6 +60,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         </div>
         <div className="st-rgb-line opacity-60" aria-hidden />
       </footer>
+      {showStatsNotice && <StatsNotice />}
       </FocusAware>
       {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} />}
     </div>

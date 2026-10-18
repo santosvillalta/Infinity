@@ -1,0 +1,14 @@
+# ANTES do código (só os testes e o desenho): os testes novos falham pelo motivo certo
+## unitários (sem banco)
+ FAIL  src/components/store/__tests__/stats-notice.test.ts [ src/components/store/__tests__/stats-notice.test.ts ]
+Error: ENOENT: no such file or directory, open '<repo>\src\components\store\stats-notice.ts
+ FAIL  src/modules/analytics/__tests__/stats-choice.test.ts [ src/modules/analytics/__tests__/stats-choice.test.ts ]
+Error: Failed to load url ../stats-choice (resolved id: ../stats-choice) in <repo>/src/modu
+ Test Files  2 failed (2)
+      Tests  no tests
+
+## banco (tests/db/lgpd-parte1.test.ts)
+ FAIL  tests/db/lgpd-parte1.test.ts [ tests/db/lgpd-parte1.test.ts ]
+Error: Cannot find module '@/app/(storefront)/estatistica/actions' imported from '<repo>/te
+ Test Files  1 failed (1)
+      Tests  no tests

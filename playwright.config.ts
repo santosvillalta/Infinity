@@ -69,6 +69,9 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: `${ARTIFACTS}/report`, open: "never" }]],
   use: {
     baseURL: BASE_URL,
+    // LGPD parte 1 (R-08 §12): a faixa de estatística aparece na 1ª visita; os testes abrem a loja com a escolha "Entendi" já feita
+    // (cookie `infinity_stats=seen`) para a faixa não cobrir botão nenhum. O teste lgpd-estatistica.spec.ts usa navegador limpo.
+    storageState: { cookies: [{ name: "infinity_stats", value: "seen", domain: new URL(BASE_URL).hostname, path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] },
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",                                  // trace = DOM, rede, console; guardado fora de test-results/

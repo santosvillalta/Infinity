@@ -1,0 +1,96 @@
+/**
+ * LGPD parte 1 (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §12) — navegador LIMPO (sem o cookie `infinity_stats=seen` que os outros
+ * testes recebem): a faixa discreta aparece na 1ª visita, "Recusar estatística" e "Entendi" a escondem e a escolha é lembrada, a página de
+ * privacidade mostra a escolha e deixa mudá-la, e o canal "Privacidade" está lá. Celular e computador.
+ */
+import { expect, test } from "@playwright/test";
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const faixa = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /estatística/i });
+
+test.describe("aviso discreto de estatística", () => {
+  test("1ª visita mostra a faixa; 'Recusar estatística' a esconde, a escolha é lembrada e a página de privacidade deixa mudar", async ({ page }) => {
+    await page.goto("/");
+    await expect(faixa(page)).toBeVisible();
+    await expect(faixa(page).getByRole("link", { name: /Política de privacidade/i })).toBeVisible();
+    await faixa(page).getByRole("button", { name: "Recusar estatística" }).click();
+    await expect(faixa(page)).toBeHidden();
+    await page.reload();
+    await expect(faixa(page)).toBeHidden();                                         // lembrou (cookie de 1 ano)
+    await page.goto("/institucional/privacidade");
+    await expect(page.getByTestId("estatistica-escolha")).toContainText("recusada");
+    await page.getByRole("button", { name: "Permitir estatística de novo" }).click();
+    await expect(page.getByTestId("estatistica-escolha")).toContainText("permitida");
+    await page.goto("/");
+    await expect(faixa(page)).toBeHidden();                                         // já escolheu: não pergunta de novo
+  });
+
+  test("'Entendi' esconde a faixa sem recusar; o canal 'Privacidade' aparece na página de privacidade", async ({ page }) => {
+    await page.goto("/");
+    await faixa(page).getByRole("button", { name: "Entendi" }).click();
+    await expect(faixa(page)).toBeHidden();
+    await page.goto("/institucional/privacidade");
+    await expect(page.getByTestId("estatistica-escolha")).toContainText("permitida");
+    const canal = page.getByTestId("canal-privacidade");
+    await expect(canal).toContainText("Privacidade");
+    const mail = canal.getByRole("link", { name: /@/ });
+    if (await mail.count()) await expect(mail.first()).toHaveAttribute("href", /^mailto:[^?]+\?subject=Privacidade$/);
+    else await expect(canal).toContainText("em configuração");                      // e-mail de Empresa ainda não preenchido
+  });
+
+  test("celular: a faixa cabe na tela, não cobre o botão de WhatsApp e os botões têm 44 px; teclado chega aos dois botões", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto("/");
+    const f = faixa(page);
+    await expect(f).toBeVisible();
+    const box = (await f.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    for (const nome of ["Recusar estatística", "Entendi"]) {
+      const b = (await f.getByRole("button", { name: nome }).boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(43.5);
+    }
+    const zap = page.locator("a.st-wa");
+    if (await zap.count()) {
+      const z = (await zap.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(z.y + 0.5);                    // a faixa fica acima do botão de WhatsApp
+    }
+    await f.getByRole("button", { name: "Recusar estatística" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(f.getByRole("button", { name: "Entendi" })).toBeFocused();
+  });
+});
+
+test.describe("sem JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("'Recusar estatística' funciona como formulário comum: a página que volta do envio já não mostra a faixa e a escolha fica gravada", async ({ page }) => {
+    await page.goto("/");
+    await expect(faixa(page)).toBeVisible();
+    await faixa(page).getByRole("button", { name: "Recusar estatística" }).click();
+    await page.waitForLoadState("load");
+    await expect(faixa(page)).toBeHidden();
+    await page.goto("/institucional/privacidade");
+    await expect(page.getByTestId("estatistica-escolha")).toContainText("recusada");
+  });
+});
+
+test.describe("celular, página de produto (com a barra fixa de compra)", () => {
+  test("a faixa fica acima da barra de compra e do botão de WhatsApp (não cobre nenhum dos dois)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto("/c");
+    await page.locator('a[href^="/p/"]').first().click();
+    await page.waitForLoadState("load");
+    const f = faixa(page);
+    await expect(f).toBeVisible();
+    const fb = (await f.boundingBox())!;
+    const barra = page.locator(".st-buybar");
+    if (await barra.count() && await barra.first().isVisible()) {
+      const b = (await barra.first().boundingBox())!;
+      expect(fb.y + fb.height).toBeLessThanOrEqual(b.y + 0.5);                      // acima da barra de compra
+      const zap = page.locator("a.st-wa");
+      if (await zap.count()) expect(fb.y + fb.height).toBeLessThanOrEqual((await zap.boundingBox())!.y + 0.5);   // e acima do WhatsApp (que também sobe)
+    }
+    await expect(f.getByRole("button", { name: "Entendi" })).toBeVisible();
+  });
+});
