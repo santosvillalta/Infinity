@@ -1,0 +1,13 @@
+# DEPOIS: a linha 64 de docs/evidence/aviso-venda/after-n1-stepup.log teve SÓ o caminho trocado por <pasta temporária>
+# (o resto da linha e do arquivo igual). O teste passa no PC do dono (Windows, com o nome do usuário lido do sistema, nunca
+# escrito no repositório) e roda no verify-static do CI (Linux: só os padrões genéricos; o usuário do runner não conta).
+
+ ✓ config/__tests__/evidence-local-paths.test.ts (8 tests) 555ms
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 373ms
+      Tests  8 passed (8)
+
+=== todos os testes de config/
+ Test Files  17 passed (17)
+      Tests  140 passed (140)
+=== lint dos 2 arquivos novos (saída: 0)
+=== typecheck (saída: 0)
