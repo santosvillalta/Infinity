@@ -39,7 +39,7 @@ describe("rodapé do menu recolhido — dois ícones com nome acessível e rótu
     expect(rotulos).toHaveLength(2);
     for (const r of rotulos) {
       expect(r).toMatch(/group-focus-visible:block/); expect(r).toMatch(/group-hover:block/);
-      expect(r).toMatch(/\bhidden\b/); expect(r).toMatch(/\bz-50\b/); expect(r).toMatch(/left-full/);   // fechado por padrão, por cima do conteúdo, ao lado da coluna
+      expect(r).toMatch(/class="[^"]*(?:^|\s|")hidden(?:\s|")/); expect(r).toMatch(/\bz-50\b/); expect(r).toMatch(/left-full/);   // fechado por padrão, por cima do conteúdo, ao lado da coluna
     }
     expect(html(true).match(/\bgroup\b(?!-)/g)?.length).toBeGreaterThanOrEqual(2);              // `group` em cada alvo, para os dois estados do rótulo
   });
