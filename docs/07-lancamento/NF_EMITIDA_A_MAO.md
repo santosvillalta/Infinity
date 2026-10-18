@@ -66,3 +66,30 @@ revisão independente; captura da tela de Status do painel em `coordenacao/captu
 - `FISCAL`: sem declaração → BLOQUEADO; data válida + responsável → PRONTO com o texto da decisão (nota à mão, sob pedido, CNPJ,
   Etapa 27 pós-lançamento, limite do MEI); data inválida, no futuro, ou sem responsável → BLOQUEADO.
 - Prontidão com produção completa e todas as declarações (backup, alertas e nota à mão) → nenhum bloqueio.
+
+## 7. Endurecimento da declaração (resíduos da revisão do #67) — desenho ANTES do código (18/10/2026)
+
+Pedido da coordenação: fechar o que for barato dos resíduos que a revisão do #67 deixou abertos (B-1 a B-4, B-9) e a ideia de
+processo nº 1 dela — **"declaração por variável de ambiente libera o portão sem prova e sem rastro, inclusive por um agente"**.
+
+| Resíduo | Decisão |
+|---|---|
+| **Rastro da declaração** (ideia nº 1) | Comando novo **`pnpm ops:fiscal-declare --por "<nome>"`**, rodado **no servidor, num terminal**: mostra a decisão (nota à mão, sob pedido, sempre para CNPJ, limite do MEI, sem confirmação do Sebrae), pede **SIM** e grava a auditoria `fiscal.manual_invoice.declared` (data de hoje em Brasília e o responsável); depois imprime as duas linhas do `.env.production`. Sem terminal, **recusado em produção** (como a senha da chave e o SIM do backup) — assim um agente sem terminal não declara. A prontidão `FISCAL` só fica PRONTA se a declaração do ambiente **bater com o último registro** (mesma data, mesmo responsável); sem registro, divergente ou **revogado** (`pnpm ops:fiscal-declare --revogar --por "<nome>"`, auditoria `fiscal.manual_invoice.revoked`) → BLOQUEADO, dizendo o que fazer. Banco fora do ar → BLOQUEADO ("não deu para conferir o registro"). |
+| **B-1** responsável aceitava qualquer texto de 3+ caracteres ("TODO", "null", "...", controle, 10.000 caracteres) | Validação única de "quem declarou": pelo menos 3 **letras**, no máximo 80 caracteres, **sem** caractere de controle/invisível, e não pode ser marcador ("todo", "null", "undefined", "n/a", "tbd", "xxx", "[configurar…", "change-me", "exemplo"). Vale para `FISCAL_MANUAL_INVOICE_DECLARED_BY`, para o `--por` do comando e para `BACKUP_PROTECTION_DECLARED_BY` (mesma classe de declaração). |
+| **B-2** data sem piso; "futuro" medido em UTC | Piso: a declaração fiscal não pode ser **anterior à decisão do dono (2026-10-15)**; toda data declarada abaixo de **2026-01-01** é recusada como implausível (`0000-01-01`, `1900-01-01`). O corte do "futuro" em UTC fica como está (**limitação aceita**: só deixa declarar "amanhã" das 21h à meia-noite de Brasília, e o registro do comando grava a data de Brasília). |
+| **B-3** testes faltando | dia inexistente (`2026-02-30`), data com espaço ou horário, vazia; só o responsável; responsável marcador, com controle, invisível, longo ou sem letras; declaração sem registro, divergente, revogada; comando sem terminal em produção. |
+| **B-4** evidência sem SHA | `docs/evidence/nf-manual-endurecida/` com antes/depois e o SHA, e a saída do typecheck e do lint. |
+| **B-9** histórico do `R-83_R-86_BLOQUEIOS_PRODUCAO.md` | nota "(regra até 15/10/2026; hoje vale a declaração da nota à mão)" nos trechos citados. |
+| **B-5** "Pronto" × "Atenção" | **decisão do dono** (não muda aqui): a pergunta vai no PR. O Manual (cap. 7) passa a dizer que "Pronto" quer dizer "declarado", não "fiscal resolvido". |
+| **B-10** a citação da decisão em ~15 arquivos | **não feito** (mexeria em arquivos de PRs abertos); fica para um PR só de texto depois do #64. |
+
+**Cenários de falha (novos).** Alguém põe a variável sem rodar o comando → BLOQUEADO (sem registro). Agente sem terminal tenta
+declarar em produção → recusado. Responsável "TODO" → recusado no comando e na prontidão. Dono quer voltar a travar (gatilho de
+reabertura do §4) → `--revogar`: BLOQUEADO na hora, mesmo com a variável. Banco fora → BLOQUEADO. Dois registros → vale o último.
+
+**Impacto.** Código: `readiness.ts` (a validação e a conferência do registro; **sem** número novo de checagem — continua o
+`FISCAL`), um módulo `src/modules/fiscal/manual-invoice-declaration.ts`, o comando `scripts/ops/fiscal-declare.ts`, a validação do
+responsável reaproveitada no backup. Sem migration (a auditoria já existe). Quem já tinha a variável (ninguém em produção ainda)
+passa a precisar rodar o comando. Texto da tela de Status: o detalhe do `FISCAL` **bloqueado** passa a citar o comando; o texto de
+**Pronto** não muda. **Rollback:** reverter o PR (volta a valer só a variável); sem migration; o registro na auditoria fica como
+histórico.
