@@ -16,6 +16,8 @@ import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import { notifyOwnerSale, OWNER_SETTINGS } from "@/modules/notifications/owner-notices";
 import { shipDeadline } from "@/modules/insights/insights.service";
 import { getOwnerNoticeSettings, updateOwnerNoticeSettings } from "@/modules/store-settings/store-settings.service";
+import { getAlertSettings, updateAlertSettings } from "@/modules/security-alerts/alerts-settings.service";
+import { alertsDestination } from "@/modules/security-alerts/alerts.service";
 import { runReadiness } from "@/modules/ops/readiness";
 
 const OWNER = "dono.loja@exemplo.com";
@@ -197,6 +199,33 @@ describe("painel Empresa e prontidão", () => {
     expect((await getOwnerNoticeSettings(admin)).email).toBe("outro.dono@exemplo.com");
     // e a prontidão de produção segue com destino: o campo de avisos preenchido sustenta os alertas
     await setOwner(OWNER);
+    await db.setting.deleteMany({ where: { key: ALERTS_KEY } });
+  });
+
+  it("sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens: o estado 'nenhum destino válido' não é alcançável pela tela; a recusa não grava nem audita (baixa da conferência do #64)", async () => {
+    const auditar = () => db.auditLog.count({ where: { action: "setting.updated", entityId: { in: [OWNER_SETTINGS.email, ALERTS_KEY] } } });
+    const campos = async () => ({ avisos: (await getOwnerNoticeSettings(admin)).email, alertas: (await getAlertSettings(admin)).email });
+    const preencher = async () => { await setOwner(OWNER); await updateAlertSettings(admin, { email: "alertas@exemplo.com" }); };
+    // ordem 1: esvazia os AVISOS (o M-1 vê alertas válidos: passa) e, em seguida, tenta esvaziar os ALERTAS (a A-2 vê o único destino: recusa)
+    await preencher();
+    await updateOwnerNoticeSettings(admin, { email: "", quoteRequests: true });
+    expect(await campos()).toEqual({ avisos: "", alertas: "alertas@exemplo.com" });
+    let antes = await auditar();
+    await expect(updateAlertSettings(admin, { email: "" })).rejects.toThrow(/único e-mail/i);
+    expect(await campos()).toEqual({ avisos: "", alertas: "alertas@exemplo.com" });
+    expect(await auditar()).toBe(antes);
+    expect(await alertsDestination()).toBe("alertas@exemplo.com");
+    // ordem 2: esvazia os ALERTAS (a A-2 vê o e-mail de avisos válido: passa) e, em seguida, tenta esvaziar os AVISOS (o M-1 vê o campo de alertas vazio: recusa)
+    await preencher();
+    await updateAlertSettings(admin, { email: "" });
+    expect(await campos()).toEqual({ avisos: OWNER, alertas: "" });
+    antes = await auditar();
+    await expect(updateOwnerNoticeSettings(admin, { email: "", quoteRequests: true })).rejects.toThrow(/alertas de seguran/i);
+    expect(await campos()).toEqual({ avisos: OWNER, alertas: "" });
+    expect(await auditar()).toBe(antes);
+    expect(await alertsDestination()).toBe(OWNER);
+    // com os dois preenchidos nada impede esvaziar UM deles; só nunca os dois pela tela
+    await preencher();
     await db.setting.deleteMany({ where: { key: ALERTS_KEY } });
   });
 
