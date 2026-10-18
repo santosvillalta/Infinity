@@ -181,7 +181,7 @@ A exclusão é **recusada**, com o motivo e sem apagar nada, e o pedido fica reg
 - pós-venda, devolução ou atendimento **abertos** (`after_sales_requests.status`, `return_cases.status`, `support_cases.status`);
 - pedido pago e **não entregue**, ou entregue há menos de **7 dias** (arrependimento; `config/after-sales.ts`). **"Prazo de
   troca" não existe no código**: só se usar como trava depois de definido (D-13);
-- ~~pagamento com cartão nos últimos N dias~~ — **não entra** (D-10 decidida em 18/10/2026: o dono escolheu **não bloquear** a exclusão por
+- ~~pagamento com cartão nos últimos N dias~~ — **não entra** (D-10 decidida em 19/10/2026: o dono escolheu **não bloquear** a exclusão por
   compra recente; aceita o risco de quem apaga a conta antes de contestar e reusa o cupom de primeira compra. A marca pseudônima do
   cupom, G-19, fica para o PR-L2 decidir com o revisor, com HMAC e prazo).
 
@@ -301,7 +301,7 @@ opt-out por GPC/DNT) · por quanto tempo guarda (§4.7; o prazo do backup **só*
 (canal, prazo de 15 dias, gratuito) · segurança (em linhas gerais) · incidentes (como avisa) · mudanças na política (versão e
 data). **Não prometer o que o sistema não faz** (lição R-90/R-101): enquanto não houver o botão, a política diz "peça pelo canal".
 
-## 8. Decisões do dono (tomadas em 18/10/2026)
+## 8. Decisões do dono (tomadas em 19/10/2026)
 
 O dono respondeu: **"D-2, D-4, D-5, D-8, D-11, D-13, D-14: sim"** e **"LGPD: tudo como recomendado"**. A tabela abaixo é o resultado
 (a pergunta original está na coluna da esquerda). Onde a recomendação do desenho era "perguntar ao advogado" (D-12, D-15), o dono
@@ -405,10 +405,11 @@ decisões que dependem de código novo para os PRs seguintes).
 1. **Texto da política** (D-1), em linguagem simples, escrito a partir do que o código faz (§2.1, §2.4) e dos prazos do §8, e **revisto por uma segunda
    leitura independente contra o código**. Os dados que só o dono sabe (razão social, CNPJ, endereço, nome de quem atende, provedores de hospedagem
    e de backup) e as frases **condicionais** (login com o Google, inteligência artificial, país da hospedagem) ficam marcados `[PREENCHER: …]`.
-   As frases que **ainda não são verdade no sistema** (teto de 12 meses do backup, IP do login de cliente, carência de 7 dias da exclusão) **não estão no
-   texto**: ficam na seção "Para acrescentar depois" do arquivo, cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o
+   As frases que **ainda não são verdade no sistema** (apagar ou anonimizar a pedido, mandar uma cópia com as anotações internas, teto de 12 meses do backup, IP do
+   login de cliente, carência de 7 dias da exclusão) **não estão no texto**: a seção 7 só promete **analisar e responder em até 15 dias**, dizendo o que foi feito, o que
+   ficou guardado, por qual motivo e até quando. Elas ficam na seção "Para acrescentar depois" do arquivo (a de apagar/anonimizar só entra com o PR-L2 provado, a da cópia só com o PR-L1 e leitura humana do arquivo antes de enviar), cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o
    texto manda olhar o quadro "Pedidos sobre os seus dados", que vem de Empresa.
-2. **Trava ao publicar:** `updatePolicy` **recusa** salvar texto que ainda tenha `[PREENCHER` ou `preencher:`, sem gravar nem auditar, para a loja nunca
+2. **Trava ao publicar:** `updatePolicy` **recusa** salvar texto que ainda tenha `[PREENCHER` ou uma linha que comece com `preencher:` (uma frase legítima como "basta preencher: nome e e-mail" no meio do texto passa), sem gravar nem auditar, para a loja nunca
    publicar a política com campo em branco. A mensagem diz que o texto colado **não fica na caixa** (o painel volta com o texto antigo), então o guia manda
    resolver os campos num bloco de notas antes de colar.
 3. **Canal (D-2):** na página `/institucional/privacidade`, um quadro "Pedidos sobre os seus dados" com o **e-mail de Empresa** (`store.email`) e o assunto
@@ -427,8 +428,9 @@ Guardar IP + hora do login de cliente por 6 meses (D-12; hoje o sistema **não**
 backup (D-11, G-18), "baixar meus dados" (PR-L1) e "excluir minha conta" (PR-L2/L3). **O §5 (procedimento manual) depende de comandos que ainda não existem**
 (`ops:privacy-export`, `ops:privacy-anonymize`); não há forma segura de excluir ou limpar à mão (o pedido continua abrindo pelo e-mail da compra, G-14; o atendimento
 é imutável por trigger; o cadastro é `Restrict`). Por isso:
-- a política **promete os prazos a partir da publicação**: o **PR-L2 e o PR-L4 precisam estar no ar até a data de publicação + 6 meses** (o primeiro prazo a vencer é
-  o do comprador sem conta e sem pedido pago);
+- a política **promete os prazos a partir da publicação**: o **PR-L2 e o PR-L4 precisam estar no ar até a data de publicação + 5 meses** (o primeiro prazo a vencer, 6 meses depois, é
+  o do comprador sem conta e sem pedido pago; 1 mês de folga), registrado em [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md) (seção "LGPD"). **Alternativa:** só publicar
+  a política quando o PR-L1 e o PR-L2 estiverem no ar;
 - o R-08 §0 continua mandando ter exportar e anonimizar **antes de abrir a loja**; se um pedido de dados chegar antes, o dono registra, responde em até 15 dias e chama o
   técnico (não se apaga nada no banco à mão).
 
@@ -447,7 +449,7 @@ backup (D-11, G-18), "baixar meus dados" (PR-L1) e "excluir minha conta" (PR-L2/
 ### 12.5 Falhas que os testes cobrem
 Cookie forjado ou com valor estranho; nome de cookie parecido (`xinfinity_stats`); recusa e depois "mudei de ideia"; clique duplo; `Sec-GPC`/`DNT` junto com o cookie; navegador sem
 JavaScript (E2E com `javaScriptEnabled: false`); recarregar a página logo depois de clicar (E2E); leitor de tela e teclado (E2E: ordem do Tab); faixa sobre o botão de WhatsApp e sobre a
-barra de compra no celular (E2E em `/` e na página de produto); política com `[PREENCHER` ou `preencher:` recusada e política completa aceita; e-mail da loja ausente. **Não cobertos por teste
+barra de compra no celular (E2E em `/` e na página de produto); política com `[PREENCHER` ou linha começando com `preencher:` recusada, frase legítima com "preencher:" no meio aceita e política completa aceita; a política não promete "apagamos ou anonimizamos" (isso só em "Para acrescentar depois"); e-mail da loja ausente. **Não cobertos por teste
 automático:** a faixa fora do checkout (só o teste de posição no código) e o nome do cookie nos ~40 `browser.newContext()` (verificado à mão, uma vez).
 
 ### 12.6 Rollback

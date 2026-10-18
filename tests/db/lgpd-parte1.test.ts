@@ -99,13 +99,20 @@ describe("ação 'Recusar estatística' / 'Entendi' / 'Permitir de novo'", () =>
 describe("publicar a política: nunca com campo [PREENCHER] sem preencher", () => {
   const key = "policies.privacy_html";
   const completa = "Quem somos\nA Loja Exemplo Ltda, CNPJ 12.345.678/0001-95.\n\nSeus direitos\nPeça pelo e-mail da loja com o assunto Privacidade.";
-  it("texto com [PREENCHER…] ou 'preencher:' (em qualquer lugar, maiúscula ou minúscula) é recusado e NADA é gravado nem auditado", async () => {
+  it("texto com [PREENCHER…] (em qualquer lugar) ou com uma linha começando por 'preencher:' (maiúscula ou minúscula) é recusado e NADA é gravado nem auditado", async () => {
     const antes = await db.auditLog.count({ where: { action: "setting.updated", entityId: key } });
-    for (const t of [`${completa}\n\n[PREENCHER: razão social]`, "[PREENCHER: tudo]", "Texto bom\n\n[preencher: telefone]", "a [PREENCHER b", "Texto bom\n\npreencher: telefone"])
+    for (const t of [`${completa}\n\n[PREENCHER: razão social]`, "[PREENCHER: tudo]", "Texto bom\n\n[preencher: telefone]", "a [PREENCHER b", "Texto bom\n\npreencher: telefone", "Texto bom\n\n   PREENCHER: telefone"])
       await expect(updatePolicy(admin, key, t), t).rejects.toThrow(/PREENCHER/);
     expect(await db.auditLog.count({ where: { action: "setting.updated", entityId: key } })).toBe(antes);
     const row = await db.setting.findUnique({ where: { key } });
     expect(String(row?.value ?? "")).not.toMatch(/PREENCHER/i);
+  });
+  it("frase legítima com 'preencher:' no meio da linha NÃO é barrada (só o campo que sobrou no começo de uma linha)", async () => {
+    for (const t of ["Para pedir, basta preencher: nome e e-mail.", "Texto bom\nNo formulário, preencher: o assunto Privacidade.", "Você pode preencher : o que quiser"]) {
+      expect(await updatePolicy(admin, key, t), t).toEqual({ pending: false });
+      expect(String((await db.setting.findUnique({ where: { key } }))?.value)).toBe(t);
+    }
+    await updatePolicy(admin, key, "");
   });
   it("o texto pronto de docs/07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md: tem campos [PREENCHER] (então o painel recusa o bruto), cabe no limite, lista os destinatários e os prazos decididos e, preenchido, é aceito", async () => {
     const { readFileSync } = await import("node:fs");
@@ -118,6 +125,18 @@ describe("publicar a política: nunca com campo [PREENCHER] sem preencher", () =
     for (const quem of ["Mercado Pago", "Melhor Envio", "Resend", "ViaCEP", "Anthropic", "Estados Unidos"]) expect(bloco, quem).toContain(quem);
     for (const prazo of ["5º ano", "31/12/2031", "2 anos", "12 meses", "6 meses", "13 meses", "15 dias", "assunto \"Privacidade\"", "Recusar estatística"]) expect(bloco, prazo).toContain(prazo);
     expect(bloco).not.toMatch(/[ \t]+$/m);
+    // a seção 7 só promete o que é verdade hoje (não existem ops:privacy-export nem ops:privacy-anonymize): analisar e responder em até 15 dias
+    expect(bloco).not.toMatch(/apagamos ou anonimizamos|mandamos um arquivo|Exclusão:/);
+    expect(bloco).toContain("analisamos e respondemos em até 15 dias, dizendo o que foi feito, o que ficou guardado, por qual motivo e até quando");
+    const depois = md.slice(md.indexOf("## Para acrescentar depois"));
+    expect(depois).toContain("apagamos ou anonimizamos");
+    expect(depois).toContain("mandamos um arquivo com os seus dados");
+    // pagamento (4 últimos dígitos do cartão) e WhatsApp (canal em que o cliente fala com a empresa e com a Meta)
+    expect(bloco).toContain("os 4 últimos dígitos");
+    expect(bloco).toMatch(/WhatsApp: se você falar com a gente/);
+    // a data-limite do PR-L2/PR-L4 (publicação + 5 meses) está registrada onde a coordenação olha, e a data das decisões é 19/10
+    expect(readFileSync("docs/00-comece-aqui/NEXT_STEPS.md", "utf8")).toMatch(/PR-L2 e PR-L4 no ar até a data de publicação da política \+ 5 meses/);
+    expect(readFileSync("docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md", "utf8")).toContain("## 8. Decisões do dono (tomadas em 19/10/2026)");
     // preenchido (cada marcador trocado por um dado) vira texto aceito pelo painel
     const preenchido = bloco.replace(/\[PREENCHER:[^\]]*\]/g, "Loja Exemplo");
     expect(preenchido).not.toMatch(/\[PREENCHER/i);

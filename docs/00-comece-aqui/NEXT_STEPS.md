@@ -64,6 +64,16 @@ o limite do MEI. A trava `FISCAL` da prontidão passou a aceitar a declaração 
 Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FISCAL` em
 [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md).
 
+## LGPD (R-08) — data-limite da política de privacidade
+O texto da política ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), PR #93) promete **prazos de guarda**
+(conversas 2 anos, orçamento não fechado 12 meses, comprador sem conta 6 meses, pedido/nota até o fim do 5º ano) e, desde a publicação, a loja responde
+a qualquer pedido de dados em até 15 dias. A limpeza por prazo (**PR-L4**) e o comando de anonimizar (**PR-L2**; o de exportar é o PR-L1) ainda **não
+existem**, e **não há forma segura de apagar à mão** (R-08 §12.3). **Data-limite: PR-L2 e PR-L4 no ar até a data de publicação da política + 5 meses**
+(o primeiro prazo vence 6 meses depois; 1 mês de folga). Quem publicar a política anota a data aqui, na linha abaixo; sem a data anotada, não se publica.
+**Alternativa:** só publicar a política quando o PR-L1 e o PR-L2 estiverem no ar. Enquanto o PR-L1/L2 não existirem, a seção 7 da política só promete
+analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia ficam em "Para acrescentar depois" do mesmo arquivo).
+- Data de publicação da política: **ainda não publicada** → data-limite do PR-L2 e do PR-L4: **a definir na publicação (+ 5 meses)**.
+
 ## PÓS-LANÇAMENTO (backlog, decisões do dono)
 Detalhes em [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md): etiqueta de envio e rastreio integrados a vários serviços de frete
 (Jadlog, Melhor Envio, Loggi, SEDEX/Correios), NF-e automática (Etapa 27, abaixo), "Entrar com a Apple" e a Infinity AI (estacionada).

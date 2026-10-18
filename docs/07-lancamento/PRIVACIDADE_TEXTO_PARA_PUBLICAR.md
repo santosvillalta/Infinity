@@ -2,21 +2,24 @@
 
 > [Índice da documentação](../README.md) › **Lançamento**
 
-> LGPD parte 1 (PR-L0), decisão D-1 do dono (18/10/2026): **o texto é escrito por nós** (LGPD art. 9º + o que o código faz de verdade) e o dono
+> LGPD parte 1 (PR-L0), decisão D-1 do dono (19/10/2026): **o texto é escrito por nós** (LGPD art. 9º + o que o código faz de verdade) e o dono
 > **aprova vendo a página**. Desenho e decisões: [`R-08_LGPD_DIREITOS_DO_TITULAR.md`](../05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md) (§8 e §12).
 > Este arquivo **não grava nada na loja**: a política é conteúdo do banco, e quem publica é o dono, pelo painel.
 
 ## Antes de publicar: o que o sistema ainda NÃO faz
-A política promete **prazos de guarda** (seção 6) e diz que o pedido de **exclusão** é atendido (seção 7). Hoje **não existe** a limpeza automática por prazo
-(PR-L4) nem os comandos de exportar e de anonimizar dados (`ops:privacy-export`, PR-L1, e `ops:privacy-anonymize`, PR-L2): o desenho do R-08 (§0) pede
-**exportar e anonimizar antes de abrir a loja**. Por isso:
+A política promete **prazos de guarda** (seção 6). Hoje **não existe** a limpeza automática por prazo (PR-L4) nem os comandos de exportar e de
+anonimizar dados (`ops:privacy-export`, PR-L1, e `ops:privacy-anonymize`, PR-L2): o desenho do R-08 (§0) pede **exportar e anonimizar antes de abrir a
+loja**. Por isso o texto da seção 7 **só promete o que já é verdade**: o pedido é **analisado e respondido em até 15 dias**, dizendo o que foi feito, o
+que ficou guardado, por qual motivo e até quando. A promessa de **apagar ou anonimizar**, a de **mandar uma cópia** e a das **anotações internas no
+arquivo** estão na seção "Para acrescentar depois" (no fim deste arquivo), cada uma com a condição para entrar. Por isso:
 - **Não há forma segura de excluir à mão.** O pedido continua abrindo pelo e-mail da compra, o atendimento é imutável por regra do banco e o cadastro é
   protegido por chave estrangeira (R-08 §2.1 e §4.2). **Não apague nada no banco.** Se chegar um pedido de dados ou de exclusão antes das partes
-  seguintes, **registre, responda em até 15 dias** (dizendo que está em análise) e chame o técnico.
+  seguintes, **registre, responda em até 15 dias** (dizendo o que está em análise) e chame o técnico.
 - Os prazos valem como regra da loja **desde a publicação**: o primeiro vence cerca de **6 meses depois** (cadastro de comprador sem conta e sem pedido pago).
-  **O PR-L2 e o PR-L4 precisam estar no ar até lá** (data de publicação + 6 meses).
-- Três parágrafos que dependem de coisas ainda não feitas **não estão no texto abaixo**: ficam na seção "Para acrescentar depois" (no fim deste arquivo),
-  cada um com a condição para entrar.
+  **O PR-L2 e o PR-L4 precisam estar no ar até lá: data-limite = data de publicação + 5 meses** (1 mês de folga), registrada em
+  [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md) (seção "LGPD"). Sem isso, a política passa a ser descumprida em silêncio. **Alternativa:** só publicar a
+  política quando o PR-L1 e o PR-L2 estiverem no ar.
+- Os parágrafos que dependem de coisas ainda não feitas **não estão no texto abaixo**: ficam na seção "Para acrescentar depois".
 
 ## Como publicar (passo a passo, no painel)
 1. **Antes**, confira em **Dados da empresa** que estão preenchidos: razão social, CNPJ, endereço e **e-mail** (o quadro "Pedidos sobre os seus dados" da página
@@ -25,7 +28,7 @@ A política promete **prazos de guarda** (seção 6) e diz que o pedido de **exc
    (Ctrl+F "PREENCHER" até não achar mais): troque pelo dado real; onde o campo disser para apagar o parágrafo seguinte, apague o campo **e** o parágrafo
    (a menos que a condição já seja verdade).
 3. Abra **Políticas** (grupo "Loja e empresa") → **Política de privacidade (LGPD)**, **cole** o texto já resolvido e toque em **Salvar e publicar**
-   (pede o código do celular, como em toda mudança de política). **O painel recusa salvar enquanto sobrar um `[PREENCHER`** ou um `preencher:`, e, ao
+   (pede o código do celular, como em toda mudança de política). **O painel recusa salvar enquanto sobrar um `[PREENCHER`** ou uma linha que comece com `preencher:`, e, ao
    recusar, **o texto colado não fica na caixa**: por isso o passo 2 vem antes.
 4. Toque em **Ver na loja** e confira a página `/institucional/privacidade`: o texto, o quadro **"Pedidos sobre os seus dados"** (com o e-mail da loja e
    o assunto "Privacidade", que o site monta sozinho) e a **escolha de estatística**. Confira também o aviso discreto na 1ª visita (janela anônima).
@@ -50,7 +53,7 @@ Quem atende os pedidos sobre privacidade é [PREENCHER: nome de quem atende, o d
 
 Compra: seu nome, e-mail, telefone, endereço de entrega, o nome de quem vai receber (se for outra pessoa), as observações que você escrever e, se você informar, CPF ou CNPJ. Usamos para receber o pedido, cobrar, entregar, emitir nota fiscal quando você pedir, avisar você sobre o pedido e atender você depois da compra.
 
-Pagamento: o pagamento acontece na página do Mercado Pago. Nós não vemos nem guardamos o número do seu cartão; guardamos só o meio de pagamento (por exemplo, Pix ou a bandeira do cartão), as parcelas e o resultado do pagamento.
+Pagamento: o pagamento acontece na página do Mercado Pago. Nós não vemos nem guardamos o número do seu cartão; guardamos só o meio de pagamento (por exemplo, Pix ou, no cartão, a bandeira e os 4 últimos dígitos), as parcelas e o resultado do pagamento.
 
 Atendimento, cancelamento e devolução: guardamos as conversas, o motivo do pedido, o texto e as fotos que você enviar.
 
@@ -80,6 +83,9 @@ Resend: é o serviço que envia os e-mails da loja (códigos de acesso, avisos d
 
 ViaCEP: quando você digita um CEP (ou busca um endereço), o que você digitou vai ao ViaCEP para completar o endereço.
 
+[PREENCHER: se o WhatsApp NÃO estiver preenchido em Dados da empresa (a loja não mostra o botão), apague este campo E o parágrafo seguinte; se estiver, apague só este campo.]
+WhatsApp: se você falar com a gente pelo botão de WhatsApp da loja, a conversa acontece no WhatsApp, que é da Meta. O seu número e o que você escrever ficam com ele e conosco, e valem também as regras de privacidade dele. Não mande senha nem dados do cartão nessa conversa.
+
 Hospedagem e cópias de segurança: o banco de dados e os arquivos ficam em [PREENCHER: nome do provedor de hospedagem]. As cópias de segurança vão, criptografadas, para [PREENCHER: nome do provedor do cofre de backup]; ele guarda o arquivo, mas não consegue ler o que há dentro.
 
 [PREENCHER: se o login com o Google NÃO estiver ligado na loja, apague este campo E o parágrafo seguinte; se estiver ligado, apague só este campo.]
@@ -90,7 +96,7 @@ Inteligência artificial: quando usamos um serviço de inteligência artificial 
 
 Autoridades: por lei, podemos ter de informar dados ao fisco ou à Justiça.
 
-Fora do Brasil: o Resend fica nos Estados Unidos (e também, se estiverem ligados, o serviço de inteligência artificial e o login com o Google). [PREENCHER: se a hospedagem ou o cofre de backup ficarem fora do Brasil, diga o país aqui; senão, apague este campo.] Enviamos para fora só o que é necessário para o serviço funcionar.
+Fora do Brasil: o Resend fica nos Estados Unidos (e também, se estiverem ligados, o serviço de inteligência artificial, o login com o Google e o WhatsApp, quando você o usa). [PREENCHER: se a hospedagem ou o cofre de backup ficarem fora do Brasil, diga o país aqui; senão, apague este campo.] Enviamos para fora só o que é necessário para o serviço funcionar.
 
 5. COOKIES E ESTATÍSTICA
 
@@ -122,11 +128,9 @@ Se houver uma reclamação, uma devolução ou um processo em andamento, guardam
 
 Você pode pedir, de graça: saber se temos dados seus; ver os seus dados e receber uma cópia; corrigir dados errados; pedir que dados desnecessários sejam anonimizados, bloqueados ou apagados; levar os seus dados para outro serviço; saber com quem compartilhamos; e retirar um consentimento que tenha dado (hoje não pedimos consentimento para nada).
 
-Como pedir: escreva para o e-mail do quadro "Pedidos sobre os seus dados", no fim desta página, com o assunto "Privacidade". Respondemos em até 15 dias. Por segurança, respondemos só para o e-mail cadastrado e podemos mandar um código para confirmar que é você. Nunca pedimos a sua senha, foto de documento ou pagamento nesse contato.
+Como pedir: escreva para o e-mail do quadro "Pedidos sobre os seus dados", no fim desta página, com o assunto "Privacidade". Por segurança, respondemos só para o e-mail cadastrado e podemos mandar um código para confirmar que é você. Nunca pedimos a sua senha, foto de documento ou pagamento nesse contato.
 
-O arquivo com os seus dados inclui as anotações internas que a nossa equipe fez sobre o seu pedido ou atendimento.
-
-Exclusão: quando você pede para excluir, apagamos ou anonimizamos o que não precisamos mais guardar e respondemos dizendo o que foi apagado, o que ficou guardado, por qual motivo e até quando. O que a lei manda guardar (pedido, nota e pagamento) continua guardado até o prazo da seção 6.
+O que fazemos com o pedido: analisamos e respondemos em até 15 dias, dizendo o que foi feito, o que ficou guardado, por qual motivo e até quando. O que a lei manda guardar (pedido, nota e pagamento) continua guardado até o prazo da seção 6.
 
 Se você achar que não atendemos bem o seu pedido, pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em gov.br/anpd.
 
@@ -146,7 +150,9 @@ Cada parágrafo abaixo descreve algo que **ainda não existe**. Só entra na pol
 |---|---|---|
 | O técnico confirmar que o ciclo de vida do cofre de backup está em **12 meses** (D-11; a prontidão ainda não trava o teto, G-18) | seção 6 | "Cópias de segurança: no máximo 12 meses." |
 | O sistema passar a **guardar o IP e a hora do login de cliente** (D-12; PR do IP de acesso) — troca a frase "hoje não guardamos…" | seção 6 | "Registro de acesso: guardamos o IP e a hora em que você entra na sua conta por 6 meses, sob sigilo, como manda o Marco Civil da Internet (art. 15). Depois, apagamos." |
-| O **botão e o comando de exclusão** existirem (PR-L2 e PR-L3; D-4 e D-13) | seção 7, depois de "Exclusão" | "Depois da exclusão, o que a lei manda guardar fica guardado só para a nossa equipe e, vencido o prazo, é anonimizado. Antes de excluir, esperamos 7 dias, e você pode desistir nesse prazo. Se houver pedido pago ainda não entregue (ou entregue há menos de 7 dias), pagamento ou estorno em andamento, pedimos para esperar terminar. Quem comprou sem conta também pode pedir." |
+| O comando `ops:privacy-anonymize` existir e estiver provado (PR-L2; D-4) | seção 7, **no lugar** da frase "O que fazemos com o pedido" (a parte sobre o que a lei manda guardar continua) | "Exclusão: quando você pede para excluir, apagamos ou anonimizamos o que não precisamos mais guardar e respondemos dizendo o que foi apagado, o que ficou guardado, por qual motivo e até quando. O que a lei manda guardar (pedido, nota e pagamento) continua guardado até o prazo da seção 6." |
+| O comando `ops:privacy-export` existir e estiver provado (PR-L1; D-15) — **e** a equipe ler o arquivo antes de enviar (as anotações internas podem ter dado de outra pessoa ou de fraude) | seção 7, depois de "Como pedir" | "Se você pedir uma cópia, mandamos um arquivo com os seus dados, num formato que dá para abrir e levar para outro serviço. Ele inclui as anotações internas que a nossa equipe fez sobre o seu pedido ou atendimento." |
+| O **botão e o comando de exclusão** existirem (PR-L2 e PR-L3; D-4 e D-13) — depois da linha "Exclusão" acima | seção 7, depois de "Exclusão" | "Depois da exclusão, o que a lei manda guardar fica guardado só para a nossa equipe e, vencido o prazo, é anonimizado. Antes de excluir, esperamos 7 dias, e você pode desistir nesse prazo. Se houver pedido pago ainda não entregue (ou entregue há menos de 7 dias), pagamento ou estorno em andamento, pedimos para esperar terminar. Quem comprou sem conta também pode pedir." |
 
 **Ponto para o dono decidir:** quanto tempo guardar os **registros de segurança** (auditoria do painel, e-mails enviados, tentativas e IP do pedido de orçamento). O desenho do R-08 (§2.1, G-16) mostra que hoje não têm prazo; a política só diz que existem.
 
@@ -156,7 +162,7 @@ Cada afirmação foi conferida no código da `main` (`de49e2d`) e, depois, por u
 | Frase do texto | Onde está no código |
 |---|---|
 | Compra: nome, e-mail, telefone, endereço, quem recebe, observações, CPF/CNPJ **opcional** | `checkout.service.ts` (`document` opcional, linhas 41–48; `customerSnapshot`); `orders.shippingAddress` |
-| Pagamento: o cartão é digitado no Mercado Pago; só o meio de pagamento, as parcelas e o resultado ficam | Checkout Pro (`mercadopago-checkout-pro.ts`: a preferência leva só **um item com o total do pedido**, a referência e o **e-mail** do comprador); `checkout-charges.service.ts` (grava o meio de pagamento e as parcelas). A cobrança direta (cartão com nome e CPF/CNPJ do pagador, `mercadopago-gateway.ts`) está **desligada** (`payments.service.ts`): se for ligada um dia, a política precisa mudar |
+| Pagamento: o cartão é digitado no Mercado Pago; só o meio de pagamento (no cartão, a bandeira e os 4 últimos dígitos), as parcelas e o resultado ficam | `Payment.cardBrand`/`cardLast4` (copiados da consulta ao Mercado Pago em `payments.service.ts`; o cliente os vê como "cartão final NNNN" em `payment-box.tsx`); Checkout Pro (`mercadopago-checkout-pro.ts`: a preferência leva só **um item com o total do pedido**, a referência e o **e-mail** do comprador); `checkout-charges.service.ts` (grava o meio de pagamento e as parcelas). A cobrança direta (cartão com nome e CPF/CNPJ do pagador, `mercadopago-gateway.ts`) está **desligada** (`payments.service.ts`): se for ligada um dia, a política precisa mudar |
 | Atendimento, orçamento, pós-venda e fotos | `support_messages`, `quotes`, `quote_attachments`, `after_sales_requests` (R-08 §2.1) |
 | Senha ilegível | `customers.passwordHash` (Argon2id; nunca a senha) |
 | Carrinho: itens e CEP | `carts.shippingZip` |
@@ -164,6 +170,8 @@ Cada afirmação foi conferida no código da `main` (`de49e2d`) e, depois, por u
 | Melhor Envio: CEPs, medidas, peso e valor | `melhorenvio-provider.ts` (inclui `insurance_value`); o sistema não compra etiqueta (R-08 §2.4) |
 | Resend envia os e-mails | `resend-sender.ts`, `notifications.service.ts` (R-08 §2.4: EUA) |
 | ViaCEP | `viacep-provider.ts` (R-08 §2.4) |
+| WhatsApp (da Meta): o botão da loja abre uma conversa lá; só existe com o número preenchido em Dados da empresa | `settings/store-contact.ts` (`whatsappUrl`, `https://wa.me/…`; `null` sem número), `whatsapp-fab.tsx`; o Manual manda pedir nota por lá |
+| Seção 7 só promete "analisar e responder em até 15 dias" (não apagar nem mandar cópia) | não existem `ops:privacy-export` (PR-L1) nem `ops:privacy-anonymize` (PR-L2); as promessas ficam em "Para acrescentar depois" |
 | IA: nenhum dado de cliente; busca saneada | `context-builder.ts`; `sanitize.ts` (`sanitizeQueryForAnalytics`: link, e-mail, CPF/CNPJ, telefone, número longo); só existe com `AI_PROVIDER` ligado (`provider.ts`) |
 | Cookies e prazos (login 30 d, carrinho 30 d, pedido 90 d, orçamento 24 h, confirmação 60 min, Google 10 min) | `config/customer-account.ts`; `cart.session.ts` |
 | Estatística: páginas, busca saneada, aparelho, origem, sessão de 30 min, sem nome/e-mail/IP, ligada ao pedido quando há pedido, 13 meses, GPC/DNT | `analytics/collect.ts` (`order_placed` grava sessão e pedido; `purgeOldEvents` 13 meses; `deviceOf`, `sourceOf`); `session.ts` (30 min); `search-events.ts` |
