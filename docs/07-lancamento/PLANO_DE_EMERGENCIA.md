@@ -10,8 +10,8 @@
 ## 1. Quando usar
 
 Qualquer um destes sinais:
-- entrada em **aparelho novo** que ninguém da equipe reconhece (hoje fica na auditoria; o e-mail de alerta chega quando os
-  alertas da loja estiverem ligados — PR de alertas, R-122–R-124);
+- entrada em **aparelho novo** que ninguém da equipe reconhece (fica na auditoria e vira e-mail de alerta quando os
+  alertas da loja estão ligados, com o e-mail de alertas preenchido — PR #70, R-122–R-124);
 - **código errado várias vezes** (alguém acertou a senha de uma conta do painel);
 - **código de recuperação usado** ou **2FA redefinido** sem ninguém ter pedido;
 - dado da **Empresa** (WhatsApp, e-mail, endereço), **política**, **preço**, **frete** ou **promoção** mudado sem ninguém ter mudado;
@@ -282,7 +282,7 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 - **R-126 (MEDIUM, do B1):** o 1º cadastro do 2FA pede só a senha — por isso a receita do §3.1 troca a senha **antes**.
 - Girar a `APP_ENCRYPTION_KEY` destrói o 2FA de todos e o token do Mercado Livre (sem recifragem): por isso só com a chave vazada.
 - O plano não automatiza a troca no Mercado Pago, no cofre nem nas contas externas: são passos humanos, listados aqui.
-- Alertas por e-mail de "sessões derrubadas", "2FA ativado/trocado" e "administrador desativado" são do PR de alertas (R-122–R-124), ainda fora.
+- Alertas por e-mail de "sessões derrubadas", "2FA ativado/trocado" e "administrador desativado" já geram alerta por e-mail (PR #70, R-122–R-124); o estorno feito direto no painel do Mercado Pago ainda não.
 - O corte do "Encerrar todas" é **agora**: quem tem senha e código entra de novo até a credencial mudar (por isso §3.1/§3.2).
 - Acompanhamentos do B3 sem número próprio de cada um: **R-128** (lista no RISK_REGISTER).
 - **Deveres de casa do dono, ANTES de um incidente** (3ª revisão, B-12): ligar o 2FA nas contas externas (§3.2); guardar os
