@@ -25,4 +25,10 @@ describe("declarerProblem", () => {
     const { declarerProblem } = await load();
     for (const v of ['Eduardo "dono"', "Ana\\Beto", "Ana $HOME", "Ana `x`"]) expect(declarerProblem!(v), v).toMatch(/aspas|\.env/);
   });
+  it("S-6 (revisão do #88): recusa letra invisível (U+3164), 'Seu Nome', 'admin', 'agente', 'Claude' e 'TODO: …'", async () => {
+    const { declarerProblem } = await load();
+    for (const v of ["ㅤㅤㅤ", "Anaㅤ", "Seu Nome", "seu nome", "admin", "Agente", "Claude", "TODO: preencher", "todo - nome"])
+      expect(declarerProblem!(v), JSON.stringify(v)).not.toBeNull();
+    for (const ok of ["Ana Clara", "Eduardo (dono)", "Maria Todorova"]) expect(declarerProblem!(ok), ok).toBeNull();
+  });
 });

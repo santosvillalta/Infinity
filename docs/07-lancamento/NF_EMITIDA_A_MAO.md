@@ -100,3 +100,32 @@ roda o comando: a barreira é o "SIM" digitado e o registro com data e nome — 
 está na skill `infinity-secure-change`. (3) O "futuro" da data no ambiente continua medido em UTC (3 h por dia em que "amanhã"
 passa); o registro grava a data de Brasília e a prontidão exige que o ambiente seja igual a ela. (4) B-10 (citação repetida) para um
 PR só de texto depois do #64.
+
+## 8. 2ª rodada — revisão do #88 (S-1 a S-11), desenho ANTES do código (18/10/2026)
+
+A revisão mostrou que a frase "um agente sem terminal não declara" era falsa: a recusa olhava só `NODE_ENV`/`APP_ENV` **do
+processo que quem roda o comando inicia** (`APP_ENV=test` + a variável de confirmação gravavam um registro igual ao de um SIM
+digitado). E uma opção escrita errado (`--revoke`) caía em DECLARAR quando o dono queria revogar.
+
+| # | Correção |
+|---|---|
+| **S-1** (alta) | O registro grava **como** foi confirmado: `via: "terminal"` (digitado num terminal) ou `via: "ensaio"` (sem terminal). **A prontidão só aceita `terminal`**: um registro de ensaio deixa a trava em "Falta configurar". A confirmação sem terminal (ensaio) só é aceita **fora de produção E num banco cujo nome termina em `_test`** (`current_database()`), a mesma regra das travas destrutivas dos testes. Mudar `APP_ENV` no comando não basta mais. |
+| **S-2** | Opções numa **lista fechada** (`--por`, `--revogar`, `--motivo`). Recusa opção desconhecida (`--revoke`), `--opcao=valor`, opção repetida, valor que começa com `-` (`--por --motivo` não vira responsável "--motivo") e argumento solto. Uma **palavra por ação**: para declarar, o comando avisa que **isto libera a trava fiscal do lançamento** e pede **`DECLARO`**; para revogar, pede **`REVOGAR`**. "SIM" não confirma nenhuma das duas. |
+| **S-3** (parte) | **Procedência** no registro: como foi confirmado, se havia terminal, a máquina, o usuário do sistema e `NODE_ENV`/`APP_ENV`. `fiscal.*` passa a aparecer no `pnpm ops:security-audit` (grupo "Loja e integrações", com quem e como). O **e-mail de alerta ao dono** a cada declaração ou revogação fica para um PR próprio: muda o conteúdo de um e-mail, o que pede captura e o "sim" do dono. |
+| **S-4** | Declaração e revogação no **mesmo instante** contam como revogada. |
+| **S-6** | O responsável não pode ter letra invisível (`Default_Ignorable_Code_Point`, como U+3164) nem ser "Seu Nome", "admin", "agente", "Claude" ou começar com "TODO:". A comparação ambiente × registro normaliza (NFC e espaços): um "José" com espaço especial copiado não fica diferente sem motivo. |
+| **S-7** | Testes **automáticos**: as opções do comando; a confirmação sem terminal recusada em produção e com banco que não é `_test`; a variável de outro comando ou a palavra errada não confirmam; registro de ensaio não vale; banco fora → bloqueado; empate. O ensaio manual (`comandos.log`) deixa de ser chamado de teste. |
+| **S-8** | Manual e este documento sem promessa falsa. O comando pede a palavra num terminal, mas quem tem acesso ao servidor ou ao banco consegue contornar: simulando um terminal ou escrevendo direto no banco. Por isso a procedência e o relatório de segurança (S-3); o aviso por e-mail vem depois. O piso de 2026 vale só para `FISCAL` e `ALERTS`. "Apagar as declarações" vira `--revogar` (§4 e R-39). O rótulo da tela no cap. 7 do Manual ("Falta configurar") fica com o #86 (combinado com a coordenação). Aqui entra só o texto do comando, já com o rótulo certo. |
+| **S-9** | O que vem do registro (data, responsável) passa por limpeza de controle antes de ir para a tela ou o terminal. |
+| **S-10** | `launchGateChecks` ganha o aviso de que **não é portão sozinha**: o `FISCAL` só vale depois da conferência do registro no `runReadiness`. |
+
+**Aceitos, com o porquê.** **S-5:** apagar a linha da revogação reativa a declaração antiga se o ambiente ainda tiver as duas
+linhas. Também restaurar um backup anterior à revogação. Fazer isso exige escrita no banco, que já é controle da loja inteira.
+Fechar de vez pede uma trava só-acréscimo para `fiscal.%` com migration, que fica para um PR próprio. Até lá: depois de restaurar um
+backup, revogar de novo se a decisão tiver mudado. **S-11:** o painel que guarda as aspas da linha `_BY="…"` deixa a trava
+bloqueada, que é o lado seguro. **Terminal simulado e chamada direta do módulo:** não se fecham por código; o registro diz como
+foi.
+
+**Impacto.** Mesmos arquivos da 1ª rodada, mais a separação do comando em `scripts/ops/fiscal-declare-cli.ts`, que é testável.
+Sem migration. O registro feito na 1ª rodada (sem `via`) **não vale** depois desta. Ninguém declarou em produção. **Rollback:**
+reverter o commit.

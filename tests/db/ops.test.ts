@@ -111,7 +111,7 @@ describe("Etapa 22 — readiness", () => {
     expect(r.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id)).toEqual(["FISCAL"]);
     // com a declaração (data + responsável) registrada pelo comando (NF_EMITIDA_A_MAO.md §7), nada mais bloqueia
     const { declareManualInvoice } = await import("@/modules/fiscal/manual-invoice-declaration");
-    await declareManualInvoice({ by: "Eduardo (dono)", now: new Date("2026-10-15T15:00:00Z") });
+    await declareManualInvoice({ by: "Eduardo (dono)", via: "terminal", now: new Date("2026-10-15T15:00:00Z") });
     setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
       observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
     const r2 = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", ...BACKUP_OK, ALERTS_CONFIGURED_AT: "2026-10-09",

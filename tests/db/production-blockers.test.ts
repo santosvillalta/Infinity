@@ -39,7 +39,7 @@ describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
   it("FISCAL: data válida + responsável → PRONTO, com o texto da decisão (à mão, sob pedido, CNPJ, Etapa 27 pós-lançamento, limite do MEI)", async () => {
     // NF_EMITIDA_A_MAO.md §7: a declaração do ambiente só vale com o registro do comando (`pnpm ops:fiscal-declare`), mesma data e responsável
     const { declareManualInvoice } = await import("@/modules/fiscal/manual-invoice-declaration");
-    await declareManualInvoice({ by: "Eduardo (dono)", now: new Date("2026-10-15T15:00:00Z") });
+    await declareManualInvoice({ by: "Eduardo (dono)", via: "terminal", now: new Date("2026-10-15T15:00:00Z") });
     const c = await check({ ...PROD, FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }, "FISCAL");
     expect(c).toMatchObject({ status: "READY", ref: "R-39" });
     for (const t of ["à mão", "sob pedido", "CNPJ", "2026-10-15", "Eduardo (dono)", "Etapa 27", "MEI"]) expect(c?.detail, t).toContain(t);
