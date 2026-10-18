@@ -1,0 +1,105 @@
+# ANTES (17/10/2026, revisão independente do #70 sobre 3409a86 — A-1, A-2, M-1…M-6, B-1/B-2/B-3/B-5/B-12): os testes novos falham no código atual
+
+=== src/modules/security-alerts/__tests__/alert-rules.test.ts ===
+   × de qual alerta é cada linha de auditoria > ações de cada tipo; chave de Empresa só quando é de Empresa; ação comum não alerta 15ms
+     → store.name: expected null to be 'company_change' // Object.is equality
+   × revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > dinheiro: divergência na conferência, ambiente inesperado, estorno sem liquidação, disputa, cobrança retida e efeitos de estorno retidos 2ms
+     → payment.attach.amount_mismatch: expected null to be 'payment_anomaly' // Object.is equality
+   × revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > 2FA e acesso: ativado, trocado, códigos de recuperação refeitos, cadastro do 2FA iniciado, sessão revogada na reautenticação, todas as sessões encerradas 1ms
+     → auth.mfa.enabled: expected null to be 'mfa' // Object.is equality
+   × revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > código do 2FA errado na entrada: UM erro não alerta; dois, sim (um engano é normal; senha certa + código errado repetido é sinal) 2ms
+     → expected null to be 'mfa' // Object.is equality
+   × revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > B-3: 'salvar' sem mudar nada (valor antes = valor depois) não é alerta e não gasta a janela 12ms
+     → expected [ { kind: 'company_change', …(3) } ] to deeply equal []
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de qual alerta é cada linha de auditoria > ações de cada tipo; chave de Empresa só quando é de Empresa; ação comum não alerta
+AssertionError: store.name: expected null to be 'company_change' // Object.is equality
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > dinheiro: divergência na conferência, ambiente inesperado, estorno sem liquidação, disputa, cobrança retida e efeitos de estorno retidos
+AssertionError: payment.attach.amount_mismatch: expected null to be 'payment_anomaly' // Object.is equality
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > 2FA e acesso: ativado, trocado, códigos de recuperação refeitos, cadastro do 2FA iniciado, sessão revogada na reautenticação, todas as sessões encerradas
+AssertionError: auth.mfa.enabled: expected null to be 'mfa' // Object.is equality
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > código do 2FA errado na entrada: UM erro não alerta; dois, sim (um engano é normal; senha certa + código errado repetido é sinal)
+AssertionError: expected null to be 'mfa' // Object.is equality
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > revisão do #70 — mais sinais que o sistema já grava (M-4, M-6) > B-3: 'salvar' sem mudar nada (valor antes = valor depois) não é alerta e não gasta a janela
+AssertionError: expected [ { kind: 'company_change', …(3) } ] to deeply equal []
+ Test Files  1 failed (1)
+      Tests  5 failed | 17 passed (22)
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-1: máscara IGUAL com valor DIFERENTE vira 'MUDOU' — a troca camuflada não parece 'nada mudou' 12ms
+     → store.whatsapp_number: expected 'Dados da empresa mudaram\n\nHouve 1 o…' to match /MUDOU[^\n]*confira no painel/i
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-5: nome da loja, razão social e CNPJ: o valor (público) aparece antes e depois, escapado 7ms
+     → expected 'Dados da empresa mudaram\n\nHouve 1 o…' to contain 'Nome da loja: Infinity Technology → '
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-1: o domínio do e-mail digitado no login errado é texto de quem tentou entrar: só letras, números, ponto e hífen, cortado em 24 1ms
+     → expected 'Tentativas de login erradas no painel…' not to match /ligue|21933334444|painel-bloqueado/
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-2: nome vindo do cadastro (quebra de linha, direção de texto, tamanho) não forja linha nem engana: uma linha, até 60 caracteres 2ms
+     → expected 'Acesso de usuário do painel mudou\n\n…' not to contain '\u202e'
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-3: lista cortada pelo teto de leitura diz '… ou mais' (nunca uma contagem exata que não é) 3ms
+     → expected 'Tentativas de login erradas no painel…' to match /5\.?000 ou mais/
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-6: 2FA ativado/trocado, códigos refeitos, sessão revogada, sessões encerradas; usuário desativado/ativado 5ms
+     → expected 'Segundo fator (2FA) do painel\n\nFora…' to match /Ana Souza[^\n]*(ativou|ligou)[^\n]*s…/i
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência não é diluída) 2ms
+     → login_failures: expected 'Tentativas de login erradas no painel…' to match /(Se não foi|Se você não reconhece|Con…/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-1: máscara IGUAL com valor DIFERENTE vira 'MUDOU' — a troca camuflada não parece 'nada mudou'
+AssertionError: store.whatsapp_number: expected 'Dados da empresa mudaram\n\nHouve 1 o…' to match /MUDOU[^\n]*confira no painel/i
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-5: nome da loja, razão social e CNPJ: o valor (público) aparece antes e depois, escapado
+AssertionError: expected 'Dados da empresa mudaram\n\nHouve 1 o…' to contain 'Nome da loja: Infinity Technology → '
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-1: o domínio do e-mail digitado no login errado é texto de quem tentou entrar: só letras, números, ponto e hífen, cortado em 24
+AssertionError: expected 'Tentativas de login erradas no painel…' not to match /ligue|21933334444|painel-bloqueado/
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-2: nome vindo do cadastro (quebra de linha, direção de texto, tamanho) não forja linha nem engana: uma linha, até 60 caracteres
+AssertionError: expected 'Acesso de usuário do painel mudou\n\n…' not to contain '\u202e'
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-3: lista cortada pelo teto de leitura diz '… ou mais' (nunca uma contagem exata que não é)
+AssertionError: expected 'Tentativas de login erradas no painel…' to match /5\.?000 ou mais/
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > M-6: 2FA ativado/trocado, códigos refeitos, sessão revogada, sessões encerradas; usuário desativado/ativado
+AssertionError: expected 'Segundo fator (2FA) do painel\n\nFora…' to match /Ana Souza[^\n]*(ativou|ligou)[^\n]*s…/i
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência não é diluída)
+AssertionError: login_failures: expected 'Tentativas de login erradas no painel…' to match /(Se não foi|Se você não reconhece|Con…/
+ Test Files  1 failed (1)
+      Tests  7 failed | 17 passed (24)
+=== tests/db/security-alerts.test.ts ===
+   ✓ enxurrada: agrupar, janela e contagem acumulada > 400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois 319ms
+   ✓ destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > e-mail de alertas vazio, marcador ou inválido: cai no e-mail de avisos de venda 314ms
+   × revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-1: o campo de alertas estava VAZIO (os alertas iam ao e-mail de avisos de venda) e o atacante grava o dele: o aviso vai ao NOVO e ao destino efetivo ANTERIOR 136ms
+     → expected [ 'invasor@mail.com' ] to deeply equal [ 'dono@exemplo.com', …(1) ]
+   × revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-2: esvaziar o campo de alertas (e o de avisos de venda também está vazio): quem recebia antes recebe o aviso da limpeza — o alarme não é calado em silêncio 67ms
+     → expected { enqueued: +0, …(1) } to match object { enqueued: 1 }
+   × revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-2: esvaziar o e-mail de AVISOS DE VENDA (com o de alertas vazio) também avisa o que recebia antes 45ms
+     → expected [] to deeply equal [ 'dono@exemplo.com' ]
+   × revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > M-2: um aviso que falhou DE VEZ (sem destinatário) não gasta a janela: o evento seguinte ainda alerta 74ms
+     → expected [] to have a length of 1 but got +0
+   × revisão do #70 — M-3, M-5, M-6 > M-3: uma enxurrada de login errado (5.200 linhas mais novas) não esconde a troca de papéis mais antiga; e o e-mail da enxurrada diz 'ou mais' 956ms
+     → expected false to be true // Object.is equality
+   × revisão do #70 — M-3, M-5, M-6 > M-5: trocar o NOME DA LOJA alerta (o nome vai no cabeçalho de todo e-mail), mostrando antes e depois 67ms
+     → expected [] to have a length of 1 but got +0
+   × revisão do #70 — M-3, M-5, M-6 > M-6: 2FA ativado por alguém, usuário desativado e todas as sessões encerradas alertam, com o NOME de quem (cadastro) e nunca o e-mail 78ms
+     → expected [] to deeply equal [ …(2) ]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-1: o campo de alertas estava VAZIO (os alertas iam ao e-mail de avisos de venda) e o atacante grava o dele: o aviso vai ao NOVO e ao destino efetivo ANTERIOR
+AssertionError: expected [ 'invasor@mail.com' ] to deeply equal [ 'dono@exemplo.com', …(1) ]
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-2: esvaziar o campo de alertas (e o de avisos de venda também está vazio): quem recebia antes recebe o aviso da limpeza — o alarme não é calado em silêncio
+AssertionError: expected { enqueued: +0, …(1) } to match object { enqueued: 1 }
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > A-2: esvaziar o e-mail de AVISOS DE VENDA (com o de alertas vazio) também avisa o que recebia antes
+AssertionError: expected [] to deeply equal [ 'dono@exemplo.com' ]
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme > M-2: um aviso que falhou DE VEZ (sem destinatário) não gasta a janela: o evento seguinte ainda alerta
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — M-3, M-5, M-6 > M-3: uma enxurrada de login errado (5.200 linhas mais novas) não esconde a troca de papéis mais antiga; e o e-mail da enxurrada diz 'ou mais'
+AssertionError: expected false to be true // Object.is equality
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — M-3, M-5, M-6 > M-5: trocar o NOME DA LOJA alerta (o nome vai no cabeçalho de todo e-mail), mostrando antes e depois
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  tests/db/security-alerts.test.ts > revisão do #70 — M-3, M-5, M-6 > M-6: 2FA ativado por alguém, usuário desativado e todas as sessões encerradas alertam, com o NOME de quem (cadastro) e nunca o e-mail
+AssertionError: expected [] to deeply equal [ …(2) ]
+ Test Files  1 failed (1)
+      Tests  7 failed | 20 passed (27)
+=== tests/db/security-alerts-settings.test.ts ===
+   × tela Empresa — e-mail para alertas de segurança > A-2 da revisão do #70: não dá para ESVAZIAR o único destino pela tela (o alarme não é desligado em um clique); com o e-mail de avisos de venda preenchido, esvaziar é permitido 117ms
+   × tela Empresa — e-mail para alertas de segurança > A-2 da revisão do #70: a prontidão BLOQUEIA em produção quando nenhum alerta pode sair (e só avisa fora dela); com destino, fica pronta 322ms
+     → expected 'WARNING' to be 'BLOCKED' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/security-alerts-settings.test.ts > tela Empresa — e-mail para alertas de segurança > A-2 da revisão do #70: não dá para ESVAZIAR o único destino pela tela (o alarme não é desligado em um clique); com o e-mail de avisos de venda preenchido, esvaziar é permitido
+AssertionError: promise resolved "{ changed: [ 'e-mail para alertas …' ] }" instead of rejecting
+- [Error: rejected promise]
+ FAIL  tests/db/security-alerts-settings.test.ts > tela Empresa — e-mail para alertas de segurança > A-2 da revisão do #70: a prontidão BLOQUEIA em produção quando nenhum alerta pode sair (e só avisa fora dela); com destino, fica pronta
+AssertionError: expected 'WARNING' to be 'BLOCKED' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+=== FIM ===

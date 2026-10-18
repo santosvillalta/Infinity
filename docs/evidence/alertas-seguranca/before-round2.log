@@ -1,0 +1,56 @@
+# ANTES (16/10/2026, 2ª rodada dos alertas: campo próprio de destino 'notifications.alerts_email' e eventos do 2FA 'auth.mfa.*'): os testes novos falham no código atual
+
+=== src/modules/security-alerts/__tests__/alert-rules.test.ts ===
+   × de qual alerta é cada linha de auditoria > ações de cada tipo; chave de Empresa só quando é de Empresa; ação comum não alerta 15ms
+     → auth.mfa.locked: expected null to be 'mfa' // Object.is equality
+   × segundo fator (2FA do painel): qualquer evento alerta > bloqueio por erros de código, código de recuperação usado, redefinição por administrador e de emergência — um e-mail só por janela de 5 min 5ms
+     → expected [] to have a length of 1 but got +0
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: auth.mfa.locked: expected null to be 'mfa' // Object.is equality
+AssertionError: expected [] to have a length of 1 but got +0
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+   × dados da Empresa > o destino dos alertas ('notifications.alerts_email') também é dado de Empresa: rótulo próprio e valores mascarados 15ms
+     → expected 'Dados da empresa mudaram\n\nHouve 1 o…' to contain 'E-mail de alertas de segurança: d***@…'
+   × segundo fator > o que houve, com quem, IP mascarado e horário; nunca código, segredo nem o texto cru do auditor; botão para Usuários 3ms
+     → Cannot read properties of undefined (reading 'label')
+   × agrupado > linha de auditoria com campos ausentes/estranhos nunca lança 7ms
+     → mfa: expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Dados da empresa mudaram\n\nHouve 1 o…' to contain 'E-mail de alertas de segurança: d***@…'
+- E-mail de alertas de segurança: d***@exemplo.com → o***@mail.com
++ Dado da empresa: alterado → alterado
+TypeError: Cannot read properties of undefined (reading 'label')
+AssertionError: mfa: expected [Function] to not throw an error but 'TypeError: Cannot read properties of …' was thrown
+"TypeError: Cannot read properties of undefined (reading 'label')"
+ Test Files  1 failed (1)
+
+=== config/__tests__/admin-action-impact.test.ts ===
+   × alertas de segurança por e-mail (R-23) — o campo de destino na tela Empresa > a action do campo está registrada, com painel de impacto, e o texto diz o efeito (alertas de login, estorno, papéis e dados da Empresa) e o r
+     → expected undefined to match object { cls: 'sensitive', …(2) }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to match object { cls: 'sensitive', …(2) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 37 passed (38)
+
+=== tests/db/security-alerts.test.ts ===
+   ✓ enxurrada: agrupar, janela e contagem acumulada > 400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois 340ms
+   × destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > com e-mail de alertas: o alerta vai SÓ a ele (não ao e-mail de avisos de venda) 151ms
+     → expected [ 'dono@exemplo.com' ] to deeply equal [ 'alertas@exemplo.com' ]
+   × destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > trocar o e-mail de alertas: o aviso de 'dados da empresa mudaram' vai ao NOVO e ao ANTERIOR (valores mascarados) 57ms
+     → expected [] to deeply equal [ 'alertas@exemplo.com', …(1) ]
+   × segundo fator (eventos do 2FA do painel) > bloqueio por erros de código e código de recuperação usado: UM e-mail, sem código nem segredo 59ms
+     → expected [] to have a length of 1 but got +0
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'dono@exemplo.com' ] to deeply equal [ 'alertas@exemplo.com' ]
+AssertionError: expected [] to deeply equal [ 'alertas@exemplo.com', …(1) ]
+AssertionError: expected [] to have a length of 1 but got +0
+ Test Files  1 failed (1)
+      Tests  3 failed | 15 passed (18)
+
+=== tests/db/security-alerts-settings.test.ts ===
+Error: Cannot find module '@/modules/security-alerts/alerts-settings.service' imported from '<repo>/tests/db/security-alerts-settings.test.ts'.
+ Test Files  1 failed (1)
+      Tests  no tests

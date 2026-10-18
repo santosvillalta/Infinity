@@ -68,6 +68,8 @@ async function seedSettings() {
     { key: "store.origin_zip", value: storeDefaults.originZip, type: "string", group: "shipping", label: "CEP de origem dos envios" },
     { key: "store.whatsapp_number", value: storeDefaults.whatsappNumber, type: "string", group: "whatsapp", label: "WhatsApp comercial" },
     { key: "store.email", value: storeDefaults.email, type: "string", group: "store", label: "E-mail de contato" },
+    // alertas de segurança por e-mail (R-23): vazio = usa o e-mail de avisos de venda; os dois vazios = nenhum alerta
+    { key: "notifications.alerts_email", value: "", type: "string", group: "notifications", label: "E-mail para alertas de segurança" },
     { key: "store.pickup_address", value: "[CONFIGURAR_RETIRADA]", type: "string", group: "shipping", label: "Endereço de retirada" },
     { key: "finance.tax_regime", value: "MEI", type: "string", group: "finance", label: "Regime tributário (da planilha; alterável)" },
     { key: "finance.tax_rate", value: 0, type: "number", group: "finance", label: "Alíquota de imposto sobre faturamento (%)" },
