@@ -1,7 +1,11 @@
 # Etapa 22 · 26C.2 — portão de qualidade antes de qualquer versão. Máquina Linux (limpa no GitHub; no runner do PC do dono
-# o contêiner persiste entre jobs, ver docs/00-comece-aqui/CI_LOCAL.md) → install (lockfile) → Postgres
-# efêmero do job → migrations (mesmo comando da produção) → typecheck → lint → Vitest → build → E2E hermético (cada
-# suíte recria o banco e as fixtures e sobe o build de produção) → artefatos se o E2E falhar.
+# o contêiner persiste entre jobs, ver docs/00-comece-aqui/CI_LOCAL.md). Desde 18/10/2026 (decisão do dono) em PARTES que rodam
+# ao mesmo tempo, cada uma no seu runner:
+#   verify-static → typecheck, lint e os testes unitários (src/, config/; sem banco)
+#   verify-db     → Postgres efêmero do job → migrations (mesmo comando da produção) → Vitest com banco _test (tests/)
+#   verify-e2e    → build de produção → E2E hermético (cada suíte recria o banco e as fixtures e sobe o build) → artefatos se falhar
+#   verify        → o check OBRIGATÓRIO do merge (um nome só): verde só se as três partes estiverem verdes
+# Dois runners no mesmo PC não colidem: a porta do Postgres de serviço é escolhida pelo Docker e a do E2E é sorteada livre.
 # Nenhum serviço externo real: sem credenciais de integração (a config do Playwright recusa rodar se houver uma).
 # Arquitetura e troubleshooting: docs/08-historico/HANDOFF_26C.md §26C.2.
 name: ci
@@ -10,64 +14,102 @@ on:
   pull_request: {}                 # todo PR (inclusive para o main) roda o gate completo; PR de fork não recebe segredos
   workflow_dispatch: {}
 permissions:
-  contents: read                   # least privilege: o job só lê o código
+  contents: read                   # least privilege: os jobs só leem o código
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
-    # onde roda: máquina do GitHub (padrão) ou o runner do PC do dono quando a variável do repositório CI_RUNNER estiver
+  verify-static:
+    # onde roda: máquina do GitHub (padrão) ou um runner do PC do dono quando a variável do repositório CI_RUNNER estiver
     # definida (ex.: infinity-local). Os passos são os mesmos nos dois. Ver docs/00-comece-aqui/CI_LOCAL.md.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 30
+    env:
+      APP_ENV: test
+      # sem banco: os unitários não conectam (o endereço não existe; a trava do sufixo _test fica com as partes que usam banco)
+      DATABASE_URL: postgresql://nobody:nobody@127.0.0.1:1/none
+      NEXT_PUBLIC_SITE_URL: http://localhost:3200
+      SEED_ADMIN_PASSWORD: dev-only-change-me      # FICTÍCIA (= E2E_STAFF.admin em scripts/e2e/accounts.ts) — nunca valor real
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: Vitest — unitários (src/ e config/, sem banco)
+        # prazos maiores que o padrão: no runner do PC do dono o Docker é dividido com as outras sessões (nenhuma asserção muda)
+        run: pnpm exec vitest run src/ config/ --testTimeout=30000 --hookTimeout=60000
+
+  verify-db:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     services:
       postgres:
         # mesma Docker Official Image (namespace docker/library, publicada pela Docker no ECR Public; digest idêntico ao do
         # Docker Hub) — evita o rate limit de pull anônimo do Docker Hub, que derrubava o job em "Initialize containers"
         image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
-        ports: ["55432:5432"]      # porta pouco usada: no runner do PC do dono, a 5432 é a do banco de desenvolvimento
+        ports: ["5432"]            # porta do PC escolhida pelo Docker: dois runners no mesmo PC nunca disputam a mesma
         options: >-
           --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
-      # banco EFÊMERO do job; o sufixo _test é exigido pelas travas destrutivas (truncateAll, reset.sh, playwright.config)
-      DATABASE_URL: postgresql://infinity:infinity@localhost:55432/infinity_store_test
       APP_ENV: test
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
-      # senha FICTÍCIA do admin do seed (= E2E_STAFF.admin em scripts/e2e/accounts.ts) — nunca valor real
       SEED_ADMIN_PASSWORD: dev-only-change-me
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: pnpm/action-setup@v4
-        with: { version: 9.15.9 }
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }          # cache só do store do pnpm (nada de banco/.env/sessão)
-      - name: Segredos efêmeros do job (gerados aqui, mascarados, descartados no fim)
-        run: |
-          for k in AUTH_SECRET APP_ENCRYPTION_KEY; do v="$(openssl rand -base64 32)"; echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; done
-      - run: pnpm install --frozen-lockfile
-      # teste de exportação (zip/unzip/tar/bash) e reset do E2E (psql): instalados e conferidos, nunca presumidos
+      - name: Banco EFÊMERO do job (o sufixo _test é exigido pelas travas destrutivas)
+        run: echo "DATABASE_URL=postgresql://infinity:infinity@localhost:${{ job.services.postgres.ports['5432'] }}/infinity_store_test" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup
+      # teste de exportação (zip/unzip/tar/bash) e cópia de segurança (pg_dump/pg_restore): instalados e conferidos, nunca presumidos
       - name: Ferramentas de sistema dos testes
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends zip unzip postgresql-client
-          for c in bash tar zip unzip psql; do command -v "$c" >/dev/null || { echo "::error::ferramenta ausente no runner: $c"; exit 1; }; done
-      - run: pnpm prisma generate
+          for c in bash tar zip unzip psql pg_dump pg_restore; do command -v "$c" >/dev/null || { echo "::error::ferramenta ausente no runner: $c"; exit 1; }; done
       - name: Migrations (mesmo comando da produção)
         run: pnpm db:migrate
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - name: Vitest (unitários + banco _test)
-        # prazos maiores que o padrão (5 s por teste, 10 s por hook): no runner do PC do dono o Docker é dividido com as
-        # outras sessões, e testes de concorrência estouravam o prazo sem falhar de verdade. O prazo só limita a espera;
-        # nenhuma asserção muda.
-        # (pnpm test recusa opções desconhecidas; o script "test" é exatamente "vitest run")
-        run: pnpm exec vitest run --testTimeout=30000 --hookTimeout=60000
+      - name: Vitest — com banco _test (tests/)
+        run: pnpm exec vitest run tests/ --testTimeout=30000 --hookTimeout=60000
+
+  verify-e2e:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
+        ports: ["5432"]
+        options: >-
+          --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ENV: test
+      SEED_ADMIN_PASSWORD: dev-only-change-me
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Banco do job e porta do E2E (sorteada entre as livres, abaixo da faixa que o Docker usa — outro runner no mesmo PC não colide)
+        run: |
+          echo "DATABASE_URL=postgresql://infinity:infinity@localhost:${{ job.services.postgres.ports['5432'] }}/infinity_store_test" >> "$GITHUB_ENV"
+          for i in $(seq 1 50); do
+            p=$((20000 + RANDOM % 10000))
+            if ! (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+              # o NEXT_PUBLIC_SITE_URL entra no build e tem de ter o mesmo host:porta do navegador do E2E (playwright.config.ts)
+              { echo "E2E_PORT=$p"; echo "NEXT_PUBLIC_SITE_URL=http://localhost:$p"; } >> "$GITHUB_ENV"; exit 0
+            fi
+          done
+          echo "::error::nenhuma porta livre para o E2E"; exit 1
+      - uses: ./.github/actions/setup
+      - name: Ferramentas de sistema dos testes (o reset do E2E usa o psql)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client
+          command -v psql >/dev/null || { echo "::error::ferramenta ausente no runner: psql"; exit 1; }
       - name: Build de produção (sem acesso ao banco)
         run: DATABASE_URL=postgresql://nobody:nobody@127.0.0.1:1/none pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - name: E2E contra o build de produção (suítes main + endereco, banco e fixtures recriados por suíte)
+      - name: E2E contra o build de produção (suítes main + endereco + checkout-pro, banco e fixtures recriados por suíte)
         id: e2e
         run: pnpm test:e2e
       - name: Artefatos do E2E (relatório, traces, screenshots, log do servidor sanitizado)
@@ -78,3 +120,20 @@ jobs:
           path: e2e-artifacts/
           retention-days: 7
           if-no-files-found: warn
+
+  verify:
+    # o check OBRIGATÓRIO do merge (START_HERE §10) continua sendo um nome só: "verify". Roda SEMPRE (always), para nunca ficar
+    # "pulado" — um check pulado contaria como verde na proteção do branch; cancelado ou falho em qualquer parte = vermelho.
+    needs: [verify-static, verify-db, verify-e2e]
+    if: ${{ always() }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: As três partes verdes
+        env:
+          STATIC: ${{ needs.verify-static.result }}
+          DB: ${{ needs.verify-db.result }}
+          E2E: ${{ needs.verify-e2e.result }}
+        run: |
+          echo "verify-static=$STATIC verify-db=$DB verify-e2e=$E2E"
+          [ "$STATIC" = success ] && [ "$DB" = success ] && [ "$E2E" = success ] || { echo "::error::uma parte do CI não ficou verde"; exit 1; }
