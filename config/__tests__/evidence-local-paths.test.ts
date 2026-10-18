@@ -58,6 +58,18 @@ describe("detector de caminho local (scripts/ops/local-paths.ts)", () => {
     expect(msg).not.toContain("segredo");
     expect(formatHits(Array.from({ length: 25 }, (_, i) => ({ file: "f", line: i + 1, pattern: "p" })), 20)).toMatch(/… e mais 5$/);
   });
+  it("N-1 (revisão do #90): uma linha com dezenas de barras termina rápido (separador sem alternativas sobrepostas)", () => {
+    // com `(?:\\{1,4}|/)+` cada barra extra multiplicava o retrocesso: 28 barras levavam dezenas de ms e ~40, dezenas de segundos
+    const lines = [`C:${B.repeat(60)}x`, `C:${"/".repeat(60)}x`, `C:${(B + "/").repeat(30)}x`, `.claude${B.repeat(60)}x`,
+      `D:${B.repeat(60)}Users${B.repeat(60)}`, `AppData${B.repeat(60)}`];
+    for (const l of lines) {
+      const t0 = performance.now();
+      findLocalPaths("x.log", l, "fulana");
+      expect(performance.now() - t0, l.slice(0, 12)).toBeLessThan(200);
+    }
+    // e continua achando o que deve com separador repetido
+    expect(findLocalPaths("x.log", `C:${B.repeat(4)}Users${B.repeat(4)}${user}${B}x`)).toHaveLength(1);
+  });
 });
 
 describe("docs/evidence sem caminho local do PC", () => {

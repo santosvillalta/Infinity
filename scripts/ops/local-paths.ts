@@ -11,7 +11,9 @@ import { userInfo } from "node:os";
 
 export type LocalPathHit = { file: string; line: number; pattern: string };
 
-const SEP = String.raw`(?:\\{1,4}|/)+`;   // \ ou \\ (JSON) ou \\\\ (JSON dentro de JSON) ou /
+// uma ou mais barras de qualquer tipo: \ (Windows), \\ e \\\\ (JSON escapado), /. Uma CLASSE só (revisão do #90, N-1): a versão
+// `(?:\\{1,4}|/)+` tinha alternativas sobrepostas e o retrocesso crescia exponencialmente numa linha "X:" com dezenas de barras
+const SEP = String.raw`[\\/]+`;
 const PATTERNS: [string, RegExp][] = [
   ["pasta do usuário do Windows", new RegExp(String.raw`[A-Za-z]:${SEP}Users${SEP}(?!<)[^\\/\s"'<>|]+`, "i")],
   ["pasta do usuário no Git Bash/WSL", new RegExp(String.raw`(?:^|[^A-Za-z0-9_.-])/(?:mnt/)?[a-z]/Users/(?!<)[^/\s"'<>]+`, "i")],

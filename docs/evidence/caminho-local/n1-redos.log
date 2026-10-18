@@ -1,0 +1,28 @@
+# N-1 da revisão do #90: o separador (?:\\{1,4}|/)+ tinha alternativas sobrepostas e o retrocesso crescia exponencialmente
+# numa linha "X:" com muitas barras. Correção: [\\/]+ (uma classe só). Teste novo com 60 barras, que tem de terminar rápido.
+
+=== ANTES (código 60d997d): o teste novo não termina — interrompido pelo limite de 45 s (timeout, saída 124)
+saída=124 em 45 s
+
+=== medição do padrão "pasta do usuário do Windows" numa linha C: + N barras invertidas + x (node, este PC)
+antigo   20 barras: 4.0 ms
+antigo   22 barras: 0.5 ms
+antigo   24 barras: 1.7 ms
+antigo   26 barras: 9.3 ms
+antigo   28 barras: 25.5 ms
+antigo   30 barras: 86.3 ms
+antigo   32 barras: 286.8 ms
+novo      26 barras: 0.09 ms
+novo      60 barras: 0.05 ms
+novo     600 barras: 0.00 ms
+novo    6000 barras: 0.01 ms
+
+=== DEPOIS: o arquivo de teste inteiro
+ [32m✓[39m config/__tests__/evidence-local-paths.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1838[2mms[22m[39m
+   [33m[2m✓[22m[39m docs/evidence sem caminho local do PC[2m > [22mnenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC [33m746[2mms[22m[39m
+   [33m[2m✓[22m[39m o resto do repositório sem pasta do usuário nem o nome do usuário do PC[2m > [22mnenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC [33m1065[2mms[22m[39m
+[2m      Tests [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+=== todos os testes de config/
+ Test Files  17 passed (17)
+      Tests  141 passed (141)
+=== typecheck (saída: 0) e lint dos 2 arquivos (saída: 0)
