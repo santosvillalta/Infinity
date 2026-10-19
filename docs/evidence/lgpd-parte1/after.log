@@ -1,0 +1,49 @@
+# DEPOIS do código: os testes novos passam e as vizinhas continuam verdes
+## unitários e de tela (sem banco): stats-choice, stats-notice, link-style, step-up e demais de src/components
+stdout | src/components/__tests__/link-style.test.ts
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 12ms
+stdout | src/components/store/__tests__/stats-notice.test.ts
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 7ms
+stdout | src/modules/analytics/__tests__/stats-choice.test.ts
+ ✓ src/modules/analytics/__tests__/stats-choice.test.ts (28 tests) 9ms
+ Test Files  32 passed (32)
+      Tests  320 passed (320)
+
+## banco: tests/db/lgpd-parte1.test.ts
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+## banco: tests/db/analytics.test.ts
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+
+## banco: tests/db/search-insights.test.ts
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+
+## banco: tests/db/owner-sale-notice.test.ts
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+
+## E2E novo (contra o servidor local da branch: 5 testes)
+5 passed (stats: 1ª visita, Entendi/canal, celular, sem JavaScript, página de produto com barra de compra)
+
+## eslint
+eslint limpo
+
+## tsc
+tsc limpo
+
+# DEPOIS das correções da revisão independente do #93
+## banco: tests/db/lgpd-parte1.test.ts (12 testes; novos: frase legítima com "preencher:" no meio da linha passa; o texto pronto não promete apagar nem mandar cópia, tem os 4 últimos dígitos e o WhatsApp, e a data-limite +5 meses e a data 19/10 estão registradas)
+ ✓ tests/db/admin-ops.test.ts (27 tests) 11705ms
+ ✓ tests/db/lgpd-parte1.test.ts (12 tests) 6043ms
+ Test Files  2 passed (2)
+      Tests  39 passed (39)
+## unitários e de tela (analytics, components, store-settings)
+ Test Files  31 passed (31)
+      Tests  308 passed (308)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)

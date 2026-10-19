@@ -1,5 +1,9 @@
 import Link from "next/link";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { optedOutByBrowser } from "@/modules/analytics/collect";
+import { STATS_COOKIE, parseStatsChoice } from "@/modules/analytics/stats-choice";
+import { StatsChoicePanel } from "@/components/store/stats-choice-panel";
 import { getSetting } from "@/modules/settings/settings.service";
 import { policyParagraphs } from "@/modules/store-settings/store-settings.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
@@ -21,6 +25,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params; const page = PAGES[slug];
   if (!page) return { title: "Página não encontrada", robots: { index: false, follow: false } };
   return { title: page.title, alternates: { canonical: absoluteUrl(`/institucional/${slug}`) }, robots: { index: true, follow: true } };
+}
+
+/**
+ * LGPD parte 1 (R-08 §12), só na página de privacidade: o canal para pedir os dados (e-mail de Empresa + assunto "Privacidade", D-2) e a
+ * escolha de estatística (mostrar e mudar, D-7). O e-mail vem das configurações: acompanha qualquer troca; sem e-mail, diz "em configuração".
+ */
+async function privacyExtras(email: string | null) {
+  const [h, jar] = [await headers(), await cookies()];
+  return (<div className="mt-8 grid gap-4">
+    <section className="rounded-xl border border-st-line p-4 text-sm" data-testid="canal-privacidade">
+      <p className="font-medium">Pedidos sobre os seus dados</p>
+      <p className="mt-1 text-st-muted">Para saber quais dados temos, corrigir, pedir uma cópia ou pedir a exclusão, escreva para o e-mail abaixo com o assunto “Privacidade”. É gratuito e respondemos em até 15 dias.</p>
+      {email && !/[?&#]/.test(email)
+        ? <p className="mt-2"><a href={`mailto:${email}?subject=Privacidade`} className="ui-link inline-flex min-h-11 items-center break-all">{email}</a></p>
+        : <p className="mt-2 opacity-70">E-mail da loja em configuração.</p>}
+    </section>
+    <StatsChoicePanel choice={parseStatsChoice(jar.get(STATS_COOKIE)?.value)} browserOptOut={optedOutByBrowser(h)} />
+  </div>);
 }
 
 export default async function InstitutionalPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -59,5 +81,6 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
     ) : (
       <p className="text-sm opacity-70">Este conteúdo está em elaboração. Para dúvidas sobre {page.title.toLowerCase()}, fale conosco pelos canais de contato.</p>
     )}
+    {slug === "privacidade" && await privacyExtras(contact.email)}
   </article>);
 }

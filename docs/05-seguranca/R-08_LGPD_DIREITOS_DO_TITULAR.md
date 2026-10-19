@@ -158,7 +158,7 @@ direitos). A exclusão é feita **com nome do operador** (como o `ops:unlock-cod
 |---|---|---|
 | "Meus pedidos" sem conta: número + código mandado ao **e-mail da foto do pedido** | `customer-auth.service.ts` (`requestOrderLookupCode` compara `customerSnapshot.email`) | Trocar o **e-mail da foto** pelo anonimizado (nome, documento e endereço ficam para o fisco; o e-mail não é exigido pela nota). Recusar pedir e validar código de pedido marcado com lápide. |
 | Cookie de permissão do pedido (`infinity_orders`, **90 dias**) | `config/customer-account.ts`, `order-access.ts` (`canAccessOrder`) | `canAccessOrder` recusa pedido com lápide, o que anula os cookies já emitidos. O mesmo vale para quem usa essa permissão: página do pedido, pós-venda, devolução e etiqueta, conversa, pagamento. |
-| E-mails do pedido (estorno, cancelamento, devolução) vão para o e-mail da foto | `notifications.service.ts` | Com o e-mail anonimizado não saem mais. **Decidir** se um aviso de **dinheiro** (estorno) depois da exclusão vai para algum lugar (D-9). |
+| E-mails do pedido (estorno, cancelamento, devolução) vão para o e-mail da foto | `notifications.service.ts` | Com o e-mail anonimizado não saem mais; o envio para o domínio anonimizado é **pulado e registrado como pulado** (não como falha: hoje um envio que falha grava `email.failed` e vira ruído nos alertas). **D-9 (decidida):** o e-mail real só fica **até o estorno terminar** (a exclusão espera) e depois **não** é guardado para avisar estorno — com o Checkout Pro o site já não manda e-mail de estorno (o aviso é do dono, pelo Atendimento), então a exclusão só corta o canal manual; por isso o estorno tem de estar **concluído e o cliente avisado antes** de excluir (pré-condição abaixo). |
 | Lista de orçamentos pelo e-mail da sessão ou da conta, **inclusive os que viraram pedido** | `quotes.service.ts` (`listCustomerQuotes`) | Anonimizar o e-mail de **todos** os orçamentos do titular, ou tirá-los da listagem. |
 | Sessão de consulta de orçamento (24 h) | `quote_viewer_sessions` | Apagar as do e-mail. |
 | Conversa do orçamento muda de dono pelo e-mail **atual**, com o histórico antigo | `support.service.ts` (`relinked`), `staff-target.ts` (`staffTargetForEntity`) | Respeitar a lápide: não religar o caso nem criar visitante. |
@@ -170,15 +170,32 @@ A exclusão é **recusada**, com o motivo e sem apagar nada, e o pedido fica reg
 
 - pagamento em criação ou com resultado **desconhecido** (`payments.creation_status`, `checkout_sessions.state`), estorno em
   andamento ou desconhecido (`payment_refunds.status`) ou exceção de pagamento aberta (`payment_exceptions.status`);
+- **Checkout Pro (o único caminho de pagamento hoje; M-1 da revisão do #89):** cobrança **retida** (`checkout_charge_observations`:
+  `held_identity/account/environment/currency/amount/method/conflict`), **disputa aberta** (qualquer `disputeKind`: `in_mediation` ou
+  `charged_back`), criação de cobrança **não confirmada** e **estorno feito no painel do Mercado Pago ainda não concluído** (com
+  `provider_panel` o `payment_refunds` do site fica vazio, então a ausência de linha **não** quer dizer "tudo certo"). Nenhum deles
+  pode ser tratado como "sem problema" por falta de linha: na dúvida, recusa (lado seguro);
+- **estorno concluído e cliente avisado (D-9 e M-3):** antes de excluir, o estorno do pedido tem de estar **concluído** e o cliente
+  **avisado pelo dono** (Atendimento), porque o site não manda e-mail de estorno no Checkout Pro. Guardar o e-mail para um aviso futuro
+  fica como decisão **futura**, só se o site voltar a estornar sozinho;
 - pós-venda, devolução ou atendimento **abertos** (`after_sales_requests.status`, `return_cases.status`, `support_cases.status`);
 - pedido pago e **não entregue**, ou entregue há menos de **7 dias** (arrependimento; `config/after-sales.ts`). **"Prazo de
   troca" não existe no código**: só se usar como trava depois de definido (D-13);
-- pagamento com **cartão** nos últimos **N dias** (janela de contestação; não existe no código; D-10).
+- ~~pagamento com cartão nos últimos N dias~~ — **não entra** (D-10 decidida em 19/10/2026: o dono escolheu **não bloquear** a exclusão por
+  compra recente; aceita o risco de quem apaga a conta antes de contestar e reusa o cupom de primeira compra. A marca pseudônima do
+  cupom, G-19, fica para o PR-L2 decidir com o revisor, com HMAC e prazo).
 
 **Pedido aguardando pagamento:** `awaiting_payment` **nunca é cancelado sozinho** (expira a reserva de estoque, não o pedido).
-Se ele bloqueasse, a exclusão ficaria bloqueada **para sempre**. Proposta: pedido aguardando pagamento **sem cobrança em
-andamento** e já fora do prazo da reserva **não bloqueia** e fica trancado como os outros. Com cobrança em andamento, bloqueia
+Se ele bloqueasse, a exclusão ficaria bloqueada **para sempre**. Proposta: pedido aguardando pagamento **sem sessão de pagamento
+ativa** e já fora da **validade da cobrança** **não bloqueia** e fica trancado como os outros. Com cobrança em andamento, bloqueia
 (D-13).
+**Validade da cobrança (M-2 da revisão do #89):** no Checkout Pro o Pix gerado vale **o prazo da reserva + 30 minutos**
+(`pixExpirationMinutes = reservationTtlMinutes + 30` em `config/checkout-pro.ts`; R-40), e o efeito do prazo vencido no Mercado Pago
+ainda é "não provado" (K2). "Fora do prazo da reserva" **não basta**: quem exclui nessa janela e **depois paga** gera dinheiro recebido
+por uma pessoa "removida", sem e-mail possível (o dinheiro não some: o R-37 realoca o estoque ou abre a exceção
+`paid_without_stock`/`paid_on_cancelled_order`, visível no painel, mas ninguém consegue explicar o pagamento ao cliente). O critério é
+**sem sessão de pagamento ativa e já passada a validade da cobrança (reserva + 30 min), mais uma folga** — ou, mais simples, bloquear
+enquanto o pedido estiver `awaiting_payment` (o dono cancela primeiro). A execução (depois da carência) reconfere.
 
 **Na execução** (depois da carência), todas as pré-condições são **conferidas de novo, sob trava por cliente**. Se algo mudou
 (compra nova, pós-venda aberto), recusa sem apagar nada.
@@ -266,7 +283,7 @@ desconhecido.
 
 | PR | O quê | Toca | Tela? |
 |---|---|---|---|
-| **PR-L0** | Política de privacidade (texto) + canal no rodapé + modelo do registro de incidentes | configuração da loja (texto do dono) e docs | **sim** |
+| **PR-L0** | **Parte 1 (§12):** política de privacidade (texto pronto para o dono publicar) + canal "Privacidade" na página + aviso discreto de estatística com "Recusar". O modelo do registro de incidentes (G-11) fica para o próximo | `analytics` (opt-out), loja (faixa e página), `updatePolicy`, docs | **sim** |
 | **PR-L0b** | Só o e-mail **mascarado** em `after.to` de `email.sent.*` daqui para a frente (G-16) | `notifications.service.ts` (sem mudar o que é lido como prova) | não |
 | **PR-L1** | `ops:privacy-export` (só leitura), com operador | `src/modules/privacy/` novo, script | não |
 | **PR-L2** | `ops:privacy-anonymize`; lápide (banco, arquivos e lista de fora); fechar os acessos do §4.2; pré-condições do §4.3; token aleatório e domínio recusado; marca do cupom; reaplicação nos **dois** restores; trava na prontidão | `customers`, `orders` (foto do e-mail), `order-access`, `customer-auth`, `quotes`, `support` (`staffTargetForEntity`), `notifications`, `coupons`, backup/restore, **migrations**: `privacy_tombstones` e a exceção estreita no trigger de `support_messages` | não |
@@ -284,27 +301,31 @@ opt-out por GPC/DNT) · por quanto tempo guarda (§4.7; o prazo do backup **só*
 (canal, prazo de 15 dias, gratuito) · segurança (em linhas gerais) · incidentes (como avisa) · mudanças na política (versão e
 data). **Não prometer o que o sistema não faz** (lição R-90/R-101): enquanto não houver o botão, a política diz "peça pelo canal".
 
-## 8. Decisões do dono (cada uma precisa do seu "sim")
+## 8. Decisões do dono (tomadas em 19/10/2026)
 
-Para cada decisão: a pergunta, as opções com o que acontece em cada uma, a recomendação e **quem precisa confirmar**.
+O dono respondeu: **"D-2, D-4, D-5, D-8, D-11, D-13, D-14: sim"** e **"LGPD: tudo como recomendado"**. A tabela abaixo é o resultado
+(a pergunta original está na coluna da esquerda). Onde a recomendação do desenho era "perguntar ao advogado" (D-12, D-15), o dono
+decidiu **sim**; onde ela era "sim, 120 dias" (D-10), o dono decidiu **não bloquear**. Os textos e prazos têm a leitura do advogado
+(privacidade) e do contador (guarda fiscal) **recomendada antes de a política ser publicada** (o guia de publicação diz o mesmo): **a decisão
+está tomada, a leitura é uma etapa de qualidade, não uma pergunta aberta**.
 
-| # | A pergunta | Se "sim" / opção A | Se "não" / opção B | Recomendação | Quem confirma |
-|---|---|---|---|---|---|
-| **D-1** | Quem escreve o texto da política de privacidade? | Você, com o advogado, a partir do §7. A loja só abre depois que o texto estiver publicado | — (não é sim/não: sem o texto, a loja não abre) | com o advogado | **advogado** + você |
-| **D-2** | Por onde o cliente pede os dados dele? | E-mail da loja + assunto "Privacidade" no atendimento: um lugar só para você olhar | Um e-mail só para privacidade: mais organizado, mas é mais uma caixa para vigiar | e-mail da loja + assunto | você |
-| **D-3** | Por quanto tempo guardar pedido e nota depois da venda? | Até o fim do 5º ano seguinte à venda (venda em 2026 → até 31/12/2031) | Menos: risco com o fisco. Mais: guarda dado sem motivo | 5 anos seguintes | **contador** |
-| **D-4** | Quando a pessoa pede para apagar a conta, o site espera 7 dias antes de apagar? | Espera 7 dias: dá para desfazer se a conta foi invadida ou foi engano | Apaga na hora: mais rápido, mas uma conta invadida some sem volta | 7 dias, com link para cancelar (também para quem comprou sem conta) | você |
-| **D-5** | Por quanto tempo guardar o IP do login **do painel** (sua equipe)? | 6 meses + 30 dias, depois apaga | Guardar mais: ajuda a investigar invasão antiga, mas guarda mais dado | 6 meses + 30 dias | você (advogado, se D-12 = sim) |
-| **D-6** | Por quanto tempo guardar conversas, orçamentos e compradores sem conta? | 2 anos / 12 meses depois de vencer / 6 meses sem compra paga | Mais tempo: ajuda em reclamação antiga, mas guarda mais dado | os da coluna "sim" | você + **advogado** |
-| **D-7** | A loja mostra aviso de cookies (banner)? | Não, enquanto só houver cookies próprios e analytics com opt-out | Sim: mais um passo para o cliente | não, por enquanto | **advogado** |
-| **D-8** | Quem atende os pedidos de privacidade? | Você mesmo (o nome vai na política) | Alguém da equipe, com acesso só ao necessário | você | você |
-| **D-9** (novo) | Depois de apagar a conta, se sair um **estorno** daquele pedido, a pessoa é avisada? | Sim, para o e-mail real **uma única vez**, guardado fora da foto do pedido. Avisa do dinheiro, mas guarda o e-mail mais um tempo | Não: nenhum e-mail sai. A pessoa pode não saber que recebeu o dinheiro de volta | sim, só para aviso de dinheiro | você + **advogado** |
-| **D-10** (novo) | Uma compra recente com cartão impede apagar a conta? | Sim, por **N dias** (ex.: 120): protege contra quem apaga a conta antes de contestar a compra | Não: a pessoa apaga quando quiser, mas o fraudador fica com o e-mail livre e o cupom de primeira compra de novo | sim, 120 dias, e marca pseudônima do cupom | você + **advogado** |
-| **D-11** (novo) | Qual o prazo máximo dos backups? | Travar em 12 meses (a prontidão bloqueia acima disso) e dizer isso na política | Sem teto: a política não pode prometer prazo | 12 meses travados | você (técnico configura) |
-| **D-12** (novo) | O Marco Civil (guardar IP de acesso por 6 meses) vale para a loja, que é MEI? | Sim: o site passa a guardar IP + hora do login de cliente por 6 meses, sob sigilo (G-17) | Não: nada muda (hoje não guarda) | perguntar | **advogado** |
-| **D-13** (novo) | O que impede apagar a conta enquanto há pedido? | Pedido pago não entregue, ou entregue há menos de 7 dias (arrependimento). Pedido aguardando pagamento sem cobrança em andamento **não** impede | Incluir um "prazo de troca": precisa definir quantos dias, porque hoje não existe | sim, sem prazo de troca por enquanto | você |
-| **D-14** (novo) | Os registros de analytics ligados ao pedido são apagados quando a conta é apagada? | Sim: perde-se esse pedaço da estatística de vendas | Não: ficam até os 13 meses; o número do pedido identifica a pessoa | sim | você |
-| **D-15** (novo) | O arquivo "seus dados" inclui as **notas internas** da equipe sobre a pessoa? | Sim: mais completo, mas a equipe precisa escrever sabendo que o cliente pode ler | Não: só o que o cliente vê na conta | perguntar ao advogado; até lá, não | **advogado** |
+| # | A pergunta | Decisão |
+|---|---|---|
+| **D-1** | Quem escreve a política de privacidade? | **Nós escrevemos** (LGPD art. 9º + o que o código faz de verdade); o dono **aprova vendo a página**. Texto pronto em [`docs/07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md) |
+| **D-2** | Por onde o cliente pede os dados? | **E-mail da loja + assunto "Privacidade"**: um lugar só. Aparece na página de privacidade, com o e-mail de Empresa |
+| **D-3** | Quanto tempo guardar pedido e nota? | **Até o fim do 5º ano depois da venda** (venda em 2026 → até 31/12/2031) |
+| **D-4** | A exclusão espera 7 dias? | **Sim**: 7 dias de carência, com link para cancelar (também para quem comprou sem conta) |
+| **D-5** | Quanto tempo guardar o IP do login **do painel**? | **6 meses + 30 dias**, depois apaga |
+| **D-6** | Quanto tempo guardar conversas, orçamentos e compradores sem conta? | **Conversas: 2 anos** depois de encerradas · **orçamento que não fechou: 12 meses** depois de vencer · **comprador sem conta e sem pedido pago: 6 meses** |
+| **D-7** | Banner de cookies? | **Sem pop-up que bloqueia.** Aviso **discreto** na 1ª visita, com **"Recusar estatística"** (e "Entendi"); escolha lembrada por 1 ano e mudável na página de privacidade. Feito no PR-L0 (§12) |
+| **D-8** | Quem atende os pedidos de privacidade? | **O dono**, com o **nome na política** |
+| **D-9** | Depois de excluir, um estorno avisa a pessoa? | **O e-mail real é guardado só até o estorno terminar:** a exclusão **espera** o estorno concluir e o aviso do dono (§4.3); depois da exclusão nada é guardado. Com o Checkout Pro o site não manda e-mail de estorno (M-3), então o aviso é do dono, pelo Atendimento |
+| **D-10** | Compra recente com cartão impede excluir? | **Não bloquear.** O dono aceita o risco (cupom de primeira compra reusado; conta apagada antes de contestar). Marca pseudônima do cupom: decidir no PR-L2 |
+| **D-11** | Prazo máximo dos backups? | **No máximo 12 meses** (teto travado: a prontidão bloqueia acima disso) e dito na política (G-18, PR-L4) |
+| **D-12** | Guardar IP de acesso de cliente (Marco Civil)? | **Sim**: IP + hora do login de cliente por **6 meses, sob sigilo**. **O código vem em PR posterior** (G-17). **A política já declara** — honestamente, no futuro: "hoje não guardamos o IP de quando você entra na sua conta; quando passarmos a guardar (6 meses, sob sigilo, Marco Civil art. 15), avisaremos aqui antes de começar". O parágrafo definitivo ("guardamos o IP e a hora… por 6 meses") está na seção "Para acrescentar depois" do texto pronto e só entra quando esse código entrar, para a página nunca dizer o que o sistema ainda não faz |
+| **D-13** | O que impede apagar a conta enquanto há pedido? | **Pedido pago não entregue, ou entregue há menos de 7 dias.** Pedido aguardando pagamento sem cobrança em andamento **não** impede (com a validade da cobrança, M-2). Sem "prazo de troca" |
+| **D-14** | Os registros de analytics ligados ao pedido são apagados na exclusão? | **Sim** (perde-se esse pedaço da estatística de vendas) |
+| **D-15** | O arquivo "seus dados" inclui as notas internas da equipe? | **Sim.** A equipe passa a escrever as notas sabendo que o titular pode lê-las |
 
 **Telas e textos que vão precisar de captura e "sim":** página de privacidade e rodapé (PR-L0); "Seus dados e privacidade" em Minha
 conta, confirmação de exclusão, aviso de carência e troca de e-mail (PR-L3); e-mails "pedido de exclusão recebido" (com o link
@@ -364,3 +385,74 @@ terminal, o operador nomeado, as pré-condições conferidas de novo e o teste n
 | Médias: inventário incompleto, pré-condições sem estado no código, cupom por cliente, exportação com dado de terceiros, backup sem teto, carência, e-mail anonimizado previsível, operador | §2.1, §4.3, §4.6, §5, G-18 a G-20, D-10, D-11, D-13 a D-15 |
 | Baixas: IA (na main, Anthropic) e o que sai para ela; Melhor Envio (só CEP); ViaCEP (também endereço); checkout logado reescreve o cadastro; checkout sem sessão ignora `deletedAt`; `findCustomerOrder` sem uso | §2.1, §2.2, §2.4 |
 | §8: cada decisão com pergunta, consequência e quem confirma, mais as decisões novas | §8 |
+
+## 12. PR-L0 (LGPD parte 1): política, canal e aviso discreto de estatística — análise de impacto e rollback
+
+Escrito **antes** do código (regra do `CLAUDE.md`: mexe em dados pessoais). Decisões: §8. Este PR cobre D-1, D-2, D-7 e D-8 (e deixa as
+decisões que dependem de código novo para os PRs seguintes).
+
+### 12.1 Como a política é publicada hoje (conferido no código)
+- É **conteúdo do banco** (`settings`, chave `policies.privacy_html`), em **texto simples** (até 40 mil caracteres; um parágrafo por linha
+  em branco; o React escapa tudo: sem HTML, sem link, sem negrito). Edita-se em **Painel → Políticas → Política de privacidade (LGPD)**,
+  botão **Salvar e publicar** (pede o código do celular, `store.policy`).
+- A página pública é `/institucional/privacidade`; o rodapé da loja e o checkout já linkam "Privacidade". Sem texto, a página diz que o
+  conteúdo está em elaboração.
+- A prontidão (`LEGAL_POLICIES`, "Políticas publicadas (CDC/LGPD)") **bloqueia** a abertura enquanto não houver texto.
+- Por ser conteúdo do banco, **este PR não grava política nenhuma**: entrega o texto pronto em
+  [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), com o passo a passo de onde o dono cola.
+
+### 12.2 O que entra
+1. **Texto da política** (D-1), em linguagem simples, escrito a partir do que o código faz (§2.1, §2.4) e dos prazos do §8, e **revisto por uma segunda
+   leitura independente contra o código**. Os dados que só o dono sabe (razão social, CNPJ, endereço, nome de quem atende, provedores de hospedagem
+   e de backup) e as frases **condicionais** (login com o Google, inteligência artificial, país da hospedagem) ficam marcados `[PREENCHER: …]`.
+   As frases que **ainda não são verdade no sistema** (apagar ou anonimizar a pedido, mandar uma cópia com as anotações internas, teto de 12 meses do backup, IP do
+   login de cliente, carência de 7 dias da exclusão) **não estão no texto**: a seção 7 só promete **analisar e responder em até 15 dias**, dizendo o que foi feito, o que
+   ficou guardado, por qual motivo e até quando. Elas ficam na seção "Para acrescentar depois" do arquivo (a de apagar/anonimizar só entra com o PR-L2 provado, a da cópia só com o PR-L1 e leitura humana do arquivo antes de enviar), cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o
+   texto manda olhar o quadro "Pedidos sobre os seus dados", que vem de Empresa.
+2. **Trava ao publicar:** `updatePolicy` **recusa** salvar texto que ainda tenha `[PREENCHER` ou uma linha que comece com `preencher:` (uma frase legítima como "basta preencher: nome e e-mail" no meio do texto passa), sem gravar nem auditar, para a loja nunca
+   publicar a política com campo em branco. A mensagem diz que o texto colado **não fica na caixa** (o painel volta com o texto antigo), então o guia manda
+   resolver os campos num bloco de notas antes de colar.
+3. **Canal (D-2):** na página `/institucional/privacidade`, um quadro "Pedidos sobre os seus dados" com o **e-mail de Empresa** (`store.email`) e o assunto
+   **"Privacidade"** (link `mailto:` com o assunto já preenchido; o link só é montado se o e-mail não tiver `?`, `&` ou `#`). Vem do banco, então acompanha
+   qualquer troca do e-mail; sem e-mail configurado, o quadro diz "em configuração".
+4. **Aviso discreto de estatística (D-7):** na 1ª visita, uma faixa pequena (celular e computador), **sem bloquear nada**, com **"Recusar estatística"**,
+   **"Entendi"** e o link da política. A escolha vira o cookie `infinity_stats` (`off` ou `seen`, 1 ano, `httpOnly`, `SameSite=Lax`). **"Recusar"** passa a
+   valer em **toda** a coleta ligada ao navegador do visitante (a mesma chave que já valia para o `Sec-GPC`/`DNT`: `optedOut` em `collect.ts`) e apaga o
+   cookie de sessão de estatística (`infinity_sid`). Quem manda `Sec-GPC`/`DNT` já está recusando: não vê a faixa. A escolha pode ser **mudada a qualquer hora**
+   na página de privacidade. Nada essencial depende de hover; os botões têm altura de toque de 44 px; o formulário funciona sem JavaScript; com JavaScript a faixa
+   some **depois** de a escolha estar gravada (recarregar no meio do envio não perde a escolha) e uma falha de rede não derruba a página. No celular a faixa fica
+   **acima do botão de WhatsApp e, nas páginas de produto e carrinho, acima da barra fixa de compra** (`.st-stats`, `globals.css`).
+
+### 12.3 O que NÃO entra (partes seguintes) e o que isso significa
+Guardar IP + hora do login de cliente por 6 meses (D-12; hoje o sistema **não** guarda), a limpeza automática pelos prazos do §8 (PR-L4), o teto de 12 meses do
+backup (D-11, G-18), "baixar meus dados" (PR-L1) e "excluir minha conta" (PR-L2/L3). **O §5 (procedimento manual) depende de comandos que ainda não existem**
+(`ops:privacy-export`, `ops:privacy-anonymize`); não há forma segura de excluir ou limpar à mão (o pedido continua abrindo pelo e-mail da compra, G-14; o atendimento
+é imutável por trigger; o cadastro é `Restrict`). Por isso:
+- a política **promete os prazos a partir da publicação**: o **PR-L2 e o PR-L4 precisam estar no ar até a data de publicação + 5 meses** (o primeiro prazo a vencer, 6 meses depois, é
+  o do comprador sem conta e sem pedido pago; 1 mês de folga), registrado em [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md) (seção "LGPD"). **Alternativa:** só publicar
+  a política quando o PR-L1 e o PR-L2 estiverem no ar;
+- o R-08 §0 continua mandando ter exportar e anonimizar **antes de abrir a loja**; se um pedido de dados chegar antes, o dono registra, responde em até 15 dias e chama o
+  técnico (não se apaga nada no banco à mão).
+
+### 12.4 Impacto
+- **Dados:** **um cookie novo** (`infinity_stats`), sem identificador de pessoa (só guarda a escolha); o `infinity_sid` já existia. Sem tabela nova, sem migration, sem
+  mudança de schema. Quem recusa deixa de gerar eventos de **navegação** (visualizações, carrinho, busca, conta, pós-venda e atendimento que passam pelo contexto do
+  navegador). **Continuam** os registros do **servidor sem contexto de navegador** — venda paga (`purchase_completed`), cancelamento, estorno, devolução e rastreio
+  (`cancellation.service.ts`, `refunds.service.ts`, `returns.service.ts`, `tracking.service.ts`) — porque são o fato da venda, não a navegação: sem a sessão de quem recusou,
+  mas a venda paga guarda a identificação do pedido. A política diz isso.
+- **Telas:** faixa nova no rodapé da loja (não aparece no checkout) e quadro novo na página de privacidade. Capturas para o "sim".
+- **E2E:** os testes de ponta a ponta passam a abrir a loja com o cookie `infinity_stats=seen` pelo `storageState` do `playwright.config.ts` (verificado: vale também para os
+  contextos criados por `browser.newContext()`), para a faixa não cobrir botões; testes novos cobrem a faixa com navegador "limpo", sem JavaScript e acima da barra de compra.
+- **Segurança:** o cookie só aceita os valores da lista (qualquer outro vale como "sem escolha"); a ação é pública mas só grava cookie no próprio navegador; o `mailto:` leva um
+  assunto fixo e o e-mail da loja (nenhum dado do visitante); nenhuma rota nova de leitura.
+
+### 12.5 Falhas que os testes cobrem
+Cookie forjado ou com valor estranho; nome de cookie parecido (`xinfinity_stats`); recusa e depois "mudei de ideia"; clique duplo; `Sec-GPC`/`DNT` junto com o cookie; navegador sem
+JavaScript (E2E com `javaScriptEnabled: false`); recarregar a página logo depois de clicar (E2E); leitor de tela e teclado (E2E: ordem do Tab); faixa sobre o botão de WhatsApp e sobre a
+barra de compra no celular (E2E em `/` e na página de produto); política com `[PREENCHER` ou linha começando com `preencher:` recusada, frase legítima com "preencher:" no meio aceita e política completa aceita; a política não promete "apagamos ou anonimizamos" (isso só em "Para acrescentar depois"); e-mail da loja ausente. **Não cobertos por teste
+automático:** a faixa fora do checkout (só o teste de posição no código) e o nome do cookie nos ~40 `browser.newContext()` (verificado à mão, uma vez).
+
+### 12.6 Rollback
+Reverter o commit **não é neutro**: sem o `optedOut` lendo o cookie, quem já recusou volta a ser contado **em silêncio**, e a política publicada continua prometendo o botão. **Antes de
+reverter:** desligar `analytics.enabled` no painel (ou reverter só a tela e manter o `optedOut` lendo o cookie) **e** tirar da política a frase do botão. Os cookies já emitidos
+expiram sozinhos. A política publicada (conteúdo do banco) continua valendo. Nenhuma migration a desfazer.

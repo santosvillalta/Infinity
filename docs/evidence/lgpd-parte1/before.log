@@ -1,0 +1,25 @@
+# ANTES do código (só os testes e o desenho): os testes novos falham pelo motivo certo
+## unitários (sem banco)
+ FAIL  src/components/store/__tests__/stats-notice.test.ts [ src/components/store/__tests__/stats-notice.test.ts ]
+Error: ENOENT: no such file or directory, open '<repo>\src\components\store\stats-notice.ts
+ FAIL  src/modules/analytics/__tests__/stats-choice.test.ts [ src/modules/analytics/__tests__/stats-choice.test.ts ]
+Error: Failed to load url ../stats-choice (resolved id: ../stats-choice) in <repo>/src/modu
+ Test Files  2 failed (2)
+      Tests  no tests
+
+## banco (tests/db/lgpd-parte1.test.ts)
+ FAIL  tests/db/lgpd-parte1.test.ts [ tests/db/lgpd-parte1.test.ts ]
+Error: Cannot find module '@/app/(storefront)/estatistica/actions' imported from '<repo>/te
+ Test Files  1 failed (1)
+      Tests  no tests
+
+# ANTES das correções da revisão independente do #93 (comentário 6256513266, head 9ee52b5c): o teste novo de banco falha pelos motivos certos
+## código e documentos do head 9ee52b5c + o teste novo (tests/db/lgpd-parte1.test.ts)
+   × publicar a política: nunca com campo [PREENCHER] sem preencher > frase legítima com 'preencher:' no meio da linha NÃO é barrada (só o campo que sobrou no começo de uma linha) 11ms
+   × publicar a política: nunca com campo [PREENCHER] sem preencher > o texto pronto de docs/07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md: tem campos [PREENCHER] (então o painel recusa o bruto), cabe no limite, lista os des
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/lgpd-parte1.test.ts > publicar a política: nunca com campo [PREENCHER] sem preencher > frase legítima com 'preencher:' no meio da linha NÃO é barrada (só o campo que sobrou no começo de uma linha)
+ FAIL  tests/db/lgpd-parte1.test.ts > publicar a política: nunca com campo [PREENCHER] sem preencher > o texto pronto de docs/07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md: tem campos [PREENCHER] (então o painel recusa o brut
+AssertionError: expected 'POLÍTICA DE PRIVACIDADE\n\nVersão de …' not to match /apagamos ou anonimizamos|mandamos um …/
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)

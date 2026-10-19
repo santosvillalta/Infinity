@@ -304,6 +304,9 @@ body { background: var(--background); color: var(--foreground); }
    (produto: `purchase-panel`; carrinho: `sticky-total-bar`), o botão flutuante do WhatsApp (`whatsapp-fab`) sobe
    para não ficar escondido atrás dela. */
 @media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+/* LGPD parte 1 (R-08 §12): a faixa de estatística (.st-stats) fica acima do botão de WhatsApp e, nas páginas com a barra fixa de compra,
+   acima dela também (o WhatsApp sobe para 5.75rem; a faixa sobe para 9rem). Fora do @layer, como a regra acima, para vencer `bottom-20`/`sm:bottom-4`. */
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-stats { bottom: calc(9rem + env(safe-area-inset-bottom)); } }
 
 /* Link de TEXTO — UM estilo só, no painel e na loja (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §3).
    Sublinhado SEMPRE visível (a cor sozinha não distingue o link: WCAG 1.4.1; sublinhado só no hover deixa o toque sem pista),
