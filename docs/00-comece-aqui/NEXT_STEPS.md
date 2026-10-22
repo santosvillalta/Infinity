@@ -63,6 +63,9 @@ o limite do MEI. A trava `FISCAL` da prontidão passou a aceitar a declaração 
 [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md). O aviso "nota fiscal sob pedido" já está na loja (#35) e a pergunta ao
 Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FISCAL` em
 [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md).
+- **Pendente (S-3 da revisão do #88):** um **e-mail ao dono a cada declaração ou revogação** da nota à mão (`pnpm ops:fiscal-declare`).
+  Hoje a declaração aparece só no `pnpm ops:security-audit`. É um PR próprio, porque muda um e-mail e pede captura e o "sim" do dono
+  ([`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md) §8).
 
 ## LGPD (R-08) — data-limite da política de privacidade
 O texto da política ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), PR #93) promete **prazos de guarda**

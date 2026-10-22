@@ -1,0 +1,183 @@
+/**
+ * LGPD, PR-L1 — o arquivo "seus dados" do titular (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §5 passo 4 e §13).
+ *
+ * Regra central (§5): o arquivo NUNCA é mais generoso que a visão da conta. Por isso ele não lê o banco por conta própria para o que
+ * o cliente vê: reaproveita as funções que montam as telas (`getCustomerOrderDetail`, `getCustomerCase`, `listCustomerAddresses`,
+ * `quotesForDataSubject`), que já aplicam o R-87 (pedido feito sem a conta sem endereço, observação e nota fiscal) e o R-72 (texto
+ * do orçamento só depois de enviado). Acréscimos, todos do lado seguro (§13.3):
+ *  - D-15 (notas internas: sim) e o texto livre do pós-venda SÓ nos registros feitos COM a conta (pedido com
+ *    `placedWithoutAccount = false`; conversa da conta que nunca mudou de dono e não é de orçamento) — fora disso a nota pode
+ *    falar de outra pessoa;
+ *  - conversa de orçamento que mudou de dono: só as mensagens a partir da última troca para este cadastro;
+ *  - sem segredo (hash de senha, token, código), sem ids internos, sem links e sem caminho de armazenamento: arquivos só listados.
+ */
+import { db } from "@/lib/db";
+import { getCustomerOrderDetail, listCustomerAddresses } from "@/modules/customers/customer-account.service";
+import { getCustomerCase, listCustomerCases } from "@/modules/support/support.service";
+import { quotesForDataSubject } from "@/modules/quotes/quotes.service";
+import { audit } from "@/modules/audit/audit.service";
+import { auditEmailRef } from "@/modules/customers/customer-auth.service";
+
+/** Campos de tela que não são dado do titular: ids internos, links, miniaturas, regras de botão. */
+const SCREEN_KEYS = new Set(["id", "href", "labelHref", "url", "thumb", "valuesSeen", "canAddPhotos", "photoLimit", "eligibility", "moreItems",
+  "isTestFixture", "hasOlder", "attachmentsLimit", "unread", "statusTone", "tone", "action", "fromCatalog", "textsVisible", "active", "returnInstructions", "steps"]);
+
+/** Tira os campos de tela, recursivamente (datas viram texto ISO). */
+export function stripScreenFields(v: unknown): unknown {
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "bigint") return String(v);
+  if (Array.isArray(v)) return v.map(stripScreenFields);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (!SCREEN_KEYS.has(k) && x !== undefined) out[k] = stripScreenFields(x);
+    return out;
+  }
+  return v;
+}
+
+/** Referência do e-mail na auditoria (HMAC com o segredo do servidor; ver `auditEmailRef`). */
+export const emailRef = (email: string) => auditEmailRef("privacy_export", email);
+
+export type PrivacyExport = {
+  geradoEm: string;
+  avisos: string[];
+  cadastro: Record<string, unknown> | null;
+  enderecos: unknown[];
+  consentimentos: unknown[];
+  pedidos: unknown[];
+  orcamentos: unknown[];
+  conversas: unknown[];
+};
+
+const NOTES = [
+  "Este arquivo traz o que a sua conta mostra no site, mais as anotações internas da equipe sobre o que você fez com a conta (pedidos, pós-venda e conversas).",
+  "Pedidos feitos sem entrar na conta aparecem sem endereço, observação e nota fiscal, porque quem tem o e-mail pode não ser quem comprou.",
+  "Orçamentos mostram o texto de quem pediu só depois que a loja enviou o orçamento.",
+  "Fotos, notas fiscais em PDF e etiquetas são listadas aqui; os arquivos podem ser pedidos pelo mesmo canal.",
+  "Senha, códigos de acesso e chaves de sessão nunca entram: a loja guarda só uma versão embaralhada da senha, que não serve para lê-la.",
+];
+
+async function allCases(customerId: string) {
+  const first = await listCustomerCases(customerId, 1);
+  const pages = [first, ...await Promise.all(Array.from({ length: first.pages - 1 }, (_, i) => listCustomerCases(customerId, i + 2)))];
+  return pages.flatMap((p) => p.items);
+}
+
+/** Conversas da conta, com o filtro de troca de dono e as mensagens internas onde a D-15 vale (§13.3). */
+async function conversations(customerId: string) {
+  const out: unknown[] = [];
+  for (const s of await allCases(customerId)) {
+    const c = await getCustomerCase(customerId, s.number, { all: true });
+    if (!c) continue;
+    const meta = await db.supportCase.findUnique({ where: { id: c.id }, select: { quoteId: true, order: { select: { placedWithoutAccount: true } } } });
+    const relinks = await db.auditLog.findMany({ where: { action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id },
+      orderBy: { createdAt: "desc" }, select: { createdAt: true, after: true } });
+    const lastToMe = relinks.find((r) => (r.after as { customerId?: string } | null)?.customerId === customerId);
+    const from = lastToMe?.createdAt ?? null;
+    const own = relinks.length === 0 && !meta?.quoteId && meta?.order?.placedWithoutAccount !== true;
+    const messages = c.messages.filter((m) => !from || m.at >= from).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
+      anexos: m.attachments.map((a) => ({ arquivo: a.fileName, tipo: a.contentType, bytes: a.sizeBytes })) }));
+    const internas = own ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
+      select: { body: true, createdAt: true } })).map((m) => ({ de: "Equipe Infinity (anotação interna)", em: m.createdAt, texto: m.body })) : [];
+    out.push({ numero: c.number, assunto: c.subject, categoria: c.categoryLabel, tipo: c.intentLabel, situacao: c.statusLabel, abertaEm: c.createdAt,
+      pedido: c.orderNumber, sobreDevolucao: c.aboutReturn, ...(from ? { mostradaDesde: from } : {}), mensagens: messages, ...(internas.length ? { anotacoesInternas: internas } : {}) });
+  }
+  return out;
+}
+
+/** Pedidos do cadastro pela visão da conta + a D-15 só nos feitos com a conta. */
+async function orders(customerId: string) {
+  const rows = await db.order.findMany({ where: { customerId }, orderBy: { placedAt: "desc" }, select: { number: true, placedWithoutAccount: true, notesInternal: true, id: true } });
+  const out: unknown[] = [];
+  for (const r of rows) {
+    const d = await getCustomerOrderDetail(customerId, String(r.number));
+    if (!d) continue;
+    const extras = r.placedWithoutAccount ? null : await db.afterSalesRequest.findMany({ where: { orderId: r.id, customerId }, select: { id: true, details: true, internalNote: true } });
+    const afterSales = d.afterSalesRequests.map((a) => {
+      const x = extras?.find((e) => e.id === a.id);
+      return { ...a, fotos: a.photos.length, photos: undefined, ...(x?.details ? { textoDoCliente: x.details } : {}), ...(x?.internalNote ? { anotacaoInterna: x.internalNote } : {}) };
+    });
+    out.push({ ...(stripScreenFields({ ...d, afterSalesRequests: afterSales }) as object), feitoComAConta: !r.placedWithoutAccount,
+      ...(!r.placedWithoutAccount && r.notesInternal ? { anotacaoInterna: r.notesInternal } : {}) });
+  }
+  return out;
+}
+
+/** O arquivo do titular (e o id do cadastro, só para a auditoria), ou `null` se não há cadastro nem orçamento com o e-mail. Só leitura. */
+export async function buildPrivacyExport(rawEmail: string, now = new Date()): Promise<{ arquivo: PrivacyExport; customerId: string | null } | null> {
+  const email = rawEmail.trim().toLowerCase();
+  const c = await db.customer.findUnique({ where: { email }, select: { id: true, name: true, email: true, phone: true, document: true, documentType: true,
+    companyName: true, isGuest: true, emailVerifiedAt: true, createdAt: true, passwordChangedAt: true, deletedAt: true } });
+  const quotes = (await quotesForDataSubject(email)).map(stripScreenFields);
+  if (!c && quotes.length === 0) return null;
+  const [addresses, consents, sessions, orderList, cases] = c ? await Promise.all([
+    listCustomerAddresses(c.id),
+    db.consent.findMany({ where: { customerId: c.id }, orderBy: { acceptedAt: "asc" }, select: { kind: true, version: true, acceptedAt: true } }),
+    db.customerSession.count({ where: { customerId: c.id, revokedAt: null, expiresAt: { gt: now } } }),
+    orders(c.id),
+    conversations(c.id),
+  ]) : [[], [], 0, [], []];
+  const arquivo: PrivacyExport = {
+    geradoEm: now.toISOString(),
+    avisos: NOTES,
+    cadastro: c ? stripScreenFields({ nome: c.name, email: c.email, telefone: c.phone, documento: c.document, tipoDocumento: c.documentType, razaoSocial: c.companyName,
+      comConta: !c.isGuest, emailConfirmadoEm: c.emailVerifiedAt, criadoEm: c.createdAt, senhaTrocadaEm: c.passwordChangedAt, excluidoEm: c.deletedAt,
+      sessoesAtivas: sessions }) as Record<string, unknown> : null,
+    enderecos: (addresses as unknown[]).map(stripScreenFields),
+    consentimentos: (consents as unknown[]).map(stripScreenFields),
+    pedidos: orderList as unknown[],
+    orcamentos: quotes,
+    conversas: cases as unknown[],
+  };
+  return { arquivo, customerId: c?.id ?? null };
+}
+
+const brl = (cents: unknown) => (typeof cents === "number" ? (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—");
+const dt = (v: unknown) => (typeof v === "string" && v ? new Date(v).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
+const s = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
+
+/** Resumo legível (pt-BR) do mesmo conteúdo; o detalhe completo fica no .json. */
+export function privacyExportText(e: PrivacyExport): string {
+  const L: string[] = [`SEUS DADOS NA INFINITY TECHNOLOGY — gerado em ${dt(e.geradoEm)}`, "", ...e.avisos.map((a) => `• ${a}`), ""];
+  const c = e.cadastro as Record<string, unknown> | null;
+  L.push("CADASTRO");
+  if (c) L.push(`Nome: ${s(c.nome)}`, `E-mail: ${s(c.email)}`, `Telefone: ${s(c.telefone)}`, `CPF/CNPJ: ${s(c.documento)}`, `Razão social: ${s(c.razaoSocial)}`,
+    `Com conta: ${c.comConta ? "sim" : "não"}`, `E-mail confirmado em: ${dt(c.emailConfirmadoEm)}`, `Cadastro criado em: ${dt(c.criadoEm)}`, `Sessões abertas agora: ${s(c.sessoesAtivas)}`);
+  else L.push("Sem cadastro (só orçamentos com este e-mail).");
+  L.push("", `ENDEREÇOS SALVOS (${e.enderecos.length})`);
+  for (const a of e.enderecos as Record<string, unknown>[]) L.push(`- ${s(a.recipient)}: ${s(a.street)}, ${s(a.number)}${a.complement ? ` — ${a.complement}` : ""}, ${s(a.district)}, ${s(a.city)}/${s(a.state)}, CEP ${s(a.zip)}`);
+  L.push("", `PEDIDOS (${e.pedidos.length})`);
+  for (const p of e.pedidos as Record<string, unknown>[]) {
+    const v = (p.values ?? {}) as Record<string, unknown>;
+    L.push(`- Pedido ${s(p.number)} · ${dt(p.placedAt)} · ${s((p.headline as { label?: string } | undefined)?.label ?? p.orderStatus)} · total ${brl(v.totalCents)}${p.feitoComAConta ? "" : " · feito sem entrar na conta"}`);
+    for (const i of (p.items ?? []) as Record<string, unknown>[]) L.push(`    ${s(i.quantity)} × ${s(i.name)} (${brl(i.unitPriceCents)})`);
+    const a = p.address as Record<string, unknown> | null;
+    if (a) L.push(`    Entrega: ${s(a.recipient)}, ${s(a.street)}, ${s(a.number)}, ${s(a.district)}, ${s(a.city)}/${s(a.state)}, CEP ${s(a.zip)}`);
+    if (p.notes) L.push(`    Sua observação: ${s(p.notes)}`);
+    if (p.anotacaoInterna) L.push(`    Anotação interna da equipe: ${s(p.anotacaoInterna)}`);
+    for (const r of (p.afterSalesRequests ?? []) as Record<string, unknown>[]) {
+      L.push(`    Pós-venda: ${s(r.typeLabel)} · ${s(r.statusLabel)} · ${s(r.reasonLabel)}`);
+      if (r.textoDoCliente) L.push(`      Seu texto: ${s(r.textoDoCliente)}`);
+      if (r.anotacaoInterna) L.push(`      Anotação interna da equipe: ${s(r.anotacaoInterna)}`);
+    }
+  }
+  L.push("", `ORÇAMENTOS (${e.orcamentos.length})`);
+  for (const q of e.orcamentos as Record<string, unknown>[]) {
+    L.push(`- Orçamento ${s(q.number)} · ${dt(q.createdAt)} · ${s(q.status)} · total ${brl(q.totalCents)}`);
+    if (q.message) L.push(`    Mensagem: ${s(q.message)}`);
+  }
+  L.push("", `CONVERSAS (${e.conversas.length})`);
+  for (const cv of e.conversas as Record<string, unknown>[]) {
+    L.push(`- Conversa ${s(cv.numero)} · ${s(cv.assunto)} · ${s(cv.situacao)}${cv.mostradaDesde ? ` · mostrada desde ${dt(cv.mostradaDesde)} (antes era de outro cadastro)` : ""}`);
+    for (const m of (cv.mensagens ?? []) as Record<string, unknown>[]) L.push(`    [${dt(m.em)}] ${s(m.de)}: ${s(m.texto)}`);
+    for (const m of (cv.anotacoesInternas ?? []) as Record<string, unknown>[]) L.push(`    [${dt(m.em)}] ${s(m.de)}: ${s(m.texto)}`);
+  }
+  L.push("", "O arquivo .json que acompanha este traz os mesmos dados, completos e em formato aberto (portabilidade).");
+  return L.join("\n") + "\n";
+}
+
+/** Auditoria da exportação, SEM o e-mail (G-16): operador, se achou, contagens e a referência do e-mail (HMAC com a chave do servidor). */
+export async function recordPrivacyExport(i: { operador: string; email: string; customerId: string | null; encontrado: boolean; contagens?: Record<string, number> }) {
+  await audit({ actorType: "system", action: "privacy.export", entityType: "customer", entityId: i.customerId,
+    after: { by: i.operador, encontrado: i.encontrado, emailRef: emailRef(i.email), ...(i.contagens ? { contagens: i.contagens } : {}) } });
+}

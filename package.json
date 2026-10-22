@@ -42,6 +42,7 @@
     "ops:backup-keygen": "tsx --tsconfig tsconfig.json scripts/ops/backup-keygen.ts",
     "ops:backup-proof": "tsx --tsconfig tsconfig.json scripts/ops/backup-proof.ts",
     "ops:fiscal-declare": "tsx --tsconfig tsconfig.json scripts/ops/fiscal-declare.ts",
+    "ops:privacy-export": "tsx --tsconfig tsconfig.json scripts/ops/privacy-export.ts",
     "risk:summary": "tsx --tsconfig tsconfig.json scripts/ops/risk-summary.ts",
     "ops:backup-gdrive-auth": "tsx --tsconfig tsconfig.json scripts/ops/backup-gdrive-auth.ts",
     "ops:export": "bash scripts/ops/export.sh"

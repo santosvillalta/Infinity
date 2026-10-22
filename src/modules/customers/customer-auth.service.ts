@@ -89,6 +89,13 @@ function secret(): string {
 const codeHash = (purpose: Purpose, email: string, code: string, subjectId: string | null) =>
   createHmac("sha256", secret()).update(`${purpose}|${email}|${subjectId ?? ""}|${code}`).digest("hex");
 export const sessionTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+/**
+ * LGPD, PR-L1: referência de um e-mail para a AUDITORIA, sem o e-mail (16 caracteres). HMAC com o segredo do servidor e rótulo
+ * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
+ * de código (guarda do R-71, `order-access-callers.test.ts`).
+ */
+export const auditEmailRef = (purpose: "privacy_export", email: string) =>
+  createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;

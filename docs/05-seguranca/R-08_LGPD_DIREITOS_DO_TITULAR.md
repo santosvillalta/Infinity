@@ -471,8 +471,8 @@ do titular; grava só o arquivo pedido e uma linha de auditoria **sem dado pesso
   e-mail** (`dados-titular-<data>-<código aleatório>.json` e `.txt`).
 - **O terminal mostra só** os nomes dos arquivos e as contagens (pedidos, orçamentos, conversas), **nunca o conteúdo**. Também lembra
   as duas regras do §5: ler o arquivo antes de enviar e mandar **só para o e-mail cadastrado**.
-- **Auditoria** `privacy.export`: o operador, se achou cadastro, as contagens e um resumo de 16 caracteres do e-mail (hash), **sem o
-  e-mail**. Ela aparece no `pnpm ops:security-audit`. Exportar dado de cliente é ação que o dono precisa enxergar.
+- **Auditoria** `privacy.export`: o operador, se achou cadastro, as contagens e uma referência de 16 caracteres do e-mail, **sem o
+  e-mail**. A referência é um HMAC com a chave do servidor (autorrevisão: um hash simples se confirmaria por lista de e-mails). Ela aparece no `pnpm ops:security-audit`. Exportar dado de cliente é ação que o dono precisa enxergar.
 - **E-mail sem cadastro:** nenhum arquivo é criado, o terminal diz "nenhum cadastro com esse e-mail" e a auditoria registra a tentativa.
 
 ### 13.2 O que vai no arquivo: as mesmas visões que a conta já usa
@@ -485,7 +485,7 @@ banco por conta própria:
 | Endereços salvos | `listCustomerAddresses` | — |
 | Consentimentos | `consents` (hoje vazio) | IP |
 | Pedidos | `getCustomerOrderDetail` de cada pedido do cadastro: itens, valores, pagamento, entrega, rastreio, pós-venda, devolução, estornos, documentos | nos pedidos **feitos sem entrar na conta** (R-87), a própria função já tira endereço, observação e nota fiscal, porque quem tem o e-mail pode não ser quem comprou. Links, miniaturas e botões da tela também ficam de fora. Os **arquivos** (fotos, nota em PDF, etiqueta) só são **listados**, não vão anexados |
-| Orçamentos | a mesma visão pública que quem prova o e-mail vê (`publicQuoteView`, por e-mail), **mesmo com a consulta pública desligada** (`QUOTE_PUBLIC_ACCESS=closed` desliga a tela, não o direito do titular) | as fotos (só listadas) |
+| Orçamentos | a mesma visão pública que quem prova o e-mail vê (`publicQuoteView`, por e-mail), **mesmo com a consulta pública desligada** (`QUOTE_PUBLIC_ACCESS=closed` desliga a tela, não o direito do titular) | pelo R-72, o texto de quem pediu (mensagem, nome, empresa) **só depois que a loja enviou** o orçamento: antes disso, pode ter sido digitado por outra pessoa com esse e-mail. As fotos só são listadas |
 | Conversas | `getCustomerCase` de cada conversa da conta (só mensagens públicas; equipe aparece como "Equipe Infinity", sem nome de funcionário) | numa conversa de orçamento que **mudou de dono** (`support.case.customer_relinked`), só as mensagens **a partir da última troca para este cadastro**: as de antes são de outra pessoa (§5) |
 
 ### 13.3 Notas internas (D-15) e o texto livre do pós-venda
@@ -510,8 +510,22 @@ e-mail, pode falar de **outra pessoa**: pelo R-87, quem tem o e-mail pode não s
 ### 13.5 Impacto e rollback
 - **Arquivos:** novos `src/modules/privacy/privacy-export.service.ts` e `scripts/ops/privacy-export.ts` (+ `privacy-export-cli.ts`,
   testável); `package.json` (o script); `quotes.service.ts` passa a exportar a visão pública por e-mail para o titular (a mesma regra, sem
-  duplicar); `security-audit.ts` ganha `privacy.` num grupo.
+  duplicar); `security-audit.ts` ganha `privacy.` num grupo; `customer-auth.service.ts` ganha `auditEmailRef` (o HMAC da referência do
+  e-mail mora lá porque o segredo do servidor só é usado nos módulos de permissão e de código: guarda do R-71).
 - **Sem** tela, e-mail, migration ou mudança de schema. **Rollback:** reverter o commit. Os arquivos já gerados ficam na pasta escolhida pelo
   técnico e são apagados à mão depois do envio (o §5 manda registrar o envio).
 - **Depois deste PR**, a política pode ganhar a frase "mandamos uma cópia dos seus dados" da seção "Para acrescentar depois", com a
   **leitura humana do arquivo antes de enviar** (§12.2).
+
+### 13.6 Autorrevisão de segurança (antes de entregar) e riscos que ficam
+- **Achado e corrigido:** a referência do e-mail na auditoria era um hash simples, que se confirma por lista de e-mails. Virou HMAC com
+  o segredo do servidor. Ao fazer isso, a guarda do R-71 (`order-access-callers.test.ts`: o segredo só nos módulos de permissão e de
+  código) recusou o uso no módulo novo. A função foi para `customer-auth.service.ts`, sem afrouxar a guarda.
+- **Achado no teste:** a visão pública do orçamento esconde o texto de quem pediu até o envio (R-72). O arquivo segue a mesma regra
+  (§13.2), com teste.
+- **Ficam (aceitos):**
+  - o comando **não confere a identidade** de quem pediu: isso é o passo 2 do §5, feito antes pelo e-mail cadastrado;
+  - um operador mal-intencionado consegue exportar qualquer cadastro, como já consegue quem tem acesso ao banco. A auditoria
+    registra (o nome do operador é declarado por ele);
+  - o arquivo fica na pasta até ser apagado à mão (o comando lembra);
+  - no Windows, a permissão "só o dono lê" não vale (o servidor é Linux).

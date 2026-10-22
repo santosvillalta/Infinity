@@ -69,8 +69,11 @@ beforeAll(async () => {
     { caseId: c1.id, authorType: "customer", body: "MENSAGEM-DA-TITULAR", visibility: "public" },
     { caseId: c1.id, authorType: "staff", body: "RESPOSTA-DA-EQUIPE", visibility: "public" },
     { caseId: c1.id, authorType: "staff", body: "MENSAGEM-INTERNA-DA-CONVERSA-DA-CONTA", visibility: "internal" } ] });
-  // orçamento com o e-mail da titular, com nota interna da equipe
-  const q = await db.quote.create({ data: { name: "Quem Pediu", email: EMAIL, phone: "11900000000", message: "MENSAGEM-DO-ORCAMENTO", adminNotes: "NOTA-INTERNA-DO-ORCAMENTO" } } as never) as { id: string; number: bigint };
+  // orçamento ENVIADO com o e-mail da titular (o texto de quem pediu aparece, R-72), com nota interna da equipe
+  const q = await db.quote.create({ data: { name: "Quem Pediu", email: EMAIL, phone: "11900000000", message: "MENSAGEM-DO-ORCAMENTO", adminNotes: "NOTA-INTERNA-DO-ORCAMENTO",
+    status: "sent", sentAt: new Date() } });
+  // orçamento NÃO enviado com o mesmo e-mail: o texto pode ter sido digitado por outra pessoa e a visão pública o esconde (R-72)
+  await db.quote.create({ data: { name: "Nome Plantado", email: EMAIL, phone: "11900000001", message: "MENSAGEM-DE-ORCAMENTO-NAO-ENVIADO", company: "Empresa Plantada" } });
   // conversa do orçamento que MUDOU DE DONO: antes da troca, era de outra pessoa
   const c2 = await db.supportCase.create({ data: { customerId: a.id, category: "other", subject: "Seu orçamento", origin: "staff", quoteId: q.id, status: "waiting_customer" } });
   const before = new Date(Date.now() - 3_600_000), relinkAt = new Date(Date.now() - 1_800_000), after = new Date(Date.now() - 60_000);
@@ -113,11 +116,13 @@ describe("PR-L1 — o arquivo do titular", () => {
   it("o nome do arquivo não tem o e-mail; o terminal não mostra o conteúdo", () => {
     for (const f of files()) expect(f.toLowerCase()).not.toContain("titular-l1");
   });
-  it("traz o cadastro, o endereço salvo, os dois pedidos, a conversa e o orçamento do e-mail", () => {
+  it("traz o cadastro, o endereço salvo, os dois pedidos, a conversa e o orçamento do e-mail", async () => {
     const data = JSON.parse(json) as { cadastro?: { nome?: string; email?: string; telefone?: string; documento?: string }; pedidos?: unknown[]; orcamentos?: unknown[]; conversas?: unknown[] };
-    expect(data.cadastro).toMatchObject({ nome: "Titular da Conta", email: EMAIL, telefone: "11911112222", documento: "39053344705" });
+    // o cadastro ATUAL (o checkout com a conta logada reescreve nome, telefone e documento — R-08 §2.2)
+    const now = await db.customer.findUniqueOrThrow({ where: { id: ids.a } });
+    expect(data.cadastro).toMatchObject({ nome: now.name, email: EMAIL, telefone: now.phone, documento: now.document });
     expect(data.pedidos).toHaveLength(2);
-    expect(data.orcamentos).toHaveLength(1);
+    expect(data.orcamentos).toHaveLength(2);
     expect(data.conversas).toHaveLength(2);
     for (const s of ["Rua Salva da Titular", "Rua do Pedido da Titular", "obs da titular", "MENSAGEM-DA-TITULAR", "RESPOSTA-DA-EQUIPE", "MENSAGEM-DO-ORCAMENTO",
       ids.o1, ids.o2, "MENSAGEM-PARA-A-TITULAR-DEPOIS-DA-TROCA"]) expect(all, s).toContain(s);
@@ -129,7 +134,7 @@ describe("PR-L1 — o arquivo do titular", () => {
   });
   it("nunca mais generoso que a conta: nada do pedido sem conta, da conversa antes da troca, da nota do orçamento nem de outro cliente", () => {
     for (const s of ["Rua de Outra Pessoa Que Comprou", "obs de outra pessoa", "NOTA-INTERNA-PEDIDO-SEM-CONTA", "TEXTO-POS-VENDA-DE-QUEM-COMPROU-SEM-CONTA",
-      "NOTA-INTERNA-POS-VENDA-SEM-CONTA", "MENSAGEM-PARA-A-PESSOA-ANTERIOR", "MENSAGEM-DA-PESSOA-ANTERIOR", "MENSAGEM-INTERNA-DO-ORCAMENTO", "NOTA-INTERNA-DO-ORCAMENTO",
+      "NOTA-INTERNA-POS-VENDA-SEM-CONTA", "MENSAGEM-DE-ORCAMENTO-NAO-ENVIADO", "Nome Plantado", "Empresa Plantada", "MENSAGEM-PARA-A-PESSOA-ANTERIOR", "MENSAGEM-DA-PESSOA-ANTERIOR", "MENSAGEM-INTERNA-DO-ORCAMENTO", "NOTA-INTERNA-DO-ORCAMENTO",
       OTHER, "Outro Cliente Qualquer", "Rua do Outro Cliente", "ORCAMENTO-DO-OUTRO"]) expect(all, s).not.toContain(s);
   });
   it("nenhum segredo: hash de senha, token de sessão, caminho de armazenamento, ids internos de cliente", () => {
@@ -142,7 +147,10 @@ describe("PR-L1 — o arquivo do titular", () => {
     const after = JSON.stringify(rows[0]!.after);
     expect(after).toContain(OPERADOR);
     expect(after.toLowerCase()).not.toContain(EMAIL);
-    expect((rows[0]!.after as { emailSha256?: string }).emailSha256).toMatch(/^[0-9a-f]{16}$/);
+    // referência com a chave do servidor (HMAC), não um hash simples que se confirma por lista de e-mails
+    expect((rows[0]!.after as { emailRef?: string }).emailRef).toMatch(/^[0-9a-f]{16}$/);
+    const { createHash } = await import("node:crypto");
+    expect((rows[0]!.after as { emailRef?: string }).emailRef).not.toBe(createHash("sha256").update(EMAIL).digest("hex").slice(0, 16));
     const { securityAuditSummary } = await import("@/modules/ops/security-audit");
     const s = await securityAuditSummary({ since: new Date(Date.now() - 3_600_000) });
     expect(s.groups.some((g) => g.items.some((i) => i.action === "privacy.export"))).toBe(true);
