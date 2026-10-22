@@ -456,3 +456,62 @@ automático:** a faixa fora do checkout (só o teste de posição no código) e 
 Reverter o commit **não é neutro**: sem o `optedOut` lendo o cookie, quem já recusou volta a ser contado **em silêncio**, e a política publicada continua prometendo o botão. **Antes de
 reverter:** desligar `analytics.enabled` no painel (ou reverter só a tela e manter o `optedOut` lendo o cookie) **e** tirar da política a frase do botão. Os cookies já emitidos
 expiram sozinhos. A política publicada (conteúdo do banco) continua valendo. Nenhuma migration a desfazer.
+
+## 13. PR-L1 (LGPD parte 2): exportar os dados do titular — desenho ANTES do código (22/10/2026)
+
+Escrito **antes** do código (mexe em dados pessoais). Cobre o passo 4 do §5 e a D-15. **Só leitura**: o comando não muda nenhum dado
+do titular; grava só o arquivo pedido e uma linha de auditoria **sem dado pessoal**.
+
+### 13.1 O comando
+`pnpm ops:privacy-export --email "<e-mail>" --operador "<nome>" --saida "<pasta>"`, no servidor.
+- **Opções numa lista fechada** (a mesma lição do `ops:fiscal-declare`): opção desconhecida, `--opcao=valor`, repetida, valor que começa
+  com `-` e argumento solto são recusados. `--operador` tem de ser um nome de verdade (`src/lib/declarations.ts`).
+- **A pasta de saída** tem de existir e ficar **fora do repositório**: o arquivo tem dado pessoal e nunca pode ir para um commit. O
+  comando nunca sobrescreve: cria arquivos novos (abertos com "criar, não substituir", só o dono do processo lê) com nome **sem o
+  e-mail** (`dados-titular-<data>-<código aleatório>.json` e `.txt`).
+- **O terminal mostra só** os nomes dos arquivos e as contagens (pedidos, orçamentos, conversas), **nunca o conteúdo**. Também lembra
+  as duas regras do §5: ler o arquivo antes de enviar e mandar **só para o e-mail cadastrado**.
+- **Auditoria** `privacy.export`: o operador, se achou cadastro, as contagens e um resumo de 16 caracteres do e-mail (hash), **sem o
+  e-mail**. Ela aparece no `pnpm ops:security-audit`. Exportar dado de cliente é ação que o dono precisa enxergar.
+- **E-mail sem cadastro:** nenhum arquivo é criado, o terminal diz "nenhum cadastro com esse e-mail" e a auditoria registra a tentativa.
+
+### 13.2 O que vai no arquivo: as mesmas visões que a conta já usa
+O arquivo **nunca é mais generoso que a visão da conta** (§5). Por isso ele **reaproveita as funções que montam as telas** em vez de ler o
+banco por conta própria:
+
+| Parte | De onde vem | O que fica de fora |
+|---|---|---|
+| Cadastro | `customers` do e-mail: nome, e-mail, telefone, CPF/CNPJ, razão social, com conta ou sem conta, e-mail confirmado em, criado em, última troca de senha | hash da senha, senha de cadastro pendente, tokens; sessões só pela **quantidade** de sessões ativas |
+| Endereços salvos | `listCustomerAddresses` | — |
+| Consentimentos | `consents` (hoje vazio) | IP |
+| Pedidos | `getCustomerOrderDetail` de cada pedido do cadastro: itens, valores, pagamento, entrega, rastreio, pós-venda, devolução, estornos, documentos | nos pedidos **feitos sem entrar na conta** (R-87), a própria função já tira endereço, observação e nota fiscal, porque quem tem o e-mail pode não ser quem comprou. Links, miniaturas e botões da tela também ficam de fora. Os **arquivos** (fotos, nota em PDF, etiqueta) só são **listados**, não vão anexados |
+| Orçamentos | a mesma visão pública que quem prova o e-mail vê (`publicQuoteView`, por e-mail), **mesmo com a consulta pública desligada** (`QUOTE_PUBLIC_ACCESS=closed` desliga a tela, não o direito do titular) | as fotos (só listadas) |
+| Conversas | `getCustomerCase` de cada conversa da conta (só mensagens públicas; equipe aparece como "Equipe Infinity", sem nome de funcionário) | numa conversa de orçamento que **mudou de dono** (`support.case.customer_relinked`), só as mensagens **a partir da última troca para este cadastro**: as de antes são de outra pessoa (§5) |
+
+### 13.3 Notas internas (D-15) e o texto livre do pós-venda
+A D-15 é **sim**: as notas internas entram. Mas uma nota interna sobre um pedido feito **sem a conta**, ou sobre um orçamento pedido com o
+e-mail, pode falar de **outra pessoa**: pelo R-87, quem tem o e-mail pode não ser quem comprou ou pediu. Do lado seguro, entram:
+- `orders.notesInternal` e o texto do pós-venda (`details`, o que o cliente escreveu, e `internalNote`, da equipe) **só nos pedidos feitos com a
+  conta** (`placedWithoutAccount = false`);
+- as **mensagens internas** da conversa só nas conversas da conta que **nunca mudaram de dono** e não são de orçamento;
+- a nota interna do orçamento (`adminNotes`) **não entra**: o orçamento não tem marca de "pedido com a conta". Fica registrado como
+  decisão a confirmar com o dono no PR (a D-15 foi tomada sem esse caso).
+
+### 13.4 Cenários de falha
+- **Dado de outra pessoa no arquivo:** pedido sem conta com o mesmo e-mail, conversa que mudou de dono, nota interna de pedido sem conta.
+  Cada um tem teste.
+- **Dado de outro cliente** (outro e-mail): nunca entra; teste com um segundo cliente.
+- **Segredo no arquivo** (hash de senha, token, código de acesso, caminho de armazenamento): teste procura esses valores no arquivo.
+- **Arquivo no lugar errado:** pasta dentro do repositório, pasta inexistente ou arquivo já existente → recusado sem escrever nada.
+- **Operador anônimo ou opção errada:** recusado, sem arquivo e sem auditoria de exportação.
+- **E-mail com maiúsculas ou espaços:** normalizado como no cadastro.
+- **Queda no meio:** a leitura não muda nada; um arquivo pela metade é apagado.
+
+### 13.5 Impacto e rollback
+- **Arquivos:** novos `src/modules/privacy/privacy-export.service.ts` e `scripts/ops/privacy-export.ts` (+ `privacy-export-cli.ts`,
+  testável); `package.json` (o script); `quotes.service.ts` passa a exportar a visão pública por e-mail para o titular (a mesma regra, sem
+  duplicar); `security-audit.ts` ganha `privacy.` num grupo.
+- **Sem** tela, e-mail, migration ou mudança de schema. **Rollback:** reverter o commit. Os arquivos já gerados ficam na pasta escolhida pelo
+  técnico e são apagados à mão depois do envio (o §5 manda registrar o envio).
+- **Depois deste PR**, a política pode ganhar a frase "mandamos uma cópia dos seus dados" da seção "Para acrescentar depois", com a
+  **leitura humana do arquivo antes de enviar** (§12.2).
