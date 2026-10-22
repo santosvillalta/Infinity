@@ -29,6 +29,8 @@ ordem**. Fora dela, o merge é decisão do dono. O Codex continua sem fazer merg
 
 Faça o merge só com **todas** as condições:
 1. `verify` verde no SHA **atual** do head;
+   - o head precisa conter a `main` **atual**. Se a main andou depois do CI do head, incorpore-a e rode o CI de novo: CI verde no head
+     não é CI verde no resultado do merge. Dois PRs verdes isolados já quebraram a main juntos (teste estático novo × código novo, V-41);
 2. revisão ou conferência de delta independente cujo SHA final seja **exatamente** o head, com veredito **APROVADO PARA
    AVANÇAR** ou **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (com os riscos já registrados no `RISK_REGISTER.md` ou no
    documento do PR), e nenhum achado BLOQUEANTE ou ALTA aberto.
@@ -68,14 +70,20 @@ Detalhes em `docs/00-comece-aqui/CI_LOCAL.md`.
   1. Crie um worktree com caminho curto: `git -c core.longpaths=true worktree add …`.
   2. `git merge --no-ff origin/main`.
   3. Resolva com um script Python que substitui só os blocos em conflito e confere com `assert` que não sobrou marcador.
-  4. Commit e push. Se a branch estiver aberta no worktree de outra sessão, use HEAD destacado e `git push origin HEAD:<branch>`.
-  5. Peça a conferência da incorporação.
+  4. Antes do `git add`: rode resolução, commit e push num script com `set -e` (nunca separe os passos com `;`) e confira **0 marcas de
+     conflito** no repositório (`git grep -n -E '^(<<<<<<<|>>>>>>>)'`). Um script de resolução falhou, o `;` deixou o commit sair e o PR
+     recebeu marcas de conflito (V-48).
+  5. Commit e push. Se a branch estiver aberta no worktree de outra sessão, use HEAD destacado e `git push origin HEAD:<branch>`.
+  6. Peça a conferência da incorporação.
   No `RISK_REGISTER`: não há mais contagem nem numeração para unir (desde 18/10/2026) — mantenha as linhas de risco dos dois
   lados e confira com `pnpm risk:summary` (sai com erro se houver id repetido, linha que parece risco fora do formato ou risco
   fechado sem motivo). As reservas de número ficam em `docs/06-riscos-e-bugs/RESERVAS.md`, **só a coordenação edita** — é
   convenção, sem trava técnica: confira no diff de cada PR (`git diff --stat origin/main...` não pode listar o `RESERVAS.md`) e
   devolva o PR que mexer nele. Ao aceitar um risco fechado, confira que o riscado diz o que fechou e onde (PR ou commit).
 - **Conflito de código** (sobretudo em dinheiro, pedido ou acesso): vai para a sessão dona do PR, com a resolução sugerida.
+- **PRs que se cruzam** (cada um seguro sozinho): peça a conferência da junção. As travas de UM PR se conferem contra os campos que o
+  OUTRO deixa editar. Já houve um PR que deixava esvaziar o e-mail de reserva dos alertas do outro, e um passo só desligava todos os
+  alertas (V-46).
 
 ## 5. Painel da Infinity
 

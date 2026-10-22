@@ -51,6 +51,8 @@ START_HERE).
   de teste.
 - `next build`: o erro `EPERM` de symlink no `standalone` é esperado no Windows, e o build vale. Defina um `DATABASE_URL`, senão
   a coleta da página `/api/health` falha.
+- Ao esconder o valor de variáveis de ambiente num filtro (`sed`, `grep`), case o **nome inteiro** (`^PAT=`), nunca um prefixo. Um
+  filtro que escondia valores trocou `PATH=` por `PAT=***` e gerou o alarme falso de um token `PAT` no runner (V-49).
 - Falhas que só acontecem no Windows (não são defeito): dois testes de `tests/db/ops.test.ts` (regex `\n` × CRLF; `export.sh`
   sem `zip`).
 
@@ -61,6 +63,9 @@ START_HERE).
 - Use a URL canônica `http://localhost:PORTA`. Com `127.0.0.1`, os formulários com checagem de origem recusam.
 - `reset.sh` precisa de `psql`. Se o seed cair com `P1017`, repita.
 - Para publicar produto de teste com marca provisória, use `tests/db/helpers/legacy-publish.ts`.
+- Tela com mais de um formulário protegido (código do 2FA em Empresa): cada E2E mira o **seu** formulário (`#id`), não um
+  `getByLabel` do código, que acha dois campos. O E2E só roda no CI (~45 min): quem acrescenta um campo de código numa tela já
+  testada procura o `getByLabel` do código nos specs **antes** do push (V-47). Não afrouxe o teste de segurança para ele passar.
 - Capturas:
   - no celular, capture só a área visível (a página inteira deixa barras fixas no meio da imagem);
   - use o mesmo `AUTH_SECRET` no preparo e no servidor quando o dado depender de HMAC;

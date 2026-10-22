@@ -74,6 +74,22 @@ restore, admin actions, DoS, privilege escalation.
 **Não liste ameaças irrelevantes só para preencher relatório.** Cada ameaça citada precisa de um caminho concreto
 no código revisado.
 
+### 4.1 Lições que se repetem
+
+Cada regra vale só quando o diff toca o assunto. Uma regra por lição.
+
+- **Manual e guias do dono são parte da segurança** (V-50, #86). Revise com a lente do código: cada promessa ("o sistema avisa", "o
+  botão X") confere com o código, e o texto diz o que **não** alerta. Todo procedimento sensível (redefinir o 2FA, liberar acesso,
+  devolver dinheiro) traz o passo "confirme quem está pedindo" por um canal já conhecido. Sem ele, o texto leva o dono ao golpe do
+  "perdi o celular".
+- **Inventário de dados vem do código, não da memória** (V-51, #89). "Apagado", "trancado" e "este fornecedor não recebe dado"
+  exigem leitura do código. Ver `infinity-secure-change` §2.
+- **Export ou relatório de titular** (V-53, #94): teste com o titular mais fraco, o visitante sem conta. Ele recebe só o que a tela dele
+  já mostra. Ver `infinity-secure-change` §2.
+- **Regex nova com quantificador (`+`, `*`) sobre grupo de alternativas que se sobrepõem** (`(a|a)+`) precisa de teste de entrada
+  longa com tempo limite: numa linha maliciosa o tempo cresce exponencialmente (V-52, #90). Prefira classe de caracteres.
+- **PRs que se cruzam** (V-46): confira as travas de UM contra os campos que o OUTRO deixa editar. Ver `infinity-coordination` §4.
+
 ## 5. Classificação dos achados
 
 | Classe | Significado |
