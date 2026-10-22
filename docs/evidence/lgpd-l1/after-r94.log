@@ -1,0 +1,22 @@
+# Revisão do #94 (R-08 §13.7): DEPOIS, com o código (em cima de a9c194d). Os testes de before-r94.log passam.
+# Banco _test próprio, uma suíte por vez; as três suítes da conversa com a equipe rodam porque a auditoria da troca de dono
+# passou a gravar 'desde'.
+
+      Tests  17 passed (17)
+=== exit 0 tests/db/privacy-export.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/staff-conversation-review.test.ts
+      Tests  18 passed (18)
+=== exit 0 tests/db/staff-conversation.test.ts
+      Tests  9 passed (9)
+=== exit 0 tests/db/staff-conversation-part2.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/emergency-review.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/quotes.test.ts
+
+=== unitários src/ + config/ (limite do CI)
+ Test Files  116 passed (116)
+      Tests  1088 passed (1088)
+=== typecheck (saída: 0)
+=== lint (saída: 0)

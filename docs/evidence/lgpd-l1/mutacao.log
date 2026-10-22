@@ -1,0 +1,29 @@
+# PROVA DE MUTAÇÃO (M-2 da revisão do #94): cada regra central é desligada de propósito, o teste roda e TEM de falhar;
+# depois o arquivo é restaurado (cópia) e o teste volta a passar (after-r94.log). Banco _test próprio.
+#  0: tirar o ocultamento do R-87 na visão da conta (customer-account.service.ts: const hide = false)
+#  1: tirar o filtro de troca de dono da conversa (privacy-export.service.ts)
+#  2: tirar a restrição das notas internas (D-15 só nos pedidos feitos com a conta)
+#  3: tirar a restrição do cadastro de visitante (A-1)
+
+=== mutação 0: tirar o ocultamento do R-87 (pedido feito sem a conta)
+   × PR-L1 — o arquivo do titular > nunca mais generoso que a conta: nada do pedido sem conta, da conversa antes da troca, da nota do orçamento nem de outro cliente 17ms
+   × revisão do #94 — A-1: titular VISITANTE não recebe os dados de quem comprou > cadastro de visitante: só e-mail, com conta e criado em; nada do nome, telefone e CPF de quem comprou; o operad
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/privacy-export.test.ts
+=== mutação 1: tirar o filtro de troca de dono da conversa
+   × PR-L1 — o arquivo do titular > nunca mais generoso que a conta: nada do pedido sem conta, da conversa antes da troca, da nota do orçamento nem de outro cliente 20ms
+   × revisão do #94 — M-2: troca de dono da conversa pelo FLUXO REAL > a conta nova vê só a partir da troca (inclusive a mensagem que causou a troca); a auditoria da troca grava `desde` 247ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/privacy-export.test.ts
+=== mutação 2: tirar a restrição das notas internas (D-15 só com a conta)
+   × PR-L1 — o arquivo do titular > nunca mais generoso que a conta: nada do pedido sem conta, da conversa antes da troca, da nota do orçamento nem de outro cliente 36ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 16 passed (17)
+=== exit 1 tests/db/privacy-export.test.ts
+=== mutação 3: tirar a restrição do cadastro de visitante (A-1)
+   × revisão do #94 — A-1: titular VISITANTE não recebe os dados de quem comprou > cadastro de visitante: só e-mail, com conta e criado em; nada do nome, telefone e CPF de quem comprou; o operad
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 16 passed (17)
+=== exit 1 tests/db/privacy-export.test.ts

@@ -31,7 +31,9 @@ const GROUPS: { title: string; actions: string[]; prefixes?: string[] }[] = [
     "quote.item.added", "quote.item.updated", "quote.item.removed", "quote.terms.updated", "quote.status.sent", "quote.converted"], prefixes: ["promotion."] },
   // 3ª revisão (B-6): o que um invasor usaria para mexer na loja ou falar com cliente em nome dela
   { title: "Catálogo, pedidos e conversas com clientes", actions: ["product.updated", "product.status.changed", "order.status.cancelled", "return.label.created",
-    "support.case.started_by_staff", "support.staff_message", "support.staff_conversation.limit_reached"] },
+    "support.case.started_by_staff", "support.staff_message", "support.staff_conversation.limit_reached"],
+    // LGPD, PR-L1: exportar os dados de um titular é ação que o dono precisa enxergar (quem exportou, se achou, quanto)
+    prefixes: ["privacy."] },
   // revisão do #88 (S-3): declarar ou revogar a nota fiscal à mão libera ou trava o lançamento — com como foi confirmado
   { title: "Loja e integrações", actions: ["setting.updated", "integration.connected", "integration.disconnected", "import.applied", "import.rolled_back",
     "customer.access_codes_unlocked"], prefixes: ["fiscal."] },
@@ -61,6 +63,12 @@ export type SecurityAuditSummary = {
 /** Detalhe de uma linha do resumo: cabe a lista de contas desativadas no restore (4ª revisão do #72, B4-5); a lista inteira: ops:admin-list-users */
 const DETAIL_MAX = 600;
 const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
+/** Exportação dos dados de um titular (LGPD, PR-L1): se achou e quanto — nunca o e-mail (a auditoria guarda só um resumo dele). */
+const privacyDetail = (after: Record<string, unknown>) => {
+  const c = (after.contagens && typeof after.contagens === "object" ? after.contagens : {}) as Record<string, unknown>;
+  const n = (v: unknown) => termSafe(String(v ?? 0), 6);
+  return after.encontrado === true ? `exportação gerada · pedidos/orçamentos/conversas: ${n(c.pedidos)}/${n(c.orcamentos)}/${n(c.conversas)}` : "e-mail sem cadastro (nada gerado)";
+};
 /** Declaração/revogação fiscal (S-3 do #88): como foi confirmada e de onde veio — "via" ausente = registro anterior à 2ª rodada. */
 const fiscalDetail = (after: Record<string, unknown>) => {
   const o = (after.origem && typeof after.origem === "object" ? after.origem : {}) as Record<string, unknown>;
@@ -102,6 +110,7 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
       r.action.startsWith("fiscal.") ? fiscalDetail(after) : null,
+      r.action === "privacy.export" ? privacyDetail(after) : null,
     ].filter((x): x is string => !!x);
     const by = typeof after.by === "string" ? termSafe(after.by, 80) : null;
     const actor = r.actorId ? users.get(r.actorId) ?? r.actorId : by ? `sistema (por: ${by})` : "sistema";

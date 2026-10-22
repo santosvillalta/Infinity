@@ -753,7 +753,9 @@ export async function sendStaffConversationMessage(user: SessionUser, entity: Co
     if (relinked) {
       await tx.supportCase.update({ where: { id: c.id }, data: { customerId, customerLastReadAt: null } });
       await audit({ actorType: "user", actorId: user.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id,
-        before: { customerId: cur.customer_id }, after: { customerId, cause: "quote_email_changed" } }, tx);
+        // `desde`: instante (relógio do app, o mesmo das mensagens abaixo) a partir do qual a conversa é do dono novo — a LGPD
+        // (PR-L1, revisão do #94) exporta só daí em diante; o createdAt da auditoria vem do banco e pode ficar depois da 1ª mensagem
+        before: { customerId: cur.customer_id }, after: { customerId, cause: "quote_email_changed", desde: now.toISOString() } }, tx);
     }
     if (cur.status === "resolved") await tx.supportMessage.create({ data: { caseId: c.id, authorType: "system", systemCode: "reopened_by_staff", body: SYSTEM_TEXT.reopened_by_staff, createdAt: now } });
     const m = await tx.supportMessage.create({ data: { caseId: c.id, authorType: "staff", authorUserId: user.id, visibility: "public", body, clientKey: i.k, createdAt: new Date(now.getTime() + 1) }, select: { id: true } });

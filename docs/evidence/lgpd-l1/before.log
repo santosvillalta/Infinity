@@ -1,0 +1,16 @@
+# PR-L1 da LGPD (exportar os dados do titular; R-08 §13): o teste novo ANTES do código, na main a5ea97c.
+# Os dados de teste montam sem erro; os testes falham porque o comando ainda não existe (o 1º bloco cai no beforeAll e os
+# demais testes dele ficam "skipped"). Banco _test próprio.
+
+   × PR-L1 — o comando recusa sem escrever nada > opção desconhecida, --opcao=valor, repetida, valor com '-', argumento solto, sem e-mail, operador marcador 6ms
+   × PR-L1 — o comando recusa sem escrever nada > pasta dentro do repositório, pasta inexistente → recusado 3ms
+   × PR-L1 — o comando recusa sem escrever nada > e-mail sem cadastro → nenhum arquivo, auditoria da tentativa sem o e-mail 3ms
+   × PR-L1 — o comando recusa sem escrever nada > nunca sobrescreve: com o .json já existente, recusa, não muda o arquivo e não deixa o .txt pela metade 5ms
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+      Tests  4 failed | 6 skipped (10)
+=== exit 1 tests/db/privacy-export.test.ts

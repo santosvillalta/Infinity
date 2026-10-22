@@ -577,6 +577,16 @@ export async function listCustomerQuotes(access: QuoteAccess) {
 export type CustomerQuote = Awaited<ReturnType<typeof listCustomerQuotes>>[number];
 
 /**
+ * LGPD, PR-L1 (R-08 §13.2): os orçamentos do e-mail para o arquivo do TITULAR — a MESMA visão pública (`publicQuoteView`, com a
+ * regra do R-72: o texto de quem pediu só depois de enviado), todos e sem depender de `QUOTE_PUBLIC_ACCESS` (a chave desliga a
+ * tela, não o direito do titular). Só para o comando do servidor (`ops:privacy-export`), depois da conferência de identidade.
+ */
+export async function quotesForDataSubject(email: string) {
+  const rows = await db.quote.findMany({ where: { email: email.trim().toLowerCase() }, orderBy: { createdAt: "desc" }, select: PUBLIC_QUOTE_SELECT });
+  return rows.map(publicQuoteView);
+}
+
+/**
  * Visão pública pelo número — só para quem tem acesso. Sem acesso, inexistente, número inválido ou consulta fechada
  * (interruptor de rollback) → `null` (a página não distingue os casos). Nunca devolve e-mail, notas internas ou custo.
  */
