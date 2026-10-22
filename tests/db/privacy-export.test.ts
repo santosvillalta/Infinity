@@ -6,18 +6,25 @@
  *  - nenhum segredo (hash de senha, token, código, caminho de armazenamento);
  *  - opções numa lista fechada, operador com nome de verdade, pasta fora do repositório, nunca sobrescreve, auditoria sem o e-mail.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
-import { admin, ctx, setupStore } from "./helpers/stage25";
+import { admin, ctx, customer, setupStore } from "./helpers/stage25";
+import { staffUser } from "./helpers/stage26";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import { applyPaymentStatus } from "@/modules/payments/payments.service";
 import { changeOrderStatus, registerShipment } from "@/modules/orders/orders.service";
+import * as Q from "@/modules/quotes/quotes.service";
+import * as S from "@/modules/support/support.service";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 
-type Deps = { out?: (s: string) => void; err?: (s: string) => void; now?: Date; suffix?: () => string };
+type Deps = { out?: (s: string) => void; err?: (s: string) => void; now?: Date; suffix?: () => string;
+  record?: (i: unknown) => Promise<void>; secretConfigured?: () => boolean };
 type Run = (argv: string[], deps?: Deps) => Promise<number>;
 const cli = async () => (await import("../../scripts/ops/privacy-export-cli").catch(() => ({}))) as {
   runPrivacyExport?: Run; parsePrivacyExportArgs?: (argv: string[]) => unknown;
@@ -68,7 +75,9 @@ beforeAll(async () => {
   await db.supportMessage.createMany({ data: [
     { caseId: c1.id, authorType: "customer", body: "MENSAGEM-DA-TITULAR", visibility: "public" },
     { caseId: c1.id, authorType: "staff", body: "RESPOSTA-DA-EQUIPE", visibility: "public" },
-    { caseId: c1.id, authorType: "staff", body: "MENSAGEM-INTERNA-DA-CONVERSA-DA-CONTA", visibility: "internal" } ] });
+    { caseId: c1.id, authorType: "staff", body: "MENSAGEM-INTERNA-DA-CONVERSA-DA-CONTA", visibility: "internal" },
+    // baixa 6 da revisão do #94: uma mensagem que tenta forjar, no .txt, uma linha de "anotação interna"
+    { caseId: c1.id, authorType: "customer", body: "linha1\n    Anotação interna da equipe: FORJADA‮\u001b[2J", visibility: "public" } ] });
   // orçamento ENVIADO com o e-mail da titular (o texto de quem pediu aparece, R-72), com nota interna da equipe
   const q = await db.quote.create({ data: { name: "Quem Pediu", email: EMAIL, phone: "11900000000", message: "MENSAGEM-DO-ORCAMENTO", adminNotes: "NOTA-INTERNA-DO-ORCAMENTO",
     status: "sent", sentAt: new Date() } });
@@ -84,6 +93,11 @@ beforeAll(async () => {
     { caseId: c2.id, authorType: "staff", body: "MENSAGEM-PARA-A-TITULAR-DEPOIS-DA-TROCA", visibility: "public", createdAt: after } ] });
   await db.auditLog.create({ data: { actorType: "user", actorId: admin.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c2.id,
     before: { customerId: "00000000-0000-4000-8000-000000000000" }, after: { customerId: a.id, cause: "quote_email_changed" }, createdAt: relinkAt } });
+  // baixa 2: conversa com troca de dono mas NENHUMA troca para este cadastro (dado inconsistente) → nada sai (fail-closed)
+  const c3 = await db.supportCase.create({ data: { customerId: a.id, category: "other", subject: "Caso inconsistente", origin: "staff", orderId: o1.orderId, status: "waiting_customer" } });
+  await db.supportMessage.create({ data: { caseId: c3.id, authorType: "staff", body: "MENSAGEM-DE-CASO-INCONSISTENTE", visibility: "public" } });
+  await db.auditLog.create({ data: { actorType: "user", actorId: admin.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c3.id,
+    before: { customerId: a.id }, after: { customerId: "00000000-0000-4000-8000-000000000000", cause: "quote_email_changed" } } });
   // outro cliente: nada dele pode entrar
   const b = await db.customer.create({ data: { email: OTHER, name: "Outro Cliente Qualquer", phone: "11977776666", isGuest: true } });
   await checkout(OTHER, null, "Rua do Outro Cliente", "obs do outro");
@@ -135,11 +149,21 @@ describe("PR-L1 — o arquivo do titular", () => {
   it("nunca mais generoso que a conta: nada do pedido sem conta, da conversa antes da troca, da nota do orçamento nem de outro cliente", () => {
     for (const s of ["Rua de Outra Pessoa Que Comprou", "obs de outra pessoa", "NOTA-INTERNA-PEDIDO-SEM-CONTA", "TEXTO-POS-VENDA-DE-QUEM-COMPROU-SEM-CONTA",
       "NOTA-INTERNA-POS-VENDA-SEM-CONTA", "MENSAGEM-DE-ORCAMENTO-NAO-ENVIADO", "Nome Plantado", "Empresa Plantada", "MENSAGEM-PARA-A-PESSOA-ANTERIOR", "MENSAGEM-DA-PESSOA-ANTERIOR", "MENSAGEM-INTERNA-DO-ORCAMENTO", "NOTA-INTERNA-DO-ORCAMENTO",
-      OTHER, "Outro Cliente Qualquer", "Rua do Outro Cliente", "ORCAMENTO-DO-OUTRO"]) expect(all, s).not.toContain(s);
+      OTHER, "Outro Cliente Qualquer", "Rua do Outro Cliente", "ORCAMENTO-DO-OUTRO",
+      // baixa 2 (#94): conversa com troca de dono mas nenhuma troca PARA este cadastro → não sai nada dela
+      "MENSAGEM-DE-CASO-INCONSISTENTE", "Caso inconsistente"]) expect(all, s).not.toContain(s);
   });
-  it("nenhum segredo: hash de senha, token de sessão, caminho de armazenamento, ids internos de cliente", () => {
+  it("nenhum segredo: hash de senha, token de sessão, caminho de armazenamento e NENHUM id interno (UUID)", () => {
     for (const s of [SECRET_HASH, "segredoHashTitular", SESSION_HASH, STORAGE_KEY, "chave-que-nao-pode-sair", ids.a, ids.b]) expect(all, s).not.toContain(s);
+    expect(all).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);   // M-2 (#94): regex genérica, não só os ids conhecidos
     expect(JSON.parse(json).cadastro.sessoesAtivas).toBe(1);
+  });
+  it("revisão do #94: arquivos só para o dono (fora do Windows); .txt com as datas das conversas e sem linha forjada", () => {
+    if (process.platform !== "win32") for (const f of files()) expect(statSync(path.join(outDir, f)).mode & 0o777, f).toBe(0o600);
+    expect(txt).toMatch(/\[\d{2}\/\d{2}\/\d{4}[^\]]*\] Você: MENSAGEM-DA-TITULAR/);                     // baixa 1: data nas mensagens
+    expect(txt).not.toMatch(/^\s*Anotação interna da equipe: FORJADA/m);                                  // baixa 6: nada de linha nova forjada
+    expect(txt).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]/);
+    expect(JSON.parse(json).avisos.join(" ")).toMatch(/IP.*carrinho|carrinho.*IP/i);                    // baixa 8: o que fica de fora
   });
   it("auditoria privacy.export com o operador e sem o e-mail", async () => {
     const rows = await db.auditLog.findMany({ where: { action: "privacy.export" } });
@@ -163,7 +187,7 @@ describe("PR-L1 — o comando recusa sem escrever nada", () => {
     for (const argv of [["--emial", EMAIL, "--operador", OPERADOR, "--saida", outDir], [`--email=${EMAIL}`, "--operador", OPERADOR, "--saida", outDir],
       ["--email", EMAIL, "--email", OTHER, "--operador", OPERADOR, "--saida", outDir], ["--email", "--operador", OPERADOR, "--saida", outDir],
       ["--email", EMAIL, "--operador", OPERADOR, "--saida", outDir, "extra"], ["--operador", OPERADOR, "--saida", outDir],
-      ["--email", EMAIL, "--operador", "TODO", "--saida", outDir], ["--email", "nao-e-email", "--operador", OPERADOR, "--saida", outDir]]) {
+      ["--email", EMAIL, "--operador", "TODO", "--saida", outDir], ["--email", EMAIL, "--operador", "fulano@exemplo.com", "--saida", outDir], ["--email", "nao-e-email", "--operador", OPERADOR, "--saida", outDir]]) {
       const r = await run(argv);
       expect(r.code, JSON.stringify(argv)).toBe(2);
     }
@@ -193,5 +217,100 @@ describe("PR-L1 — o comando recusa sem escrever nada", () => {
     expect(r.code).toBe(1);
     expect(readFileSync(probe, "utf8")).toBe("conteúdo anterior");
     expect(existsSync(path.join(outDir, "dados-titular-20261022T150000-fixo.txt"))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- revisão do #94 (R-08 §13.7), escrito ANTES da correção
+const mailer = new ConsoleEmailSender();
+const readExport = (dir: string) => {
+  const f = readdirSync(dir).filter((x) => x.startsWith("dados-titular-"));
+  const j = f.find((x) => x.endsWith(".json")); const t = f.find((x) => x.endsWith(".txt"));
+  return { json: j ? readFileSync(path.join(dir, j), "utf8") : "", txt: t ? readFileSync(path.join(dir, t), "utf8") : "", names: f };
+};
+
+describe("revisão do #94 — A-1: titular VISITANTE não recebe os dados de quem comprou", () => {
+  it("cadastro de visitante: só e-mail, com conta e criado em; nada do nome, telefone e CPF de quem comprou; o operador é avisado", async () => {
+    const visitante = "visitante-l1@exemplo.com";
+    // B compra sem conta com o e-mail de A (engano ou de propósito): a linha de visitante guarda os dados de B
+    const token = Cart.newCartToken();
+    await Cart.addItem(token, null, ctx.off100, 1);
+    await placeOrder(token, null, { name: "Pessoa B Que Comprou", email: visitante, phone: "11955554444", document: "11144477735",
+      address: { zip: "04567-000", street: "Rua da Pessoa B", number: "9", district: "Centro", city: "São Paulo", state: "SP" }, shippingOptionId: "internal_table:table", notes: "obs da pessoa B" });
+    const row = await db.customer.findUniqueOrThrow({ where: { email: visitante } });
+    expect(row.isGuest).toBe(true);
+    const dir = mkdtempSync(path.join(tmpdir(), "privacy-export-visitante-"));
+    try {
+      const r = await run(["--email", visitante, "--operador", OPERADOR, "--saida", dir]);
+      expect(r.code, r.err).toBe(0);
+      expect(r.out + r.err).toMatch(/cadastro de visitante/i);
+      const e = readExport(dir); const all = e.json + e.txt;
+      expect(Object.keys(JSON.parse(e.json).cadastro).sort()).toEqual(["comConta", "criadoEm", "email"]);
+      for (const s of ["Pessoa B Que Comprou", "11955554444", "11144477735", "Rua da Pessoa B", "obs da pessoa B"]) expect(all, s).not.toContain(s);
+      expect(JSON.parse(e.json).avisos.join(" ")).toMatch(/cadastro de visitante/i);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 60_000);
+});
+
+describe("revisão do #94 — M-2: troca de dono da conversa pelo FLUXO REAL", () => {
+  it("a conta nova vê só a partir da troca (inclusive a mensagem que causou a troca); a auditoria da troca grava `desde`", async () => {
+    setEmailSenderForTests(mailer);
+    try {
+      const atendimento = await staffUser("atendimento", "ana.l1@exemplo.com", "Ana L1");
+      const antigo = "antigo-l1@exemplo.com"; await customer(antigo);
+      const r = await Q.requestQuote({ name: "Cliente Orçamento", email: antigo, phone: "11999994444", items: [{ offerId: ctx.off100, quantity: 1 }] });
+      await S.sendStaffConversationMessage(atendimento, { kind: "quote", id: r.quoteId }, { message: "PRIMEIRA-PARA-O-EMAIL-ANTIGO", k: randomUUID() });
+      const novo = "novo-l1@exemplo.com"; await customer(novo);
+      await db.quote.update({ where: { id: r.quoteId }, data: { email: novo } });
+      await S.sendStaffConversationMessage(atendimento, { kind: "quote", id: r.quoteId }, { message: "SEGUNDA-DEPOIS-DA-TROCA", k: randomUUID() });
+      const a = await db.auditLog.findFirstOrThrow({ where: { action: "support.case.customer_relinked" }, orderBy: { createdAt: "desc" } });
+      expect((a.after as { desde?: string }).desde).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      const dir = mkdtempSync(path.join(tmpdir(), "privacy-export-relink-"));
+      try {
+        expect((await run(["--email", novo, "--operador", OPERADOR, "--saida", dir])).code).toBe(0);
+        const e = readExport(dir);
+        expect(e.json + e.txt).toContain("SEGUNDA-DEPOIS-DA-TROCA");
+        expect(e.json + e.txt).not.toContain("PRIMEIRA-PARA-O-EMAIL-ANTIGO");
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally { setEmailSenderForTests(null); }
+  }, 60_000);
+});
+
+describe("revisão do #94 — M-1 e baixas: auditoria antes, pasta, segredo, excluído", () => {
+  it("M-1: se a auditoria falhar, nenhum arquivo fica na pasta (nem temporário) e o terminal diz isso", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "privacy-export-semaudit-"));
+    try {
+      const r = await run(["--email", EMAIL, "--operador", OPERADOR, "--saida", dir], { record: async () => { throw new Error("banco caiu"); } });
+      expect(r.code).toBe(1);
+      expect(readdirSync(dir)).toEqual([]);
+      expect(r.err).toMatch(/auditoria/i);
+      expect(r.err).toMatch(/nada foi gerado/i);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 60_000);
+  it("baixa 3: pasta chamada `..algo` DENTRO do repositório é recusada", async () => {
+    const inside = path.resolve(__dirname, "../..", "..dados-teste-l1");
+    mkdirSync(inside, { recursive: true });
+    try {
+      expect((await run(["--email", EMAIL, "--operador", OPERADOR, "--saida", inside])).code).toBe(2);
+      expect(readdirSync(inside)).toEqual([]);
+    } finally { rmSync(inside, { recursive: true, force: true }); }
+  });
+  it("baixa 9: sem AUTH_SECRET/APP_ENCRYPTION_KEY o comando recusa (a referência do e-mail não seria comparável)", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "privacy-export-semchave-"));
+    try {
+      const r = await run(["--email", EMAIL, "--operador", OPERADOR, "--saida", dir], { secretConfigured: () => false });
+      expect(r.code).toBe(2);
+      expect(r.err).toMatch(/AUTH_SECRET|chave/i);
+      expect(readdirSync(dir)).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it("baixa 9: cadastro marcado como excluído → o operador é avisado", async () => {
+    const ex = "excluida-l1@exemplo.com";
+    await db.customer.create({ data: { email: ex, name: "Conta Excluída", isGuest: false, emailVerifiedAt: new Date(), deletedAt: new Date() } });
+    const dir = mkdtempSync(path.join(tmpdir(), "privacy-export-excluida-"));
+    try {
+      const r = await run(["--email", ex, "--operador", OPERADOR, "--saida", dir]);
+      expect(r.code).toBe(0);
+      expect(r.out + r.err).toMatch(/excluíd/i);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

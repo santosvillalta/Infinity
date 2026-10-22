@@ -529,3 +529,23 @@ e-mail, pode falar de **outra pessoa**: pelo R-87, quem tem o e-mail pode não s
     registra (o nome do operador é declarado por ele);
   - o arquivo fica na pasta até ser apagado à mão (o comando lembra);
   - no Windows, a permissão "só o dono lê" não vale (o servidor é Linux).
+
+### 13.7 Revisão do #94: desenho da correção ANTES do código
+| # | Achado | Correção |
+|---|---|---|
+| **A-1** (alta) | O bloco "cadastro" de um **visitante** (`isGuest`, ou e-mail nunca confirmado) entregava nome, telefone e CPF/CNPJ **de quem comprou ou pediu orçamento** ao dono do e-mail. O próprio R-104 apaga esses campos quando a linha vira conta, porque podem ser de outra pessoa | Para visitante ou e-mail não confirmado, o cadastro leva **só** `email`, `comConta` e `criadoEm`. Endereços salvos e consentimentos também não vão. O arquivo e o terminal avisam: "cadastro de visitante: nome, telefone e documento omitidos, porque podem ser de quem comprou". Teste com titular visitante e os dados de outra pessoa |
+| **M-1** | A auditoria era gravada **depois** dos arquivos: se ela falhasse, os arquivos ficavam na pasta sem registro | Grava os dois arquivos com **nome temporário**, audita e só então renomeia. Se a auditoria falhar, apaga os temporários e diz isso. Se algo não puder ser apagado, diz **qual** |
+| **M-2** | Testes fracos: titular sempre com conta; troca de dono escrita à mão; "sem ids" só procurava dois ids | Teste com **titular visitante**; troca de dono pelo **fluxo real** (`sendStaffConversationMessage` + troca do e-mail do orçamento); nenhum UUID no arquivo (regex genérica); permissão `0o600` (fora do Windows); falha da auditoria; cadastro excluído. **Prova de mutação** em `docs/evidence/lgpd-l1/mutacao.log`: tirar o ocultamento do R-87, o filtro de troca de dono e a restrição das notas internas, e ver o teste falhar |
+| Baixa 1 | O `.txt` saía sem as datas das conversas | As conversas passam pela mesma limpeza (data em texto) |
+| Baixa 2 | Com troca de dono e **nenhuma** troca para este cadastro, saía tudo; e a 1ª mensagem depois da troca podia ficar de fora (relógio do banco × do app) | Sem troca para este cadastro ⇒ **nenhuma** mensagem. A auditoria da troca (`support.case.customer_relinked`) passa a gravar `desde`, o instante da mensagem que causou a troca, e o arquivo usa esse instante |
+| Baixa 3 | Uma pasta chamada `..dados` **dentro** do repositório passava | Comparação exata: `..` ou `..` + separador |
+| Baixa 4 | "O arquivo completo foi apagado" aparecia mesmo se não tivesse sido | Com o fluxo de temporários, a mensagem diz o que foi apagado de fato |
+| Baixa 6 | No `.txt`, quebra de linha, U+202E ou ESC numa mensagem forjavam uma "Anotação interna da equipe" falsa | Texto do `.txt` sem caractere de controle ou invisível; continuação de linha sempre recuada |
+| Baixa 8 | Cortes silenciosos (quantidade de mensagens, pós-vendas, eventos) e o que fica de fora não eram ditos | Uma linha em `avisos`: o arquivo segue os limites das telas e não traz IP do consentimento, e-mails enviados nem carrinho |
+| Baixa 9 | `--operador` aceitava "@" (com as opções trocadas, o e-mail iria para a auditoria); sem `AUTH_SECRET`/`APP_ENCRYPTION_KEY`, a referência usava uma chave aleatória; cadastro excluído saía sem aviso | Operador com "@" recusado; comando **recusado sem a chave**; aviso ao operador quando o cadastro está marcado como excluído |
+
+**Para depois** (`NEXT_STEPS.md`):
+- e-mail por pergunta no terminal, em vez de opção (baixa 5);
+- guarda de quem chama `buildPrivacyExport`/`quotesForDataSubject`, como a do R-71, restrita a `scripts/ops` (baixa 7);
+- pasta sincronizada com nuvem, nome 8.3 do Windows e pastas de upload (baixa 3, sub);
+- `Promise.all` com milhares de conversas (ideia de ataque d).
