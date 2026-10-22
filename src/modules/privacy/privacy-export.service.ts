@@ -55,7 +55,11 @@ const NOTES = [
   "Orçamentos mostram o texto de quem pediu só depois que a loja enviou o orçamento.",
   "Fotos, notas fiscais em PDF e etiquetas são listadas aqui; os arquivos podem ser pedidos pelo mesmo canal.",
   "Senha, códigos de acesso e chaves de sessão nunca entram: a loja guarda só uma versão embaralhada da senha, que não serve para lê-la.",
+  // baixa 8 da revisão do #94: o que o arquivo corta e o que fica de fora
+  "O arquivo segue os mesmos limites das telas da conta (por exemplo: até 20 endereços, 20 pedidos de pós-venda por pedido e 20 eventos de rastreio). Não traz o IP do consentimento, os e-mails enviados pela loja nem o carrinho.",
 ];
+/** A-1 da revisão do #94: a linha de visitante guarda os dados de QUEM COMPROU, que pode não ser o dono do e-mail (R-104). */
+export const GUEST_NOTICE = "Cadastro de visitante: nome, telefone e documento omitidos, porque podem ser de quem comprou ou pediu orçamento com este e-mail.";
 
 async function allCases(customerId: string) {
   const first = await listCustomerCases(customerId, 1);
@@ -73,14 +77,19 @@ async function conversations(customerId: string) {
     const relinks = await db.auditLog.findMany({ where: { action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id },
       orderBy: { createdAt: "desc" }, select: { createdAt: true, after: true } });
     const lastToMe = relinks.find((r) => (r.after as { customerId?: string } | null)?.customerId === customerId);
-    const from = lastToMe?.createdAt ?? null;
+    // baixa 2 da revisão do #94: houve troca de dono, mas nenhuma PARA este cadastro (dado inconsistente) → nada sai (lado seguro)
+    if (relinks.length > 0 && !lastToMe) continue;
+    // `desde` (gravado pela troca, relógio do app, o mesmo das mensagens) vale mais que o createdAt da auditoria (relógio do banco)
+    const desde = (lastToMe?.after as { desde?: unknown } | undefined)?.desde;
+    const from = typeof desde === "string" && !Number.isNaN(Date.parse(desde)) ? new Date(desde) : lastToMe?.createdAt ?? null;
     const own = relinks.length === 0 && !meta?.quoteId && meta?.order?.placedWithoutAccount !== true;
     const messages = c.messages.filter((m) => !from || m.at >= from).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
       anexos: m.attachments.map((a) => ({ arquivo: a.fileName, tipo: a.contentType, bytes: a.sizeBytes })) }));
     const internas = own ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
       select: { body: true, createdAt: true } })).map((m) => ({ de: "Equipe Infinity (anotação interna)", em: m.createdAt, texto: m.body })) : [];
-    out.push({ numero: c.number, assunto: c.subject, categoria: c.categoryLabel, tipo: c.intentLabel, situacao: c.statusLabel, abertaEm: c.createdAt,
-      pedido: c.orderNumber, sobreDevolucao: c.aboutReturn, ...(from ? { mostradaDesde: from } : {}), mensagens: messages, ...(internas.length ? { anotacoesInternas: internas } : {}) });
+    // baixa 1 da revisão do #94: a mesma limpeza das outras partes (datas viram texto e chegam ao .txt)
+    out.push(stripScreenFields({ numero: c.number, assunto: c.subject, categoria: c.categoryLabel, tipo: c.intentLabel, situacao: c.statusLabel, abertaEm: c.createdAt,
+      pedido: c.orderNumber, sobreDevolucao: c.aboutReturn, ...(from ? { mostradaDesde: from } : {}), mensagens: messages, ...(internas.length ? { anotacoesInternas: internas } : {}) }));
   }
   return out;
 }
@@ -104,12 +113,17 @@ async function orders(customerId: string) {
 }
 
 /** O arquivo do titular (e o id do cadastro, só para a auditoria), ou `null` se não há cadastro nem orçamento com o e-mail. Só leitura. */
-export async function buildPrivacyExport(rawEmail: string, now = new Date()): Promise<{ arquivo: PrivacyExport; customerId: string | null } | null> {
+export async function buildPrivacyExport(rawEmail: string, now = new Date()): Promise<{ arquivo: PrivacyExport; customerId: string | null; operador: string[] } | null> {
   const email = rawEmail.trim().toLowerCase();
   const c = await db.customer.findUnique({ where: { email }, select: { id: true, name: true, email: true, phone: true, document: true, documentType: true,
     companyName: true, isGuest: true, emailVerifiedAt: true, createdAt: true, passwordChangedAt: true, deletedAt: true } });
   const quotes = (await quotesForDataSubject(email)).map(stripScreenFields);
   if (!c && quotes.length === 0) return null;
+  // A-1: visitante, ou e-mail nunca confirmado → o cadastro, os endereços e os consentimentos podem ser de outra pessoa
+  const restricted = !!c && (c.isGuest || !c.emailVerifiedAt);
+  const operador: string[] = [];
+  if (restricted) operador.push(GUEST_NOTICE);
+  if (c?.deletedAt) operador.push(`Atenção: este cadastro está marcado como excluído em ${c.deletedAt.toISOString().slice(0, 10)}.`);
   const [addresses, consents, sessions, orderList, cases] = c ? await Promise.all([
     listCustomerAddresses(c.id),
     db.consent.findMany({ where: { customerId: c.id }, orderBy: { acceptedAt: "asc" }, select: { kind: true, version: true, acceptedAt: true } }),
@@ -119,29 +133,34 @@ export async function buildPrivacyExport(rawEmail: string, now = new Date()): Pr
   ]) : [[], [], 0, [], []];
   const arquivo: PrivacyExport = {
     geradoEm: now.toISOString(),
-    avisos: NOTES,
-    cadastro: c ? stripScreenFields({ nome: c.name, email: c.email, telefone: c.phone, documento: c.document, tipoDocumento: c.documentType, razaoSocial: c.companyName,
-      comConta: !c.isGuest, emailConfirmadoEm: c.emailVerifiedAt, criadoEm: c.createdAt, senhaTrocadaEm: c.passwordChangedAt, excluidoEm: c.deletedAt,
-      sessoesAtivas: sessions }) as Record<string, unknown> : null,
-    enderecos: (addresses as unknown[]).map(stripScreenFields),
-    consentimentos: (consents as unknown[]).map(stripScreenFields),
+    avisos: restricted ? [GUEST_NOTICE, ...NOTES] : NOTES,
+    cadastro: !c ? null : restricted
+      ? stripScreenFields({ email: c.email, comConta: false, criadoEm: c.createdAt }) as Record<string, unknown>
+      : stripScreenFields({ nome: c.name, email: c.email, telefone: c.phone, documento: c.document, tipoDocumento: c.documentType, razaoSocial: c.companyName,
+        comConta: !c.isGuest, emailConfirmadoEm: c.emailVerifiedAt, criadoEm: c.createdAt, senhaTrocadaEm: c.passwordChangedAt, excluidoEm: c.deletedAt,
+        sessoesAtivas: sessions }) as Record<string, unknown>,
+    enderecos: restricted ? [] : (addresses as unknown[]).map(stripScreenFields),
+    consentimentos: restricted ? [] : (consents as unknown[]).map(stripScreenFields),
     pedidos: orderList as unknown[],
     orcamentos: quotes,
     conversas: cases as unknown[],
   };
-  return { arquivo, customerId: c?.id ?? null };
+  return { arquivo, customerId: c?.id ?? null, operador };
 }
 
 const brl = (cents: unknown) => (typeof cents === "number" ? (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—");
 const dt = (v: unknown) => (typeof v === "string" && v ? new Date(v).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
-const s = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
+/** Texto para o .txt: quebras de linha do conteúdo viram " ⏎ " e caractere de controle/invisível vira espaço (baixa 6 do #94). */
+const txtSafe = (v: string) => v.replace(/\r\n|\r|\n/g, " ⏎ ").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ");
+const s = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : txtSafe(String(v)));
 
 /** Resumo legível (pt-BR) do mesmo conteúdo; o detalhe completo fica no .json. */
 export function privacyExportText(e: PrivacyExport): string {
   const L: string[] = [`SEUS DADOS NA INFINITY TECHNOLOGY — gerado em ${dt(e.geradoEm)}`, "", ...e.avisos.map((a) => `• ${a}`), ""];
   const c = e.cadastro as Record<string, unknown> | null;
   L.push("CADASTRO");
-  if (c) L.push(`Nome: ${s(c.nome)}`, `E-mail: ${s(c.email)}`, `Telefone: ${s(c.telefone)}`, `CPF/CNPJ: ${s(c.documento)}`, `Razão social: ${s(c.razaoSocial)}`,
+  if (c && c.comConta === false && !("nome" in c)) L.push(`E-mail: ${s(c.email)}`, "Com conta: não", `Cadastro criado em: ${dt(c.criadoEm)}`);
+  else if (c) L.push(`Nome: ${s(c.nome)}`, `E-mail: ${s(c.email)}`, `Telefone: ${s(c.telefone)}`, `CPF/CNPJ: ${s(c.documento)}`, `Razão social: ${s(c.razaoSocial)}`,
     `Com conta: ${c.comConta ? "sim" : "não"}`, `E-mail confirmado em: ${dt(c.emailConfirmadoEm)}`, `Cadastro criado em: ${dt(c.criadoEm)}`, `Sessões abertas agora: ${s(c.sessoesAtivas)}`);
   else L.push("Sem cadastro (só orçamentos com este e-mail).");
   L.push("", `ENDEREÇOS SALVOS (${e.enderecos.length})`);

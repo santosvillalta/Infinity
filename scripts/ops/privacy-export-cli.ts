@@ -9,9 +9,10 @@
  *  - O terminal mostra os nomes dos arquivos e as contagens, nunca o conteúdo.
  */
 import { randomBytes } from "node:crypto";
-import { realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { env } from "@config/env";
 import { declarerProblem } from "@/lib/declarations";
 import { buildPrivacyExport, privacyExportText, recordPrivacyExport } from "@/modules/privacy/privacy-export.service";
 import { termSafe } from "@/modules/ops/security-audit";
@@ -40,6 +41,8 @@ export function parsePrivacyExportArgs(argv: string[]): PrivacyExportArgs | { er
   const operador = got.get("--operador")!.trim();
   const p = declarerProblem(operador);
   if (p) return { error: `operador ${p}` };
+  // baixa 9 da revisão do #94: com as opções trocadas, o e-mail iria parar na auditoria como "operador"
+  if (operador.includes("@")) return { error: "operador não pode ter @ (parece um e-mail)" };
   return { email: email.data, operador, saida: got.get("--saida")!.trim() };
 }
 
@@ -52,41 +55,77 @@ export function outputDirProblem(dir: string, repoRoot = REPO_ROOT): string | nu
   } catch { return "a pasta não existe"; }
   const norm = (x: string) => (process.platform === "win32" ? x.toLowerCase() : x);
   const rel = path.relative(norm(realpathSync(repoRoot)), norm(real));
-  if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) return "fica dentro do repositório (o arquivo tem dado pessoal e não pode ir para um commit)";
+  // baixa 3 da revisão do #94: "..dados" NÃO é sair do repositório — só ".." ou ".." + separador (ou outro disco) é
+  const outside = rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  if (!outside) return "fica dentro do repositório (o arquivo tem dado pessoal e não pode ir para um commit)";
   return null;
 }
 
-type Deps = { out?: (s: string) => void; err?: (s: string) => void; now?: Date; suffix?: () => string };
+type Deps = { out?: (s: string) => void; err?: (s: string) => void; now?: Date; suffix?: () => string;
+  /** para teste: simular a falha da auditoria (M-1) e a falta da chave do servidor (baixa 9) */
+  record?: typeof recordPrivacyExport; secretConfigured?: () => boolean };
+
+/** Apaga o que der; devolve os que NÃO puderam ser apagados (para dizer ao operador exatamente o que ficou). */
+function removeAll(paths: string[]): string[] {
+  const left: string[] = [];
+  for (const p of paths) { try { if (existsSync(p)) unlinkSync(p); } catch { left.push(path.basename(p)); } }
+  return left;
+}
 
 /** Roda o comando. Devolve 0 (arquivo gerado), 1 (sem cadastro ou não deu para gravar) ou 2 (uso errado). */
 export async function runPrivacyExport(argv: string[], deps: Deps = {}): Promise<number> {
   const out = deps.out ?? ((s: string) => console.log(s)); const err = deps.err ?? ((s: string) => console.error(s));
+  const record = deps.record ?? recordPrivacyExport;
   const a = parsePrivacyExportArgs(argv);
   if ("error" in a) { err(`Recusado: ${a.error}. Nada foi gerado.`); err(USAGE); return 2; }
+  // baixa 9: sem a chave do servidor a referência do e-mail usaria uma chave aleatória do processo e não se compararia depois
+  if (!(deps.secretConfigured ?? (() => !!(env.AUTH_SECRET || env.APP_ENCRYPTION_KEY)))()) {
+    err("Recusado: sem AUTH_SECRET ou APP_ENCRYPTION_KEY a referência do e-mail na auditoria não seria comparável. Configure a chave do servidor. Nada foi gerado.");
+    return 2;
+  }
   const dirProblem = outputDirProblem(a.saida);
   if (dirProblem) { err(`Recusado: a pasta de saída ${dirProblem}. Nada foi gerado.`); return 2; }
 
   const now = deps.now ?? new Date();
   const built = await buildPrivacyExport(a.email, now);
   if (!built) {
-    await recordPrivacyExport({ operador: a.operador, email: a.email, customerId: null, encontrado: false });
-    err("Nenhum cadastro nem orçamento com esse e-mail. Nada foi gerado (a tentativa ficou registrada na auditoria, sem o e-mail).");
+    try { await record({ operador: a.operador, email: a.email, customerId: null, encontrado: false }); }
+    catch { err("A auditoria da tentativa falhou (o banco respondeu com erro)."); }
+    err("Nenhum cadastro nem orçamento com esse e-mail. Nada foi gerado (a tentativa fica registrada na auditoria, sem o e-mail).");
     return 1;
   }
   const base = `dados-titular-${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}-${(deps.suffix ?? (() => randomBytes(3).toString("hex")))()}`;
-  const jsonPath = path.join(a.saida, `${base}.json`); const txtPath = path.join(a.saida, `${base}.txt`);
+  const final = { json: path.join(a.saida, `${base}.json`), txt: path.join(a.saida, `${base}.txt`) };
+  const temp = { json: `${final.json}.parcial`, txt: `${final.txt}.parcial` };
+  if (existsSync(final.json) || existsSync(final.txt)) { err("Já existe um arquivo com esse nome na pasta; nada foi mexido. Nada foi gerado."); return 1; }
+  // M-1 da revisão do #94: grava com nome TEMPORÁRIO, audita, e só então dá o nome final. Se a auditoria falhar, nada fica
   try {
-    writeFileSync(jsonPath, JSON.stringify(built.arquivo, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  } catch { err("Não deu para gravar o arquivo (já existe um com esse nome ou a pasta não aceita). Nada foi gerado."); return 1; }
-  try {
-    writeFileSync(txtPath, privacyExportText(built.arquivo), { flag: "wx", mode: 0o600 });
+    writeFileSync(temp.json, JSON.stringify(built.arquivo, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+    writeFileSync(temp.txt, privacyExportText(built.arquivo), { flag: "wx", mode: 0o600 });
   } catch {
-    try { unlinkSync(jsonPath); } catch { /* o .json fica: avisado abaixo */ }
-    err("Não deu para gravar o resumo; o arquivo completo foi apagado. Nada foi gerado.");
+    const left = removeAll([temp.json, temp.txt]);
+    err(left.length ? `Não deu para gravar os arquivos, e NÃO deu para apagar: ${left.join(", ")} — apague à mão. Nada foi gerado.`
+      : "Não deu para gravar os arquivos (a pasta não aceita?); os temporários foram apagados. Nada foi gerado.");
     return 1;
   }
   const contagens = { pedidos: built.arquivo.pedidos.length, orcamentos: built.arquivo.orcamentos.length, conversas: built.arquivo.conversas.length };
-  await recordPrivacyExport({ operador: a.operador, email: a.email, customerId: built.customerId, encontrado: true, contagens });
+  try {
+    await record({ operador: a.operador, email: a.email, customerId: built.customerId, encontrado: true, contagens });
+  } catch {
+    const left = removeAll([temp.json, temp.txt]);
+    err(left.length ? `A auditoria falhou e NÃO deu para apagar: ${left.join(", ")} — apague à mão agora (tem dado pessoal). Nada foi gerado.`
+      : "A auditoria falhou (o banco respondeu com erro); os arquivos temporários foram apagados. Nada foi gerado.");
+    return 1;
+  }
+  try {
+    renameSync(temp.json, final.json); renameSync(temp.txt, final.txt);
+  } catch {
+    const left = removeAll([temp.json, temp.txt, final.json, final.txt]);
+    err(left.length ? `Não deu para dar o nome final, e NÃO deu para apagar: ${left.join(", ")} — apague à mão. A auditoria registrou a exportação.`
+      : "Não deu para dar o nome final aos arquivos; eles foram apagados. A auditoria registrou a exportação, mas nada ficou na pasta.");
+    return 1;
+  }
+  for (const w of built.operador) out(`AVISO: ${w}`);
   out(`Arquivos gerados em ${a.saida}:`);
   out(`  ${base}.json (completo, formato aberto)`);
   out(`  ${base}.txt (resumo para ler)`);

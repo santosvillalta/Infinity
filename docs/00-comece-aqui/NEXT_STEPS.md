@@ -76,6 +76,12 @@ existem**, e **não há forma segura de apagar à mão** (R-08 §12.3). **Data-l
 **Alternativa:** só publicar a política quando o PR-L1 e o PR-L2 estiverem no ar. Enquanto o PR-L1/L2 não existirem, a seção 7 da política só promete
 analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia ficam em "Para acrescentar depois" do mesmo arquivo).
 - Data de publicação da política: **ainda não publicada** → data-limite do PR-L2 e do PR-L4: **a definir na publicação (+ 5 meses)**.
+- **Pendências do PR-L1** (`pnpm ops:privacy-export`; revisão do #94, baixas que não entraram; R-08 §13.7):
+  - pedir o e-mail por pergunta no terminal, e não como opção: hoje ele vai para o histórico do shell e para a lista de processos;
+  - guarda de quem chama `buildPrivacyExport` e `quotesForDataSubject` (eles devolvem tudo por e-mail, sem prova), como a do R-71,
+    restrita a `scripts/ops`. Uma rota futura que os importe viraria acesso a dado de outra pessoa;
+  - recusar também pasta sincronizada com nuvem, nome curto 8.3 do Windows e as pastas de upload como saída;
+  - conversas em lote: hoje um cadastro com milhares de conversas abre muitas consultas ao mesmo tempo.
 
 ## PÓS-LANÇAMENTO (backlog, decisões do dono)
 Detalhes em [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md): etiqueta de envio e rastreio integrados a vários serviços de frete
