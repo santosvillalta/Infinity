@@ -549,3 +549,185 @@ e-mail, pode falar de **outra pessoa**: pelo R-87, quem tem o e-mail pode não s
 - guarda de quem chama `buildPrivacyExport`/`quotesForDataSubject`, como a do R-71, restrita a `scripts/ops` (baixa 7);
 - pasta sincronizada com nuvem, nome 8.3 do Windows e pastas de upload (baixa 3, sub);
 - `Promise.all` com milhares de conversas (ideia de ataque d).
+
+## 14. PR-L2 (LGPD parte 3): anonimizar o titular — desenho, impacto e rollback ANTES do código (22/10/2026)
+
+Escrito **antes** do código (regra do `CLAUDE.md`: mexe em acesso, pedido, dado pessoal e migration). Cobre o passo 6 do §5, o §4.2
+(fechar os caminhos pelo e-mail antigo), o §4.3 (pré-condições), o §4.4 (o que acontece com cada dado), o §4.5 (lápide e backup),
+G-14, G-15, G-16 (a parte da exclusão), G-19 e G-20. **Sem tela e sem e-mail novo**: é um comando de terminal, como o `ops:privacy-export`.
+A carência de 7 dias (D-4) e o botão "excluir minha conta" ficam para o PR-L3; a limpeza por prazo, para o PR-L4.
+
+### 14.1 Os comandos
+
+| Comando | Para quê |
+|---|---|
+| `pnpm ops:privacy-anonymize --email "<e-mail>" --operador "<nome>" --pedido "<referência no registro>"` | anonimizar o titular, no servidor, depois de confirmar a identidade (§5 passo 2) |
+| `pnpm ops:privacy-tombstones --exportar` e/ou `--saida "<pasta fora do repositório>"` | mandar de novo a **lista de fora** ao destino do backup, ou gravar uma cópia dela |
+| `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" [--pasta "<pasta dos arquivos restaurados>"]` | reaplicar as lápides num banco restaurado (o `restore.sh` chama este) |
+| `pnpm ops:backup-restore … --lapides "<arquivo>"` (ou `--sem-lapides`) | o restore do backup fora do PC reaplica a lista antes de liberar o banco |
+| `LAPIDES=<arquivo> bash scripts/ops/restore.sh <dump>` (ou `SEM_LAPIDES=1`) | o restore do dump local faz o mesmo |
+
+Regras de todos (as mesmas lições do `ops:fiscal-declare` e do `ops:privacy-export`):
+- **opções numa lista fechada**: desconhecida, `--opcao=valor`, repetida, valor começando com `-` e argumento solto são recusados;
+- `--operador` com nome de verdade (`src/lib/declarations.ts`) e **sem `@`**; `--pedido` curto, **sem `@`** (é a referência do pedido
+  no registro do dono, G-12, nunca o e-mail);
+- **palavra própria da ação**: `ANONIMIZAR` (não "SIM"), só digitada num terminal. Sem terminal, só com a variável de ensaio
+  `PRIVACY_ANONYMIZE_CONFIRM=ANONIMIZAR`, **nunca em produção** e só num banco `_test`;
+- o terminal **não mostra dado pessoal**: só contagens (pedidos, orçamentos, conversas, arquivos), o motivo das recusas e o que fica
+  guardado e até quando;
+- o comando **recusa sem a chave do servidor** (`AUTH_SECRET`/`APP_ENCRYPTION_KEY`): a referência do e-mail e a marca do cupom
+  são HMAC com ela.
+
+### 14.2 O que o comando faz, em ordem
+
+1. **Lê** o titular pelo e-mail (normalizado como no cadastro): o cadastro (`customers`), os pedidos dele (`customer_id`) e os pedidos
+   cuja foto tem esse e-mail (`customer_snapshot.email`, mesmo de outro cadastro: é o caminho de acesso pelo e-mail antigo), os
+   orçamentos com esse e-mail, as conversas, os pós-vendas e as devoluções.
+2. **Confere as pré-condições** (§14.3). Se alguma falhar: **recusa**, diz o motivo (com o número do pedido ou da conversa, nunca o
+   nome), **não muda nada** e grava a auditoria `privacy.anonymize.refused` (operador, motivos, referência HMAC do e-mail).
+3. **Mostra** o que vai mudar e o que fica guardado (§14.4), lembra a D-9 ("o estorno de todo pedido já foi concluído e o cliente foi
+   avisado pelo Atendimento?") e pede `ANONIMIZAR`.
+4. **Executa numa transação só**, sob duas travas — a de transação pelo e-mail (`pg_advisory_xact_lock`) e a linha do cadastro
+   (`FOR UPDATE`) — e **confere as pré-condições de novo** dentro dela. Se algo mudou (compra nova, pós-venda aberto), recusa sem mudar nada.
+5. Depois do commit, **apaga os arquivos** (fotos, anexos). O que não apagar fica em `files_pending` na lápide e o comando diz quantos;
+   `pnpm ops:privacy-tombstones --exportar` tenta de novo (e a prontidão avisa enquanto houver pendente).
+6. **Exporta a lista de fora** (§14.6) para o destino do backup. Se não der (destino não configurado ou fora do ar), diz isso, e a
+   prontidão **bloqueia** até a exportação acontecer.
+
+**Idempotente:** rodar de novo com o mesmo e-mail responde "já anonimizado em <data>" (pela referência HMAC guardada na lápide) e não
+cria outra lápide nem outra linha de auditoria de execução.
+
+### 14.3 Pré-condições (todas conferidas de novo na transação; na dúvida, recusa)
+
+A exclusão é **recusada** quando, em qualquer pedido do titular (os do cadastro e os com a foto do e-mail):
+
+| Situação | Onde no código | Por quê |
+|---|---|---|
+| cobrança em criação ou com resultado desconhecido | `payments.creation_status` em `requesting`/`unknown` | resultado desconhecido nunca vira "não pago" (CLAUDE.md) |
+| cobrança em andamento | `payments.status` `in_analysis`; `pending` dentro da validade do Pix + 24 h (`pix_expires_at`, ou criação + `pixExpirationMinutes`) | pagamento pode chegar |
+| sessão de pagamento ativa ou desconhecida | `checkout_sessions.state` em `creating`/`unknown`/`env_mismatch`; `open`/`term_elapsed` até `max(term_ends_at, criação + pixExpirationMinutes)` + 24 h | D-13 com o M-2: depois da validade + folga, o pedido aguardando pagamento **não** bloqueia |
+| cobrança retida ou disputa aberta | `checkout_charge_observations.status` `held_*`; `dispute_open` | M-1 da revisão do #89 |
+| estorno em andamento ou desconhecido | `payment_refunds.status` `processing`/`manual_pending`/`unknown`; `succeeded` com `effects_applied_at` nulo; `provider_refund_observations.status` fora de `approved`/`rejected`/`cancelled`; obrigação do R-38 pendente (`payments.refund_effects_due_at`) | D-9: o estorno tem de estar concluído |
+| dinheiro recebido em pedido cancelado e não estornado | pagamento `approved`/`partially_refunded` em pedido `cancelled`/`refunded` | estorno feito no painel do MP ainda não concluído (com `provider_panel` não há linha em `payment_refunds`: a falta de linha **não** é "tudo certo") |
+| exceção de pagamento aberta | `payment_exceptions.status = 'open'` | dinheiro recebido que exige ação |
+| pedido pago e não entregue, ou entregue há menos de 7 dias | `orders.status` `paid`/`preparing`/`shipped`; `delivered` com `delivered_at` (ou o do envio) há menos de `afterSalesConfig.withdrawalDays` | D-13 (arrependimento) |
+| pós-venda, devolução ou conversa abertos | `after_sales_requests.status` em `ACTIVE_AFTER_SALES`; `return_cases.status` fora de `resolved`/`cancelled`; `support_cases.status <> 'resolved'` (conversas do cadastro) | §4.3 |
+| orçamento aprovado esperando virar pedido | `quotes.status = 'accepted'` | a loja está no meio de uma venda |
+
+**Não bloqueiam** (decisões do dono): compra recente com cartão (D-10, sem trava); pedido `awaiting_payment` sem cobrança em
+andamento e já fora da validade + 24 h (D-13); orçamento novo, em andamento, enviado, recusado ou vencido (o pedido do titular vale mais).
+O "cliente avisado do estorno" (D-9) não tem registro no sistema: o comando **pergunta** ao operador antes da palavra.
+
+### 14.4 O que acontece com cada dado (o §4.4, concretizado)
+
+| Dado | Na anonimização |
+|---|---|
+| `customers` | nome → "Cliente removido"; telefone, documento, razão social, senha, senha de cadastro pendente, confirmação do e-mail e "viu o atendimento" → nulo; e-mail → `removido-<24 hex aleatórios>@anonimizado.invalid` (G-20: aleatório, não o id); `deleted_at` = agora. O e-mail real fica **livre**: um cadastro novo com ele não vê nada do antigo |
+| endereços, carrinhos, sessões do cliente | apagados (as sessões caem na hora) |
+| `customer_access_codes` e `quote_viewer_sessions` do e-mail | apagados (nenhum código ou consulta de orçamento continua valendo) |
+| `orders.customer_snapshot.email` | trocado pelo anonimizado. Nome, documento, endereço, notas, documentos, pagamentos, estornos, devoluções e etiquetas **ficam** (guarda fiscal, D-3) |
+| orçamentos com o e-mail | e-mail → anonimizado. Os **sem pedido**: nome → "Cliente removido", telefone, documento, empresa, CEP e mensagem limpos, fotos apagadas (arquivo e linha). Os **com pedido** seguem o pedido |
+| pós-venda do cadastro (todos encerrados) | `details` (texto do cliente) → "[removido a pedido do titular]"; fotos apagadas (arquivo e linha). `internal_note` fica (anotação da equipe, defesa) |
+| conversas do cadastro (todas encerradas) | mensagens **do cliente** → "[removido a pedido do titular]" (exceção estreita no trigger, §14.7); anexos dessas mensagens apagados. Mensagens da equipe ficam |
+| auditoria | `after.to` das ações `email.sent.*` dos pedidos do titular (as 7 do §2.1) → o e-mail anonimizado; o `to` mascarado de `support.case.started_by_staff`/`support.staff_message` das conversas do titular → a máscara do anonimizado; `emailSha256` de `quote.request.rate_limited` com o e-mail → "removido". **Nada mais muda**: `refund.*`, `order.placed`, `email.sent.quote_notice`, `quote.requested` e o resto ficam como estão (prova) |
+| `analytics_events` dos pedidos | apagados (D-14) |
+| cupom (G-19, D-10) | para cada cupom usado pelo cadastro: marca `coupon_subject_marks` com o HMAC do e-mail (chave do servidor, rótulo próprio), a quantidade de usos e o prazo (fim do 5º ano depois do uso, D-3). `validateCoupon` soma as marcas do e-mail da conta nova ao limite por cliente. **Sem trava na exclusão** (D-10) |
+| consentimentos | ficam (prova do que foi aceito) |
+| nova linha | lápide em `privacy_tombstones` (§14.6) e auditoria `privacy.anonymized` **sem dado pessoal**: operador, `--pedido`, contagens, referência HMAC do e-mail. O nome é `privacy.anonymized` (e não `customer.anonymized`, como o §4.4 dizia) para cair no grupo `privacy.` do `ops:security-audit` |
+
+O que **não** é anonimizado e por quê fica escrito na saída do comando: pedido, pagamento, estorno, devolução, nota e etiqueta (até o fim
+do 5º ano depois da venda, D-3; a limpeza é o PR-L4), `payment_transactions.raw` (resposta do provedor, prova do R-38), os pedidos do
+Mercado Livre (`channel_orders`, outro canal, sem ligação com o cadastro).
+
+### 14.5 Fechar os caminhos pelo e-mail antigo (o §4.2, um por um)
+
+| Caminho | Como fecha | Teste |
+|---|---|---|
+| "Meus pedidos" sem conta (número + código no e-mail da foto) | a foto não tem mais o e-mail; `requestOrderLookupCode` e `verifyOrderLookupCode` recusam pedido com lápide (cadastro excluído ou foto anonimizada), com a mesma resposta neutra | pedir e validar código depois |
+| cookie do pedido (90 dias) | `canAccessOrder` recusa pedido cujo cadastro está excluído **ou** cuja foto tem o e-mail anonimizado — vale para página, pós-venda, devolução e etiqueta, conversa e pagamento (todos passam por ele) | cookie emitido antes abre antes e não abre depois, em cada caminho |
+| e-mails do pedido | destino no domínio anonimizado → **pulado e registrado** (`email.skipped.*`, motivo `titular_removido`), nunca `email.failed` | aviso de pedido, pós-venda, devolução, estorno, lembrete e aviso de orçamento |
+| orçamentos pela conta ou pela consulta por e-mail | o e-mail do orçamento mudou: nenhuma visão (`listCustomerQuotes`, `findCustomerQuote`, permissão de código) o encontra; sessões de consulta apagadas | conta nova com o e-mail real não vê nada (G-15) |
+| conversa do orçamento que muda de dono | `staffTargetForEntity` bloqueia o orçamento com e-mail anonimizado (não religa, não cria visitante) | mensagem da equipe recusada |
+| checkout sem sessão e pedido de orçamento | o e-mail real cria um cadastro novo. **Corrida:** o checkout sem sessão passa a ler o cadastro com `FOR SHARE` e só se `deleted_at` é nulo, e o com sessão atualiza só cadastro não excluído — uma compra no mesmo segundo da anonimização vira cadastro novo ou espera e entra na reconferência das pré-condições | corrida determinística |
+| conta antiga | sessões apagadas, senha nula, e-mail trocado, `deleted_at` (o login e a sessão já o respeitam) | — |
+| entrada com o domínio anonimizado | **todo** esquema de e-mail recusa `@anonimizado.invalid` (cadastro, login, Google, códigos, checkout, orçamento, manutenção, painel de usuários, liberar códigos, exportação); no banco, um `CHECK` em `customers` só aceita esse domínio com `deleted_at` e no formato do token | cadastro/checkout/orçamento com o domínio |
+
+### 14.6 Lápide, lista de fora e os dois restores (o §4.5, concretizado)
+
+- **`privacy_tombstones`** (banco): id, cadastro (pode ser nulo: titular só com orçamento), e-mail anonimizado, ids dos orçamentos e dos
+  pedidos, chaves dos arquivos apagados, arquivos ainda não apagados, referência HMAC do e-mail (só no banco), criada em, **exportada em**,
+  reaplicada em. Sem nome, sem e-mail real, sem texto. As marcas do cupom levam o id da lápide.
+- **Lista de fora**: depois de cada anonimização, o comando grava **um objeto novo** no destino do backup (`BACKUP_TARGET`), em
+  `infinity-lapides/lapides-<data>-<aleatório>.json`, com **todas** as lápides (sem a referência do e-mail; com as marcas do cupom, que são
+  HMAC). Nunca grava por cima (regra do A-1 do R-04). Um backup velho não tem as lápides mais novas: vale a lista mais nova.
+- **Os dois restores** reaplicam a lista **depois** da conferência e **antes** de liberar o banco:
+  - `ops:backup-restore` exige `--lapides <arquivo>` (a lista mais nova, baixada do painel do provedor) ou `--sem-lapides` (diz que o banco
+    **não** pode ir ao ar antes do `ops:privacy-reapply`); reaplica no banco novo e apaga os arquivos listados na pasta nova;
+  - `restore.sh` exige `LAPIDES=<arquivo>` ou `SEM_LAPIDES=1` e chama `pnpm ops:privacy-reapply` no banco alvo.
+  - Reaplicar = para cada lápide que o banco restaurado ainda não tem: ler o e-mail real **do próprio banco restaurado** (cadastro pelo id
+    ou orçamentos pelos ids) e rodar a **mesma** anonimização, **sem** pré-condições (o titular já pediu e foi atendido); gravar a lápide e as
+    marcas; apagar os arquivos listados. Idempotente.
+- **Trava na prontidão** (`PRIVACY_TOMBSTONES`): **bloqueia** (em produção; aviso fora dela) quando há lápide **não exportada** (a lista de
+  fora está velha) ou **restauração marcada e não reaplicada** (`privacy_restore_marks`: os dois restores gravam a marca no banco novo; o
+  `ops:privacy-reapply` a fecha). **Avisa** quando há arquivo pendente de apagar.
+- **O que continua contornável (franqueza):** um restore feito à mão (`pg_restore` fora dos dois comandos) não grava a marca; quem tem
+  escrita no destino pode trocar a lista (o restore mostra quantas lápides e de quando, para o dono conferir com o registro G-12); um backup
+  anterior a esta migration não tem as tabelas (a loja ainda não abriu: não há backup de produção anterior a este PR).
+
+### 14.7 Migration `20261028200000_privacy_anonymize` (e rollback ensaiado)
+
+- `privacy_tombstones`, `privacy_restore_marks` e `coupon_subject_marks` (novas, sem dado pessoal em claro).
+- `CHECK` em `customers`: o domínio `anonimizado.invalid` só com `deleted_at` e no formato `removido-<24 hex>@anonimizado.invalid`.
+- **Exceção estreita** no trigger de `support_messages` (`trg_support_messages_immutable`): só `UPDATE`, só a coluna `body`, só para o
+  marcador exato "[removido a pedido do titular]", só em mensagem **do cliente** e só com a flag de transação
+  `infinity.privacy_anonymize = on` (`set_config(…, true)`). `DELETE`, outra coluna, outro texto, mensagem da equipe ou sem a flag continuam
+  recusados (teste para cada um).
+- Rollback: `docs/rollback/20261028200000_privacy_anonymize.down.sql` (volta o trigger original, tira o `CHECK`, apaga as três tabelas),
+  **ensaiado num banco `_test`** com log em `docs/evidence/lgpd-l2/`.
+
+### 14.8 B-1 do #94 (troca de dono da conversa)
+
+O `desde` gravado na troca de dono (`support.case.customer_relinked`) vinha do `now` calculado **antes** do `lockCase`: uma mensagem do dono
+anterior gravada entre esse instante e a trava (com relógio maior) entrava no arquivo do dono novo. Correção: sob a trava, a troca grava
+`desdeMensagem` (o id da mensagem da equipe que causou a troca), `desde` (o `createdAt` dela) e `anterioresAte` (o maior `createdAt` das
+mensagens que já existiam, lido **sob a trava**). A exportação usa só as mensagens **posteriores** a `anterioresAte` (ou a própria
+`desdeMensagem`); auditoria antiga sem esses campos continua pelo `desde` (como hoje). Teste com a corrida montada.
+
+### 14.9 Cenários de falha (cada um com teste)
+
+- **Identidade:** operador anônimo, com `@`, opção errada ou trocada → recusa sem mudar nada; `--pedido` com `@` → recusa.
+- **Dinheiro:** cada linha do §14.3 → recusa, nada muda, auditoria `privacy.anonymize.refused`; pedido aguardando pagamento fora da
+  validade + folga → **não** bloqueia.
+- **Clique duplo / dois terminais:** a trava pelo e-mail serializa; o segundo responde "já anonimizado" (teste com duas execuções em paralelo).
+- **Compra no mesmo segundo:** checkout sem sessão em paralelo → cadastro novo, ou a anonimização recusa pela reconferência; nunca um pedido
+  novo preso ao cadastro excluído com o e-mail real (teste determinístico com a trava segurada).
+- **Queda no meio:** uma transação só (nada parcial no banco); arquivo que não apagou fica pendente e é tentado de novo; exportação que
+  falhou deixa a prontidão bloqueada.
+- **Acesso que continua aberto:** cookie de 90 dias, código pedido antes, sessão da conta, sessão de consulta de orçamento, conversa pela
+  página do pedido e do orçamento, etiqueta, pagamento → todos recusam depois (teste para cada um).
+- **E-mail reutilizado:** a conta nova com o e-mail real não vê pedidos, orçamentos nem conversas antigos; o limite do cupom por cliente
+  continua contando os usos antigos (marca).
+- **Domínio anonimizado como entrada:** recusado em toda entrada; no banco, o `CHECK`.
+- **Restore:** banco restaurado com a lista → titular anonimizado de novo e arquivos apagados; sem a lista → prontidão bloqueada até o
+  `ops:privacy-reapply`.
+- **Trigger:** as variações proibidas do §14.7 continuam recusadas.
+
+### 14.10 Impacto e rollback
+
+- **Arquivos:** `src/modules/privacy/` (anonimizar, pré-condições, lápide, reaplicar), `scripts/ops/privacy-{anonymize,tombstones,reapply}*.ts`,
+  `package.json` (3 scripts), `src/lib/anonymized-email.ts` (domínio, token, recusa), os esquemas de e-mail citados no §14.5,
+  `order-access.ts`, `customer-auth.service.ts` (código de pedido; HMAC das referências), `checkout.service.ts` (corrida),
+  `staff-target.ts` e `support.service.ts` (B-1), `notifications.service.ts` (pular o domínio), `coupons.service.ts` (marca),
+  `backup-restore.ts` e `restore.sh`, `readiness.ts` (`PRIVACY_TOMBSTONES`), `security-audit.ts` (detalhe das ações novas),
+  migration + rollback, `tests/db/setup.ts` (as tabelas novas no `truncateAll`).
+- **Sem tela e sem e-mail novo** (sem capturas). O texto do terminal é para o técnico.
+- **Dados:** nada muda até alguém rodar o comando. A migration só cria tabelas, um `CHECK` (validado: nenhum cadastro tem o domínio hoje) e
+  troca a função do trigger.
+- **Rollback do código:** reverter o commit **não é neutro** (lição V-24): o `canAccessOrder` antigo volta a abrir, por até 90 dias, o pedido
+  de quem foi anonimizado para quem tem o cookie (nome e endereço ficam no pedido). **Antes de reverter:** manter `canAccessOrder` com a lápide
+  (reverter só o resto) **ou** girar a chave das permissões de pedido (derruba todos os cookies de pedido: clientes pedem código de novo).
+  A anonimização já feita **não volta** (é o que a lei pede: por isso as pré-condições, a palavra e o operador nomeado).
+- **Rollback da migration:** o script `.down.sql` (ensaiado). Depois dele, as lápides e as marcas de cupom somem: **antes**, gravar a lista
+  (`pnpm ops:privacy-tombstones --saida <pasta>`), porque um restore futuro ainda precisa dela.
+- **Política de privacidade:** depois deste PR provado (CI + revisão + merge), a frase de apagar/anonimizar da seção "Para acrescentar depois"
+  pode entrar, **sem** a carência de 7 dias (PR-L3).
