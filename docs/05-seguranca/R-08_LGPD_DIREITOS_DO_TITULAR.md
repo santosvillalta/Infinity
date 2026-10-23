@@ -763,3 +763,30 @@ transação (`set_config(…, true)`) e só para o marcador em mensagem do clien
    e-mail real (sem nenhum dado do antigo; nenhum aviso sai, o orçamento já está anonimizado).
 7. O e-mail vai como **opção** no terminal (histórico do shell e lista de processos), como no `ops:privacy-export` (baixa 5 do #94).
 8. A busca dos pedidos pela foto do e-mail lê a tabela inteira (escala de MEI: aceitável; índice se crescer).
+
+### 14.12 Revisão do #99 (Revisor 2, `7c134d2`): desenho das correções ANTES do código
+
+Veredito: CORREÇÃO OBRIGATÓRIA, nenhuma ALTA, 7 MÉDIAS. Testes antes: `tests/db/privacy-anonymize-review.test.ts` (log
+`docs/evidence/lgpd-l2/before-revisao1.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **A-M1** | Os arquivos só viravam "pendentes" se o apagar depois do commit falhasse; queda entre o commit e o apagar deixava fotos no disco sem pendência, e o armazenamento tratava qualquer erro (EBUSY, EACCES) como "apagado" | A lápide nasce, **dentro da transação**, com `files_pending` = todos os arquivos; só sai da lista o que foi **confirmado** apagado ou ausente. A porta do armazenamento privado ganha `remove(key)`: "deleted", "absent" (só `ENOENT`) ou **lança**. Erro no apagar (inclusive "processo caiu") deixa a pendência; `ops:privacy-tombstones --exportar` tenta de novo e a prontidão avisa |
+| **A-M2** | Corrida "Pagar" × anonimização: os pedidos não eram travados e `payOrder`/`openCheckoutSession` não olhavam a lápide | A anonimização trava os pedidos do titular (`FOR UPDATE OF o`, em ordem de id) **antes** das pré-condições. `payOrder` e `openCheckoutSession`, logo depois do `FOR UPDATE` do pedido, recusam pedido com lápide (`order-tombstone.ts`, a mesma regra do `canAccessOrder`) como "pedido não encontrado". Teste determinístico: o "Pagar" fica esperando a trava e depois é recusado, sem cobrança nem sessão |
+| **A-M3** | O comando não exigia nem registrava a confirmação de identidade (§5 passo 2) | `--identidade` obrigatória, numa lista fechada: `resposta-do-email-cadastrado` (o pedido veio do e-mail cadastrado, ou o titular respondeu a partir dele) ou `codigo-no-email-cadastrado` (código enviado ao e-mail cadastrado e devolvido pelo titular). Vai para a auditoria (`identidade`). Antes da palavra, o terminal lista os **números** dos pedidos e orçamentos (não são dado pessoal) para cruzar com o pedido do titular. O código pelo próprio comando fica para o PR-L3 (a tela de "excluir minha conta" já terá o código R-88) |
+| **B-M1** | A reaplicação gravava a lápide com o conteúdo do banco restaurado (mais pobre) e só as marcas de cupom cujo cupom existisse | A lápide reaplicada é a **união** (lista ∪ banco restaurado) de pedidos, orçamentos e arquivos; **todas** as marcas da lista entram (a chave estrangeira de `coupon_subject_marks` para `coupons` sai: a marca guarda o id do cupom, que pode não existir num backup antigo). Lápide que o banco já tem também recebe a união |
+| **B-M2** | Erro ≠ "não existe" ao apagar da pasta restaurada contava como "ausente" e fechava a marca; sem `--pasta`, os arquivos ficavam sem pendência | Só `ENOENT` é ausente; qualquer outro erro deixa o arquivo pendente, a **marca aberta** e o comando sai com erro (a prontidão bloqueia). O `ops:privacy-reapply` exige `--pasta <pasta>` ou `--sem-pasta`; sem pasta, os arquivos da lista ficam pendentes na lápide |
+| **B-M3** | Nada conferia que a lista era a mais nova; o nome usava a hora de INÍCIO do comando | O nome e o `geradoEm` usam a hora da **exportação**; a auditoria `privacy.tombstones.exported` grava contagem e SHA-256. Na reaplicação, a lista é **recusada** (marca aberta, saída com erro) se o banco restaurado tiver lápide **exportada** que ela não traz, ou se a última exportação registrada no banco restaurado tinha mais lápides |
+| **B-M4** | O `.down.sql` apagava lápides e marcas sem trava | O `.down.sql` **recusa** (`RAISE`) se houver lápide, salvo com `psql -v lista_salva=1` (depois de `pnpm ops:privacy-tombstones --saida`). Caminho de volta documentado e ensaiado: migrate de novo, abrir uma marca `manual` e `TARGET_DATABASE_URL=<banco> pnpm ops:privacy-reapply --lista <cópia> --sem-pasta` |
+
+**Baixas no mesmo push:** a marca de restauração passa a ser **obrigatória** (restaurar num banco sem as tabelas da LGPD sai com erro, nos dois
+restores; a mensagem do `restore.sh` não culpa mais o backup); o `ops:privacy-reapply` **só roda com marca aberta** (lista plantada não
+anonimiza ninguém num banco que não foi restaurado); o `CHECK` do domínio entra `NOT VALID` (um cadastro antigo com o domínio não trava o
+deploy) e o ensaio do rollback passa a ser feito **com dados** e **com lápides**; nomes do Prisma alinhados (`map:`, `ON UPDATE CASCADE`);
+o ramo da **sessão** do `canAccessOrder` fecha só por cadastro excluído (A-B1); `verifyOrderLookupCode` confere também a foto anonimizada
+(A-B2); cobrança **retida órfã** (sem pedido nem sessão) bloqueia pela referência `INFS-<número>-`/`INF-<número>-` (A-B3); a troca da máscara
+do `to` na auditoria só nas conversas **do titular** (A-B5); textos da prontidão, do Manual e do R-04 (a lista também no teste trimestral);
+R-138 completo. Os testes do `restore.sh` passam a olhar o **código** (sem comentários nem textos de `echo`) e o do trigger, coluna a coluna.
+**Ficam** (R-138): restore à mão sem marca (a ideia de comparar a identidade do banco fica para depois), lista plantada num banco restaurado,
+o código pelo próprio comando, o registro antigo de troca de dono sem `desdeMensagem` (A-B4: a loja ainda não abriu, não há registro antigo
+em produção).
