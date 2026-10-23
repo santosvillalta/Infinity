@@ -867,3 +867,165 @@ PR-L1 (`quotesForDataSubject`, cadastro, `listCustomerQuotes`) já eram igualdad
 (`accountCaseWhere`), no caso estreito descrito acima, e esse caminho também valia para a **tela** do Atendimento da conta. Prova de mutação
 (`docs/evidence/lgpd-l2/mutacao-revisao3.log`): cada ponto devolvido ao `ILIKE` faz o teste dele falhar. Suítes afetadas em
 `after-revisao3.log`.
+
+## 15. PR-L3 (LGPD parte 4): "Seus dados e privacidade" em Minha conta — desenho, impacto e rollback ANTES do código (23/10/2026)
+
+Escrito **antes** do código (regra do `CLAUDE.md`: acesso, autenticação, dados pessoais e migration). Cobre a linha PR-L3 do §6, a D-4
+(carência de 7 dias com link para cancelar), o §4.3 (pré-condições na hora da execução) e os requisitos 1–7 do comentário da auditoria do
+Google (#100, `6358468592`, "Requisitos para o PR-L3"). A anonimização em si é a do PR-L2 (`executeAnonymization`): **nada de regra nova de
+apagar**; este PR só dá ao titular o botão, a carência e a troca de e-mail.
+
+### 15.1 A tela (`/minha-conta/privacidade`, aba "Privacidade" na navegação da conta)
+
+Três quadros, cada um com o seu formulário (`#baixar-dados`, `#trocar-email`, `#excluir-conta`: os E2E miram o formulário e o atributo,
+nunca um rótulo repetido — V-29, V-47):
+
+| Quadro | O que faz | Prova pedida |
+|---|---|---|
+| **Baixar meus dados** | gera na hora o **mesmo** arquivo do `ops:privacy-export` (`buildPrivacyExport` pelo e-mail da conta: a regra "nunca mais generoso que a conta" já mora ali — §13); `.txt` legível ou `.json` completo | a **sessão** (conta com e-mail comprovado: `resolveCustomerSession` já recusa conta não comprovada) |
+| **Trocar e-mail** | troca o e-mail da conta (§15.3) | código no e-mail **atual** + código no e-mail **novo** (G-5; requisito 1 da auditoria) |
+| **Excluir minha conta** | pede a exclusão com carência de 7 dias (§15.4) | código no e-mail da conta + digitar `EXCLUIR` |
+
+Com uma exclusão **pendente**, a página mostra "Exclusão marcada para dd/mm" e o botão **Cancelar exclusão**; a troca de e-mail fica
+bloqueada até a exclusão sair ou ser cancelada.
+
+### 15.2 Baixar meus dados
+
+- POST (rota `/minha-conta/privacidade/baixar`, mesma origem conferida) com a sessão; sem sessão → 401 sem arquivo.
+- **A auditoria é gravada ANTES do arquivo** (lição do #94): `privacy.export` com `by: "titular (Minha conta)"`, contagens e a referência HMAC
+  do e-mail (nunca o e-mail). Falhou a auditoria → nenhum arquivo.
+- **Limite:** 3 por conta em 24 h, contados **na auditoria** (sobrevive a reinício; o limitador em memória é por processo). No teto: "você já
+  baixou seus dados 3 vezes hoje".
+- **Aviso por e-mail** ("Você baixou os seus dados na Infinity"), sem o arquivo: se a sessão foi roubada, o dono do e-mail fica sabendo.
+- Cabeçalhos: `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+
+### 15.3 Trocar e-mail
+
+**Passo 1 — pedir.** O cliente digita o e-mail novo. O servidor, sob as travas `privacy_anonymize|<e-mail>` **dos dois endereços em ordem
+alfabética** (as mesmas da anonimização) e o cadastro `FOR UPDATE`:
+- recusa se: o novo é igual ao atual, tem o domínio anonimizado (o esquema já recusa), a conta tem exclusão pendente, houve troca concluída
+  nas últimas 24 h, ou os limites estouraram (por conta: 3 pedidos a cada 15 min; os tetos do R-88 por endereço);
+- **R-99/R-104 (requisito 2 da auditoria):** o e-mail novo **não pode existir em nenhuma linha** de `customers` (comprovada, visitante,
+  não confirmada ou excluída) **nem em orçamento** (`quotes.email`, igualdade exata — V-55). Se existir, a resposta é a **mesma** ("enviamos
+  códigos"), o código para o atual sai igual, mas **nenhum código vai ao novo**: vai um aviso "alguém tentou usar este e-mail numa conta da
+  Infinity; nada mudou" (como o `signup_existing`). Assim a conta nunca herda compra sem conta nem orçamento de outra pessoa, e a tela não
+  revela se o e-mail tem cadastro;
+- grava a troca pendente (`customer_email_changes`: conta, e-mail novo, 15 min) e manda **dois códigos**: `email_change_current` para o atual
+  (o texto diz "alguém pediu para trocar o e-mail da sua conta para n•••@…; se não foi você, não informe o código e troque a senha" — é o
+  aviso no antigo) e `email_change_new` para o novo. Os dois presos à **sessão** (SHA-256 do token no HMAC do código) e com todas as regras
+  do R-88.
+
+**Passo 2 — confirmar** (os dois códigos). Cada código é consumido na sua transação (a tentativa errada persiste). Depois, numa transação
+só, sob as mesmas travas: reconfere tudo do passo 1 (o novo continua livre; nenhuma exclusão pendente; a troca pendente é desta conta, não
+venceu e é a mais recente) e então:
+- `customers.email` = novo; `pending_signup_*` nulo;
+- **requisito 5 da auditoria (o rastro do e-mail antigo):** os orçamentos **da conta** com o e-mail antigo (`customer_id` = a conta **e**
+  e-mail exato = antigo) e a **foto dos pedidos da conta** (`customer_id` = a conta e `customer_snapshot.email` exato = antigo) passam para o
+  novo. Assim a anonimização futura (que procura pelo e-mail ATUAL + `customer_id`) acha tudo, os avisos de pedido vão para o e-mail novo e o
+  "Meus pedidos" pelo e-mail antigo deixa de abrir os pedidos da conta (o endereço antigo pode ter mudado de dono). **A foto do pedido muda só
+  no e-mail**, pelo próprio titular e com prova dos dois endereços (nome, documento e endereço da foto ficam: guarda fiscal). Pedido de
+  **outro** cadastro com a foto do e-mail antigo (compra sem conta de outra pessoa, R-87) **não** muda;
+- códigos e sessões de consulta de orçamento do e-mail **antigo** apagados; **todas as outras sessões da conta revogadas** (fica só esta);
+- auditoria `customer.email_changed` com as referências HMAC dos dois e-mails (rótulo próprio) e as contagens — nunca os e-mails;
+- a troca fica "concluída" com um **token de "não fui eu"** (SHA-256 no banco) válido por **7 dias**; o e-mail antigo fica guardado nessa linha
+  **só** durante esses 7 dias (é o que permite desfazer) e é apagado pelo job depois do prazo (ou na anonimização).
+
+Depois do commit: e-mail ao **antigo** ("o e-mail da sua conta foi trocado para n•••@…; não foi você? [Não fui eu]") e ao **novo** ("e-mail
+trocado").
+
+**"Não fui eu"** (`/conta/nao-fui-eu`, link do e-mail antigo): a página mostra um botão (o GET não muda nada — leitor de e-mail que abre
+links não desfaz nada). O POST, sob as travas dos dois e-mails e o cadastro `FOR UPDATE`, com o token válido e ainda não usado:
+- se o e-mail antigo continua livre: volta o e-mail, os orçamentos e as fotos de pedido que foram para o novo voltam ao antigo, **todas** as
+  sessões são revogadas e a **senha é apagada** (quem trocou pode tê-la; o dono cria outra pelo "esqueci minha senha", que exige o e-mail);
+  auditoria `customer.email_change_reverted`; e-mail ao antigo "desfizemos a troca; crie uma nova senha";
+- se o antigo já foi ocupado (uma compra sem conta criou outra linha com ele): não desfaz; **revoga todas as sessões**, marca a troca como
+  "contestada" e avisa o dono (e-mail de aviso da loja, sem dado pessoal) — o atendimento resolve com o titular.
+
+**Conta criada pelo Google (requisitos 6 e 7 da auditoria):** a conta pode não ter senha; a prova é sempre o código nos e-mails (a sessão
+sozinha nunca troca e-mail — requisito 1). A tela avisa: "depois da troca, entrar com o Google usando o e-mail ANTIGO cria uma conta nova,
+vazia; use o e-mail novo (se for de uma conta Google) ou crie uma senha". Durante a carência de uma exclusão, entrar pelo Google não cancela
+nem duplica nada (a linha é a mesma).
+
+### 15.4 Excluir minha conta (D-4: carência de 7 dias)
+
+**Pedir.** (1) O cliente lê o que é apagado e o que fica guardado (pedidos e notas por 5 anos — D-3) e clica "Enviar código". O servidor
+roda as **pré-condições do §14.3** (`anonymizationBlockers`, as mesmas do comando) já aqui: se alguma bloqueia, não emite código e mostra
+uma mensagem **genérica** ("ainda há pedido, pagamento, devolução ou conversa em andamento; quando tudo terminar — e 7 dias depois da
+entrega —, você pode pedir de novo"), sem números de pedidos que podem ser de outra pessoa (R-87). (2) Código `account_delete` no e-mail
+da conta, preso à sessão. (3) Código + digitar `EXCLUIR` → numa transação, com o cadastro `FOR UPDATE`: cria a exclusão **pendente**
+(`account_deletion_requests`: conta, pedida em, executar depois de = +7 dias, SHA-256 do token de cancelar), no máximo **uma pendente por
+conta** (índice único parcial: clique duplo e duas abas viram uma só), auditoria `privacy.deletion.requested` sem dado pessoal. Depois do
+commit: e-mail "pedido de exclusão recebido" com a data e o **link para cancelar** (`/conta/cancelar-exclusao`), que funciona sem entrar na
+conta (D-4).
+
+**Cancelar.** Na conta (botão, com a sessão) ou pelo link (página com botão; o GET não muda nada). Marca "cancelada", auditoria
+`privacy.deletion.cancelled` (`via: conta|link`). O token vale só enquanto a exclusão está pendente.
+
+**Durante a carência:** a conta funciona normalmente (comprar, pós-venda, conversar). Nada disso cancela a exclusão: a **execução** reconfere
+tudo. A troca de e-mail fica bloqueada.
+
+**Executar** (job `privacy-deletions`, a cada hora, trava própria do runner, no máximo 10 por rodada, `FOR UPDATE SKIP LOCKED`): para cada
+pendente vencida, lê o e-mail ATUAL da conta e chama **o mesmo** `executeAnonymization` do PR-L2 (operador `titular (Minha conta)`, pedido
+`conta:<8 primeiros do id>`, identidade `codigo-no-email-cadastrado`, `via: conta`), que trava, **reconfere o §14.3 na hora** e anonimiza.
+A exclusão vira "concluída" **dentro da mesma transação** da anonimização (gancho novo `alsoInTx`): uma queda entre os dois não deixa a
+exclusão pendente para sempre nem a roda duas vezes.
+- **Concluída:** e-mail "exclusão concluída" ao endereço lido **antes** (o único momento em que ele ainda existe; se a queda vier entre o
+  commit e o envio, o e-mail se perde — fica escrito); exporta a lista de fora (`exportTombstones`); se não der, a prontidão já bloqueia
+  (`PRIVACY_TOMBSTONES`).
+- **Bloqueada** (o §14.3 recusou na hora): a exclusão fica "bloqueada" com os motivos (só números de pedido/conversa, como a auditoria do
+  L2), **e-mail ao cliente** ("não conseguimos concluir porque há pedido/pagamento/conversa em andamento; quando terminar, peça de novo") e
+  **aviso ao dono** pelo e-mail de avisos da loja (`notifications.owner_email`), sem dado pessoal. Nunca vira "concluída" por tempo. O cliente
+  pode pedir de novo depois.
+- **Já anonimizada** (o dono rodou o comando no meio) ou conta sumida: "concluída", sem e-mail (o endereço já não existe).
+
+### 15.5 Migration `20261028210500_privacy_account` (e rollback ensaiado)
+
+- `account_deletion_requests` e `customer_email_changes` (novas). Sem dado pessoal, exceto `customer_email_changes.new_email` (até concluir
+  ou vencer: é o destino do código) e `old_email` (só nos 7 dias do "não fui eu").
+- As listas fechadas de finalidade (`customer_access_codes` e `access_code_failures`) ganham `account_delete`, `email_change_current` e
+  `email_change_new` — e `login` (do PR do Google M-1, `20261028210000`, que entra antes; repetir aqui não faz mal).
+- A anonimização (L2) passa a apagar as `customer_email_changes` da conta (o e-mail antigo e o novo saem junto) e a cancelar uma exclusão
+  pendente da conta, se o dono anonimizar pelo comando no meio da carência.
+- `tests/db/setup.ts`: as duas tabelas no `truncateAll`.
+- Rollback: `docs/rollback/20261028210500_privacy_account.down.sql`, **ensaiado** num `_test` com dados, log em
+  `docs/evidence/lgpd-l3/rollback.log`.
+- **Coordenação com o PR-L4** (`privacy_requests` no painel, migration `20261028220000`): as exclusões pedidas pela conta ficam na tabela
+  própria deste PR (o L4 pode mostrá-las ou espelhá-las no registro). Nenhum arquivo do L4 é tocado; o `runner.ts` ganha uma linha (job novo).
+
+### 15.6 Cenários de falha (cada um com teste)
+
+- **Acesso de outra pessoa:** sessão roubada sem o e-mail → não troca e-mail nem exclui (falta o código); baixar dados → sai o aviso por
+  e-mail; código certo de outra sessão → não vale; token de cancelar/"não fui eu" errado ou de outra conta → nada muda.
+- **R-99/R-104:** e-mail novo de visitante, de conta não confirmada, de conta excluída, de orçamento sem conta → mesma resposta, nenhum código
+  ao novo, nada herdado; a conta só passa os orçamentos e fotos **dela**.
+- **Clique duplo / duas abas:** duas exclusões ao mesmo tempo → uma pendente; dois pedidos de troca → só a última troca pendente vale (só o
+  último código vale); confirmar duas vezes → a segunda não acha a troca pendente.
+- **Concorrência:** compra sem conta com o e-mail novo no meio da troca (ou a compra cria a linha antes e a troca recusa na reconferência, ou a
+  compra vem depois e liga à conta já com o e-mail novo); anonimização pelo comando no meio da carência (a exclusão vira concluída sem
+  e-mail); job e cancelamento ao mesmo tempo (a linha da exclusão é travada: ou cancela antes, ou o job conclui e o cancelamento responde
+  "já concluída").
+- **Atraso / resposta perdida:** código vencido → "inválido"; o job que cai depois de anonimizar não roda de novo (a exclusão concluiu na mesma
+  transação); recarregar a tela de confirmação não confirma de novo.
+- **Dinheiro (§4.3):** pedido pago não entregue, entregue há menos de 7 dias, cobrança desconhecida, estorno em andamento, disputa → o pedido
+  de exclusão nem começa; se surgir na carência → a execução recusa, nada é apagado, cliente e dono avisados.
+- **Provedor fora:** e-mail que não sai não muda o resultado (a troca e a exclusão ficam gravadas; o código pode ser pedido de novo); destino
+  do backup fora → a prontidão bloqueia até a lista de fora ser gravada.
+
+### 15.7 Impacto e rollback
+
+- **Arquivos:** `src/modules/privacy/` (`privacy-account.service.ts` novo: baixar, excluir, cancelar, executar; `email-change.service.ts` novo),
+  `privacy-anonymize.service.ts` (gancho `alsoInTx`, `via`, e as duas tabelas novas), `customer-auth.service.ts` (finalidades novas e o vínculo
+  do código à sessão), `notifications.service.ts` (e-mails novos), `owner-notices.ts` (aviso de exclusão bloqueada), `src/jobs/` (job novo +
+  uma linha no `runner.ts`), telas `minha-conta/privacidade`, `conta/cancelar-exclusao`, `conta/nao-fui-eu`, a navegação da conta, migration +
+  rollback, documentos.
+- **Telas e e-mails novos** → capturas em `coordenacao\capturas\lgpd-l3` (claro/escuro, computador/celular), LEIA-ME conferido contra cada
+  imagem (V-40), para o "sim" do dono.
+- **Dados:** nada muda até um cliente usar a tela. A migration só cria tabelas e amplia duas listas.
+- **Rollback do código:** reverter o PR tira os botões e o job. **Exclusões pendentes ficam paradas** (não executam: do lado seguro) e o cliente
+  não consegue mais cancelá-las pela tela — antes de reverter, contar as pendentes (`SELECT count(*) FROM account_deletion_requests WHERE
+  status = 'pending'`) e avisar quem tiver (ou executar pelo `ops:privacy-anonymize`). Trocas concluídas **não** voltam sozinhas (o "não fui
+  eu" para de funcionar).
+- **Rollback da migration:** o `.down.sql` (ensaiado). Ele **recusa** se houver exclusão pendente ou troca com "não fui eu" ainda válido, salvo
+  `-v confirmo_perda=1`.
+- **Política de privacidade:** depois do merge, a seção "Para acrescentar depois" pode ganhar a frase dos botões (baixar, trocar e-mail, excluir
+  com 7 dias). O texto é do dono.
