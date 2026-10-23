@@ -99,9 +99,16 @@ describe("comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2)", 
     const pay = await db.payment.create({ data: { orderId: p.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: 100, externalId: `ext-${p.orderId}` } });
     const { applyPaymentStatus } = await import("@/modules/payments/payments.service");
     await applyPaymentStatus(pay.id, "approved", { source: "manual" });
+    // ENTREGUE há 190 dias (fora do arrependimento): as pré-condições do L2 NÃO barram — só a guarda fiscal (D-3) segura este comprador
+    // (prova de mutação: com o pedido só "pago", o L2 já barrava e escondia a trava fiscal)
+    const { changeOrderStatus, registerShipment } = await import("@/modules/orders/orders.service");
+    await changeOrderStatus(admin, p.orderId, "preparing");
+    await registerShipment(admin, p.orderId, { provider: "Transportadora (teste)", serviceName: "Envio (teste)", trackingCode: `TESTE${p.orderNumber}BR`, markShipped: true });
+    await changeOrderStatus(admin, p.orderId, "delivered");
     paid = await db.order.findUniqueOrThrow({ where: { id: p.orderId }, select: { customerId: true } });
-    await db.$executeRaw`UPDATE orders SET placed_at = ${before(200)} WHERE id = ${p.orderId}::uuid`;
-    await db.$executeRaw`UPDATE customers SET created_at = ${before(200)} WHERE id = ${paid.customerId}::uuid`;
+    await db.$executeRaw`UPDATE orders SET placed_at = ${before(200)}, delivered_at = ${before(190)} WHERE id = ${p.orderId}::uuid`;
+    await db.$executeRaw`UPDATE shipments SET delivered_at = ${before(190)} WHERE order_id = ${p.orderId}::uuid`;
+    await db.$executeRaw`UPDATE customers SET created_at = ${before(200)}, updated_at = ${before(200)} WHERE id = ${paid.customerId}::uuid`;
     // cobrança com resultado DESCONHECIDO: nunca vira "tudo certo" (CLAUDE.md) — adiado
     unknown = await guest("cobranca-desconhecida@exemplo.com", 200);
     await db.payment.create({ data: { orderId: unknown.orderId, gateway: "teste", method: "pix", status: "pending", creationStatus: "unknown", amountCents: 100, externalId: `ext-${unknown.orderId}` } });
@@ -143,10 +150,11 @@ describe("comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2)", 
 });
 
 describe("orçamento que não fechou (D-6: 12 meses depois de vencer)", () => {
-  let gone: { id: string; key: string }; let stays: { id: string; key: string }; let accepted: { id: string; key: string };
+  let gone: { id: string; key: string }; let stays: { id: string; key: string }; let accepted: { id: string; key: string }; let inMargin: { id: string; key: string };
   beforeAll(async () => {
     gone = await quote("orcamento-vencido@exemplo.com", "expired", 380);
     stays = await quote("orcamento-recente@exemplo.com", "expired", 350);
+    inMargin = await quote("orcamento-na-folga@exemplo.com", "expired", 368);   // 12 meses + 3 dias: dentro da folga de 7 dias, ainda fica
     accepted = await quote("orcamento-aprovado@exemplo.com", "accepted", 400);
     await run();
   });
@@ -158,8 +166,8 @@ describe("orçamento que não fechou (D-6: 12 meses depois de vencer)", () => {
     expect(await db.quoteAttachment.count({ where: { quoteId: gone.id } })).toBe(0);
     expect(await fileExists(gone.key)).toBe(false);
   });
-  it("vencido há menos de 12 meses, ou aprovado: fica, com a foto", async () => {
-    for (const x of [stays, accepted]) {
+  it("vencido há menos de 12 meses, dentro da folga de 7 dias, ou aprovado: fica, com a foto", async () => {
+    for (const x of [stays, inMargin, accepted]) {
       const q = await db.quote.findUniqueOrThrow({ where: { id: x.id } });
       expect(q.email).not.toMatch(ANON_RE);
       expect(await fileExists(x.key)).toBe(true);

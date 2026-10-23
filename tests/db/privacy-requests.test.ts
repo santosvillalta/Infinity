@@ -8,7 +8,7 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
-import { atendimento, customer, orderFor, setupStore } from "./helpers/stage25";
+import { customer, orderFor, setupStore } from "./helpers/stage25";
 import type { SessionUser } from "@/modules/auth/rbac";
 let admin: SessionUser;
 import { RecordingSender, staffUser } from "./helpers/stage26";
@@ -76,11 +76,17 @@ describe("painel: permissão privacy.manage (só admin), lista fechada, transiç
     expect(actions.includes('requireStepUp(u, fd, "privacy.request_create")'), "registrar pede o código").toBe(true);
     expect(actions.includes('requireStepUp(u, fd, "privacy.request_status")'), "mudar a situação pede o código").toBe(true);
   });
-  it("sem a permissão, registrar, mudar e listar são recusados", async () => {
-    const { registerRequestFromPanel, changeRequestStatusFromPanel, listPrivacyRequests } = await svc();
-    await expect(registerRequestFromPanel!(atendimento, { email: EMAIL, kind: "access" })).rejects.toThrow();
-    await expect(changeRequestStatusFromPanel!(atendimento, { id: "00000000-0000-4000-8000-000000000001", status: "done" })).rejects.toThrow();
-    await expect(listPrivacyRequests!(atendimento, { filter: "all" })).rejects.toThrow();
+  it("sem a permissão, registrar, mudar e listar são recusados PELA PERMISSÃO (pessoa real do Atendimento; nada gravado)", async () => {
+    // prova de mutação: com o id de teste (sem linha em users) o registro caía pela chave estrangeira, não pela permissão
+    const { registerRequestFromPanel, changeRequestStatusFromPanel, listPrivacyRequests, recordPrivacyRequest } = await svc();
+    const at = await staffUser("atendimento", "atendimento-l4@exemplo.com", "Atendimento L4");
+    const before = await db.privacyRequest.count();
+    await expect(registerRequestFromPanel!(at, { email: EMAIL, kind: "access" })).rejects.toThrow(/Permissão necessária: privacy.manage/);
+    const r = await recordPrivacyRequest!(db, { kind: "access", channel: "email", email: "alvo-perm-l4@exemplo.com" });
+    await expect(changeRequestStatusFromPanel!(at, { id: r.id, status: "done" })).rejects.toThrow(/Permissão necessária: privacy.manage/);
+    await expect(listPrivacyRequests!(at, { filter: "all" })).rejects.toThrow(/Permissão necessária: privacy.manage/);
+    expect(await db.privacyRequest.count()).toBe(before + 1);
+    expect((await db.privacyRequest.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("open");
   });
   it("entrada fora da lista ou e-mail anonimizado: recusado", async () => {
     const { registerRequestFromPanel } = await svc();
