@@ -85,9 +85,10 @@ prontidão ou qualquer "prova" de que algo foi feito.
 - **Prova de recuperação é o que o sistema registrou**, nunca uma data declarada. A prontidão do backup confere a auditoria
   (cópia recente com arquivos e restauração verificada), não uma data digitada (V-42).
 - **"Só escrita" não é imutável.** A credencial que grava ainda sobrescreve, no mesmo nome. Exija versionamento e bloqueio de objeto
-  no bucket, e que a restauração recuse seguir sem escolher a versão quando há mais de uma (V-43).
+  no bucket (V-43).
 - **Controle posto pelo cliente não protege de quem tem a credencial.** Cabeçalho (`If-None-Match`), flag e checagem na tela são do
-  cliente: quem tem a chave envia sem eles. Texto que diz que isso "impede o invasor" é achado (V-45).
+  cliente: quem tem a chave envia sem eles. Texto que diz que isso "impede o invasor" é achado. A proteção real é versionamento e
+  bloqueio no bucket, e a restauração lista as versões e recusa seguir sem escolher quando há mais de uma (V-45).
 - **Prova de que alguém fez X depende de algo que só quem fez X conhece.** Data e contagens vêm da auditoria; uma marca aleatória fica
   dentro do manifesto cifrado, e a auditoria guarda só o hash (V-45).
 - **Cifra do backup: chave PÚBLICA no servidor, privada só com o dono.** Chave simétrica no servidor abre todos os backups antigos

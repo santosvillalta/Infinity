@@ -29,8 +29,10 @@ ordem**. Fora dela, o merge é decisão do dono. O Codex continua sem fazer merg
 
 Faça o merge só com **todas** as condições:
 1. `verify` verde no SHA **atual** do head;
-   - o head precisa conter a `main` **atual**. Se a main andou depois do CI do head, incorpore-a e rode o CI de novo: CI verde no head
-     não é CI verde no resultado do merge. Dois PRs verdes isolados já quebraram a main juntos (teste estático novo × código novo, V-41);
+   - junção limpa (sem conflito e sem código em comum) entra com o CI verde do head, como o dono decidiu em 18/10. **Exceção (V-41):** se o
+     que entrou na main traz ou altera um teste estático **global** (link-style, caminho local nas evidências, contagem do `RISK_REGISTER`…),
+     ou o PR acrescenta arquivos que esse teste varre, isso conta como "código em comum": incorpore a main e rode o CI de novo. Dois PRs
+     verdes isolados já quebraram a main juntos assim;
 2. revisão ou conferência de delta independente cujo SHA final seja **exatamente** o head, com veredito **APROVADO PARA
    AVANÇAR** ou **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (com os riscos já registrados no `RISK_REGISTER.md` ou no
    documento do PR), e nenhum achado BLOQUEANTE ou ALTA aberto.
@@ -70,10 +72,10 @@ Detalhes em `docs/00-comece-aqui/CI_LOCAL.md`.
   1. Crie um worktree com caminho curto: `git -c core.longpaths=true worktree add …`.
   2. `git merge --no-ff origin/main`.
   3. Resolva com um script Python que substitui só os blocos em conflito e confere com `assert` que não sobrou marcador.
-  4. Antes do `git add`: rode resolução, commit e push num script com `set -e` (nunca separe os passos com `;`) e confira **0 marcas de
-     conflito** no repositório (`git grep -n -E '^(<<<<<<<|>>>>>>>)'`). Um script de resolução falhou, o `;` deixou o commit sair e o PR
-     recebeu marcas de conflito (V-48).
-  5. Commit e push. Se a branch estiver aberta no worktree de outra sessão, use HEAD destacado e `git push origin HEAD:<branch>`.
+  4. Antes do `git add`, confira **0 marcas de conflito** no repositório (`git grep -n -E '^(<<<<<<<|=======|>>>>>>>)'`). Um script de
+     resolução falhou, o `;` seguinte deixou o commit sair e o PR recebeu marcas de conflito (V-48).
+  5. Só com a conferência em 0: commit e push num script com `set -e` (nunca separe os passos com `;`). Se a branch estiver aberta no
+     worktree de outra sessão, use HEAD destacado e `git push origin HEAD:<branch>`.
   6. Peça a conferência da incorporação.
   No `RISK_REGISTER`: não há mais contagem nem numeração para unir (desde 18/10/2026) — mantenha as linhas de risco dos dois
   lados e confira com `pnpm risk:summary` (sai com erro se houver id repetido, linha que parece risco fora do formato ou risco
