@@ -3,7 +3,12 @@
 > [Índice da documentação](../README.md) › **Lançamento** · como o recurso funciona por dentro: [`LOGIN_GOOGLE.md`](../05-seguranca/LOGIN_GOOGLE.md) · Manual: [capítulo 13](MANUAL_DO_DONO.md#13-ligar-o-entrar-com-o-google-uma-vez)
 
 O botão **"Entrar com o Google"** já existe no site (telas "Minha conta" e "Criar conta"), mas está **desligado**. Quem entra com ele não precisa criar senha: o Google confirma o
-e-mail e a loja recebe **só o e-mail e o nome**. Comprar sem conta e entrar com e-mail e senha continuam como são. Ligar **não custa nada** (o login com o Google é gratuito).
+e-mail e a loja **usa e guarda só o e-mail e o nome** (a tela do Google pode mostrar à pessoa outros dados do perfil, como a foto; a loja não os usa nem guarda). Comprar sem conta e entrar com e-mail e senha continuam como são. Ligar **não custa nada** (o login com o Google é gratuito).
+
+> **NÃO LIGUE A CHAVE AINDA.** A auditoria de segurança de 23/10/2026 achou um ponto a corrigir **no código** antes de ligar (item "M-1"): o Google garante que o e-mail era da pessoa **quando ela criou a conta Google**.
+> Em e-mail de empresa ou de domínio próprio que mudou de dono (um ex-funcionário, um domínio vencido), quem tinha o endereço antes poderia entrar na conta da loja de quem ficou com ele; com `@gmail.com` isso
+> não acontece. A correção está num **PR de código à parte** (a coordenação avisa quando entrar). **Só ligue `CUSTOMER_GOOGLE_SIGNIN` (Parte 2) depois dessa correção estar na versão que está no ar.**
+> A **Parte 1 (Google Cloud) pode ser feita já**. A decisão de aceitar ou não o risco que restar (registrado como R-116) é **sua**.
 
 Este guia é para **você, dono**, que não precisa entender de programação. Você faz a parte do Google (cerca de 30 minutos); **o técnico** que cuida do servidor faz a parte do
 servidor (5 minutos). **Nunca mande o ID, a chave secreta ou prints dessa tela por chat, e-mail ou WhatsApp, nem coloque no repositório.**
@@ -11,7 +16,8 @@ servidor (5 minutos). **Nunca mande o ID, a chave secreta ou prints dessa tela p
 ## Antes de começar (confira os 5 itens)
 1. **O site já tem endereço definitivo com cadeado (https).** O endereço que você registrar no Google tem de ser **o mesmo** que o servidor usa como endereço do site
    (`NEXT_PUBLIC_SITE_URL`). Anote o endereço **exatamente** como ele abre no navegador, por exemplo `https://www.loja-exemplo.com.br` (com ou sem `www` conta como endereços diferentes).
-2. **A política de privacidade e os termos estão publicados** (a tela do Google pede os dois links): `https://<seu-site>/institucional/privacidade` e `https://<seu-site>/institucional/termos`.
+2. **A política de privacidade está publicada** (a tela do Google pede o link dela): `https://<seu-site>/institucional/privacidade`. O link dos **termos de uso é opcional** no Google, e a loja ainda não tem como publicar essa
+   página (ela fica sempre "em elaboração"): **deixe o campo dos termos em branco** até existir uma página de termos publicada.
 3. **O parágrafo do Google já está na política** ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), seção "Para acrescentar depois"). Ele só entra **quando a chave for ligada**, mas **antes** de ela ligar: publique-o
    **antes** de o técnico reiniciar o app com a chave `on` (o botão fica público assim que ela liga) e troque a data da versão.
 4. **Uma conta Google sua** (de preferência a da empresa) **com verificação em duas etapas ligada**. Quem controla essa conta controla o login dos seus clientes.
@@ -28,8 +34,7 @@ as telas de marca e de público seguem o padrão do Google. Se alguma estiver co
    - **Nome do app:** o nome da loja (é o que o cliente vê); **e-mail de suporte:** o do passo 5;
    - **Público:** **Externo** (clientes de qualquer e-mail);
    - **Contato:** seu e-mail; aceite a política do Google; **Criar**.
-4. **Marca** (*Branding*): confira o nome; se quiser, o logotipo; em **domínios autorizados** ponha o domínio da loja (sem `https://` e sem `www`, por exemplo `loja-exemplo.com.br`); em **links** ponha a política de
-   privacidade e os termos do item 2 da lista acima. **Salvar.**
+4. **Marca** (*Branding*): confira o nome; se quiser, o logotipo; em **domínios autorizados** ponha o domínio da loja (sem `https://` e sem `www`, por exemplo `loja-exemplo.com.br`); em **links** ponha **só a política de privacidade** (item 2 da lista acima) e **deixe o link dos termos em branco**. **Salvar.**
 5. **Acesso a dados** (*Data access*, os "escopos"): marque **só os três básicos** — `openid`, `.../auth/userinfo.email` e `.../auth/userinfo.profile`. **Não acrescente nenhum outro:** o site só pede e-mail e nome,
    e escopos a mais fazem o Google exigir verificação demorada. **Salvar.**
 6. **Crie o cliente:** **Clientes** → **Criar cliente**:
@@ -52,7 +57,9 @@ as telas de marca e de público seguem o padrão do Google. Se alguma estiver co
    aprovação antes de ligar a chave** no servidor.
 
 ## Parte 2 — No servidor (o técnico faz)
-**1º passo, antes de qualquer outra coisa (o dono):** publique o **parágrafo do Google na política de privacidade** (Painel → Políticas; o texto está em
+**Antes de tudo: confirme que a correção de segurança do e-mail que não é Gmail (aviso no topo) já está na versão que está no ar.** Sem isso, não ligue.
+
+**1º passo (o dono):** publique o **parágrafo do Google na política de privacidade** (Painel → Políticas; o texto está em
 [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois") e troque a data da versão. **Só depois** o técnico faz o que vem abaixo e reinicia o app com
 `on`: o botão fica público assim que a chave liga, e a política tem de já dizer que o Google recebe o e-mail e o nome.
 

@@ -600,7 +600,7 @@ cliente"); na manutenção, os defeitos marcados e quantas fotos —, **sem nome
 orçamento no painel. O que a equipe cria pelo painel não gera aviso.
 
 ## 13. Ligar o "Entrar com o Google" (uma vez)
-O botão **"Entrar com o Google"** já existe no site, mas está **desligado**. Ligar não custa nada. Você cria, **uma vez**, uma credencial na sua conta do Google (Google Cloud) e o técnico põe **no servidor** o ID e a chave secreta e liga a chave `CUSTOMER_GOOGLE_SIGNIN`. O passo a passo, com o endereço exato de retorno, o teste e como desligar, está no
+O botão **"Entrar com o Google"** já existe no site, mas está **desligado**. Ligar não custa nada. Você cria, **uma vez**, uma credencial na sua conta do Google (Google Cloud) e o técnico põe **no servidor** o ID e a chave secreta e liga a chave `CUSTOMER_GOOGLE_SIGNIN`. **Não ligue a chave ainda:** a auditoria de 23/10/2026 pediu uma correção de segurança no código (e-mail que não é Gmail), que só vale depois de entrar na versão que está no ar; a coordenação avisa. O passo a passo, com o endereço exato de retorno, o teste e como desligar, está no
 [**Guia: ligar o "Entrar com o Google"**](GUIA_ENTRAR_COM_O_GOOGLE.md). Três regras: **nunca** mande o ID, a chave secreta ou prints dessa tela por chat, e-mail ou WhatsApp; **publique na política de privacidade o parágrafo do Google ANTES** de o técnico reiniciar o app com a chave ligada (ele está em [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois"); e nada disso foi testado com o Google de verdade ainda: o primeiro teste real é a homologação do guia.
 
 ## O que ainda não está neste manual
