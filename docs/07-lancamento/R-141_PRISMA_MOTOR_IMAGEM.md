@@ -58,3 +58,15 @@ antes de cada implantação de imagem nova.
 - **Servidor:** voltar à imagem anterior (`infinity-atualizar <commit anterior>`) **e** repor a linha
   `PRISMA_QUERY_ENGINE_LIBRARY='/app/src/generated/prisma/libquery_engine-debian-openssl-1.1.x.so.node'` (o contorno atual).
   As duas coisas juntas: imagem nova + contorno = motor ausente.
+
+## Resultado (23/10/2026)
+| Verificação | Antes (`main`) | Depois |
+|---|---|---|
+| `config/__tests__/r141-dockerfile-openssl.test.ts` | 2 de 3 falham ([`static-before.log`](../evidence/r141/static-before.log)) | 3/3 ([`static-after.log`](../evidence/r141/static-after.log)) |
+| `scripts/ci/docker-image-smoke.sh` (imagens reais, Docker do PC do dono) | **falha**: "worker sem motor do Prisma" ([`before.log`](../evidence/r141/before.log)) | **passa**: migrations; os 14 jobs `job.ok` (inclusive `checkout-pro`, `reconcile-refunds`, `retry-notifications`, `security-alerts`); prontidão conecta no banco; `/api/health` 200 sem o aviso de libssl ([`after.log`](../evidence/r141/after.log)) |
+| `backup-infra`, `compose-prod`, `risk-register`, `evidence-local-paths` | — | verdes |
+
+Mudança de código: só o `Dockerfile` (duas linhas `RUN apt-get install … openssl`, no `base` e no `app`). O teste estático foi
+ajustado para ignorar comentários (o texto do próprio comentário cita `pnpm install`) e continua falhando no `Dockerfile` antigo.
+Depois do merge, no servidor: `infinity-atualizar` (reconstrói as imagens) e **só então** apagar a linha `PRISMA_QUERY_ENGINE_LIBRARY`
+do `.env.production` e reiniciar (`infinity-compose up -d --no-build app worker backup`), conferindo `job.ok` no worker.

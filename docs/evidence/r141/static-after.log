@@ -1,0 +1,4 @@
+# R-141 — teste estático DEPOIS da correção, 2026-10-23T20:01:19-03:00
+$ pnpm exec vitest run config/__tests__/r141-dockerfile-openssl.test.ts
+ ✓ config/__tests__/r141-dockerfile-openssl.test.ts (3 tests) 5ms
+      Tests  3 passed (3)
