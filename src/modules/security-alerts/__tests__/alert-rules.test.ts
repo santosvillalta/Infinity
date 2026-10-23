@@ -2,6 +2,7 @@
  * Alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) — REGRAS puras: a partir de linhas de
  * auditoria, quando avisar, o que agrupar e com que limite. Sem banco.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { alertKindOf, orderRefOf, selectAlertGroups, type AuditRow } from "../alert-rules";
 
@@ -190,4 +191,38 @@ describe("de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão d
     expect(ref("payment.webhook.amount_mismatch", { entityType: "user", entityId: P })).toBeNull();
     expect(ref("payment.webhook.amount_mismatch", { entityType: "payment", entityId: null, after: "texto" })).toBeNull();
   });
+});
+
+describe("o pedido da ENTIDADE vence o `after.orderId` (revisão do #97, baixa 3)", () => {
+  const O = "11111111-1111-4111-8111-111111111111"; const OTHER = "99999999-9999-4999-8999-999999999999";
+  it("entidade `order` com outro `orderId` no detalhe: vale a entidade (o gravador do futuro não troca o pedido)", () => {
+    expect(orderRefOf(row("payment.exception.opened.paid_without_stock", 1, { entityType: "order", entityId: O, after: { orderId: OTHER } }))).toEqual({ orderId: O });
+    expect(orderRefOf(row("refund.provider_amount_divergence", 1, { entityType: "order", entityId: O, after: { orderId: OTHER } }))).toEqual({ orderId: O });
+  });
+  it("sem entidade `order`, o `after.orderId` continua valendo (sessão e pagamento citam o pedido no detalhe)", () => {
+    expect(orderRefOf(row("checkout_session.create.unknown", 1, { entityType: "checkout_session", entityId: "11111111-1111-4111-8111-aaaaaaaaaaaa", after: { orderId: OTHER } }))).toEqual({ orderId: OTHER });
+  });
+});
+
+/**
+ * Contrato com os GRAVADORES REAIS (revisão do #97, baixa 6): `orderRefOf` só vale se cada ação de dinheiro for gravada com a entidade e o detalhe que ele espera.
+ * Lê o código-fonte de quem grava; se um gravador mudar de forma, este teste avisa antes de o e-mail citar o pedido errado.
+ */
+describe("contrato com os gravadores da auditoria de dinheiro", () => {
+  const src = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+  const call = (file: string, action: string) => { const t = src(file); const i = t.indexOf(action); expect(i, `${action} em ${file}`).toBeGreaterThan(-1); return t.slice(i, i + 700); };
+  const cases: [string, string, RegExp][] = [
+    ["src/modules/payments/payments.service.ts", '"payment.webhook.amount_mismatch"', /entityType: "payment", entityId: payment\.id/],
+    ["src/modules/payments/payments.service.ts", '"payment.attach.amount_mismatch"', /entityType: "payment", entityId: paymentId/],
+    ["src/modules/payments/payments.service.ts", '"payment.refunded.without_settlement"', /entityType: "payment"[^\n]*orderId: p\.orderId/],
+    ["src/modules/payments/payments.service.ts", '"payment.refund_effects_held"', /entityType: "payment"[^\n]*orderId: p\.orderId/],
+    ["src/modules/payments/refunds.service.ts", '"refund.provider_amount_divergence"', /entityType: "order", entityId: r\.order_id/],
+    ["src/modules/payments/payment-exceptions.service.ts", "payment.exception.opened.", /entityType: "order", entityId: e\.orderId/],
+    ["src/modules/payments/checkout-sessions.service.ts", '"checkout_session.create.unknown"', /entityType: "checkout_session"[^\n]*after: \{ orderId: order\.id/],
+    ["src/modules/payments/checkout-sessions.service.ts", '"checkout_session.opened" : "checkout_session.env_mismatch"', /entityType: "checkout_session"[\s\S]*orderId: s\.order_id/],
+    ["src/modules/payments/checkout-charges.service.ts", '"checkout_session.failed_but_charged"', /entityType: "checkout_session", entityId: s\.id/],
+    ["src/modules/payments/checkout-charges.service.ts", '"checkout_charge.held"', /entityType: "checkout_session", entityId: s\.id/],
+    ["src/modules/payments/checkout-charges.service.ts", '"checkout_charge.orphan"', /entityType: "checkout_charge_observation"/],
+  ];
+  it.each(cases)("%s grava %s como o e-mail espera", (file, action, shape) => { expect(call(file, action)).toMatch(shape); });
 });

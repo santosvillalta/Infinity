@@ -7,7 +7,7 @@
 import { formatBRL } from "@/lib/money";
 import { alertConfig, type AlertKind } from "@config/security-alerts";
 import { renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
-import { accountOf, asUuid, refundCents, type AuditRow } from "./alert-rules";
+import { accountOf, asUuid, orderRefOf, refundCents, type AuditRow } from "./alert-rules";
 import { deviceLabel, maskAccount, maskCompanyValue, maskIp, plainLine } from "./mask";
 
 const SUBJECT: Record<AlertKind, string> = {
@@ -25,7 +25,7 @@ const TITLE: Record<AlertKind, string> = {
 };
 const CTA: Record<AlertKind, { label: string; path: string }> = {
   login_failures: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, new_device: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
-  refunds: { label: "Ver pedidos", path: "/admin/pedidos" }, payment_anomaly: { label: "Abrir o Status da loja", path: "/admin/status" },   // sem pedido ligado; com pedido, o botão abre o pedido (abaixo)
+  refunds: { label: "Ver pedidos", path: "/admin/pedidos" }, payment_anomaly: { label: "Abrir Pedidos", path: "/admin/pedidos" },   // sem pedido achado; com pedido, o botão abre o pedido (abaixo). Pedidos, e não o Status da loja: este exige permissão de configuração
   role_change: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, company_change: { label: "Ver dados da empresa", path: "/admin/empresa" },
   mfa: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
 };
@@ -33,7 +33,7 @@ const IF_NOT_YOU: Record<AlertKind, string> = {
   login_failures: "Se não foi você ou sua equipe, troque as senhas do painel e confira quem tem acesso.",
   new_device: "Se não foi você ou sua equipe, troque a senha dessa conta agora e confira quem tem acesso.",
   refunds: "Se você não reconhece estes estornos, confira quem tem acesso ao painel e os pedidos envolvidos.",
-  payment_anomaly: "Confira o pagamento no pedido citado (ou, quando não há pedido, no Status da loja) antes de preparar ou enviar.",
+  payment_anomaly: "Confira o pagamento em cada pedido citado (e, onde não há pedido, no Status da loja) antes de preparar ou enviar.",
   role_change: "Se não foi você, troque as senhas do painel e confira quem tem acesso.",
   company_change: "Se não foi você ou alguém da sua equipe, troque as senhas do painel e confira os dados da empresa agora.",
   mfa: "Bloqueio por erros de código = alguém acertou a senha e errou o segundo fator: troque a senha dessa conta. Se não foi você ou sua equipe, confira quem tem acesso.",
@@ -129,18 +129,26 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
       { kind: "facts", rows: [...(cents.length ? [{ label: "Total estornado", value: formatBRL(cents.reduce((s, c) => s + c, 0)) }, { label: "Maior estorno", value: formatBRL(Math.max(...cents)) }] : []),
         ...(who.length ? [{ label: "Quem pediu", value: who.join(", ") }] : [])] });
   } else if (kind === "payment_anomaly") {
-    // uma linha por pedido e motivo (o webhook repetido não vira dez linhas iguais); o pedido só vale com UUID e número de dígitos (vira link e texto)
-    const orderOf = (e: AuditRow) => { const o = i.orders?.[e.id]; const id = o ? asUuid(o.id) : null; return o && id && ORDER_NUMBER.test(String(o.number)) ? { id, number: String(o.number) } : null; };
-    const groups = new Map<string, { order: { id: string; number: string } | null; label: string; n: number; last: Date }>();
+    const labelOf = (e: AuditRow) => PAYMENT_LABEL[e.action] ?? (e.action.startsWith(alertConfig.paymentExceptionPrefix) ? "exceção de pagamento aberta" : "ocorrência de pagamento");
+    // 1) resumo "N × motivo" sobre TODAS as ocorrências (M-1 da revisão do #97): nenhum motivo raro (disputa, pago sem estoque) some numa enxurrada
+    const byReason = new Map<string, number>();
+    for (const e of events) byReason.set(labelOf(e), (byReason.get(labelOf(e)) ?? 0) + 1);
+    // 2) por pedido: uma linha por pedido e motivo, nas ocorrências mais recentes (as que tiveram o pedido procurado)
+    //    três estados (M-2): pedido ACHADO / "sem pedido ligado" (a auditoria não cita pedido) / "pedido não identificado" (cita, mas a consulta falhou ou não achou)
+    //    o pedido só vale com UUID e número de dígitos (vira texto e link)
+    const found = (e: AuditRow) => { const o = i.orders?.[e.id]; const id = o ? asUuid(o.id) : null; return o && id && ORDER_NUMBER.test(String(o.number)) ? { id, number: String(o.number) } : null; };
+    const groups = new Map<string, { order: { id: string; number: string } | null; state: "found" | "none" | "unknown"; label: string; n: number; last: Date }>();
     for (const e of events.slice(0, alertConfig.maxOrderLookups)) {
-      const label = PAYMENT_LABEL[e.action] ?? (e.action.startsWith(alertConfig.paymentExceptionPrefix) ? "exceção de pagamento aberta" : "ocorrência de pagamento");
-      const order = orderOf(e); const key = `${order?.id ?? "-"}|${label}`;
-      const g = groups.get(key); if (g) g.n++; else groups.set(key, { order, label, n: 1, last: e.createdAt });
+      const order = found(e); const state = order ? "found" : orderRefOf(e) ? "unknown" : "none"; const label = labelOf(e);
+      const key = `${state}|${order?.id ?? "-"}|${label}`;
+      const g = groups.get(key); if (g) g.n++; else groups.set(key, { order, state, label, n: 1, last: e.createdAt });
     }
     const all = [...groups.values()];                                   // na ordem da ocorrência mais recente de cada grupo
     const shown = all.slice(0, alertConfig.maxListed);
     moneyShown = shown.reduce((sum, g) => sum + g.n, 0); moneyOrder = all.find((g) => g.order)?.order ?? null;
-    blocks.push({ kind: "p", text: count }, { kind: "p", text: shown.map((g) => `${brt(g.last)} — ${g.order ? `Pedido #${g.order.number}` : "Sem pedido ligado (veja o Status da loja)"}: ${g.label}${g.n > 1 ? ` (${g.n} ocorrências)` : ""}.`).join("\n") });
+    const where = (g: (typeof all)[number]) => (g.state === "found" ? `Pedido #${g.order!.number}` : g.state === "unknown" ? "Pedido não identificado — procure em Pedidos" : "Sem pedido ligado (veja o Status da loja)");
+    blocks.push({ kind: "p", text: count }, { kind: "p", text: [...byReason.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} × ${l}`).join("\n") },
+      { kind: "p", text: shown.map((g) => `${brt(g.last)} — ${where(g)}: ${g.label}${g.n > 1 ? ` (${g.n} ocorrências)` : ""}.`).join("\n") });
   } else if (kind === "role_change") {
     blocks.push({ kind: "p", text: count }, { kind: "p", text: listed.map((e) => {
       const who = name(e.actorId, "um usuário do painel"); const after = obj(e.after); const before = obj(e.before);
@@ -167,7 +175,7 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   // ficou fora da contagem detalhada (varredura limitada pelo teto de linhas)
   const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change" || kind === "mfa";
   const rest = total - (kind === "payment_anomaly" ? moneyShown : itemized ? listed.length : events.length);
-  if (rest > 0 && !i.capped) blocks.push({ kind: "p", text: `… e mais ${rest} ocorrências (veja o histórico no painel).` });
+  if (rest > 0 && !i.capped) blocks.push({ kind: "p", text: `… e mais ${plural(rest, "ocorrência", "ocorrências")} (veja o histórico no painel).` });
   if (i.capped) blocks.push({ kind: "p", text: "A lista foi cortada pelo limite de leitura: houve pelo menos esta quantidade (veja o histórico completo no painel)." });
   if (i.previousDestination) blocks.push({ kind: "note", text: "Você recebe este aviso porque este era o e-mail de avisos da loja antes da mudança." });
   blocks.push({ kind: "note", text: `${IF_NOT_YOU[kind]} Este aviso é só informativo: nada foi bloqueado nem alterado por ele.` });

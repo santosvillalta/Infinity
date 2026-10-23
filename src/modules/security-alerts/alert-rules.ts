@@ -55,11 +55,12 @@ export function orderRefOf(r: Pick<AuditRow, "action" | "entityType" | "entityId
   if (r.action === "checkout_charge.orphan") return null;
   const after = asObj(r.after);
   if (r.action === "checkout_charge.held" && after.verdict === "held_conflict") return null;
+  // a ENTIDADE manda: o pedido que a linha de auditoria diz ser o alvo vence qualquer `orderId` solto no detalhe (um gravador futuro não troca o pedido)
+  const id = asUuid(r.entityId);
+  if (id && r.entityType === "order") return { orderId: id };
   const direct = asUuid(after.orderId);
   if (direct) return { orderId: direct };
-  const id = asUuid(r.entityId);
   if (!id) return null;
-  if (r.entityType === "order") return { orderId: id };
   if (r.entityType === "payment") return { payment: id };
   if (r.entityType === "checkout_session") return { session: id };
   return null;

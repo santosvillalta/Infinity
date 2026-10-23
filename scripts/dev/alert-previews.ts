@@ -26,7 +26,8 @@ const row = (action: string, minAgo: number, x: Partial<AuditRow> = {}): AuditRo
 const mail = (kind: AlertKind, events: AuditRow[], total = events.length, previousDestination = false, orders?: Record<string, { id: string; number: string }>): RenderedEmail => buildAlertEmail({ kind, events, total, now: NOW, base: site, names, brand, previousDestination, orders });
 // alerta de dinheiro (M-2 da revisão do #86): o número do pedido de cada ocorrência (no envio real vem de `resolveAlertOrders`)
 const money = [row("payment.webhook.amount_mismatch", 1, { entityType: "payment" }), row("payment.webhook.amount_mismatch", 4, { entityType: "payment" }),
-  row("payment.exception.opened.paid_without_stock", 6, { entityType: "order" }), row("checkout_charge.orphan", 9, { entityType: "checkout_charge_observation" })];
+  row("payment.exception.opened.paid_without_stock", 6, { entityType: "order" }), row("payment.attach.amount_mismatch", 8, { entityType: "payment", entityId: "33333333-3333-4333-8333-333333333333" }),
+  row("checkout_charge.orphan", 9, { entityType: "checkout_charge_observation" })];   // 3 estados: pedido achado (as 3 primeiras), pedido NÃO identificado (a 4ª, sem o pedido no mapa) e sem pedido ligado (a órfã)
 const moneyOrders = { [money[0]!.id]: { id: "11111111-1111-4111-8111-111111111111", number: "1042" }, [money[1]!.id]: { id: "11111111-1111-4111-8111-111111111111", number: "1042" },
   [money[2]!.id]: { id: "22222222-2222-4222-8222-222222222222", number: "1038" } };
 const change = (key: string, before: string, after: string, min: number) => row("setting.updated", min, { actorType: "user", actorId: "a1", entityType: "setting", entityId: key, before: { value: before }, after: { value: after } });

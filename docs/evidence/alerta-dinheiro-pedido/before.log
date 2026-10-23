@@ -30,7 +30,7 @@ TypeError: orderRefOf is not a function
  FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > sem pedido ligado: cobrança órfã e cobrança retida por conflito (a sessão não 
 TypeError: orderRefOf is not a function
  FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > id que não é UUID, ausente ou lixo nunca vira pedido (nada de texto livre num link
-## banco: tests/db/security-alerts-order.test.ts (antes do código; a resolução do pedido ainda é um esboço que não acha nada)
+## banco: tests/db/security-alerts-order.test.ts (antes do código; a resolução do pedido ainda era um esboço que não acha nada; o 4º caso, "a varredura só LÊ", falhou por um erro de BigInt do PRÓPRIO teste, já corrigido, e é só uma guarda de leitura: ignore-o)
    × o alerta de dinheiro diz qual pedido > pagamento, sessão de checkout e o próprio pedido viram 'Pedido #N'; o botão abre o pedido mais recente; cobrança órfã vira 'sem pedido ligado' 662ms
    × o alerta de dinheiro diz qual pedido > pedido que não existe (id válido, mas sem linha) e id estranho: 'sem pedido ligado', botão do Status da loja, nada de link inventado 127ms
    × o alerta de dinheiro diz qual pedido > falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI igual, sem número, com o botão do Status da loja 133ms
@@ -46,3 +46,28 @@ AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain '
 TypeError: Do not know how to serialize a BigInt
  Test Files  1 failed (1)
       Tests  4 failed (4)
+
+# ANTES das correções da revisão do #97 (comentário 6354387820; head 76756350 + testes novos)
+## unitários
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > resumo 'N × motivo' sobre TODOS os eventos e, por cima, uma linha por pedido e motivo; sem valores nem ids do provedor 26ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Centro de atenção; a instrução manda conferir CADA 
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > 3 estados: pedido achado, 'sem pedido ligado' (a auditoria não cita pedido) e 'pedido não identificado' (cita, mas não achei) �
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > a consulta do pedido FALHOU (sem o mapa): o texto diz 'não identificado — procure em Pedidos', NUNCA 'sem pedido ligado', e o bo
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > só cobrança sem pedido: texto 'sem pedido ligado' e o botão vai a Pedidos (o Status da loja exige permissão de configuração) 
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > número ou id estranho no mapa (não é UUID, texto, vazio) nunca vira link nem 'Pedido #': conta como 'não identificado' 3ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > M-1: 11+ pedidos barulhentos NÃO escondem um motivo raro mais antigo (disputa, pago sem estoque): ele aparece no resumo por motivo
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > mais de 200 ocorrências: só as 200 mais recentes têm pedido resolvido, mas o resumo conta TODAS (inclusive o motivo raro mais an
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > leitura cortada pelo teto: o resumo segue, a lista por pedido segue e o aviso de corte aparece (sem 'e mais N' inventado) 7ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > singular e plural: '… e mais 1 ocorrência' 5ms
+   × o pedido da ENTIDADE vence o `after.orderId` (revisão do #97, baixa 3) > entidade `order` com outro `orderId` no detalhe: vale a entidade (o gravador do futuro não troca o pedido) 32ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  11 failed | 61 passed (72)
+## banco: security-alerts-order
+   × o alerta de dinheiro diz qual pedido > pedido que a auditoria cita mas não existe (id válido, sem linha) ou id estranho: 'pedido não identificado — procure em Pedidos' (nunca 'sem pedido ligado'), botão de Pedidos, nad
+   × o alerta de dinheiro diz qual pedido > falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI, sem número, dizendo 'pedido não identificado — procure em Pedidos' (nunca 'sem pedido ligado') e com o bo
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Atenção no dinheiro (pagamento ou web…' to match /Pedido não identificado — procure em …/
+AssertionError: expected 'Atenção no dinheiro (pagamento ou web…' to match /Pedido não identificado — procure em …/
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)

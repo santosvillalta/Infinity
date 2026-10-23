@@ -65,19 +65,20 @@ describe("o alerta de dinheiro diz qual pedido", () => {
     expect(m.html + m.text).not.toMatch(/Centro de atenção/);
   });
 
-  it("pedido que não existe (id válido, mas sem linha) e id estranho: 'sem pedido ligado', botão do Status da loja, nada de link inventado", async () => {
+  it("pedido que a auditoria cita mas não existe (id válido, sem linha) ou id estranho: 'pedido não identificado — procure em Pedidos' (nunca 'sem pedido ligado'), botão de Pedidos, nada de link inventado", async () => {
     await audit("checkout_session.create.unknown", min(-2), { entityType: "checkout_session", entityId: randomUUID(), after: { orderId: randomUUID(), code: "x" } });
     await audit("payment.refund_effects_held", min(-1), { entityType: "payment", entityId: randomUUID(), after: { orderId: "../../admin/usuarios", reason: "x" } });
     await scanSecurityAlerts(NOW);
     expect(money()).toHaveLength(1);
     const m = money()[0]!;
     expect(m.text).not.toContain("Pedido #");
-    expect(m.text).toMatch(/Sem pedido ligado/);
-    expect(m.html).toContain(`href="${publicBaseUrl()!.replace(/\/$/, "")}/admin/status"`);
-    expect(m.html).not.toMatch(/admin\/pedidos\/|admin\/usuarios/);
+    expect(m.text).toMatch(/Pedido não identificado — procure em Pedidos/);
+    expect(m.text).not.toMatch(/Sem pedido ligado/);
+    expect(m.html).toContain(`href="${publicBaseUrl()!.replace(/\/$/, "")}/admin/pedidos"`);
+    expect(m.html).not.toMatch(/admin\/pedidos\/|admin\/usuarios|admin\/status/);
   });
 
-  it("falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI igual, sem número, com o botão do Status da loja", async () => {
+  it("falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI, sem número, dizendo 'pedido não identificado — procure em Pedidos' (nunca 'sem pedido ligado') e com o botão de Pedidos", async () => {
     await audit("payment.webhook.amount_mismatch", min(-1), { entityType: "payment", entityId: A.paymentId, after: { expected: 100, received: 90 } });
     vi.spyOn(alertOrders, "resolveAlertOrders").mockRejectedValue(new Error("banco fora"));
     await scanSecurityAlerts(NOW);
@@ -85,7 +86,10 @@ describe("o alerta de dinheiro diz qual pedido", () => {
     const m = money()[0]!;
     expect(m.text).toMatch(/valor do pagamento diferente do esperado/);
     expect(m.text).not.toContain("Pedido #");
-    expect(m.html).toContain("/admin/status");
+    expect(m.text).toMatch(/Pedido não identificado — procure em Pedidos: valor do pagamento diferente do esperado/);
+    expect(m.text).not.toMatch(/Sem pedido ligado/);
+    expect(m.html).toContain(`href="${publicBaseUrl()!.replace(/\/$/, "")}/admin/pedidos"`);
+    expect(m.html).not.toContain("/admin/status");
   });
 
   it("a varredura só LÊ: pedidos, pagamentos e sessões ficam como estavam", async () => {

@@ -111,51 +111,101 @@ describe("atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva 
     const d = row("checkout_charge.orphan", 4, { entityType: "checkout_charge_observation", after: { externalId: "MP-999", externalReference: "ref" } });
     return { events: [a, b, c, d], orders: { [a.id]: { id: O1, number: "1001" }, [b.id]: { id: O1, number: "1001" }, [c.id]: { id: O2, number: "1002" } } };
   };
-  it("uma linha por pedido e motivo (com a contagem), 'sem pedido ligado' quando não há, sem valores nem ids do provedor", () => {
+  // ids de pagamento/sessão/pedido bem formados (UUID) para os casos em que o e-mail precisa saber que HÁ pedido
+  const uuid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
+  const payRow = (action: string, minAgo: number, n: number) => row(action, minAgo, { entityType: "payment", entityId: uuid(n) });
+
+  it("resumo 'N × motivo' sobre TODOS os eventos e, por cima, uma linha por pedido e motivo; sem valores nem ids do provedor", () => {
     const { events, orders } = money();
     const e = mail("payment_anomaly", events, { orders });
     expect(e.subject).toBe("Alerta de segurança: atenção no dinheiro (pagamento ou webhook)");
+    expect(e.text).toMatch(/2 × valor do pagamento diferente do esperado/);
+    expect(e.text).toMatch(/1 × pagamento aprovado sem estoque/);
+    expect(e.text).toMatch(/1 × cobrança sem pedido/);
     expect(e.text).toMatch(/Pedido #1001: valor do pagamento diferente do esperado \(2 ocorrências\)/);
     expect(e.text).toMatch(/Pedido #1002: pagamento aprovado sem estoque/);
     expect(e.text).toMatch(/Sem pedido ligado[^\n]*: cobrança sem pedido/);
     expect(e.text).not.toMatch(/MP-\d+|externalId|expected|received|exceptionId/);
     expectClean("dinheiro", e);
   });
-  it("o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Centro de atenção", () => {
+  it("o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Centro de atenção; a instrução manda conferir CADA pedido", () => {
     const { events, orders } = money();
     const e = mail("payment_anomaly", events, { orders });
     expect(e.html).toContain(`href="${BASE}/admin/pedidos/${O1}"`);
     expect(e.html).toContain("Abrir o pedido #1001");
     expect(e.html).not.toContain("/admin/atencao");
     expect(e.html + e.text).not.toMatch(/Centro de atenção/);
-    // a mais recente é outra: o botão acompanha
-    const outra = mail("payment_anomaly", events, { orders: { [events[2]!.id]: { id: O2, number: "1002" } } });
+    expect(e.text).toMatch(/Confira o pagamento em cada pedido citado/);
+    const outra = mail("payment_anomaly", events, { orders: { [events[2]!.id]: { id: O2, number: "1002" } } });   // a mais recente COM pedido é outra: o botão acompanha
     expect(outra.html).toContain(`href="${BASE}/admin/pedidos/${O2}"`);
   });
-  it("sem nenhum pedido identificado: o botão abre o Status da loja (onde esse caso aparece) e o texto não inventa pedido", () => {
+  it("3 estados: pedido achado, 'sem pedido ligado' (a auditoria não cita pedido) e 'pedido não identificado' (cita, mas não achei) — nunca um no lugar do outro", () => {
+    const achado = payRow("payment.webhook.amount_mismatch", 1, 1);
+    const naoAchado = payRow("payment.attach.amount_mismatch", 2, 2);
+    const semPedido = row("checkout_charge.orphan", 3, { entityType: "checkout_charge_observation" });
+    const e = mail("payment_anomaly", [achado, naoAchado, semPedido], { orders: { [achado.id]: { id: O1, number: "1001" } } });
+    expect(e.text).toMatch(/Pedido #1001: valor do pagamento diferente do esperado/);
+    expect(e.text).toMatch(/Pedido não identificado — procure em Pedidos: divergência de valor ao conferir a cobrança/);
+    expect(e.text).toMatch(/Sem pedido ligado \(veja o Status da loja\): cobrança sem pedido/);
+  });
+  it("a consulta do pedido FALHOU (sem o mapa): o texto diz 'não identificado — procure em Pedidos', NUNCA 'sem pedido ligado', e o botão vai a Pedidos", () => {
+    const e = mail("payment_anomaly", [payRow("payment.webhook.amount_mismatch", 1, 1), payRow("payment.webhook.amount_mismatch", 2, 2)]);
+    expect(e.text).toMatch(/Pedido não identificado — procure em Pedidos: valor do pagamento diferente do esperado \(2 ocorrências\)/);
+    expect(e.text).not.toMatch(/Sem pedido ligado|Pedido #/);
+    expect(e.html).toContain(`href="${BASE}/admin/pedidos"`);
+    expect(e.html).toContain("Abrir Pedidos");
+  });
+  it("só cobrança sem pedido: texto 'sem pedido ligado' e o botão vai a Pedidos (o Status da loja exige permissão de configuração)", () => {
     const e = mail("payment_anomaly", [row("checkout_charge.orphan", 1, { entityType: "checkout_charge_observation" })]);
-    expect(e.html).toContain(`href="${BASE}/admin/status"`);
-    expect(e.html).toContain("Abrir o Status da loja");
+    expect(e.html).toContain(`href="${BASE}/admin/pedidos"`);
+    expect(e.html).not.toContain("/admin/status");
     expect(e.text).toMatch(/Sem pedido ligado/);
-    expect(e.text).not.toMatch(/Pedido #/);
+    expect(e.text).not.toMatch(/Pedido #|não identificado/);
     expectClean("dinheiro sem pedido", e);
   });
-  it("número ou id estranho (não é UUID, texto, vazio) nunca vira link nem 'Pedido #': tratado como sem pedido", () => {
-    const x = row("payment.webhook.amount_mismatch", 1, { entityType: "payment", entityId: "p1" });
+  it("número ou id estranho no mapa (não é UUID, texto, vazio) nunca vira link nem 'Pedido #': conta como 'não identificado'", () => {
+    const x = payRow("payment.webhook.amount_mismatch", 1, 1);
     for (const bad of [{ id: "../../admin/usuarios", number: "5" }, { id: O1, number: "5; <script>" }, { id: O1, number: "" }, { id: "", number: "7" }]) {
       const e = mail("payment_anomaly", [x], { orders: { [x.id]: bad } });
       expect(e.html + e.text, JSON.stringify(bad)).not.toMatch(/Pedido #|admin\/pedidos\/|admin\/usuarios|<script/);
-      expect(e.html).toContain(`href="${BASE}/admin/status"`);
+      expect(e.text).toMatch(/Pedido não identificado/);
+      expect(e.html).toContain(`href="${BASE}/admin/pedidos"`);
     }
   });
-  it("mais de 10 grupos: lista os 10 mais recentes e diz quantas ocorrências ficaram de fora (nada some em silêncio)", () => {
-    const evs = Array.from({ length: 12 }, (_, i) => row("payment.webhook.amount_mismatch", i + 1, { entityType: "payment", entityId: `p${i}` }));
-    const orders = Object.fromEntries(evs.map((e, i) => [e.id, { id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}`, number: String(2000 + i) }]));
-    const e = mail("payment_anomaly", evs, { orders });
+  it("M-1: 11+ pedidos barulhentos NÃO escondem um motivo raro mais antigo (disputa, pago sem estoque): ele aparece no resumo por motivo", () => {
+    const noisy = Array.from({ length: 11 }, (_, i) => payRow("checkout_session.create.unknown", i + 1, i + 1)); noisy.forEach((r) => { r.entityType = "checkout_session"; });
+    const rare = row("checkout_charge.dispute_open", 50, { entityType: "checkout_session", entityId: uuid(99) });
+    const rare2 = row("payment.exception.opened.paid_without_stock", 51, { entityType: "order", entityId: O2 });
+    const orders = Object.fromEntries([...noisy, rare, rare2].map((r, i) => [r.id, { id: uuid(100 + i), number: String(3000 + i) }]));
+    const e = mail("payment_anomaly", [...noisy, rare, rare2], { orders });
+    expect(e.text).toMatch(/1 × cobrança em disputa/);
+    expect(e.text).toMatch(/1 × pagamento aprovado sem estoque/);
+    expect(e.text).toMatch(/11 × resultado desconhecido ao criar o pagamento/);
+    expect((e.text.match(/Pedido #\d+/g) ?? []).length).toBe(10);          // as linhas por pedido continuam limitadas a 10
+    expect(e.text).toMatch(/e mais 3 ocorrências/);
+  });
+  it("mais de 200 ocorrências: só as 200 mais recentes têm pedido resolvido, mas o resumo conta TODAS (inclusive o motivo raro mais antigo) e o 'e mais N' fecha a conta", () => {
+    const many = Array.from({ length: 205 }, (_, i) => payRow("payment.webhook.amount_mismatch", i + 1, i + 1));
+    const rare = row("checkout_charge.dispute_open", 400, { entityType: "checkout_session", entityId: uuid(999) });
+    const e = mail("payment_anomaly", [...many, rare], { orders: Object.fromEntries(many.map((r, i) => [r.id, { id: uuid(1000 + i), number: String(4000 + i) }])) });
+    expect(e.text).toMatch(/205 × valor do pagamento diferente do esperado/);
+    expect(e.text).toMatch(/1 × cobrança em disputa/);
     expect((e.text.match(/Pedido #\d+/g) ?? []).length).toBe(10);
-    expect(e.text).toContain("Pedido #2000");
-    expect(e.text).not.toContain("Pedido #2011");
-    expect(e.text).toMatch(/e mais 2 ocorrências/);
+    expect(e.text).toMatch(/e mais 196 ocorrências/);                       // 206 no total − 10 listadas
+  });
+  it("leitura cortada pelo teto: o resumo segue, a lista por pedido segue e o aviso de corte aparece (sem 'e mais N' inventado)", () => {
+    const evs = Array.from({ length: 12 }, (_, i) => payRow("payment.webhook.amount_mismatch", i + 1, i + 1));
+    const e = buildAlertEmail({ kind: "payment_anomaly", events: evs, total: 5000, capped: true, now: NOW, base: BASE, names, brand: buildBrand({}, BASE),
+      orders: Object.fromEntries(evs.map((r, i) => [r.id, { id: uuid(i + 1), number: String(500 + i) }])) });
+    expect(e.text).toMatch(/12 × valor do pagamento diferente do esperado/);
+    expect(e.text).toMatch(/lista foi cortada pelo limite de leitura/);
+    expect(e.text).not.toMatch(/e mais \d+ ocorr/);
+  });
+  it("singular e plural: '… e mais 1 ocorrência'", () => {
+    const evs = Array.from({ length: 11 }, (_, i) => payRow("payment.webhook.amount_mismatch", i + 1, i + 1));
+    const e = mail("payment_anomaly", evs, { orders: Object.fromEntries(evs.map((r, i) => [r.id, { id: uuid(i + 1), number: String(600 + i) }])) });
+    expect(e.text).toMatch(/e mais 1 ocorrência \(/);
+    expect(e.text).not.toMatch(/\b1 ocorrências/);
   });
   it("exceção de tipo desconhecido vira 'exceção de pagamento aberta'", () => {
     expect(mail("payment_anomaly", [row("payment.exception.opened.tipo_novo", 1, { entityType: "order" })]).text).toMatch(/exceção de pagamento aberta/);
