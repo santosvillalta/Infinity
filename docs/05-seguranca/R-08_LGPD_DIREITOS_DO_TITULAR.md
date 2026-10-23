@@ -1055,7 +1055,7 @@ banco restaurado de antes da migration, deadlock com o "Pagar".
 anonimização apagando as trocas, as sessões de fora na troca): **as 10 pegas**. Rollback ensaiado com dados (`rollback.log`): recusa com exclusão
 pendente ou "não fui eu" válido, inclusive com `confirmo_perda=0`; com `=1` apaga e volta as listas; a migration volta por cima.
 
-**Ficam (riscos residuais; número de risco só com reserva da coordenação):**
+**Ficam (riscos residuais, registrados como R-140 — número reservado pela coordenação):**
 1. Os tokens de "cancelar" e "não fui eu" vão na **URL** do e-mail (como todo link de e-mail): podem ficar em log de proxy. A página não manda
    Referer (`no-referrer`), o GET não muda nada, o token tem 256 bits, vale só enquanto a exclusão está pendente / 7 dias, e o "não fui eu" só
    desfaz para o e-mail antigo (quem tem o link já tem a caixa antiga).
