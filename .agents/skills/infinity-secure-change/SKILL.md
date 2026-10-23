@@ -39,6 +39,8 @@ mesmo PR.
 | Corridas: clique duplo, duas abas, webhook × retorno, job × usuário. Tem trava e teste de concorrência? | revisões dos PRs #34, #43 e #48 |
 | Uma trava da prontidão (portão de go-live) passa a PRONTO só com uma **variável de ambiente declarada**? Quem tem o deploy — inclusive um agente — libera sem prova e sem rastro. A declaração precisa de **registro** conferido pela prontidão: comando com uma **palavra por ação** (não "SIM"), só digitado num terminal; ensaio sem terminal só em banco `_test` e marcado como ensaio, que não vale. Também precisa de "quem declarou" com nome de verdade (`src/lib/declarations.ts`), procedência no registro (aparece no `ops:security-audit`), **opções numa lista fechada** (opção errada nunca cai na ação que libera) e um jeito de **revogar**. Recusar só por `NODE_ENV`/`APP_ENV` não basta: quem roda o comando escolhe essas variáveis. Diga com franqueza o que continua contornável (terminal simulado, escrita no banco). **Agente nunca preenche declaração** do dono | `docs/07-lancamento/NF_EMITIDA_A_MAO.md` §7 e §8 (revisões do #67 e do #88), `R-04_BACKUP_FORA_DO_PC.md` (prova pela auditoria) |
 | A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação. A lista do que travar veio de uma leitura ANTERIOR à trava? (releia sob a trava e recuse se mudou) | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
+| Um texto diz o que o sistema faz com dado pessoal ("apagado", "trancado", "este fornecedor não recebe dado", política de privacidade, Manual)? Cada frase foi conferida **no código**, e não na memória: quem ainda abre o pedido, o que a auditoria grava (e-mail completo), quem recebe o quê. Todo fornecedor que recebe dado pessoal (pagamento, frete, e-mail, IA) está na política? | `R-08_LGPD_DIREITOS_DO_TITULAR.md` (§2.1 e §2.4), revisão do #89 |
+| Todo export, relatório ou "baixar meus dados" foi testado com o titular mais **fraco**, o visitante (só comprou ou pediu orçamento, sem conta), e não só com conta comprovada? O visitante recebe só o que a tela dele já mostra, nada que outra pessoa digitou com o mesmo e-mail (nome, telefone, CPF/CNPJ)? A auditoria é gravada **antes** do arquivo? | `R-08_LGPD_DIREITOS_DO_TITULAR.md`, `R-104_CONTA_NAO_HERDA_DADOS.md`, revisão do #94 |
 
 ## 3. Banco e migrations
 
@@ -66,6 +68,11 @@ mesmo PR.
 - [ ] Nenhum caminho local do PC: pasta do usuário, pasta AppData, pasta de trabalho do Claude em `docs/evidence`, nem o nome do
       usuário do Windows (nem em comentário). O teste `config/__tests__/evidence-local-paths.test.ts` barra e diz só arquivo:linha;
       troque o caminho por um marcador (`<pasta temporária>`, `<repo>`).
+- [ ] Log de evidência sem arquivo inteiro dentro. Teste que compara um arquivo com `toMatch` imprime o arquivo no log quando falha
+      (V-44: o `export.sh` impresso trazia o padrão de credencial que o próprio `scripts/ops/export.sh` procura, e o pacote do projeto
+      abortou). Prefira `toContain` com mensagem curta, ou limpe o log, e rode o grep de credenciais do `export.sh` em
+      `docs/evidence` antes do commit.
+- [ ] Regex nova com quantificador sobre grupo de alternativas que se sobrepõem tem teste de entrada longa com tempo limite (V-52).
 - [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
 - [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.
 - [ ] Depois do push, peça a revisão independente: `infinity-reviewer` sempre, e `infinity-financial-review` quando tocar

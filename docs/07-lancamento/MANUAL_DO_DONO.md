@@ -341,9 +341,13 @@ A loja manda um e-mail curto para você quando algo pede atenção. Nada de senh
   - **estorno alto** (a partir de R$ 1.000,00) ou **3 estornos em 1 hora** — mas **só quando o estorno é pedido pelo painel da Infinity**. Hoje
     todo estorno é feito no Mercado Pago (capítulo 3), então **este alerta não dispara**;
   - **dinheiro em dúvida:** valor de pagamento que não bate, cobrança sem pedido pago, cobrança retida ou em disputa, estorno que precisa de
-    conferência. O e-mail chega como **"Alerta de segurança: atenção no dinheiro (pagamento ou webhook)"**, traz só **contagens por tipo** (não
-    diz qual pedido) e o botão **"Abrir o Centro de atenção"** leva a uma tela que **não mostra pagamento**: para achar o caso, abra o **Status
-    da loja** e **Pedidos**;
+    conferência. O e-mail chega como **"Alerta de segurança: atenção no dinheiro (pagamento ou webhook)"**. No alto vem a **contagem por motivo**
+    (de todas as ocorrências), e abaixo uma linha **por pedido** ("Pedido #1042: valor do pagamento diferente do esperado"). O botão
+    **"Abrir o pedido #N"** leva ao pedido mais recente da lista; confira o pagamento **em cada pedido citado, antes de preparar ou enviar** (os
+    outros estão em **Pedidos**). Duas outras frases significam coisas diferentes: **"Sem pedido ligado"** é uma cobrança que não tem pedido (ela
+    aparece no **Status da loja**), e **"Pedido não identificado — procure em Pedidos"** quer dizer que o sistema não conseguiu achar o pedido
+    naquela hora: **não** é "sem pedido", procure em **Pedidos**. Quando nenhum pedido foi achado, o botão é **"Abrir Pedidos"**. O botão só abre
+    o site da loja e **sempre pede o seu login**: desconfie de qualquer e-mail parecido que leve para outro endereço;
   - **usuários:** criar, ativar, desativar, mudar papel ou gerar senha provisória para outra pessoa;
   - **dados da empresa:** nome, razão social, CNPJ, WhatsApp, e-mail, endereço, o e-mail dos alertas e o e-mail dos avisos de venda — além do
     endereço de retirada e do CEP de origem, que se mudam em **Frete**;
