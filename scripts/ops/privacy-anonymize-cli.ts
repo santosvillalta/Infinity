@@ -21,10 +21,16 @@ import { confirmWord, isInteractive } from "./backup-tty";
 import { isTestDatabaseName } from "./fiscal-declare-cli";
 import type { Readable, Writable } from "node:stream";
 
-export const USAGE = 'Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>"';
-const OPTIONS = ["--email", "--operador", "--pedido"] as const;
+export const USAGE = 'Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>" --identidade (resposta-do-email-cadastrado | codigo-no-email-cadastrado)';
+const OPTIONS = ["--email", "--operador", "--pedido", "--identidade"] as const;
 type Option = (typeof OPTIONS)[number];
-export type PrivacyAnonymizeArgs = { email: string; operador: string; pedido: string };
+/**
+ * A-M3 da revisão do #99 — como a identidade foi conferida (R-08 §5 passo 2), numa lista fechada; vai para a auditoria:
+ *  - `resposta-do-email-cadastrado`: o pedido veio do próprio e-mail cadastrado, ou o titular respondeu a partir dele;
+ *  - `codigo-no-email-cadastrado`: a equipe mandou um código ao e-mail cadastrado e o titular o devolveu.
+ */
+export const IDENTITY_CHECKS = ["resposta-do-email-cadastrado", "codigo-no-email-cadastrado"] as const;
+export type PrivacyAnonymizeArgs = { email: string; operador: string; pedido: string; identidade: (typeof IDENTITY_CHECKS)[number] };
 const WORD = "ANONIMIZAR";
 
 /** Lista fechada: as três opções, cada uma uma vez e com valor. */
@@ -48,13 +54,16 @@ export function parsePrivacyAnonymizeArgs(argv: string[]): PrivacyAnonymizeArgs 
   if (operador.includes("@")) return { error: "operador não pode ter @ (parece um e-mail)" };
   const pedido = got.get("--pedido")!.trim();
   if (pedido.length > 80 || pedido.includes("@") || /[\p{Cc}\p{Cf}]/u.test(pedido)) return { error: "--pedido é a referência curta do pedido no seu registro (até 80 caracteres, sem @ e sem e-mail)" };
-  return { email: email.data, operador, pedido };
+  const identidade = got.get("--identidade")!.trim();
+  if (!(IDENTITY_CHECKS as readonly string[]).includes(identidade))
+    return { error: `--identidade diz como a identidade foi conferida pelo e-mail CADASTRADO (R-08 §5 passo 2): ${IDENTITY_CHECKS.join(" ou ")}` };
+  return { email: email.data, operador, pedido, identidade: identidade as PrivacyAnonymizeArgs["identidade"] };
 }
 
 type Io = { input?: Readable; output?: Writable; interactive?: boolean };
 type Deps = { out?: (s: string) => void; err?: (s: string) => void; now?: Date; databaseName?: () => Promise<string>;
   /** para teste: a falta da chave do servidor e a corrida com o checkout */
-  secretConfigured?: () => boolean; beforeCommit?: () => Promise<void> };
+  secretConfigured?: () => boolean; beforeCommit?: () => Promise<void>; beforeApply?: () => Promise<void>; deleteFiles?: (keys: string[]) => Promise<string[]> };
 
 const STAYS = [
   "FICAM (guarda fiscal e defesa, até o fim do 5º ano depois da venda — D-3; a limpeza por prazo é o PR-L4): pedidos com nome, documento e endereço da",
@@ -100,16 +109,20 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
   out([
     "ANONIMIZAR o titular (LGPD — R-08 §14). É IRREVERSÍVEL.",
     `Encontrado: ${pre.customerId ? "um cadastro" : "nenhum cadastro"}, ${pre.counts.pedidos} pedido(s), ${pre.counts.orcamentos} orçamento(s).`,
+    // A-M3: os números (não são dado pessoal) para cruzar com o pedido do titular — um e-mail digitado errado mostra outros pedidos
+    `Pedidos: ${pre.numeros.pedidos.slice(0, 50).map((n) => `#${n}`).join(", ") || "nenhum"}${pre.numeros.pedidos.length > 50 ? " …" : ""} · orçamentos: ${pre.numeros.orcamentos.slice(0, 50).map((n) => `#${n}`).join(", ") || "nenhum"}${pre.numeros.orcamentos.length > 50 ? " …" : ""}`,
+    "CONFIRA: são estes os pedidos e orçamentos do titular que pediu a exclusão? Se não forem, cancele (Ctrl+C).",
     "MUDA: nome e contatos do cadastro, senha, endereços salvos, sessões e códigos; o e-mail de pedidos, orçamentos e avisos vira um endereço anonimizado;",
     "  texto do cliente no pós-venda e nas conversas; fotos e anexos dele; orçamentos sem pedido; estatística dos pedidos. O e-mail real fica livre.",
     ...STAYS,
-    `Operador: ${a.operador} · pedido do titular: ${a.pedido}`,
+    `Operador: ${a.operador} · pedido do titular: ${a.pedido} · identidade: ${a.identidade}`,
     "ANTES: o estorno de todo pedido já foi CONCLUÍDO e o cliente foi AVISADO pelo Atendimento (D-9)? Depois daqui, a loja não tem mais o e-mail dele.",
   ].join("\n"));
   if (!(await confirmWord(`Digite ${WORD} para anonimizar: `, WORD, { ...io, interactive: terminal, envVar: "PRIVACY_ANONYMIZE_CONFIRM" }))) {
     err("Cancelado — nada foi mudado."); return 1;
   }
-  const r = await executeAnonymization({ email: a.email, operador: a.operador, pedido: a.pedido, now, beforeCommit: deps.beforeCommit });
+  const r = await executeAnonymization({ email: a.email, operador: a.operador, pedido: a.pedido, identidade: a.identidade, now,
+    beforeCommit: deps.beforeCommit, beforeApply: deps.beforeApply, deleteFiles: deps.deleteFiles });
   if (r.status === "already") { out(`Já anonimizado (este e-mail) em ${r.at.toISOString().slice(0, 10)} — nada a fazer.`); return 0; }
   if (r.status === "not_found") { err("Nada mais com esse e-mail (mudou enquanto você confirmava). Nada foi mudado."); return 1; }
   if (r.status === "refused") {
@@ -121,7 +134,7 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
   out(`Anonimizado. Pedidos com o e-mail trocado: ${c.pedidos} · orçamentos: ${c.orcamentos} · conversas: ${c.conversas} · pós-vendas: ${c.posVendas} · arquivos apagados: ${c.arquivos - r.filesPending} · auditorias com o destinatário trocado: ${c.auditoriasTrocadas} · registros de estatística apagados: ${c.estatisticasApagadas}.`);
   if (r.filesPending) err(`ATENÇÃO: ${r.filesPending} arquivo(s) não saíram do armazenamento agora. Rode \`pnpm ops:privacy-tombstones --exportar\` para tentar de novo (a prontidão avisa).`);
   try {
-    const e = await exportTombstones({ destination: destinationFromEnv(), now });
+    const e = await exportTombstones({ destination: destinationFromEnv() });   // B-M3: a hora da exportação, não a do início
     out(`Lista de fora gravada no destino do backup: ${e.key} (${e.count} lápide(s)). Um restore futuro precisa dela (R-08 §14.6).`);
   } catch (e) {
     err(`A lista de fora NÃO foi gravada (${termSafe((e as Error)?.message ?? "erro", 120)}). Rode \`pnpm ops:privacy-tombstones --exportar\` — a prontidão fica BLOQUEADA até lá.`);

@@ -28,6 +28,7 @@ import { nextCreationReconcileAt, reconcilePaymentCreation, reconcilePendingCrea
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { notifyOwnerSale } from "@/modules/notifications/owner-notices";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
+import { isOrderTombstoned } from "@/modules/orders/order-tombstone";
 import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "./ports/payment-gateway";
 import type { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordPurchase } from "@/modules/analytics/collect";
@@ -457,6 +458,8 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
   const snap = order.customerSnapshot as { name?: string; email?: string; document?: string | null; phone?: string | null };
   const claimed = await db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT status::text AS status FROM orders WHERE id = ${order.id}::uuid FOR UPDATE`;
+    // LGPD, PR-L2 (A-M2 da revisão do #99): sob a trava do pedido — titular removido nunca recebe cobrança nova
+    if (await isOrderTombstoned(order.id, tx)) throw new NotFoundError("Pedido");
     const existing = await tx.payment.findFirst({ where: { orderId: order.id, ...LIVE_ATTEMPT }, orderBy: { createdAt: "desc" } });
     if (existing) return { existing, payment: null };
     if (locked.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");

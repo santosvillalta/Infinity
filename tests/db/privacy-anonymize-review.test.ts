@@ -28,6 +28,7 @@ import * as Tomb from "@/modules/privacy/privacy-tombstones.service";
 import * as Anon from "@/modules/privacy/privacy-anonymize.service";
 import { privacyTombstonesCheck } from "@/modules/ops/readiness";
 import { env } from "@config/env";
+import { privateRoot } from "@/integrations/storage/local/local-private-storage";
 
 type Out = { out?: (s: string) => void; err?: (s: string) => void };
 type AnonDeps = Out & { beforeApply?: () => Promise<void>; deleteFiles?: (keys: string[]) => Promise<string[]> };
@@ -120,6 +121,11 @@ describe("A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não exist
     await getPrivateFileStorage().put(key, Buffer.from("x"));
     expect(await s.remove!(key)).toBe("deleted");
     expect(await s.remove!(key)).toBe("absent");
+    // erro que NÃO é "não existe" (aqui, a chave aponta para uma pasta: EISDIR no Linux, EPERM no Windows) → lança, nunca "absent"
+    const dirKey = `quotes/${randomUUID()}.jpg`;
+    mkdirSync(path.join(privateRoot(), ...dirKey.split("/")), { recursive: true });
+    try { await expect(s.remove!(dirKey)).rejects.toThrow(); }
+    finally { rmSync(path.join(privateRoot(), ...dirKey.split("/")), { recursive: true, force: true }); }
   });
   it("queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa", async () => {
     const e = "queda-arquivo@exemplo.com"; const { c } = await delivered(e);
@@ -128,7 +134,11 @@ describe("A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não exist
     const q = await db.quote.create({ data: { name: "X", email: e, phone: "1", customerId: c } });
     await db.quoteAttachment.create({ data: { quoteId: q.id, kind: "photo", storageKey: key, contentType: "image/jpeg", sizeBytes: 4 } });
     const { runPrivacyAnonymize } = await anonymizeCli();
-    await runPrivacyAnonymize(args(e), { interactive: false }, { ...collect(), deleteFiles: async () => { throw new Error("processo caiu"); } }).catch(() => 1);
+    // o que está GRAVADO no instante em que o apagar começaria (já depois do commit): se o processo morresse aqui, é isto que fica
+    let atCrash: string[] | null = null;
+    await runPrivacyAnonymize(args(e), { interactive: false }, { ...collect(), deleteFiles: async () => {
+      atCrash = (await db.privacyTombstone.findFirstOrThrow({ where: { customerId: c } })).filesPending; throw new Error("processo caiu"); } }).catch(() => 1);
+    expect(atCrash).toContain(key);
     const t = await db.privacyTombstone.findFirstOrThrow({ where: { customerId: c } });
     expect(t.filesPending).toContain(key);
     expect((await privacyTombstonesCheck({})).status).toBe("WARNING");
@@ -184,9 +194,9 @@ describe("A-M2 — corrida 'Pagar' × anonimização", () => {
 });
 
 describe("B-M1/B-M2/B-M3 — a lista de fora é a prova", () => {
-  let listText = ""; let customerId = ""; const unknownCoupon = randomUUID(); const ghostFile = `quotes/${randomUUID()}.jpg`;
+  let listText = ""; let customerId = ""; let realEmail = ""; const unknownCoupon = randomUUID(); const ghostFile = `quotes/${randomUUID()}.jpg`;
   beforeAll(async () => {
-    const e = "lista-prova@exemplo.com"; const { c } = await delivered(e); customerId = c;
+    const e = "lista-prova@exemplo.com"; const { c } = await delivered(e); customerId = c; realEmail = e;
     const { runPrivacyAnonymize } = await anonymizeCli();
     expect(await runPrivacyAnonymize(args(e), { interactive: false }, collect())).toBe(0);
     const list = await Tomb.tombstoneList();
@@ -196,9 +206,11 @@ describe("B-M1/B-M2/B-M3 — a lista de fora é a prova", () => {
     mine.marcasCupom.push({ id: randomUUID(), cupom: unknownCoupon, marca: "a".repeat(64), usos: 1, validaAte: new Date(Date.now() + 86_400_000).toISOString() });
     listText = JSON.stringify(list);
   }, 120_000);
+  // o banco "restaurado" de ANTES da anonimização: o cadastro volta com o e-mail real (a reaplicação roda a anonimização de verdade)
   const restoreOld = async () => {
     await db.$executeRaw`DELETE FROM coupon_subject_marks`;
     await db.$executeRaw`DELETE FROM privacy_tombstones`;
+    await db.$executeRaw`UPDATE customers SET email = ${realEmail}, name = 'Pessoa Restaurada', deleted_at = NULL WHERE id = ${customerId}::uuid`;
     await db.$executeRaw`INSERT INTO privacy_restore_marks (id, source) VALUES (gen_random_uuid(), 'backup-restore')`;
   };
   const write = (name: string, text: string) => { const f = path.join(backupDir, name); writeFileSync(f, text); return f; };
@@ -208,6 +220,7 @@ describe("B-M1/B-M2/B-M3 — a lista de fora é a prova", () => {
     const { runPrivacyReapply } = await reapplyCli();
     expect(await runPrivacyReapply(["--lista", write("uniao.json", listText), "--sem-pasta"], { ...collect(), targetUrl: env.DATABASE_URL })).toBe(0);
     const t = await db.privacyTombstone.findFirstOrThrow({ where: { customerId }, include: { couponMarks: true } });
+    expect((await db.customer.findUniqueOrThrow({ where: { id: customerId } })).deletedAt, "a reaplicação anonimizou de verdade").not.toBeNull();
     expect(t.fileKeys).toContain(ghostFile);
     expect(t.couponMarks.map((m) => m.couponId)).toContain(unknownCoupon);
     const again = (await Tomb.tombstoneList()).lapides.find((l) => l.cliente === customerId)!;
@@ -292,9 +305,11 @@ describe("B-M4 — o rollback da migration não apaga lápides sem a lista salva
   it("o .down.sql recusa (RAISE) quando há lápide, salvo com a variável lista_salva do psql", () => {
     const sql = readFileSync(path.resolve(__dirname, "../../docs/rollback/20261028200000_privacy_anonymize.down.sql"), "utf8")
       .split(/\r?\n/).filter((l) => !/^\s*--/.test(l)).join("\n");
-    expect(sql).toMatch(/\\if :\{\?lista_salva\}/);
-    expect(sql).toMatch(/IF EXISTS \(SELECT 1 FROM "privacy_tombstones"\)[\s\S]*RAISE EXCEPTION/);
-    expect(sql.indexOf("RAISE EXCEPTION")).toBeLessThan(sql.indexOf('DROP TABLE "privacy_tombstones"'));
+    // V-44: só trechos, com mensagem curta (nunca o arquivo inteiro no log)
+    const at = (s: string) => sql.indexOf(s);
+    expect(at(String.fromCharCode(92) + "if :{?lista_salva}") >= 0, "trava pela variável lista_salva").toBe(true);
+    expect(at('IF EXISTS (SELECT 1 FROM "privacy_tombstones")') >= 0, "confere se há lápide").toBe(true);
+    expect(at("RAISE EXCEPTION") >= 0 && at("RAISE EXCEPTION") < at('DROP TABLE "privacy_tombstones"'), "recusa ANTES de apagar").toBe(true);
   });
 });
 
@@ -326,13 +341,12 @@ describe("baixas — trigger coluna a coluna, pré-condições e acessos que fal
       expect(await runPrivacyAnonymize(args(email), { interactive: false }, io), email).toBe(1);
       expect(io.lines.join("\n"), email).toMatch(re);
     };
-    const r1 = await delivered("pre-requesting@exemplo.com");
+    // uma tentativa viva por pedido (índice do R-37): num pedido aguardando pagamento antigo, sem outra cobrança
+    const r1 = await oldAwaiting("pre-requesting@exemplo.com");
     await db.payment.create({ data: { orderId: r1.o.orderId, gateway: "teste", method: "pix", amountCents: 100, creationStatus: "requesting", attemptKey: randomUUID() } });
     await run("pre-requesting@exemplo.com", /desconhecid/);
-    const r2 = await delivered("pre-analise@exemplo.com");
-    await db.payment.updateMany({ where: { orderId: r2.o.orderId }, data: { status: "in_analysis" } }).catch(() => undefined);
-    if ((await db.payment.findFirstOrThrow({ where: { orderId: r2.o.orderId } })).status !== "in_analysis")
-      await db.payment.create({ data: { orderId: r2.o.orderId, gateway: "teste", method: "pix", status: "in_analysis", amountCents: 100, externalId: `ana-${r2.o.orderId}` } });
+    const r2 = await oldAwaiting("pre-analise@exemplo.com");
+    await db.payment.create({ data: { orderId: r2.o.orderId, gateway: "teste", method: "pix", status: "in_analysis", amountCents: 100, externalId: `ana-${r2.o.orderId}` } });
     await run("pre-analise@exemplo.com", /em análise/);
     const r3 = await delivered("pre-efeitos@exemplo.com");
     await db.$executeRaw`UPDATE payments SET refund_effects_due_at = now() WHERE order_id = ${r3.o.orderId}::uuid`;
@@ -345,7 +359,7 @@ describe("baixas — trigger coluna a coluna, pré-condições e acessos que fal
     const sid = randomUUID();
     await db.checkoutSession.create({ data: { id: sid, orderId: r5.o.orderId, gateway: "mercadopago", state: "creating", amountCents: 100, methods: ["pix"], idempotencyKey: `cps-${sid}`,
       externalReference: `INFS-${r5.o.orderNumber}-${sid}`, expectedEnvironment: "homologation", expectedAccountId: "123", termEndsAt: new Date(Date.now() + 600_000) } });
-    await db.checkoutSession.update({ where: { id: sid }, data: { state: "open" } });
+    await db.checkoutSession.update({ where: { id: sid }, data: { state: "open", preferenceId: `pref-${sid}`, checkoutUrl: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=x", envCheck: "match" } });
     await run("pre-sessao-aberta@exemplo.com", /sessão de pagamento/);
     const r6 = await delivered("pre-orfa@exemplo.com");
     await db.checkoutChargeObservation.create({ data: { externalId: String(Date.now()).slice(-9) + "7", verdict: "held_identity", verdictDetail: "session_not_found",

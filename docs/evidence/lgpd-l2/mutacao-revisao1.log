@@ -1,0 +1,21 @@
+# Prova de mutação do PR-L2 (LGPD) depois da revisão do #99: cada proteção desligada faz o teste dela falhar; tudo volta ao original depois
+ok, o teste FALHOU — canAccessOrder sem a lápide (cookie de 90 dias volta a abrir) — tests/db/privacy-anonymize.test.ts -t "cookie de 90 dias" — Tests  1 failed | 25 skipped (26)
+ok, o teste FALHOU — checkout sem o FOR SHARE (compra no meio presa ao cadastro excluído) — tests/db/privacy-anonymize.test.ts -t "NO MEIO da anonimização" — Tests  1 failed | 25 skipped (26)
+ok, o teste FALHOU — B-1: corte sem `anterioresAte` — tests/db/privacy-anonymize-restore.test.ts -t "B-1" — Tests  1 failed | 9 skipped (10)
+ok, o teste FALHOU — e-mail do pedido sem pular o domínio anonimizado — tests/db/privacy-anonymize.test.ts -t "pulados e registrados" — Tests  1 failed | 25 skipped (26)
+ok, o teste FALHOU — pré-condição de estorno desligada — tests/db/privacy-anonymize.test.ts -t "estorno em andamento" — Tests  1 failed | 25 skipped (26)
+ok, o teste FALHOU — marca do cupom não somada — tests/db/privacy-anonymize.test.ts -t "fica livre" — Tests  1 failed | 25 skipped (26)
+ok, o teste FALHOU — reaplicação sem apagar os arquivos da pasta restaurada — tests/db/privacy-anonymize-restore.test.ts -t "reaplicar a lista" — Tests  1 failed | 9 skipped (10)
+ok, o teste FALHOU — A-M2: 'Pagar' sem conferir a lápide sob a trava — tests/db/privacy-anonymize-review.test.ts -t "cobrança direta" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — A-M2: Checkout Pro sem conferir a lápide sob a trava — tests/db/privacy-anonymize-review.test.ts -t "Checkout Pro: a sessão" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — B-M2: erro ao apagar da pasta conta como ausente — tests/db/privacy-anonymize-review.test.ts -t "EBUSY ao apagar" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — B-M3: lista velha aceita — tests/db/privacy-anonymize-review.test.ts -t "MAIS VELHA" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — B-B2: reaplicar sem marca aberta — tests/db/privacy-anonymize-review.test.ts -t "SEM marca" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — A-M3: --identidade fora da lista aceita — tests/db/privacy-anonymize-review.test.ts -t "sem --identidade" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — trigger: exceção sem exigir mensagem DO CLIENTE — tests/db/privacy-anonymize-review.test.ts -t "coluna a coluna" — Tests  1 failed | 3 passed | 15 skipped (19)
+# 1ª rodada desta prova: 3 mutações ESCAPARAM (A-M1 ×2 e B-M1) — os testes eram fracos (o 'catch' do apagar mascarava a queda; só o ENOENT era testado; a reaplicação caía no ramo 'sem dados').
+# Testes reforçados e as 3 repetidas:
+# Prova de mutação do PR-L2 (LGPD) depois da revisão do #99: cada proteção desligada faz o teste dela falhar; tudo volta ao original depois
+ok, o teste FALHOU — A-M1: arquivos NÃO nascem pendentes na transação — tests/db/privacy-anonymize-review.test.ts -t "queda DEPOIS do commit" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — A-M1: erro do armazenamento conta como 'não existe' — tests/db/privacy-anonymize-review.test.ts -t "distingue" — Tests  1 failed | 18 skipped (19)
+ok, o teste FALHOU — B-M1: lápide reaplicada sem a união com a lista — tests/db/privacy-anonymize-review.test.ts -t "UNIÃO" — Tests  1 failed | 18 skipped (19)

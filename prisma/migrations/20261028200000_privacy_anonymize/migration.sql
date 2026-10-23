@@ -28,11 +28,12 @@ CREATE TABLE "privacy_restore_marks" (
   "applied_at"  TIMESTAMPTZ
 );
 
--- G-19/D-10: usos de cupom de quem foi anonimizado, presos ao HMAC do e-mail, com prazo
+-- G-19/D-10: usos de cupom de quem foi anonimizado, presos ao HMAC do e-mail, com prazo. SEM chave estrangeira para "coupons" (B-M1 da
+-- revisão do #99): a marca vinda da lista de fora pode ser de um cupom que um backup antigo ainda não tem, e não pode se perder.
 CREATE TABLE "coupon_subject_marks" (
   "id"           UUID        PRIMARY KEY,
-  "coupon_id"    UUID        NOT NULL REFERENCES "coupons"("id") ON DELETE RESTRICT,
-  "tombstone_id" UUID        NOT NULL REFERENCES "privacy_tombstones"("id") ON DELETE CASCADE,
+  "coupon_id"    UUID        NOT NULL,
+  "tombstone_id" UUID        NOT NULL REFERENCES "privacy_tombstones"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "subject_hash" CHAR(64)    NOT NULL CHECK ("subject_hash" ~ '^[0-9a-f]{64}$'),
   "uses"         INTEGER     NOT NULL CHECK ("uses" > 0),
   "expires_at"   TIMESTAMPTZ NOT NULL,
@@ -41,8 +42,10 @@ CREATE TABLE "coupon_subject_marks" (
 CREATE INDEX "coupon_subject_marks_coupon_subject_idx" ON "coupon_subject_marks" ("coupon_id", "subject_hash");
 
 -- ---------------------------------------------------------------- G-20: o domínio anonimizado só num cadastro excluído, no formato do token
+-- NOT VALID (baixa da revisão do #99): vale para toda linha nova ou alterada; um cadastro ANTIGO com o domínio (o código anterior aceitava a
+-- entrada) não trava o deploy — e não abre nada: o domínio não entrega e-mail, e toda entrada passa a recusá-lo.
 ALTER TABLE "customers" ADD CONSTRAINT "customers_anonymized_email_ck"
-  CHECK (lower("email") NOT LIKE '%@anonimizado.invalid' OR ("deleted_at" IS NOT NULL AND "email" ~ '^removido-[0-9a-f]{24}@anonimizado\.invalid$'));
+  CHECK (lower("email") NOT LIKE '%@anonimizado.invalid' OR ("deleted_at" IS NOT NULL AND "email" ~ '^removido-[0-9a-f]{24}@anonimizado\.invalid$')) NOT VALID;
 
 -- ---------------------------------------------------------------- exceção ESTREITA no trigger de support_messages (§14.7)
 -- A mensagem continua imutável. A única exceção: UPDATE só do `body`, só para o marcador exato, só em mensagem DO CLIENTE e só com a

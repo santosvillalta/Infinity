@@ -561,9 +561,9 @@ A carência de 7 dias (D-4) e o botão "excluir minha conta" ficam para o PR-L3;
 
 | Comando | Para quê |
 |---|---|
-| `pnpm ops:privacy-anonymize --email "<e-mail>" --operador "<nome>" --pedido "<referência no registro>"` | anonimizar o titular, no servidor, depois de confirmar a identidade (§5 passo 2) |
+| `pnpm ops:privacy-anonymize --email "<e-mail>" --operador "<nome>" --pedido "<referência no registro>" --identidade <como foi conferida>` | anonimizar o titular, no servidor, depois de confirmar a identidade (§5 passo 2; `--identidade` desde a revisão, §14.12) |
 | `pnpm ops:privacy-tombstones --exportar` e/ou `--saida "<pasta fora do repositório>"` | mandar de novo a **lista de fora** ao destino do backup, ou gravar uma cópia dela |
-| `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" [--pasta "<pasta dos arquivos restaurados>"]` | reaplicar as lápides num banco restaurado (o `restore.sh` chama este) |
+| `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]` | reaplicar as lápides num banco restaurado (o `restore.sh` chama este) |
 | `pnpm ops:backup-restore … --lapides "<arquivo>"` (ou `--sem-lapides`) | o restore do backup fora do PC reaplica a lista antes de liberar o banco |
 | `LAPIDES=<arquivo> bash scripts/ops/restore.sh <dump>` (ou `SEM_LAPIDES=1`) | o restore do dump local faz o mesmo |
 
@@ -790,3 +790,20 @@ R-138 completo. Os testes do `restore.sh` passam a olhar o **código** (sem come
 **Ficam** (R-138): restore à mão sem marca (a ideia de comparar a identidade do banco fica para depois), lista plantada num banco restaurado,
 o código pelo próprio comando, o registro antigo de troca de dono sem `desdeMensagem` (A-B4: a loja ainda não abriu, não há registro antigo
 em produção).
+
+**Autorrevisão desta rodada (Opus, antes do push) e provas:**
+- **Prova de mutação** (`docs/evidence/lgpd-l2/mutacao-revisao1.log`): 17 proteções desligadas uma a uma, inclusive a exceção do trigger
+  (direto no banco de teste). Na 1ª rodada, **3 escaparam** — testes fracos: o `catch` do apagar mascarava a "queda" (A-M1), só o `ENOENT`
+  era testado no armazenamento (A-M1) e a reaplicação do teste da união caía no ramo "sem dados" (B-M1). Reforçados (o estado gravado no
+  instante da queda, uma chave que é pasta, e o cadastro restaurado com o e-mail real); repetidas, as 3 falham.
+- **Rollback com dados e com lápides** (`docs/evidence/lgpd-l2/rollback-revisao1.log`): rollback sem lápide passa; a migration de novo
+  **sobre um banco com dados** (inclusive um cadastro antigo vivo com o domínio anonimizado) entra sem travar, e uma linha nova viva com o
+  domínio é recusada; com lápide, o `.down.sql` **recusa**; com `-v lista_salva=1`, apaga; o caminho de volta (`--marcar-restaurado`) traz a
+  lápide de volta (e o reapply sem marca ou sem a escolha da pasta é recusado).
+- **Lições novas das skills (V-41..V-53, `main` `507844f`):** os testes estáticos do `restore.sh` e do `.down.sql` comparam **trechos** com
+  mensagem curta (V-44: um `toMatch` sobre o arquivo o despejaria inteiro no log ao falhar); as regex novas não têm quantificador sobre
+  alternativas que se sobrepõem (V-52); os textos do Manual e do R-04 foram conferidos no código (o teste trimestral também usa a lista).
+- **Conferido e correto:** a trava dos pedidos (`FOR UPDATE OF o`, em ordem de id) vem depois do cadastro e antes das pré-condições; o
+  "Pagar" e o Checkout Pro conferem a lápide **antes** de devolver a tentativa ou a sessão existente; a exportação da lápide pela conta continua
+  com as mesmas exportações do `order-access` (guarda do R-71 intacta); cobranças descobertas depois (dinheiro que chega) seguem o R-37
+  (exceção visível), sem cobrança nova.

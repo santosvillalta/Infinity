@@ -406,7 +406,7 @@ export async function privacyTombstonesCheck(env: Env): Promise<Check> {
     (SELECT count(*)::int FROM privacy_tombstones WHERE exported_at IS NULL) AS unexported,
     (SELECT coalesce(sum(cardinality(files_pending)), 0)::int FROM privacy_tombstones) AS pending,
     (SELECT count(*)::int FROM privacy_tombstones) AS total`;
-  if (r!.open) return { ...base, status: "BLOCKED", detail: `banco restaurado sem reaplicar as lápides — rode \`pnpm ops:privacy-reapply --lista <lista de fora mais nova>\` antes de apontar o app` };
+  if (r!.open) return { ...base, status: "BLOCKED", detail: `banco restaurado sem reaplicar as lápides — rode \`TARGET_DATABASE_URL=<este banco> pnpm ops:privacy-reapply --lista <lista de fora mais nova> --pasta <pasta dos arquivos restaurados>\` (ou \`--sem-pasta\`) antes de apontar o app` };
   if (r!.unexported) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING",
     detail: `${r!.unexported} exclusão(ões) fora da lista de fora (destino do backup) — rode \`pnpm ops:privacy-tombstones --exportar\`` };
   if (r!.pending) return { ...base, status: "WARNING", detail: `${r!.pending} arquivo(s) de titular removido ainda no armazenamento — rode \`pnpm ops:privacy-tombstones --exportar\` (tenta de novo)` };

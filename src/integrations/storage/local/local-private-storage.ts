@@ -32,4 +32,8 @@ export class LocalPrivateFileStorage implements PrivateFileStorage {
   }
   async get(key: string) { try { return await readFile(this.resolve(key)); } catch { return null; } }
   async delete(key: string) { await unlink(this.resolve(key)).catch(() => undefined); }
+  async remove(key: string) {
+    try { await unlink(this.resolve(key)); return "deleted" as const; }
+    catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return "absent" as const; throw e; }
+  }
 }

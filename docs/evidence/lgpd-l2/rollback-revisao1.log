@@ -1,0 +1,36 @@
+# Ensaio do rollback da migration 20261028200000_privacy_anonymize COM dados e COM lápides (revisão do #99) — banco descartável infinity_arq3_rollback_test
+# 2026-10-23T02:38:16Z
+NOTICE:  database "infinity_arq3_rollback_test" does not exist, skipping
+## 1. migrate deploy (todas) e rollback com o banco ainda sem lápide (passa)
+Applying migration `20261028200000_privacy_anonymize`
+  └─ 20261028200000_privacy_anonymize/
+All migrations have been successfully applied.
+rollback sem lápide: ok
+## 2. dados ANTES de reaplicar a migration: um cadastro antigo VIVO com o domínio anonimizado (o código antigo aceitava) e um cliente comum
+## 3. migration de novo SOBRE o banco com dados: o CHECK entra NOT VALID e não trava o deploy; linha NOVA viva com o domínio é recusada
+Applying migration `20261028200000_privacy_anonymize`
+  └─ 20261028200000_privacy_anonymize/
+All migrations have been successfully applied.
+ERROR:  new row for relation "customers" violates check constraint "customers_anonymized_email_ck"
+## 4. anonimizar o titular (cria a lápide e a lista de fora no destino)
+Anonimizado. Pedidos com o e-mail trocado: 0 · orçamentos: 0 · conversas: 0 · pós-vendas: 0 · arquivos apagados: 0 · auditorias com o destinatário trocado: 0 · registros de estatística apagados: 0.
+Lista de fora gravada no destino do backup: infinity-lapides/lapides-<data>.json (1 lápide(s)). Um restore futuro precisa dela (R-08 §14.6).
+lápides no banco: 1
+## 5. rollback SEM a lista salva: RECUSADO (nada apagado)
+ERROR:  há lápides da LGPD neste banco: grave a lista (pnpm ops:privacy-tombstones --saida <pasta>) e rode de novo com -v lista_salva=1
+lápides depois da recusa: 1
+## 6. salvar a lista (ops:privacy-tombstones --saida) e rollback com -v lista_salva=1
+Cópia gravada: <pasta>/lapides-<data>.json (1 lápide(s)).
+lista_salva definido: as lápides serão apagadas (a cópia da lista é a única que fica).
+tabela de lápides depois do rollback: não existe
+## 7. caminho de volta: migration de novo + ops:privacy-reapply com a cópia (--marcar-restaurado, --sem-pasta)
+Applying migration `20261028200000_privacy_anonymize`
+  └─ 20261028200000_privacy_anonymize/
+All migrations have been successfully applied.
+Recusado: escolha --pasta <pasta dos arquivos restaurados> OU --sem-pasta.
+Recusado: este banco não tem marca de restauração aberta (os dois restores a gravam). Se ele foi restaurado à mão, ou é o caminho de volta do rollback (R-08 §14.12), repita com --marcar-restaurado, de propósito. Nada foi mudado.
+Reaplicado: 0 titular(es) anonimizado(s) de novo · 0 já estavam no banco · 1 sem dados neste backup · 0 arquivo(s) apagado(s) da pasta · 0 já não estavam lá.
+Sem pasta: os arquivos das lápides ficaram PENDENTES — quando o app usar os arquivos restaurados, rode `pnpm ops:privacy-tombstones --exportar` (tenta apagar).
+lápides de volta: 1 · marca aberta: 0
+cadastro do titular: Cliente removido · excluído: true
+## fim

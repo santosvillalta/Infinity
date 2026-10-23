@@ -21,6 +21,8 @@ let privateInstance: PrivateFileStorage | null = null;
 export function getPrivateFileStorage(): PrivateFileStorage {
   return (privateInstance ??= new LocalPrivateFileStorage());
 }
+/** Testes: troca o armazenamento privado (ex.: um que falha ao apagar). `null` volta ao padrão. */
+export function setPrivateFileStorageForTests(s: PrivateFileStorage | null) { privateInstance = s; }
 
 export const ALLOWED_IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

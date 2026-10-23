@@ -30,6 +30,7 @@ import { sendAccessCodeEmail, sendAccountSecurityEmail } from "@/modules/notific
 import { customerPasswordError } from "./password-policy";
 import { hasControlChars } from "@/lib/text";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { TOMBSTONE_SELECT, hasTombstone } from "@/modules/orders/order-tombstone";
 import { decodeOAuthStateCookie, encodeOAuthStateCookie, type OAuthStateCookie } from "./google-oauth";
 
 const C = customerAccount;
@@ -586,7 +587,8 @@ export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string | nu
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
   // LGPD, PR-L2 (§14.5): pedido com lápide conta como inexistente — um código emitido antes da anonimização não abre nada
-  const order = await db.order.findFirst({ where: { number: BigInt(num.data), customer: { deletedAt: null } }, select: { id: true } });
+  const found = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, ...TOMBSTONE_SELECT } });
+  const order = found && !hasTombstone(found) ? found : null;   // A-B2 da revisão do #99: também a foto anonimizada
   if (!order) return { ok: false, reason: await wrongWithoutCode(email.data, "order_lookup") };   // R-88: conta igual
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
   return used.ok ? { ok: true, orderId: order.id } : { ok: false, reason: used.locked ? "locked" : "invalid" };

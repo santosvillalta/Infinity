@@ -47,9 +47,15 @@ export async function resolveSubject(c: Client, rawEmail: string, lock: boolean)
     ? await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email} FOR UPDATE`
     : await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email}`;
   const customerId = cust?.id ?? null;
-  const orders = await c.$queryRaw<{ id: string; number: bigint; status: string; delivered_at: Date | null; placed_at: Date }[]>`
-    SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
-    FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email} ORDER BY o.placed_at`;
+  type Row = { id: string; number: bigint; status: string; delivered_at: Date | null; placed_at: Date };
+  // A-M2 da revisão do #99: com `lock`, os pedidos ficam TRAVADOS (em ordem de id) antes das pré-condições — o "Pagar" que chegar agora
+  // espera a anonimização e, depois, encontra a lápide (payOrder/openCheckoutSession conferem sob a mesma trava)
+  const rows = lock
+    ? await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
+        FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email} ORDER BY o.id FOR UPDATE OF o`
+    : await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
+        FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email}`;
+  const orders = [...rows].sort((a, b) => a.placed_at.getTime() - b.placed_at.getTime());
   const quotes = await c.quote.findMany({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, number: true, status: true, convertedOrder: { select: { id: true } } } });
   if (!customerId && orders.length === 0 && quotes.length === 0) return null;
   return { email, customerId, orders, quotes };
@@ -87,12 +93,17 @@ export async function anonymizationBlockers(c: Client, s: Subject, now: Date): P
       SELECT order_id::text, state, term_ends_at, created_at FROM checkout_sessions WHERE order_id = ANY(${orderIds}::uuid[])`;
     for (const x of sessions) if (sessionBlocks({ state: x.state, termEndsAt: x.term_ends_at, createdAt: x.created_at }, now))
       out.push(`${num.get(x.order_id)}: sessão de pagamento em andamento ou com resultado desconhecido`);
-    const obs = await c.$queryRaw<{ order_id: string | null; verdict: string; dispute_open: boolean }[]>`
-      SELECT COALESCE(o.order_id, s.order_id)::text AS order_id, o.verdict, o.dispute_open FROM checkout_charge_observations o
+    // A-B3 da revisão do #99: a retida ÓRFÃ (sem pedido nem sessão) casa pela referência (`INFS-<número>-` do Checkout Pro, `INF-<número>-` da direta)
+    const refs = s.orders.flatMap((o) => [`INFS-${o.number}-%`, `INF-${o.number}-%`]);
+    const byRef = new Map(s.orders.flatMap((o) => [[`INFS-${o.number}-`, o.id], [`INF-${o.number}-`, o.id]]));
+    const obs = await c.$queryRaw<{ order_id: string | null; ref: string | null; verdict: string; dispute_open: boolean }[]>`
+      SELECT COALESCE(o.order_id, s.order_id)::text AS order_id, o.external_reference AS ref, o.verdict, o.dispute_open FROM checkout_charge_observations o
       LEFT JOIN checkout_sessions s ON s.id = o.session_id
-      WHERE o.order_id = ANY(${orderIds}::uuid[]) OR s.order_id = ANY(${orderIds}::uuid[])`;
+      WHERE o.order_id = ANY(${orderIds}::uuid[]) OR s.order_id = ANY(${orderIds}::uuid[])
+        OR (o.order_id IS NULL AND o.session_id IS NULL AND o.external_reference LIKE ANY(${refs}::text[]))`;
     for (const x of obs) {
-      const n = (x.order_id && num.get(x.order_id)) || "pedido";
+      const orphanOf = x.ref ? [...byRef].find(([p]) => x.ref!.startsWith(p))?.[1] : undefined;
+      const n = (x.order_id && num.get(x.order_id)) || (orphanOf && num.get(orphanOf)) || "pedido";
       if (x.verdict.startsWith("held_")) out.push(`${n}: cobrança retida (Checkout Pro) sem decisão`);
       if (x.dispute_open) out.push(`${n}: disputa aberta no Mercado Pago`);
     }
@@ -132,7 +143,9 @@ export type Applied = { orderIds: string[]; quoteIds: string[]; fileKeys: string
  * restaurado não confere — o titular já foi atendido). `marks`: "compute" (no servidor, com a chave) ou as da lista de fora.
  */
 export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmail: string; now: Date; tombstone: { id: string; subjectRef: string | null; createdAt?: Date; exportedAt?: Date | null; reappliedAt?: Date | null };
-  marks: "compute" | CouponMark[] }): Promise<Applied> {
+  marks: "compute" | CouponMark[];
+  /** B-M1 da revisão do #99: o que a LISTA de fora já sabia (reaplicação) — a lápide nunca fica mais pobre que ela */
+  fromList?: { orderIds: string[]; quoteIds: string[]; fileKeys: string[] } }): Promise<Applied> {
   const { subject: s, anonEmail, now } = i;
   await tx.$executeRaw`SELECT set_config('infinity.privacy_anonymize', 'on', true)`;   // a exceção estreita do trigger (§14.7), só nesta transação
   const orderIds = s.orders.map((o) => o.id);
@@ -148,10 +161,13 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   await tx.quoteAttachment.deleteMany({ where: { id: { in: ids(qFiles) } } });
   await tx.afterSalesAttachment.deleteMany({ where: { id: { in: ids(aFiles) } } });
   await tx.supportAttachment.deleteMany({ where: { id: { in: ids(sFiles) } } });
-  const fileKeys = [...qFiles, ...aFiles, ...sFiles].map((f) => f.storageKey);
+  const union = (a: string[], b: string[] = []) => [...new Set([...a, ...b])];
+  const fileKeys = union([...qFiles, ...aFiles, ...sFiles].map((f) => f.storageKey), i.fromList?.fileKeys);
 
-  // a lápide ANTES das marcas (chave estrangeira)
-  await tx.privacyTombstone.create({ data: { id: i.tombstone.id, customerId: s.customerId, anonEmail, subjectRef: i.tombstone.subjectRef, quoteIds, orderIds, fileKeys,
+  // a lápide ANTES das marcas (chave estrangeira). A-M1 da revisão do #99: TODOS os arquivos nascem PENDENTES, dentro da transação — só
+  // saem da lista depois de confirmados apagados (uma queda entre o commit e o apagar deixa a pendência à vista)
+  await tx.privacyTombstone.create({ data: { id: i.tombstone.id, customerId: s.customerId, anonEmail, subjectRef: i.tombstone.subjectRef,
+    quoteIds: union(quoteIds, i.fromList?.quoteIds), orderIds: union(orderIds, i.fromList?.orderIds), fileKeys, filesPending: fileKeys,
     createdAt: i.tombstone.createdAt ?? now, exportedAt: i.tombstone.exportedAt ?? null, reappliedAt: i.tombstone.reappliedAt ?? null } });
 
   // marca do cupom (G-19, D-10): os usos do cadastro presos ao HMAC do e-mail, com prazo
@@ -162,10 +178,7 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
       const subjectHash = couponSubjectHash(s.email);
       marks = used.map((u) => ({ id: randomUUID(), couponId: u.couponId, subjectHash, uses: u._count._all, expiresAt: endOfFifthYear(u._max.redeemedAt ?? now) }));
     }
-  } else {
-    const known = new Set(ids(await tx.coupon.findMany({ where: { id: { in: i.marks.map((m) => m.couponId) } }, select: { id: true } })));
-    marks = i.marks.filter((m) => known.has(m.couponId));   // backup antigo sem o cupom: a marca não tem a que se prender
-  }
+  } else marks = i.marks;   // B-M1: TODAS as da lista — a marca guarda o id do cupom, que pode não existir num backup antigo
   if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: i.tombstone.id })) });
 
   // o cadastro
@@ -195,8 +208,9 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   if (orderIds.length) auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(${anonEmail}::text))
     WHERE action LIKE 'email.sent.%' AND entity_type = 'order' AND entity_id = ANY(${orderIds}::text[]) AND after->>'to' IS NOT NULL`;
   const masked = maskEmail(s.email);
-  if (masked && cases.length) auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(${maskEmail(anonEmail)}::text))
-    WHERE action IN ('support.case.started_by_staff', 'support.staff_message') AND entity_type = 'support_case' AND entity_id = ANY(${ids(cases)}::text[]) AND after->>'to' = ${masked}`;
+  // A-B5 da revisão do #99: só nas conversas DO titular (a máscara de outra pessoa pode coincidir)
+  if (masked && ownCases.length) auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(${maskEmail(anonEmail)}::text))
+    WHERE action IN ('support.case.started_by_staff', 'support.staff_message') AND entity_type = 'support_case' AND entity_id = ANY(${ownCases}::text[]) AND after->>'to' = ${masked}`;
   auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{emailSha256}', '"removido"'::jsonb)
     WHERE action = 'quote.request.rate_limited' AND after->>'emailSha256' = ${quoteRefusalFingerprint(s.email)}`;
 
@@ -207,14 +221,14 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
     counts: { pedidos: orderIds.length, orcamentos: quoteIds.length, conversas: ownCases.length, posVendas, arquivos: fileKeys.length, auditoriasTrocadas, estatisticasApagadas } };
 }
 
-/** Apaga os arquivos (fora da transação). Devolve os que continuam lá (nova tentativa: `pnpm ops:privacy-tombstones --exportar`). */
+/**
+ * Apaga os arquivos (fora da transação). Devolve os que NÃO se confirmou apagados (nova tentativa: `pnpm ops:privacy-tombstones --exportar`).
+ * A-M1 da revisão do #99: só "apagado" ou "não existe" contam; qualquer erro do armazenamento deixa o arquivo pendente.
+ */
 export async function deleteSubjectFiles(keys: string[]) {
   const storage = getPrivateFileStorage();
   const left: string[] = [];
-  for (const k of keys) {
-    await storage.delete(k).catch(() => undefined);
-    if (await storage.get(k).catch(() => null)) left.push(k);
-  }
+  for (const k of keys) { try { await storage.remove(k); } catch { left.push(k); } }
   return left;
 }
 
@@ -236,7 +250,9 @@ export async function previewAnonymization(rawEmail: string, now = new Date()) {
     return t ? { status: "already" as const, at: t.createdAt } : { status: "not_found" as const };
   }
   return { status: "found" as const, customerId: s.customerId, reasons: await anonymizationBlockers(db, s, now),
-    counts: { pedidos: s.orders.length, orcamentos: s.quotes.length } };
+    counts: { pedidos: s.orders.length, orcamentos: s.quotes.length },
+    // A-M3 da revisão do #99: os NÚMEROS (não são dado pessoal) para o operador cruzar com o pedido do titular
+    numeros: { pedidos: s.orders.map((o) => String(o.number)), orcamentos: s.quotes.map((q) => String(q.number)) } };
 }
 
 /** Recusa auditada (fora da transação, que não gravou nada): operador, motivos e a referência do e-mail — nunca o e-mail. */
@@ -249,7 +265,9 @@ export async function recordRefusal(i: { operador: string; pedido: string; email
  * Executa (§14.2, passos 4 e 5): trava do e-mail + `FOR UPDATE` do cadastro, reconfere TUDO, anonimiza, grava a lápide e a auditoria
  * na mesma transação; depois do commit, apaga os arquivos. `beforeCommit` só para teste (corrida com o checkout).
  */
-export async function executeAnonymization(i: { email: string; operador: string; pedido: string; now?: Date; beforeCommit?: () => Promise<void> }): Promise<AnonymizeOutcome> {
+export async function executeAnonymization(i: { email: string; operador: string; pedido: string; identidade: string; now?: Date;
+  /** só para teste: corrida com o checkout (`beforeCommit`) e com o "Pagar" (`beforeApply`); queda ou falha no apagar (`deleteFiles`) */
+  beforeCommit?: () => Promise<void>; beforeApply?: () => Promise<void>; deleteFiles?: (keys: string[]) => Promise<string[]> }): Promise<AnonymizeOutcome> {
   const email = norm(i.email); const now = i.now ?? new Date();
   if (isAnonymizedEmail(email)) return { status: "not_found" };
   const tombstoneId = randomUUID(); const anonEmail = newAnonymizedEmail(); const subjectRef = auditEmailRef("privacy_anonymize", email);
@@ -259,15 +277,18 @@ export async function executeAnonymization(i: { email: string; operador: string;
     if (!s) { const t = await alreadyDone(tx, email); return t ? { status: "already", at: t.createdAt } : { status: "not_found" }; }
     const reasons = await anonymizationBlockers(tx, s, now);
     if (reasons.length) return { status: "refused", reasons, customerId: s.customerId };
+    await i.beforeApply?.();
     const applied = await applyAnonymization(tx, { subject: s, anonEmail, now, tombstone: { id: tombstoneId, subjectRef }, marks: "compute" });
     await audit({ actorType: "system", action: "privacy.anonymized", entityType: "customer", entityId: s.customerId,
-      after: { by: i.operador, pedido: i.pedido, via: "terminal", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
+      after: { by: i.operador, pedido: i.pedido, identidade: i.identidade, via: "terminal", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
     await i.beforeCommit?.();
     return { status: "done", applied, customerId: s.customerId };
   }, { timeout: 120_000, maxWait: 60_000 });
   if (r.status === "refused") await recordRefusal({ operador: i.operador, pedido: i.pedido, email, customerId: r.customerId, reasons: r.reasons }).catch(() => undefined);
   if (r.status !== "done" || !("applied" in r)) return r as AnonymizeOutcome;
-  const left = await deleteSubjectFiles(r.applied.fileKeys);
-  if (left.length) await db.privacyTombstone.update({ where: { id: tombstoneId }, data: { filesPending: left } });
+  // A-M1: a lápide já nasceu com tudo pendente; aqui só sai o que se confirmou apagado (queda ou erro no apagar → continua pendente)
+  let left = r.applied.fileKeys;
+  try { left = await (i.deleteFiles ?? deleteSubjectFiles)(r.applied.fileKeys); } catch { /* fica tudo pendente */ }
+  await db.privacyTombstone.update({ where: { id: tombstoneId }, data: { filesPending: left } }).catch(() => undefined);
   return { status: "done", tombstoneId, customerId: r.customerId, counts: r.applied.counts, filesPending: left.length };
 }

@@ -9,4 +9,9 @@ export interface PrivateFileStorage {
   put(key: string, body: Buffer): Promise<void>;
   get(key: string): Promise<Buffer | null>;
   delete(key: string): Promise<void>;
+  /**
+   * Apaga e DIZ o que aconteceu (LGPD, PR-L2, A-M1 da revisão do #99): "deleted", "absent" (já não existia) ou LANÇA em qualquer
+   * outro erro (permissão, arquivo preso pelo antivírus) — quem apaga dado de titular nunca trata erro como "apagado".
+   */
+  remove(key: string): Promise<"deleted" | "absent">;
 }

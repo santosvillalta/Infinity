@@ -8,7 +8,7 @@
  *    restaurada; a marca de restauração é fechada (a prontidão bloqueia enquanto ela estiver aberta).
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -54,10 +54,12 @@ const md5 = (b: Buffer) => createHash("md5").update(b).digest();
 
 /**
  * Grava a lista (todas as lápides) no destino do backup (objeto NOVO) e/ou numa cópia em `saida`. Só a gravação no DESTINO conta como
- * "exportada" (`exported_at`): a prontidão bloqueia enquanto houver lápide fora da lista de fora.
+ * "exportada" (`exported_at`): a prontidão bloqueia enquanto houver lápide fora da lista de fora. B-M3 da revisão do #99: o nome e o
+ * `geradoEm` levam a hora DESTA exportação (nunca a do início de um comando que esperou a confirmação), e a auditoria guarda contagem e SHA-256.
  */
-export async function exportTombstones(o: { destination?: BackupDestination | null; saida?: string | null; now?: Date; client?: PrismaClient } = {}) {
-  const now = o.now ?? new Date(); const client = o.client ?? db;
+export async function exportTombstones(o: { destination?: BackupDestination | null; saida?: string | null; client?: PrismaClient } = {}) {
+  const client = o.client ?? db;
+  const now = new Date();
   const list = await tombstoneList(client, now);
   const text = Buffer.from(JSON.stringify(list, null, 2) + "\n", "utf8");
   const name = `lapides-${stamp(now)}-${randomBytes(4).toString("hex")}.json`;
@@ -69,7 +71,8 @@ export async function exportTombstones(o: { destination?: BackupDestination | nu
       const key = `${LIST_PREFIX}${name}`;
       await o.destination.put(key, tmp, { bytes: text.length, md5: md5(text) });
       await client.privacyTombstone.updateMany({ where: { id: { in: list.lapides.map((l) => l.id) }, exportedAt: null }, data: { exportedAt: now } });
-      await audit({ actorType: "system", action: "privacy.tombstones.exported", entityType: "privacy", entityId: null, after: { destination: o.destination.id, lapides: list.lapides.length } }, client);
+      await audit({ actorType: "system", action: "privacy.tombstones.exported", entityType: "privacy", entityId: null,
+        after: { destination: o.destination.id, lapides: list.lapides.length, sha256: createHash("sha256").update(text).digest("hex"), objeto: name } }, client);
       out.key = key;
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
@@ -92,6 +95,9 @@ export async function retryPendingFiles(client: PrismaClient = db) {
 export async function openRestoreMark(client: PrismaClient, source: "backup-restore" | "restore.sh" | "manual") {
   await client.privacyRestoreMark.create({ data: { id: randomUUID(), source } });
 }
+export const hasOpenRestoreMark = async (client: PrismaClient) => (await client.privacyRestoreMark.count({ where: { appliedAt: null } })) > 0;
+export const hasPrivacyTables = async (client: PrismaClient) =>
+  !!(await client.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('public.privacy_restore_marks') IS NOT NULL AS ok`)[0]?.ok;
 
 /** O e-mail REAL do titular, lido do próprio banco restaurado (cadastro pelo id; senão orçamentos; senão a foto dos pedidos). */
 async function realEmailOf(tx: Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0], e: TombstoneList["lapides"][number]) {
@@ -104,41 +110,108 @@ async function realEmailOf(tx: Parameters<Parameters<PrismaClient["$transaction"
   return null;
 }
 
-export type ReapplyResult = { aplicadas: number; jaPresentes: number; semDados: number; arquivosApagados: number; arquivosAusentes: number };
+/**
+ * B-M3 da revisão do #99: a lista é MAIS VELHA que o banco restaurado? (falta nela uma lápide que o banco já tinha exportado, ou a última
+ * exportação registrada no banco tinha mais lápides). Uma lista velha traria de volta quem foi anonimizado — recusa.
+ */
+export async function staleListReason(client: PrismaClient, list: TombstoneList): Promise<string | null> {
+  const inList = new Set(list.lapides.map((l) => l.id));
+  const missing = (await client.privacyTombstone.findMany({ where: { exportedAt: { not: null } }, select: { id: true } })).filter((t) => !inList.has(t.id)).length;
+  if (missing) return `a lista é mais velha que o banco restaurado: faltam nela ${missing} lápide(s) que ele já tinha exportado — use a lista MAIS NOVA do destino`;
+  const last = await client.auditLog.findFirst({ where: { action: "privacy.tombstones.exported" }, orderBy: { createdAt: "desc" }, select: { after: true } });
+  const n = Number((last?.after as { lapides?: unknown } | null)?.lapides ?? 0);
+  if (Number.isFinite(n) && n > list.lapides.length)
+    return `a lista tem ${list.lapides.length} lápide(s), mas a última exportação registrada no banco restaurado tinha ${n}: ela é mais velha — use a lista MAIS NOVA do destino`;
+  return null;
+}
+
+export type ReapplyResult = { aplicadas: number; jaPresentes: number; semDados: number; arquivosApagados: number; arquivosAusentes: number;
+  /** B-M2: arquivos que NÃO deu para apagar da pasta restaurada (erro ≠ "não existe") — a marca fica aberta */
+  arquivosComErro: string[];
+  /** B-M3: lista recusada (mais velha que o banco) — nada foi reaplicado e a marca fica aberta */
+  recusada: string | null };
+const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
 /**
- * Reaplica a lista num banco restaurado (o `client` aponta para ELE) e apaga os arquivos listados da pasta restaurada (`filesDir`, a
- * mesma estrutura do pacote: `private/<chave>`). Idempotente: lápide que o banco já tem não roda de novo (os arquivos são conferidos sempre).
+ * Reaplica a lista num banco restaurado (o `client` aponta para ELE) e apaga os arquivos da lápide da pasta restaurada (`filesDir`, a
+ * mesma estrutura do pacote: `private/<chave>`). Idempotente. Revisão do #99:
+ *  - B-M1: a lápide gravada é a UNIÃO (lista ∪ banco restaurado) — nunca fica mais pobre que a lista; todas as marcas de cupom da lista entram;
+ *  - B-M2: só `ENOENT` é "ausente"; qualquer outro erro deixa o arquivo pendente e a marca ABERTA; sem `filesDir`, tudo fica pendente;
+ *  - B-M3: lista mais velha que o banco → recusada antes de qualquer mudança.
  */
-export async function reapplyTombstones(client: PrismaClient, list: TombstoneList, o: { filesDir?: string | null; now?: Date; listSha256?: string } = {}): Promise<ReapplyResult> {
+export async function reapplyTombstones(client: PrismaClient, list: TombstoneList,
+  o: { filesDir?: string | null; now?: Date; listSha256?: string; removeFile?: (p: string) => void } = {}): Promise<ReapplyResult> {
   const now = o.now ?? new Date();
-  const res: ReapplyResult = { aplicadas: 0, jaPresentes: 0, semDados: 0, arquivosApagados: 0, arquivosAusentes: 0 };
+  const res: ReapplyResult = { aplicadas: 0, jaPresentes: 0, semDados: 0, arquivosApagados: 0, arquivosAusentes: 0, arquivosComErro: [], recusada: null };
+  res.recusada = await staleListReason(client, list);
+  if (res.recusada) return res;
+  const remove = o.removeFile ?? unlinkSync;
   for (const e of list.lapides) {
     const marks: CouponMark[] = e.marcasCupom.map((m) => ({ id: m.id, couponId: m.cupom, subjectHash: m.marca, uses: m.usos, expiresAt: new Date(m.validaAte) }));
     const tomb = { id: e.id, subjectRef: null, createdAt: new Date(e.criadaEm), exportedAt: now, reappliedAt: now };
+    const fromList = { orderIds: e.pedidos, quoteIds: e.orcamentos, fileKeys: e.arquivos };
     const outcome = await client.$transaction(async (tx) => {
-      if (await tx.privacyTombstone.findUnique({ where: { id: e.id }, select: { id: true } })) return "present" as const;
+      const present = await tx.privacyTombstone.findUnique({ where: { id: e.id }, select: { fileKeys: true, filesPending: true, quoteIds: true, orderIds: true } });
+      if (present) {   // B-M1: o banco já tinha a lápide — recebe o que a lista sabe a mais
+        const extra = e.arquivos.filter((k) => !present.fileKeys.includes(k));
+        await tx.privacyTombstone.update({ where: { id: e.id }, data: { fileKeys: union(present.fileKeys, extra), filesPending: union(present.filesPending, extra),
+          quoteIds: union(present.quoteIds, e.orcamentos), orderIds: union(present.orderIds, e.pedidos) } });
+        if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: e.id })), skipDuplicates: true });
+        return "present" as const;
+      }
       const email = await realEmailOf(tx, e);
       const s = email ? await resolveSubject(tx, email, true) : null;
       if (!s) {
-        await tx.privacyTombstone.create({ data: { id: e.id, customerId: e.cliente, anonEmail: e.emailAnonimizado, quoteIds: e.orcamentos, orderIds: e.pedidos, fileKeys: e.arquivos,
-          createdAt: tomb.createdAt, exportedAt: now, reappliedAt: now } });
-        const known = new Set((await tx.coupon.findMany({ where: { id: { in: marks.map((m) => m.couponId) } }, select: { id: true } })).map((c) => c.id));
-        const keep = marks.filter((m) => known.has(m.couponId));
-        if (keep.length) await tx.couponSubjectMark.createMany({ data: keep.map((m) => ({ ...m, tombstoneId: e.id })) });
+        await tx.privacyTombstone.create({ data: { id: e.id, customerId: e.cliente, anonEmail: e.emailAnonimizado, quoteIds: e.orcamentos, orderIds: e.pedidos,
+          fileKeys: e.arquivos, filesPending: e.arquivos, createdAt: tomb.createdAt, exportedAt: now, reappliedAt: now } });
+        if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: e.id })) });
         return "nodata" as const;
       }
-      await applyAnonymization(tx, { subject: s, anonEmail: e.emailAnonimizado, now, tombstone: tomb, marks });
+      await applyAnonymization(tx, { subject: s, anonEmail: e.emailAnonimizado, now, tombstone: tomb, marks, fromList });
       return "applied" as const;
     }, { timeout: 120_000, maxWait: 60_000 });
     if (outcome === "present") res.jaPresentes++; else if (outcome === "nodata") res.semDados++; else res.aplicadas++;
-    if (o.filesDir) for (const k of e.arquivos) {
+    if (!o.filesDir) continue;   // sem a pasta: os arquivos ficam PENDENTES na lápide (o servidor tenta apagar)
+    const t = await client.privacyTombstone.findUniqueOrThrow({ where: { id: e.id }, select: { fileKeys: true } });
+    const failed: string[] = [];
+    for (const k of t.fileKeys) {
       const full = path.join(o.filesDir, "private", ...k.split("/"));
-      try { if (statSync(full).isFile()) { unlinkSync(full); res.arquivosApagados++; } } catch { res.arquivosAusentes++; }
+      try { remove(full); res.arquivosApagados++; }
+      catch (err) { if ((err as NodeJS.ErrnoException).code === "ENOENT") res.arquivosAusentes++; else failed.push(k); }
     }
+    res.arquivosComErro.push(...failed);
+    await client.privacyTombstone.update({ where: { id: e.id }, data: { filesPending: failed } });
   }
-  await client.privacyRestoreMark.updateMany({ where: { appliedAt: null }, data: { appliedAt: now, listSha256: o.listSha256 ?? null, listCount: list.lapides.length } });
+  if (!res.arquivosComErro.length)
+    await client.privacyRestoreMark.updateMany({ where: { appliedAt: null }, data: { appliedAt: now, listSha256: o.listSha256 ?? null, listCount: list.lapides.length } });
   await audit({ actorType: "system", action: "privacy.tombstones.reapplied", entityType: "privacy", entityId: null,
-    after: { lapides: list.lapides.length, aplicadas: res.aplicadas, jaPresentes: res.jaPresentes, semDados: res.semDados, arquivosApagados: res.arquivosApagados } }, client);
+    after: { lapides: list.lapides.length, aplicadas: res.aplicadas, jaPresentes: res.jaPresentes, semDados: res.semDados, arquivosApagados: res.arquivosApagados,
+      arquivosComErro: res.arquivosComErro.length, marcaFechada: !res.arquivosComErro.length } }, client);
   return res;
+}
+
+/** O que dizer ao técnico depois de reaplicar (o mesmo texto no `ops:privacy-reapply` e no `ops:backup-restore`). */
+export function describeReapply(r: ReapplyResult, withFolder: boolean): { ok: boolean; lines: string[] } {
+  if (r.recusada) return { ok: false, lines: [`RECUSADO: ${r.recusada}. Nada foi reaplicado; o banco continua MARCADO e a prontidão bloqueada. NÃO aponte o app.`] };
+  const lines = [`Reaplicado: ${r.aplicadas} titular(es) anonimizado(s) de novo · ${r.jaPresentes} já estavam no banco · ${r.semDados} sem dados neste backup · `
+    + `${r.arquivosApagados} arquivo(s) apagado(s) da pasta · ${r.arquivosAusentes} já não estavam lá.`];
+  if (!withFolder) lines.push("Sem pasta: os arquivos das lápides ficaram PENDENTES — quando o app usar os arquivos restaurados, rode `pnpm ops:privacy-tombstones --exportar` (tenta apagar).");
+  if (r.arquivosComErro.length) {
+    lines.push(`ERRO: não deu para apagar ${r.arquivosComErro.length} arquivo(s) da pasta restaurada (arquivo preso? antivírus?). O banco continua MARCADO e a prontidão bloqueada: libere e rode de novo. NÃO aponte o app.`);
+    return { ok: false, lines };
+  }
+  return { ok: true, lines };
+}
+
+/**
+ * Fim de uma restauração (os dois restores; baixa B-B1 da revisão do #99): sem as tabelas da LGPD, ERRO (a marca é obrigatória); grava a marca
+ * de restauração e, com a lista, reaplica. `code` ≠ 0 = o banco NÃO pode ir ao ar ainda.
+ */
+export async function finishRestore(client: PrismaClient, o: { source: "backup-restore" | "restore.sh"; list: TombstoneList | null; filesDir: string | null; listSha256?: string; removeFile?: (p: string) => void }) {
+  if (!(await hasPrivacyTables(client)))
+    return { code: 1, lines: ["ERRO: o banco restaurado não tem as tabelas da LGPD (backup anterior à migration 20261028200000, ou a restauração não terminou). Rode as migrations nele (DATABASE_URL=<banco restaurado> pnpm db:migrate) e depois `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista <lista de fora mais nova> --pasta <pasta> --marcar-restaurado`. NÃO aponte o app antes disso."] };
+  await openRestoreMark(client, o.source);
+  if (!o.list) return { code: 0, lines: ["ATENÇÃO (sem a lista): o banco ficou MARCADO e a prontidão bloqueia até `TARGET_DATABASE_URL=<banco> pnpm ops:privacy-reapply --lista <lista de fora mais nova> --pasta <pasta>`. NÃO aponte o app antes disso."] };
+  const d = describeReapply(await reapplyTombstones(client, o.list, { filesDir: o.filesDir, listSha256: o.listSha256, removeFile: o.removeFile }), !!o.filesDir);
+  return { code: d.ok ? 0 : 1, lines: d.lines };
 }

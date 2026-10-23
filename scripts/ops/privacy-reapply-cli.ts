@@ -1,23 +1,26 @@
 /**
- * `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" [--pasta "<pasta dos arquivos restaurados>"]`
- * (LGPD, PR-L2; R-08 §14.6). O `restore.sh` chama este; o `ops:backup-restore --lapides` faz o mesmo por dentro.
+ * `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]`
+ * (LGPD, PR-L2; R-08 §14.6 e §14.12). O `restore.sh` chama este; o `ops:backup-restore --lapides` faz o mesmo por dentro.
  *  - A lista é a mais nova do destino do backup (`infinity-lapides/…`), baixada pelo painel do provedor. Formato fechado: qualquer desvio
- *    (inclusive chave de arquivo com "..") é recusado sem mudar nada.
- *  - Reaplica no banco ALVO (nunca adivinha: sem `TARGET_DATABASE_URL`, recusa) e apaga os arquivos listados de `<pasta>/private/…`.
- *  - Idempotente; fecha a marca de restauração (a prontidão para de bloquear).
+ *    (inclusive chave de arquivo com "..") é recusado sem mudar nada; lista mais velha que o banco restaurado também (B-M3 da revisão do #99).
+ *  - Só roda num banco com MARCA de restauração aberta (B-B2: uma lista plantada não anonimiza ninguém num banco que não foi restaurado). Para um
+ *    banco restaurado à mão, ou o caminho de volta do rollback (§14.12, B-M4), `--marcar-restaurado` grava a marca (`manual`) antes, de propósito.
+ *  - Reaplica no banco ALVO (nunca adivinha: sem `TARGET_DATABASE_URL`, recusa) e apaga os arquivos das lápides de `<pasta>/private/…`; erro ≠
+ *    "não existe" mantém a marca aberta (B-M2). Idempotente; fecha a marca de restauração (a prontidão para de bloquear).
  */
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { createDbClient } from "@/lib/db";
-import { parseTombstoneList, reapplyTombstones } from "@/modules/privacy/privacy-tombstones.service";
+import { describeReapply, hasOpenRestoreMark, hasPrivacyTables, openRestoreMark, parseTombstoneList, reapplyTombstones } from "@/modules/privacy/privacy-tombstones.service";
 import { termSafe } from "@/modules/ops/security-audit";
 
-export const USAGE = 'Uso: TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo da lista de fora>" [--pasta "<pasta dos arquivos restaurados>"]';
+export const USAGE = 'Uso: TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo da lista de fora>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]';
 
-export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta: string | null } | { error: string } {
-  const got = new Map<string, string>();
+export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta: string | null; marcar: boolean } | { error: string } {
+  const got = new Map<string, string>(); const flags = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i]!;
+    if (tok === "--sem-pasta" || tok === "--marcar-restaurado") { if (flags.has(tok)) return { error: `opção repetida: ${tok}` }; flags.add(tok); continue; }
     if (tok !== "--lista" && tok !== "--pasta") return { error: tok.startsWith("-") ? `opção desconhecida: ${termSafe(tok, 40)}` : `argumento solto: ${termSafe(tok, 40)}` };
     if (got.has(tok)) return { error: `opção repetida: ${tok}` };
     const v = argv[i + 1];
@@ -25,12 +28,13 @@ export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta:
     got.set(tok, v.trim()); i++;
   }
   if (!got.get("--lista")) return { error: "falta --lista" };
-  return { lista: got.get("--lista")!, pasta: got.get("--pasta") ?? null };
+  if (flags.has("--sem-pasta") === got.has("--pasta")) return { error: "escolha --pasta <pasta dos arquivos restaurados> OU --sem-pasta" };
+  return { lista: got.get("--lista")!, pasta: got.get("--pasta") ?? null, marcar: flags.has("--marcar-restaurado") };
 }
 
-type Deps = { out?: (s: string) => void; err?: (s: string) => void; targetUrl?: string };
+type Deps = { out?: (s: string) => void; err?: (s: string) => void; targetUrl?: string; removeFile?: (p: string) => void };
 
-/** 0 = reaplicado; 1 = falhou (banco sem as tabelas, erro no meio); 2 = uso errado ou lista inválida. */
+/** 0 = reaplicado; 1 = falhou (lista velha, arquivo preso, banco sem as tabelas, erro no meio); 2 = uso errado, lista inválida ou banco sem marca. */
 export async function runPrivacyReapply(argv: string[], deps: Deps = {}): Promise<number> {
   const out = deps.out ?? ((s: string) => console.log(s)); const err = deps.err ?? ((s: string) => console.error(s));
   const a = parsePrivacyReapplyArgs(argv);
@@ -44,13 +48,17 @@ export async function runPrivacyReapply(argv: string[], deps: Deps = {}): Promis
   if (a.pasta) { try { if (!statSync(a.pasta).isDirectory()) throw new Error(); } catch { err("Recusado: a pasta dos arquivos restaurados não existe. Nada foi mudado."); return 2; } }
   const client = createDbClient(target);
   try {
-    const [t] = await client.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('public.privacy_tombstones') IS NOT NULL AS ok`;
-    if (!t?.ok) { err("O banco alvo não tem as tabelas da LGPD (backup anterior à migration 20261028200000): rode as migrations nele (DATABASE_URL=<alvo> pnpm db:migrate) e repita. NÃO aponte o app antes disso."); return 1; }
-    out(`Lista de ${list.geradoEm.slice(0, 10)} com ${list.lapides.length} lápide(s). Confira com o registro de pedidos de privacidade (R-08 §5) se o número bate.`);
-    const r = await reapplyTombstones(client, list, { filesDir: a.pasta, listSha256: createHash("sha256").update(text).digest("hex") });
-    out(`Reaplicado: ${r.aplicadas} titular(es) anonimizado(s) de novo · ${r.jaPresentes} já estavam no banco · ${r.semDados} sem dados neste backup · ${r.arquivosApagados} arquivo(s) apagado(s) da pasta restaurada.`);
-    if (!a.pasta) out("Sem --pasta: os arquivos da pasta restaurada NÃO foram conferidos. Rode de novo com --pasta se restaurou arquivos.");
-    return 0;
+    if (!(await hasPrivacyTables(client))) { err("O banco alvo não tem as tabelas da LGPD (backup anterior à migration 20261028200000): rode as migrations nele (DATABASE_URL=<alvo> pnpm db:migrate) e repita com --marcar-restaurado. NÃO aponte o app antes disso."); return 1; }
+    if (a.marcar) await openRestoreMark(client, "manual");
+    if (!(await hasOpenRestoreMark(client))) {
+      err("Recusado: este banco não tem marca de restauração aberta (os dois restores a gravam). Se ele foi restaurado à mão, ou é o caminho de volta do rollback (R-08 §14.12), repita com --marcar-restaurado, de propósito. Nada foi mudado.");
+      return 2;
+    }
+    out(`Lista de ${list.geradoEm.slice(0, 16).replace("T", " ")} (UTC) com ${list.lapides.length} lápide(s). Confira com o registro de pedidos de privacidade (R-08 §5) se o número bate.`);
+    const r = await reapplyTombstones(client, list, { filesDir: a.pasta, listSha256: createHash("sha256").update(text).digest("hex"), removeFile: deps.removeFile });
+    const d = describeReapply(r, !!a.pasta);
+    for (const l of d.lines) (d.ok ? out : err)(l);
+    return d.ok ? 0 : 1;
   } catch (e) {
     err(`Falhou no meio (${termSafe((e as Error)?.message ?? "erro", 160)}). Cada lápide é uma transação: rode de novo (é idempotente). NÃO aponte o app antes de terminar.`);
     return 1;

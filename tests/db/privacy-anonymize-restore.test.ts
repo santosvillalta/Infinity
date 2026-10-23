@@ -192,11 +192,15 @@ describe("PR-L2 — §14.6: lápide, lista de fora e restauração", () => {
     // B-B3 da revisão do #99: contra o CÓDIGO do script (comentários e textos de `echo` fora), não contra o que ele diz
     const code = readFileSync(path.resolve(__dirname, "../../scripts/ops/restore.sh"), "utf8").split(/\r?\n/)
       .filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/echo\s+"[^"]*"/g, "echo")).join("\n");
-    expect(code).toMatch(/\[ -z "\$\{LAPIDES:-\}" \] && \[ "\$\{SEM_LAPIDES:-0\}" != "1" \]; then\s*\n?\s*echo;?\s*exit 1/);
-    expect(code).toMatch(/INSERT INTO privacy_restore_marks \(id, source\) VALUES \(gen_random_uuid\(\), 'restore\.sh'\)/);
-    expect(code).toMatch(/pnpm -s ops:privacy-reapply --lista "\$LAPIDES"/);
+    // V-44: só trechos, com mensagem curta (um `toMatch` sobre o arquivo o despejaria inteiro no log ao falhar)
+    const lines = code.split("\n").map((l) => l.trim());
+    const after = (needle: string, n = 3) => { const i = lines.findIndex((l) => l.includes(needle)); return i < 0 ? [] : lines.slice(i, i + n); };
+    expect(after('[ -z "${LAPIDES:-}" ] && [ "${SEM_LAPIDES:-0}" != "1" ]; then', 2).some((l) => l.includes("exit 1")), "sem LAPIDES nem SEM_LAPIDES → exit 1").toBe(true);
+    expect(code.includes("INSERT INTO privacy_restore_marks (id, source) VALUES (gen_random_uuid(), 'restore.sh')"), "grava a marca").toBe(true);
+    expect(code.includes('pnpm -s ops:privacy-reapply --lista "$LAPIDES" --pasta "$PASTA"'), "reaplica com a pasta").toBe(true);
+    expect(code.includes('pnpm -s ops:privacy-reapply --lista "$LAPIDES" --sem-pasta'), "reaplica sem a pasta").toBe(true);
     // a marca é obrigatória: falhar ao gravá-la sai com erro (baixa B-B1)
-    expect(code).toMatch(/privacy_restore_marks[^\n]*\n(?:[^\n]*\n)?\s*echo;?\s*\n?\s*exit 1/);
+    expect(after("INSERT INTO privacy_restore_marks", 3).some((l) => l === "exit 1"), "falha da marca → exit 1").toBe(true);
   });
 });
 

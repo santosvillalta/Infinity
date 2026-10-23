@@ -498,10 +498,9 @@ pedido é sinal de invasão.
    código comprido (o SHA-256): confira se a data bate com a do provedor e digite **SIM**. Para desistir, aperte **Ctrl+C**: a
    restauração é cancelada e o que foi aberto é apagado (se a tela disser **"APAGUE esta pasta"**, apague-a na hora — tem dados de
    clientes; se a luz cair no meio, a próxima restauração apaga as sobras).
-   Numa restauração **de verdade** (para pôr a loja de volta no ar), o técnico também baixa do provedor a **lista de lápides** mais
-   nova (pasta `infinity-lapides`) e a passa ao comando: quem pediu para ser apagado depois daquela cópia é apagado de novo antes de a
-   loja voltar (LGPD). Sem a lista, a tela de Status fica **bloqueada** até isso ser feito. No teste de restauração, que é apagado no
-   fim, não precisa.
+   O técnico também baixa do provedor a **lista de lápides** mais nova (pasta `infinity-lapides`) e a passa ao comando, inclusive
+   no teste: quem pediu para ser apagado depois daquela cópia é apagado de novo antes de a loja voltar (LGPD). Se a lista for mais
+   velha que a cópia, o comando recusa. Sem a lista, a tela de Status fica **bloqueada** até isso ser feito.
 4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida). Ele não abre nenhuma cópia: só prova que
    esta cópia foi aberta com a sua chave. O técnico roda, **no servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o
    recibo for de uma cópia que a própria loja gravou **e** trouxer a marca que só existe dentro dela. Depois anota a data no servidor

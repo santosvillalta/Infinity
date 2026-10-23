@@ -840,7 +840,6 @@ model Coupon {
   endsAt             DateTime?          @map("ends_at") @db.Timestamptz
   isActive           Boolean            @default(true) @map("is_active")
   redemptions        CouponRedemption[]
-  subjectMarks       CouponSubjectMark[]
 
   @@map("coupons")
 }
@@ -2210,9 +2209,9 @@ model CouponSubjectMark {
   uses        Int
   expiresAt   DateTime         @map("expires_at") @db.Timestamptz
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  coupon      Coupon           @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  /// sem relação com `coupons` (B-M1 da revisão do #99): a marca da lista de fora pode ser de cupom que um backup antigo ainda não tem
   tombstone   PrivacyTombstone @relation(fields: [tombstoneId], references: [id], onDelete: Cascade)
 
-  @@index([couponId, subjectHash])
+  @@index([couponId, subjectHash], map: "coupon_subject_marks_coupon_subject_idx")
   @@map("coupon_subject_marks")
 }

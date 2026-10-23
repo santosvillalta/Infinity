@@ -1,11 +1,22 @@
--- Rollback da migration 20261028200000_privacy_anonymize (LGPD PR-L2; docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §14.7 e §14.10).
+-- Rollback da migration 20261028200000_privacy_anonymize (LGPD PR-L2; docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §14.7, §14.10 e §14.12).
 -- ORDEM: (1) ANTES, guardar a lista de lápides fora do servidor: `pnpm ops:privacy-tombstones --saida <pasta>` — um restore futuro
 -- ainda precisa dela, e este script apaga a tabela; (2) reverter o CÓDIGO mantendo o `canAccessOrder` com a lápide (ou girar a chave
 -- das permissões de pedido): sem isso, o cookie de 90 dias volta a abrir o pedido de quem foi anonimizado (lição V-24); (3) este script.
+-- TRAVA (B-M4 da revisão do #99): com qualquer lápide no banco, o script RECUSA, salvo rodado com `-v lista_salva=1` (depois do passo 1).
+-- CAMINHO DE VOLTA (ensaiado em docs/evidence/lgpd-l2/rollback-revisao1.log): ao reaplicar a migration, rodar
+--   TARGET_DATABASE_URL=<o banco> pnpm ops:privacy-reapply --lista <a cópia do passo 1> --sem-pasta --marcar-restaurado
+-- e as lápides e as marcas do cupom voltam (o titular já anonimizado continua anonimizado).
 -- O que JÁ foi anonimizado NÃO volta (cadastro, e-mail da foto do pedido, orçamentos, texto das conversas): é o que a lei pede.
--- Um cadastro já anonimizado continua com o e-mail no domínio `anonimizado.invalid`: sem o CHECK, nada mais impede um cadastro VIVO
--- nesse domínio (o código antigo também não recusa a entrada).
--- Rodar com `psql -v ON_ERROR_STOP=1 -f`. Ensaio: docs/evidence/lgpd-l2/rollback.log.
+-- Rodar com `psql -v ON_ERROR_STOP=1 [-v lista_salva=1] -f`. Ensaios: docs/evidence/lgpd-l2/rollback.log (banco novo) e rollback-revisao1.log (com dados e lápides).
+\if :{?lista_salva}
+\echo 'lista_salva definido: as lápides serão apagadas (a cópia da lista é a única que fica).'
+\else
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "privacy_tombstones") THEN
+    RAISE EXCEPTION 'há lápides da LGPD neste banco: grave a lista (pnpm ops:privacy-tombstones --saida <pasta>) e rode de novo com -v lista_salva=1';
+  END IF;
+END $$;
+\endif
 BEGIN;
 DROP TABLE "coupon_subject_marks";
 DROP TABLE "privacy_restore_marks";
