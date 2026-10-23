@@ -1,0 +1,87 @@
+# Ensaio do rollback da migration 20261028200000_privacy_anonymize (LGPD PR-L2) — banco descartável infinity_arq3_rollback_test (Postgres 16, contêiner local)
+# 2026-10-23T00:30:26Z
+NOTICE:  database "infinity_arq3_rollback_test" does not exist, skipping
+DROP DATABASE
+CREATE DATABASE
+## 1. prisma migrate deploy (todas, inclusive a nova)
+Applying migration `20261028200000_privacy_anonymize`
+The following migration(s) have been applied:
+  └─ 20261028200000_privacy_anonymize/
+All migrations have been successfully applied.
+## 2. com a migration: tabelas novas, CHECK e a exceção do trigger
+     tombstones     |         marks         |     coupon_marks     
+--------------------+-----------------------+----------------------
+ privacy_tombstones | privacy_restore_marks | coupon_subject_marks
+(1 row)
+
+            conname            
+-------------------------------
+ customers_anonymized_email_ck
+(1 row)
+
+ERROR:  new row for relation "customers" violates check constraint "customers_anonymized_email_ck"
+DETAIL:  Failing row contains (11111111-1111-4111-8111-111111111111, removido-0123456789abcdef01234567@anonimizado.invalid, null, Plantado, null, null, null, null, t, 2026-10-23 00:31:36.748845+00, 2026-10-23 00:31:36.748845+00, null, null, null, null, null, null).
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ERROR:  support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas
+CONTEXT:  PL/pgSQL function trg_support_messages_immutable() line 13 at RAISE
+BEGIN
+ set_config 
+------------
+ on
+(1 row)
+
+UPDATE 1
+COMMIT
+              body              
+--------------------------------
+ [removido a pedido do titular]
+(1 row)
+
+## 3. rollback (docs/rollback/20261028200000_privacy_anonymize.down.sql)
+BEGIN
+DROP TABLE
+DROP TABLE
+DROP TABLE
+ALTER TABLE
+CREATE FUNCTION
+DELETE 1
+COMMIT
+## 4. depois do rollback: tabelas e CHECK fora, trigger estrito de novo (com a flag continua recusado)
+ tombstones | marks | coupon_marks 
+------------+-------+--------------
+            |       | 
+(1 row)
+
+ check_restante 
+----------------
+              0
+(1 row)
+
+INSERT 0 1
+BEGIN
+ set_config 
+------------
+ on
+(1 row)
+
+ROLLBACK
+ERROR:  support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas
+CONTEXT:  PL/pgSQL function trg_support_messages_immutable() line 3 at RAISE
+              body              
+--------------------------------
+ [removido a pedido do titular]
+(1 row)
+
+ migracao_registrada 
+---------------------
+                   0
+(1 row)
+
+## 5. migrate deploy de novo (a migration volta limpa depois do rollback)
+Applying migration `20261028200000_privacy_anonymize`
+The following migration(s) have been applied:
+  └─ 20261028200000_privacy_anonymize/
+All migrations have been successfully applied.
+DROP DATABASE

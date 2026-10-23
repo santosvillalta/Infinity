@@ -84,6 +84,11 @@ analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia 
     restrita a `scripts/ops`. Uma rota futura que os importe viraria acesso a dado de outra pessoa;
   - recusar também pasta sincronizada com nuvem, nome curto 8.3 do Windows e as pastas de upload como saída;
   - conversas em lote: hoje um cadastro com milhares de conversas abre muitas consultas ao mesmo tempo.
+- **PR-L2** (`pnpm ops:privacy-anonymize`, lápide, lista de fora e os dois restores; R-08 §14): depois do merge, a frase de apagar/anonimizar
+  da seção "Para acrescentar depois" da política pode entrar, **sem** a carência de 7 dias (é do PR-L3). Riscos que ficam (R-08 §14.11):
+  restore feito à mão sem a marca; lista de fora trocável por quem escreve no destino do backup; cupom sem limite por cliente no checkout
+  sem conta (anterior ao PR); `--pedido` em texto livre; e-mail como opção no terminal (como no PR-L1). Registrados como R-138 (reservado pela
+  coordenação).
 
 ## PÓS-LANÇAMENTO (backlog, decisões do dono)
 Detalhes em [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md): etiqueta de envio e rastreio integrados a vários serviços de frete

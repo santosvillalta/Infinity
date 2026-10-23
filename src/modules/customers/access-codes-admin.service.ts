@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { clearAccessCodeFailures, PURPOSES, type Purpose } from "./customer-auth.service";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 /** Finalidades como o atendente as conhece (a tela e a mensagem usam estes nomes). */
 export const ACCESS_CODE_PURPOSE_LABEL: Record<Purpose, string> = {
@@ -19,7 +20,7 @@ export const ACCESS_CODE_PURPOSE_LABEL: Record<Purpose, string> = {
 };
 
 const inputSchema = z.object({
-  email: z.string().trim().toLowerCase().max(254).email(),
+  email: z.string().trim().toLowerCase().max(254).email().refine(notAnonymized),
   purpose: z.enum(["all", ...PURPOSES]),
   confirmed: z.string().optional(),
 });

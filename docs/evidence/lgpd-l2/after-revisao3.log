@@ -1,0 +1,1319 @@
+# PR-L2 (LGPD), conferência do delta 2 do #99 — suítes afetadas depois das correções, uma por vez, banco _test local (o CI é a prova oficial)
+=== tests/db/privacy-anonymize-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review3.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/privacy-anonymize-review3.test.ts > M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > o que a CONTA vê (e o arquivo do PR-L1): a conversa da loja sobre o orçamento de OUTRA pessoa não aparece
+prisma:error 
+Invalid `db.supportMessage.deleteMany()` invocation in
+<repo>\tests\db\privacy-anonymize-review3.test.ts:47:29
+
+  44 expect(list.items.map((i) => i.number)).not.toContain(String(c.number));
+  45 const e = await buildPrivacyExport(TITULAR);
+  46 expect(JSON.stringify(e?.arquivo ?? {})).not.toContain("MENSAGEM-DO-ORCAMENTO-DA-OUTRA-PESSOA");
+→ 47 await db.supportMessage.deleteMany(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/privacy-anonymize-review3.test.ts > M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > a anonimização de `a_b@…` não toca orçamento, código de acesso nem sessão de consulta de `axb@…`
+[e-mail:dev] para=a_c.l2@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/privacy-anonymize-review3.test.ts (4 tests) 9238ms
+   ✓ M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > a anonimização de `a_b@…` não toca orçamento, código de acesso nem sessão de consulta de `axb@…` 2264ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:38:11
+   Duration  17.19s (transform 2.69s, setup 46ms, collect 7.13s, tests 9.24s, environment 0ms, prepare 302ms)
+
+=== exit 0 tests/db/privacy-anonymize-review3.test.ts
+=== tests/db/privacy-anonymize-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review2.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01
+[e-mail:dev] para=ciclo-travas@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda
+[e-mail:dev] para=vivo-plantado@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda
+[e-mail:dev] para=vivo-plantado@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > pedido de OUTRA conta viva com a foto anonimizada: o pagamento recusa dizendo o motivo, não 'não encontrado'
+[e-mail:dev] para=outra-conta-viva@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 entregue
+
+ ✓ tests/db/privacy-anonymize-review2.test.ts (9 tests) 16088ms
+   ✓ MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > private/ existe mas NENHUM dos arquivos da lápide está lá → ficam pendentes, marca ABERTA, saída com erro 404ms
+   ✓ BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01 1058ms
+   ✓ baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda 764ms
+   ✓ baixas da conferência do delta > pedido de OUTRA conta viva com a foto anonimizada: o pagamento recusa dizendo o motivo, não 'não encontrado' 457ms
+   ✓ baixas da conferência do delta > A-B2 isolado: código de 'Meus pedidos' emitido ANTES não vale depois que a foto do pedido é anonimizada (cadastro vivo) 944ms
+   ✓ baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada) 1456ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  01:38:31
+   Duration  24.75s (transform 3.09s, setup 68ms, collect 7.64s, tests 16.09s, environment 0ms, prepare 373ms)
+
+=== exit 0 tests/db/privacy-anonymize-review2.test.ts
+=== tests/db/privacy-anonymize-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova)
+[e-mail:dev] para=corrida-pagar@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)
+[e-mail:dev] para=corrida-cpro@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-analise@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-sessao-aberta@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 entregue
+
+ ✓ tests/db/privacy-anonymize-review.test.ts (19 tests) 26003ms
+   ✓ A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > sem --identidade, ou com valor fora da lista, recusa sem mudar nada 975ms
+   ✓ A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar 2317ms
+   ✓ A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa 1486ms
+   ✓ A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado) 1159ms
+   ✓ A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova) 717ms
+   ✓ A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão) 768ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M1: a lápide reaplicada é a UNIÃO (lista ∪ banco): o arquivo e a marca do cupom que só a lista tinha continuam lá 585ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M2: EBUSY ao apagar da pasta restaurada mantém a marca ABERTA, o comando sai com erro e a prontidão bloqueia 829ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando) 1443ms
+   ✓ baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência 5814ms
+   ✓ baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre 1377ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  01:39:01
+   Duration  32.91s (transform 2.52s, setup 49ms, collect 5.99s, tests 26.00s, environment 0ms, prepare 270ms)
+
+=== exit 0 tests/db/privacy-anonymize-review.test.ts
+=== tests/db/privacy-anonymize.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/privacy-anonymize.test.ts > PR-L2 — G-20: o domínio anonimizado é recusado em toda entrada e no banco > no banco: cadastro VIVO com o domínio anonimizado é recusado pelo CHECK
+prisma:error 
+Invalid `expect(db.customer.create()` invocation in
+<repo>\tests\db\privacy-anonymize.test.ts:421:30
+
+  418   await expect(Q.requestQuote({ name: "Fulano", email: anon, phone: "11999994444", items: [{ offerId: ctx.off100, quantity: 1 }] })).rejects.toThrow();
+  419 });
+  420 it("no banco: cadastro VIVO com o domínio anonimizado é recusado pelo CHECK", async () => {
+→ 421   await expect(db.customer.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customers\" violates check constraint \"customers_anonymized_email_ck\"", severity: "ERROR", detail: Some("Failing row contains (4619a4d1-6e56-4802-bc9b-1c27c2ac90a4, removido-0123456789abcdef01234567@anonimizado.invalid, null, Plantado, null, null, null, null, t, 2026-10-23 04:40:11.284+00, 2026-10-23 04:40:11.284+00, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/privacy-anonymize.test.ts (26 tests) 32058ms
+   ✓ PR-L2 — o comando (lista fechada, operador, palavra) > opção desconhecida, repetida, --x=y, solta, operador ou pedido com @, e-mail inválido ou anonimizado → recusa, nada muda 1238ms
+   ✓ PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pedido pago e não entregue; entregue há menos de 7 dias 1470ms
+   ✓ PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança com resultado desconhecido; Pix pendente no prazo; dinheiro em pedido cancelado; exceção aberta; estorno em andamento 4113ms
+   ✓ PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança retida e disputa aberta (Checkout Pro); sessão de pagamento em criação 2905ms
+   ✓ PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pós-venda aberto, conversa aberta, orçamento aprovado à espera de virar pedido 1118ms
+   ✓ PR-L2 — pré-condições (§14.3): recusa sem mudar nada > NÃO bloqueiam: pedido aguardando pagamento sem cobrança em andamento e fora da validade + folga (D-13) 742ms
+   ✓ PR-L2 — a anonimização (§14.4) e os caminhos pelo e-mail antigo (§14.5) > o e-mail real não sobra em NENHUMA tabela do banco 423ms
+   ✓ PR-L2 — corrida e execução dupla (§14.9) > duas execuções ao mesmo tempo: uma anonimiza, a outra responde 'já anonimizado'; uma lápide só 1251ms
+   ✓ PR-L2 — corrida e execução dupla (§14.9) > compra sem conta com o mesmo e-mail NO MEIO da anonimização: vira cadastro novo com o e-mail real, nunca um pedido preso ao cadastro excluído 3066ms
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  01:39:37
+   Duration  41.29s (transform 3.33s, setup 88ms, collect 7.86s, tests 32.06s, environment 1ms, prepare 532ms)
+
+=== exit 0 tests/db/privacy-anonymize.test.ts
+=== tests/db/privacy-anonymize-restore.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-restore.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > sem a flag: nem o marcador passa
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag, só o texto do cliente → o marcador: passa (e a flag não vaza para a transação seguinte)
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/privacy-anonymize-restore.test.ts (10 tests) 15006ms
+   ✓ PR-L2 — §14.6: lápide, lista de fora e restauração > restaurar um backup ANTERIOR (dados de volta, sem a lápide) e reaplicar a lista: o titular é anonimizado de novo e o arquivo sai da pasta restaurada 846ms
+   ✓ PR-L2 — §14.8 (B-1 do #94): o corte da troca de dono é lido SOB a trava > mensagem do dono anterior gravada com relógio à frente do `now` da equipe NÃO vai para o arquivo do dono novo 1278ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:40:21
+   Duration  23.93s (transform 3.34s, setup 34ms, collect 8.16s, tests 15.01s, environment 0ms, prepare 303ms)
+
+=== exit 0 tests/db/privacy-anonymize-restore.test.ts
+=== tests/db/privacy-export.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-export.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=titular-l1@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=outra-pessoa-l1@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=outra-pessoa-l1@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=outra-pessoa-l1@exemplo.com assunto=Pedido 3 enviado: está a caminho
+
+stdout | tests/db/privacy-export.test.ts
+[e-mail:dev] para=outra-pessoa-l1@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/privacy-export.test.ts > revisão do #94 — A-1: titular VISITANTE não recebe os dados de quem comprou > cadastro de visitante: só e-mail, com conta e criado em; nada do nome, telefone e CPF de quem comprou; o operador é avisado
+[e-mail:dev] para=visitante-l1@exemplo.com assunto=Pedido 4 recebido
+
+stderr | tests/db/privacy-export.test.ts > revisão do #94 — M-2: troca de dono da conversa pelo FLUXO REAL > a conta nova vê só a partir da troca (inclusive a mensagem que causou a troca); a auditoria da troca grava `desde`
+[entrega] staff_conversation falhou: not_configured
+
+stderr | tests/db/privacy-export.test.ts > revisão do #94 — M-2: troca de dono da conversa pelo FLUXO REAL > a conta nova vê só a partir da troca (inclusive a mensagem que causou a troca); a auditoria da troca grava `desde`
+[entrega] staff_conversation falhou: not_configured
+
+ ✓ tests/db/privacy-export.test.ts (17 tests) 13244ms
+   ✓ revisão do #94 — A-1: titular VISITANTE não recebe os dados de quem comprou > cadastro de visitante: só e-mail, com conta e criado em; nada do nome, telefone e CPF de quem comprou; o operador é avisado 499ms
+   ✓ revisão do #94 — M-2: troca de dono da conversa pelo FLUXO REAL > a conta nova vê só a partir da troca (inclusive a mensagem que causou a troca); a auditoria da troca grava `desde` 539ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  01:40:48
+   Duration  22.47s (transform 3.31s, setup 59ms, collect 8.15s, tests 13.24s, environment 1ms, prepare 418ms)
+
+=== exit 0 tests/db/privacy-export.test.ts
+=== tests/db/staff-conversation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+prisma:error 
+Invalid `db.customer.create()` invocation in
+<repo>\src\modules\support\support.service.ts:709:35
+
+  706 async function ensureQuoteCustomer(t: StaffTarget): Promise<string> {
+  707   if (t.customerId) return t.customerId;
+  708   const q = await db.quote.findUniqueOrThrow({ where: { id: t.entityId }, select: { name: true, phone: true } });
+→ 709   try { return (await db.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/staff-conversation.test.ts (18 tests) 16956ms
+   ✓ orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso 319ms
+   ✓ orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > e-mail do orçamento trocado: o aviso vai para o e-mail ATUAL 302ms
+   ✓ limite de e-mails (§3) > cliente não viu: 12 h depois do último aviso, a nova mensagem avisa de novo 369ms
+   ✓ limite de e-mails (§3) > cliente respondeu: a próxima mensagem da equipe avisa na hora (a contagem recomeça) 1089ms
+   ✓ acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > com o código (sessão de consulta do e-mail): vê só mensagens públicas, a equipe como 'Equipe Infinity'; responde → o caso volta para a equipe 331ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá 627ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87) 545ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde 1392ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro 1088ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento 673ms
+   ✓ bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado) 629ms
+   ✓ Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 1154ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  01:41:15
+   Duration  24.97s (transform 2.63s, setup 58ms, collect 7.07s, tests 16.96s, environment 0ms, prepare 327ms)
+
+=== exit 0 tests/db/staff-conversation.test.ts
+=== tests/db/staff-conversation-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stderr | tests/db/staff-conversation-review.test.ts > M-1 — e-mail do orçamento trocado DEPOIS de aberta a conversa > e-mail trocado ENTRE a fila e a entrega do aviso: o link é o da consulta com código, nunca o da conta de quem ainda não é o cliente do caso
+[entrega] staff_conversation falhou: send_failed
+
+ ✓ tests/db/staff-conversation-review.test.ts (7 tests) 10193ms
+   ✓ M-1 — e-mail do orçamento trocado DEPOIS de aberta a conversa > a próxima mensagem religa o caso ao cliente do e-mail atual (auditado): a conta nova vê, responde com o próprio nome e recebe o aviso mesmo dentro das 12 h; a antiga não vê 595ms
+   ✓ M-3 — freios contra golpe em nome da Infinity > limite de conversas NOVAS por pessoa em 24 h (contado no banco): acima dele, recusa com motivo, audita e não grava nem envia; conversa já aberta continua 396ms
+   ✓ M-3 — freios contra golpe em nome da Infinity > limite de mensagens da equipe por conversa em 24 h (pelo bloco e pela resposta no Atendimento); mensagens antigas e do cliente não contam 344ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  01:41:42
+   Duration  18.86s (transform 2.70s, setup 53ms, collect 7.71s, tests 10.19s, environment 1ms, prepare 383ms)
+
+=== exit 0 tests/db/staff-conversation-review.test.ts
+=== tests/db/staff-conversation-part2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation-part2.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/staff-conversation-part2.test.ts > abrir a conversa pela solicitação de pós-venda > uma conversa por solicitação (também com dois atendentes ao mesmo tempo) e SEPARADA da conversa do pedido
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:740:32
+
+  737 if (!c) {
+  738   const limited = await newConversationLimit(tx, user.id, now, true);
+  739   if (limited) return { limited };
+→ 740   c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`after_sales_request_id`)
+
+ ✓ tests/db/staff-conversation-part2.test.ts (9 tests) 19283ms
+   ✓ abrir a conversa pela solicitação de pós-venda > cancelamento: caso da loja ligado ao pedido E à solicitação, assunto 'Cancelamento do pedido #N'; aviso SEM o texto, com o texto do cancelamento 1090ms
+   ✓ abrir a conversa pela solicitação de pós-venda > devolução: texto da devolução; sem conta (R-87) o link é o 'Meus pedidos' com o número (código por e-mail) 1514ms
+   ✓ abrir a conversa pela solicitação de pós-venda > uma conversa por solicitação (também com dois atendentes ao mesmo tempo) e SEPARADA da conversa do pedido 1120ms
+   ✓ abrir a conversa pela solicitação de pós-venda > painel: vínculo, destino (C1) e a conversa só desta solicitação; nada muda na solicitação 1233ms
+   ✓ abrir a conversa pela solicitação de pós-venda > solicitação inexistente → não encontrada; sem support.reply → recusado 694ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > com o acesso do pedido: as conversas das solicitações dele; responder leva a conversa para 'precisa responder' 952ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > sem acesso, com o acesso de OUTRO pedido, ou com a solicitação de outro pedido → nada (não encontrado) 1605ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > R-87: solicitação de pedido feito sem conta não aparece no Atendimento da conta do mesmo e-mail; a de pedido da conta aparece 1752ms
+   ✓ Atendimento: filtro 'Pós-venda' e vínculo > a fila 'Iniciados pela loja' filtra a pós-venda; o vínculo leva à solicitação no painel 1342ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  01:42:04
+   Duration  28.85s (transform 2.90s, setup 80ms, collect 8.45s, tests 19.28s, environment 0ms, prepare 455ms)
+
+=== exit 0 tests/db/staff-conversation-part2.test.ts
+=== tests/db/stage26-support.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26-support.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/stage26-support.test.ts > 26 — criar e ownership > idempotência da criação: mesma chave (sequencial e simultânea) → UM atendimento, UMA mensagem, UM e-mail
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:153:38
+
+  150 try {
+  151   const number = await db.$transaction(async (tx) => {
+  152     const now = new Date();
+→ 153     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:153:38
+
+  150 try {
+  151   const number = await db.$transaction(async (tx) => {
+  152     const now = new Date();
+→ 153     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > NOTA INTERNA nunca aparece para o cliente, nunca vai por e-mail, nem para analytics/auditoria; não muda estado
+prisma:error 
+Invalid `expect(db.supportMessage.create()` invocation in
+<repo>\tests\db\stage26-support.test.ts:168:36
+
+  165 const leaks = await db.$queryRaw<{ n: number }[]>`SELECT (SELECT count(*) FROM analytics_events WHERE meta::text LIKE '%SIGILOSA%') + (SELECT count(*) FROM audit_logs WHERE coalesce(after::text,'') || coalesce(before::text,'') LIKE '%SIGILOSA%') AS n`;
+  166 expect(Number(leaks[0].n)).toBe(0);
+  167 // cliente não pode ler anexo de nota (não há), nem nota via consulta de outra rota: nada interno no DTO
+→ 168 await expect(db.supportMessage.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_messages\" violates check constraint \"support_messages_internal_staff\"", severity: "ERROR", detail: Some("Failing row contains (1a546c62-202c-4b78-9fdf-9d09c5a572e4, 35897474-212d-4edc-939c-93f29634f426, customer, null, internal, tentativa, null, null, 2026-10-23 04:43:31.674+00)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.update()` invocation in
+<repo>\tests\db\stage26-support.test.ts:174:36
+
+  171 it("mensagem é imutável no banco (thread nunca é sobrescrita)", async () => {
+  172   const r = await create(A.id);
+  173   const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+→ 174   await expect(db.supportMessage.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.delete()` invocation in
+<repo>\tests\db\stage26-support.test.ts:175:36
+
+  172 const r = await create(A.id);
+  173 const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+  174 await expect(db.supportMessage.update({ where: { id: m.id }, data: { body: "reescrito" } })).rejects.toThrow(/imutável/);
+→ 175 await expect(db.supportMessage.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > provedor fora: a mensagem FICA gravada, o aviso vira 'failed'; o retry envia uma vez só e nunca duplica a mensagem
+[entrega] support_reply falhou: send_failed
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > sem Resend configurado não finge envio: 'failed/not_configured' e o adapter de console nem é chamado
+[entrega] support_case_created falhou: not_configured
+
+ ✓ tests/db/stage26-support.test.ts (24 tests) 45393ms
+   ✓ 26 — criar e ownership > cria com pedido do PRÓPRIO cliente: assunto do servidor, contexto, 1ª mensagem, aviso por e-mail sem o texto 1838ms
+   ✓ 26 — criar e ownership > pedido de OUTRA pessoa = não encontrado (nada criado); categoria que exige pedido sem pedido = recusada 932ms
+   ✓ 26 — criar e ownership > regressão (E2E): pedido antigo vindo do atalho do pedido entra na lista mesmo com mais de 20 pedidos; pedido alheio nunca 24599ms
+   ✓ 26 — vínculo com pós-venda: comunicação NÃO altera o domínio > dúvida sobre a devolução: liga devolução + solicitação do mesmo pedido, NÃO cria devolução nem muda pedido/solicitação/devolução 2126ms
+   ✓ 26 — conversa, leitura, nota interna > equipe responde → aguardando cliente, cliente vê indicador, lê, e responde → aguardando equipe 405ms
+   ✓ 26 — anexos > limite por atendimento sob lock; equipe lê com support.read; sem permissão, recusado 351ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  01:42:37
+   Duration  58.44s (transform 5.67s, setup 72ms, collect 11.65s, tests 45.39s, environment 0ms, prepare 588ms)
+
+=== exit 0 tests/db/stage26-support.test.ts
+=== tests/db/stage26a-support.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26a-support.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:71:33
+
+  68 });
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+→ 71   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_waiting_since_chk\"", severity: "ERROR", detail: Some("Failing row contains (bcd422ab-6ae2-4049-bfed-5408893b58d6, 4, 74893560-58ee-413e-8791-760fb9d6f69c, product, Produto, waiting_customer, normal, account, null, null, null, null, null, 7045cb87-2d0e-4eec-8182-1b5a582f9a3e, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, null, null, 2026-10-23 04:43:50.515+00, null, null, 0, 1, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, question, 2026-10-23 04:43:50.515+00, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:72:33
+
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+  71   await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+→ 72   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_override_reason_chk\"", severity: "ERROR", detail: Some("Failing row contains (bcd422ab-6ae2-4049-bfed-5408893b58d6, 4, 74893560-58ee-413e-8791-760fb9d6f69c, product, Produto, waiting_staff, normal, account, null, null, null, null, null, 7045cb87-2d0e-4eec-8182-1b5a582f9a3e, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, null, null, 2026-10-23 04:43:50.515+00, null, null, 0, 1, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, question, 2026-10-23 04:43:50.515+00, urgent, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:73:33
+
+  70 const r = await create();
+  71 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+  72 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { priorityOverride: "urgent" } })).rejects.toThrow(/override_reason_chk/);
+→ 73 await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_intent_chk\"", severity: "ERROR", detail: Some("Failing row contains (bcd422ab-6ae2-4049-bfed-5408893b58d6, 4, 74893560-58ee-413e-8791-760fb9d6f69c, product, Produto, waiting_staff, normal, account, null, null, null, null, null, 7045cb87-2d0e-4eec-8182-1b5a582f9a3e, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, null, null, 2026-10-23 04:43:50.515+00, null, null, 0, 1, 2026-10-23 04:43:50.515+00, 2026-10-23 04:43:50.515+00, urgente, 2026-10-23 04:43:50.515+00, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/stage26a-support.test.ts (10 tests) 7955ms
+   ✓ 26A.2 — prioridade (segurança e fila) > fila 'Precisa responder' ordenada pelo motor: urgente → alta → atenção → normal; espera desempata; motivos explicados 1152ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:43:38
+   Duration  15.75s (transform 2.57s, setup 62ms, collect 6.87s, tests 7.95s, environment 0ms, prepare 364ms)
+
+=== exit 0 tests/db/stage26a-support.test.ts
+=== tests/db/sec01-quote-access.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-quote-access.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:367:40
+
+  364 it("banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)", async () => {
+  365   const q = await quoteSent("check@exemplo.com");
+  366   const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+→ 367   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (c19fda63-3e78-4138-baa8-da4a76a3e768, check@exemplo.com, quote_access, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-28 04:44:18.39+00, null, 2026-10-23 04:44:18.391+00, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:368:40
+
+  365 const q = await quoteSent("check@exemplo.com");
+  366 const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+  367 await expect(db.customerAccessCode.create({ data: { ...base, purpose: "quote_access" } })).rejects.toThrow();
+→ 368 await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (c95a3460-aac9-42aa-ae5e-7ca66f0d2a30, check@exemplo.com, password_reset, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-28 04:44:18.39+00, null, 2026-10-23 04:44:18.446+00, null, null, bd6dcb51-458f-443f-927b-43731ec00648)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 14981ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > acesso válido: código certo abre o orçamento só neste navegador, sem e-mail nem nota interna 446ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > enumeração: inexistente, e-mail errado e orçamento de outra pessoa têm a MESMA resposta e nenhum e-mail sai 460ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > e-mail incorreto: o código do dono não vale com outro e-mail, e nada foi emitido para o intruso 453ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > código incorreto não abre; o certo ainda abre (dentro do limite de tentativas) 529ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > código expirado não abre 310ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > replay / código reutilizado: uso único (2ª validação falha); pedir outro invalida o anterior 687ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > excesso de tentativas: 5 erros derrubam o código (nem o certo passa depois) 531ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > rate limit: pedir código (por e-mail e por IP) e validar (por IP); o dono em outro IP não fica trancado na validação 1432ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > accept autorizado: muda para aceito, audita (via código) sem e-mail/IP/código no log 410ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > reject autorizado: muda para recusado e audita 340ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > accept e reject SEM sessão/prova: recusados como inexistente; nada muda, nada é auditado 348ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > IDOR / orçamento de outra pessoa: a prova do orçamento A não abre nem responde o B (mesmo sabendo o id) 795ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > conta com e-mail comprovado igual ao do orçamento acessa e responde sem código (via conta) 307ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > clique duplo: duas respostas iguais simultâneas → uma transição, uma auditoria, ambas veem 'aceito' 466ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > duas abas: uma aceita e a outra (ainda vendo 'aguardando') tenta recusar → recusado; estado e auditoria íntegros 441ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > refresh / reenvio do formulário: repetir a mesma resposta não duplica nada; a visão continua aberta no prazo 373ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > estado atual é validado: fora de 'enviado' ou com validade vencida, não responde 375ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > rate limit de accept/reject: por IP e por orçamento 866ms
+   ✓ SEC-01 — permissão no cookie (token temporário) > nada sensível gravado: só o HMAC do código, preso ao orçamento 313ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  01:43:56
+   Duration  21.66s (transform 2.31s, setup 43ms, collect 5.91s, tests 14.98s, environment 0ms, prepare 235ms)
+
+=== exit 0 tests/db/sec01-quote-access.test.ts
+=== tests/db/quote-email-lookup.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-email-lookup.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:212:40
+
+  209 it("banco: quote_list nunca tem pedido nem orçamento (CHECKs)", async () => {
+  210   const q = await quote("check.lista@exemplo.com");
+  211   const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+→ 212   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (57cf01d9-491a-4a11-a12f-07f85c9a6c8d, check.lista@exemplo.com, quote_list, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-23 04:45:38.004+00, null, 2026-10-23 04:44:38.007+00, null, null, 370b8706-5b79-423e-852c-fc525209f155)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.quoteViewerSession.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:213:40
+
+  210 const q = await quote("check.lista@exemplo.com");
+  211 const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+  212 await expect(db.customerAccessCode.create({ data: { ...base, quoteId: q.id } })).rejects.toThrow();
+→ 213 await expect(db.quoteViewerSession.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"quote_viewer_sessions\" violates check constraint \"quote_viewer_sessions_email_check\"", severity: "ERROR", detail: Some("Failing row contains (825c7c0a-9181-4c4a-bcf7-bbe9a88aff48, MAIUSCULA@exemplo.com, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 2026-10-23 04:44:38.07+00, 2026-10-23 04:45:38.068+00, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 12038ms
+   ✓ SEC-01B — código só pelo e-mail > resposta neutra: e-mail com e sem orçamento recebem a MESMA resposta; só quem tem orçamento recebe e-mail 423ms
+   ✓ SEC-01B — código só pelo e-mail > código certo → sessão que lista TODOS os orçamentos do e-mail, e só os dele (sem e-mail, notas ou custo) 648ms
+   ✓ SEC-01B — código só pelo e-mail > código errado, expirado, consumido (replay) e esgotado (5 tentativas) não abrem; só o último código vale 883ms
+   ✓ SEC-01B — código só pelo e-mail > código de um e-mail não vale para outro; código de ORÇAMENTO (quote_access) não abre a lista e vice-versa 667ms
+   ✓ SEC-01B — código só pelo e-mail > emissões concorrentes deixam 1 código ativo; limites por e-mail e por IP valem (compartilhados com pedido/orçamento) 1646ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente 689ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > sair revoga no servidor; sessão expirada, token inválido ou adulterado não valem 481ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > trocar o e-mail do orçamento tira o orçamento da sessão antiga (lista, ver e responder) 370ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > conta com e-mail comprovado lista sem código; interruptor fechado esvazia tudo e recusa código e sessão 357ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > validação durável e uniforme: a marca transitória não acumula; consumo e sessão na mesma transação 447ms
+   ✓ SEC-01B — compatibilidade com o SEC-01 > código quote_access pendente (fluxo antigo) ainda valida no serviço do SEC-01 365ms
+   ✓ SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs) 314ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  01:44:20
+   Duration  17.51s (transform 1.60s, setup 51ms, collect 4.68s, tests 12.04s, environment 0ms, prepare 264ms)
+
+=== exit 0 tests/db/quote-email-lookup.test.ts
+=== tests/db/customer-account.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/customer-account.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/customer-account.test.ts (17 tests) 17091ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > cadastro cria conta PENDENTE; senha só como Argon2id; só entra depois de confirmar o e-mail 477ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 463ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 412ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 1018ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 1019ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 1045ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 514ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 657ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 638ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1577ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 1148ms
+   ✓ 24B.2 — IDOR e separação > cliente ≠ admin: identidade do cliente não carrega sessão do painel; credenciais não se cruzam 583ms
+   ✓ 24B.2 — IDOR e separação > sessão: logout revoga; expirada ou adulterada não vale 473ms
+   ✓ 24B.2 — nada sensível em log/auditoria > cadastro, login, recuperação e troca não escrevem e-mail, senha, hash nem código no console ou na auditoria 617ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  01:44:40
+   Duration  24.31s (transform 2.24s, setup 49ms, collect 6.34s, tests 17.09s, environment 0ms, prepare 332ms)
+
+=== exit 0 tests/db/customer-account.test.ts
+=== tests/db/r71-order-access.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r71-order-access.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão emitida pelo servidor (checkout / código de consulta) abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão vencida é ignorada; prazo maior que o emitido é recusado
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/r71-order-access.test.ts (13 tests) 11966ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido 1152ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio 509ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > permissão emitida pelo servidor (checkout / código de consulta) abre o pedido 503ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada 1151ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > permissão vencida é ignorada; prazo maior que o emitido é recusado 643ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  01:45:07
+   Duration  17.21s (transform 1.50s, setup 45ms, collect 4.49s, tests 11.97s, environment 0ms, prepare 247ms)
+
+=== exit 0 tests/db/r71-order-access.test.ts
+=== tests/db/payments.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/payments.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > o valor cobrado vem do pedido: amountCents/total enviados pelo navegador são ignorados
+[e-mail:dev] para=valor@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pedido só é pago quando o gateway aprova: estoque consumido e status paid, uma única vez
+[e-mail:dev] para=aprovado@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pedido só é pago quando o gateway aprova: estoque consumido e status paid, uma única vez
+[e-mail:dev] para=aprovado@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pagamento recusado encerra só a tentativa: pedido segue aguardando, reserva mantida, nova tentativa com nova chave
+[e-mail:dev] para=recusado@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pagamento recusado encerra só a tentativa: pedido segue aguardando, reserva mantida, nova tentativa com nova chave
+[e-mail:dev] para=recusado@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cartão: só token, bandeira e últimos 4 dígitos são guardados — nunca número ou CVV
+[e-mail:dev] para=cartao@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cartão: só token, bandeira e últimos 4 dígitos são guardados — nunca número ou CVV
+[e-mail:dev] para=cartao@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cartão: só token, bandeira e últimos 4 dígitos são guardados — nunca número ou CVV
+[e-mail:dev] para=semtoken@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > idempotência: segunda tentativa reaproveita a cobrança e não cria outra no gateway
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pedido fora de awaiting_payment e gateway indisponível são recusados sem deixar cobrança fantasma
+[e-mail:dev] para=japago@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pedido fora de awaiting_payment e gateway indisponível são recusados sem deixar cobrança fantasma
+[e-mail:dev] para=japago@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > pedido fora de awaiting_payment e gateway indisponível são recusados sem deixar cobrança fantasma
+[e-mail:dev] para=falha@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway
+[e-mail:dev] para=webhook@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway
+[e-mail:dev] para=webhook@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway
+prisma:error 
+Invalid `db.webhookInbox.create()` invocation in
+<repo>\src\modules\payments\payments.service.ts:640:27
+
+  637 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
+  638 let duplicated = false;
+  639 try {
+→ 640   await db.webhookInbox.create(
+Unique constraint failed on the fields: (`provider`,`external_id`)
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook com valor divergente do pedido não altera nada
+[e-mail:dev] para=divergente@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > conciliação (polling) fecha pagamento cuja notificação não chegou
+[e-mail:dev] para=poll@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > conciliação (polling) fecha pagamento cuja notificação não chegou
+[e-mail:dev] para=poll@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado
+[e-mail:dev] para=estorno@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado
+[e-mail:dev] para=estorno@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado
+[e-mail:dev] para=estorno@exemplo.com assunto=Pedido 12: reembolso iniciado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado
+[e-mail:dev] para=estorno@exemplo.com assunto=Pedido 12: reembolso concluído
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado
+[e-mail:dev] para=naoaprovado@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cancelamento administrativo cancela no gateway, libera reserva e move o pedido
+[e-mail:dev] para=cancelar@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cancelamento administrativo cancela no gateway, libera reserva e move o pedido
+[e-mail:dev] para=pagocancel@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > cancelamento administrativo cancela no gateway, libera reserva e move o pedido
+[e-mail:dev] para=pagocancel@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > estado público do pagamento não expõe dados internos
+[e-mail:dev] para=publico@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > regressão: queda entre gravar o pagamento e aplicar o efeito é reconciliada, sem duplicar estoque
+[e-mail:dev] para=orfao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > regressão: queda entre gravar o pagamento e aplicar o efeito é reconciliada, sem duplicar estoque
+[e-mail:dev] para=orfao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > regressão: conciliação por polling conserta pedido dessincronizado sem webhook
+[e-mail:dev] para=orfao2@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > regressão: conciliação por polling conserta pedido dessincronizado sem webhook
+[e-mail:dev] para=orfao2@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+ ✓ tests/db/payments.test.ts (16 tests) 16719ms
+   ✓ Etapa 14 — pagamento > o valor cobrado vem do pedido: amountCents/total enviados pelo navegador são ignorados 999ms
+   ✓ Etapa 14 — pagamento > pedido só é pago quando o gateway aprova: estoque consumido e status paid, uma única vez 885ms
+   ✓ Etapa 14 — pagamento > pagamento recusado encerra só a tentativa: pedido segue aguardando, reserva mantida, nova tentativa com nova chave 733ms
+   ✓ Etapa 14 — pagamento > cartão: só token, bandeira e últimos 4 dígitos são guardados — nunca número ou CVV 820ms
+   ✓ Etapa 14 — pagamento > idempotência: segunda tentativa reaproveita a cobrança e não cria outra no gateway 492ms
+   ✓ Etapa 14 — pagamento > pedido fora de awaiting_payment e gateway indisponível são recusados sem deixar cobrança fantasma 890ms
+   ✓ Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway 661ms
+   ✓ Etapa 14 — pagamento > webhook com valor divergente do pedido não altera nada 423ms
+   ✓ Etapa 14 — pagamento > conciliação (polling) fecha pagamento cuja notificação não chegou 582ms
+   ✓ Etapa 14 — pagamento > estorno exige permissão, devolve estoque e marca o pedido como reembolsado 1319ms
+   ✓ Etapa 14 — pagamento > cancelamento administrativo cancela no gateway, libera reserva e move o pedido 982ms
+   ✓ Etapa 14 — pagamento > estado público do pagamento não expõe dados internos 387ms
+   ✓ Etapa 14 — pagamento > regressão: queda entre gravar o pagamento e aplicar o efeito é reconciliada, sem duplicar estoque 734ms
+   ✓ Etapa 14 — pagamento > regressão: conciliação por polling conserta pedido dessincronizado sem webhook 772ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  01:45:27
+   Duration  21.89s (transform 1.55s, setup 45ms, collect 4.50s, tests 16.72s, environment 0ms, prepare 225ms)
+
+=== exit 0 tests/db/payments.test.ts
+=== tests/db/checkout-pro-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-sessions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+prisma:error 
+Invalid `tx.payment.create()` invocation in
+<repo>\src\modules\payments\payments.service.ts:472:38
+
+  469 if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
+  470 if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
+  471 const id = randomUUID();
+→ 472 const payment = await tx.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_conflicts_live_payment`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pagamento do pedido 28 aprovado
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_methods_check"
+DETAIL: Failing row contains (06f080cc-1b81-418b-9c38-59b62a676977, 6568f5a1-4e3e-45aa-a930-2787328b1250, x, creating, 100, {pix,boleto}, b8dc243d-b7a4-489b-a6c5-b256ca5b3db4, d327b10e-e195-4649-a586-1a7cf6, null, null, homologation, 1, null, null, null, null, 2026-10-23 04:46:19.575993+00, null, null, 0, null, null, null, 2026-10-23 04:46:19.575993+00, 2026-10-23 04:46:19.575993+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_must_start_creating`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23505`. Message: `duplicate key value violates unique constraint "checkout_sessions_one_blocking_uq"`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_open_ck"
+DETAIL: Failing row contains (5551551b-4dca-478e-897c-c8f73f0d0ab2, 6568f5a1-4e3e-45aa-a930-2787328b1250, x, open, 100, {pix}, 78bd87ba-b54d-40b5-ac53-1ebc0863b443, 27e5b44b-6870-4ec7-89ae-a6be45, p-5551551b-4dca-478e-897c-c8f73f0d0ab2, https://x, homologation, 1, null, null, mismatch, null, 2026-10-23 04:46:19.588272+00, null, null, 0, null, null, null, 2026-10-23 04:46:19.588272+00, 2026-10-23 04:46:19.627217+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition creating -> closed_proven`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition unknown -> failed`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_preference_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition open -> unknown`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition term_elapsed -> open`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_closed_ck"
+DETAIL: Failing row contains (5551551b-4dca-478e-897c-c8f73f0d0ab2, 6568f5a1-4e3e-45aa-a930-2787328b1250, x, closed_proven, 100, {pix}, 78bd87ba-b54d-40b5-ac53-1ebc0863b443, 27e5b44b-6870-4ec7-89ae-a6be45, p-5551551b-4dca-478e-897c-c8f73f0d0ab2, https://x, homologation, 1, null, null, match, null, 2026-10-23 04:46:19.588272+00, null, null, 0, null, null, null, 2026-10-23 04:46:19.588272+00, 2026-10-23 04:46:19.84274+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_delete_forbidden`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `sqlError(db.payment.create()` invocation in
+<repo>\tests\db\checkout-pro-sessions.test.ts:450:38
+
+  447 expect(await upd(`state = 'closed_proven'`)).toMatch(/checkout_sessions_closed_ck/);
+  448 expect(await sqlError(db.$executeRawUnsafe(`DELETE FROM checkout_sessions WHERE id = '${s.id}'`))).toMatch(/checkout_session_delete_forbidden/);
+  449 // pagamento direto inserido por fora do serviço também é barrado enquanto a sessão bloqueia
+→ 450 expect(await sqlError(db.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 23163ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway 511ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado) 415ms
+   ✓ 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora 473ms
+   ✓ 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo 483ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST 512ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita 469ms
+   ✓ 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova) 541ms
+   ✓ 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre 547ms
+   ✓ 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 379ms
+   ✓ 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta 1061ms
+   ✓ 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda 481ms
+   ✓ 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre 476ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu) 452ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST 533ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha) 562ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra 532ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link 1424ms
+   ✓ 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado 1225ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 987ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 457ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros 509ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança) 385ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger 507ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só) 456ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST 456ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado 512ms
+   ✓ 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados 711ms
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  01:45:52
+   Duration  29.28s (transform 1.80s, setup 52ms, collect 5.32s, tests 23.16s, environment 0ms, prepare 271ms)
+
+=== exit 0 tests/db/checkout-pro-sessions.test.ts
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/backup-review.test.ts (12 tests) 17893ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 2879ms
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1038ms
+   ✓ restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco) 732ms
+   ✓ restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 996ms
+   ✓ restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 3389ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 474ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 316ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  01:46:23
+   Duration  22.81s (transform 1.27s, setup 76ms, collect 3.96s, tests 17.89s, environment 1ms, prepare 452ms)
+
+=== exit 0 tests/db/backup-review.test.ts
+=== DONE

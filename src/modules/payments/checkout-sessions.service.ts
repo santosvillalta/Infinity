@@ -19,6 +19,7 @@ import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
+import { assertOrderPayable } from "@/modules/orders/order-tombstone";
 import { env, type Env } from "@config/env";
 import {
   BLOCKING_SESSION_STATES, CHARGE_IN_PROGRESS_TEXT, EXTERNAL_CONTRACTS, type ChargeInProgress, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
@@ -257,6 +258,8 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
 
   const claimed = await db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM orders WHERE id = ${order.id}::uuid FOR UPDATE`;
+    // LGPD, PR-L2 (A-M2 da revisão do #99): sob a trava do pedido — titular removido nunca recebe sessão de pagamento
+    await assertOrderPayable(order.id, tx);
     const existing = await tx.checkoutSession.findFirst({ where: blockingSessionWhere(order.id) });
     if (existing) return { existing, session: null };
     if (locked.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");

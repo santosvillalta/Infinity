@@ -16,6 +16,7 @@ import { env } from "@config/env";
 import { declarerProblem } from "@/lib/declarations";
 import { buildPrivacyExport, privacyExportText, recordPrivacyExport } from "@/modules/privacy/privacy-export.service";
 import { termSafe } from "@/modules/ops/security-audit";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 export const USAGE = 'Uso: pnpm ops:privacy-export --email "<e-mail do titular>" --operador "<seu nome>" --saida "<pasta fora do repositório>"';
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -36,7 +37,7 @@ export function parsePrivacyExportArgs(argv: string[]): PrivacyExportArgs | { er
     got.set(tok as Option, value); i++;
   }
   for (const o of OPTIONS) if (!got.get(o)?.trim()) return { error: `falta ${o}` };
-  const email = z.string().trim().toLowerCase().max(254).email().safeParse(got.get("--email"));
+  const email = z.string().trim().toLowerCase().max(254).email().refine(notAnonymized).safeParse(got.get("--email"));
   if (!email.success) return { error: "e-mail inválido" };
   const operador = got.get("--operador")!.trim();
   const p = declarerProblem(operador);

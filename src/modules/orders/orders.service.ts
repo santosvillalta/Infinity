@@ -27,6 +27,7 @@ import { carrierTextSchema, trackingCodeSchema } from "@/modules/shipping/carrie
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
 import type { OrderStatus } from "@/generated/prisma/enums";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 /** Status que o administrador move diretamente. `paid`, `cancelled` e `refunded` vêm do fluxo de pagamento. */
 export const ADMIN_MOVABLE: OrderStatus[] = ["preparing", "shipped", "delivered"];
@@ -340,7 +341,7 @@ export async function listCustomerOrders(customerId: string) {
 
 /** Consulta pública por número + e-mail (visitante). Não vaza pedido de outra pessoa. */
 export async function findCustomerOrder(params: { orderNumber: string; email: string }) {
-  const parsed = z.object({ orderNumber: z.string().trim().regex(/^\d+$/, "Número inválido"), email: z.string().trim().toLowerCase().email("E-mail inválido") }).parse(params);
+  const parsed = z.object({ orderNumber: z.string().trim().regex(/^\d+$/, "Número inválido"), email: z.string().trim().toLowerCase().email("E-mail inválido").refine(notAnonymized, "E-mail inválido") }).parse(params);
   const order = await db.order.findUnique({ where: { number: BigInt(parsed.orderNumber) }, select: { ...PUBLIC_ORDER_SELECT, customerSnapshot: true } });
   if (!order) return null;
   const email = String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase();

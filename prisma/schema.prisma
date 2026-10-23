@@ -2164,3 +2164,54 @@ model PaymentProviderConfirmation {
   @@map("payment_provider_confirmations")
 }
 
+
+// ------------------------------------------------ LGPD, PR-L2 (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §14.6)
+/// Lápide de um titular anonimizado — SEM dado pessoal em claro (ids, e-mail anonimizado aleatório, chaves dos arquivos apagados).
+/// `subjectRef` = HMAC do e-mail real com a chave do servidor (16 hex): só "já anonimizado" e auditoria; NÃO vai para a lista de fora.
+/// `exportedAt` nulo = a lista de fora está velha (a prontidão bloqueia). `reappliedAt` = veio da lista de fora num banco restaurado.
+model PrivacyTombstone {
+  id           String    @id @db.Uuid
+  customerId   String?   @unique @map("customer_id") @db.Uuid
+  anonEmail    String    @map("anon_email")
+  subjectRef   String?   @map("subject_ref") @db.Char(16)
+  quoteIds     String[]  @default([]) @map("quote_ids") @db.Uuid
+  orderIds     String[]  @default([]) @map("order_ids") @db.Uuid
+  fileKeys     String[]  @default([]) @map("file_keys")
+  filesPending String[]  @default([]) @map("files_pending")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  exportedAt   DateTime? @map("exported_at") @db.Timestamptz
+  reappliedAt  DateTime? @map("reapplied_at") @db.Timestamptz
+  couponMarks  CouponSubjectMark[]
+
+  @@index([subjectRef])
+  @@map("privacy_tombstones")
+}
+
+/// Marca gravada pelos dois restores no banco NOVO; o `ops:privacy-reapply` a fecha. Aberta = a prontidão bloqueia (§14.6).
+model PrivacyRestoreMark {
+  id         String    @id @db.Uuid
+  source     String
+  restoredAt DateTime  @default(now()) @map("restored_at") @db.Timestamptz
+  listSha256 String?   @map("list_sha256") @db.Char(64)
+  listCount  Int?      @map("list_count")
+  appliedAt  DateTime? @map("applied_at") @db.Timestamptz
+
+  @@map("privacy_restore_marks")
+}
+
+/// G-19/D-10: usos de um cupom por quem foi anonimizado, presos ao HMAC do e-mail (chave do servidor, rótulo próprio), com prazo
+/// (fim do 5º ano depois do uso, D-3). O limite por cliente soma estas marcas para a conta nova do mesmo e-mail. Não trava a exclusão.
+model CouponSubjectMark {
+  id          String           @id @db.Uuid
+  couponId    String           @map("coupon_id") @db.Uuid
+  tombstoneId String           @map("tombstone_id") @db.Uuid
+  subjectHash String           @map("subject_hash") @db.Char(64)
+  uses        Int
+  expiresAt   DateTime         @map("expires_at") @db.Timestamptz
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  /// sem relação com `coupons` (B-M1 da revisão do #99): a marca da lista de fora pode ser de cupom que um backup antigo ainda não tem
+  tombstone   PrivacyTombstone @relation(fields: [tombstoneId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, subjectHash], map: "coupon_subject_marks_coupon_subject_idx")
+  @@map("coupon_subject_marks")
+}

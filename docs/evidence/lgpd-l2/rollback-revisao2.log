@@ -1,0 +1,13 @@
+# Ensaio do .down.sql (conferência do delta do #99) — banco descartável infinity_arq3_rollback_test
+# 2026-10-23T03:43:50Z
+All migrations have been successfully applied.
+## 1. psql SEM -v ON_ERROR_STOP e SEM lista_salva: recusa e NÃO segue para os DROP
+ERROR:  há lápides da LGPD neste banco: grave a lista (pnpm ops:privacy-tombstones --saida <pasta>) e rode de novo com -v lista_salva=1
+tabela de lápides: privacy_tombstones · lápides: 1
+## 2. -v lista_salva=0: recusa
+ERROR:  há lápides da LGPD neste banco: grave a lista (pnpm ops:privacy-tombstones --saida <pasta>) e rode de novo com -v lista_salva=1
+tabela de lápides: privacy_tombstones
+## 3. -v lista_salva=1: apaga
+lista_salva definido: as lápides serão apagadas (a cópia da lista é a única que fica).
+tabela de lápides: não existe
+## fim

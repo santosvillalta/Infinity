@@ -1,0 +1,109 @@
+=== tests/db/privacy-anonymize-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review3.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/privacy-anonymize-review3.test.ts > M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > a anonimização de `a_b@…` não toca orçamento, código de acesso nem sessão de consulta de `axb@…`
+[e-mail:dev] para=a_c.l2@exemplo.com assunto=Pedido 1 recebido
+
+ ❯ tests/db/privacy-anonymize-review3.test.ts (4 tests | 4 failed) 4083ms
+   × M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > o que a CONTA vê (e o arquivo do PR-L1): a conversa da loja sobre o orçamento de OUTRA pessoa não aparece 58ms
+     → expected [ '1' ] to not include '1'
+   × M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > a anonimização de `a_b@…` não toca orçamento, código de acesso nem sessão de consulta de `axb@…` 882ms
+     → expected 'ANONIMIZAR o titular (LGPD — R-08 §14…' not to contain '#2'
+   × baixas da conferência do delta 2 > 40P01 numa consulta de MODELO do Prisma (`P2034`, ou `meta.code`) também é reconhecido como concorrência 2ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × baixas da conferência do delta 2 > restore.sh: só CONFIRMO_AUSENTES=1 confirma (0 não) 2ms
+     → não pode confirmar com qualquer valor: expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize-review3.test.ts > M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > o que a CONTA vê (e o arquivo do PR-L1): a conversa da loja sobre o orçamento de OUTRA pessoa não aparece
+AssertionError: expected [ '1' ] to not include '1'
+ ❯ tests/db/privacy-anonymize-review3.test.ts:44:49
+     42|     await db.supportMessage.create({ data: { caseId: c.id, authorType:…
+     43|     const list = await S.listCustomerCases(a, 1);
+     44|     expect(list.items.map((i) => i.number)).not.toContain(String(c.num…
+       |                                                 ^
+     45|     const e = await buildPrivacyExport(TITULAR);
+     46|     expect(JSON.stringify(e?.arquivo ?? {})).not.toContain("MENSAGEM-D…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/privacy-anonymize-review3.test.ts > M-1 — `_` no e-mail nunca casa com o e-mail de OUTRA pessoa > a anonimização de `a_b@…` não toca orçamento, código de acesso nem sessão de consulta de `axb@…`
+AssertionError: expected 'ANONIMIZAR o titular (LGPD — R-08 §14…' not to contain '#2'
+
+- Expected
++ Received
+
+- #2
++ ANONIMIZAR o titular (LGPD — R-08 §14). É IRREVERSÍVEL.
++ Encontrado: um cadastro, 1 pedido(s), 1 orçamento(s).
++ Pedidos: #1 · orçamentos: #2
++ CONFIRA: são estes os pedidos e orçamentos do titular que pediu a exclusão? Se não forem, cancele (Ctrl+C).
++ MUDA: nome e contatos do cadastro, senha, endereços salvos, sessões e códigos; o e-mail de pedidos, orçamentos e avisos vira um endereço anonimizado;
++   texto do cliente no pós-venda e nas conversas; fotos e anexos dele; orçamentos sem pedido; estatística dos pedidos. O e-mail real fica livre.
++ FICAM (guarda fiscal e defesa, até o fim do 5º ano depois da venda — D-3; a limpeza por prazo é o PR-L4): pedidos com nome, documento e endereço da
++   compra, pagamentos, estornos, devoluções, notas e etiquetas, anotações da equipe e mensagens da equipe. O e-mail sai de todos eles.
++ Operador: Eduardo (dono) · pedido do titular: registro M-1 · identidade: resposta-do-email-cadastrado
++ ANTES: o estorno de todo pedido já foi CONCLUÍDO e o cliente foi AVISADO pelo Atendimento (D-9)? Depois daqui, a loja não tem mais o e-mail dele.
++ Anonimizado. Pedidos com o e-mail trocado: 1 · orçamentos: 1 · conversas: 0 · pós-vendas: 0 · arquivos apagados: 0 · auditorias com o destinatário trocado: 1 · registros de estatística apagados: 0.
++ Lista de fora gravada no destino do backup: infinity-lapides/lapides-20261023T043206Z-86e4b2a6.json (1 lápide(s)). Um restore futuro precisa dela (R-08 §14.6).
++ Responda ao titular com o que foi feito, o que ficou guardado e até quando, e anote a resposta no registro (R-08 §5 passo 7).
+
+ ❯ tests/db/privacy-anonymize-review3.test.ts:61:37
+     59|     expect(await runPrivacyAnonymize(["--email", t, "--operador", "Edu…
+     60|       { interactive: false }, io), io.lines.join(" | ")).toBe(0);
+     61|     expect(io.lines.join("\n")).not.toContain(`#${other.number}`);   /…
+       |                                     ^
+     62|     const after = await db.quote.findUniqueOrThrow({ where: { id: othe…
+     63|     expect(after).toMatchObject({ email: o, name: "Pessoa Que Não Pedi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/privacy-anonymize-review3.test.ts > baixas da conferência do delta 2 > 40P01 numa consulta de MODELO do Prisma (`P2034`, ou `meta.code`) também é reconhecido como concorrência
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/privacy-anonymize-review3.test.ts:72:39
+     70|   it("40P01 numa consulta de MODELO do Prisma (`P2034`, ou `meta.code`…
+     71|     const { isConcurrencyAbort } = await anonymizeCli();
+     72|     expect(typeof isConcurrencyAbort).toBe("function");
+       |                                       ^
+     73|     expect(isConcurrencyAbort!(Object.assign(new Error("Transaction fa…
+     74|     expect(isConcurrencyAbort!(Object.assign(new Error("x"), { meta: {…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/privacy-anonymize-review3.test.ts > baixas da conferência do delta 2 > restore.sh: só CONFIRMO_AUSENTES=1 confirma (0 não)
+AssertionError: não pode confirmar com qualquer valor: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/privacy-anonymize-review3.test.ts:81:113
+     79|   it("restore.sh: só CONFIRMO_AUSENTES=1 confirma (0 não)", () => {
+     80|     const code = readFileSync(path.resolve(__dirname, "../../scripts/o…
+     81|     expect(code.includes("${CONFIRMO_AUSENTES:+--confirmo-ausentes}"),…
+       |                                                                                                                 ^
+     82|     expect(code.includes('[ "${CONFIRMO_AUSENTES:-0}" = "1" ]'), "conf…
+     83|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  01:31:58
+   Duration  8.83s (transform 1.29s, setup 31ms, collect 4.25s, tests 4.08s, environment 0ms, prepare 179ms)
+
+=== exit 1 tests/db/privacy-anonymize-review3.test.ts
+=== DONE

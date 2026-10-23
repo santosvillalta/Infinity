@@ -18,6 +18,14 @@ function createClient() {
   return new PrismaClient({ adapter, log: env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
 }
 
+/**
+ * Cliente para OUTRO banco (LGPD, PR-L2: reaplicar as lápides num banco restaurado, `TARGET_DATABASE_URL`). Mesma sessão em UTC.
+ * Quem cria desconecta (`$disconnect`).
+ */
+export function createDbClient(connectionString: string) {
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, options: "-c TimeZone=UTC" }), log: ["error"] });
+}
+
 export const db: PrismaClient = globalForPrisma.prisma ?? createClient();
 if (env.NODE_ENV !== "production") globalForPrisma.prisma = db;
 export type Db = PrismaClient;

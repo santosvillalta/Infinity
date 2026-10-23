@@ -18,6 +18,7 @@ import { verify } from "@node-rs/argon2";
 import { passwordPolicyError } from "@/lib/runtime-guard";
 import { revokeUserSessions } from "@/modules/auth/admin-sessions.service";
 import { accountKey } from "@/modules/auth/auth.service";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 export const ROLE_LABELS: Record<string, { label: string; description: string }> = {
   admin: { label: "Administrador", description: "Acesso total, inclusive usuários e configurações." },
@@ -73,7 +74,7 @@ export function assignableRoles(_actor: SessionUser) {
 
 const createSchema = z.object({
   name: z.string().trim().min(3, "Informe o nome completo.").max(120),
-  email: z.string().trim().toLowerCase().email("E-mail inválido."),
+  email: z.string().trim().toLowerCase().email("E-mail inválido.").refine(notAnonymized, "E-mail inválido."),
   roles: z.array(z.string()).min(1, "Escolha ao menos um papel."),
 });
 
