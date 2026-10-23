@@ -51,3 +51,23 @@ AssertionError: expected false to be true // Object.is equality
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
  Test Files  1 failed (1)
       Tests  7 failed | 11 passed (18)
+
+# ANTES das correções da revisão independente do #98 (comentário 6355055097; head 06427412 + testes novos)
+## unitário do e-mail
+   × declarada: a trava fiscal foi LIBERADA > assunto, quando, responsável, como foi confirmada, máquina e usuário; o que fazer vem ANTES do 'só informativo' 122ms
+   × o que vem do registro é texto de fora: uma linha, curto e escapado > B-3: invisível que o Unicode não classifica como controle (Hangul filler, tags) não passa; B-4: endereço de fora no text
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+## banco: fiscal-notice e fiscal-declaration
+   × declarar num terminal avisa o dono > um e-mail a CADA endereço válido (alertas e avisos de venda), DEPOIS do registro; a auditoria guarda o destino MASCARADO, a chave e o id da mensagem; a tel
+   × declarar num terminal avisa o dono > e-mail de alertas vazio: vai só ao e-mail de avisos de venda; os dois iguais: um e-mail só, com a chave dos dois 223ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > rede caiu ou 5xx (o e-mail PODE ter saído): 'unknown', nunca 'failed'; a tela diz 'não foi possível confirmar' 116ms
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > linha forjada com `createdAt` no futuro não captura o aviso: o aviso da declaração de verdade aponta para ela, e a forjada aparece
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > uma declaração com `createdAt` no futuro não vence a revogação: a prontidão segue mostrando 'revogada' 199ms
+   × o relatório de segurança mostra o aviso > `ops:security-audit` lista `alert.fiscal_notice` com o resultado, o remetente e o destino mascarado, sem endereço inteiro 120ms
+   × o relatório de segurança mostra o aviso > baixa 2: registro de ENSAIO e registro antigo (sem `via`) não aparecem como 'NÃO REGISTRADO' (a causa seria falsa): 'não se aplica', com o motivo 4
+   × rastro da declaração (registro na auditoria) > com o registro (mesma data de Brasília e mesmo responsável) → PRONTO, com o texto de sempre 77ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  8 failed | 35 passed (43)

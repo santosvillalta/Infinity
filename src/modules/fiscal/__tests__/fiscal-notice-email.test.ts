@@ -15,13 +15,16 @@ const mail = (o: Partial<Parameters<typeof buildFiscalNoticeEmail>[0]> = {}) =>
 describe("declarada: a trava fiscal foi LIBERADA", () => {
   it("assunto, quando, responsável, como foi confirmada, máquina e usuário; o que fazer vem ANTES do 'só informativo'", () => {
     const e = mail();
-    expect(e.subject).toBe("Alerta de segurança: a nota fiscal à mão foi declarada (trava fiscal liberada)");
+    expect(e.subject).toBe("Alerta de segurança: a nota fiscal à mão foi declarada");
     expect(e.text).toContain("18/10/2026 12:00");
-    expect(e.text).toMatch(/libera a trava fiscal/);
+    // V-50: o Status da loja só muda para "Pronto" depois das duas linhas no .env e do reinício; o e-mail não diz "libera" como se já estivesse aberto
+    expect(e.text).toMatch(/só passa a "Pronto" no Status da loja depois de as duas linhas irem para a configuração do servidor e o app reiniciar/);
+    expect(e.text).not.toMatch(/Isso libera a trava/);
     expect(e.text).toMatch(/Responsável informado[^\n]*Eduardo \(dono\)/);
     expect(e.text).toMatch(/digitada num terminal/);
-    expect(e.text).toMatch(/Máquina[^\n]*srv-loja/);
-    expect(e.text).toMatch(/Usuário do sistema[^\n]*deploy/);
+    expect(e.text).toMatch(/Máquina[^\n]*srv-…/);                    // o nome inteiro fica só na auditoria (o e-mail vai a um provedor fora do país)
+    expect(e.text).toMatch(/Usuário do sistema[^\n]*dep…/);
+    expect(e.text).not.toMatch(/srv-loja|deploy/);
     expect(e.text).toMatch(/Se não foi você[\s\S]*só informativo/);
     expect(e.text).not.toMatch(/Motivo/);
   });
@@ -69,6 +72,8 @@ describe("o que vem do registro é texto de fora: uma linha, curto e escapado", 
     expect(e.html + e.text).not.toContain(FILL);
     expect(e.html + e.text).not.toContain(TAG);
     expect(e.html + e.text).not.toMatch(/https?:\/\/(site-falso|outro)/);
+    const w = mail({ kind: "revoked", reason: "veja www.site-falso.example e pague em site.example.com", by: "Maria www.golpe.com" });   // "www." e domínios soltos também viram link em Gmail/Outlook
+    expect(w.html + w.text).not.toMatch(/www\.|site-falso\.example|site\.example\.com|golpe\.com/);
     expect(e.text).toMatch(/Motivo[^\n]*contador/);
   });
   it("B-5: o texto só afirma o que o código sabe (um terminal, numa máquina com acesso ao banco), sem 'do servidor'", () => {

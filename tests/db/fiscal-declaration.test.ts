@@ -41,7 +41,7 @@ describe("rastro da declaração (registro na auditoria)", () => {
     const { declareManualInvoice } = await api();
     expect(typeof declareManualInvoice).toBe("function");
     const r = await declareManualInvoice!({ by: "Eduardo (dono)", via: "terminal", now: NOW });
-    expect(r).toEqual({ declaredAt: AT, by: "Eduardo (dono)" });
+    expect(r).toMatchObject({ declaredAt: AT, by: "Eduardo (dono)", registro: expect.any(String) });   // devolve também o id gravado (o aviso ao dono aponta para ele)
     const c = await fiscal({ FISCAL_MANUAL_INVOICE_DECLARED_AT: AT, FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" });
     expect(c?.status).toBe("READY");
     expect(c?.detail).toMatch(/nota emitida à mão, sob pedido e sempre para comprador CNPJ — declarado em 2026-10-18 por Eduardo \(dono\)/);
