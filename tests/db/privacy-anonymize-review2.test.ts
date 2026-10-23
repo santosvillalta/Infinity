@@ -174,7 +174,7 @@ describe("baixas da conferência do delta", () => {
     await db.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', '"removido-aabbccddeeff001122334455@anonimizado.invalid"'::jsonb) WHERE id = ${o.orderId}::uuid`;
     const err = await Pay.payOrder({ orderId: o.orderId, method: "pix" }).then(() => null, (x: Error) => x);
     expect((err as { code?: string } | null)?.code).toBe("conflict");
-    expect(err?.message).toMatch(/fale conosco/i);
+    expect(err?.message).toMatch(/não pode ser pago pelo site/i);   // a frase própria (não a de PaymentUnavailableError)
   }, 60_000);
 
   it("A-B2 isolado: código de 'Meus pedidos' emitido ANTES não vale depois que a foto do pedido é anonimizada (cadastro vivo)", async () => {

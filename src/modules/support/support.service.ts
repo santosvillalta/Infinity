@@ -101,7 +101,9 @@ async function deliverKey(eventKey: string | null) {
 async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
   const me = await db.customer.findUnique({ where: { id: customerId }, select: { email: true } });
   return { customerId, OR: [{ origin: { not: "staff" } }, { origin: "staff", quoteId: null, order: { placedWithoutAccount: false } },
-    ...(me ? [{ origin: "staff", quote: { email: { equals: me.email, mode: "insensitive" as const } } }] : [])] };
+    // M-1 da conferência do delta 2 do #99 (LGPD): igualdade EXATA — o `mode: "insensitive"` virava ILIKE e o `_` do e-mail da conta casava com
+    // o orçamento de OUTRA pessoa (tela do Atendimento e arquivo do `ops:privacy-export`); os dois e-mails já são gravados em minúsculas
+    ...(me ? [{ origin: "staff", quote: { email: me.email.trim().toLowerCase() } }] : [])] };
 }
 const ACCOUNT_VISIBLE_SQL = Prisma.sql`(sc.origin <> 'staff'
   OR (sc.quote_id IS NULL AND EXISTS (SELECT 1 FROM orders o WHERE o.id = sc.order_id AND NOT o.placed_without_account))

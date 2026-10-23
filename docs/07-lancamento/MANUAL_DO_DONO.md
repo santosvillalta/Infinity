@@ -504,7 +504,10 @@ pedido é sinal de invasão.
    clientes; se a luz cair no meio, a próxima restauração apaga as sobras).
    O técnico também baixa do provedor a **lista de lápides** mais nova (pasta `infinity-lapides`) e a passa ao comando, inclusive
    no teste: quem pediu para ser apagado depois daquela cópia é apagado de novo antes de a loja voltar (LGPD). Se a lista for mais
-   velha que a cópia, o comando recusa. Sem a lista, a tela de Status fica **bloqueada** até isso ser feito.
+   velha que a cópia, o comando recusa. Sem a lista, a tela de Status fica **bloqueada** até isso ser feito. Se o comando recusar a lista
+   porque um cliente dela "tem pedido em aberto", confira se o pedido ainda está em aberto **hoje** (a cópia pode ser de antes da entrega):
+   se já foi resolvido, peça ao técnico para atualizar o pedido no banco restaurado e repetir; se está mesmo em aberto, a lista pode estar
+   errada — não force.
 4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida). Ele não abre nenhuma cópia: só prova que
    esta cópia foi aberta com a sua chave. O técnico roda, **no servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o
    recibo for de uma cópia que a própria loja gravou **e** trouxer a marca que só existe dentro dela. Depois anota a data no servidor

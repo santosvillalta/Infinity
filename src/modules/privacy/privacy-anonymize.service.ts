@@ -68,7 +68,10 @@ export async function resolveSubject(c: Client, rawEmail: string, lock: boolean)
   const customerId = cust?.id ?? null;
   const rows = await subjectOrders(c, customerId, email, lock);
   const orders = [...rows].sort((a, b) => a.placed_at.getTime() - b.placed_at.getTime());
-  const quotes = await c.quote.findMany({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, number: true, status: true, convertedOrder: { select: { id: true } } } });
+  // M-1 da conferência do delta 2 do #99: igualdade EXATA sobre o e-mail normalizado — o `mode: "insensitive"` do Prisma vira ILIKE sem escapar
+  // o `_`/`%`, e `a_b@…` casava com o orçamento de OUTRA pessoa (`axb@…`)
+  const quoteIds = (await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM quotes WHERE lower(email) = ${email}`).map((q) => q.id);
+  const quotes = await c.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, number: true, status: true, convertedOrder: { select: { id: true } } } });
   if (!customerId && orders.length === 0 && quotes.length === 0) return null;
   return { email, customerId, orders, quotes };
 }
@@ -201,8 +204,9 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
     await tx.cart.deleteMany({ where: { customerId: s.customerId } });
     await tx.customerSession.deleteMany({ where: { customerId: s.customerId } });
   }
-  await tx.customerAccessCode.deleteMany({ where: { email: { equals: s.email, mode: "insensitive" } } });
-  await tx.quoteViewerSession.deleteMany({ where: { email: { equals: s.email, mode: "insensitive" } } });
+  // M-1: igualdade EXATA (sem curinga) — nunca apaga código ou sessão de consulta de outro e-mail
+  await tx.$executeRaw`DELETE FROM customer_access_codes WHERE lower(email) = ${s.email}`;
+  await tx.$executeRaw`DELETE FROM quote_viewer_sessions WHERE lower(email) = ${s.email}`;
 
   // pedidos: só o e-mail da foto (nome, documento e endereço ficam pela guarda fiscal, D-3)
   if (orderIds.length) await tx.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', to_jsonb(${anonEmail}::text)), updated_at = ${now}

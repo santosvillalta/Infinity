@@ -17,6 +17,7 @@ import { executeAnonymization, previewAnonymization, recordRefusal } from "@/mod
 import { exportTombstones } from "@/modules/privacy/privacy-tombstones.service";
 import { destinationFromEnv } from "@/modules/backup/setup";
 import { termSafe } from "@/modules/ops/security-audit";
+import { restoreLockConflict } from "@/modules/auth/admin-mfa.service";
 import { confirmWord, isInteractive } from "./backup-tty";
 import { isTestDatabaseName } from "./fiscal-declare-cli";
 import type { Readable, Writable } from "node:stream";
@@ -70,8 +71,12 @@ const STAYS = [
   "  compra, pagamentos, estornos, devoluções, notas e etiquetas, anotações da equipe e mensagens da equipe. O e-mail sai de todos eles.",
 ];
 
-/** O Postgres derrubou a transação por concorrência (40P01 deadlock, 40001 serialização)? O código vem na mensagem ou no `meta` do Prisma. */
-const isConcurrencyAbort = (e: unknown) => /\b(40P01|40001)\b|deadlock detected|could not serialize/i.test(`${(e as Error)?.message ?? ""} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})}`);
+/**
+ * O Postgres derrubou a transação por concorrência? A regra do 2FA (`restoreLockConflict`: `P2034` do Prisma em consulta de MODELO,
+ * `meta.code` `40P01`/`55P03`, ou o texto) e, além dela, a falha de serialização (`40001`) — baixa 2 da conferência do delta 2 do #99.
+ */
+export const isConcurrencyAbort = (e: unknown) => restoreLockConflict(e)
+  || /\b40001\b|could not serialize/i.test(`${(e as Error)?.message ?? ""} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})}`);
 
 async function currentDatabaseName() {
   const [row] = await db.$queryRaw<{ name: string }[]>`SELECT current_database()::text AS name`;

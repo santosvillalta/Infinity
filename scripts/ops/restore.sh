@@ -28,7 +28,7 @@ if ! psql "$URL" ${PGHOST:+--host="$PGHOST"} -v ON_ERROR_STOP=1 -tAc "INSERT INT
 fi
 if [ -n "${LAPIDES:-}" ]; then
   if [ -n "${PASTA:-}" ]; then
-    TARGET_DATABASE_URL="$TARGET_DATABASE_URL" pnpm -s ops:privacy-reapply --lista "$LAPIDES" --pasta "$PASTA" ${CONFIRMO_AUSENTES:+--confirmo-ausentes}
+    TARGET_DATABASE_URL="$TARGET_DATABASE_URL" pnpm -s ops:privacy-reapply --lista "$LAPIDES" --pasta "$PASTA" $( [ "${CONFIRMO_AUSENTES:-0}" = "1" ] && echo --confirmo-ausentes )
   else
     TARGET_DATABASE_URL="$TARGET_DATABASE_URL" pnpm -s ops:privacy-reapply --lista "$LAPIDES" --sem-pasta
   fi

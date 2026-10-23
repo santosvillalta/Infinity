@@ -860,3 +860,10 @@ executando; o `ops:backup-restore` avisa quando o pacote não tem `private/` e a
 (cap. 10) diz o que fazer quando a lista é recusada por pendência que só existe no backup; o teste do pagamento exige a frase própria
 ("não pode ser pago pelo site"). **Ficam (R-138):** cadastro legado com e-mail em maiúscula (igualdade exata, já existia); pedido ou código de
 orçamento enviado durante a anonimização grava depois com o e-mail real (resíduo até a limpeza do PR-L4).
+
+**Autorrevisão desta rodada (Opus, antes do push):** procurei o mesmo padrão (`mode: "insensitive"` sobre e-mail) em todo o `src`: só os três pontos da
+anonimização e o `accountCaseWhere`; os outros usos são busca de texto do painel (nome, SKU), sem dado de outra pessoa. As buscas por e-mail do
+PR-L1 (`quotesForDataSubject`, cadastro, `listCustomerQuotes`) já eram igualdade exata — o **PR-L1 estava afetado só pelo caminho das conversas**
+(`accountCaseWhere`), no caso estreito descrito acima, e esse caminho também valia para a **tela** do Atendimento da conta. Prova de mutação
+(`docs/evidence/lgpd-l2/mutacao-revisao3.log`): cada ponto devolvido ao `ILIKE` faz o teste dele falhar. Suítes afetadas em
+`after-revisao3.log`.

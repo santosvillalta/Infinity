@@ -265,5 +265,7 @@ export async function finishRestore(client: PrismaClient, o: { source: "backup-r
   await openRestoreMark(client, o.source);
   if (!o.list) return { code: 0, lines: ["ATENÇÃO (sem a lista): o banco ficou MARCADO e a prontidão bloqueia até `TARGET_DATABASE_URL=<banco> pnpm ops:privacy-reapply --lista <lista de fora mais nova> --pasta <pasta que contém private/>`. NÃO aponte o app antes disso."] };
   const d = describeReapply(await reapplyTombstones(client, o.list, { filesDir: o.filesDir, listSha256: o.listSha256, removeFile: o.removeFile, confirmAbsent: o.confirmAbsent, folderTrusted: o.confirmAbsent }), !!o.filesDir);
+  // baixa 3 da conferência do delta 2 do #99: pacote sem `private/` (backup sem anexos) e lista com arquivos — dizer, não fechar calado
+  if (o.filesDir && folderProblem(o.filesDir, o.list)) d.lines.push("ATENÇÃO: este backup não trouxe a pasta private/ (sem anexos), e a lista tem arquivos: nada foi apagado da pasta nova porque nada foi restaurado lá. Confira se o backup é mesmo sem anexos.");
   return { code: d.ok ? 0 : 1, lines: d.lines };
 }

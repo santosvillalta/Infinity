@@ -1,0 +1,4 @@
+# Prova de mutação da conferência do delta 2 do #99 (LGPD PR-L2): cada igualdade exata volta ao ILIKE do Prisma e o teste falha; tudo volta ao original
+ok, o teste FALHOU — accountCaseWhere de volta ao ILIKE (conta e arquivo do PR-L1) — tests/db/privacy-anonymize-review3.test.ts -t "o que a CONTA vê" — Tests  1 failed | 3 skipped (4)
+ok, o teste FALHOU — orçamentos do titular de volta ao ILIKE — tests/db/privacy-anonymize-review3.test.ts -t "não toca orçamento" — Tests  1 failed | 3 skipped (4)
+ok, o teste FALHOU — códigos e sessões de consulta apagados por ILIKE — tests/db/privacy-anonymize-review3.test.ts -t "não toca orçamento" — Tests  1 failed | 3 skipped (4)
