@@ -39,6 +39,11 @@ diferente de 200. Mais um teste estático no Vitest (`config/__tests__/r141-dock
 - Antes (`main` `c09d504`): `docs/evidence/r141/before.log` — falha.
 - Depois: `docs/evidence/r141/after.log` — passa.
 
+**O que o smoke NÃO prova:** ele roda `jobs:once` com o banco **vazio** (resultados zerados — não exercita o caminho com dados,
+que o CI cobre nos testes de dinheiro com o motor nativo), `db:migrate`, `ops:readiness` (conectar) e o health do app. Não roda o
+serviço `backup` (`ops:backup-offsite`), o `db:seed` nem o `worker` em laço: esses ficam cobertos por usarem o **mesmo** motor e a
+mesma imagem `tools` — a prova deles é a conferência no servidor depois da troca (abaixo).
+
 O smoke não entra no CI agora: o CI roda no runner do PC do dono, dentro de um contêiner, e construir imagens lá exige acesso ao
 Docker do host (decisão de infraestrutura da coordenação). Fica como comando para rodar antes de cada mudança no `Dockerfile` e
 antes de cada implantação de imagem nova.
@@ -47,8 +52,15 @@ antes de cada implantação de imagem nova.
 - **Imagens:** +~3 MB (`openssl` + `libssl3`) em cada uma. Nenhuma mudança de código da loja, schema, migration ou configuração.
 - **CI, desenvolvimento e E2E:** não usam o `Dockerfile` — nada muda.
 - **Demonstração local** (`docker-compose.demo.yml`): usa as mesmas imagens; passa a ter o motor certo também no `tools`.
-- **Produção:** depois do merge, `infinity-atualizar` reconstrói; então apagar a linha `PRISMA_QUERY_ENGINE_LIBRARY` do
-  `.env.production` (com ela, o Prisma usaria o motor 1.1.x, que não existe mais na imagem nova → tudo pararia).
+- **Produção — a ORDEM importa:** com a linha `PRISMA_QUERY_ENGINE_LIBRARY` no `.env.production`, a imagem nova apontaria para
+  o motor 1.1.x, que **não existe mais** nela → app, worker, backup e migrate parariam. Por isso a linha sai **antes** da
+  atualização, na mesma sessão (os contêineres em execução não releem o arquivo; só os recriados pela atualização):
+  1. apagar a linha `PRISMA_QUERY_ENGINE_LIBRARY` do `.env.production` (guardar o texto dela para repor);
+  2. **na mesma sessão**, `infinity-atualizar` (backup, build da imagem nova, migrations, subida, health);
+  3. conferir: `job.ok` de todos os jobs no log do worker, `infinity-prontidao` conectando no banco, `/api/health` 200 e o log
+     do `backup` sem erro de motor;
+  4. se o `infinity-atualizar` falhar **antes da subida** (checagem, backup, build ou migrate), **repor a linha** — os contêineres
+     continuam na imagem antiga, que precisa dela no próximo reinício.
 - **Cenários da regra do dono:** resposta perdida, duplicidade, clique duplo, concorrência, atraso, provedor fora e acesso de
   outra pessoa não mudam — a correção só faz o processo achar o motor; nenhuma regra de cobrança, estorno ou estoque muda. O
   efeito é religar os jobs que já existiam e já foram revisados.
@@ -57,16 +69,15 @@ antes de cada implantação de imagem nova.
 - **Código:** reverter o PR (só o `Dockerfile`, o teste e o smoke).
 - **Servidor:** voltar à imagem anterior (`infinity-atualizar <commit anterior>`) **e** repor a linha
   `PRISMA_QUERY_ENGINE_LIBRARY='/app/src/generated/prisma/libquery_engine-debian-openssl-1.1.x.so.node'` (o contorno atual).
-  As duas coisas juntas: imagem nova + contorno = motor ausente.
+  As duas coisas juntas: imagem nova + contorno = motor ausente; imagem antiga sem contorno = motor ausente no `tools`.
 
 ## Resultado (23/10/2026)
 | Verificação | Antes (`main`) | Depois |
 |---|---|---|
 | `config/__tests__/r141-dockerfile-openssl.test.ts` | 2 de 3 falham ([`static-before.log`](../evidence/r141/static-before.log)) | 3/3 ([`static-after.log`](../evidence/r141/static-after.log)) |
-| `scripts/ci/docker-image-smoke.sh` (imagens reais, Docker do PC do dono) | **falha**: "worker sem motor do Prisma" ([`before.log`](../evidence/r141/before.log)) | **passa**: migrations; os 14 jobs `job.ok` (inclusive `checkout-pro`, `reconcile-refunds`, `retry-notifications`, `security-alerts`); prontidão conecta no banco; `/api/health` 200 sem o aviso de libssl ([`after.log`](../evidence/r141/after.log)) |
+| `scripts/ci/docker-image-smoke.sh` (imagens reais, Docker do PC do dono) | **falha**: "worker sem motor do Prisma" ([`before.log`](../evidence/r141/before.log)) | **passa**: migrations; os 13 jobs do runner `job.ok` (o 14º, `privacy-retention`, chega com o #102) (inclusive `checkout-pro`, `reconcile-refunds`, `retry-notifications`, `security-alerts`); prontidão conecta no banco; `/api/health` 200 sem o aviso de libssl ([`after.log`](../evidence/r141/after.log)) |
 | `backup-infra`, `compose-prod`, `risk-register`, `evidence-local-paths` | — | verdes |
 
 Mudança de código: só o `Dockerfile` (duas linhas `RUN apt-get install … openssl`, no `base` e no `app`). O teste estático foi
 ajustado para ignorar comentários (o texto do próprio comentário cita `pnpm install`) e continua falhando no `Dockerfile` antigo.
-Depois do merge, no servidor: `infinity-atualizar` (reconstrói as imagens) e **só então** apagar a linha `PRISMA_QUERY_ENGINE_LIBRARY`
-do `.env.production` e reiniciar (`infinity-compose up -d --no-build app worker backup`), conferindo `job.ok` no worker.
+Depois do merge, no servidor: a sequência de "Produção — a ORDEM importa" acima (apagar a linha e atualizar na mesma sessão).
