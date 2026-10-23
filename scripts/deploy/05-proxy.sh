@@ -117,12 +117,15 @@ if ! nginx -t; then
     if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
   done
   [ -e /etc/nginx/sites-available/infinity ] || rm -f /etc/nginx/sites-enabled/infinity
+  if nginx -t -q; then echo "arquivos anteriores de volta; o nginx os aceita (nada recarregado)"
+  else echo "ATENÇÃO: nem a configuração anterior passa no nginx -t — não recarregue o nginx; chame o técnico"; fi
   exit 1
 fi
 systemctl enable --now nginx
 systemctl reload nginx
-# revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior e deixa ALERTA visível no login)
-install -m 755 "$DIR/cloudflare-ips.sh" /usr/local/sbin/infinity-cloudflare-ips
+# revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior e deixa ALERTA). O comando
+# /usr/local/sbin/infinity-cloudflare-ips é instalado e conferido (sha256) pelo instalar-comandos.sh — não daqui.
+[ -x /usr/local/sbin/infinity-cloudflare-ips ] || echo "AVISO: rode o instalar-comandos.sh (falta o infinity-cloudflare-ips do cron)"
 cat > /etc/cron.d/infinity-cloudflare-ips <<'EOF'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 17 4 * * 1 root /usr/local/sbin/infinity-cloudflare-ips >>/var/log/infinity-cloudflare-ips.log 2>&1

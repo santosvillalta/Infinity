@@ -45,9 +45,14 @@ unset VALOR
 printf 'Reiniciar a loja agora para valer? (s/n) '
 read -r R
 if [ "$R" = "s" ] || [ "$R" = "S" ]; then
+  DEPOIS="o segredo FOI gravado; reinicie depois (infinity-compose up -d --no-build app worker backup)"
+  # atualização que não terminou: reiniciar agora rodaria o migrate do commit novo (depends_on) e terminaria o deploy às cegas
+  [ -e /opt/infinity/alertas/ALERTA-deploy-incompleto ] && { echo "há uma atualização que NÃO terminou (ALERTA) — não reiniciei; $DEPOIS, depois de resolver o §9"; exit 0; }
   # mesma trava do infinity-atualizar: o reinício também dispara o migrate (depends_on)
-  exec 9>/opt/infinity/.atualizar.lock
-  flock -n 9 || { echo "há uma atualização rodando — o segredo foi gravado; reinicie depois (infinity-compose up -d --no-build app worker backup)"; exit 0; }
+  LOCK=/opt/infinity/.atualizar.lock
+  { [ -e "$LOCK" ] && [ -w "$LOCK" ]; } || { [ ! -e "$LOCK" ] && [ -w /opt/infinity ]; } || { echo "sem permissão na trava — não reiniciei; $DEPOIS"; exit 0; }
+  exec 9>>"$LOCK"
+  flock -n 9 || { echo "há uma atualização rodando — não reiniciei; $DEPOIS"; exit 0; }
   cd "$APP" && docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build app worker backup >/dev/null
   echo "loja reiniciada"
 else

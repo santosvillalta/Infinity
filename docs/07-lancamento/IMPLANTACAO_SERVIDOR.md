@@ -29,7 +29,8 @@ Visitante ──HTTPS──► Cloudflare (proxy, "Full (strict)") ──HTTPS, 
    `America/Sao_Paulo` + NTP (V-28) e **reinício do cron** (ele guarda o fuso de quando subiu — sem isso os horários do cron
    ficam em UTC; achado na prova do cron em 23/10/2026); usuário `infinity` com a chave do root; `fail2ban` no SSH; `ufw` com 22 aberto e 80/443
    **só das faixas do Cloudflare** (`cloudflare-ips.sh`, revisado toda segunda 04:17 por cron com `PATH` completo — `ufw` e
-   `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/etc/infinity/ALERTA-cloudflare-ips`, que aparece a
+   `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/opt/infinity/alertas/ALERTA-cloudflare-ips`, que diz
+   em que ponto parou (nada mudado / firewall novo / nginx não recarregado) e aparece a
    quem entra por SSH, + syslog). Rodar o `01` de novo não troca as chaves do `infinity` pelas do root. O `fail2ban` 1.1 do Ubuntu
    26.04 já reconhece o `sshd-session` do OpenSSH novo.
    Os scripts ficam numa cópia em `/opt/infinity/bin` (root, fora do clone) e viram comandos com `instalar-comandos.sh` (§8).
@@ -120,17 +121,18 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> sudo infinity-senha-
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-criar-admin
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo RESEND_API_KEY
 ```
-**Instalar (ou reinstalar) os comandos** — sempre a partir de um commit da `main`, nunca de uma pasta solta ou de um clone
-voltado para trás; o instalador recusa se os scripts não forem idênticos (sha256) aos do commit e, no fim, confere os comandos
-instalados contra ele:
+**Instalar (ou reinstalar) os comandos** — de um commit da `main`; o instalador recusa se os scripts não forem idênticos
+(sha256) aos do commit, se o commit não estiver na `origin/main` (`--antes-do-merge` só para ensaiar um PR, com aviso) ou se ele
+for **anterior** ao já instalado (traria travas velhas); no fim confere as cópias em `/opt/infinity/bin` e os comandos instalados
+contra o commit, e grava o commit em `/opt/infinity/bin/.commit`:
 ```bash
 cd /opt/infinity/app && git fetch -q origin
-rm -rf /tmp/deploy-main && mkdir /tmp/deploy-main && git archive origin/main scripts/deploy | tar -x -C /tmp/deploy-main
-sudo bash /tmp/deploy-main/scripts/deploy/instalar-comandos.sh origin/main && rm -rf /tmp/deploy-main
+D="$(mktemp -d)" && git archive origin/main scripts/deploy | tar -x -C "$D"
+sudo bash "$D/scripts/deploy/instalar-comandos.sh" origin/main; rm -rf "$D"
 ```
-Rodar depois de todo merge que mude `scripts/deploy/`. Instala também o cron que apaga os dumps com 7 dias e o aviso de
-`ALERTA-*` no login (que também aparece no `infinity-atualizar` e no `infinity-prontidao`, porque `ssh … comando` não mostra o
-motd).
+Rodar depois de todo merge que mude `scripts/deploy/`. Instala também o cron que apaga os dumps (e `.parcial` órfãos) com 7 dias e
+o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também aparecem na saída do `infinity-atualizar` e do
+`infinity-prontidao`, porque `ssh … comando` não mostra o motd.
 
 - `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup, inclusive
   `BACKUP_TARGET` = `s3` ou `gdrive`), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
@@ -143,29 +145,38 @@ motd).
 
 ## 9. Atualizar e voltar (rollback)
 ```bash
-infinity-atualizar            # main mais recente
-infinity-atualizar <commit>   # um commit específico
+infinity-atualizar                       # main mais recente
+infinity-atualizar <commit>              # um commit específico
+infinity-atualizar --conferir [<commit>] # SÓ confere (trava e banco certo) e sai antes do backup e do checkout
 ```
-Ordem: trava (uma execução por vez — a mesma do reinício do `infinity-segredo`) → mostra os `ALERTA-*` → **banco no ar, senão
-recusa** → confere as migrations (migration que **falhou** no banco também recusa) → `pg_dump` em
-`/opt/infinity/backups/de-<commit atual>-para-<commit novo>-<data>.dump` (700/600; gravado como `.parcial` e só renomeado se o
-`pg_dump` terminar) → checkout → build → migrations → app/worker/backup → espera `/api/health`. Histórico em
-`/opt/infinity/deploys.log`, com a **etapa** em que falhou (a mensagem diz se a loja já subiu com o código novo ou não). **Não há
-atalho sem backup**: a 1ª instalação foi feita à mão (§7).
+Ordem: mostra os `ALERTA-*` → trava (uma execução por vez — a mesma do reinício do `infinity-segredo`) → o `DATABASE_URL` do app
+tem de ser o banco `$POSTGRES_DB` do contêiner `db`, **senão recusa** (depois de um restore em banco novo, abaixo, a trava e o
+backup leriam o banco errado) → **banco no ar, senão recusa** → confere as migrations (lista ilegível ou vazia recusa; migration
+que **falhou** no banco recusa com código 3) → `pg_dump` em
+`/opt/infinity/backups/de-<commit em produção>-para-<commit novo>-<data>.dump` (700/600; gravado como `.parcial` e só renomeado
+se o `pg_dump` terminar) → marca **`ALERTA-deploy-incompleto`** → checkout → build → migrations → subida → espera
+`/api/health` → grava `/opt/infinity/em-producao` e apaga a marca. Falha em qualquer etapa (inclusive Ctrl+C) vai para
+`/opt/infinity/deploys.log` com a **etapa**, e a mensagem diz se a loja já subiu com o código novo ou não. Enquanto a marca
+existir, o servidor está "armado" (código no commit novo): o `infinity-segredo` não reinicia a loja, e o "commit em produção" do
+próximo dump continua sendo o último que subiu. **Não há atalho sem backup**: a 1ª instalação foi feita à mão (§7). Os caminhos
+de recusa e de falha são provados por `config/__tests__/deploy-atualizar.test.ts` (com `docker` falso, no CI) — **não se ensaia a
+trava com o comando real em produção** (decisão da coordenação, 23/10/2026; use `--conferir`).
 
 **Voltar não é só código.** As notas dos próprios `docs/rollback/*.down.sql` dizem que o código anterior sobre o schema novo pode
 **expor dados** (conversas da loja na conta errada — `20261028170000`; pedido de titular anonimizado reaberto pelo cookie —
 `20261028200000`) ou **agir errado em estorno** (`20261010120000`); e o `config/env.ts` proíbe voltar para antes do SEC-01. Por
 isso o `infinity-atualizar <commit>` lê as migrations **aplicadas no banco** e **RECUSA** (código 3) se o commit-alvo não tiver
 alguma, listando os `down.sql` necessários. A trava olha só **migrations**: proibições sem migration (como a do SEC-01, que
-não tem schema próprio) continuam sendo responsabilidade de quem escolhe o commit. Ensaio do código 3 no servidor:
-[`docs/evidence/deploy-fase0/ensaio-trava-volta.log`](../evidence/deploy-fase0/ensaio-trava-volta.log). Caminhos, nesta ordem de
-preferência:
+não tem schema próprio) continuam sendo responsabilidade de quem escolhe o commit. Ensaio do código 3 no servidor (e o incidente
+do 1º ensaio): [`docs/evidence/deploy-fase0/ensaio-trava-volta.log`](../evidence/deploy-fase0/ensaio-trava-volta.log). Caminhos,
+nesta ordem de preferência:
 1. **Para a frente:** corrigir o defeito num commit novo (revisado) e atualizar. É o caminho normal.
 2. **Restaurar** o dump `de-<A>-para-<B>-…` (ou o backup R-04) num banco NOVO, conferir, e só então apontar o `DATABASE_URL`
    para ele e voltar o código ao commit **`<A>`** (o banco do dump é o do commit de onde se saiu — nunca o `<B>`), pelo
    procedimento de `scripts/ops/restore.sh` e do R-04 — com revisão: pedido pago, estorno e cadastro feitos depois do dump somem
-   do banco restaurado e precisam ser reconciliados com o Mercado Pago.
+   do banco restaurado e precisam ser reconciliados com o Mercado Pago. Enquanto o app usar um banco diferente do
+   `$POSTGRES_DB` do contêiner, o `infinity-atualizar` **recusa**: o fim do restauro é voltar ao padrão (o banco restaurado vira
+   o `$POSTGRES_DB`, com o `DATABASE_URL` em `db/$POSTGRES_DB`) e escrever o commit `<A>` em `/opt/infinity/em-producao`.
 3. **`down.sql`** na ordem inversa, cada um com o **ensaio** que ele próprio pede (banco `_test` descartável primeiro), parando
    `app worker backup` antes — e só então voltar o código. Migration **sem** `down.sql` não volta: só para a frente.
 - **Fase 0 inteira** (não há dado de cliente): recriar o ambiente — `infinity-compose down` (sem `-v`, os volumes ficam) e subir

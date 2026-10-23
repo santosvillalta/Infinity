@@ -4,18 +4,20 @@
 #  1. firewall: 80/443 abertos SÓ para essas faixas (quem chega direto no IP do servidor não conversa com o site);
 #  2. nginx: `set_real_ip_from` só para elas — o IP do visitante vem do CF-Connecting-IP apenas quando a conexão é do Cloudflare.
 # Lista vazia, curta ou com linha estranha = NÃO muda nada (lado seguro: mantém a lista anterior).
-# Falha = marca em /etc/infinity/ALERTA-cloudflare-ips (aparece ao entrar por SSH) + syslog; sucesso apaga a marca.
+# Falha = marca em /opt/infinity/alertas/ALERTA-cloudflare-ips (aparece no login por SSH, no infinity-atualizar e no
+# infinity-prontidao) + syslog, dizendo em que ponto parou; sucesso apaga a marca.
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin   # o cron só tem /usr/bin:/bin (ufw e nginx ficam em sbin)
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 ESTADO=/etc/infinity
-ALERTA="$ESTADO/ALERTA-cloudflare-ips"
-install -d -m 755 "$ESTADO"
+ALERTA=/opt/infinity/alertas/ALERTA-cloudflare-ips
+install -d -m 755 "$ESTADO"; mkdir -p "$(dirname "$ALERTA")"
 tmp="$(mktemp -d)"
+SITUACAO="a lista anterior continua valendo (nada foi mudado)"
 fim() { rc=$?; rm -rf "$tmp"
   if [ "$rc" -ne 0 ]; then
-    echo "$(date -Iseconds) a atualização das faixas do Cloudflare FALHOU (código $rc); a lista anterior continua valendo. Rode: sudo infinity-cloudflare-ips" > "$ALERTA"
-    logger -p user.err -t infinity-cloudflare-ips "falhou (código $rc); lista anterior mantida" || true
+    echo "$(date -Iseconds) a atualização das faixas do Cloudflare FALHOU (código $rc): $SITUACAO. Rode: sudo infinity-cloudflare-ips" > "$ALERTA"
+    logger -p user.err -t infinity-cloudflare-ips "falhou (código $rc): $SITUACAO" || true
   fi; }
 trap fim EXIT
 
@@ -29,12 +31,14 @@ grep -qvE '^[0-9a-f:]+/[0-9]{1,3}$' "$tmp/v6" && { echo "lista v6 inesperada; na
 { cat "$tmp/v4"; echo; cat "$tmp/v6"; echo; } | sed '/^$/d' | sort -u > "$tmp/novo"
 
 anterior="$ESTADO/cloudflare-ips.txt"; touch "$anterior"
+SITUACAO="o firewall pode estar com parte da lista nova; o nginx segue com a lista anterior"
 # primeiro ABRE as novas, depois fecha as que saíram (sem janela com o site inacessível)
 while read -r net; do ufw allow proto tcp from "$net" to any port 80,443 comment 'cloudflare' >/dev/null; done < "$tmp/novo"
 comm -23 <(sort -u "$anterior") "$tmp/novo" | while read -r net; do
   ufw --force delete allow proto tcp from "$net" to any port 80,443 >/dev/null || true
 done
 install -m 644 "$tmp/novo" "$anterior"
+SITUACAO="o firewall já está com a lista nova; o nginx segue com a lista anterior em memória"
 
 if [ -d /etc/nginx/snippets ]; then
   { echo "# gerado por cloudflare-ips.sh — não edite à mão"
@@ -42,6 +46,7 @@ if [ -d /etc/nginx/snippets ]; then
     echo "real_ip_header CF-Connecting-IP;"
     echo "real_ip_recursive off;"
   } > /etc/nginx/snippets/cloudflare-real-ip.conf
+  SITUACAO="o firewall e o arquivo do nginx estão com a lista nova, mas o nginx NÃO foi recarregado (segue com a anterior em memória; o próximo reload a aplicaria)"
   if systemctl is-active --quiet nginx; then
     nginx -t -q || { echo "o nginx recusou a lista nova — firewall atualizado, nginx NÃO recarregado"; exit 1; }
     systemctl reload nginx
