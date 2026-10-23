@@ -143,3 +143,49 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     items: maintenance ? [] : q.items.map((i) => ({ name: i.productId ? i.description : null, quantity: i.quantity })),
     issueGroups: [...new Set(q.issues.map((i) => groupByCode(i.groupCode)?.label ?? i.groupCode))], photos: q.attachments.length }, brand) };
 }
+
+// ------------------------------------------------------------------ LGPD, PR-L3 (R-08 §15): avisos de privacidade ao dono
+export type PrivacyOwnerNotice = "deletion_blocked" | "deletion_held" | "email_change_contested" | "email_change_reverted";
+/** Monta o aviso SEM dado pessoal (nem nome, nem e-mail): só o que aconteceu e onde agir. Exportado para teste e para as capturas. */
+export function privacyOwnerNoticeEmail(kind: PrivacyOwnerNotice, brand?: EmailBrand): RenderedEmail {
+  if (kind === "deletion_blocked") return renderEmail({
+    subject: "Exclusão de conta bloqueada (LGPD)", title: "Uma exclusão de conta não foi concluída", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente pediu, pela conta, para excluir os dados. Na data marcada (7 dias depois do pedido), ainda havia pedido, pagamento, devolução ou conversa em andamento, então a exclusão NÃO foi feita e nada foi apagado."),
+      para(bold("O que fazer:"), " o cliente já recebeu um e-mail explicando. Quando o que está em andamento terminar, ele pode pedir de novo. Se ele procurar o atendimento, o técnico vê os motivos com `pnpm ops:privacy-anonymize` (prévia, sem apagar nada)."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+  // R-08 §15.10: a exclusão vencida de uma conta com troca de e-mail ainda aberta — nada foi apagado e NENHUM e-mail foi ao cliente
+  if (kind === "deletion_held") return renderEmail({
+    subject: "Exclusão de conta segura por troca de e-mail (LGPD)", title: "Uma exclusão de conta foi segurada", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Na data marcada para excluir uma conta, ela tinha uma troca de e-mail ainda aberta (no prazo do link \"Não fui eu\" ou contestada). Por segurança, a exclusão NÃO foi feita e nada foi apagado: quem trocou o e-mail pode não ser o dono da conta."),
+      para(bold("O que fazer:"), " nenhum e-mail foi ao cliente (o e-mail atual da conta pode ser de quem trocou). Se alguém procurar o atendimento, confirme a identidade pelo e-mail ANTIGO antes de qualquer coisa. A auditoria `privacy.deletion.blocked` e `customer.email_change*` mostram qual conta."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+  if (kind === "email_change_reverted") return renderEmail({
+    subject: "Troca de e-mail desfeita (\"Não fui eu\")", title: "Um cliente desfez uma troca de e-mail da conta", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente usou o link \"Não fui eu\" do e-mail antigo: a troca de e-mail da conta foi desfeita, todas as sessões foram encerradas, a senha foi apagada e uma exclusão pendente (se havia) foi cancelada."),
+      para(bold("O que fazer:"), " normalmente nada. Se a pessoa do e-mail novo procurar o atendimento dizendo que a troca era dela, confira a identidade pelo e-mail antigo antes de mexer na conta. A auditoria `customer.email_change_reverted` mostra qual conta."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+  return renderEmail({
+    subject: "Troca de e-mail contestada (LGPD)", title: "Um cliente disse \"não fui eu\" numa troca de e-mail", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente usou o link \"Não fui eu\" depois de uma troca de e-mail da conta, mas não deu para desfazer sozinho (o e-mail antigo já estava em uso por outro cadastro, ou a conta já tinha trocado de e-mail de novo), então a troca NÃO foi desfeita automaticamente."),
+      para(bold("O que já foi feito:"), " todas as sessões dessa conta foram encerradas e uma exclusão pendente (se havia) foi cancelada. Enquanto a troca estiver contestada, a conta não consegue pedir a exclusão."),
+      para(bold("O que fazer:"), " quando o cliente procurar o atendimento, confirme a identidade dele pelo e-mail antigo e peça ao técnico para corrigir o e-mail da conta. A auditoria `customer.email_change_contested` mostra qual conta."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+}
+/** Envio direto (sem fila: é raro e não tem entidade de pedido); sem e-mail de avisos configurado, não faz nada. Nunca lança. */
+export async function sendPrivacyOwnerNotice(kind: PrivacyOwnerNotice): Promise<boolean> {
+  try {
+    const to = await ownerNoticeEmail();
+    if (!to) return false;
+    const { getEmailSender } = await import("./notifications.service");
+    await getEmailSender().send({ to, ...privacyOwnerNoticeEmail(kind, await loadEmailBrand({ contacts: false })) });
+    return true;
+  } catch (e) { console.warn(`[e-mail] falha ao avisar o dono (${kind}): ${(e as Error)?.name ?? "erro"}`); return false; }
+}

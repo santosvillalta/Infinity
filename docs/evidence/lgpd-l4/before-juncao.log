@@ -1,0 +1,26 @@
+# Junção do #102 com a main (c09d504: #101 + #103) — testes da junção rodados ANTES do código novo (já com os conflitos resolvidos). Esperado: falham o registro dos pedidos da Minha conta e as 3 baixas; os 2 de IP do Google já passam porque a resolução do conflito passa o IP pela função interna (na main, sem a resolução, o IP não chegava).
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > pedir a exclusão abre um pedido 'Exclusão' pela Minha conta, em andamento, ligado à exclusão — sem o e-mail real
+   → expected undefined to match object { kind: 'anonymize', …(3) }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > cancelar pela conta e pelo link fecha o pedido como 'Cancelado'
+   → expected undefined to match object { status: 'cancelled' }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > executada pelo job: o pedido vira 'Atendido' com `anonymizedAt` (o mesmo que o painel exige)
+   → expected undefined to match object { status: 'done' }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > recusada pelo job (pré-condição que surgiu na carência): o pedido vira 'Recusado' com os motivos do sistema
+   → expected undefined to match object { status: 'refused' }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > 'não fui eu' que cancela uma exclusão pendente também cancela o pedido
+   → expected { …(16) } to match object { status: 'cancelled' }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > troca de e-mail concluída: pedido 'Correção' atendido, pela Minha conta, com a máscara do e-mail NOVO
+   → expected undefined to match object { channel: 'account', …(2) }
+ × tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > cópia baixada pela Minha conta: pedido 'Cópia' atendido com `exportedAt`
+   → expected undefined to match object { kind: 'export', …(2) }
+ ✓ tests/db/privacy-l4-join.test.ts > D-12 × #101: o IP do login pelo Google nos dois caminhos > Gmail (entra direto): o IP vai para o registro de login
+ ✓ tests/db/privacy-l4-join.test.ts > D-12 × #101: o IP do login pelo Google nos dois caminhos > fora do Gmail (com o código de 6 dígitos): o IP também vai
+ × tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > rodada ok há mais de 24 h (worker parado): ATENÇÃO; recente: pronta
+   → expected 'READY' to be 'WARNING' // Object.is equality
+ × tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > ensaio sem a pasta: o texto diz o que 'ficaria de fora' na limpeza de verdade (não que 'não está sendo limpo')
+   → expected 'a última rodada NÃO alcançou os arqui…' to match /ficariam de fora/
+ × tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > deleteSubjectFiles sem a pasta privada: nada conta como apagado (tudo fica pendente na lápide)
+   → expected [] to deeply equal [ 'quotes/x/foto-1.jpg', …(1) ]
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  10 failed | 2 passed (12)

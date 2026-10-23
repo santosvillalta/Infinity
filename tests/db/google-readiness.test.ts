@@ -19,3 +19,28 @@ describe("prontidão × adaptador de teste do login com o Google", () => {
     expect((await gate({ GOOGLE_OAUTH_MODE: "real" })).status).toBe("READY");
   });
 });
+
+describe("prontidão × política antes de ligar o Google (B-4 da auditoria de 23/10/2026)", () => {
+  const policy = async (value: string | null) => {
+    if (value === null) { await db.setting.deleteMany({ where: { key: "policies.privacy_html" } }); return; }
+    await db.setting.upsert({ where: { key: "policies.privacy_html" }, update: { value }, create: { key: "policies.privacy_html", value, type: "string", group: "policies", label: "Privacidade" } });
+  };
+  const google = async (e: Record<string, string>) =>
+    (await runReadiness({ DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.exemplo.com.br", ...e } as never)).checks.find((c) => c.id === "GOOGLE_SIGNIN_POLICY");
+  afterAll(async () => { await policy(null); });
+
+  it("chave DESLIGADA: o item não bloqueia", async () => {
+    await policy(null);
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "off" }))?.status ?? "READY").toBe("READY");
+  });
+
+  it("chave LIGADA sem a política citar o Google, ou sem https → BLOCKED; com a política e https → READY", async () => {
+    await policy(null);
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("BLOCKED");
+    await policy("Coletamos seu nome e e-mail para entregar o pedido.");
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "true" }))?.status).toBe("BLOCKED");
+    await policy("Se você entrar com o Google, recebemos do Google o seu e-mail e o seu nome.");
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("READY");
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on", NEXT_PUBLIC_SITE_URL: "http://loja.exemplo.com.br" }))?.status).toBe("BLOCKED");
+  });
+});

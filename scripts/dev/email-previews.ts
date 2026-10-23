@@ -15,6 +15,7 @@ import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import { buildBrand, withoutContacts, type RenderedEmail } from "@/modules/notifications/email-layout";
 import { RETURN_TEXT, accessCodeEmail, accountSecurityMail, afterSalesEmail, followUp, orderEmail, orderNoticeEmail, paymentReminderEmail, refundNotice, type OrderEmailKind, type ReturnEmailEvent } from "@/modules/notifications/notifications.service";
 import { staffConversationEmail, supportTemplates } from "@/modules/notifications/templates";
+import { privacyOwnerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 
 const [outFile] = process.argv.slice(2);
@@ -70,6 +71,30 @@ const emails: [string, RenderedEmail][] = [
   // parte 2: a conversa da solicitação de pós-venda (cancelamento ou devolução do pedido)
   ["32-falar-com-cliente-cancelamento", staffConversationEmail({ kind: "after_sales", afterSalesType: "cancel", number: "2", link: `${site}/meus-pedidos?numero=2`, viaCode: true, brand: bare })],
   ["33-falar-com-cliente-devolucao", staffConversationEmail({ kind: "after_sales", afterSalesType: "return", number: "2", link: `${site}/minha-conta/suporte/1`, viaCode: false, brand: bare })],
+  // M-1 do "Entrar com o Google" (LOGIN_GOOGLE.md §10): código para conta existente fora do Gmail e o aviso da 1ª entrada
+  ["34-codigo-entrar-com-google", accessCodeEmail("482913", "google_login", 10, undefined)],
+  ["35-conta-acessada-com-google", accountSecurityMail({ kind: "google_linked" }, site)],
+  // LGPD, PR-L3 (R-08 §15): "Seus dados e privacidade" em Minha conta (40 em diante: o PR do Google M-1 usa 34 e 35)
+  ["40-codigo-excluir-conta", accountSecurityMail({ kind: "account_delete", code: "482913", minutes: 10 }, site)],
+  ["41-exclusao-recebida", accountSecurityMail({ kind: "deletion_requested", date: "30/10/2026", url: `${site}/conta/cancelar-exclusao?t=exemplo-de-token-do-link-de-cancelar-a-exclusao` }, site)],
+  ["42-exclusao-concluida", accountSecurityMail({ kind: "deletion_done" }, site)],
+  ["43-exclusao-bloqueada", accountSecurityMail({ kind: "deletion_blocked" }, site)],
+  ["44-troca-email-codigo-atual", accountSecurityMail({ kind: "email_change_current", code: "482913", minutes: 10, target: "n***@exemplo.com" }, site)],
+  ["45-troca-email-codigo-novo", accountSecurityMail({ kind: "email_change_new", code: "654321", minutes: 10, target: "n***@exemplo.com" }, site)],
+  ["46-troca-email-ja-usado", accountSecurityMail({ kind: "email_change_taken" }, site)],
+  ["47-email-trocado-aviso-antigo", accountSecurityMail({ kind: "email_changed_old", target: "n***@exemplo.com", url: `${site}/conta/nao-fui-eu?t=exemplo-de-token-do-link-nao-fui-eu-aqui`, until: "30/10/2026" }, site)],
+  ["48-email-trocado-novo", accountSecurityMail({ kind: "email_changed_new" }, site)],
+  ["49-troca-desfeita", accountSecurityMail({ kind: "email_change_reverted" }, site)],
+  ["50-dados-baixados", accountSecurityMail({ kind: "data_exported" }, site)],
+  ["51-dono-exclusao-bloqueada", privacyOwnerNoticeEmail("deletion_blocked", bare)],
+  ["52-dono-troca-contestada", privacyOwnerNoticeEmail("email_change_contested", bare)],
+  // revisão do #103 (6362086644)
+  ["53-codigo-baixar-dados", accountSecurityMail({ kind: "data_export", code: "482913", minutes: 10 }, site)],
+  ["54-exclusao-cancelada", accountSecurityMail({ kind: "deletion_cancelled" }, site)],
+  ["55-troca-desfeita-aviso-novo", accountSecurityMail({ kind: "email_change_reverted_new" }, site)],
+  ["56-dono-troca-desfeita", privacyOwnerNoticeEmail("email_change_reverted", bare)],
+  // revisão do delta do #103 (6366557509)
+  ["57-dono-exclusao-segura-troca", privacyOwnerNoticeEmail("deletion_held", bare)],
 ];
 
 async function main() {

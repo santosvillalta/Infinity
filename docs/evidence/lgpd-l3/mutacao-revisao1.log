@@ -1,0 +1,25 @@
+# LGPD PR-L3, revisão 1 do #103 (6362086644) — prova de mutação
+# gerado em 2026-10-23T10:45:54Z
+
+Cada correção da revisão desligada uma por vez (o arquivo é restaurado depois); tests/db/lgpd-l3-review.test.ts + tests/db/lgpd-l3-account.test.ts têm de FALHAR.
+
+## Rodada 1 (todas as 12)
+
+PEGO    ALTA-1: mensagens internas fora do arquivo da conta
+PEGO    ALTA-1: CPF/CNPJ só com o final
+PEGO    ALTA-1: código para baixar
+PEGO    ALTA-2: troca pendente também com o e-mail ocupado
+PEGO    B-B3: código preso à troca
+PEGO    M-1: o desfazer cancela a exclusão
+PEGO    M-2: uma falha não para a fila
+PEGO    M-3: cotas separadas
+PEGO    M-4: aviso ao e-mail novo no desfazer
+PEGO    M-5: orçamento sem conta vai junto
+ESCAPOU B-B1: P2002 vira indisponível
+PEGO    B-A3: cancelar avisa por e-mail
+
+A B-B1 escapou: o gancho do teste rodava ANTES da reconferência do e-mail, então a linha nova era pega pela reconferência e o caminho do índice único (P2002) nunca era exercido. O gancho passou para logo antes do UPDATE (depois da reconferência), que é a janela real da corrida.
+
+## Rodada 2 (só a B-B1, com o teste corrigido)
+
+PEGO    B-B1: P2002 vira indisponível

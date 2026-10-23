@@ -1,0 +1,101 @@
+# LGPD PR-L3, revisão do delta do #103 (6366557509) — testes DEPOIS da correção: revisão 2, revisão 1, conta e textos de e-mail, todos verdes
+# gerado em 2026-10-23T14:48:46.754Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/email-texts.test.ts
+
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 01 pedido recebido: falta pagar (como, por quanto tempo, o que acontece se não pagar) e o que vem depois
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 02 pagamento aprovado: o que acontece agora, prazo de envio SÓ quando existe, nada a fazer, não pagar de novo
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 03 saiu para entrega: está a caminho; o que é o código de rastreio e ONDE usá-lo; prazo da compra; outro e-mail na entrega
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 03 (M-2 da revisão de 17/10): transportadora, serviço e código com isca de golpe NÃO entram no corpo do e-mail
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 03: outra transportadora → nome + orientação, sem site inventado; sem código → diz que ainda não foi informado; prazo 1 dia/mesmo dia
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 04 entregue: só sai quando a equipe marca; o que fazer se não recebeu ou veio com problema; direito de arrependimento (7 dias, pelo site, sem conta)
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 05 cancelado (sem contatos): o que significa, nada cobrado se não pagou, estorno pelo mesmo meio com avisos e prazo do banco
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > pedido — cada aviso explica o que aconteceu, o que vem agora e onde pedir ajuda > 06 estornado (sem contatos): o valor volta pelo mesmo meio, sem ação do cliente, prazo depende do banco, onde pedir ajuda
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > devolução, reembolso e pós-venda — próximo passo de cada etapa, sem prazo inventado > reembolso iniciado / concluído
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > devolução, reembolso e pós-venda — próximo passo de cada etapa, sem prazo inventado > devolução: autorizada, etiqueta, recebida, análise concluída
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > devolução, reembolso e pós-venda — próximo passo de cada etapa, sem prazo inventado > pós-venda: a cada mudança chega um e-mail; não precisa fazer nada agora; onde pedir ajuda
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > orçamento, atendimento e lembrete > orçamento: o que fazer, validade, nada é cobrado ao aprovar, onde pedir ajuda
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > orçamento, atendimento e lembrete > atendimento: recebido (nada a fazer, como complementar), resposta (o texto fica na conta), resolvido (como reabrir) — nenhum prazo prometido
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > orçamento, atendimento e lembrete > Falar com o cliente (#62): no layout da marca, por que recebeu, o que fazer, sem contatos, só link do site, texto da mensagem nunca vai
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > orçamento, atendimento e lembrete > lembrete de pagamento: o que acontece se o prazo passar (mesma regra do pedido recebido)
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > códigos de acesso e segurança da conta — dizem para que serve, não pedem nada e orientam contra golpe > código de acesso: para que serve, onde digitar, validade, 'não compartilhe', ajuda pelo site
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > códigos de acesso e segurança da conta — dizem para que serve, não pedem nada e orientam contra golpe > segurança da conta: o que fazer em cada caso e o que a Infinity nunca pede
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts > LGPD, PR-L3 — e-mails de 'Seus dados e privacidade' (R-08 §15) > cada um diz o que aconteceu e o que fazer; o código fica fora do assunto; o link é do próprio site; sem contatos de Empresa
+stdout | tests/db/lgpd-l3-account.test.ts
+
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.2 baixar meus dados > o arquivo DA CONTA (revisão do #103: só o que a conta mostra, com código no e-mail); auditoria ANTES do arquivo; aviso por e-mail; 3 por dia 1975ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.2 baixar meus dados > sem sessão válida (token de ninguém, sessão revogada) → nenhum arquivo e nenhuma auditoria
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > pré-condição do §14.3 já no pedido: pedido pago e não entregue → nenhum código, mensagem genérica 1992ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > fluxo inteiro: código + EXCLUIR → pendente; e-mail com o link de cancelar; clique duplo = uma pendente; código de outra sessão não vale 613ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > cancelar pelo link do e-mail (sem entrar): cancela; o mesmo link de novo não faz nada; token errado não faz nada 640ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > cancelar pela conta (sessão) 503ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > antes dos 7 dias nada roda; depois, o MESMO serviço do L2 anonimiza, a exclusão conclui na mesma transação e sai o e-mail 'concluída' 934ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > pré-condição que surge na carência: a execução RECUSA, nada é apagado, cliente e dono avisados; nunca vira 'concluída' por tempo 1720ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > corrida: cancelado depois de o job ler e antes de anonimizar → nada é apagado (a exclusão é travada e conferida dentro da transação) 538ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > o dono anonimiza pelo comando no meio da carência → a exclusão pendente conclui junto (sem e-mail: o endereço já não existe) 766ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > fluxo inteiro: código no atual e no novo; troca; rastro da conta vai junto; sessões de fora caem; e-mails aos dois; auditoria sem e-mail 2556ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > R-99/R-104: e-mail novo que já existe (visitante, não confirmada, excluída) ou só em orçamento → mesma resposta, NENHUM código ao novo, aviso a ele; nada muda 1214ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > com exclusão pendente a troca é recusada; troca concluída há menos de 24 h também
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > 'não fui eu': desfaz (e-mail, orçamentos e fotos de volta), derruba TODAS as sessões e apaga a senha; o link não vale duas vezes 676ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > 'não fui eu' com o e-mail antigo já ocupado por outra linha → não desfaz, derruba as sessões, avisa o dono (sem dado pessoal) 621ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > depois de 7 dias o link vence e o e-mail antigo guardado é apagado; a anonimização apaga as trocas da conta 1210ms
+ ✓ tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > código de outra sessão não vale; sem sessão nada acontece
+stdout | tests/db/lgpd-l3-review.test.ts
+
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > sem código não sai arquivo; com o código: CPF só com o final, sem razão social, sem anotações nem mensagens internas 1056ms
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > o código de outra sessão não vale
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > mesma resposta, mesma troca pendente (alvo mascarado) — a tela do passo 2 não tem como diferir 353ms
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B3: o código do e-mail atual de uma troca (o e-mail dele mostra o alvo A) não confirma outra troca (alvo B) 429ms
+stdout | tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B1: uma compra sem conta cria a linha com o e-mail novo no meio da troca → 'indisponível', nunca erro 500
+prisma:error
+Invalid `tx.customer.update()` invocation in
+<repo>\src\modules\privacy\email-change.service.ts:154:23
+
+  151   return null;
+  152 }
+  153 await t.beforeUpdate?.();   // teste (B-B1): a linha nasce DEPOIS da reconferência — só o índice único a pega
+→ 154 await tx.customer.update(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B1: uma compra sem conta cria a linha com o e-mail novo no meio da troca → 'indisponível', nunca erro 500 403ms
+ ✓ tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > M-5: o orçamento pedido SEM conta com o e-mail antigo vai junto (a exclusão depois o acha) 406ms
+ ✓ tests/db/lgpd-l3-review.test.ts > 'não fui eu': M-1 e M-4 > M-1: o desfazer CANCELA a exclusão pendente (e avisa); M-4: avisa também o e-mail novo e o dono 602ms
+ ✓ tests/db/lgpd-l3-review.test.ts > 'não fui eu': M-1 e M-4 > B-A3: cancelar a exclusão pela conta manda o e-mail 'exclusão cancelada' 367ms
+stderr | tests/db/lgpd-l3-review.test.ts > M-2: uma exclusão que falha não para as outras > erro na primeira da fila: ela fica pendente e a seguinte é executada
+[privacidade] exclusão c1546dad não rodou nesta rodada: Error
+
+ ✓ tests/db/lgpd-l3-review.test.ts > M-2: uma exclusão que falha não para as outras > erro na primeira da fila: ela fica pendente e a seguinte é executada 884ms
+ ✓ tests/db/lgpd-l3-review.test.ts > M-3: os códigos de sessão não gastam a cota do 'esqueci minha senha' > com o e-mail no teto de códigos de SESSÃO (20 em 24 h), o código de redefinir a senha ainda sai
+ ✓ tests/db/lgpd-l3-review.test.ts > finalidades × listas fechadas do banco (junção com o #101) > todo valor de PURPOSES é aceito em customer_access_codes E em access_code_failures
+stdout | tests/db/lgpd-l3-review2.test.ts
+
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > troca → exclusão pendente → 'Criar conta' com o e-mail antigo (sem login) → 'não fui eu' ⇒ contestada E nenhuma exclusão pendente 645ms
+stdout | tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > B-8: o e-mail antigo ocupado NO MEIO do desfazer (índice único) ⇒ contestada e a exclusão cancelada, nunca 500
+prisma:error
+Invalid `tx.customer.update()` invocation in
+<repo>\src\modules\privacy\email-change.service.ts:216:23
+
+  213 const [other] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customers WHERE lower(email) = ${old} AND id <> ${ch.customerId}::uuid`;
+  214 if (other!.n > 0 || c.email !== ch.newEmail) return contest(tx, other!.n > 0 ? "antigo_ocupado" : "conta_mudou_de_novo");
+  215 await t.beforeUpdate?.();
+→ 216 await tx.customer.update(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > B-8: o e-mail antigo ocupado NO MEIO do desfazer (índice único) ⇒ contestada e a exclusão cancelada, nunca 500 702ms
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': pedir a exclusão é recusado (nenhum código sai) 578ms
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': confirmar a exclusão com um código válido é recusado, e nada fica pendente 720ms
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > contestada: pedir a exclusão segue recusado (até o atendimento resolver) 810ms
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > o job: exclusão vencida com troca aberta ⇒ BLOQUEADA (nada é apagado) e o dono é avisado 610ms
+ ✓ tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > a espera de 24 h entre trocas conta a CONTESTADA 600ms
+stdout | src/modules/notifications/__tests__/owner-privacy-notice.test.ts
+
+ ✓ src/modules/notifications/__tests__/owner-privacy-notice.test.ts > aviso ao dono — exclusão bloqueada e troca de e-mail contestada > dizem o que aconteceu e o que fazer, sem nome nem e-mail
+
+ Test Files  5 passed (5)
+      Tests  54 passed (54)
+   Start at  11:47:32
+   Duration  73.48s (transform 4.70s, setup 172ms, collect 15.25s, tests 53.42s, environment 2ms, prepare 1.94s)

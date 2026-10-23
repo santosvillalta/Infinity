@@ -374,6 +374,21 @@ async function ownerSaleNoticeCheck(): Promise<Check> {
     detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };
 }
 
+/**
+ * B-4 da auditoria do Google (23/10/2026, LOGIN_GOOGLE.md §10): "política antes de ligar". Com a chave ligada (a mesma leitura do
+ * `config/env`: on/true/1), BLOQUEIA se a política publicada não cita o Google (o botão fica público assim que liga) ou se o site
+ * não é https. Desligada, não conta. É uma conferência de texto (a palavra "Google"), não de redação: o texto é do dono.
+ */
+async function googleSignInPolicyCheck(env: Env): Promise<Check | null> {
+  if (!["on", "true", "1"].includes(String(env.CUSTOMER_GOOGLE_SIGNIN ?? "").trim().toLowerCase())) return null;
+  const base = { id: "GOOGLE_SIGNIN_POLICY", area: "legal", label: "Entrar com o Google: política publicada antes de ligar", ref: "R-116" } as const;
+  const privacy = await getSettingRaw("policies.privacy_html");
+  const cites = realSetting(privacy) && /google/i.test(String(privacy));
+  const https = isHttps(env.NEXT_PUBLIC_SITE_URL);
+  if (cites && https) return { ...base, status: "READY", detail: "chave ligada; a política cita o Google e o site usa https" };
+  return { ...base, status: "BLOCKED", detail: [!cites && "a política de privacidade publicada não cita o login com o Google (publique o parágrafo do Google antes de ligar)", !https && "o site não usa https"].filter(Boolean).join("; ") };
+}
+
 async function legalChecks(): Promise<Check[]> {
   const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
     ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
@@ -441,6 +456,8 @@ export function privacyRetentionCheck(env: Env): Check {
 /** o que a última recusa/rodada parcial quer dizer, para quem lê a Prontidão (o código vem da auditoria `privacy.retention.*`) */
 const RETENTION_PROBLEM: Record<string, string> = {
   pasta: "a última rodada NÃO alcançou os arquivos privados (pasta do worker sem o volume, volume perdido ou banco restaurado sem a pasta) — orçamentos, conversas, pós-venda, comprador sem conta e documentos fiscais vencidos NÃO estão sendo limpos (o IP e o e-mail na auditoria seguem). Monte a pasta e rode `pnpm ops:privacy-retention --ensaio`",
+  /** baixa da aprovação do #102: o ensaio não limpa nada — o texto diz o que ficaria de fora na limpeza de verdade */
+  pastaEnsaio: "o último ensaio NÃO alcançou os arquivos privados (pasta do worker sem o volume, volume perdido ou banco restaurado sem a pasta) — na limpeza de verdade, orçamentos, conversas, pós-venda, comprador sem conta e documentos fiscais vencidos ficariam de fora (o IP e o e-mail na auditoria seguiriam). Monte a pasta antes de ligar PRIVACY_RETENTION=on",
   relogio: "a última rodada foi RECUSADA: relógio do app e do banco desencontrados — nada foi limpo; acerte o relógio (NTP)",
   restauracao: "a última rodada foi RECUSADA: banco restaurado sem reaplicar as lápides — rode `pnpm ops:privacy-reapply`",
 };
@@ -449,6 +466,8 @@ const RETENTION_PROBLEM: Record<string, string> = {
  * auditoria (a do worker ou a do comando; ensaio também confere a pasta): recusada ou sem alcançar os arquivos privados → ATENÇÃO; em produção
  * com a chave `on`, BLOQUEADO. A recusa por "chave desligada" é do comando pedido sem `on` (a linha `PRIVACY_RETENTION` já avisa) e não conta.
  */
+/** 4 rodadas do job (a cada 6 h) sem registro = worker parado */
+const RETENTION_STALE_HOURS = 24;
 export async function privacyRetentionRunCheck(env: Env): Promise<Check> {
   const base = { id: "PRIVACY_RETENTION_RUN", area: "legal", label: "LGPD: última rodada da limpeza automática", ref: "R-08 §4.7" } as const;
   const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");
@@ -460,9 +479,14 @@ export async function privacyRetentionRunCheck(env: Env): Promise<Check> {
   const after = (last.after ?? {}) as { reason?: string; pasta?: boolean; dryRun?: boolean };
   const code = last.action === "privacy.retention.refused" ? after.reason ?? "?" : after.pasta ? "pasta" : null;
   const when = last.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  if (!code) return { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
+  // baixa da aprovação do #102: rodada velha = worker parado (o job roda a cada 6 h) — "ok" antigo não prova que a limpeza continua
+  const hours = Math.floor((Date.now() - last.createdAt.getTime()) / 3_600_000);
+  if (!code) return hours > RETENTION_STALE_HOURS
+    ? { ...base, status: "WARNING", detail: `a última rodada${after.dryRun ? " (ensaio)" : ""} foi há ${hours} h (${when}) — o job roda a cada 6 h: o worker está parado?` }
+    : { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
+  const text = code === "pasta" && after.dryRun ? RETENTION_PROBLEM.pastaEnsaio : RETENTION_PROBLEM[code];
   return { ...base, status: isProductionRuntime(env) && mode === "on" ? "BLOCKED" : "WARNING",
-    detail: `${RETENTION_PROBLEM[code] ?? `a última rodada foi RECUSADA (${code})`} — ${after.dryRun ? "ensaio" : "rodada"} de ${when}` };
+    detail: `${text ?? `a última rodada foi RECUSADA (${code})`} — ${after.dryRun ? "ensaio" : "rodada"} de ${when}` };
 }
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
@@ -475,6 +499,8 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env));
+    const google = await googleSignInPolicyCheck(env);
+    if (google) checks.push(google);
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
     await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro

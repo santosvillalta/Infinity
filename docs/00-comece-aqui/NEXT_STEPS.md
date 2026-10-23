@@ -88,8 +88,9 @@ analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia 
   - **Detector de sobrescrita no S3 (antes de adotar a regra 330/30; R-139 item 12):** no backup diário, comparar cada cópia com o `LastModified`
     e a lista de versões (`ListBucketVersions`) e ALERTAR quando uma cópia antiga tiver versão mais nova que a data do nome — hoje nada avisa, e
     com a regra 330/30 a cópia boa sobrescrita só fica recuperável por 30 dias.
-  - A conferência da pasta privada (amostra de anexos, documentos e etiquetas) passa com 1 arquivo achado em ~60 e só roda no início da rodada;
-    a exclusão de conta do PR-L3 (`deleteSubjectFiles`) ainda não tem a mesma guarda contra volume perdido.
+  - A conferência da pasta privada (amostra de anexos, documentos e etiquetas) passa com 1 arquivo achado em ~60 e só roda no início da rodada
+    (a exclusão de arquivo do titular — `deleteSubjectFiles`, usada pela exclusão de conta do PR-L3 — já não conta "não existe" como apagado
+    sem a pasta; R-08_L4 §13).
 - **Pendências do PR-L1** (`pnpm ops:privacy-export`; revisão do #94, baixas que não entraram; R-08 §13.7):
   - pedir o e-mail por pergunta no terminal, e não como opção: hoje ele vai para o histórico do shell e para a lista de processos;
   - guarda de quem chama `buildPrivacyExport` e `quotesForDataSubject` (eles devolvem tudo por e-mail, sem prova), como a do R-71,

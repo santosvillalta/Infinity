@@ -318,3 +318,33 @@ segurando o pedido.
 - **E2E não rodado no PC:** o seletor novo do HUD vai ser conferido pelo `verify-e2e` do CI.
 - **Capturas:** `10-prontidao-lgpd-*` refeitas e `10b-prontidao-ultima-rodada-*` (novas): a linha nova em ATENÇÃO, num servidor de teste com
   uma rodada fictícia de ensaio sem a pasta.
+
+## 13. Junção com a `main` (`c09d504`: #101 Google + #103 PR-L3) — aprovação 6367868881
+
+Conflitos resolvidos (6 arquivos, 0 marcas): `schema.prisma` (os 4 modelos e as 4 relações do `Customer`), `runner.ts` (os dois jobs, cada um
+com a sua trava: `privacy-deletions` 22_031, `privacy-retention` 22_022), `readiness.ts` (`privacyRetentionRunCheck` **e**
+`googleSignInPolicyCheck`), `ops.test.ts` (a lista de jobs), `customer-auth.service.ts` e `customer-oauth.service.ts` (abaixo). Testes antes:
+`tests/db/privacy-l4-join.test.ts` (log `docs/evidence/lgpd-l4/before-juncao.log`).
+
+| Ponto | Decisão |
+|---|---|
+| IP do login pelo Google (D-12) × código do #101 | `signInWithVerifiedEmail(i, via, { ip })` mantém o IP como 3º parâmetro (obrigatório no tipo) e chama a função interna `verifiedSignIn(i, via, codeProven, { ip })`; `signInWithGoogleCode` passa `ctx.ip`. `codeProven` continua **interno** (ninguém de fora pula o código — o teste do #101 que tenta passar `{ codeProven: true }` continua pedindo o código). A auditoria do login guarda `comCodigo` (#101) e a sessão grava o IP (L4). Teste: o IP chega ao registro nos dois caminhos |
+| `auditEmailRef` | as finalidades dos dois lados: `privacy_request` (L4) e `email_change` (L3) |
+| Registro dos pedidos × Minha conta (L3) | Exclusão pedida → pedido "Exclusão" **em andamento**, canal "Minha conta", ligado à exclusão (`detail.exclusao`), na MESMA transação que a cria. Cancelada (conta, link ou "não fui eu") → "Cancelado", na mesma transação. Executada pelo job → "Atendido" com `anonymizedAt` (ou `alreadyAnonymizedAt` quando o dono já tinha anonimizado); recusada → "Recusado" com os motivos do sistema. Cópia baixada → "Cópia" atendida com `exportedAt`, gravada ANTES do arquivo. Troca de e-mail concluída → "Correção" atendida (máscara do e-mail novo). Tudo pela atualização CONDICIONAL de sempre (pedido fechado não muda) e sem o e-mail real |
+| Fechar o pedido depois da anonimização | Fora da transação da anonimização (é do L2): se falhar, o pedido fica "em andamento" e o painel mostra o prazo — nunca "Atendido" sem a exclusão feita |
+
+**Baixas da aprovação no mesmo push:** (1) a Prontidão avisa rodada velha (> 24 h sem registro: o job roda a cada 6 h, então é o worker
+parado); (2) no ensaio sem a pasta, o texto diz o que "ficaria de fora" na limpeza de verdade; (3) `deleteSubjectFiles` (L2, usado pela
+exclusão do L3, pela limpeza do comprador sem conta e pela reexportação das lápides) não conta "não existe" como apagado sem a pasta privada
+neste processo — tudo fica pendente na lápide (a prontidão `PRIVACY_TOMBSTONES` avisa e `ops:privacy-tombstones --exportar` tenta de novo).
+
+**Autorrevisão da junção (Opus, antes do push):**
+- **Nada do #101/#103 foi afrouxado:** `codeProven` continua interno; o teste estático agora exige o IP da REQUISIÇÃO (`{ ip: ctx.ip }`) em
+  toda chamada de `signInWithVerifiedEmail` e da função interna (antes aceitava qualquer coisa com "ip", inclusive `null`).
+- **Ligação ao registro sem dado pessoal:** só máscara + HMAC; `detail` só com dado do sistema (ids, datas, formato, motivos do sistema).
+- **Prova de mutação** (`docs/evidence/lgpd-l4/mutacao-juncao.log`): 12 ligações desligadas uma a uma (o pedido na exclusão, no
+  cancelamento, na execução, na recusa, no "não fui eu", na troca de e-mail e na cópia; o IP do Google pelo retorno e pelo código; o aviso
+  de rodada velha; o texto do ensaio; a guarda do `deleteSubjectFiles`): **12/12 pegas**.
+- **Suítes** (`after-juncao.log`): 48 arquivos (privacidade L1–L4, conta L3, login de cliente, Google, Prontidão) — 774 passam; as 2
+  falhas são as conhecidas do Windows no `ops.test.ts`.
+- **Capturas:** `10-prontidao-lgpd-*` e `10b-prontidao-ultima-rodada-*` refeitas (o texto do ensaio sem a pasta mudou: "ficariam de fora").

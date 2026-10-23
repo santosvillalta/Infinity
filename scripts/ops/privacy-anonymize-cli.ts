@@ -174,6 +174,7 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
     if (linked) await register("in_progress", { lastRefusal: { at: now.toISOString(), motivos: r.reasons.slice(0, 30) } }, r.customerId);
     return 1;
   }
+  if (r.status === "aborted") { err("Nada foi mudado (a conferência final recusou)."); return 1; }   // só com `guard` (PR-L3); o comando não usa
   const c = r.counts;
   await register("done", { anonymizedAt: now.toISOString(), lapide: r.tombstoneId, contagens: c }, r.customerId);
   out(`Anonimizado. Pedidos com o e-mail trocado: ${c.pedidos} · orçamentos: ${c.orcamentos} · conversas: ${c.conversas} · pós-vendas: ${c.posVendas} · arquivos apagados: ${c.arquivos - r.filesPending} · auditorias com o destinatário trocado: ${c.auditoriasTrocadas} · registros de estatística apagados: ${c.estatisticasApagadas}.`);

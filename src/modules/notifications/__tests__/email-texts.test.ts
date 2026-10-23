@@ -202,7 +202,7 @@ describe("orçamento, atendimento e lembrete", () => {
 
 describe("códigos de acesso e segurança da conta — dizem para que serve, não pedem nada e orientam contra golpe", () => {
   it("código de acesso: para que serve, onde digitar, validade, 'não compartilhe', ajuda pelo site", () => {
-    for (const [purpose, what] of [["login", "Com ele você entra na sua conta"], ["order_lookup", "Com ele você vê o pedido 77, sem criar conta"], ["quote_access", "Com ele você vê o orçamento 77"], ["quote_list", "Com ele você vê os seus orçamentos"]] as const) {
+    for (const [purpose, what] of [["login", "Com ele você entra na sua conta"], ["order_lookup", "Com ele você vê o pedido 77, sem criar conta"], ["quote_access", "Com ele você vê o orçamento 77"], ["quote_list", "Com ele você vê os seus orçamentos"], ["google_login", "Como ele não é do Gmail, a Infinity confere que você ainda recebe mensagens nele"]] as const) {
       const e = accessCodeEmail("482913", purpose, 15, "77");
       has(e, what, "Digite o código na página onde você o pediu.", "Ele vale por 15 minutos e só pode ser usado uma vez.", "Não compartilhe este código com ninguém", "a equipe da Infinity nunca pede o seu código",
         "Se você não pediu este código, ignore este e-mail", `página de Atendimento: ${SUP}`);
@@ -217,10 +217,44 @@ describe("códigos de acesso e segurança da conta — dizem para que serve, nã
     has(accountSecurityMail({ kind: "password_reset", code: "333444", minutes: 30 }, SITE), "Escolha uma senha que você não usa em outros sites.", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", "Não compartilhe este código");
     has(accountSecurityMail({ kind: "signup_existing" }, SITE), "Se foi você mesmo que tentou, não precisa fazer nada", `página de Atendimento: ${SUP}`);
     has(accountSecurityMail({ kind: "password_changed" }, SITE), "Se foi você, não precisa fazer nada.", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.");
-    for (const m of [{ kind: "verify_email", code: "111222", minutes: 30 }, { kind: "password_reset", code: "333444", minutes: 30 }, { kind: "signup_existing" }, { kind: "password_changed" }] as const) {
+    // M-1 do Google (LOGIN_GOOGLE.md §10): a 1ª entrada pelo Google numa conta que já existia — o caminho do "não fui eu"
+    has(accountSecurityMail({ kind: "google_linked" }, SITE), "pela primeira vez com \"Entrar com o Google\"", "troque a senha da sua conta Google e a do seu e-mail", `crie uma senha nova na Infinity em ${SITE}/esqueci-minha-senha`, "encerra todas as sessões abertas", "se o seu e-mail não for do Gmail, mandamos um código para ele a cada entrada", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `página de Atendimento: ${SUP}`);
+    for (const m of [{ kind: "verify_email", code: "111222", minutes: 30 }, { kind: "password_reset", code: "333444", minutes: 30 }, { kind: "signup_existing" }, { kind: "password_changed" }, { kind: "google_linked" }] as const) {
       const e = accountSecurityMail(m, SITE);
       expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
       expectSafeCopy(`segurança ${m.kind}`, e);
+    }
+  });
+});
+
+describe("LGPD, PR-L3 — e-mails de 'Seus dados e privacidade' (R-08 §15)", () => {
+  const cancel = `${SITE}/conta/cancelar-exclusao?t=token-de-exemplo-com-tamanho-de-verdade-aqui`;
+  const revert = `${SITE}/conta/nao-fui-eu?t=token-de-exemplo-com-tamanho-de-verdade-aqui`;
+  const cases: [Parameters<typeof accountSecurityMail>[0], string[]][] = [
+    [{ kind: "account_delete", code: "482913", minutes: 10 }, ["confirmar o pedido de exclusão", "daqui a 7 dias", "esqueci-minha-senha", "Não compartilhe este código", "nunca o repasse"]],
+    [{ kind: "email_change_current", code: "482913", minutes: 10, target: "n***@exemplo.com" }, ["para n***@exemplo.com", "Se não foi você, ignore este código: sem ele, o e-mail não muda.", "troque a senha agora", "nunca o repasse"]],
+    [{ kind: "email_change_new", code: "482913", minutes: 10, target: "n***@exemplo.com" }, ["confirmar que este e-mail é seu", "nada muda sem o código"]],
+    [{ kind: "email_change_taken" }, ["já é usado na loja. Nada mudou.", `${SITE}/entrar`]],
+    [{ kind: "email_changed_old", target: "n***@exemplo.com", url: revert, until: "30/10/2026" }, ["foi trocado para n***@exemplo.com", "até 30/10/2026", `Não fui eu: ${revert}`, "não crie conta nem faça compra com este e-mail"]],
+    [{ kind: "email_changed_new" }, ["este passa a ser o e-mail da sua conta", "entrava com o Google usando o e-mail antigo"]],
+    [{ kind: "email_change_reverted" }, ["Desfizemos a troca", "a senha foi apagada", "esqueci-minha-senha"]],
+    [{ kind: "deletion_requested", date: "30/10/2026", url: cancel }, ["marcada para 30/10/2026", `Cancelar a exclusão: ${cancel}`, "até o fim do 5º ano", "com o nome, o CPF/CNPJ e o endereço da compra"]],
+    [{ kind: "deletion_done" }, ["foi concluída", "até o fim do 5º ano", "começa vazia"]],
+    [{ kind: "deletion_blocked" }, ["a exclusão não foi feita. Nada foi apagado.", "Minha conta → Privacidade"]],
+    [{ kind: "data_exported" }, ["acabou de ser baixado", "esqueci-minha-senha"]],
+    // revisão do #103 (6362086644)
+    [{ kind: "data_export", code: "482913", minutes: 10 }, ["baixar o arquivo com os seus dados", "o CPF/CNPJ só com o final", "pedido pelo atendimento", "nunca o repasse"]],
+    [{ kind: "deletion_cancelled" }, ["foi cancelada: nada será apagado", "esqueci-minha-senha"]],
+    [{ kind: "email_change_reverted_new" }, ["foi desfeita pelo dono do e-mail anterior", "Este endereço não é mais o da conta"]],
+  ];
+  it("cada um diz o que aconteceu e o que fazer; o código fica fora do assunto; o link é do próprio site; sem contatos de Empresa", () => {
+    for (const [m, phrases] of cases) {
+      const e = accountSecurityMail(m, SITE);
+      has(e, ...phrases, `página de Atendimento: ${SUP}`);
+      if ("code" in m) { expect(e.subject).not.toContain(m.code); expect(/\b(\d{6})\b/.exec(e.text)![1]).toBe(m.code); }
+      for (const href of links(e.html)) expect(href.startsWith(SITE), `${m.kind}: ${href}`).toBe(true);
+      expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
+      expectSafeCopy(`privacidade ${m.kind}`, e);
     }
   });
 });

@@ -296,8 +296,8 @@ describe("D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde
     expect(r.ok).toBe(true);
     expect(await events((r as { customerId: string }).customerId)).toEqual([{ ip: IP, method: "email_code" }]);
   });
-  it("Google (o mesmo ponto que o caminho do código do Google usa): grava o IP com `google`", async () => {
-    const r = await Auth.signInWithVerifiedEmail({ email: "ip-google@exemplo.com", name: "Google" }, "google", { ip: "198.51.100.32" });
+  it("Google (Gmail entra direto; fora do Gmail, o caminho do código — `privacy-l4-join.test.ts`): grava o IP com `google`", async () => {
+    const r = await Auth.signInWithVerifiedEmail({ email: "ip.google.ficticio@gmail.com", name: "Google" }, "google", { ip: "198.51.100.32" });
     expect(r.ok).toBe(true);
     expect(await events((r as { customerId: string }).customerId)).toEqual([{ ip: "198.51.100.32", method: "google" }]);
   });
@@ -310,6 +310,10 @@ describe("D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde
     const walk = (d: string) => { for (const n of readdirSync(d)) { const f = path.join(d, n); if (statSync(f).isDirectory()) walk(f); else if (/\.tsx?$/.test(n)) all.push(f); } };
     walk("src");
     for (const f of all) for (const m of readFileSync(f, "utf8").matchAll(/signInWithVerifiedEmail\(([^;]*?)\);/g))
-      if (!/export async function/.test(m[0])) expect(m[1], `${f}: signInWithVerifiedEmail sem o IP`).toMatch(/ip|ctx\)/);
+      if (!/export async function/.test(m[0])) expect(m[1], `${f}: signInWithVerifiedEmail sem o IP da requisição`).toMatch(/\{ ip: ctx\.ip \}/);
+    // junção com o #101: o caminho do código chama a função interna — também com o IP da requisição (nunca `null` fixo)
+    const internal = [...src.matchAll(/verifiedSignIn\(([^;]*?)\);/g)].map((m) => m[1]!).filter((a) => !/^i, via, false, login$/.test(a));
+    expect(internal.length).toBeGreaterThanOrEqual(1);
+    for (const a of internal) expect(a, `verifiedSignIn(${a})`).toMatch(/\{ ip: ctx\.ip \}/);
   });
 });

@@ -31,8 +31,12 @@ export function toParagraphs(v: unknown): string[] {
   return plain.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 }
 
-/** Caractere de controle (NUL, quebras, ESC…): nome digitado não pode ter (R-104, revisão do PR #46 — o banco recusa NUL). */
-const CONTROL = new RegExp("[\u0000-\u001f\u007f]");
+/**
+ * Caractere de controle (NUL, quebras, ESC…): nome digitado não pode ter (R-104, revisão do PR #46 — o banco recusa NUL). B-6 da
+ * auditoria do Google (23/10/2026): também os invisíveis e os de direção (categorias Unicode Cc e Cf: U+200B, U+202E…), que
+ * deixavam um nome aparecer trocado no painel e no Atendimento.
+ */
+const CONTROL = /[\p{Cc}\p{Cf}]/u;
 export function hasControlChars(v: string): boolean {
   return CONTROL.test(v);
 }

@@ -90,7 +90,8 @@ export async function findRequestForCommand(c: Client, i: { number: number; emai
  * estava fechado — a atualização é CONDICIONAL ao status aberto (B-5 da revisão do #102: uma corrida com o painel não troca "Cancelado" por
  * "Atendido"), e o comando diz isso em vez de "atendido".
  */
-export async function updateRequestFromCommand(c: Client, id: string, i: { status: RequestStatus; detail: Record<string, unknown>; operator?: string; now?: Date }) {
+export async function updateRequestFromCommand(c: Client, id: string, i: { status: RequestStatus; detail: Record<string, unknown>; operator?: string; now?: Date;
+  via?: "terminal" | "conta" }) {
   const now = i.now ?? new Date();
   const cur = await c.privacyRequest.findUnique({ where: { id }, select: { status: true, detail: true, number: true } });
   if (!cur || !["open", "in_progress"].includes(cur.status)) return false;
@@ -98,8 +99,17 @@ export async function updateRequestFromCommand(c: Client, id: string, i: { statu
     detail: { ...((cur.detail ?? {}) as Record<string, unknown>), ...i.detail } as Prisma.InputJsonValue, ...(i.operator ? { operator: i.operator.slice(0, 120) } : {}) } });
   if (r.count !== 1) return false;
   await audit({ actorType: "system", action: "privacy.request.updated", entityType: "privacy_request", entityId: id,
-    before: { status: cur.status }, after: { number: cur.number, status: i.status, via: "terminal" } }, c);
+    before: { status: cur.status }, after: { number: cur.number, status: i.status, via: i.via ?? "terminal" } }, c);
   return true;
+}
+
+/**
+ * Junção com o PR-L3: a exclusão pedida pela Minha conta abre um pedido ligado a ela (`detail.exclusao` = id da exclusão); o cancelamento
+ * (conta, link, "não fui eu") e a execução do job o fecham aqui — a mesma atualização CONDICIONAL (pedido já fechado não muda).
+ */
+export async function updateAccountDeletionRequest(c: Client, deletionId: string, i: { status: RequestStatus; detail: Record<string, unknown>; now?: Date }) {
+  const r = await c.privacyRequest.findFirst({ where: { channel: "account", kind: "anonymize", detail: { path: ["exclusao"], equals: deletionId } }, select: { id: true } });
+  return r ? updateRequestFromCommand(c, r.id, { ...i, via: "conta" }) : false;
 }
 
 /**
