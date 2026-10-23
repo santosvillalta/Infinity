@@ -88,7 +88,7 @@ server {
   }
 
   # HOMOLOGAÇÃO DO MERCADO PAGO (R-06) — PRONTO E DESLIGADO. Ligar só na homologação, com revisão (IMPLANTACAO_SERVIDOR.md §10):
-  # tirar os "#" das linhas abaixo (com \\ antes de cada \$ ao editar ESTE script), rodar o 05-proxy.sh de novo e criar no
+  # tirar só o "#" do começo das linhas abaixo, rodar o 05-proxy.sh de novo e criar no
   # Cloudflare a exceção de WAF/Bot para esta rota. Só POST, sem senha de porta, URI fixa, com limite. O app confere a
   # assinatura (MP_WEBHOOK_SECRET) e consulta o pagamento no Mercado Pago antes de qualquer efeito.
   # location = /api/webhooks/mercadopago {

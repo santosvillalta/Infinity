@@ -22,17 +22,27 @@ ALERTAS="$BASE/alertas"                       # do usuário de operação (marca
 ALERTAS_ROOT="${INFINITY_ALERTAS_ROOT:-/etc/infinity}"   # dos scripts de root (faixas do Cloudflare)
 INCOMPLETO="$ALERTAS/ALERTA-deploy-incompleto"
 EM_PRODUCAO="$BASE/em-producao"
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+# banco_do_app (lido do DATABASE_URL): ao lado deste script (repositório/testes) ou na cópia instalada
+if [ -f "$AQUI/banco-do-app.sh" ]; then . "$AQUI/banco-do-app.sh"; else . "${INFINITY_BIN:-$BASE/bin}/banco-do-app.sh"; fi
 cd "$APP"
 # array, não função: falha de `docker compose` no topo do script dispara o trap ERR (numa função sem -E, não dispararia)
 DC=(docker compose --env-file .env.production -f docker-compose.prod.yml)
+# alertas: só arquivo comum, sem seguir link, sem travar num FIFO, sem caracteres de controle
 for f in "$ALERTAS"/ALERTA-* "$ALERTAS_ROOT"/ALERTA-*; do
-  if [ -f "$f" ] && [ ! -L "$f" ]; then echo "*** ALERTA: $(head -c 600 "$f" | tr -d '\000-\010\013-\037\177')"; fi
+  if [ -f "$f" ] && [ ! -L "$f" ]; then
+    echo "*** ALERTA: $(timeout 2 dd if="$f" iflag=nofollow,nonblock bs=600 count=1 2>/dev/null | tr -d '\000-\010\013-\037\177')"
+  fi
 done
 
 # migrations que um commit conhece (nomes das pastas de prisma/migrations)
 migrations_do_commit() { git ls-tree --name-only "$1" prisma/migrations/ | sed 's#^prisma/migrations/##' | grep -v '^migration_lock.toml$' || true; }
-# lista as que o banco (ou o dump) tem e o commit não conhece; vazio = pode
-faltam_no_commit() { comm -23 <(sed '/^$/d' <<<"$1" | sort) <(migrations_do_commit "$2" | sort); }
+# lista as que o banco (ou o dump) tem e o commit não conhece; vazio = pode. As duas listas vêm para variáveis ANTES do comm:
+# erro dentro de um <( ) seria engolido e viraria "nada falta"
+faltam_no_commit() {
+  local a b; a="$(sed '/^$/d' <<<"$1" | sort)"; b="$(migrations_do_commit "$2" | sort)"
+  comm -23 <(printf '%s\n' "$a") <(printf '%s\n' "$b")
+}
 recusa_faltam() {  # $1 = lista que falta, $2 = commit
   echo "RECUSADO: o banco tem migrations que ${2:0:7} não conhece. Voltar só o código pode expor dados ou agir errado."
   echo "Voltar = código E banco, na ordem inversa, com revisão (§9 do roteiro). Scripts, do mais novo para o mais antigo:"
@@ -43,11 +53,13 @@ recusa_faltam() {  # $1 = lista que falta, $2 = commit
 
 if [ "${1:-}" = "--conferir-dump" ]; then
   DUMP="${2:?uso: --conferir-dump <arquivo.dump> <commit>}"; ALVO="${3:?uso: --conferir-dump <arquivo.dump> <commit>}"
-  [ -f "$DUMP.migrations" ] || { echo "falta $DUMP.migrations (a lista de migrations do dump) — sem ela, não restaure por este caminho"; exit 1; }
+  case "$DUMP" in /*|[A-Za-z]:[\\/]*) ;; *) echo "use o caminho COMPLETO do dump (ex.: $BK/de-…dump) — nada conferido"; exit 2;; esac
+  [ -s "$DUMP" ] || { echo "o dump $DUMP não existe ou está vazio — não restaure por este caminho"; exit 1; }
+  [ -s "$DUMP.migrations" ] || { echo "falta $DUMP.migrations (a lista de migrations do dump) — sem ela, não restaure por este caminho"; exit 1; }
   git fetch -q origin
   NOVO="$(git rev-parse --verify "$ALVO^{commit}")"
   NO_DUMP="$(cat "$DUMP.migrations")"
-  [ -n "$NO_DUMP" ] || { echo "lista de migrations do dump vazia — não restaure por este caminho"; exit 1; }
+  grep -qvE '^[0-9]{14}_[a-z0-9_]+$' <<<"$NO_DUMP" && { echo "lista de migrations do dump com linha estranha — não restaure por este caminho"; exit 1; }
   FALTAM="$(faltam_no_commit "$NO_DUMP" "$NOVO")"
   if [ -n "$FALTAM" ]; then recusa_faltam "$FALTAM" "$NOVO"; exit 3; fi
   echo "conferido: o banco deste dump roda com o código de ${NOVO:0:7} (nenhuma migration do dump é desconhecida). Nada mudou."
@@ -89,23 +101,15 @@ ATUAL="$(cat "$EM_PRODUCAO" 2>/dev/null || true)"
 echo "em produção: ${ATUAL:0:7}  →  novo: ${NOVO:0:7}"
 [ -n "$(git status --porcelain --untracked-files=no)" ] && { echo "há mudança local no código do servidor — nada mudou"; exit 1; }
 
-# O banco que a trava lê e o pg_dump copia sai do PRÓPRIO DATABASE_URL do app: uma única linha (no formato que o 06-env.sh
-# escreve), host `db`, sem parâmetros (`?`) e com usuário/banco simples. Qualquer outra coisa = RECUSA (nunca adivinhar).
-N_URL="$(grep -cE '^[[:space:]]*(export[[:space:]]+)?DATABASE_URL[[:space:]]*=' .env.production || true)"
-LINHA="$(grep -E "^DATABASE_URL='[^']*'\$" .env.production || true)"
-URL="${LINHA#DATABASE_URL=\'}"; URL="${URL%\'}"
-if [ "$N_URL" != 1 ] || [ "$(wc -l <<<"$LINHA")" != 1 ] || [ -z "$LINHA" ] \
-  || ! [[ "$URL" =~ ^postgres(ql)?://([a-z0-9_]+):[^@/?#]*@db(:5432)?/([a-z0-9_]+)$ ]]; then
-  echo "RECUSADO: o DATABASE_URL do .env.production não está no formato esperado (uma linha, host db, sem '?')."
-  echo "A trava e o backup poderiam ler um banco diferente do app. Siga o §9 (restauração) — nada mudou."; exit 1
-fi
-PG_USER="${BASH_REMATCH[2]}"; PG_NOME="${BASH_REMATCH[4]}"
-PSQL=("${DC[@]}" exec -T db psql -U "$PG_USER" -d "$PG_NOME" -tA)
+# O banco que a trava lê e o pg_dump copia sai do PRÓPRIO DATABASE_URL do app (banco-do-app.sh): qualquer forma fora do
+# esperado = RECUSA (nunca adivinhar). psql/pg_dump pelo socket local do contêiner (-h): nenhuma variável PG* escolhe o servidor.
+banco_do_app || { echo "A trava e o backup poderiam ler um banco diferente do app. Siga o §9 (restauração) — nada mudou."; exit 1; }
+PSQL=("${DC[@]}" exec -T db psql -h /var/run/postgresql -U "$PG_USER" -d "$PG_NOME" -tA)
+SQL_MIG="select migration_name || case when finished_at is null then '|FALHOU' else '|OK' end from public._prisma_migrations where rolled_back_at is null order by 1;"
 
 "${DC[@]}" ps --status running --quiet db | grep -q . || { echo "o banco não está no ar — sem backup, nada muda (suba o db: infinity-compose up -d db)"; exit 1; }
 # estado das migrations no banco (um boolean concatenado vira 'true'/'false': o marcador é escrito por extenso no SQL)
-MIG="$(printf '%s\n' "select migration_name || case when finished_at is null then '|FALHOU' else '|OK' end from _prisma_migrations where rolled_back_at is null order by 1;" \
-  | "${PSQL[@]}")"
+MIG="$(printf '%s\n' "$SQL_MIG" | "${PSQL[@]}")"
 [ -n "$MIG" ] || { echo "não consegui ler as migrations aplicadas — nada mudou"; exit 1; }
 if grep -q '|FALHOU$' <<<"$MIG"; then
   echo "RECUSADO: há migration que FALHOU no banco (sem fim registrado):"; sed -n 's/|FALHOU$//p' <<<"$MIG" | sed 's/^/  /'
@@ -125,8 +129,11 @@ mkdir -p "$BK"; chmod 700 "$BK"
 # atualização que falhou na subida, o banco já pode estar no schema do commit novo. Antes de restaurar: --conferir-dump.
 ARQ="$BK/de-${ATUAL:0:7}-para-${NOVO:0:7}-$(date +%Y%m%d-%H%M%S).dump"
 trap 'rm -f "$ARQ.parcial"' EXIT
-(umask 077; "${DC[@]}" exec -T db pg_dump -U "$PG_USER" -d "$PG_NOME" -Fc > "$ARQ.parcial")
+(umask 077; "${DC[@]}" exec -T db pg_dump -h /var/run/postgresql -U "$PG_USER" -d "$PG_NOME" -Fc > "$ARQ.parcial")
 [ -s "$ARQ.parcial" ] || { echo "backup vazio — nada mudou"; falhou; exit 1; }
+# relê depois do dump: um `migrate` rodado à mão (fora da trava) no meio deixaria a lista diferente do que o dump tem
+DEPOIS="$(printf '%s\n' "$SQL_MIG" | "${PSQL[@]}")"
+[ "$DEPOIS" = "$MIG" ] || { rm -f "$ARQ.parcial"; echo "as migrations do banco MUDARAM durante o backup (alguém rodou migrate?) — nada mudou; tente de novo"; falhou; exit 1; }
 (umask 077; printf '%s\n' "$APLICADAS" > "$ARQ.migrations")
 mv "$ARQ.parcial" "$ARQ"
 echo "backup do banco (migrations em $ARQ.migrations): $ARQ (apagado em 7 dias — dado pessoal; o backup de verdade é o R-04)"

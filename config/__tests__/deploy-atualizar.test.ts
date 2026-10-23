@@ -2,7 +2,7 @@
  * Implantação no VPS (IMPLANTACAO_SERVIDOR.md §9; revisões do #104) — `scripts/deploy/atualizar.sh` com um `docker` FALSO no
  * PATH (nunca o de verdade) e um repositório git temporário. Prova a trava de volta e o registro das falhas sem servidor:
  *  - lista de migrations ilegível ⇒ recusa, nada muda; migration que FALHOU ⇒ código 3; migration a mais ⇒ código 3 com os down.sql;
- *  - app em outro banco (DATABASE_URL ≠ db/POSTGRES_DB) ⇒ recusa; `--conferir` ⇒ sai antes do backup e do checkout;
+ *  - banco tirado do próprio DATABASE_URL (formas fora do padrão e PG* ⇒ recusa); `--conferir` ⇒ sai antes do backup e do checkout;
  *  - falha no build ⇒ deploys.log com a etapa, aviso do §9 e marca de deploy incompleto; sucesso ⇒ em-producao e marca apagada.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -22,8 +22,12 @@ echo "$*" >> "$FAKE_DIR/docker.calls"
 args="$*"
 case "$args" in
   *"ps --status running --quiet db"*) [ "\${FAKE_PS_RC:-0}" = 0 ] || exit "$FAKE_PS_RC"; [ "\${FAKE_DB_UP:-1}" = 1 ] && echo abc123; exit 0;;
-  *"exec -T db pg_dump"*) echo "$args" > "$FAKE_DIR/pg_dump.args"; echo "DUMP-FALSO"; exit 0;;
-  *"exec -T db psql"*) cat >/dev/null; echo "$args" > "$FAKE_DIR/psql.args"; [ "\${FAKE_PSQL_RC:-0}" = 0 ] || exit "$FAKE_PSQL_RC"; printf '%s' "$FAKE_MIG"; exit 0;;
+  *"exec -T db pg_dump"*) echo "$args" > "$FAKE_DIR/pg_dump.args"; [ "\${FAKE_PGDUMP_RC:-0}" = 0 ] || exit "$FAKE_PGDUMP_RC"; echo "DUMP-FALSO"; exit 0;;
+  *"exec -T db psql"*) cat >/dev/null; echo "$args" > "$FAKE_DIR/psql.args"; [ "\${FAKE_PSQL_RC:-0}" = 0 ] || exit "$FAKE_PSQL_RC"
+    echo x >> "$FAKE_DIR/psql.count"
+    # 2ª leitura (a que o script faz DEPOIS do pg_dump) pode devolver outra lista: simula um migrate rodado no meio
+    if [ -n "\${FAKE_MIG_DEPOIS:-}" ] && [ "$(wc -l < "$FAKE_DIR/psql.count")" -ge 2 ]; then printf '%s' "$FAKE_MIG_DEPOIS"; else printf '%s' "$FAKE_MIG"; fi
+    exit 0;;
   *" build"*) [ -n "\${FAKE_BUILD_SLEEP:-}" ] && sleep "$FAKE_BUILD_SLEEP"; exit "\${FAKE_BUILD_RC:-0}";;
   *"run --rm migrate"*) exit "\${FAKE_MIGRATE_RC:-0}";;
   *"up -d"*) exit "\${FAKE_UP_RC:-0}";;
@@ -107,8 +111,8 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
     setUrl("DATABASE_URL='postgresql://loja:segredo@db:5432/infinity_restaurado'");
     const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK" });
     expect(r.code, r.out).toBe(0);
-    expect(readFileSync(path.join(dir, "psql.args"), "utf8")).toMatch(/psql -U loja -d infinity_restaurado -tA/);
-    expect(readFileSync(path.join(dir, "pg_dump.args"), "utf8")).toMatch(/pg_dump -U loja -d infinity_restaurado -Fc/);
+    expect(readFileSync(path.join(dir, "psql.args"), "utf8")).toContain("psql -h /var/run/postgresql -U loja -d infinity_restaurado -tA");
+    expect(readFileSync(path.join(dir, "pg_dump.args"), "utf8")).toContain("pg_dump -h /var/run/postgresql -U loja -d infinity_restaurado -Fc");
   });
 
   for (const [caso, linhas] of [
@@ -117,6 +121,9 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
     ["duas linhas DATABASE_URL", "DATABASE_URL='postgresql://infinity:segredo@db:5432/infinity_store'\nexport DATABASE_URL=postgresql://x:y@db/outro"],
     ["sem aspas simples", "DATABASE_URL=\"postgresql://infinity:segredo@db:5432/infinity_store\""],
     ["sem DATABASE_URL", "OUTRA='1'"],
+    // o leitor de .env do compose aceita `chave: valor` e vale a ÚLTIMA repetida: o app usaria `outro`
+    ["repetida na forma YAML", "DATABASE_URL='postgresql://infinity:segredo@db:5432/infinity_store'\nDATABASE_URL: 'postgresql://infinity:segredo@db:5432/outro'"],
+    ["linha só com a chave (herda do ambiente)", "DATABASE_URL='postgresql://infinity:segredo@db:5432/infinity_store'\nDATABASE_URL"],
   ] as const) {
     it(`DATABASE_URL fora do formato (${caso}) ⇒ recusa sem mostrar a senha`, () => {
       setUrl(linhas);
@@ -127,6 +134,46 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
       expect(existsSync(path.join(dir, "psql.args"))).toBe(false);
     });
   }
+
+  it("variável PG* no .env.production (PGHOST) ⇒ recusa", () => {
+    setUrl("DATABASE_URL='postgresql://infinity:segredo@db:5432/infinity_store'\nPGHOST='outro'");
+    const r = run([c2]);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("variável PG*");
+    expect(existsSync(path.join(dir, "psql.args"))).toBe(false);
+  });
+
+  it("erro do pg_dump ⇒ recusa, sem dump nem checkout", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_PGDUMP_RC: "1" });
+    expect(r.code, r.out).not.toBe(0);
+    expect(log()).toMatch(/FALHOU na etapa backup/);
+    expect(dumps()).toEqual([]);
+    expect(head()).toBe(c1);
+  });
+
+  it("migrations mudaram durante o backup ⇒ recusa e apaga o dump", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_MIG_DEPOIS: "20260101000000_m1|OK\n20260102000000_m2|OK" });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("MUDARAM durante o backup");
+    expect(dumps()).toEqual([]);
+    expect(head()).toBe(c1);
+  });
+
+  it("commit-alvo inexistente ⇒ falha sem mudar nada", () => {
+    const r = run(["0000000000000000000000000000000000000000"]);
+    expect(r.code, r.out).not.toBe(0);
+    expect(dumps()).toEqual([]);
+  });
+
+  it("em-producao com lixo ⇒ usa o HEAD como commit de onde se sai", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    writeFileSync(path.join(base, "em-producao"), "lixo\n");
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK" });
+    expect(r.code, r.out).toBe(0);
+    expect(dumps().some((f) => f.startsWith(`de-${c1.slice(0, 7)}-`))).toBe(true);
+  });
 
   it("erro do psql ⇒ recusa (falha fechada), sem backup", () => {
     const r = run([c2], { FAKE_PSQL_RC: "2" });
@@ -221,8 +268,18 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
     expect(recusa.out).toContain("20260102000000_m2.down.sql");
     const ok = run(["--conferir-dump", d, c2]);
     expect(ok.code, ok.out).toBe(0);
+    // caminho relativo, lista com lixo, lista vazia, sem .migrations e sem o .dump ⇒ nunca "conferido"
+    expect(run(["--conferir-dump", "de-x-para-y.dump", c2]).code).toBe(2);
+    writeFileSync(`${d}.migrations`, "20260101000000_m1\nlixo\n");
+    expect(run(["--conferir-dump", d, c2]).code).toBe(1);
+    writeFileSync(`${d}.migrations`, "\n");
+    expect(run(["--conferir-dump", d, c2]).code).toBe(1);
     rmSync(`${d}.migrations`);
     expect(run(["--conferir-dump", d, c2]).code).toBe(1);
+    writeFileSync(`${d}.migrations`, "20260101000000_m1\n"); rmSync(d);
+    const semDump = run(["--conferir-dump", d, c2]);
+    expect(semDump.code, semDump.out).toBe(1);
+    expect(semDump.out).toContain("não existe ou está vazio");
   });
 
   it.skipIf(!HAS_FLOCK)("trava: com outra atualização rodando, recusa sem tocar em nada", () => {

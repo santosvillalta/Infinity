@@ -21,7 +21,10 @@ BIN=/opt/infinity/bin
 G=(git -c safe.directory="$REPO" -C "$REPO")
 COMMIT="${1:?uso: $0 <commit do qual estes scripts vieram> [--antes-do-merge]}"
 SHA="$("${G[@]}" rev-parse --verify "$COMMIT^{commit}")"
-if ! "${G[@]}" merge-base --is-ancestor "$SHA" origin/main; then
+# merge-base --is-ancestor: 0 = é ancestral, 1 = não é, outro código = ERRO (nunca tratado como "não é")
+ancestral() { local rc=0; "${G[@]}" merge-base --is-ancestor "$1" "$2" || rc=$?
+  [ "$rc" -le 1 ] || { echo "erro do git ao comparar ${1:0:7} e ${2:0:7} (código $rc) — nada foi instalado"; exit 1; }; return "$rc"; }
+if ! ancestral "$SHA" origin/main; then
   [ "${2:-}" = "--antes-do-merge" ] || { echo "${SHA:0:7} não está na origin/main — nada foi instalado (ensaio de PR: --antes-do-merge)"; exit 1; }
   echo "AVISO: instalando ${SHA:0:7}, que NÃO está na main (ensaio de PR). Reinstale da main depois do merge."
 fi
@@ -30,12 +33,12 @@ if [ -s "$BIN/.commit" ]; then
   # o commit instalado tem de existir no clone (senão não dá para saber se o novo é mais velho): falha FECHADA
   "${G[@]}" cat-file -e "$ANTERIOR^{commit}" 2>/dev/null \
     || { echo "o commit instalado (${ANTERIOR:0:7}) não existe no clone — faça git fetch (inclusive do branch do PR, se foi um ensaio); nada foi instalado"; exit 1; }
-  if [ "$ANTERIOR" != "$SHA" ] && "${G[@]}" merge-base --is-ancestor "$SHA" "$ANTERIOR"; then
+  if [ "$ANTERIOR" != "$SHA" ] && ancestral "$SHA" "$ANTERIOR"; then
     echo "${SHA:0:7} é ANTERIOR ao instalado (${ANTERIOR:0:7}) — reinstalar comandos velhos traria travas velhas; nada foi instalado"; exit 1
   fi
 fi
 SCRIPTS=(01-endurecer.sh 02-ssh-so-chave.sh 03-docker.sh 04-certificado-csr.sh 05-proxy.sh 06-env.sh cloudflare-ips.sh
-  atualizar.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh instalar-comandos.sh)
+  atualizar.sh banco-do-app.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh instalar-comandos.sh)
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # conteúdo de cada script NO COMMIT (falha do git show = para tudo, nunca "hash vazio")
 for s in "${SCRIPTS[@]}"; do "${G[@]}" show "$SHA:scripts/deploy/$s" > "$TMP/$s"; done
@@ -58,7 +61,7 @@ EOF
 cat > /usr/local/bin/infinity-prontidao <<'EOF'
 #!/usr/bin/env bash
 for f in /opt/infinity/alertas/ALERTA-* /etc/infinity/ALERTA-*; do
-  if [ -f "$f" ] && [ ! -L "$f" ]; then echo "*** ALERTA: $(head -c 600 "$f" | tr -d '\000-\010\013-\037\177')"; fi
+  if [ -f "$f" ] && [ ! -L "$f" ]; then echo "*** ALERTA: $(timeout 2 dd if="$f" iflag=nofollow,nonblock bs=600 count=1 2>/dev/null | tr -d '\000-\010\013-\037\177')"; fi
 done
 cd /opt/infinity/app && exec docker compose --env-file .env.production -f docker-compose.prod.yml run --rm -T \
   -e UPLOAD_DIR=/data/uploads -e PRIVATE_UPLOAD_DIR=/data/private migrate pnpm ops:readiness "$@"
@@ -78,7 +81,7 @@ EOF
 cat > /etc/update-motd.d/90-infinity-alertas <<'EOF'
 #!/bin/sh
 for f in /opt/infinity/alertas/ALERTA-* /etc/infinity/ALERTA-*; do
-  if [ -f "$f" ] && [ ! -L "$f" ]; then echo; echo "*** ALERTA INFINITY: $(head -c 600 "$f" | tr -d '\000-\010\013-\037\177')"; fi
+  if [ -f "$f" ] && [ ! -L "$f" ]; then echo; echo "*** ALERTA INFINITY: $(timeout 2 dd if="$f" iflag=nofollow,nonblock bs=600 count=1 2>/dev/null | tr -d '\000-\010\013-\037\177')"; fi
 done
 exit 0
 EOF

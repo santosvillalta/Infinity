@@ -178,15 +178,19 @@ não tem schema próprio) continuam sendo responsabilidade de quem escolhe o com
 do 1º ensaio): [`docs/evidence/deploy-fase0/ensaio-trava-volta.log`](../evidence/deploy-fase0/ensaio-trava-volta.log). Caminhos,
 nesta ordem de preferência:
 1. **Para a frente:** corrigir o defeito num commit novo (revisado) e atualizar. É o caminho normal.
-2. **Restaurar** um dump `de-<A>-para-<B>-…` (ou o backup R-04) num banco NOVO e voltar o código a um commit `<C>` — **só se**
-   `infinity-atualizar --conferir-dump <arquivo.dump> <C>` disser "conferido". O **nome** do dump diz de onde se saiu, mas o que
-   vale é a **lista** `….dump.migrations`: depois de uma atualização que falhou na subida, o banco do dump já pode estar no schema
-   de `<B>`, e voltar o código para `<A>` sobre ele seria o mesmo risco que a trava evita (o `--conferir-dump` recusa com código 3
-   e lista os `down.sql`). Sem o arquivo `.migrations`, não restaure por este caminho. Procedimento do restauro:
-   `scripts/ops/restore.sh` e R-04, com revisão — pedido pago, estorno e cadastro feitos depois do dump somem do banco restaurado
-   e precisam ser reconciliados com o Mercado Pago. Ao terminar, o `DATABASE_URL` aponta para o banco restaurado **no mesmo
-   formato** (`postgresql://<usuário>:<senha>@db:5432/<banco>`, uma linha), e o commit `<C>` é escrito em
-   `/opt/infinity/em-producao`; a trava e o backup passam a ler esse banco, o mesmo do app.
+2. **Restaurar** um banco e voltar o código a um commit `<C>`, com revisão (pedido pago, estorno e cadastro feitos depois do dump
+   somem do banco restaurado e precisam ser reconciliados com o Mercado Pago). Passo a passo:
+   1. Pré-checagem (dump local `de-<A>-para-<B>-…`): `infinity-atualizar --conferir-dump /opt/infinity/backups/<arquivo>.dump <C>`
+      tem de dizer "conferido". O **nome** do dump diz de onde se saiu, mas o que vale é a **lista** `….dump.migrations`: depois
+      de uma atualização que falhou na subida, o banco do dump já pode estar no schema de `<B>`, e voltar para `<A>` seria o
+      mesmo risco que a trava evita (recusa com código 3 e os `down.sql`). Sem o `.migrations`, ou com o backup do R-04 (que
+      não grava essa lista), **pule** a pré-checagem — o passo 4 é a checagem que vale.
+   2. `infinity-compose stop app worker backup`; restaurar num banco NOVO do mesmo Postgres (`scripts/ops/restore.sh` ou
+      `pnpm ops:backup-restore` do R-04) e conferir as contagens.
+   3. Trocar a linha do `DATABASE_URL` no `.env.production` para o banco restaurado, **no mesmo formato e numa linha só**
+      (`DATABASE_URL='postgresql://<usuário>:<senha>@db:5432/<banco>'`; nada de `?`, segunda linha ou variável `PG*`).
+   4. `infinity-atualizar <C>`: a trava agora lê o banco **restaurado** (o do `DATABASE_URL`) e recusa se ele tiver migration
+      que `<C>` não conhece; se passar, faz o backup dele, o checkout de `<C>`, o build e sobe — e grava `em-producao`.
 3. **`down.sql`** na ordem inversa, cada um com o **ensaio** que ele próprio pede (banco `_test` descartável primeiro), parando
    `app worker backup` antes — e só então voltar o código. Migration **sem** `down.sql` não volta: só para a frente.
 - **Fase 0 inteira** (não há dado de cliente): recriar o ambiente — `infinity-compose down` (sem `-v`, os volumes ficam) e subir
@@ -210,10 +214,13 @@ Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0":
 (`limit_except POST { deny all; }`), `auth_basic off`, `limit_req`, corpo de no máximo 64 KB e `proxy_pass` para a **URI fixa**
 da rota (os parâmetros `?data.id=…&type=…` seguem, o caminho não). Ligar = descomentar, rodar o script, com revisão. O app já
 confere a assinatura (`MP_WEBHOOK_SECRET`) e consulta o pagamento no Mercado Pago antes de qualquer efeito. **No Cloudflare**, a
-proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago (servidor, sem navegador): criar em **Segurança → WAF
-→ Regras personalizadas** uma regra **"Ignorar"** (*Skip*) para `URI Path` igual a `/api/webhooks/mercadopago` **e** método
-`POST`, pulando *Bot Fight Mode*/gerenciador de bots e as regras gerenciadas — só para essa rota, e anotar a data. Conferir no
-painel do Mercado Pago (notificações) que a entrega chega com 200.
+proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago (servidor, sem navegador):
+- criar em **Segurança → WAF → Regras personalizadas** uma regra **"Ignorar"** (*Skip*) para `URI Path` igual a
+  `/api/webhooks/mercadopago` **e** método `POST`, pulando as regras gerenciadas, o *Browser Integrity Check* e o *Security Level*
+  — só para essa rota; **nunca** uma regra ampla de "Permitir" por IP;
+- **no plano Free, o *Bot Fight Mode* não pode ser pulado por regra** (só o *Super Bot Fight Mode*, dos planos pagos): se ele
+  barrar o Mercado Pago, **desligar o Bot Fight Mode** (Segurança → Bots) durante a homologação e anotar a data para religar;
+- conferir no painel do Mercado Pago (notificações) que a entrega chega com 200.
 
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |
