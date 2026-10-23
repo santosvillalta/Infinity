@@ -1,0 +1,456 @@
+=== tests/db/privacy-anonymize-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/
+[e-mail:dev] para=pasta-errada@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01
+[e-mail:dev] para=ciclo-travas@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40P01`. Message: `ERROR: deadlock detected
+DETAIL: Process 4170 waits for ShareLock on transaction 584587; blocked by process 4167.
+Process 4167 waits for ShareLock on transaction 584588; blocked by process 4170.
+HINT: See server log for query details.`
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda
+[e-mail:dev] para=vivo-plantado@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda
+[e-mail:dev] para=vivo-plantado@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > pedido de OUTRA conta viva com a foto anonimizada: o pagamento recusa dizendo o motivo, não 'não encontrado'
+[e-mail:dev] para=outra-conta-viva@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+[e-mail:dev] para=marca-divergente@exemplo.com assunto=Pedido 6 entregue
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts (9 tests | 8 failed) 15737ms
+   × MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > pasta SEM private/ (ex.: a de cima ou outra qualquer) com lápide que tem arquivo → recusa, nada muda, marca aberta 369ms
+     → expected +0 to be 2 // Object.is equality
+   × MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > private/ existe mas NENHUM dos arquivos da lápide está lá → ficam pendentes, marca ABERTA, saída com erro 279ms
+     → expected +0 to be 1 // Object.is equality
+   × BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01 1699ms
+     → 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40P01`. Message: `ERROR: deadlock detected
+DETAIL: Process 4170 waits for ShareLock on transaction 584587; blocked by process 4167.
+Process 4167 waits for ShareLock on transaction 584588; blocked by process 4170.
+HINT: See server log for query details.`
+   × BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > se o banco derrubar a anonimização por concorrência, o comando diz isso em português (sem o erro cru) e nada muda 4ms
+     → o comando reconhece o 40P01: expected false to be true // Object.is equality
+   × baixas da conferência do delta > down.sql: liga ON_ERROR_STOP sozinho e só libera com lista_salva VERDADEIRO 7ms
+     → a 1ª linha de código liga ON_ERROR_STOP: expected '\if :{?lista_salva}' to be '\set ON_ERROR_STOP on' // Object.is equality
+   × baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda 972ms
+     → expected +0 to be 1 // Object.is equality
+   × baixas da conferência do delta > pedido de OUTRA conta viva com a foto anonimizada: o pagamento recusa dizendo o motivo, não 'não encontrado' 541ms
+     → expected 'DomainError' to be 'ConflictError' // Object.is equality
+   ✓ baixas da conferência do delta > A-B2 isolado: código de 'Meus pedidos' emitido ANTES não vale depois que a foto do pedido é anonimizada (cadastro vivo) 1099ms
+   × baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada) 1233ms
+     → expected undefined to be 1 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > pasta SEM private/ (ex.: a de cima ou outra qualquer) com lápide que tem arquivo → recusa, nada muda, marca aberta
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:83:135
+     81|       const { runPrivacyReapply } = await reapplyCli();
+     82|       const io = collect();
+     83|       expect(await runPrivacyReapply(["--lista", write("a.json", listT…
+       |                                                                                                                                       ^
+     84|       expect(io.lines.join("\n")).toMatch(/private/);
+     85|       expect((await db.customer.findUniqueOrThrow({ where: { id: custo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > private/ existe mas NENHUM dos arquivos da lápide está lá → ficam pendentes, marca ABERTA, saída com erro
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:97:135
+     95|       const { runPrivacyReapply } = await reapplyCli();
+     96|       const io = collect();
+     97|       expect(await runPrivacyReapply(["--lista", write("b.json", listT…
+       |                                                                                                                                       ^
+     98|       expect(io.lines.join("\n")).toMatch(/nenhum dos \d+ arquivo/i);
+     99|       expect(await openMarks()).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > o 'Pagar' segura a trava do pedido e grava a reserva (que toca o cadastro): a anonimização espera e termina, sem 40P01
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `40P01`. Message: `ERROR: deadlock detected
+DETAIL: Process 4170 waits for ShareLock on transaction 584587; blocked by process 4167.
+Process 4167 waits for ShareLock on transaction 584588; blocked by process 4170.
+HINT: See server log for query details.`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ resolveSubject src/modules/privacy/privacy-anonymize.service.ts:54:7
+     52|   // espera a anonimização e, depois, encontra a lápide (payOrder/open…
+     53|   const rows = lock
+     54|     ? await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::…
+       |       ^
+     55|         FROM orders o WHERE o.customer_id = ${customerId}::uuid OR low…
+     56|     : await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::…
+ ❯ db.$transaction.timeout src/modules/privacy/privacy-anonymize.service.ts:276:15
+ ❯ Proxy._transactionWithCallback node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Module.executeAnonymization src/modules/privacy/privacy-anonymize.service.ts:274:13
+ ❯ runPrivacyAnonymize scripts/ops/privacy-anonymize-cli.ts:124:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > BAIXA-1 — sem ciclo de travas entre 'Pagar' e a anonimização > se o banco derrubar a anonimização por concorrência, o comando diz isso em português (sem o erro cru) e nada muda
+AssertionError: o comando reconhece o 40P01: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:144:66
+    142|   it("se o banco derrubar a anonimização por concorrência, o comando d…
+    143|     const src = readFileSync(path.resolve(__dirname, "../../scripts/op…
+    144|     expect(src.includes("40P01"), "o comando reconhece o 40P01").toBe(…
+       |                                                                  ^
+    145|     expect(src.includes("derrubou esta tentativa por concorrência"), "…
+    146|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > down.sql: liga ON_ERROR_STOP sozinho e só libera com lista_salva VERDADEIRO
+AssertionError: a 1ª linha de código liga ON_ERROR_STOP: expected '\if :{?lista_salva}' to be '\set ON_ERROR_STOP on' // Object.is equality
+
+Expected: "\set ON_ERROR_STOP on"
+Received: "\if :{?lista_salva}"
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:154:70
+    152|     const BS = String.fromCharCode(92);
+    153|     const first = sql.find((l) => l.trim() && !l.trim().startsWith("--…
+    154|     expect(first?.trim(), "a 1ª linha de código liga ON_ERROR_STOP").t…
+       |                                                                      ^
+    155|     expect(sql.some((l) => l.trim() === `${BS}if :lista_salva`), "list…
+    156|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > --marcar-restaurado num banco VIVO não anonimiza quem tem pedido em aberto (lista plantada): recusa e nada muda
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:166:174
+    164|     const { runPrivacyReapply } = await reapplyCli();
+    165|     const io = collect();
+    166|     expect(await runPrivacyReapply(["--lista", write("plantada.json", …
+       |                                                                                                                                                                              ^
+    167|     expect(io.lines.join("\n")).toMatch(/em aberto|não entregue/i);
+    168|     expect((await db.customer.findUniqueOrThrow({ where: { id: c } }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > pedido de OUTRA conta viva com a foto anonimizada: o pagamento recusa dizendo o motivo, não 'não encontrado'
+AssertionError: expected 'DomainError' to be 'ConflictError' // Object.is equality
+
+Expected: "ConflictError"
+Received: "DomainError"
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:176:23
+    174|     await db.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_s…
+    175|     const err = await Pay.payOrder({ orderId: o.orderId, method: "pix"…
+    176|     expect(err?.name).toBe("ConflictError");
+       |                       ^
+    177|     expect(err?.message).toMatch(/fale conosco/i);
+    178|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/db/privacy-anonymize-review2.test.ts > baixas da conferência do delta > marca de cupom da lista com o MESMO id e dados diferentes do banco aparece (não some calada)
+AssertionError: expected undefined to be 1 // Object.is equality
+
+- Expected: 
+1
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-anonymize-review2.test.ts:207:80
+    205|     await closeMarks(); await db.$executeRaw`INSERT INTO privacy_resto…
+    206|     const r = await Tomb.reapplyTombstones(db, list, {});
+    207|     expect((r as unknown as { marcasDivergentes?: number }).marcasDive…
+       |                                                                                ^
+    208|     await closeMarks();
+    209|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 1 passed (9)
+   Start at  00:37:48
+   Duration  23.40s (transform 2.23s, setup 71ms, collect 6.69s, tests 15.74s, environment 0ms, prepare 363ms)
+
+=== exit 1 tests/db/privacy-anonymize-review2.test.ts
+=== tests/db/privacy-anonymize-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova)
+[e-mail:dev] para=corrida-pagar@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)
+[e-mail:dev] para=corrida-cpro@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando)
+[e-mail:dev] para=hora-lista@exemplo.com assunto=Pedido 7 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-analise@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-efeitos@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-devolucao@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-sessao-aberta@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-orfa@exemplo.com assunto=Pedido 13 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-disputa2@exemplo.com assunto=Pedido 14 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 15 entregue
+
+ ✓ tests/db/privacy-anonymize-review.test.ts (19 tests) 28137ms
+   ✓ A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > sem --identidade, ou com valor fora da lista, recusa sem mudar nada 590ms
+   ✓ A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar 2398ms
+   ✓ A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa 1549ms
+   ✓ A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado) 1668ms
+   ✓ A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova) 1038ms
+   ✓ A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão) 886ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M1: a lápide reaplicada é a UNIÃO (lista ∪ banco): o arquivo e a marca do cupom que só a lista tinha continuam lá 670ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M2: EBUSY ao apagar da pasta restaurada mantém a marca ABERTA, o comando sai com erro e a prontidão bloqueia 980ms
+   ✓ B-M1/B-M2/B-M3 — a lista de fora é a prova > B-M3: o nome da lista leva a hora da EXPORTAÇÃO (não a do início do comando) 1299ms
+   ✓ baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência 7090ms
+   ✓ baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre 1224ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  00:38:15
+   Duration  34.58s (transform 2.11s, setup 39ms, collect 5.67s, tests 28.14s, environment 0ms, prepare 266ms)
+
+=== exit 0 tests/db/privacy-anonymize-review.test.ts
+=== DONE

@@ -176,6 +176,7 @@ describe("A-M2 — corrida 'Pagar' × anonimização", () => {
     expect(r.code).toBe(0);
     expect(r.blockedBeforeRelease).toBe(true);
     expect(r.result.ok).toBe(false);
+    expect(r.result.ok ? null : r.result.e.name, "recusado como pedido inexistente (não por deadlock)").toBe("NotFoundError");
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(before);
   }, 60_000);
   it("Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)", async () => {
@@ -188,6 +189,7 @@ describe("A-M2 — corrida 'Pagar' × anonimização", () => {
       expect(r.code).toBe(0);
       expect(r.blockedBeforeRelease).toBe(true);
       expect(r.result.ok).toBe(false);
+      expect(r.result.ok ? null : r.result.e.name, "recusado como pedido inexistente (não por deadlock)").toBe("NotFoundError");
       expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(0);
     } finally { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); }
   }, 60_000);
