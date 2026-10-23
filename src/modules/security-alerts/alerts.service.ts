@@ -11,6 +11,7 @@ import { loadEmailBrand } from "@/modules/notifications/email-brand";
 import { supportConfig } from "@config/support";
 import { ALERT_KINDS, ALERT_TEMPLATES, alertConfig, alertTemplate, kindOfTemplate, type AlertKind } from "@config/security-alerts";
 import { buildAlertEmail } from "./alert-email";
+import { resolveAlertOrders } from "./alert-orders";
 import { kindOfRow, selectAlertGroups, type AuditRow } from "./alert-rules";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -168,6 +169,8 @@ export async function renderAlertDelivery(template: string, auditId: string, eve
   const ids = [...new Set(events.flatMap((e) => [e.actorId, e.action.startsWith("user.") || e.action.startsWith("auth.mfa.") || e.action.startsWith("auth.login.second_factor") ? e.entityId : null,
     e.action === "auth.stepup.session_revoked" ? userId(obj(e.after).userId) : null]).filter((x): x is string => !!x && UUID.test(x)))];
   const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
-  const mail = buildAlertEmail({ kind, events, total: events.length, capped: loaded.capped.has(kind), now: anchor.createdAt, base, names: Object.fromEntries(users.map((u) => [u.id, u.name])), brand: await loadEmailBrand({ contacts: false }), previousDestination });
+  // alerta de dinheiro: o número do pedido de cada ocorrência (M-2 da revisão do #86). Falha ao achar NUNCA derruba o alerta: o e-mail sai sem o número
+  const orders = kind === "payment_anomaly" ? await resolveAlertOrders(events).catch((): Record<string, { id: string; number: string }> => ({})) : undefined;
+  const mail = buildAlertEmail({ kind, events, total: events.length, capped: loaded.capped.has(kind), now: anchor.createdAt, base, names: Object.fromEntries(users.map((u) => [u.id, u.name])), orders, brand: await loadEmailBrand({ contacts: false }), previousDestination });
   return { to, mail };
 }

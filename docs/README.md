@@ -60,6 +60,7 @@
 | | [`R-33_R-57_IP_CONFIAVEL.md`](05-seguranca/R-33_R-57_IP_CONFIAVEL.md) | limites por IP só pela origem confiável (loja e login do painel) | referência |
 | | [`R-87_PEDIDO_SEM_CONTA.md`](05-seguranca/R-87_PEDIDO_SEM_CONTA.md) | pedido feito sem entrar na conta: a conta nunca muda; cancelamento, troca e devolução pelo site sem conta (lei) | vivo |
 | | [`R-104_CONTA_NAO_HERDA_DADOS.md`](05-seguranca/R-104_CONTA_NAO_HERDA_DADOS.md) | R-104: a conta nova não herda nome, telefone e CPF de quem comprou sem conta com o mesmo e-mail | vivo |
+| | [`ALERTA_DINHEIRO_QUAL_PEDIDO.md`](05-seguranca/ALERTA_DINHEIRO_QUAL_PEDIDO.md) | M-2 da revisão do #86: o e-mail "atenção no dinheiro" diz QUAL pedido (número) e o botão abre o pedido, não o Centro de atenção; de onde vem o pedido, falhas e rollback. |
 | | [`ALERTAS_SEGURANCA_EMAIL.md`](05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) | R-23: alertas por e-mail ao dono (login errado, aparelho novo, estorno, dinheiro, papéis, dados da Empresa): detecção por varredura da auditoria, agrupada, mascarada | vivo |
 | | [`R-103_DESISTENCIA_A_CAMINHO.md`](03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md) | R-103: desistir pelo site com o pedido a caminho (vira devolução "pedida antes da entrega") | vivo |
 | | [`R-52_PRODUCAO_SEM_POLITICA_IP.md`](05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md) | produção não sobe sem a política de IP (`CLIENT_IP_SOURCE`) | referência |

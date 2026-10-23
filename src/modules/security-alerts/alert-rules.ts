@@ -41,6 +41,30 @@ export function kindOfRow(r: Pick<AuditRow, "action" | "entityId" | "before" | "
   }
   return kind;
 }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Só um UUID de verdade passa (nada de texto livre num link ou numa consulta); qualquer outra coisa → `null`. */
+export const asUuid = (v: unknown): string | null => (typeof v === "string" && UUID.test(v) ? v : null);
+
+/** De onde sai o pedido de uma ocorrência de dinheiro: o próprio pedido, um pagamento ou uma sessão de checkout (o serviço troca o id pelo pedido). */
+export type OrderRef = { orderId: string } | { payment: string } | { session: string };
+/**
+ * Pedido que a linha de auditoria de dinheiro cita (M-2 da revisão do #86, para o e-mail dizer QUAL pedido), ou `null` quando não há pedido ligado:
+ * cobrança órfã e cobrança retida por conflito (a sessão não é o pedido certo) nunca viram pedido. Ids que não são UUID também não.
+ */
+export function orderRefOf(r: Pick<AuditRow, "action" | "entityType" | "entityId" | "after">): OrderRef | null {
+  if (r.action === "checkout_charge.orphan") return null;
+  const after = asObj(r.after);
+  if (r.action === "checkout_charge.held" && after.verdict === "held_conflict") return null;
+  // a ENTIDADE manda: o pedido que a linha de auditoria diz ser o alvo vence qualquer `orderId` solto no detalhe (um gravador futuro não troca o pedido)
+  const id = asUuid(r.entityId);
+  if (id && r.entityType === "order") return { orderId: id };
+  const direct = asUuid(after.orderId);
+  if (direct) return { orderId: direct };
+  if (!id) return null;
+  if (r.entityType === "payment") return { payment: id };
+  if (r.entityType === "checkout_session") return { session: id };
+  return null;
+}
 /** Valor do estorno na auditoria (`after.amountCents`), ou `null` se ausente/estranho. */
 export const refundCents = (r: AuditRow): number | null => { const v = asObj(r.after).amountCents; return typeof v === "number" && Number.isFinite(v) ? v : null; };
 /** Conta (e-mail) de uma tentativa de login na auditoria, minúscula; ausente → "?". */
