@@ -250,14 +250,19 @@ Recomendação técnica: **A e C ao terminar a implantação** (baratas e fecham
 aceitar digitar uma senha a mais nas atualizações.
 
 ## 12. O que falta ao dono (fase 0)
-1. Trocar os servidores DNS no registro.br para os do Cloudflare (zona ativa) → certificado de origem → "Full (strict)".
-2. Escolher a senha da porta (`infinity-senha-porta`).
-3. Criar o administrador (`infinity-criar-admin`), trocar a senha e ligar as duas etapas.
-4. Painel → Empresa: razão social, CNPJ, endereço, CEP de origem, e-mails de contato, avisos de venda e alertas de segurança;
+1. ~~Trocar os servidores DNS no registro.br para os do Cloudflare (zona ativa) → certificado de origem → "Full (strict)".~~ Feito em 23/10/2026.
+2. ~~Escolher a senha da porta (`infinity-senha-porta`).~~ Feito em 23/10/2026.
+3. Criar o administrador (`infinity-criar-admin`) ✔, ligar as duas etapas ✔ (23/10/2026) e **trocar a senha inicial** (pendente).
+4. **Monitor externo do `/api/health`** (G-OBSERVABILITY, R-23), conta **do dono** num serviço grátis (UptimeRobot ou parecido):
+   monitor HTTP(s) de `https://infinityled.com.br/api/health` a cada 5 minutos, alerta por e-mail ao dono. O `/api/health` fica
+   fora da senha de porta (conferido: 200 sem senha) e devolve 503 se o banco cair, então o monitor pega app **e** banco. Motivo:
+   em 23/10/2026 o VPS foi desligado duas vezes pela Hostinger (cortes às 15:30 e 15:59, de volta às 17:47), e ninguém seria
+   avisado. Anotar a data em que o monitor foi criado; ele é uma das peças do `ALERTS_CONFIGURED_AT`, não todas.
+5. Painel → Empresa: razão social, CNPJ, endereço, CEP de origem, e-mails de contato, avisos de venda e alertas de segurança;
    políticas (privacidade, trocas, envio).
-5. Resend com domínio verificado (SPF/DKIM/DMARC — mexe nos registros de e-mail do Cloudflare, com o técnico) → `RESEND_API_KEY`.
-6. Backup fora do servidor (R-04): destino, chave pública, teste de restauração, declarações.
-7. Mercado Pago (homologação R-06), nota fiscal (`ops:fiscal-declare`), alertas (R-23), Google (opcional, guia próprio).
+6. Resend com domínio verificado (SPF/DKIM/DMARC — mexe nos registros de e-mail do Cloudflare, com o técnico) → `RESEND_API_KEY`.
+7. Backup fora do servidor (R-04): destino, chave pública, teste de restauração, declarações.
+8. Mercado Pago (homologação R-06), nota fiscal (`ops:fiscal-declare`), alertas (R-23), Google (opcional, guia próprio).
 
 ## Análise de impacto e rollback desta mudança
 - **Repositório:** só documentação e scripts em `scripts/deploy/` (nenhum código da loja, schema, migration ou teste muda).
