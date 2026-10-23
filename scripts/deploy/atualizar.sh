@@ -39,14 +39,18 @@ trap 'falhou' ERR
 
 dc ps --status running --quiet db | grep -q . || { echo "o banco não está no ar — sem backup, nada muda (suba o db: infinity-compose up -d db)"; exit 1; }
 # estado das migrations no banco: migration que FALHOU (sem fim) trava tudo; aplicada que o alvo não conhece = recusa
-MIG="$(printf '%s\n' "select migration_name || '|' || (finished_at is not null) from _prisma_migrations where rolled_back_at is null order by 1;" \
+# (um boolean concatenado vira 'true'/'false', não 't'/'f': o marcador é escrito por extenso no SQL)
+MIG="$(printf '%s\n' "select migration_name || case when finished_at is null then '|FALHOU' else '|OK' end from _prisma_migrations where rolled_back_at is null order by 1;" \
   | dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA')"
 [ -n "$MIG" ] || { echo "não consegui ler as migrations aplicadas — nada mudou"; exit 1; }
-if printf '%s\n' "$MIG" | grep -q '|f$'; then
-  echo "RECUSADO: há migration que FALHOU no banco (sem fim registrado):"; printf '%s\n' "$MIG" | sed -n 's/|f$//p' | sed 's/^/  /'
+if printf '%s\n' "$MIG" | grep -q '|FALHOU$'; then
+  echo "RECUSADO: há migration que FALHOU no banco (sem fim registrado):"; printf '%s\n' "$MIG" | sed -n 's/|FALHOU$//p' | sed 's/^/  /'
   echo "Resolva antes (prisma migrate resolve, com revisão) — nada mudou."; exit 3
 fi
-APLICADAS="$(printf '%s\n' "$MIG" | sed -n 's/|t$//p')"
+APLICADAS="$(printf '%s\n' "$MIG" | sed -n 's/|OK$//p')"
+# toda linha tem de ter virado nome de migration: lista vazia ou formato inesperado = RECUSA (nunca "nada falta")
+[ -n "$APLICADAS" ] && [ "$(printf '%s\n' "$APLICADAS" | wc -l)" -eq "$(printf '%s\n' "$MIG" | wc -l)" ] \
+  || { echo "não entendi a lista de migrations do banco — nada mudou"; exit 1; }
 NO_ALVO="$(git ls-tree --name-only "$NOVO" prisma/migrations/ | sed 's#^prisma/migrations/##')"
 FALTAM="$(comm -23 <(printf '%s\n' "$APLICADAS" | sed '/^$/d' | sort) <(printf '%s\n' "$NO_ALVO" | sort))"
 if [ -n "$FALTAM" ]; then
