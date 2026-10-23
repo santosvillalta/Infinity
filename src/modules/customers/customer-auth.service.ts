@@ -41,7 +41,10 @@ const nameSchema = z.string().trim().min(2).max(120).refine((v) => !hasControlCh
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list"] as const;
+/** LGPD, PR-L3 (R-08 §15): `account_delete`, `email_change_current` e `email_change_new` — códigos da conta presos à SESSÃO que os pediu. */
+export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "account_delete", "email_change_current", "email_change_new"] as const;
+/** Códigos de CONTA (contam juntos no teto do R-88; ver `issueCode`). */
+const ACCOUNT_PURPOSES: readonly Purpose[] = ["verify_email", "password_reset", "account_delete", "email_change_current", "email_change_new"];
 export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
@@ -96,7 +99,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice" | "email_change", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 /**
  * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro
@@ -204,7 +207,12 @@ export async function purgeAccessCodeFailures() {
  * pedido/orçamento, que só existem quando há pedido/orçamento (revisão do PR #34, achado 1, e do delta). Sem emitir, a
  * transação ainda grava e apaga uma marca (como a validação uniforme do SEC-01): o commit espera o flush do WAL do mesmo jeito.
  */
-async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
+/**
+ * `browser`: o código só vale no navegador (sessão) que o pediu — o SHA-256 entra no HMAC do código (como o pedido/orçamento entra), sem
+ * coluna: o `CHECK` do banco reserva `binding_hash` à confirmação do cadastro (`verify_email`). Em outro navegador, o código certo não
+ * confere e conta como tentativa errada. `target`: o destino mascarado que o e-mail do código mostra (troca de e-mail, PR-L3).
+ */
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; browser?: string; target?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
   const code = newCode();
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
   const outcome = await db.$transaction(async (tx) => {
@@ -214,10 +222,10 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
     // Revisão do delta do PR #34 (achado 1, ALTA): códigos de CONTA (confirmar e-mail, redefinir senha) contam só os de conta —
     // os de pedido/orçamento só existem quando há pedido/orçamento, e quem sabe a senha de uma conta não confirmada veria a
     // diferença nos logins seguintes. Códigos de consulta contam todos (o envio total fica em até 2 × o teto por endereço).
-    const account = purpose === "verify_email" || purpose === "password_reset";
+    const account = ACCOUNT_PURPOSES.includes(purpose);
     const [issued] = account
       ? await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
-          WHERE email = ${email} AND purpose IN ('verify_email', 'password_reset') AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
+          WHERE email = ${email} AND purpose = ANY(${[...ACCOUNT_PURPOSES]}::text[]) AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
       : await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
           WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
     if (locked || issued!.n >= C.code.maxIssuedPerWindow) {
@@ -226,7 +234,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
       return locked ? "locked" as const : "capped" as const;
     }
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
-    await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
+    await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId ?? o.browser ?? null), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
     return "issued" as const;
   });
@@ -235,7 +243,8 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
-  else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  else if (purpose === "verify_email" || purpose === "password_reset" || purpose === "account_delete") void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes, target: o.target ?? "" });
   return "issued";
 }
 
@@ -244,7 +253,7 @@ type Consumed = { ok: true; pendingPasswordHash: string | null } | { ok: false; 
  * Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. R-88: no teto de
  * erradas, recusa ANTES de conferir (nem o certo vale; nada é gravado); errar grava a tentativa, exista ou não código.
  */
-async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}): Promise<Consumed> {
+async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string; browser?: string } = {}): Promise<Consumed> {
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null; const binding = o.binding ?? null;
   await lockCodeScope(tx, email, purpose);
   if (await wrongCapReached(tx, email, purpose)) return { ok: false, locked: true };
@@ -256,7 +265,7 @@ async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose:
     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
   const row = rows[0];
   if (!row || row.attempts >= C.code.maxAttempts) { await recordWrongAttempt(tx, email, purpose); return { ok: false, locked: false }; }
-  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId))) {
+  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId ?? o.browser ?? null))) {
     await tx.customerAccessCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 }, ...(row.attempts + 1 >= C.code.maxAttempts ? { consumedAt: new Date() } : {}) } });
     await recordWrongAttempt(tx, email, purpose);
     return { ok: false, locked: false };
@@ -565,6 +574,25 @@ export async function getCustomerSecurity(customerId: string) {
     db.customerSession.count({ where: { customerId, revokedAt: null, expiresAt: { gt: new Date() } } }),
   ]);
   return { hasPassword: !!c?.passwordHash, passwordChangedAt: c?.passwordChangedAt ?? null, activeSessions: sessions };
+}
+
+// ---------------------------------------------------------------- códigos da conta presos à sessão (LGPD, PR-L3)
+export type SessionCodePurpose = "account_delete" | "email_change_current" | "email_change_new";
+/** O e-mail como o cadastro o guarda (minúsculas, sem o domínio anonimizado) — a mesma regra de toda entrada de e-mail da conta. */
+export const parseAccountEmail = (v: unknown) => emailSchema.safeParse(v);
+/**
+ * R-08 §15: código de exclusão ou de troca de e-mail para `email`, preso à SESSÃO que o pediu (o SHA-256 do token no HMAC do código).
+ * Todas as regras do R-88. `locked`/`capped` não mudam a resposta de quem chama (a tela é neutra; o bloqueio aparece ao validar).
+ */
+export async function issueSessionCode(email: string, purpose: SessionCodePurpose, sessionToken: string, o: { target?: string } = {}) {
+  return issueCode(email, purpose, { browser: sessionTokenHash(sessionToken), target: o.target });
+}
+/** Consome o código da sessão — transação própria: a tentativa errada persiste (R-88). */
+export async function consumeSessionCode(email: string, purpose: SessionCodePurpose, rawCode: unknown, sessionToken: string): Promise<"ok" | "invalid" | "locked"> {
+  const code = codeSchema.safeParse(rawCode);
+  if (!code.success || !validToken(sessionToken)) return "invalid";
+  const r = await db.$transaction((tx) => consumeCode(tx, email, purpose, code.data, { browser: sessionTokenHash(sessionToken) }));
+  return r.ok ? "ok" : r.locked ? "locked" : "invalid";
 }
 
 // ---------------------------------------------------------------- consulta de pedido sem conta

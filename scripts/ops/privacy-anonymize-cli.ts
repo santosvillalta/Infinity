@@ -145,6 +145,7 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
     for (const x of r.reasons) err(`  - ${x}`);
     return 1;
   }
+  if (r.status === "aborted") { err("Nada foi mudado (a conferência final recusou)."); return 1; }   // só com `guard` (PR-L3); o comando não usa
   const c = r.counts;
   out(`Anonimizado. Pedidos com o e-mail trocado: ${c.pedidos} · orçamentos: ${c.orcamentos} · conversas: ${c.conversas} · pós-vendas: ${c.posVendas} · arquivos apagados: ${c.arquivos - r.filesPending} · auditorias com o destinatário trocado: ${c.auditoriasTrocadas} · registros de estatística apagados: ${c.estatisticasApagadas}.`);
   if (r.filesPending) err(`ATENÇÃO: ${r.filesPending} arquivo(s) não saíram do armazenamento agora. Rode \`pnpm ops:privacy-tombstones --exportar\` para tentar de novo (a prontidão avisa).`);

@@ -143,3 +143,34 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     items: maintenance ? [] : q.items.map((i) => ({ name: i.productId ? i.description : null, quantity: i.quantity })),
     issueGroups: [...new Set(q.issues.map((i) => groupByCode(i.groupCode)?.label ?? i.groupCode))], photos: q.attachments.length }, brand) };
 }
+
+// ------------------------------------------------------------------ LGPD, PR-L3 (R-08 §15): avisos de privacidade ao dono
+export type PrivacyOwnerNotice = "deletion_blocked" | "email_change_contested";
+/** Monta o aviso SEM dado pessoal (nem nome, nem e-mail): só o que aconteceu e onde agir. Exportado para teste e para as capturas. */
+export function privacyOwnerNoticeEmail(kind: PrivacyOwnerNotice, brand?: EmailBrand): RenderedEmail {
+  if (kind === "deletion_blocked") return renderEmail({
+    subject: "Exclusão de conta bloqueada (LGPD)", title: "Uma exclusão de conta não foi concluída", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente pediu, pela conta, para excluir os dados. Na data marcada (7 dias depois do pedido), ainda havia pedido, pagamento, devolução ou conversa em andamento, então a exclusão NÃO foi feita e nada foi apagado."),
+      para(bold("O que fazer:"), " o cliente já recebeu um e-mail explicando. Quando o que está em andamento terminar, ele pode pedir de novo. Se ele procurar o atendimento, o técnico vê os motivos com `pnpm ops:privacy-anonymize` (prévia, sem apagar nada)."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+  return renderEmail({
+    subject: "Troca de e-mail contestada (LGPD)", title: "Um cliente disse \"não fui eu\" numa troca de e-mail", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente usou o link \"Não fui eu\" depois de uma troca de e-mail da conta, mas o e-mail antigo já estava em uso por outro cadastro, então a troca NÃO foi desfeita automaticamente."),
+      para(bold("O que já foi feito:"), " todas as sessões dessa conta foram encerradas."),
+      para(bold("O que fazer:"), " quando o cliente procurar o atendimento, confirme a identidade dele pelo e-mail antigo e peça ao técnico para corrigir o e-mail da conta. A auditoria `customer.email_change_contested` mostra qual conta."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
+}
+/** Envio direto (sem fila: é raro e não tem entidade de pedido); sem e-mail de avisos configurado, não faz nada. Nunca lança. */
+export async function sendPrivacyOwnerNotice(kind: PrivacyOwnerNotice): Promise<boolean> {
+  try {
+    const to = await ownerNoticeEmail();
+    if (!to) return false;
+    const { getEmailSender } = await import("./notifications.service");
+    await getEmailSender().send({ to, ...privacyOwnerNoticeEmail(kind, await loadEmailBrand({ contacts: false })) });
+    return true;
+  } catch (e) { console.warn(`[e-mail] falha ao avisar o dono (${kind}): ${(e as Error)?.name ?? "erro"}`); return false; }
+}

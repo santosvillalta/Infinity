@@ -1,0 +1,15 @@
+# LGPD PR-L3 — prova de mutação
+# gerado em 2026-10-23T08:57:28.520Z
+
+Cada proteção desligada uma por vez (o arquivo é restaurado depois); o teste tests/db/lgpd-l3-account.test.ts tem de FALHAR.
+
+PEGO    guard da exclusão (cancelado no meio)
+PEGO    pré-condição já no pedido de exclusão
+PEGO    limite de 3 downloads por dia
+PEGO    e-mail novo já usado (R-99/R-104)
+PEGO    rastro só DA CONTA (pedido de outro cadastro)
+PEGO    código preso à sessão (emitir e conferir)
+PEGO    código preso à sessão (só conferir)
+PEGO    'não fui eu' apaga a senha
+PEGO    anonimização apaga as trocas de e-mail
+PEGO    sessões de fora caem na troca

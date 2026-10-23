@@ -1029,3 +1029,40 @@ exclusão pendente para sempre nem a roda duas vezes.
   `-v confirmo_perda=1`.
 - **Política de privacidade:** depois do merge, a seção "Para acrescentar depois" pode ganhar a frase dos botões (baixar, trocar e-mail, excluir
   com 7 dias). O texto é do dono.
+
+### 15.8 Autorrevisão de segurança (Opus, cabeça de atacante, antes de entregar) e o que fica
+
+Roteiros percorridos (`infinity-security-review` §4): sessão roubada (sem o e-mail), CSRF nos botões e no download, link de e-mail aberto por
+leitor automático, token de link adivinhado ou reaproveitado, enumeração de e-mail pela troca, troca para e-mail de visitante/orçamento
+(herdar dado de outra pessoa), corrida job × cancelamento, corrida troca × compra sem conta, anonimização pelo comando no meio da carência,
+banco restaurado de antes da migration, deadlock com o "Pagar".
+
+**Pegos ao escrever o código (antes do 1º teste verde):**
+- A **ordem de travas** da troca de e-mail: o `UPDATE` do e-mail (coluna com índice único) pega trava forte no cadastro, que conflitaria com a
+  reserva de estoque do "Pagar" (chave estrangeira para o cadastro) — a troca trava pedidos → orçamentos → cadastro, a mesma ordem da
+  anonimização (§14.13), nunca cadastro → pedidos.
+- O **job** não pode segurar a linha da exclusão numa transação de fora enquanto chama a anonimização (que a atualiza): travaria nela mesma. A
+  conferência "ainda pendente" é o `guard`, **dentro** da transação da anonimização, já com o titular travado.
+- A **reaplicação** num banco restaurado de antes desta migration não tem as tabelas novas: `applyAnonymization` confere `to_regclass` antes.
+
+**Achado e corrigido na autorrevisão (depois dos testes verdes):**
+- Download com auditoria que falha (ou banco fora) virava 500: agora volta à página com "não foi possível gerar o arquivo agora".
+- Textos dos e-mails de código: a frase "não informe este código… e troque sua senha" caía na regra do teste "pede dado sensível"; reescrita
+  ("ignore este código… e troque a senha").
+
+**Prova de mutação** (`docs/evidence/lgpd-l3/mutacao.log`): 10 proteções desligadas uma a uma (o `guard`, a pré-condição no pedido, o limite de
+3 downloads, o e-mail novo já usado, o rastro só da conta, o código preso à sessão — emitir e conferir —, a senha apagada no "não fui eu", a
+anonimização apagando as trocas, as sessões de fora na troca): **as 10 pegas**. Rollback ensaiado com dados (`rollback.log`): recusa com exclusão
+pendente ou "não fui eu" válido, inclusive com `confirmo_perda=0`; com `=1` apaga e volta as listas; a migration volta por cima.
+
+**Ficam (riscos residuais; número de risco só com reserva da coordenação):**
+1. Os tokens de "cancelar" e "não fui eu" vão na **URL** do e-mail (como todo link de e-mail): podem ficar em log de proxy. A página não manda
+   Referer (`no-referrer`), o GET não muda nada, o token tem 256 bits, vale só enquanto a exclusão está pendente / 7 dias, e o "não fui eu" só
+   desfaz para o e-mail antigo (quem tem o link já tem a caixa antiga).
+2. O e-mail **"exclusão concluída"** se perde se o processo cair entre o commit da anonimização e o envio (o endereço já não existe depois).
+3. **Oráculo pequeno de tempo** na troca de e-mail (um código a mais quando o novo está livre) — mesma classe do R-95. A resposta e a tela são iguais.
+4. **"Não fui eu" contestado** (o e-mail antigo foi ocupado por uma compra sem conta nesses dias): resolvido à mão pelo atendimento, com aviso ao dono.
+5. Uma compra **sem conta de outra pessoa** feita com o e-mail da conta (R-87) fica na mesma linha; na troca, o e-mail da foto dela também
+   passa para o novo (o dono do e-mail é o titular).
+6. Se a lista de fora não puder ser gravada depois de uma exclusão pelo job, a prontidão já bloqueia (`PRIVACY_TOMBSTONES`), mas ninguém é avisado
+   na hora: o técnico vê na prontidão.

@@ -224,3 +224,31 @@ describe("códigos de acesso e segurança da conta — dizem para que serve, nã
     }
   });
 });
+
+describe("LGPD, PR-L3 — e-mails de 'Seus dados e privacidade' (R-08 §15)", () => {
+  const cancel = `${SITE}/conta/cancelar-exclusao?t=token-de-exemplo-com-tamanho-de-verdade-aqui`;
+  const revert = `${SITE}/conta/nao-fui-eu?t=token-de-exemplo-com-tamanho-de-verdade-aqui`;
+  const cases: [Parameters<typeof accountSecurityMail>[0], string[]][] = [
+    [{ kind: "account_delete", code: "482913", minutes: 10 }, ["confirmar o pedido de exclusão", "daqui a 7 dias", "esqueci-minha-senha", "Não compartilhe este código"]],
+    [{ kind: "email_change_current", code: "482913", minutes: 10, target: "n***@exemplo.com" }, ["para n***@exemplo.com", "Se não foi você, ignore este código: sem ele, o e-mail não muda.", "troque a senha agora"]],
+    [{ kind: "email_change_new", code: "482913", minutes: 10, target: "n***@exemplo.com" }, ["confirmar que este e-mail é seu", "nada muda sem o código"]],
+    [{ kind: "email_change_taken" }, ["já é usado na loja. Nada mudou.", `${SITE}/entrar`]],
+    [{ kind: "email_changed_old", target: "n***@exemplo.com", url: revert, until: "30/10/2026" }, ["foi trocado para n***@exemplo.com", "até 30/10/2026", `Não fui eu: ${revert}`]],
+    [{ kind: "email_changed_new" }, ["este passa a ser o e-mail da sua conta", "entrava com o Google usando o e-mail antigo"]],
+    [{ kind: "email_change_reverted" }, ["Desfizemos a troca", "a senha foi apagada", "esqueci-minha-senha"]],
+    [{ kind: "deletion_requested", date: "30/10/2026", url: cancel }, ["marcada para 30/10/2026", `Cancelar a exclusão: ${cancel}`, "até o fim do 5º ano"]],
+    [{ kind: "deletion_done" }, ["foi concluída", "até o fim do 5º ano", "começa vazia"]],
+    [{ kind: "deletion_blocked" }, ["a exclusão não foi feita. Nada foi apagado.", "Minha conta → Privacidade"]],
+    [{ kind: "data_exported" }, ["acabou de ser baixado", "esqueci-minha-senha"]],
+  ];
+  it("cada um diz o que aconteceu e o que fazer; o código fica fora do assunto; o link é do próprio site; sem contatos de Empresa", () => {
+    for (const [m, phrases] of cases) {
+      const e = accountSecurityMail(m, SITE);
+      has(e, ...phrases, `página de Atendimento: ${SUP}`);
+      if ("code" in m) { expect(e.subject).not.toContain(m.code); expect(/\b(\d{6})\b/.exec(e.text)![1]).toBe(m.code); }
+      for (const href of links(e.html)) expect(href.startsWith(SITE), `${m.kind}: ${href}`).toBe(true);
+      expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
+      expectSafeCopy(`privacidade ${m.kind}`, e);
+    }
+  });
+});

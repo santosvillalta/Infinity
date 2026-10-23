@@ -1,0 +1,35 @@
+# LGPD PR-L3 — ensaio do rollback da migration 20261028210500_privacy_account num banco _test COM dados (exclusão pendente e 'não fui eu' válido)
+# gerado em 2026-10-23T08:57:28.166Z
+
+== 0. dados: um cadastro, uma exclusão PENDENTE e uma troca com 'não fui eu' VÁLIDO; códigos das finalidades novas
+== 1. rollback SEM a confirmação: recusa e não apaga nada
+psql:<stdin>:23: ERROR:  há exclusão pendente ou troca de e-mail com "não fui eu" válido: avise os titulares e rode de novo com -v confirmo_perda=1
+ exclusoes | trocas
+-----------+--------
+         1 |      1
+(1 row)
+
+== 2. rollback com -v confirmo_perda=0: continua recusando
+psql:<stdin>:23: ERROR:  há exclusão pendente ou troca de e-mail com "não fui eu" válido: avise os titulares e rode de novo com -v confirmo_perda=1
+== 3. rollback com -v confirmo_perda=1: apaga as tabelas, os códigos e as tentativas das finalidades novas e volta as listas
+confirmo_perda definido: exclusões pendentes e "não fui eu" válidos serão apagados.
+DROP TABLE
+DROP TABLE
+DELETE 1
+DELETE 1
+DELETE 1
+COMMIT
+ tabela_exclusoes | codigos | migration
+------------------+---------+-----------
+                  |       0 |         0
+(1 row)
+
+ERROR:  new row for relation "customer_access_codes" violates check constraint "customer_access_codes_purpose_check"
+== 4. migrate deploy de novo (volta, sobre o banco com dados)
+Applying migration `20261028210500_privacy_account`
+The following migration(s) have been applied:
+All migrations have been successfully applied.
+                                                                                                             pg_get_constraintdef
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ CHECK ((purpose = ANY (ARRAY['order_lookup'::text, 'verify_email'::text, 'password_reset'::text, 'quote_access'::text, 'quote_list'::text, 'login'::text, 'account_delete'::text, 'email_change_current'::text, 'email_change_new'::text])))
+(1 row)
