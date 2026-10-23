@@ -10,8 +10,8 @@
 - **Limpeza automática** (nasce em **ensaio**: só conta, até o técnico ligar `PRIVACY_RETENTION=on` — §10): uma vez a cada 6 horas o sistema procura o que já passou do prazo que você decidiu (D-3, D-5, D-6, D-12) e
   apaga ou deixa sem os dados da pessoa. Ele **nunca** mexe em pedido com pagamento ou estorno em dúvida, nem antes de 5 anos no que
   o fisco exige. Cada rodada faz no máximo um lote (o resto fica para a próxima) e anota na auditoria **quanto** fez, sem nome nem e-mail.
-- **Ensaio:** `pnpm ops:privacy-retention --ensaio` mostra quanto **seria** limpo, sem mudar nada. Dá para rodar de verdade num lote
-  pequeno (`--lote 5`) antes de deixar o automático trabalhar.
+- **Ensaio:** `pnpm ops:privacy-retention --ensaio` mostra quanto **seria** limpo, sem mudar nada. Para limpar de verdade, o técnico liga
+  `PRIVACY_RETENTION=on` e pode começar num lote pequeno (`--lote 5`) antes de deixar o automático trabalhar.
 - **Registro dos pedidos de privacidade (tela nova no painel, "Pedidos de privacidade"):** quem pediu (o e-mail **mascarado**, `a***@…`),
   o quê, quando, o prazo (15 dias) e a situação. Só o Administrador vê e mexe, e cada registro ou mudança pede o código do celular de
   novo (o mesmo padrão do 2FA). Os comandos de exportar e de anonimizar passam a anotar sozinhos nesse registro.
@@ -186,9 +186,10 @@ o próprio script diz o comando `\copy`; só máscara e HMAC, sem e-mail), no pa
 - **Para atender no servidor:** `pnpm ops:privacy-export --email "<e-mail>" --operador "<nome>" --saida "<pasta>" --pedido LGPD-<n>` (fica
   "em andamento"; marque "atendido" na tela depois de enviar) ou `pnpm ops:privacy-anonymize … --pedido LGPD-<n>` (fica "atendido"). Número
   de outro e-mail, fechado ou inexistente: o comando recusa sem mudar nada.
-- **Limpeza automática:** já roda sozinha no worker. Antes de abrir a loja (ou num banco antigo de demonstração), rode
-  `pnpm ops:privacy-retention --ensaio` e confira as contagens; para um primeiro teste de verdade, `pnpm ops:privacy-retention --lote 5`
-  (pede a palavra LIMPAR).
+- **Limpeza automática:** o worker roda a cada 6 h, mas em **ensaio** (só conta) até a chave `PRIVACY_RETENTION=on`. Antes de ligar (ou num
+  banco antigo de demonstração), rode `pnpm ops:privacy-retention --ensaio` e confira as contagens; ligada a chave, o primeiro teste de verdade é
+  `pnpm ops:privacy-retention --lote 5` (pede a palavra LIMPAR). O worker precisa enxergar a pasta dos arquivos privados (o compose monta; sem
+  ela, a rodada recusa — §11).
 - **IP do login de cliente (D-12):** publique o parágrafo "Registro de acesso: guardamos o IP…" (texto pronto, "Para acrescentar depois") e
   **só depois** ponha `CUSTOMER_LOGIN_IP_LOG=on` no `.env.production` e reinicie.
 - **Backup:** a prontidão "Backups guardados no máximo 12 meses" tem de ficar pronta (no S3, declare o ciclo de vida:
@@ -210,7 +211,7 @@ guarda, com a mesma trava do e-mail).
   outra cópia poderia começar. Teto de **8 minutos** por rodada: depois dele nenhum item novo começa, e o resto fica contado para a próxima.
 - **A-3** "vence em N dias" contava horas (um pedido registrado de manhã aparecia com 16 dias). Agora conta dias do calendário de Brasília.
 
-**Prova de mutação** (`docs/evidence/lgpd-l4/mutacao.log`): 15 proteções desligadas uma a uma (as camadas redundantes juntas). Na 1ª rodada
+**Prova de mutação** (`docs/evidence/lgpd-l4/mutacao.log`, 1ª entrega): 15 proteções desligadas uma a uma (as camadas redundantes juntas). Na 1ª rodada
 **4 escaparam** — testes fracos: (1) o teste da permissão do painel usava um id de usuário que não existe e caía pela chave estrangeira, não
 pela permissão; (2) o comprador sem conta "com pedido pago" tinha o pedido só pago (o L2 já barrava "pago e não entregue"), o que escondia a
 trava fiscal — virou pago **e entregue há 190 dias**; (3) a folga de 7 dias não tinha caso na fronteira — entrou um orçamento vencido há
@@ -256,3 +257,30 @@ Veredito: CORREÇÃO OBRIGATÓRIA, nenhuma ALTA, 5 MÉDIAS. Testes antes: `tests
   `o: { codeProven?: boolean; ip: string | null }`, `createSession(tx, id, { ip: o.ip, method: via })` (o método continua `"google"` no caminho do
   código — um valor novo bate no `CHECK`), `{ ip: ctx.ip }` no retorno do Google e `{ codeProven: true, ip: ctx.ip }` em `signInWithGoogleCode`; na
   prontidão, as duas listas de checagens juntas. O teste estático de `privacy-l4-review.test.ts` recusa qualquer chamada sem o IP.
+
+## 11. Conferência do delta do #102 (Revisor 2, `a517427`): desenho das correções ANTES do código
+
+As 5 MÉDIAS do §10 ficaram fechadas. Testes antes: `tests/db/privacy-l4-review2.test.ts` (log `docs/evidence/lgpd-l4/before-revisao2.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **ALTA-1** | O `worker` (e o `migrate`) do compose não montam a pasta dos arquivos privados: com `on`, "não existe" (`ENOENT`) contava como "apagado" — a linha saía e a foto ficava no disco e no backup | (1) `docker-compose.prod.yml`: `worker` e `migrate` com `PRIVATE_UPLOAD_DIR: /data/private` e o volume `private:/data/private`; `docker-compose.demo.yml`: o `worker` com `demo-private:/data/private` (teste lê os dois arquivos). (2) A rodada de verdade **recusa** (auditoria `privacy.retention.refused`, motivo `pasta`) quando a pasta privada não existe **ou** quando nenhum dos arquivos que o banco conhece (amostra de até 50 de fotos, anexos e documentos) está nela — o mesmo critério do L2 para a pasta errada. O ensaio não depende da pasta |
+| **MÉDIA-B** | A data de referência fiscal usava `updated_at` de envios, pagamentos, estornos, devoluções e pós-venda — o rastreio e a conciliação reescrevem: guarda sem prazo; e o envio parado (pago, nunca entregue) ficava preso para sempre pela pré-condição "pago e não entregue" | Só datas de **evento**: pedido (`placed/paid/shipped/delivered/cancelled_at`), criação do pagamento, `payment_transactions.occurred_at`, estorno (criação, conclusão, efeitos), documentos (`issued_at`, criação), devolução (criação, recebimento, resolução, cancelamento), envio (criação, postagem, entrega) e `shipment_tracking_events.occurred_at`, pós-venda (criação, resolução). Vencida a guarda fiscal, as pré-condições de **entrega** do L2 (pago e não entregue; entregue há menos de 7 dias) não seguram mais o pedido — as de **dinheiro** (cobrança/estorno em dúvida, disputa, exceção) continuam (`anonymizationBlockers(…, { fiscalExpired: true })`). Função `fiscalReferenceOf(pedido)` para conferir a data usada |
+| **MÉDIA-A** | O Manual e o R-04 mandam expirar versões NÃO atuais do S3 com ≥ 365 dias; a declaração do D-11 pede que atuais E antigas saiam em até 12 meses — impossível de cumprir os dois | **Proposta (decisão do dono com o técnico):** versões atuais expiram em **335 dias**; versões não atuais, **30 dias** depois de virarem antigas (= o bloqueio de objeto): nenhuma cópia passa de 12 meses. **Troca:** a cópia original sobrescrita por um invasor fica **30 dias** (não mais 12 meses) para ser recuperada — os alertas e a prontidão diária precisam pegar o ataque nesse prazo. Manual, R-04 e o texto da declaração na prontidão dizem os mesmos números; a credencial do servidor ganha `ListBucket` (BAIXA-1: sem listar, a prontidão nunca vê o backup mais velho) |
+| **BAIXA-3** | O teste do M-1 montava pedidos com datas de "agora" (pagamento, envio, rastreio): a partir de 01/01/2027 ele falharia sozinho | Os pedidos dos testes recebem TODAS as datas de evento fixas; teste novo: `fiscalReferenceOf` devolve exatamente a data escolhida |
+| **BAIXA-4** | O "Mudar a situação" usava o aviso compacto, que esconde "não apaga nem exporta" | Aviso completo |
+
+**Baixas no mesmo push:** BAIXA-5 (textos: R-139 com 14 mutações, §8 com o ensaio e a chave, comentário do `config/env.ts`). **Ficam (R-139):** BAIXA-2 (NF emitida à mão e NF de devolução fora de `order_documents`: pergunta ao contador; `provider_refund_observations`, `payment_exceptions`, `checkout_charge_observations` fora da data de referência), BAIXA-6 (arquivo apagado antes de uma transação que desfaz depois; fila presa por itens sempre adiados), o `ops:privacy-anonymize` rodado num contêiner sem a pasta (o compose do `migrate` passa a montar).
+**Junção com o #101:** depois do #101, `signInWithVerifiedEmail` volta a ter 2 parâmetros e a função interna `verifiedSignIn(i, via, codeProven, ip)` recebe o IP; `finishGoogleSignIn` e `signInWithGoogleCode` passam `ctx.ip` — sem reexportar `codeProven` (comentário 6362591151 no #101).
+
+**Autorrevisão desta rodada (Opus, antes do push):**
+- **Achado ao testar:** o guarda da pasta (ALTA-1) recusa também quando a loja inteira só conhece arquivos que já sumiram (uma loja com um
+  único anexo, cujo arquivo uma queda anterior apagou). É o lado seguro, mas travaria a limpeza para sempre: o comando ganhou
+  `--confirmo-ausentes` (só na limpeza de verdade, depois de o técnico conferir a pasta); o worker nunca o usa.
+- **Achado na leitura e corrigido:** o comprador sem conta também ficava preso por envio extraviado de pedido já fora da guarda fiscal — a
+  mesma regra (`fiscalExpired`) vale para ele (só depois de `guestStillDue` provar que todo pedido com dinheiro dele saiu da guarda).
+- **Prova de mutação** (`docs/evidence/lgpd-l4/mutacao-revisao2.log`): 9 correções desligadas uma a uma (pasta inexistente, pasta errada, o
+  guarda inteiro, o volume do compose, `updated_at` do envio e do pagamento, o envio parado, `fiscalExpired` soltando o dinheiro, o aviso
+  compacto): todas pegas.
+- **Conferido:** a referência fiscal dos testes é exatamente a data montada (`fiscalReferenceOf`), então nenhum teste depende do ano real; as
+  pré-condições de dinheiro continuam valendo com `fiscalExpired` (teste do estorno desconhecido; mutação 8).

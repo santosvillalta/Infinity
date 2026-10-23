@@ -72,7 +72,8 @@ services:
     env_file: [{ path: .env.demo, required: false }]
     environment: *demo-env
     command: ["bash", "-c", "set -a && . /demo-secrets/secrets.env && set +a && exec pnpm jobs:run"]
-    volumes: ["demo-secrets:/demo-secrets:ro", "demo-outbox:/app/storage/dev-outbox"]
+    # LGPD PR-L4: a limpeza por prazo alcança as fotos e anexos (PRIVATE_UPLOAD_DIR já vem do &demo-env)
+    volumes: ["demo-secrets:/demo-secrets:ro", "demo-outbox:/app/storage/dev-outbox", "demo-private:/data/private"]
     depends_on: { setup: { condition: service_completed_successfully } }
     restart: unless-stopped
 

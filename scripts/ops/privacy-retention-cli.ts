@@ -18,7 +18,7 @@ import { PRIVACY_RETENTION_LOCK } from "@/jobs/privacy-retention";
 import { confirmWord, isInteractive } from "./backup-tty";
 import { isTestDatabaseName } from "./fiscal-declare-cli";
 
-export const USAGE = "Uso: pnpm ops:privacy-retention [--ensaio] [--lote <1 a 1000>]";
+export const USAGE = "Uso: pnpm ops:privacy-retention [--ensaio] [--lote <1 a 1000>] [--confirmo-ausentes]";
 const WORD = "LIMPAR";
 const LABEL: Record<Category, string> = {
   guests: "compradores sem conta (6 meses)", quotes: "orçamentos que não fecharam (12 meses depois de vencer)",
@@ -27,19 +27,22 @@ const LABEL: Record<Category, string> = {
   loginIp: "IP do login de cliente (6 meses)", auditTo: "e-mail completo antigo na auditoria (vira máscara)",
 };
 
-export function parsePrivacyRetentionArgs(argv: string[]): { dryRun: boolean; batch: number | undefined } | { error: string } {
-  let dryRun = false; let batch: number | undefined; const seen = new Set<string>();
+export function parsePrivacyRetentionArgs(argv: string[]): { dryRun: boolean; batch: number | undefined; confirmAbsent: boolean } | { error: string } {
+  let dryRun = false; let batch: number | undefined; let confirmAbsent = false; const seen = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i]!;
-    if (tok !== "--ensaio" && tok !== "--lote") return { error: tok.startsWith("-") ? `opção desconhecida: ${termSafe(tok, 40)}` : `argumento solto: ${termSafe(tok, 40)}` };
+    if (tok !== "--ensaio" && tok !== "--lote" && tok !== "--confirmo-ausentes") return { error: tok.startsWith("-") ? `opção desconhecida: ${termSafe(tok, 40)}` : `argumento solto: ${termSafe(tok, 40)}` };
     if (seen.has(tok)) return { error: `opção repetida: ${tok}` };
     seen.add(tok);
     if (tok === "--ensaio") { dryRun = true; continue; }
+    // ALTA-1 da conferência do #102: o técnico conferiu a pasta privada e os arquivos que o banco conhece já não existem nela
+    if (tok === "--confirmo-ausentes") { confirmAbsent = true; continue; }
     const v = argv[i + 1]; i++;
     if (v === undefined || !/^\d{1,4}$/.test(v) || Number(v) < 1 || Number(v) > 1000) return { error: "--lote é um número de 1 a 1000" };
     batch = Number(v);
   }
-  return { dryRun, batch };
+  if (confirmAbsent && dryRun) return { error: "--confirmo-ausentes só vale na limpeza de verdade (o ensaio não confere a pasta)" };
+  return { dryRun, batch, confirmAbsent };
 }
 
 type Deps = { out?: (s: string) => void; err?: (s: string) => void; interactive?: boolean; databaseName?: () => Promise<string> };
@@ -67,7 +70,7 @@ export async function runPrivacyRetention(argv: string[], deps: Deps = {}): Prom
   }
   let result: RetentionResult | undefined;
   const r = await runWithLock({ name: "privacy-retention (comando)", lockKey: PRIVACY_RETENTION_LOCK, everySeconds: 0,
-    run: async () => { result = await runRetention({ dryRun: a.dryRun, batch: a.batch }); return result.status; } });
+    run: async () => { result = await runRetention({ dryRun: a.dryRun, batch: a.batch, confirmAbsent: a.confirmAbsent }); return result.status; } });
   if (r.status === "skipped") { err("Outra rodada da limpeza está em andamento (o worker ou outro terminal). Nada foi mudado; tente depois."); return 1; }
   if (r.status === "error" || !result) { err(`A rodada parou com erro (${termSafe(r.error ?? "erro", 160)}). O que já foi feito ficou feito; o resto sai na próxima rodada.`); return 1; }
   if (result.status === "refused") { err(`Recusado: ${result.reason}.`); return 1; }

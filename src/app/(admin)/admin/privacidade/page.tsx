@@ -76,7 +76,7 @@ export default async function PrivacyRequestsPage({ searchParams }: { searchPara
           {next.length > 0 && <details className="mt-3 rounded-lg border border-ad-line bg-ad-subtle">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">Mudar a situação</summary>
             <div className="grid gap-3 border-t border-ad-line p-3">
-              <ImpactPanel action="privacy.request_status" compact />
+              <ImpactPanel action="privacy.request_status" />
               <PrivacyRequestStatusForm action={changeRequestStatusAction} id={r.id} number={r.number} stepUp={su}
                 options={next.map((s) => ({ value: s, label: REQUEST_STATUS_LABEL[s] }))} />
             </div>

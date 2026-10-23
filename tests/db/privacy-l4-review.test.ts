@@ -44,6 +44,9 @@ async function datedOrder(email: string, at: string) {
   await db.$executeRaw`UPDATE orders SET placed_at = ${at}::timestamptz, paid_at = ${at}::timestamptz, shipped_at = ${at}::timestamptz, delivered_at = ${at}::timestamptz WHERE id = ${o.orderId}::uuid`;
   await db.$executeRaw`UPDATE payments SET created_at = ${at}::timestamptz, updated_at = ${at}::timestamptz WHERE order_id = ${o.orderId}::uuid`;
   await db.$executeRaw`UPDATE shipments SET posted_at = ${at}::timestamptz, delivered_at = ${at}::timestamptz, created_at = ${at}::timestamptz WHERE order_id = ${o.orderId}::uuid`;
+  // BAIXA-3 da conferência do #102: as transações e o rastreio também (senão a data real do teste entraria na referência fiscal)
+  await db.$executeRaw`UPDATE payment_transactions SET occurred_at = ${at}::timestamptz WHERE payment_id IN (SELECT id FROM payments WHERE order_id = ${o.orderId}::uuid)`;
+  await db.$executeRaw`UPDATE shipment_tracking_events SET occurred_at = ${at}::timestamptz WHERE shipment_id IN (SELECT id FROM shipments WHERE order_id = ${o.orderId}::uuid)`;
   return { ...o, customerId: cu };
 }
 const snapName = async (id: string) => ((await db.order.findUniqueOrThrow({ where: { id } })).customerSnapshot as { name: string }).name;
@@ -63,7 +66,9 @@ describe("M-1 — corte fiscal pela data MAIS TARDIA do pedido", () => {
     // pedido em 30/12/2026, pago em 02/01/2027, nota em 03/01/2027, estorno concluído em 15/03/2027 → guarda até 31/12/2032
     late = await datedOrder("fiscal-tardio@exemplo.com", "2026-12-30T15:00:00Z");
     await db.$executeRaw`UPDATE orders SET paid_at = '2027-01-02T12:00:00Z' WHERE id = ${late.orderId}::uuid`;
-    await db.orderDocument.create({ data: { orderId: late.orderId, kind: "nfe_danfe", title: "Nota", storageKey: `documents/${late.orderId}/${randomUUID()}.pdf`, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture", issuedAt: new Date("2027-01-03T12:00:00Z") } });
+    const docKey = `documents/${late.orderId}/${randomUUID()}.pdf`;
+    await getPrivateFileStorage().put(docKey, Buffer.from("%PDF"));   // ALTA-1: o arquivo existe na pasta (a rodada confere)
+    await db.orderDocument.create({ data: { orderId: late.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture", issuedAt: new Date("2027-01-03T12:00:00Z") } });
     const pay = await db.payment.findFirstOrThrow({ where: { orderId: late.orderId } });
     await db.paymentRefund.create({ data: { orderId: late.orderId, paymentId: pay.id, amountCents: 100, status: "succeeded", mode: "gateway", reason: "adjustment", idempotencyKey: randomUUID(),
       completedAt: new Date("2027-03-15T12:00:00Z"), effectsAppliedAt: new Date("2027-03-15T12:00:00Z"), createdAt: new Date("2027-03-15T12:00:00Z") } });

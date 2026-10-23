@@ -66,7 +66,7 @@ export async function backupRetentionMaxCheck(env: Env = process.env, now = new 
       const at = val(env, "BACKUP_LIFECYCLE_DECLARED_AT"), by = val(env, "BACKUP_LIFECYCLE_DECLARED_BY");
       const p = at ? proofDateProblem(at, now.getTime(), false) : "ausente";
       const byProblem = declarerProblem(by);
-      if (p || byProblem) problems.push(`BACKUP_LIFECYCLE_DECLARED_AT/BY ${p ?? `responsável ${byProblem}`} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o ciclo de vida do bucket apaga as versões atuais E as antigas em até ${BACKUP_MAX_RETENTION_MONTHS} meses e que o bloqueio de objeto não passa disso (${HOW})`);
+      if (p || byProblem) problems.push(`BACKUP_LIFECYCLE_DECLARED_AT/BY ${p ?? `responsável ${byProblem}`} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o ciclo de vida do bucket expira as versões ATUAIS em 335 dias e as NÃO ATUAIS 30 dias depois de virarem antigas (nenhuma cópia passa de ${BACKUP_MAX_RETENTION_MONTHS} meses) e que o bloqueio de objeto é de 30 dias (${HOW} e Manual do dono, cap. do backup)`);
     }
   }
   // M-5 da revisão do #102: a prova é a ÚLTIMA observação do destino (`backup.retention.observed`, gravada depois de cada backup). Sem ela, com a

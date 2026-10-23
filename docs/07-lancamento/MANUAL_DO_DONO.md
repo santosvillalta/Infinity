@@ -464,9 +464,13 @@ Para ele não conseguir **apagar** as cópias boas, o cofre tem de ter, ligados 
 - **versionamento** (se alguém gravar por cima de uma cópia, a anterior continua guardada como **versão anterior**);
 - **bloqueio de objeto** com retenção de pelo menos **30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
   modo "governance" a conta principal ainda apaga);
-- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**;
-- uma regra de limpeza que **não apague versões antigas antes de 12 meses** (no painel, "expirar versões não atuais" com 365 dias ou
-  mais) — senão a cópia original some e sobra só a que o invasor gravou por cima;
+- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**, mas que possa **listar** o cofre
+  (no S3: `ListBucket`) — é assim que a prontidão vê a idade da cópia mais velha (sem listar, fica em AVISO para sempre);
+- uma regra de limpeza que deixe **nenhuma cópia passar de 12 meses** (a política de privacidade promete isso — LGPD, decisão D-11): no
+  painel, "expirar versões atuais" com **335 dias** e "expirar versões não atuais" com **30 dias** (o mesmo prazo do bloqueio). **Troca que você
+  aceita com isso:** se um invasor gravar uma cópia falsa por cima de uma boa, a boa fica guardada como versão antiga só por **30 dias** — os
+  alertas e a prontidão diária precisam mostrar o problema dentro desse prazo (proposta do PR-L4; decisão sua com o técnico). Depois de
+  configurar, o técnico declara a regra na prontidão (`BACKUP_LIFECYCLE_DECLARED_AT` e `BACKUP_LIFECYCLE_DECLARED_BY`);
 - para o teste de restauração, uma **segunda senha de acesso, só de leitura**, guardada com o técnico (nunca no servidor), que
   possa **ler e listar as versões** (no S3: `GetObject`, `GetObjectVersion`, `ListBucket` e `ListBucketVersions`; nada de gravar ou
   apagar). Sem poder listar as versões, o comando recusa baixar a cópia.

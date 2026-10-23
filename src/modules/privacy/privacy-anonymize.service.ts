@@ -78,11 +78,14 @@ export async function resolveSubject(c: Client, rawEmail: string, lock: boolean)
 export type Subject = NonNullable<Awaited<ReturnType<typeof resolveSubject>>>;
 
 /** §14.3: os motivos de RECUSA (vazio = pode anonimizar). Na dúvida, recusa. */
-export async function anonymizationBlockers(c: Client, s: Subject, now: Date): Promise<string[]> {
+export async function anonymizationBlockers(c: Client, s: Subject, now: Date,
+  /** PR-L4 (MÉDIA-B da conferência do #102): pedido JÁ fora da guarda fiscal — as pré-condições de ENTREGA (arrependimento, pago e não entregue)
+   *  não seguram mais (um envio extraviado prenderia o dado para sempre); as de DINHEIRO continuam todas */
+  opts?: { fiscalExpired?: boolean }): Promise<string[]> {
   const out: string[] = [];
   const orderIds = s.orders.map((o) => o.id);
   const num = new Map(s.orders.map((o) => [o.id, `pedido #${o.number}`]));
-  for (const o of s.orders) {
+  if (!opts?.fiscalExpired) for (const o of s.orders) {
     const n = num.get(o.id)!;
     if (["paid", "preparing", "shipped"].includes(o.status)) out.push(`${n}: pago e ainda não entregue`);
     if (o.status === "delivered" && (!o.delivered_at || o.delivered_at.getTime() + WITHDRAWAL_MS > now.getTime()))

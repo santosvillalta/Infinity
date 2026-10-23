@@ -12,12 +12,15 @@
  *  - registro `privacy.retention.run` só com contagens (nunca nome, e-mail, documento ou texto).
  */
 import { randomUUID } from "node:crypto";
+import { existsSync, statSync } from "node:fs";
+import path from "node:path";
 import { db, Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
 import { REMOVED_NAME, REMOVED_TEXT, newAnonymizedEmail } from "@/lib/anonymized-email";
 import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
+import { privateRoot } from "@/integrations/storage/local/local-private-storage";
 import { restoreLockConflict } from "@/modules/auth/admin-mfa.service";
 import { destinationFromEnv } from "@/modules/backup/setup";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
@@ -86,6 +89,10 @@ export type RunOptions = {
   beforeLock?: (category: Category, id: string) => Promise<void>;
   /** só para teste: o teto de tempo da rodada */
   maxRunMs?: number;
+  /** só para teste: a pasta dos arquivos privados que a rodada confere (padrão: a do armazenamento) */
+  privateRoot?: string;
+  /** o técnico conferiu a pasta e confirma que os arquivos conhecidos já não existem (`--confirmo-ausentes`): pula só a conferência da amostra */
+  confirmAbsent?: boolean;
 };
 
 type Opts = RunOptions & { batch: number; dryRun: boolean; deadline: number; remove: (key: string) => Promise<"deleted" | "absent"> };
@@ -99,14 +106,37 @@ const MONEY_PAYMENT = ["approved", "partially_refunded", "refunded", "chargeback
  * M-1 da revisão do #102: a data de referência da guarda fiscal é a MAIS TARDIA do pedido (lado seguro) — pedido, pagamento, envio, entrega,
  * cancelamento, cobranças, estornos, notas e documentos, devoluções e pós-venda. "Qual data vale" é pergunta para o contador (NEXT_STEPS);
  * até a resposta, a mais tardia. `GREATEST` ignora nulos.
+ * MÉDIA-B da conferência do delta: só datas de EVENTO — nunca `updated_at`, que o rastreio e a conciliação reescrevem sem fim (guarda sem prazo).
  */
 const fiscalRef = Prisma.sql`GREATEST(o.placed_at, o.paid_at, o.shipped_at, o.delivered_at, o.cancelled_at,
-  (SELECT max(GREATEST(p.created_at, p.updated_at)) FROM payments p WHERE p.order_id = o.id),
-  (SELECT max(GREATEST(r.created_at, r.updated_at, r.completed_at, r.effects_applied_at)) FROM payment_refunds r WHERE r.order_id = o.id),
+  (SELECT max(p.created_at) FROM payments p WHERE p.order_id = o.id),
+  (SELECT max(t.occurred_at) FROM payment_transactions t JOIN payments p ON p.id = t.payment_id WHERE p.order_id = o.id),
+  (SELECT max(GREATEST(r.created_at, r.completed_at, r.effects_applied_at)) FROM payment_refunds r WHERE r.order_id = o.id),
   (SELECT max(GREATEST(d.created_at, d.issued_at)) FROM order_documents d WHERE d.order_id = o.id),
-  (SELECT max(GREATEST(rc.created_at, rc.updated_at, rc.received_at, rc.resolved_at, rc.cancelled_at)) FROM return_cases rc WHERE rc.order_id = o.id),
-  (SELECT max(GREATEST(s.created_at, s.updated_at, s.posted_at, s.delivered_at)) FROM shipments s WHERE s.order_id = o.id),
-  (SELECT max(GREATEST(a.created_at, a.updated_at, a.resolved_at)) FROM after_sales_requests a WHERE a.order_id = o.id))`;
+  (SELECT max(GREATEST(rc.created_at, rc.received_at, rc.resolved_at, rc.cancelled_at)) FROM return_cases rc WHERE rc.order_id = o.id),
+  (SELECT max(GREATEST(s.created_at, s.posted_at, s.delivered_at)) FROM shipments s WHERE s.order_id = o.id),
+  (SELECT max(e.occurred_at) FROM shipment_tracking_events e JOIN shipments s ON s.id = e.shipment_id WHERE s.order_id = o.id),
+  (SELECT max(GREATEST(a.created_at, a.resolved_at)) FROM after_sales_requests a WHERE a.order_id = o.id))`;
+
+/** A data de referência fiscal de um pedido (a que a limpeza usa) — para conferir e para o teste. */
+export async function fiscalReferenceOf(orderId: string): Promise<Date | null> {
+  const [r] = await db.$queryRaw<{ ref: Date | null }[]>`SELECT ${fiscalRef} AS ref FROM orders o WHERE o.id = ${orderId}::uuid`;
+  return r?.ref ?? null;
+}
+
+/**
+ * ALTA-1 da conferência do delta do #102: a limpeza de verdade só roda se ALCANÇA os arquivos privados — senão "não existe" (ENOENT) contaria
+ * como "apagado" e a foto ficaria no disco e no backup. Pasta inexistente, ou nenhum dos arquivos que o banco conhece (amostra) nela → problema.
+ */
+async function privateFolderProblem(root: string, confirmAbsent = false): Promise<string | null> {
+  try { if (!statSync(root).isDirectory()) return "a pasta dos arquivos privados não é uma pasta"; }
+  catch { return "a pasta dos arquivos privados (PRIVATE_UPLOAD_DIR) não existe neste processo — monte o volume no worker"; }
+  const keys = await db.$queryRaw<{ k: string }[]>`(SELECT storage_key AS k FROM quote_attachments LIMIT 15) UNION ALL (SELECT storage_key FROM support_attachments LIMIT 15)
+    UNION ALL (SELECT storage_key FROM after_sales_attachments LIMIT 10) UNION ALL (SELECT storage_key FROM order_documents LIMIT 10)`;
+  if (!confirmAbsent && keys.length && !keys.some(({ k }) => existsSync(path.join(root, ...k.split("/")))))
+    return `nenhum dos ${keys.length} arquivo(s) que o banco conhece está na pasta dos arquivos privados — é a pasta certa (o volume montado)? Se ela é a certa e os arquivos já sumiram, rode o comando com --confirmo-ausentes`;
+  return null;
+}
 /** pedido que ainda é guarda fiscal: tem dinheiro (status ou pagamento) e a data mais tardia não passou do corte */
 const moneyInFiscalWindow = (c: Cuts) => Prisma.sql`${fiscalRef} >= ${c.fiscal}
   AND (o.status::text NOT IN ('awaiting_payment', 'cancelled') OR EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status::text = ANY(${MONEY_PAYMENT}::text[])))`;
@@ -191,7 +221,7 @@ async function guests(c: Cuts, o: Opts, now: Date, out: CategoryCount) {
     if (o.dryRun) {   // ensaio: só lê, SEM travar nada (nenhum "Pagar" ou checkout espera por um ensaio)
       const s = await resolveSubject(db, email, false);
       if (!s || s.customerId !== g.id || !(await guestStillDue(db as unknown as Tx, g.id, s, c))) continue;
-      if ((await anonymizationBlockers(db, s, now)).length) out.deferred++; else out.done++;
+      if ((await anonymizationBlockers(db, s, now, { fiscalExpired: true })).length) out.deferred++; else out.done++;
       continue;
     }
     let made: { tombstoneId: string; fileKeys: string[] } | null = null;
@@ -199,7 +229,9 @@ async function guests(c: Cuts, o: Opts, now: Date, out: CategoryCount) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`privacy_anonymize|${email}`}, 0))`;   // a MESMA trava do comando do L2
       const s = await resolveSubject(tx, email, true);
       if (!s || s.customerId !== g.id || !(await guestStillDue(tx, g.id, s, c))) return false;
-      if ((await anonymizationBlockers(tx, s, now)).length) throw new DeferItem();   // cobrança/estorno em dúvida, pós-venda aberto…: nunca
+      // cobrança/estorno em dúvida, pós-venda aberto…: nunca. `fiscalExpired`: todo pedido com dinheiro dele já saiu da guarda (guestStillDue) — um envio
+      // extraviado não prende o comprador para sempre; as pré-condições de dinheiro continuam todas
+      if ((await anonymizationBlockers(tx, s, now, { fiscalExpired: true })).length) throw new DeferItem();
       const anonEmail = newAnonymizedEmail(); const tombstoneId = randomUUID(); const subjectRef = auditEmailRef("privacy_anonymize", email);
       const applied = await applyAnonymization(tx, { subject: s, anonEmail, now, tombstone: { id: tombstoneId, subjectRef }, marks: "compute" });
       for (const ord of s.orders) await scrubOrderSnapshot(tx, ord.id, anonEmail);   // pedidos sem dinheiro (ou já fora da guarda fiscal)
@@ -312,11 +344,11 @@ async function fiscalOrders(c: Cuts, o: Opts, now: Date, out: CategoryCount) {
   for (const x of scan) {
     if (stop(o, out)) break;
     const [row] = await fiscalRow(db, x.id, c, false);
-    if (!row || (await anonymizationBlockers(db, orderOnly(row), now)).length) { out.deferred++; continue; }
+    if (!row || (await anonymizationBlockers(db, orderOnly(row), now, { fiscalExpired: true })).length) { out.deferred++; continue; }
     if (o.dryRun) { out.done++; continue; }
     await item(o, "fiscalOrders", x.id, out, async (tx) => {
       const [locked] = await fiscalRow(tx, x.id, c, true);
-      if (!locked || (await anonymizationBlockers(tx, orderOnly(locked), now)).length) throw new DeferItem();   // conferido de novo, sob a trava
+      if (!locked || (await anonymizationBlockers(tx, orderOnly(locked), now, { fiscalExpired: true })).length) throw new DeferItem();   // conferido de novo, sob a trava
       const docs = await tx.orderDocument.findMany({ where: { orderId: x.id }, select: { id: true, storageKey: true } });
       const labels = await tx.$queryRaw<{ id: string; key: string }[]>`SELECT rs.id::text, rs.label_storage_key AS key FROM return_shipments rs JOIN return_cases rc ON rc.id = rs.return_case_id
         WHERE rc.order_id = ${x.id}::uuid AND rs.label_storage_key IS NOT NULL`;
@@ -361,6 +393,12 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
   // A-B6: banco restaurado com as lápides ainda não reaplicadas — limpar agora brigaria com o `ops:privacy-reapply` (e ele é o caminho certo)
   if (await db.privacyRestoreMark.count({ where: { appliedAt: null } }))
     return refuse("banco restaurado sem reaplicar as lápides — rode `ops:privacy-reapply` antes; nada foi limpo", "restauracao", dryRun);
+  // ALTA-1 da conferência do delta do #102: sem alcançar os arquivos privados, apagar a linha deixaria a foto no disco e no backup
+  if (!dryRun) {
+    let folder: string | null;
+    try { folder = await privateFolderProblem(opts.privateRoot ?? privateRoot(), !!opts.confirmAbsent); } catch (e) { folder = `a pasta dos arquivos privados é inválida (${(e as Error).message.slice(0, 120)})`; }
+    if (folder) return refuse(`${folder} — nada foi limpo`, "pasta", dryRun);
+  }
   const now = dbNow;
   const c = retentionCutoffs(now);
   const o: Opts = { ...opts, dryRun, batch: Math.max(1, Math.min(opts.batch ?? RETENTION.batch, 10_000)), deadline: Date.now() + (opts.maxRunMs ?? RETENTION.maxRunMs),

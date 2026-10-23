@@ -17,7 +17,7 @@ import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 
 type Counts = Record<string, { done: number; deferred: number; remaining: number }>;
 type RunOut = { status: "ok" | "refused"; reason?: string; dryRun: boolean; counts: Counts };
-type RunOpts = { now?: Date; dbNow?: Date; dryRun?: boolean; batch?: number; removeFile?: (key: string) => Promise<"deleted" | "absent">; afterItem?: (category: string) => Promise<void>; maxRunMs?: number };
+type RunOpts = { now?: Date; dbNow?: Date; dryRun?: boolean; batch?: number; removeFile?: (key: string) => Promise<"deleted" | "absent">; afterItem?: (category: string) => Promise<void>; maxRunMs?: number; confirmAbsent?: boolean };
 const svc = async () => (await import("@/modules/privacy/privacy-retention.service").catch(() => ({}))) as { runRetention?: (o: RunOpts) => Promise<RunOut> };
 const runner = async () => (await import("@/jobs/runner").catch(() => ({}))) as { JOBS?: { name: string; lockKey: number; everySeconds: number }[] };
 
@@ -243,8 +243,14 @@ describe("pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da ven
     const cu = await customer("fiscal-l4@exemplo.com");
     o = await orderFor(cu, "fiscal-l4@exemplo.com", "delivered");
     blocked = await orderFor(cu, "fiscal-l4@exemplo.com", "delivered");
-    for (const id of [o.orderId, blocked.orderId])
-      await db.$executeRaw`UPDATE orders SET placed_at = '2026-06-01T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z', notes_internal = 'nota interna', notes_customer = 'nota do cliente' WHERE id = ${id}::uuid`;
+    for (const id of [o.orderId, blocked.orderId]) {
+      await db.$executeRaw`UPDATE orders SET placed_at = '2026-06-01T12:00:00Z', paid_at = '2026-06-01T12:00:00Z', shipped_at = '2026-06-02T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z', notes_internal = 'nota interna', notes_customer = 'nota do cliente' WHERE id = ${id}::uuid`;
+      // BAIXA-3 da conferência do #102: TODAS as datas de evento fixas (pagamento, transações, envio, rastreio) — o teste não depende do ano real
+      await db.$executeRaw`UPDATE payments SET created_at = '2026-06-01T12:00:00Z' WHERE order_id = ${id}::uuid`;
+      await db.$executeRaw`UPDATE payment_transactions SET occurred_at = '2026-06-01T12:00:00Z' WHERE payment_id IN (SELECT id FROM payments WHERE order_id = ${id}::uuid)`;
+      await db.$executeRaw`UPDATE shipments SET created_at = '2026-06-02T12:00:00Z', posted_at = '2026-06-02T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z' WHERE order_id = ${id}::uuid`;
+      await db.$executeRaw`UPDATE shipment_tracking_events SET occurred_at = '2026-06-05T12:00:00Z' WHERE shipment_id IN (SELECT id FROM shipments WHERE order_id = ${id}::uuid)`;
+    }
     docKey = await putFile(`documents/${o.orderId}/${randomUUID()}.pdf`);
     await db.orderDocument.create({ data: { orderId: o.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture" } });
     const pay = await db.payment.findFirstOrThrow({ where: { orderId: blocked.orderId } });
@@ -316,10 +322,22 @@ describe("rodada segura: ensaio, lote, queda, armazenamento, relógio", () => {
     expect(await db.quote.count({ where: { email: { endsWith: "@anonimizado.invalid" } } })).toBe(5);
   });
   it("arquivo já apagado e queda antes do commit: a próxima rodada acha 'não existe' e termina", async () => {
+    // a loja tem OUTROS arquivos na pasta (um orçamento recente, com foto): é a pasta certa — o guarda da ALTA-1 deixa a rodada seguir
+    await quote("outro-com-foto@exemplo.com", "expired", 30);
     const q = await quote("arquivo-sumido@exemplo.com", "expired", 400);
     await getPrivateFileStorage().remove(q.key);
     await run();
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toMatch(ANON_RE);
+  });
+  it("ALTA-1: se NENHUM arquivo conhecido está na pasta, recusa — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`)", async () => {
+    await truncateAll(); await setupStore();
+    const q = await quote("so-um-sumido@exemplo.com", "expired", 400);
+    await getPrivateFileStorage().remove(q.key);
+    expect((await run()).status).toBe("refused");
+    expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toBe("so-um-sumido@exemplo.com");
+    expect((await run({ confirmAbsent: true } as RunOpts)).status).toBe("ok");
+    expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toMatch(ANON_RE);
+    await db.auditLog.deleteMany({ where: { action: "privacy.retention.refused" } });
   });
   it("relógio do app e do banco desencontrados (> 5 min): recusa sem mudar nada", async () => {
     const q = await quote("relogio@exemplo.com", "expired", 400);
@@ -361,5 +379,6 @@ describe("trava: o comando e o worker nunca rodam juntos", () => {
     expect(await cliMod.runPrivacyRetention!(["--lote", "0"], sink)).toBe(2);
     expect(await cliMod.runPrivacyRetention!(["--lote", "abc"], sink)).toBe(2);
     expect(await cliMod.runPrivacyRetention!(["--ensaio", "--ensaio"], sink)).toBe(2);
+    expect(await cliMod.runPrivacyRetention!(["--ensaio", "--confirmo-ausentes"], sink)).toBe(2);   // só vale na limpeza de verdade
   });
 });

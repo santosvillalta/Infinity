@@ -51,8 +51,12 @@ e anexos de clientes, sem volta.
      prontidão bloqueia).
 6. **Retenção** (padrão: 14 diários, 8 semanais, 12 mensais). Dois modos:
    - `provider` (padrão no `s3`): quem apaga é a **regra de ciclo de vida do bucket**; a credencial do servidor não deve ter
-     permissão de apagar. A regra **não** pode expirar versões não atuais antes de 12 meses (`NoncurrentVersionExpiration` ≥ 365
-     dias — 3ª conferência): senão a versão original, gravada antes da do invasor, some depois do bloqueio e sobra só a forjada. A proteção contra um invasor do servidor vem do **provedor** (versionamento + bloqueio de objeto + a
+     permissão de apagar. LGPD D-11 (PR-L4, MÉDIA-A da conferência do #102 — **proposta, decisão do dono com
+     o técnico**): nenhuma cópia passa de 12 meses — `Expiration` das versões atuais em **335 dias** e `NoncurrentVersionExpiration` em **30
+     dias** (= o bloqueio de objeto), declarado em `BACKUP_LIFECYCLE_DECLARED_AT/BY`. Isto **substitui** a regra antiga da 3ª conferência
+     (`NoncurrentVersionExpiration` ≥ 365 dias), que não cabia nos 12 meses. **Troca:** a versão original, gravada antes da do invasor, fica só
+     30 dias como versão antiga — os alertas e a prontidão diária têm de pegar a troca nesse prazo (R-139). A credencial do servidor precisa de
+     `ListBucket` para a prontidão ver o backup mais velho (sem ela, AVISO). A proteção contra um invasor do servidor vem do **provedor** (versionamento + bloqueio de objeto + a
      credencial limitada) — o código só garante que **ele mesmo** não grava por cima (`If-None-Match`; o invasor envia sem o cabeçalho).
    - `app` (necessário no `gdrive`, que não tem ciclo de vida): o próprio comando tira os que saíram da janela — **nunca** o mais
      recente, **nunca** se o envio de hoje falhou, só arquivos com o nome do backup e ignorando nomes com data no futuro (B-2). No
