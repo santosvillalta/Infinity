@@ -137,9 +137,9 @@ export async function updatePolicy(user: SessionUser, key: string, raw: unknown)
   const text = z.string().max(40_000, "Texto longo demais (máx. 40 mil caracteres).").parse(String(raw ?? "")).replace(/\r\n/g, "\n").trim();
   // LGPD parte 1 (R-08 §12): o texto pronto da política traz campos `[PREENCHER: …]` (dados que só o dono sabe e frases que o sistema
   // ainda não cumpre). Publicar com um deles sobrando mostraria ao cliente um campo em branco ou uma promessa falsa: recusa, sem gravar nada.
-  // Vale `[PREENCHER` em qualquer lugar e `preencher:` só no começo de uma linha (o campo com os colchetes apagados): uma frase comum
-  // como "basta preencher: nome e e-mail" no meio do texto passa.
-  if (/\[\s*preencher|^[ \t]*preencher\s*:/im.test(text)) throw new ValidationError("O texto ainda tem campos [PREENCHER…] sem resolver. Troque cada um pelo dado real. Se o campo disser para apagar o parágrafo seguinte, apague o campo E o parágrafo (a menos que a condição já seja verdade). O texto colado não fica na caixa: resolva os campos num bloco de notas e cole de novo.", "text");
+  // Vale `[PREENCHER` em qualquer lugar, `preencher:` só no começo de uma linha e `PREENCHER:` EM MAIÚSCULAS em qualquer lugar (o campo com os
+  // colchetes apagados no meio da frase; os campos da política são sempre em maiúsculas). Uma frase comum como "basta preencher: nome e e-mail" passa.
+  if (/\[\s*preencher|^[ \t]*preencher\s*:/im.test(text) || /PREENCHER\s*:/.test(text)) throw new ValidationError("O texto ainda tem campos [PREENCHER…] sem resolver. Troque cada um pelo dado real. Se o campo disser para apagar o parágrafo seguinte, apague o campo E o parágrafo (a menos que a condição já seja verdade). O texto colado não fica na caixa: resolva os campos num bloco de notas e cole de novo.", "text");
   await updateSetting(user, field.key, text || PENDENTE(field.key));
   return { pending: !text };
 }

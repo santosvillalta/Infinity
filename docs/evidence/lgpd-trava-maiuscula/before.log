@@ -1,0 +1,7 @@
+# ANTES da correção (main d770544b + o teste novo): o campo PREENCHER: em maiúsculas no meio da frase passa
+   × publicar a política: nunca com campo [PREENCHER] sem preencher > texto com [PREENCHER…] (em qualquer lugar), com 'PREENCHER:' em maiúsculas (em qualquer lugar) ou com uma linha começando por 'preencher:' (maiúscula ou minúscula) é recusado e NADA
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/lgpd-parte1.test.ts > publicar a política: nunca com campo [PREENCHER] sem preencher > texto com [PREENCHER…] (em qualquer lugar), com 'PREENCHER:' em maiúsculas (em qualquer lugar) ou com uma linha começando por 'preencher:' (maiúscula o
+AssertionError: promise resolved "{ pending: false }" instead of rejecting
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
