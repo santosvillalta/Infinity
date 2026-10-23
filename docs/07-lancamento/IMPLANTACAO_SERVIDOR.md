@@ -29,7 +29,8 @@ Visitante ──HTTPS──► Cloudflare (proxy, "Full (strict)") ──HTTPS, 
    `America/Sao_Paulo` + NTP (V-28) e **reinício do cron** (ele guarda o fuso de quando subiu — sem isso os horários do cron
    ficam em UTC; achado na prova do cron em 23/10/2026); usuário `infinity` com a chave do root; `fail2ban` no SSH; `ufw` com 22 aberto e 80/443
    **só das faixas do Cloudflare** (`cloudflare-ips.sh`, revisado toda segunda 04:17 por cron com `PATH` completo — `ufw` e
-   `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/opt/infinity/alertas/ALERTA-cloudflare-ips`, que diz
+   `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/etc/infinity/ALERTA-cloudflare-ips` (pasta de
+   root; os alertas do usuário de operação ficam em `/opt/infinity/alertas`, e root só os **lê**, arquivo comum, sem link), que diz
    em que ponto parou (nada mudado / firewall novo / nginx não recarregado) e aparece a
    quem entra por SSH, + syslog). Rodar o `01` de novo não troca as chaves do `infinity` pelas do root. O `fail2ban` 1.1 do Ubuntu
    26.04 já reconhece o `sshd-session` do OpenSSH novo.
@@ -130,7 +131,9 @@ cd /opt/infinity/app && git fetch -q origin
 D="$(mktemp -d)" && git archive origin/main scripts/deploy | tar -x -C "$D"
 sudo bash "$D/scripts/deploy/instalar-comandos.sh" origin/main; rm -rf "$D"
 ```
-Rodar depois de todo merge que mude `scripts/deploy/`. Instala também o cron que apaga os dumps (e `.parcial` órfãos) com 7 dias e
+Rodar depois de todo merge que mude `scripts/deploy/` — e **sempre depois do merge de um PR ensaiado com `--antes-do-merge`**
+(o commit da `main` descende do ensaiado, então a reinstalação é aceita). O que é instalado vem do **conteúdo do commit** (via
+`git show`), não da pasta de onde se roda. Instala também o cron que apaga os dumps (e `.parcial` órfãos) com 7 dias e
 o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também aparecem na saída do `infinity-atualizar` e do
 `infinity-prontidao`, porque `ssh … comando` não mostra o motd.
 
@@ -148,13 +151,17 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
 infinity-atualizar                       # main mais recente
 infinity-atualizar <commit>              # um commit específico
 infinity-atualizar --conferir [<commit>] # SÓ confere (trava e banco certo) e sai antes do backup e do checkout
+infinity-atualizar --conferir-dump <arquivo.dump> <commit>   # SÓ confere se o banco do dump roda com o código do commit
 ```
-Ordem: mostra os `ALERTA-*` → trava (uma execução por vez — a mesma do reinício do `infinity-segredo`) → o `DATABASE_URL` do app
-tem de ser o banco `$POSTGRES_DB` do contêiner `db`, **senão recusa** (depois de um restore em banco novo, abaixo, a trava e o
-backup leriam o banco errado) → **banco no ar, senão recusa** → confere as migrations (lista ilegível ou vazia recusa; migration
-que **falhou** no banco recusa com código 3) → `pg_dump` em
-`/opt/infinity/backups/de-<commit em produção>-para-<commit novo>-<data>.dump` (700/600; gravado como `.parcial` e só renomeado
-se o `pg_dump` terminar) → marca **`ALERTA-deploy-incompleto`** → checkout → build → migrations → subida → espera
+Rode dentro do `tmux` (`tmux new -s deploy`): se o SSH cair no meio, a atualização continua e `tmux attach -t deploy` volta a ela.
+
+Ordem: mostra os `ALERTA-*` → trava (uma execução por vez — a mesma do reinício do `infinity-segredo` e do `infinity-criar-admin`)
+→ o banco é tirado do **próprio `DATABASE_URL`** do app (uma única linha no formato que o `06-env.sh` escreve, host `db`, sem `?`,
+usuário e banco simples; qualquer outra coisa **recusa**) e é **esse** usuário/banco que o `psql` da trava e o `pg_dump` usam →
+**banco no ar, senão recusa** → confere as migrations (lista ilegível, vazia ou erro do `psql` recusa; migration que **falhou** no
+banco recusa com código 3) → `pg_dump` em `/opt/infinity/backups/de-<commit em produção>-para-<commit novo>-<data>.dump`
+(700/600; gravado como `.parcial` e só renomeado se o `pg_dump` terminar) **+ `….dump.migrations`**, a lista das migrations do
+banco naquele momento → marca **`ALERTA-deploy-incompleto`** → checkout → build → migrations → subida → espera
 `/api/health` → grava `/opt/infinity/em-producao` e apaga a marca. Falha em qualquer etapa (inclusive Ctrl+C) vai para
 `/opt/infinity/deploys.log` com a **etapa**, e a mensagem diz se a loja já subiu com o código novo ou não. Enquanto a marca
 existir, o servidor está "armado" (código no commit novo): o `infinity-segredo` não reinicia a loja, e o "commit em produção" do
@@ -171,12 +178,15 @@ não tem schema próprio) continuam sendo responsabilidade de quem escolhe o com
 do 1º ensaio): [`docs/evidence/deploy-fase0/ensaio-trava-volta.log`](../evidence/deploy-fase0/ensaio-trava-volta.log). Caminhos,
 nesta ordem de preferência:
 1. **Para a frente:** corrigir o defeito num commit novo (revisado) e atualizar. É o caminho normal.
-2. **Restaurar** o dump `de-<A>-para-<B>-…` (ou o backup R-04) num banco NOVO, conferir, e só então apontar o `DATABASE_URL`
-   para ele e voltar o código ao commit **`<A>`** (o banco do dump é o do commit de onde se saiu — nunca o `<B>`), pelo
-   procedimento de `scripts/ops/restore.sh` e do R-04 — com revisão: pedido pago, estorno e cadastro feitos depois do dump somem
-   do banco restaurado e precisam ser reconciliados com o Mercado Pago. Enquanto o app usar um banco diferente do
-   `$POSTGRES_DB` do contêiner, o `infinity-atualizar` **recusa**: o fim do restauro é voltar ao padrão (o banco restaurado vira
-   o `$POSTGRES_DB`, com o `DATABASE_URL` em `db/$POSTGRES_DB`) e escrever o commit `<A>` em `/opt/infinity/em-producao`.
+2. **Restaurar** um dump `de-<A>-para-<B>-…` (ou o backup R-04) num banco NOVO e voltar o código a um commit `<C>` — **só se**
+   `infinity-atualizar --conferir-dump <arquivo.dump> <C>` disser "conferido". O **nome** do dump diz de onde se saiu, mas o que
+   vale é a **lista** `….dump.migrations`: depois de uma atualização que falhou na subida, o banco do dump já pode estar no schema
+   de `<B>`, e voltar o código para `<A>` sobre ele seria o mesmo risco que a trava evita (o `--conferir-dump` recusa com código 3
+   e lista os `down.sql`). Sem o arquivo `.migrations`, não restaure por este caminho. Procedimento do restauro:
+   `scripts/ops/restore.sh` e R-04, com revisão — pedido pago, estorno e cadastro feitos depois do dump somem do banco restaurado
+   e precisam ser reconciliados com o Mercado Pago. Ao terminar, o `DATABASE_URL` aponta para o banco restaurado **no mesmo
+   formato** (`postgresql://<usuário>:<senha>@db:5432/<banco>`, uma linha), e o commit `<C>` é escrito em
+   `/opt/infinity/em-producao`; a trava e o backup passam a ler esse banco, o mesmo do app.
 3. **`down.sql`** na ordem inversa, cada um com o **ensaio** que ele próprio pede (banco `_test` descartável primeiro), parando
    `app worker backup` antes — e só então voltar o código. Migration **sem** `down.sql` não volta: só para a frente.
 - **Fase 0 inteira** (não há dado de cliente): recriar o ambiente — `infinity-compose down` (sem `-v`, os volumes ficam) e subir
@@ -193,8 +203,17 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
 0 a senha de porta cobre isso. Registrado no `NEXT_STEPS.md` (fase 3).
 
 Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0": `auth_basic`, `X-Robots-Tag` e o
-`/robots.txt` fixo; rodar o script de novo. Antes da homologação do Mercado Pago (fase 0), abrir **só** a rota do webhook
-(`auth_basic off`), com revisão.
+`/robots.txt` fixo; rodar o script de novo.
+
+**Homologação do Mercado Pago (ainda na fase 0, R-06)** — o webhook precisa chegar sem a senha de porta. O bloco já está
+**pronto e comentado** no `05-proxy.sh` ("HOMOLOGAÇÃO DO MERCADO PAGO"): `location = /api/webhooks/mercadopago`, **só POST**
+(`limit_except POST { deny all; }`), `auth_basic off`, `limit_req`, corpo de no máximo 64 KB e `proxy_pass` para a **URI fixa**
+da rota (os parâmetros `?data.id=…&type=…` seguem, o caminho não). Ligar = descomentar, rodar o script, com revisão. O app já
+confere a assinatura (`MP_WEBHOOK_SECRET`) e consulta o pagamento no Mercado Pago antes de qualquer efeito. **No Cloudflare**, a
+proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago (servidor, sem navegador): criar em **Segurança → WAF
+→ Regras personalizadas** uma regra **"Ignorar"** (*Skip*) para `URI Path` igual a `/api/webhooks/mercadopago` **e** método
+`POST`, pulando *Bot Fight Mode*/gerenciador de bots e as regras gerenciadas — só para essa rota, e anotar a data. Conferir no
+painel do Mercado Pago (notificações) que a entrega chega com 200.
 
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |

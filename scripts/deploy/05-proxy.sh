@@ -87,8 +87,20 @@ server {
     proxy_pass http://127.0.0.1:3000/api/health;
   }
 
+  # HOMOLOGAÇÃO DO MERCADO PAGO (R-06) — PRONTO E DESLIGADO. Ligar só na homologação, com revisão (IMPLANTACAO_SERVIDOR.md §10):
+  # tirar os "#" das linhas abaixo (com \\ antes de cada \$ ao editar ESTE script), rodar o 05-proxy.sh de novo e criar no
+  # Cloudflare a exceção de WAF/Bot para esta rota. Só POST, sem senha de porta, URI fixa, com limite. O app confere a
+  # assinatura (MP_WEBHOOK_SECRET) e consulta o pagamento no Mercado Pago antes de qualquer efeito.
+  # location = /api/webhooks/mercadopago {
+  #   auth_basic off;
+  #   limit_except POST { deny all; }
+  #   limit_req zone=infinity_geral burst=20 nodelay;
+  #   client_max_body_size 64k;
+  #   include snippets/infinity-proxy-headers.conf;
+  #   proxy_pass http://127.0.0.1:3000/api/webhooks/mercadopago\$is_args\$args;
+  # }
+
   # FASE 0 — fechado ao público: senha de porta escolhida pelo dono
-  # (na homologação do Mercado Pago, abrir só a rota do webhook aqui, com auth_basic off e revisão)
   location / {
     auth_basic "Infinity - acesso restrito";
     auth_basic_user_file /etc/nginx/infinity-porta.htpasswd;

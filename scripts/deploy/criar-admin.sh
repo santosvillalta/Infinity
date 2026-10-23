@@ -10,6 +10,12 @@ APP="${APP_DIR:-/opt/infinity/app}"
 cd "$APP"
 [ -t 0 ] && [ -t 1 ] || { echo "rode num terminal seu (ssh -t ...): a senha só pode aparecer para você"; exit 2; }
 dc() { docker compose --env-file .env.production -f docker-compose.prod.yml "$@"; }
+# o seed roda pelo serviço `migrate` (que sobe junto): nunca no meio de uma atualização nem com uma que não terminou
+[ -e /opt/infinity/alertas/ALERTA-deploy-incompleto ] && { echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou; resolva o §9 antes"; exit 1; }
+LOCK=/opt/infinity/.atualizar.lock
+{ [ -e "$LOCK" ] && [ -w "$LOCK" ]; } || { [ ! -e "$LOCK" ] && [ -w /opt/infinity ]; } || { echo "sem permissão na trava — nada mudou"; exit 1; }
+exec 9>>"$LOCK"
+flock -n 9 || { echo "há uma atualização rodando — nada mudou; tente depois"; exit 1; }
 EMAIL="$(sed -n "s/^SEED_ADMIN_EMAIL='\(.*\)'$/\1/p" .env.production)"
 [ -n "$EMAIL" ] || { echo "SEED_ADMIN_EMAIL vazio no .env.production"; exit 1; }
 # o e-mail vai como variável do psql (:'e' = literal escapado), pela entrada padrão — nunca colado no SQL

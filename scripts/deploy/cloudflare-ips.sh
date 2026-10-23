@@ -4,14 +4,15 @@
 #  1. firewall: 80/443 abertos SÓ para essas faixas (quem chega direto no IP do servidor não conversa com o site);
 #  2. nginx: `set_real_ip_from` só para elas — o IP do visitante vem do CF-Connecting-IP apenas quando a conexão é do Cloudflare.
 # Lista vazia, curta ou com linha estranha = NÃO muda nada (lado seguro: mantém a lista anterior).
-# Falha = marca em /opt/infinity/alertas/ALERTA-cloudflare-ips (aparece no login por SSH, no infinity-atualizar e no
-# infinity-prontidao) + syslog, dizendo em que ponto parou; sucesso apaga a marca.
+# Falha = marca em /etc/infinity/ALERTA-cloudflare-ips (pasta de ROOT — este script roda como root e não escreve em pasta de
+# outro usuário; aparece no login por SSH, no infinity-atualizar e no infinity-prontidao) + syslog, dizendo em que ponto parou;
+# sucesso apaga a marca.
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin   # o cron só tem /usr/bin:/bin (ufw e nginx ficam em sbin)
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 ESTADO=/etc/infinity
-ALERTA=/opt/infinity/alertas/ALERTA-cloudflare-ips
-install -d -m 755 "$ESTADO"; mkdir -p "$(dirname "$ALERTA")"
+ALERTA="$ESTADO/ALERTA-cloudflare-ips"
+install -d -m 755 -o root -g root "$ESTADO"
 tmp="$(mktemp -d)"
 SITUACAO="a lista anterior continua valendo (nada foi mudado)"
 fim() { rc=$?; rm -rf "$tmp"
@@ -41,14 +42,21 @@ install -m 644 "$tmp/novo" "$anterior"
 SITUACAO="o firewall já está com a lista nova; o nginx segue com a lista anterior em memória"
 
 if [ -d /etc/nginx/snippets ]; then
+  SNIP=/etc/nginx/snippets/cloudflare-real-ip.conf
+  [ -e "$SNIP" ] && cp -p "$SNIP" "$tmp/snippet-anterior"
   { echo "# gerado por cloudflare-ips.sh — não edite à mão"
     sed 's/^/set_real_ip_from /; s/$/;/' "$tmp/novo"
     echo "real_ip_header CF-Connecting-IP;"
     echo "real_ip_recursive off;"
-  } > /etc/nginx/snippets/cloudflare-real-ip.conf
-  SITUACAO="o firewall e o arquivo do nginx estão com a lista nova, mas o nginx NÃO foi recarregado (segue com a anterior em memória; o próximo reload a aplicaria)"
+  } > "$SNIP"
+  SITUACAO="o firewall e o arquivo do nginx estão com a lista nova, mas o nginx NÃO foi recarregado"
   if systemctl is-active --quiet nginx; then
-    nginx -t -q || { echo "o nginx recusou a lista nova — firewall atualizado, nginx NÃO recarregado"; exit 1; }
+    if ! nginx -t -q; then
+      # o nginx recusou: o arquivo dele VOLTA ao anterior (nada fica escrito esperando o próximo reload)
+      if [ -e "$tmp/snippet-anterior" ]; then cp -p "$tmp/snippet-anterior" "$SNIP"; else rm -f "$SNIP"; fi
+      SITUACAO="o firewall já está com a lista nova; o nginx RECUSOU a lista nova e o arquivo dele voltou ao anterior (nada recarregado)"
+      echo "o nginx recusou a lista nova — arquivo do nginx restaurado, nada recarregado"; exit 1
+    fi
     systemctl reload nginx
   fi
 fi

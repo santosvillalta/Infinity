@@ -27,7 +27,10 @@ if ! "${G[@]}" merge-base --is-ancestor "$SHA" origin/main; then
 fi
 if [ -s "$BIN/.commit" ]; then
   ANTERIOR="$(cat "$BIN/.commit")"
-  if [ "$ANTERIOR" != "$SHA" ] && "${G[@]}" merge-base --is-ancestor "$SHA" "$ANTERIOR" 2>/dev/null; then
+  # o commit instalado tem de existir no clone (senão não dá para saber se o novo é mais velho): falha FECHADA
+  "${G[@]}" cat-file -e "$ANTERIOR^{commit}" 2>/dev/null \
+    || { echo "o commit instalado (${ANTERIOR:0:7}) não existe no clone — faça git fetch (inclusive do branch do PR, se foi um ensaio); nada foi instalado"; exit 1; }
+  if [ "$ANTERIOR" != "$SHA" ] && "${G[@]}" merge-base --is-ancestor "$SHA" "$ANTERIOR"; then
     echo "${SHA:0:7} é ANTERIOR ao instalado (${ANTERIOR:0:7}) — reinstalar comandos velhos traria travas velhas; nada foi instalado"; exit 1
   fi
 fi
@@ -54,23 +57,29 @@ cd /opt/infinity/app && exec docker compose --env-file .env.production -f docker
 EOF
 cat > /usr/local/bin/infinity-prontidao <<'EOF'
 #!/usr/bin/env bash
-for f in /opt/infinity/alertas/ALERTA-*; do if [ -e "$f" ]; then echo "*** ALERTA: $(cat "$f")"; fi; done
+for f in /opt/infinity/alertas/ALERTA-* /etc/infinity/ALERTA-*; do
+  if [ -f "$f" ] && [ ! -L "$f" ]; then echo "*** ALERTA: $(head -c 600 "$f" | tr -d '\000-\010\013-\037\177')"; fi
+done
 cd /opt/infinity/app && exec docker compose --env-file .env.production -f docker-compose.prod.yml run --rm -T \
   -e UPLOAD_DIR=/data/uploads -e PRIVATE_UPLOAD_DIR=/data/private migrate pnpm ops:readiness "$@"
 EOF
 chmod 755 /usr/local/bin/infinity-compose /usr/local/bin/infinity-prontidao
-# alertas: pasta do usuário de operação (o atualizar grava a marca de deploy incompleto; scripts de root gravam também)
+# alertas: /opt/infinity/alertas é do usuário de operação (a marca de deploy incompleto); os de root ficam em /etc/infinity.
+# Root só LÊ a pasta do usuário, e só arquivo comum (nunca link/FIFO), sem caracteres de controle.
 install -d -m 755 -o infinity -g infinity /opt/infinity/alertas
+install -d -m 755 -o root -g root /etc/infinity
 
 # dumps de antes do deploy têm DADO PESSOAL: apagados com 7 dias, todo dia — inclusive o .parcial de um pg_dump interrompido
 cat > /etc/cron.d/infinity-limpa-dumps <<'EOF'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-40 3 * * * root find /opt/infinity/backups \( -name '*.dump' -o -name '*.dump.parcial' \) -mmin +10080 -delete
+40 3 * * * root find /opt/infinity/backups -type f \( -name '*.dump' -o -name '*.dump.parcial' -o -name '*.dump.migrations' \) -mmin +10080 -delete
 EOF
 # alertas aparecem no login interativo (e na saída do atualizar e da prontidão: `ssh … comando` não mostra o motd)
 cat > /etc/update-motd.d/90-infinity-alertas <<'EOF'
 #!/bin/sh
-for f in /opt/infinity/alertas/ALERTA-*; do [ -e "$f" ] && { echo; echo "*** ALERTA INFINITY: $(cat "$f")"; }; done
+for f in /opt/infinity/alertas/ALERTA-* /etc/infinity/ALERTA-*; do
+  if [ -f "$f" ] && [ ! -L "$f" ]; then echo; echo "*** ALERTA INFINITY: $(head -c 600 "$f" | tr -d '\000-\010\013-\037\177')"; fi
+done
 exit 0
 EOF
 chmod 755 /etc/update-motd.d/90-infinity-alertas
