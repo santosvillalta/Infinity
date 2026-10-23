@@ -4,6 +4,7 @@ import { S3FileStorage } from "@/integrations/storage/s3/s3-storage";
 import type { FileStorage } from "./ports/file-storage";
 import type { PrivateFileStorage } from "./ports/private-file-storage";
 import { LocalPrivateFileStorage } from "@/integrations/storage/local/local-private-storage";
+import { isProductionRuntime } from "@/lib/runtime-env";
 
 let instance: FileStorage | null = null;
 /** Escolhe o adapter pela configuração: S3/R2 quando S3_* estão definidos; senão local (dev). */
@@ -22,7 +23,10 @@ export function getPrivateFileStorage(): PrivateFileStorage {
   return (privateInstance ??= new LocalPrivateFileStorage());
 }
 /** Testes: troca o armazenamento privado (ex.: um que falha ao apagar). `null` volta ao padrão. */
-export function setPrivateFileStorageForTests(s: PrivateFileStorage | null) { privateInstance = s; }
+export function setPrivateFileStorageForTests(s: PrivateFileStorage | null) {
+  if (s && isProductionRuntime()) throw new Error("setPrivateFileStorageForTests é só para testes");   // baixa 7 da conferência do delta do #99
+  privateInstance = s;
+}
 
 export const ALLOWED_IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

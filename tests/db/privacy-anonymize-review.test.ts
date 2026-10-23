@@ -176,7 +176,7 @@ describe("A-M2 — corrida 'Pagar' × anonimização", () => {
     expect(r.code).toBe(0);
     expect(r.blockedBeforeRelease).toBe(true);
     expect(r.result.ok).toBe(false);
-    expect(r.result.ok ? null : r.result.e.name, "recusado como pedido inexistente (não por deadlock)").toBe("NotFoundError");
+    expect(r.result.ok ? null : (r.result.e as { code?: string }).code, "recusado como pedido inexistente (não por deadlock)").toBe("not_found");
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(before);
   }, 60_000);
   it("Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)", async () => {
@@ -189,7 +189,7 @@ describe("A-M2 — corrida 'Pagar' × anonimização", () => {
       expect(r.code).toBe(0);
       expect(r.blockedBeforeRelease).toBe(true);
       expect(r.result.ok).toBe(false);
-      expect(r.result.ok ? null : r.result.e.name, "recusado como pedido inexistente (não por deadlock)").toBe("NotFoundError");
+      expect(r.result.ok ? null : (r.result.e as { code?: string }).code, "recusado como pedido inexistente (não por deadlock)").toBe("not_found");
       expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(0);
     } finally { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); }
   }, 60_000);
@@ -248,8 +248,10 @@ describe("B-M1/B-M2/B-M3 — a lista de fora é a prova", () => {
       const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM privacy_restore_marks WHERE applied_at IS NULL`;
       expect(n).toBeGreaterThan(0);
       expect((await privacyTombstonesCheck({ APP_ENV: "production", NODE_ENV: "production" })).status).toBe("BLOCKED");
-      // repetida sem o erro, fecha
-      expect(await runPrivacyReapply(["--lista", write("ebusy2.json", listText), "--pasta", dir], { ...collect(), targetUrl: env.DATABASE_URL })).toBe(0);
+      // repetida sem o erro, fecha. --confirmo-ausentes: as OUTRAS lápides da lista (dos testes de cima) têm arquivos pendentes que não estão
+      // nesta pasta — sem a confirmação, a MÉDIA-1 da conferência do delta (pasta errada?) manteria a marca aberta, como deve
+      const io2 = collect();
+      expect(await runPrivacyReapply(["--lista", write("ebusy2.json", listText), "--pasta", dir, "--confirmo-ausentes"], { ...io2, targetUrl: env.DATABASE_URL }), io2.lines.join(" | ")).toBe(0);
       expect(readdirSync(path.join(dir, "private", "quotes"))).toEqual([]);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

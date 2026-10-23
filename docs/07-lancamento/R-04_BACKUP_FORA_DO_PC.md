@@ -80,7 +80,9 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
 > marcado e a prontidão (`PRIVACY_TOMBSTONES`) bloqueia até `pnpm ops:privacy-reapply`. O `restore.sh` (dump local) exige o mesmo
 > (`LAPIDES=<arquivo>` ou `SEM_LAPIDES=1`). **Use a lista também no teste trimestral** (revisão do #99): o teste prova o caminho
 > inteiro — se a lista estiver velha (falta nela lápide que o banco restaurado já tinha exportado), o comando **recusa** e o banco fica
-> marcado; se um arquivo não puder ser apagado da pasta nova, a marca **continua aberta** e o comando sai com erro. Sem as tabelas da
+> marcado; se um arquivo não puder ser apagado da pasta nova, a marca **continua aberta** e o comando sai com erro. No `ops:privacy-reapply` e no
+> `restore.sh`, a pasta é a que **contém** `private/`: outra pasta é recusada, e se nenhum arquivo esperado estiver nela a marca fica aberta
+> (salvo `--confirmo-ausentes` / `CONFIRMO_AUSENTES=1`, quando o backup é anterior às fotos). Sem as tabelas da
 > LGPD no banco restaurado (backup anterior à migration), o comando também sai com erro.
 
 1. Pega o backup: `--arquivo <.ibk>` (baixado do painel do provedor — o caminho simples; conferir lá as versões do nome) ou

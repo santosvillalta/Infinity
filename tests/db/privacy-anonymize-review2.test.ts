@@ -173,7 +173,7 @@ describe("baixas da conferência do delta", () => {
     const e = "outra-conta-viva@exemplo.com"; const c = await customer(e); const o = await orderFor(c, e, "awaiting_payment");
     await db.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', '"removido-aabbccddeeff001122334455@anonimizado.invalid"'::jsonb) WHERE id = ${o.orderId}::uuid`;
     const err = await Pay.payOrder({ orderId: o.orderId, method: "pix" }).then(() => null, (x: Error) => x);
-    expect(err?.name).toBe("ConflictError");
+    expect((err as { code?: string } | null)?.code).toBe("conflict");
     expect(err?.message).toMatch(/fale conosco/i);
   }, 60_000);
 

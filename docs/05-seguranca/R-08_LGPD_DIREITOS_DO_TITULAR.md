@@ -563,7 +563,7 @@ A carência de 7 dias (D-4) e o botão "excluir minha conta" ficam para o PR-L3;
 |---|---|
 | `pnpm ops:privacy-anonymize --email "<e-mail>" --operador "<nome>" --pedido "<referência no registro>" --identidade <como foi conferida>` | anonimizar o titular, no servidor, depois de confirmar a identidade (§5 passo 2; `--identidade` desde a revisão, §14.12) |
 | `pnpm ops:privacy-tombstones --exportar` e/ou `--saida "<pasta fora do repositório>"` | mandar de novo a **lista de fora** ao destino do backup, ou gravar uma cópia dela |
-| `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]` | reaplicar as lápides num banco restaurado (o `restore.sh` chama este) |
+| `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta que contém private/>" \| --sem-pasta) [--marcar-restaurado] [--confirmo-ausentes]` | reaplicar as lápides num banco restaurado (o `restore.sh` chama este) |
 | `pnpm ops:backup-restore … --lapides "<arquivo>"` (ou `--sem-lapides`) | o restore do backup fora do PC reaplica a lista antes de liberar o banco |
 | `LAPIDES=<arquivo> bash scripts/ops/restore.sh <dump>` (ou `SEM_LAPIDES=1`) | o restore do dump local faz o mesmo |
 
@@ -829,3 +829,17 @@ As 7 MÉDIAS do §14.12 ficaram fechadas. Sobraram 1 MÉDIA, 1 pedido de registr
 - A migration foi **editada no lugar** nesta revisão (sem a chave estrangeira de `coupons`, `CHECK NOT VALID`): um banco de desenvolvimento ou de E2E que aplicou a versão de `7c134d2` tem de ser **recriado**. A loja não abriu e o PR não está na `main`: nenhum banco real a aplicou.
 
 **Fica (R-138):** o `linked` do orçamento convertido para um cadastro excluído (sub: exige a equipe aprovar e converter à mão um orçamento já anonimizado, digitando um e-mail) e as pré-condições lidas sem a trava do pedido (observação órfã, `provider_refund_observations`, troca de estado da sessão: janela de milissegundos, resultado visível).
+
+**Autorrevisão desta rodada (Opus, antes do push):**
+- **Achado ao testar e corrigido:** a 1ª versão da MÉDIA-1 acusava "nenhum arquivo na pasta" também numa **reaplicação repetida** (os arquivos
+  já tinham sido apagados na rodada anterior). Agora só contam os arquivos ainda **pendentes** na lápide: o que já foi confirmado apagado não
+  é esperado na pasta.
+- **Prova de mutação** (`docs/evidence/lgpd-l2/mutacao-revisao2.log`): 7 proteções desta rodada desligadas uma a uma — a pasta sem `private/`,
+  "nenhum arquivo na pasta", a ordem das travas (com a ordem antiga o teste do "Pagar primeiro" falha), o motivo no pagamento da outra conta,
+  o A-B2 isolado, as pré-condições do `--marcar-restaurado` e a marca divergente: todas pegas.
+- **Ensaio** do `.down.sql` (`rollback-revisao2.log`): sem `-v ON_ERROR_STOP` e sem `lista_salva`, recusa e **não** chega aos `DROP`;
+  `lista_salva=0` recusa; `lista_salva=1` apaga.
+- **Conferido:** a nova ordem de travas (pedidos → orçamentos → cadastro → pedidos de novo) não cria outro ciclo — o checkout que tinha o
+  cadastro em `FOR SHARE` só insere pedido NOVO (sem trava em pedido existente), e o "Pagar" e a aprovação tardia travam pedido antes do
+  cadastro, como a anonimização; no `ops:backup-restore` a pasta é a criada pelo próprio comando (`folderTrusted`), então a conferência de
+  `private/` e o "nenhum arquivo" ficam com quem digita a pasta (`ops:privacy-reapply`, `restore.sh`).

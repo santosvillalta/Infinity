@@ -1,0 +1,8 @@
+# Prova de mutação da conferência do delta do #99 (LGPD PR-L2): cada proteção nova desligada faz o teste dela falhar; tudo volta ao original
+ok, o teste FALHOU — MÉDIA-1: pasta sem private/ aceita — tests/db/privacy-anonymize-review2.test.ts -t "SEM private" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — MÉDIA-1: nenhum arquivo na pasta não segura a marca — tests/db/privacy-anonymize-review2.test.ts -t "NENHUM dos arquivos" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — BAIXA-1: anonimização trava o cadastro ANTES dos pedidos (ordem antiga) — tests/db/privacy-anonymize-review2.test.ts -t "sem 40P01" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — baixa 4: pedido de outra conta viva com a foto anonimizada recusado como 'não encontrado' — tests/db/privacy-anonymize-review2.test.ts -t "OUTRA conta viva" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — A-B2: código vale com a foto anonimizada (só o cadastro excluído barra) — tests/db/privacy-anonymize-review2.test.ts -t "A-B2 isolado" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — baixa 3: --marcar-restaurado sem as pré-condições — tests/db/privacy-anonymize-review2.test.ts -t "banco VIVO" — Tests  1 failed | 8 skipped (9)
+ok, o teste FALHOU — marca divergente calada — tests/db/privacy-anonymize-review2.test.ts -t "MESMO id" — Tests  1 failed | 8 skipped (9)

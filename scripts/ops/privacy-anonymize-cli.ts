@@ -70,6 +70,9 @@ const STAYS = [
   "  compra, pagamentos, estornos, devoluções, notas e etiquetas, anotações da equipe e mensagens da equipe. O e-mail sai de todos eles.",
 ];
 
+/** O Postgres derrubou a transação por concorrência (40P01 deadlock, 40001 serialização)? O código vem na mensagem ou no `meta` do Prisma. */
+const isConcurrencyAbort = (e: unknown) => /\b(40P01|40001)\b|deadlock detected|could not serialize/i.test(`${(e as Error)?.message ?? ""} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})}`);
+
 async function currentDatabaseName() {
   const [row] = await db.$queryRaw<{ name: string }[]>`SELECT current_database()::text AS name`;
   return row?.name ?? "";
@@ -121,8 +124,15 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
   if (!(await confirmWord(`Digite ${WORD} para anonimizar: `, WORD, { ...io, interactive: terminal, envVar: "PRIVACY_ANONYMIZE_CONFIRM" }))) {
     err("Cancelado — nada foi mudado."); return 1;
   }
-  const r = await executeAnonymization({ email: a.email, operador: a.operador, pedido: a.pedido, identidade: a.identidade, now,
-    beforeCommit: deps.beforeCommit, beforeApply: deps.beforeApply, deleteFiles: deps.deleteFiles });
+  let r: Awaited<ReturnType<typeof executeAnonymization>>;
+  try {
+    r = await executeAnonymization({ email: a.email, operador: a.operador, pedido: a.pedido, identidade: a.identidade, now,
+      beforeCommit: deps.beforeCommit, beforeApply: deps.beforeApply, deleteFiles: deps.deleteFiles });
+  } catch (e) {
+    // BAIXA-1 da conferência do delta do #99: 40P01 (deadlock) / 40001 (serialização) — a transação foi desfeita inteira
+    if (isConcurrencyAbort(e)) { err("O banco derrubou esta tentativa por concorrência (outra operação no mesmo pedido ao mesmo tempo). Nada foi mudado: rode o comando de novo."); return 1; }
+    throw e;
+  }
   if (r.status === "already") { out(`Já anonimizado (este e-mail) em ${r.at.toISOString().slice(0, 10)} — nada a fazer.`); return 0; }
   if (r.status === "not_found") { err("Nada mais com esse e-mail (mudou enquanto você confirmava). Nada foi mudado."); return 1; }
   if (r.status === "refused") {

@@ -40,21 +40,33 @@ export function sessionBlocks(s: { state: string; termEndsAt: Date; createdAt: D
 const norm = (e: string) => e.trim().toLowerCase();
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
-/** O titular do e-mail (dentro da transação, com o cadastro TRAVADO). `null` = nada com esse e-mail. */
+type OrderRow = { id: string; number: bigint; status: string; delivered_at: Date | null; placed_at: Date };
+const subjectOrders = (c: Client, customerId: string | null, email: string, lock: boolean) => lock
+  ? c.$queryRaw<OrderRow[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
+      FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email} ORDER BY o.id FOR UPDATE OF o`
+  : c.$queryRaw<OrderRow[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
+      FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email}`;
+
+/**
+ * O titular do e-mail. `null` = nada com esse e-mail. Com `lock` (dentro da transação), trava na MESMA ORDEM do "Pagar" e da aprovação
+ * tardia (pedido → cadastro; BAIXA-1 da conferência do delta do #99: cadastro → pedido formava ciclo com a reserva, que referencia o
+ * cadastro, e o banco derrubava uma das duas com 40P01):
+ *  1. os PEDIDOS do titular (em ordem de id) e os ORÇAMENTOS com o e-mail — A-M2 da revisão do #99: o "Pagar" que chegar agora espera e,
+ *     depois, encontra a lápide; uma aprovação de orçamento no meio espera e, depois, já não tem acesso (o e-mail do orçamento mudou);
+ *  2. o CADASTRO;
+ *  3. relê os pedidos, já com o cadastro travado: um pedido criado entre 1 e 2 (checkout que tinha o cadastro em FOR SHARE) entra na lista
+ *     e na trava (pedidos já travados não esperam de novo).
+ */
 export async function resolveSubject(c: Client, rawEmail: string, lock: boolean) {
   const email = norm(rawEmail);
-  const [cust] = lock
-    ? await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email} FOR UPDATE`
-    : await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email}`;
+  const [seen] = await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email}`;
+  if (lock) {
+    await subjectOrders(c, seen?.id ?? null, email, true);
+    await c.$queryRaw`SELECT id FROM quotes WHERE lower(email) = ${email} ORDER BY id FOR UPDATE`;
+  }
+  const [cust] = lock ? await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email} FOR UPDATE` : [seen];
   const customerId = cust?.id ?? null;
-  type Row = { id: string; number: bigint; status: string; delivered_at: Date | null; placed_at: Date };
-  // A-M2 da revisão do #99: com `lock`, os pedidos ficam TRAVADOS (em ordem de id) antes das pré-condições — o "Pagar" que chegar agora
-  // espera a anonimização e, depois, encontra a lápide (payOrder/openCheckoutSession conferem sob a mesma trava)
-  const rows = lock
-    ? await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
-        FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email} ORDER BY o.id FOR UPDATE OF o`
-    : await c.$queryRaw<Row[]>`SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
-        FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email}`;
+  const rows = await subjectOrders(c, customerId, email, lock);
   const orders = [...rows].sort((a, b) => a.placed_at.getTime() - b.placed_at.getTime());
   const quotes = await c.quote.findMany({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, number: true, status: true, convertedOrder: { select: { id: true } } } });
   if (!customerId && orders.length === 0 && quotes.length === 0) return null;

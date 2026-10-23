@@ -65,7 +65,7 @@ async function main() {
     // LGPD (R-08 §14.6; baixa B-B1 da revisão do #99): marca de restauração OBRIGATÓRIA + lápides da lista de fora, antes de liberar o banco
     const client = createDbClient(target);
     let lgpd: { code: number; lines: string[] };
-    try { lgpd = await finishRestore(client, { source: "backup-restore", list, filesDir: path.resolve(dir), listSha256: listSha }); }
+    try { lgpd = await finishRestore(client, { source: "backup-restore", list, filesDir: path.resolve(dir), listSha256: listSha, confirmAbsent: true }); }
     finally { await client.$disconnect(); }
     for (const l of lgpd.lines) (lgpd.code ? console.error : console.log)(l);
     console.log("Agora, NO SERVIDOR, grave a prova com o recibo abaixo (ele não abre nenhum backup; só prova que este foi aberto com a chave):");

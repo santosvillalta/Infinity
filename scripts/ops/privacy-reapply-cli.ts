@@ -1,6 +1,8 @@
 /**
- * `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]`
- * (LGPD, PR-L2; R-08 §14.6 e §14.12). O `restore.sh` chama este; o `ops:backup-restore --lapides` faz o mesmo por dentro.
+ * `TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo>" (--pasta "<pasta que contém private/>" | --sem-pasta) [--marcar-restaurado] [--confirmo-ausentes]`
+ * (LGPD, PR-L2; R-08 §14.6, §14.12 e §14.13). MÉDIA-1 da conferência do delta: a pasta tem de CONTER `private/`; lápide em que nenhum arquivo está
+ * na pasta deixa a marca aberta, salvo `--confirmo-ausentes` (o backup é anterior às fotos). Com `--marcar-restaurado`, titular com pendência
+ * no banco (pedido, cobrança ou conversa em aberto) faz a lista ser recusada. O `restore.sh` chama este; o `ops:backup-restore --lapides` faz o mesmo por dentro.
  *  - A lista é a mais nova do destino do backup (`infinity-lapides/…`), baixada pelo painel do provedor. Formato fechado: qualquer desvio
  *    (inclusive chave de arquivo com "..") é recusado sem mudar nada; lista mais velha que o banco restaurado também (B-M3 da revisão do #99).
  *  - Só roda num banco com MARCA de restauração aberta (B-B2: uma lista plantada não anonimiza ninguém num banco que não foi restaurado). Para um
@@ -11,16 +13,16 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { createDbClient } from "@/lib/db";
-import { describeReapply, hasOpenRestoreMark, hasPrivacyTables, openRestoreMark, parseTombstoneList, reapplyTombstones } from "@/modules/privacy/privacy-tombstones.service";
+import { describeReapply, folderProblem, hasOpenRestoreMark, hasPrivacyTables, openRestoreMark, parseTombstoneList, reapplyTombstones } from "@/modules/privacy/privacy-tombstones.service";
 import { termSafe } from "@/modules/ops/security-audit";
 
-export const USAGE = 'Uso: TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo da lista de fora>" (--pasta "<pasta dos arquivos restaurados>" | --sem-pasta) [--marcar-restaurado]';
+export const USAGE = 'Uso: TARGET_DATABASE_URL=<banco restaurado> pnpm ops:privacy-reapply --lista "<arquivo da lista de fora>" (--pasta "<pasta que contém private/>" | --sem-pasta) [--marcar-restaurado] [--confirmo-ausentes]';
 
-export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta: string | null; marcar: boolean } | { error: string } {
+export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta: string | null; marcar: boolean; confirmoAusentes: boolean } | { error: string } {
   const got = new Map<string, string>(); const flags = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i]!;
-    if (tok === "--sem-pasta" || tok === "--marcar-restaurado") { if (flags.has(tok)) return { error: `opção repetida: ${tok}` }; flags.add(tok); continue; }
+    if (tok === "--sem-pasta" || tok === "--marcar-restaurado" || tok === "--confirmo-ausentes") { if (flags.has(tok)) return { error: `opção repetida: ${tok}` }; flags.add(tok); continue; }
     if (tok !== "--lista" && tok !== "--pasta") return { error: tok.startsWith("-") ? `opção desconhecida: ${termSafe(tok, 40)}` : `argumento solto: ${termSafe(tok, 40)}` };
     if (got.has(tok)) return { error: `opção repetida: ${tok}` };
     const v = argv[i + 1];
@@ -28,8 +30,9 @@ export function parsePrivacyReapplyArgs(argv: string[]): { lista: string; pasta:
     got.set(tok, v.trim()); i++;
   }
   if (!got.get("--lista")) return { error: "falta --lista" };
-  if (flags.has("--sem-pasta") === got.has("--pasta")) return { error: "escolha --pasta <pasta dos arquivos restaurados> OU --sem-pasta" };
-  return { lista: got.get("--lista")!, pasta: got.get("--pasta") ?? null, marcar: flags.has("--marcar-restaurado") };
+  if (flags.has("--sem-pasta") === got.has("--pasta")) return { error: "escolha --pasta <pasta que contém private/> OU --sem-pasta" };
+  if (flags.has("--confirmo-ausentes") && !got.has("--pasta")) return { error: "--confirmo-ausentes só vale com --pasta" };
+  return { lista: got.get("--lista")!, pasta: got.get("--pasta") ?? null, marcar: flags.has("--marcar-restaurado"), confirmoAusentes: flags.has("--confirmo-ausentes") };
 }
 
 type Deps = { out?: (s: string) => void; err?: (s: string) => void; targetUrl?: string; removeFile?: (p: string) => void };
@@ -46,6 +49,8 @@ export async function runPrivacyReapply(argv: string[], deps: Deps = {}): Promis
   const list = parseTombstoneList(text);
   if ("error" in list) { err(`Recusado: a lista não é uma lista de lápides válida (${list.error}). Nada foi mudado.`); return 2; }
   if (a.pasta) { try { if (!statSync(a.pasta).isDirectory()) throw new Error(); } catch { err("Recusado: a pasta dos arquivos restaurados não existe. Nada foi mudado."); return 2; } }
+  const fp = a.pasta ? folderProblem(a.pasta, list) : null;   // MÉDIA-1: antes de tocar no banco
+  if (fp) { err(`Recusado: ${fp}. Nada foi mudado.`); return 2; }
   const client = createDbClient(target);
   try {
     if (!(await hasPrivacyTables(client))) { err("O banco alvo não tem as tabelas da LGPD (backup anterior à migration 20261028200000): rode as migrations nele (DATABASE_URL=<alvo> pnpm db:migrate) e repita com --marcar-restaurado. NÃO aponte o app antes disso."); return 1; }
@@ -55,7 +60,8 @@ export async function runPrivacyReapply(argv: string[], deps: Deps = {}): Promis
       return 2;
     }
     out(`Lista de ${list.geradoEm.slice(0, 16).replace("T", " ")} (UTC) com ${list.lapides.length} lápide(s). Confira com o registro de pedidos de privacidade (R-08 §5) se o número bate.`);
-    const r = await reapplyTombstones(client, list, { filesDir: a.pasta, listSha256: createHash("sha256").update(text).digest("hex"), removeFile: deps.removeFile });
+    const r = await reapplyTombstones(client, list, { filesDir: a.pasta, listSha256: createHash("sha256").update(text).digest("hex"), removeFile: deps.removeFile,
+      confirmAbsent: a.confirmoAusentes, checkPending: a.marcar });
     const d = describeReapply(r, !!a.pasta);
     for (const l of d.lines) (d.ok ? out : err)(l);
     return d.ok ? 0 : 1;
