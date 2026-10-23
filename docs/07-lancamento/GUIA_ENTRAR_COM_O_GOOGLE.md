@@ -12,8 +12,8 @@ servidor (5 minutos). **Nunca mande o ID, a chave secreta ou prints dessa tela p
 1. **O site já tem endereço definitivo com cadeado (https).** O endereço que você registrar no Google tem de ser **o mesmo** que o servidor usa como endereço do site
    (`NEXT_PUBLIC_SITE_URL`). Anote o endereço **exatamente** como ele abre no navegador, por exemplo `https://www.loja-exemplo.com.br` (com ou sem `www` conta como endereços diferentes).
 2. **A política de privacidade e os termos estão publicados** (a tela do Google pede os dois links): `https://<seu-site>/institucional/privacidade` e `https://<seu-site>/institucional/termos`.
-3. **O parágrafo do Google já está na política** ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), seção "Para acrescentar depois"). Ele só entra **quando a chave for ligada**: acrescente-o
-   **no mesmo dia** em que ligar, antes de abrir o botão ao público, e troque a data da versão.
+3. **O parágrafo do Google já está na política** ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), seção "Para acrescentar depois"). Ele só entra **quando a chave for ligada**, mas **antes** de ela ligar: publique-o
+   **antes** de o técnico reiniciar o app com a chave `on` (o botão fica público assim que ela liga) e troque a data da versão.
 4. **Uma conta Google sua** (de preferência a da empresa) **com verificação em duas etapas ligada**. Quem controla essa conta controla o login dos seus clientes.
 5. **Um e-mail de suporte** para aparecer na tela do Google (pode ser o e-mail da loja).
 
@@ -44,27 +44,31 @@ as telas de marca e de público seguem o padrão do Google. Se alguma estiver co
    - **Origens JavaScript autorizadas:** **deixe vazio** (o site não usa).
    - **Criar.**
 7. **Guarde o ID do cliente e a chave secreta.** Aparecem uma vez numa janela; a chave secreta pode **não** ser mostrada de novo. Clique em **Baixar JSON** e guarde o arquivo **fora do computador de trabalho
-   compartilhado e fora do projeto** (um cofre de senhas ou pen drive seu). Entregue **ao técnico, pessoalmente ou por um canal combinado** (nunca no chat do Claude, nunca por e-mail comum, nunca no repositório).
+   compartilhado e fora do projeto** (um cofre de senhas ou pen drive seu). Entregue **ao técnico pessoalmente ou por um cofre de senhas com compartilhamento** (um gerenciador de senhas, com acesso só dos dois), **nunca** no chat do Claude, por e-mail, por WhatsApp nem no repositório.
+   Depois de guardar e entregar, **apague o arquivo baixado da pasta Downloads** e esvazie a lixeira.
    Se a chave vazar: em **Clientes**, abra o cliente e crie uma **nova chave secreta**, depois **apague a antiga**; o técnico troca no servidor.
 8. **Publique o app** (*Público* → **Publicar o app** → **Em produção**). Enquanto estiver **"Em teste"**, só entram as pessoas que você cadastrar como **usuários de teste** (até 100) e o Google mostra avisos
    de "app não verificado". Com **só e-mail e nome**, a publicação costuma ser simples; **se o Google pedir verificação da marca** (por causa do logotipo ou do domínio), siga as instruções dele e **espere a
    aprovação antes de ligar a chave** no servidor.
 
 ## Parte 2 — No servidor (o técnico faz)
+**1º passo, antes de qualquer outra coisa (o dono):** publique o **parágrafo do Google na política de privacidade** (Painel → Políticas; o texto está em
+[`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois") e troque a data da versão. **Só depois** o técnico faz o que vem abaixo e reinicia o app com
+`on`: o botão fica público assim que a chave liga, e a política tem de já dizer que o Google recebe o e-mail e o nome.
+
 No arquivo de configuração do servidor (`.env.production`, o mesmo onde ficam as outras chaves), **só lá**:
 
 | Nome | Valor |
 |---|---|
 | `GOOGLE_OAUTH_CLIENT_ID` | o **ID do cliente** (termina em `.apps.googleusercontent.com`) |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | a **chave secreta** do cliente |
-| `CUSTOMER_GOOGLE_SIGNIN` | `on` (liga; qualquer outro valor desliga) |
+| `CUSTOMER_GOOGLE_SIGNIN` | `on` (o site também aceita `true` e `1` como ligado, e qualquer outra coisa desliga: use sempre `on` ou `off`) |
 
 - **Não** defina `GOOGLE_OAUTH_MODE` (ou deixe `real`). O valor `fixture` é de teste: em produção o site o **recusa** e a prontidão avisa.
 - Confira que `NEXT_PUBLIC_SITE_URL` é **exatamente** o endereço registrado no Google (item 1 da lista) e que o site abre em https.
 - Antes de ligar, o técnico confere o que está em [`LOGIN_GOOGLE.md`](../05-seguranca/LOGIN_GOOGLE.md) §9: quantas contas antigas não comprovadas com senha existem (consulta de leitura), HSTS ativo, nenhum subdomínio de
   terceiros, uma só instância do app (ou estado compartilhado) e a CDN sem cache em `/entrar/google*`.
-- **Reinicie o app.** O botão só aparece com a chave `on` **e** o ID **e** a chave secreta preenchidos.
-- **No mesmo dia**, o dono acrescenta o parágrafo do Google à política publicada (item 3 da lista acima).
+- **Só com o parágrafo do Google já publicado (1º passo acima), reinicie o app.** O botão só aparece com a chave `on` **e** o ID **e** a chave secreta preenchidos.
 
 ## Parte 3 — Testar (os dois juntos)
 1. Abra uma **janela anônima**, vá em `https://<seu-site>/entrar`: o botão **"Entrar com o Google"** aparece.

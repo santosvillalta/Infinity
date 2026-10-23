@@ -404,7 +404,7 @@ decisões que dependem de código novo para os PRs seguintes).
 ### 12.2 O que entra
 1. **Texto da política** (D-1), em linguagem simples, escrito a partir do que o código faz (§2.1, §2.4) e dos prazos do §8, e **revisto por uma segunda
    leitura independente contra o código**. Os dados que só o dono sabe (razão social, CNPJ, endereço, nome de quem atende, provedores de hospedagem
-   e de backup) e as frases **condicionais** (login com o Google, inteligência artificial, país da hospedagem) ficam marcados `[PREENCHER: …]`.
+   e de backup) e as frases **condicionais** (inteligência artificial, WhatsApp, país da hospedagem) ficam marcados `[PREENCHER: …]`.
    As frases que **ainda não são verdade no sistema** (apagar ou anonimizar a pedido, mandar uma cópia com as anotações internas, teto de 12 meses do backup, IP do
    login de cliente, carência de 7 dias da exclusão) **não estão no texto**: a seção 7 só promete **analisar e responder em até 15 dias**, dizendo o que foi feito, o que
    ficou guardado, por qual motivo e até quando. Elas ficam na seção "Para acrescentar depois" do arquivo (a de apagar/anonimizar só entra com o PR-L2 provado, a da cópia só com o PR-L1 e leitura humana do arquivo antes de enviar), cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o

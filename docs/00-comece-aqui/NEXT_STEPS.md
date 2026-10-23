@@ -50,7 +50,8 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 - **Dados reais dos produtos:** preço, estoque, fotos, peso e medidas (o sistema nunca inventa dado comercial para preencher
   layout; o frete depende de peso e medidas).
 - **Google:** criar o cliente OAuth e entregar as credenciais ao servidor para ligar o "Entrar com o Google" (a chave nasce
-  desligada), com a política de privacidade atualizada.
+  desligada), com a política de privacidade atualizada **antes** de religar o app com a chave ligada. Passo a passo:
+  [`GUIA_ENTRAR_COM_O_GOOGLE.md`](../07-lancamento/GUIA_ENTRAR_COM_O_GOOGLE.md).
 - **2FA nas contas fora do site:** GitHub, e-mail, Mercado Pago, domínio e hospedagem — quem pegar essas contas pega o site.
 - **"Sim" visual** nos PRs com tela (e-mails, 2FA, alertas, Financeiro/Custos, Frete mais fácil, "Falar com o cliente").
 - **Sebrae:** a pergunta sobre o momento do estorno no direito de arrependimento (vale F=2) e, se quiser, a confirmação da nota à mão.
