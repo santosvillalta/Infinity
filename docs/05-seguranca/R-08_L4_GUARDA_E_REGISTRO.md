@@ -173,3 +173,58 @@ o próprio script diz o comando `\copy`; só máscara e HMAC, sem e-mail), no pa
 5. `privacy_requests` não tem prazo de guarda (é a prova do atendimento); a máscara do e-mail fica nele.
 6. Comprador sem conta que tem orçamento ou conversa do mesmo e-mail com dono diferente (troca de e-mail pela equipe) segue a regra do L2:
    o titular é o e-mail.
+7. A limpeza de um pedido de 5 anos ou de um comprador sem conta também limpa a foto de um pedido de OUTRO cadastro cuja foto tenha o e-mail
+   do titular (só acontece com orçamento convertido para outro cadastro com e-mail diferente, já sem dinheiro na guarda) — o mesmo critério
+   de titular do L2 (o e-mail).
+8. A rodada tem teto de 8 minutos porque a trava do worker vive numa transação de até 10 (`runWithLock`); um único item que demorasse mais
+   de 2 minutos depois do teto poderia sobrepor duas rodadas (cada item continua em transação própria e travado; o efeito seria só repetir
+   a conferência).
+
+## 8. Como usar (para o dono e para o técnico)
+
+- **Pedido chegou pelo e-mail:** Painel → Clientes → **Pedidos de privacidade** → "Registrar pedido" (e-mail, o quê, data). O número
+  `LGPD-<n>` aparece na lista com o prazo. Responda só para o e-mail cadastrado (R-08 §5).
+- **Para atender no servidor:** `pnpm ops:privacy-export --email "<e-mail>" --operador "<nome>" --saida "<pasta>" --pedido LGPD-<n>` (fica
+  "em andamento"; marque "atendido" na tela depois de enviar) ou `pnpm ops:privacy-anonymize … --pedido LGPD-<n>` (fica "atendido"). Número
+  de outro e-mail, fechado ou inexistente: o comando recusa sem mudar nada.
+- **Limpeza automática:** já roda sozinha no worker. Antes de abrir a loja (ou num banco antigo de demonstração), rode
+  `pnpm ops:privacy-retention --ensaio` e confira as contagens; para um primeiro teste de verdade, `pnpm ops:privacy-retention --lote 5`
+  (pede a palavra LIMPAR).
+- **IP do login de cliente (D-12):** publique o parágrafo "Registro de acesso: guardamos o IP…" (texto pronto, "Para acrescentar depois") e
+  **só depois** ponha `CUSTOMER_LOGIN_IP_LOG=on` no `.env.production` e reinicie.
+- **Backup:** a prontidão "Backups guardados no máximo 12 meses" tem de ficar pronta (no S3, declare o ciclo de vida:
+  `BACKUP_LIFECYCLE_DECLARED_AT=AAAA-MM-DD` e `BACKUP_LIFECYCLE_DECLARED_BY="<nome>"`). Então a frase "Cópias de segurança: no máximo 12 meses"
+  pode entrar na política.
+
+## 9. Autorrevisão de segurança (Opus, cabeça de atacante, antes de entregar) e provas
+
+Roteiros percorridos (`infinity-security-review` §4): abuso de ferramenta da equipe (registrar e mudar pedido sem permissão ou sem o código;
+número de pedido trocado no comando), vazamento de dado pessoal (registro, auditoria, terminal, log do job, evidência), apagar dados
+(relógio adiantado, lote enorme, rodada dupla, queda no meio, armazenamento preso, ensaio que muda), dinheiro (pedido de 5 anos com estorno
+desconhecido, comprador sem conta com cobrança desconhecida ou com pedido pago e entregue), corrida (worker × comando; anonimização do L2 ×
+guarda, com a mesma trava do e-mail).
+
+**Achado e corrigido na autorrevisão:**
+- **A-1** o **ensaio** do comprador sem conta rodava dentro da transação de verdade, com `resolveSubject(…, lock = true)`: travava pedidos,
+  orçamentos e cadastro (um "Pagar" esperaria por um ensaio). Agora o ensaio só lê, sem trava (teste "ensaio do comprador sem conta").
+- **A-2** a trava do worker vive numa transação de até 10 minutos (`runWithLock`): uma rodada mais longa perderia a trava ainda andando e
+  outra cópia poderia começar. Teto de **8 minutos** por rodada: depois dele nenhum item novo começa, e o resto fica contado para a próxima.
+- **A-3** "vence em N dias" contava horas (um pedido registrado de manhã aparecia com 16 dias). Agora conta dias do calendário de Brasília.
+
+**Prova de mutação** (`docs/evidence/lgpd-l4/mutacao.log`): 15 proteções desligadas uma a uma (as camadas redundantes juntas). Na 1ª rodada
+**4 escaparam** — testes fracos: (1) o teste da permissão do painel usava um id de usuário que não existe e caía pela chave estrangeira, não
+pela permissão; (2) o comprador sem conta "com pedido pago" tinha o pedido só pago (o L2 já barrava "pago e não entregue"), o que escondia a
+trava fiscal — virou pago **e entregue há 190 dias**; (3) a folga de 7 dias não tinha caso na fronteira — entrou um orçamento vencido há
+12 meses + 3 dias; (4) as duas camadas de dinheiro do pedido fiscal (antes e sob a trava) eram desligadas uma de cada vez, e uma cobria a
+outra — a mutação agora desliga as duas. Repetidas, **as 15 são pegas**.
+
+**Provas:** `before.log` (os testes novos falhando na `main`), `after.log` (os testes novos e as suítes que o PR toca), `rollback.log` (o
+`.down.sql` recusa com registro ou IPs guardados, `0` não libera, com as duas flags apaga, a migration volta sobre o banco com dados),
+`mutacao.log`. Falhas só do Windows, conhecidas (skill `infinity-windows-dev` §3): dois testes de `tests/db/ops.test.ts` (regex × CRLF;
+`export.sh` sem `zip`).
+
+**Conferido e correto:** a tela e as duas ações checam `privacy.manage` no **servidor** (página, serviço e mapa do middleware); as duas ações
+chamam `requireStepUp` com a chave escrita (teste estático do #69); o e-mail digitado só vai no POST e no estado do formulário; o registro
+não tem o e-mail real (teste varre a tabela) nem texto da equipe; `--pedido LGPD-<n>` compara o HMAC do e-mail (igualdade exata, V-55); a
+limpeza nunca usa `ILIKE`/`contains` sobre e-mail; a auditoria da rodada só tem contagens e as datas de corte; o comprador sem conta passa
+pela MESMA trava de e-mail do `ops:privacy-anonymize` (os dois nunca anonimizam o mesmo titular ao mesmo tempo).

@@ -1,0 +1,162 @@
+# PR-L4 — DEPOIS do código (3fb8e5d9): os testes novos e as suítes que o PR toca, uma por vez, num banco _test próprio
+=== tests/db/privacy-retention.test.ts
+   ✓ rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio) 431ms
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+=== tests/db/privacy-requests.test.ts
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+=== tests/db/privacy-anonymize.test.ts
+→ 421   await expect(db.customer.create(
+   ✓ PR-L2 — o comando (lista fechada, operador, palavra) > opção desconhecida, repetida, --x=y, solta, operador ou pedido com @, e-mail inválido ou anonimizado → recusa, nada muda 1014ms
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+=== tests/db/privacy-anonymize-review.test.ts
+   ✓ A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova) 776ms
+   ✓ A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão) 914ms
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+=== tests/db/privacy-anonymize-review2.test.ts
+   ✓ MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > private/ existe mas NENHUM dos arquivos da lápide está lá → ficam pendentes, marca ABERTA, saída com erro 516ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/privacy-anonymize-review3.test.ts
+→ 47 await db.supportMessage.deleteMany(
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== tests/db/privacy-anonymize-restore.test.ts
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+=== tests/db/privacy-export.test.ts
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== tests/db/backup-offsite.test.ts
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 5697ms
+   × backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 30064ms
+     → Test timed out in 30000ms.
+   ✓ backup → restauração (banco e arquivos) > backup ADULTERADO (1 byte trocado) → recusa antes de mexer no banco ou na pasta 5395ms
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 4450ms
+   ✓ backup → restauração (banco e arquivos) > recusa restaurar por cima: o banco de produção, um banco com tabelas e uma pasta com conteúdo 3932ms
+   ✓ falhas do backup > destino fora do ar → `backup.offsite.failed`, nada de retenção, temporários apagados 4811ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/backup-offsite.test.ts > backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+=== tests/db/backup-readiness.test.ts
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta 1101ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 891ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 1030ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > variável do destino faltando → BLOQUEADO, citando a variável 439ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 1102ms
+   ✓ BACKUP_OFFSITE — o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria) > sem restauração verificada, ou verificada há mais de 92 dias → BLOQUEADO 461ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+=== tests/db/backup-review.test.ts
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1812ms
+   ✓ restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco) 842ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 1197ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração 386ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: a chave pública do servidor mudou (≠ do último backup) → BLOQUEADO na hora 464ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 553ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 363ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== tests/db/backup-review2.test.ts
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de pg_execute_server_program → recusado antes de abrir a chave 1764ms
+   ✓ N-7 — papéis perigosos no banco alvo > papel comum MEMBRO de um papel superusuário (poderia SET ROLE) → recusado 1475ms
+   ✓ N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 2516ms
+   ✓ 3ª conferência (§12) — N3-2 e N3-5 > N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave 1088ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+=== tests/db/google-readiness.test.ts
+   ✓ prontidão × adaptador de teste do login com o Google > GOOGLE_OAUTH_MODE=fixture → BLOCKED e citado; real (padrão) → não conta 1627ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+=== tests/db/google-sign-in.test.ts
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+=== tests/db/customer-account.test.ts
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 1066ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== tests/db/payment-reminder.test.ts
+   ✓ envio único dentro da janela > fora da janela: faltando 15 min, 4 min ou já vencida → nada (e nenhuma marca) 453ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > Pix gerado (pagamento pendente) → não envia; contraprova: Pix recusado → envia 451ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > tentativa de cobrança com resultado DESCONHECIDO → não envia 368ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > cobrança RETIDA pela conferência → não envia; contraprova: a retida foi recusada no Mercado Pago → envia 551ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão do Checkout Pro com resultado desconhecido ou com o prazo vencido → não envia 1184ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão ABERTA com link (cliente abriu o Mercado Pago e não pagou) → envia 913ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > nenhum meio de pagamento ligado (Checkout Pro desligado, cobrança direta desligada) → não envia; contraprova: religado → envia 914ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido PAGO → não envia 723ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido CANCELADO → não envia 755ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > reserva vencida e liberada → não envia; reserva REALOCADA depois de um lembrete → nenhum segundo 2336ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > duas rodadas AO MESMO TEMPO (duas cópias do worker, sem a trava do job) → um e-mail só 894ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > chave PAYMENT_REMINDER_EMAIL=off → nada sai, nada é marcado 603ms
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+=== tests/db/r104-account-guest-data.test.ts
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: cadastro → "Entrar" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo 575ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > R-106 (d): "Entrar" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem 758ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== tests/db/r87-guest-orders.test.ts
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+=== tests/db/r88-unlock-panel.test.ts
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+=== tests/db/r99-signup-login-enumeration.test.ts
+→ 310     const c = await tx.customer.create(
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 3683ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 3348ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 1555ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 4767ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 1920ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 2376ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta não confirmada ANTIGA (criada com senha antes da mudança): a dona entra com a senha dela → "Falta confirmar" + código; confirma e entra 364ms
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+=== tests/db/admin-ops.test.ts
+→ 317   const m = await tx.inventoryMovement.create(
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1123ms
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== tests/db/ops.test.ts
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 23ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 53673ms
+     → Command failed: bash scripts/ops/export.sh <pasta temporária>
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+    change(\"store.email\", \"dono.loja@gmail.com\", \"d.golpe@gmail.com\", 2), change(\"store.name\", \"Infinity Technology\", \"Infinity Technology — reembolso: fale no WhatsApp\", 4)])],   // máscara igual → \"MUDOU\"; nome da loja (M-1, M-5)
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== src/jobs/__tests__
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+=== src/modules/backup/__tests__
+   ✓ N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido 1057ms
+   ✓ B-3 — cabeçalho com bloco absurdo > chunk de 2 GiB no cabeçalho → recusa como cabeçalho inválido, sem alocar 1031ms
+ Test Files  6 passed (6)
+      Tests  49 passed (49)
+=== config/__tests__
+ Test Files  18 passed (18)
+      Tests  145 passed (145)
+=== src/components/admin/__tests__
+ Test Files  12 passed (12)
+      Tests  144 passed (144)
+=== src/lib/__tests__
+ Test Files  12 passed (12)
+      Tests  67 passed (67)
+
+=== tests/db/backup-offsite.test.ts (de novo, sozinha: a 1ª rodada estourou os 30 s de um teste enquanto as capturas de tela rodavam no mesmo Docker)
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 1470ms
+   ✓ backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 6711ms
+   ✓ backup → restauração (banco e arquivos) > backup ADULTERADO (1 byte trocado) → recusa antes de mexer no banco ou na pasta 1133ms
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 1503ms
+   ✓ backup → restauração (banco e arquivos) > recusa restaurar por cima: o banco de produção, um banco com tabelas e uma pasta com conteúdo 385ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+
+Falhas só do Windows, conhecidas (skill infinity-windows-dev §3): os 2 de tests/db/ops.test.ts acima (regex \n × CRLF; export.sh sem zip).
