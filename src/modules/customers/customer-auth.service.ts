@@ -96,7 +96,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 /**
  * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro

@@ -1,0 +1,95 @@
+# ANTES do código (main d770544b + testes novos): declarar e revogar a NF à mão não avisam o dono
+## unitário: o e-mail (o módulo ainda não existe)
+ FAIL  src/modules/fiscal/__tests__/fiscal-notice-email.test.ts [ src/modules/fiscal/__tests__/fiscal-notice-email.test.ts ]
+Error: Transform failed with 1 error:
+ Test Files  1 failed (1)
+      Tests  no tests
+## banco: tests/db/fiscal-notice.test.ts
+   × declarar num terminal avisa o dono > UM e-mail ao e-mail de alertas, DEPOIS do registro; a auditoria do aviso diz 'sent' e nunca leva o endereço; a tela do comando confirma 229ms
+   × declarar num terminal avisa o dono > e-mail de alertas vazio: vai ao e-mail de avisos de venda 95ms
+   × revogar avisa o dono > e-mail 'revogada' com o motivo, auditado; a revogação vale 175ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > provedor fora: o comando sai 0 com as linhas do .env, a declaração vale, a auditoria diz 'failed' e a tela avisa que o dono NÃO foi avisado 158ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > bug no aviso (lança): o comando ainda sai 0, a declaração vale e a tela avisa 113ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > nenhum e-mail de alertas nem de avisos de venda: 'no_destination' (auditado e dito na tela), sem tentar enviar 115ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > sem provedor de e-mail neste ambiente (console): 'not_configured' 98ms
+   × o relatório de segurança mostra o aviso > `ops:security-audit` lista `alert.fiscal_notice` com o resultado, sem endereço 146ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/fiscal-notice.test.ts > declarar num terminal avisa o dono > UM e-mail ao e-mail de alertas, DEPOIS do registro; a auditoria do aviso diz 'sent' e nunca leva o endereço; a tela do comando confirma
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  tests/db/fiscal-notice.test.ts > declarar num terminal avisa o dono > e-mail de alertas vazio: vai ao e-mail de avisos de venda
+AssertionError: expected [] to deeply equal [ 'dono@exemplo.com' ]
+ FAIL  tests/db/fiscal-notice.test.ts > revogar avisa o dono > e-mail 'revogada' com o motivo, auditado; a revogação vale
+TypeError: Cannot read properties of undefined (reading 'subject')
+ FAIL  tests/db/fiscal-notice.test.ts > falha de envio nunca desfaz a declaração, mas fica auditada > provedor fora: o comando sai 0 com as linhas do .env, a declaração vale, a auditoria diz 'failed' e a tela avisa que o dono 
+AssertionError: expected 'DECLARAR a nota fiscal EMITIDA À MÃO …' to match /Aviso ao dono: NÃO foi enviado/
+ FAIL  tests/db/fiscal-notice.test.ts > falha de envio nunca desfaz a declaração, mas fica auditada > bug no aviso (lança): o comando ainda sai 0, a declaração vale e a tela avisa
+AssertionError: expected 'DECLARAR a nota fiscal EMITIDA À MÃO …' to match /Aviso ao dono: NÃO foi enviado/
+ FAIL  tests/db/fiscal-notice.test.ts > falha de envio nunca desfaz a declaração, mas fica auditada > nenhum e-mail de alertas nem de avisos de venda: 'no_destination' (auditado e dito na tela), sem tentar enviar
+AssertionError: expected 'DECLARAR a nota fiscal EMITIDA À MÃO …' to match /Aviso ao dono: NÃO foi enviado[^\n]*n…/
+ FAIL  tests/db/fiscal-notice.test.ts > falha de envio nunca desfaz a declaração, mas fica auditada > sem provedor de e-mail neste ambiente (console): 'not_configured'
+TypeError: Cannot read properties of undefined (reading 'after')
+ FAIL  tests/db/fiscal-notice.test.ts > o relatório de segurança mostra o aviso > `ops:security-audit` lista `alert.fiscal_notice` com o resultado, sem endereço
+AssertionError: expected false to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  8 failed | 2 passed (10)
+
+# ANTES das correções da revisão do Opus (código do commit local fc895d6f + testes novos)
+## unitário do e-mail
+   × o que vem do registro é texto de fora: uma linha, curto e escapado > B-3: invisível que o Unicode não classifica como controle (Hangul filler, tags) não passa; B-4: endereço de fora no text
+   × o que vem do registro é texto de fora: uma linha, curto e escapado > B-5: o texto só afirma o que o código sabe (um terminal, numa máquina com acesso ao banco), sem 'do servidor' 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+## banco: tests/db/fiscal-notice.test.ts
+   × declarar num terminal avisa o dono > UM e-mail ao e-mail de alertas, DEPOIS do registro; a auditoria do aviso diz 'sent' e nunca leva o endereço; a tela do comando confirma 270ms
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > a linha do aviso aponta para o registro e guarda o remetente (nunca o endereço) 515ms
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > M-1: remetente que NÃO entrega a ninguém (outbox, console) nunca vira 'enviado': 'not_configured', com o remetente regis
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > B-1/M-3: o provedor não responde a tempo → 'unknown' (pode ter saído), nunca 'falhou'; o comando diz 'não foi possív
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > M-3: sem endereço público do site → 'no_public_url' (auditado); declaração intacta 65ms
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > M-3: duas execuções seguidas → dois registros, dois e-mails, cada aviso ligado ao seu registro 227ms
+   × revisão do Opus (S-3): o que o aviso diz e o que o relatório mostra > A-1: o relatório de segurança mostra o aviso de cada registro e DESTACA o registro sem aviso (feito sem o comando) e o a
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  7 failed | 11 passed (18)
+
+# ANTES das correções da revisão independente do #98 (comentário 6355055097; head 06427412 + testes novos)
+## unitário do e-mail
+   × declarada: a trava fiscal foi LIBERADA > assunto, quando, responsável, como foi confirmada, máquina e usuário; o que fazer vem ANTES do 'só informativo' 122ms
+   × o que vem do registro é texto de fora: uma linha, curto e escapado > B-3: invisível que o Unicode não classifica como controle (Hangul filler, tags) não passa; B-4: endereço de fora no text
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+## banco: fiscal-notice e fiscal-declaration
+   × declarar num terminal avisa o dono > um e-mail a CADA endereço válido (alertas e avisos de venda), DEPOIS do registro; a auditoria guarda o destino MASCARADO, a chave e o id da mensagem; a tel
+   × declarar num terminal avisa o dono > e-mail de alertas vazio: vai só ao e-mail de avisos de venda; os dois iguais: um e-mail só, com a chave dos dois 223ms
+   × falha de envio nunca desfaz a declaração, mas fica auditada > rede caiu ou 5xx (o e-mail PODE ter saído): 'unknown', nunca 'failed'; a tela diz 'não foi possível confirmar' 116ms
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > linha forjada com `createdAt` no futuro não captura o aviso: o aviso da declaração de verdade aponta para ela, e a forjada aparece
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > uma declaração com `createdAt` no futuro não vence a revogação: a prontidão segue mostrando 'revogada' 199ms
+   × o relatório de segurança mostra o aviso > `ops:security-audit` lista `alert.fiscal_notice` com o resultado, o remetente e o destino mascarado, sem endereço inteiro 120ms
+   × o relatório de segurança mostra o aviso > baixa 2: registro de ENSAIO e registro antigo (sem `via`) não aparecem como 'NÃO REGISTRADO' (a causa seria falsa): 'não se aplica', com o motivo 4
+   × rastro da declaração (registro na auditoria) > com o registro (mesma data de Brasília e mesmo responsável) → PRONTO, com o texto de sempre 77ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  8 failed | 35 passed (43)
+
+# ANTES das correções da conferência do delta do #98 (comentário 6355486688; head fe8dfa60 + testes novos)
+## unitário do e-mail
+   × declarada: a trava fiscal foi LIBERADA > assunto, quando, responsável, como foi confirmada, máquina e usuário; o que fazer vem ANTES do 'só informativo' 134ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+## banco: fiscal-notice
+   × falha de envio nunca desfaz a declaração, mas fica auditada > o provedor não responde a tempo (o prazo vale para TUDO: destino, marca e envio): 'unknown', pode ter saído; o comando diz 'não foi poss�
+   × falha de envio nunca desfaz a declaração, mas fica auditada > sem endereço público do site: 'no_public_url' (auditado); declaração intacta 34ms
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > linha forjada com `createdAt` no futuro não captura o aviso: o aviso da declaração de verdade aponta para ela, e a forjada aparece SEM aviso
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > MÉDIA-1: a REVOGAÇÃO nunca é ignorada, mesmo com a hora adiantada alguns minutos (relógios diferentes): a prontidão segue 'revogada' 114m
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > MÉDIA-1: registro fiscal (declaração OU revogação) com data além de agora + 5 min ⇒ BLOQUEADO 'data no futuro' (não é ignorado, nem l
+   × o aviso é ligado ao registro CERTO (revisão do #98, M-1) > MÉDIA-1: o relatório de segurança SEMPRE lista registro fiscal com data no futuro, marcado, mesmo com o período terminando agora 44ms
+   × MÉDIA-2: o destino do aviso se confere por impressão (HMAC), não pela máscara > a auditoria guarda uma impressão curta do endereço (nunca o endereço) e o relatório diz 'confere com o destino atual
+   × MÉDIA-2: o destino do aviso se confere por impressão (HMAC), não pela máscara > conta com a MESMA inicial no MESMO provedor (máscara idêntica) ou destino trocado depois: o relatório diz 'NÃO CONFE
+   × baixas da conferência do delta do #98 > 1 de 2 endereços aceito e 1 recusado: resultado 'sent', a tela diz '1 de 2' e qual não foi confirmado, e a auditoria guarda cada resultado 91ms
+   × baixas da conferência do delta do #98 > o 2º endereço não responde a tempo: o 1º continua 'sent' na auditoria (o progresso não se perde no prazo) e o 2º fica 'unknown' 108ms
+   × baixas da conferência do delta do #98 > registro fiscal com `via` estranha não é chamado de 'anterior ao aviso': o relatório diz 'via desconhecida' 36ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  11 failed | 16 passed (27)

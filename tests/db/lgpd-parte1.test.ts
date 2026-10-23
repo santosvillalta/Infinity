@@ -99,9 +99,11 @@ describe("ação 'Recusar estatística' / 'Entendi' / 'Permitir de novo'", () =>
 describe("publicar a política: nunca com campo [PREENCHER] sem preencher", () => {
   const key = "policies.privacy_html";
   const completa = "Quem somos\nA Loja Exemplo Ltda, CNPJ 12.345.678/0001-95.\n\nSeus direitos\nPeça pelo e-mail da loja com o assunto Privacidade.";
-  it("texto com [PREENCHER…] (em qualquer lugar) ou com uma linha começando por 'preencher:' (maiúscula ou minúscula) é recusado e NADA é gravado nem auditado", async () => {
+  it("texto com [PREENCHER…] (em qualquer lugar), com 'PREENCHER:' em maiúsculas (em qualquer lugar) ou com uma linha começando por 'preencher:' (maiúscula ou minúscula) é recusado e NADA é gravado nem auditado", async () => {
     const antes = await db.auditLog.count({ where: { action: "setting.updated", entityId: key } });
-    for (const t of [`${completa}\n\n[PREENCHER: razão social]`, "[PREENCHER: tudo]", "Texto bom\n\n[preencher: telefone]", "a [PREENCHER b", "Texto bom\n\npreencher: telefone", "Texto bom\n\n   PREENCHER: telefone"])
+    for (const t of [`${completa}\n\n[PREENCHER: razão social]`, "[PREENCHER: tudo]", "Texto bom\n\n[preencher: telefone]", "a [PREENCHER b", "Texto bom\n\npreencher: telefone", "Texto bom\n\n   PREENCHER: telefone",
+      // B-1 da conferência do #93: campo com os colchetes apagados no MEIO da frase (os campos são sempre em maiúsculas)
+      "A loja é operada por PREENCHER: razão social, CNPJ PREENCHER: cnpj.", "Quem atende é PREENCHER : nome de quem atende."])
       await expect(updatePolicy(admin, key, t), t).rejects.toThrow(/PREENCHER/);
     expect(await db.auditLog.count({ where: { action: "setting.updated", entityId: key } })).toBe(antes);
     const row = await db.setting.findUnique({ where: { key } });

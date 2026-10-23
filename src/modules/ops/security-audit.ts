@@ -36,7 +36,7 @@ const GROUPS: { title: string; actions: string[]; prefixes?: string[] }[] = [
     prefixes: ["privacy."] },
   // revisão do #88 (S-3): declarar ou revogar a nota fiscal à mão libera ou trava o lançamento — com como foi confirmado
   { title: "Loja e integrações", actions: ["setting.updated", "integration.connected", "integration.disconnected", "import.applied", "import.rolled_back",
-    "customer.access_codes_unlocked"], prefixes: ["fiscal."] },
+    "customer.access_codes_unlocked", "alert.fiscal_notice"], prefixes: ["fiscal."] },
 ];
 const EXACT = GROUPS.flatMap((g) => g.actions);
 const PREFIXES = GROUPS.flatMap((g) => g.prefixes ?? []);
@@ -63,6 +63,21 @@ export type SecurityAuditSummary = {
 /** Detalhe de uma linha do resumo: cabe a lista de contas desativadas no restore (4ª revisão do #72, B4-5); a lista inteira: ops:admin-list-users */
 const DETAIL_MAX = 600;
 const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
+/** Aviso ao dono da declaração/revogação fiscal (S-3 do #88): se o e-mail saiu ou por que não, e por qual remetente — nunca o endereço. */
+const fiscalNoticeDetail = (after: Record<string, unknown>, currentRefs: Map<string, string | null>) => {
+  // a máscara não distingue contas com a mesma inicial no mesmo provedor: a IMPRESSÃO (HMAC) gravada diz se o destino de então é o configurado agora
+  const confere = (x: Record<string, unknown>) => typeof x.ref !== "string" || !currentRefs.size ? "" : currentRefs.get(String(x.chave)) === x.ref ? " — confere com o destino atual" : " — NÃO CONFERE com o destino configurado agora";
+  const destinos = Array.isArray(after.destinos) ? after.destinos.map((d) => { const x = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+    return `${termSafe(String(x.chave ?? "?"), 30)} ${termSafe(String(x.para ?? "?"), 40)} → ${termSafe(String(x.resultado ?? "?"), 12)}${x.mensagem ? ` (msg ${termSafe(String(x.mensagem), 40)})` : ""}${confere(x)}`; }) : [];
+  return `aviso ao dono: ${after.about === "revoked" ? "revogada" : after.about === "declared" ? "declarada" : "?"} → ${termSafe(String(after.result ?? "?"), 20)} (remetente: ${termSafe(String(after.sender ?? "?"), 20)}${destinos.length ? `; para: ${destinos.join("; ")}` : ""})`;
+};
+/** Cada declaração/revogação com o aviso que a acompanha; SEM aviso registrado = comando interrompido ou registro feito sem o comando. */
+const fiscalNoticeOf = (result: unknown, after: Record<string, unknown>) => ` · aviso ao dono: ${result !== undefined ? termSafe(String(result), 20)
+  : after.via === "ensaio" ? "não se aplica (ensaio: não avisa por desenho)" : after.via === undefined ? "não se aplica (registro anterior ao aviso por e-mail)"
+  : after.via !== "terminal" ? "via desconhecida (confira)" : "NÃO REGISTRADO (comando interrompido ou registro feito sem o comando)"}`;
+/** Ambiente do registro que não é de produção: um aviso "enviado" de lá pode não ter chegado ao dono. */
+const notProduction = (o: Record<string, unknown>) => (o.nodeEnv !== undefined || o.appEnv !== undefined) && (o.nodeEnv !== "production" || ["test", "e2e", "development", "staging-demo"].includes(String(o.appEnv ?? "")))
+  ? " · ATENÇÃO: não é ambiente de produção" : "";
 /** Exportação dos dados de um titular (LGPD, PR-L1): se achou e quanto — nunca o e-mail (a auditoria guarda só um resumo dele). */
 const privacyDetail = (after: Record<string, unknown>) => {
   const c = (after.contagens && typeof after.contagens === "object" ? after.contagens : {}) as Record<string, unknown>;
@@ -81,7 +96,7 @@ const fiscalDetail = (after: Record<string, unknown>) => {
   const o = (after.origem && typeof after.origem === "object" ? after.origem : {}) as Record<string, unknown>;
   const s = (v: unknown, max = 40) => termSafe(String(v ?? "?"), max) || "?";
   return `via: ${s(after.via, 12)} · terminal: ${o.terminal === true ? "sim" : o.terminal === false ? "não" : "?"} · máquina: ${s(o.maquina)} · usuário do sistema: ${s(o.usuarioSistema)}`
-    + ` · NODE_ENV/APP_ENV: ${s(o.nodeEnv, 20)}/${s(o.appEnv, 20)}`;
+    + ` · NODE_ENV/APP_ENV: ${s(o.nodeEnv, 20)}/${s(o.appEnv, 20)}${notProduction(o)}`;
 };
 
 /**
@@ -98,10 +113,32 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
   const rows = (await Promise.all(counts.map((c) => db.auditLog.findMany({ where: { ...period, action: c.action }, orderBy: { createdAt: "desc" }, take: per,
     select: { id: true, createdAt: true, action: true, actorId: true, ip: true, after: true, before: true, entityId: true, entityType: true } }))))
     .flat().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+  // MÉDIA-1 do #98: registro fiscal com data no FUTURO nunca some do relatório (o período termina em "agora"); a prontidão fica BLOQUEADA enquanto ele existir
+  const futureIds = new Set<string>();
+  const wantFuture = !p.action || p.action === "fiscal.manual_invoice.declared" || p.action === "fiscal.manual_invoice.revoked";     // com --acao de outra coisa, não mistura
+  const future = wantFuture ? await db.auditLog.findMany({ where: { action: p.action ?? { in: ["fiscal.manual_invoice.declared", "fiscal.manual_invoice.revoked"] }, createdAt: { gt: until } },
+    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, createdAt: true, action: true, actorId: true, ip: true, after: true, before: true, entityId: true, entityType: true } }) : [];
+  for (const f of future) { futureIds.add(f.id); rows.unshift(f); }
   const ids = [...new Set([...rows.map((r) => r.actorId), ...rows.filter((r) => r.entityType === "user").map((r) => r.entityId)].filter((x): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x)))];
   const people = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } });
   const users = new Map(people.map((u) => [u.id, `${termSafe(u.name, 60)} <${u.email}>`]));
   const emails = new Map(people.map((u) => [u.id, u.email]));
+  // aviso ao dono de cada registro fiscal (S-3): a linha `alert.fiscal_notice` aponta para o registro (`after.registro`)
+  const currentRefs = new Map<string, string | null>();
+  if (rows.some((r) => r.action === "alert.fiscal_notice")) {
+    try {
+      const { alertsOwnDestination, ownerDestination } = await import("@/modules/security-alerts/alerts.service");
+      const { auditEmailRef } = await import("@/modules/customers/customer-auth.service");
+      const own = await alertsOwnDestination(); const owner = await ownerDestination();
+      currentRefs.set("alerts_email", own ? auditEmailRef("fiscal_notice", own) : null); currentRefs.set("owner_email", owner ? auditEmailRef("fiscal_notice", owner) : null);
+      currentRefs.set("alerts_email+owner_email", own ? auditEmailRef("fiscal_notice", own) : null);
+    } catch { currentRefs.clear(); }                            // sem o destino atual, o relatório não afirma "confere" nem "não confere"
+  }
+  const noticeResult = new Map<string, unknown>();
+  if (rows.some((r) => r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked"))
+    for (const n of await db.auditLog.findMany({ where: { action: "alert.fiscal_notice", createdAt: { gte: p.since } }, select: { after: true } })) {
+      const a = (n.after ?? {}) as Record<string, unknown>; if (typeof a.registro === "string") noticeResult.set(a.registro, a.result);
+    }
   const recent = rows.map((r) => {
     const after = (r.after ?? {}) as Record<string, unknown>;
     const before = (r.before ?? {}) as Record<string, unknown>;
@@ -116,7 +153,8 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "auth.login.new_device" && typeof after.device === "string" ? `${termSafe(after.device, 60)} (${termSafe(String(after.method ?? ""), 20)})` : null,
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
-      r.action.startsWith("fiscal.") ? fiscalDetail(after) : null,
+      r.action.startsWith("fiscal.") ? fiscalDetail(after) + (r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked" ? fiscalNoticeOf(noticeResult.get(r.id), after) : "") + (futureIds.has(r.id) ? " · ATENÇÃO: DATA NO FUTURO (a prontidão fica bloqueada até alguém conferir o banco)" : "") : null,
+      r.action === "alert.fiscal_notice" ? fiscalNoticeDetail(after, currentRefs) : null,
       r.action === "privacy.export" ? privacyDetail(after) : null,
       r.action.startsWith("privacy.anonymiz") ? anonymizeDetail(after) : null,
     ].filter((x): x is string => !!x);

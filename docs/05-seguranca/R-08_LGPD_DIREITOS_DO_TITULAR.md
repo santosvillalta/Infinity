@@ -409,7 +409,7 @@ decisões que dependem de código novo para os PRs seguintes).
    login de cliente, carência de 7 dias da exclusão) **não estão no texto**: a seção 7 só promete **analisar e responder em até 15 dias**, dizendo o que foi feito, o que
    ficou guardado, por qual motivo e até quando. Elas ficam na seção "Para acrescentar depois" do arquivo (a de apagar/anonimizar só entra com o PR-L2 provado, a da cópia só com o PR-L1 e leitura humana do arquivo antes de enviar), cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o
    texto manda olhar o quadro "Pedidos sobre os seus dados", que vem de Empresa.
-2. **Trava ao publicar:** `updatePolicy` **recusa** salvar texto que ainda tenha `[PREENCHER` ou uma linha que comece com `preencher:` (uma frase legítima como "basta preencher: nome e e-mail" no meio do texto passa), sem gravar nem auditar, para a loja nunca
+2. **Trava ao publicar:** `updatePolicy` **recusa** salvar texto que ainda tenha `[PREENCHER` um `PREENCHER:` **em maiúsculas em qualquer lugar** (o campo com os colchetes apagados no meio da frase; os campos são sempre em maiúsculas) ou uma linha que comece com `preencher:` (uma frase legítima como "basta preencher: nome e e-mail" no meio do texto passa), sem gravar nem auditar, para a loja nunca
    publicar a política com campo em branco. A mensagem diz que o texto colado **não fica na caixa** (o painel volta com o texto antigo), então o guia manda
    resolver os campos num bloco de notas antes de colar.
 3. **Canal (D-2):** na página `/institucional/privacidade`, um quadro "Pedidos sobre os seus dados" com o **e-mail de Empresa** (`store.email`) e o assunto

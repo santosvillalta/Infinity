@@ -1,0 +1,16 @@
+# DEPOIS da correção (trava com PREENCHER: em maiúsculas em qualquer lugar)
+ ✓ tests/db/admin-ops.test.ts (27 tests) 20570ms
+   ✓ 23B — ajuste de estoque > entrada, saída e correção criam movimentos novos (nunca UPDATE de saldo) e auditoria 462ms
+   ✓ 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa 377ms
+   ✓ 23B — frete comercial > tabela por linhas, com validação; frete grátis só quando explícito; sem cotação = sem opção (nunca zero) 309ms
+   ✓ 23B — dados da empresa e políticas > status da loja separa comercial de técnico e aponta a tela que resolve 903ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 928ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 649ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 2680ms
+ ✓ tests/db/lgpd-parte1.test.ts (12 tests) 10307ms
+ Test Files  2 passed (2)
+      Tests  39 passed (39)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)
