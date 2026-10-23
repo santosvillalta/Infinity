@@ -13,7 +13,7 @@ import { GoogleIdentityProvider } from "@/integrations/identity/google/google-id
 import { FixtureIdentityProvider } from "@/integrations/identity/fixture/fixture-identity";
 import type { IdentityProvider } from "./ports/identity-provider";
 import { pkceChallenge, sameSecret } from "./google-oauth";
-import { openGoogleState, sealGoogleState, signInWithVerifiedEmail, type Session } from "./customer-auth.service";
+import { openGoogleState, sealGoogleState, signInWithGoogleCode, signInWithVerifiedEmail, type ConfirmationTicket, type Session } from "./customer-auth.service";
 
 const G = customerAccount.google;
 const limiter = createRateLimiter(customerAccount.rate.googlePerIp);
@@ -58,7 +58,9 @@ export async function startGoogleSignIn(back: unknown, ctx: { ip: string | null 
 
 export type GoogleFinish =
   | { ok: true; session: Session; back: string; created: boolean }
-  | { ok: false; reason: "disabled" | "invalid" | "limited" | "provider" };
+  | { ok: false; reason: "disabled" | "invalid" | "limited" | "provider" }
+  /** M-1 (LOGIN_GOOGLE.md §10): conta existente fora do Gmail — código no e-mail; o comprovante vai para o cookie deste navegador */
+  | { ok: false; reason: "code"; ticket: ConfirmationTicket; back: string };
 
 /**
  * Volta: confere o cookie assinado e o `state` (uso único), troca o `code` direto com o provedor (com o verificador do
@@ -80,7 +82,21 @@ export async function finishGoogleSignIn(q: { code?: string | null; state?: stri
   catch { return { ok: false, reason: "provider" }; }
   if (!r.ok) return { ok: false, reason: r.error === "provider_unavailable" ? "provider" : "invalid" };
   if (!r.identity.emailVerified || !sameSecret(r.identity.nonce, saved.nonce)) return { ok: false, reason: "invalid" };
-  const signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google");
-  if (!signed.ok) return { ok: false, reason: "invalid" };
+  let signed: Awaited<ReturnType<typeof signInWithVerifiedEmail>>;
+  // B-5 (auditoria de 23/10/2026): erro de banco (40P01, 2º P2002, banco fora) vira a recusa neutra, nunca um 500
+  try { signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google"); }
+  catch (e) { console.warn(`[google] falha ao entrar: ${(e as Error)?.name ?? "erro"}`); return { ok: false, reason: "provider" }; }
+  if (!signed.ok) return signed.reason === "code" ? { ok: false, reason: "code", ticket: signed.ticket, back: saved.back } : { ok: false, reason: "invalid" };
   return { ok: true, session: signed.session, back: saved.back, created: signed.created };
+}
+
+export type GoogleCodeConfirm = { ok: true; session: Session } | { ok: false; reason: "disabled" | "invalid" | "limited" | "locked" | "provider" };
+
+/** M-1: a tela `/entrar/google/codigo` — código do e-mail + o comprovante deste navegador. Chave desligada → recusa. */
+export async function confirmGoogleSignInCode(raw: unknown, ticket: { token?: unknown; email?: unknown; name?: unknown } | null, ctx: { ip: string | null }): Promise<GoogleCodeConfirm> {
+  if (!googleSignInAvailable()) return { ok: false, reason: "disabled" };
+  try {
+    const r = await signInWithGoogleCode(raw, ticket, ctx);
+    return r.ok ? { ok: true, session: r.session } : r;
+  } catch (e) { console.warn(`[google] falha ao confirmar o código: ${(e as Error)?.name ?? "erro"}`); return { ok: false, reason: "provider" }; }
 }

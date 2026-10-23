@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, LogIn, MailCheck, UserPlus } from "lucide-react";
 import { checkBeforeSend, codeChecks, emailCheck, loginChecks } from "./auth-validation";
-import { confirmEmailAction, forgotPasswordAction, loginAction, resendConfirmationAction, resetPasswordAction, signupAction, type ActionState } from "@/app/(storefront)/entrar/actions";
+import { confirmEmailAction, confirmGoogleCodeAction, forgotPasswordAction, loginAction, resendConfirmationAction, resetPasswordAction, signupAction, type ActionState } from "@/app/(storefront)/entrar/actions";
 
 /**
  * Formulários da conta do cliente (24B.2): entrar, criar conta, confirmar e-mail, esqueci/redefinir senha.
@@ -195,6 +195,40 @@ export function ConfirmEmailForm({ email, back, minutes }: { email: string; back
       <button type="button" disabled={pending} onClick={resend} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Enviar outro código</button>
     </form>
     <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Digitou o e-mail errado? <Link href={withBack("/criar-conta", back)} className="ui-link">Refaça o cadastro</Link>.</p>
+  </Card>);
+}
+
+/**
+ * M-1 do "Entrar com o Google" (LOGIN_GOOGLE.md §10): conta que já existe com um e-mail que não é do Gmail. O código foi para o
+ * próprio e-mail e só vale neste navegador. Pedir outro = entrar com o Google de novo (cada volta emite um novo; só o último vale).
+ */
+export function GoogleCodeForm({ email, back, minutes }: { email: string; back: string; minutes: number }) {
+  const [code, setCode] = useState("");
+  const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
+  const [pending, start] = useTransition();
+  const router = useRouter(); const errId = useId(); const first = useFocusFirst();
+  const error = state && !state.ok ? state.error : null;
+  const submit = () => start(async () => {
+    const missing = checkBeforeSend(codeChecks(code));
+    if (missing) { setState(missing); return; }
+    const r = await confirmGoogleCodeAction(code, back);
+    setState(r);
+    if (r.ok) { router.replace(r.next ?? "/minha-conta"); router.refresh(); }
+  });
+  return (<Card>
+    <form id="google-codigo" ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+      <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-st-soft"><MailCheck className="h-5 w-5" /></span>
+      <h2 className="text-lg font-semibold">Confirme que este e-mail ainda é seu</h2>
+      <p className="mt-1 text-sm text-st-muted">Você entrou com o Google usando <span className="break-all font-medium text-st-ink">{email}</span>. Como esse e-mail não é do Gmail, o Google não garante que ele continua com a mesma pessoa.</p>
+      <p className="mb-5 mt-2 text-sm text-st-muted">Por segurança, enviamos um código de 6 dígitos para esse e-mail. Ele vale por {minutes} minutos e só funciona neste aparelho.</p>
+      <ErrorBox id={errId} error={error} />
+      <Field inputRef={first} label="Código de 6 dígitos" name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} error={!!error} errId={errId}
+        className="text-center text-2xl font-semibold tracking-[0.5em] tabular-nums" />
+      <SubmitButton pending={pending} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
+    </form>
+    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Não chegou? Confira o spam ou <a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="ui-link">entre com o Google de novo</a> para receber outro código. Também dá para <Link href={withBack("/entrar", back)} className="ui-link">entrar com e-mail e senha</Link>.</p>
   </Card>);
 }
 

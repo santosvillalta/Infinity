@@ -1,0 +1,45 @@
+# Google M-1 — ensaio da migration 20261028210000_google_login_code e do rollback num banco _test descartável
+# gerado em 2026-10-23T07:37:03.953Z
+
+== 1. migrate deploy (aplica 20261028210000_google_login_code)
+46 migrations found in prisma/migrations
+Applying migration `20261028210000_google_login_code`
+The following migration(s) have been applied:
+migrations/
+    └─ migration.sql
+All migrations have been successfully applied.
+== 2. tentativa errada 'login' gravada (agora aceita)
+ purpose
+---------
+ login
+(1 row)
+
+INSERT 0 1
+== 3. rollback (.down.sql)
+BEGIN
+DELETE 1
+ALTER TABLE
+ALTER TABLE
+DELETE 1
+COMMIT
+== 4. depois do rollback: 'login' volta a ser recusado e a migration sai da tabela
+ERROR:  new row for relation "access_code_failures" violates check constraint "access_code_failures_purpose_check"
+DETAIL:  Failing row contains (2, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, login, 2026-10-23 07:36:54.536031+00).
+ migration_registrada
+----------------------
+                    0
+(1 row)
+
+== 5. migrate deploy de novo (volta)
+46 migrations found in prisma/migrations
+Applying migration `20261028210000_google_login_code`
+The following migration(s) have been applied:
+migrations/
+    └─ migration.sql
+All migrations have been successfully applied.
+                                                                     pg_get_constraintdef
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ CHECK ((purpose = ANY (ARRAY['order_lookup'::text, 'verify_email'::text, 'password_reset'::text, 'quote_access'::text, 'quote_list'::text, 'login'::text])))
+(1 row)
+
+DELETE 0

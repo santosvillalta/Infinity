@@ -45,6 +45,17 @@ export function decodeOAuthStateCookie(value: string | null | undefined, secret:
   } catch { return null; }
 }
 
+/**
+ * M-1 da auditoria de 23/10/2026 (LOGIN_GOOGLE.md §10): o Google é DONO do endereço só no Gmail. Para os outros domínios, o
+ * `email_verified` diz que o e-mail foi comprovado quando a conta Google nasceu — não que a pessoa ainda o controla. O `hd` não
+ * resolve (um domínio vencido e recriado como Workspace também o traz). Domínio inteiro, sem subdomínio nem sufixo.
+ */
+const GOOGLE_OWNED_DOMAINS = ["gmail.com", "googlemail.com"];
+export function isGoogleOwnedEmail(email: string): boolean {
+  const at = email.lastIndexOf("@");
+  return at > 0 && GOOGLE_OWNED_DOMAINS.includes(email.slice(at + 1).trim().toLowerCase());
+}
+
 /** Comparação de tempo constante (o `state` da volta com o do cookie). */
 export function sameSecret(a: string, b: string): boolean {
   const x = createHash("sha256").update(a).digest(); const y = createHash("sha256").update(b).digest();

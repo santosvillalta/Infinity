@@ -202,7 +202,7 @@ describe("orçamento, atendimento e lembrete", () => {
 
 describe("códigos de acesso e segurança da conta — dizem para que serve, não pedem nada e orientam contra golpe", () => {
   it("código de acesso: para que serve, onde digitar, validade, 'não compartilhe', ajuda pelo site", () => {
-    for (const [purpose, what] of [["login", "Com ele você entra na sua conta"], ["order_lookup", "Com ele você vê o pedido 77, sem criar conta"], ["quote_access", "Com ele você vê o orçamento 77"], ["quote_list", "Com ele você vê os seus orçamentos"]] as const) {
+    for (const [purpose, what] of [["login", "Com ele você entra na sua conta"], ["order_lookup", "Com ele você vê o pedido 77, sem criar conta"], ["quote_access", "Com ele você vê o orçamento 77"], ["quote_list", "Com ele você vê os seus orçamentos"], ["google_login", "Como ele não é do Gmail, a Infinity confere que você ainda recebe mensagens nele"]] as const) {
       const e = accessCodeEmail("482913", purpose, 15, "77");
       has(e, what, "Digite o código na página onde você o pediu.", "Ele vale por 15 minutos e só pode ser usado uma vez.", "Não compartilhe este código com ninguém", "a equipe da Infinity nunca pede o seu código",
         "Se você não pediu este código, ignore este e-mail", `página de Atendimento: ${SUP}`);
@@ -217,7 +217,9 @@ describe("códigos de acesso e segurança da conta — dizem para que serve, nã
     has(accountSecurityMail({ kind: "password_reset", code: "333444", minutes: 30 }, SITE), "Escolha uma senha que você não usa em outros sites.", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", "Não compartilhe este código");
     has(accountSecurityMail({ kind: "signup_existing" }, SITE), "Se foi você mesmo que tentou, não precisa fazer nada", `página de Atendimento: ${SUP}`);
     has(accountSecurityMail({ kind: "password_changed" }, SITE), "Se foi você, não precisa fazer nada.", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.");
-    for (const m of [{ kind: "verify_email", code: "111222", minutes: 30 }, { kind: "password_reset", code: "333444", minutes: 30 }, { kind: "signup_existing" }, { kind: "password_changed" }] as const) {
+    // M-1 do Google (LOGIN_GOOGLE.md §10): a 1ª entrada pelo Google numa conta que já existia — o caminho do "não fui eu"
+    has(accountSecurityMail({ kind: "google_linked" }, SITE), "pela primeira vez com \"Entrar com o Google\"", `Se não foi você, crie uma senha nova agora em ${SITE}/esqueci-minha-senha`, "encerra todas as sessões abertas", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `página de Atendimento: ${SUP}`);
+    for (const m of [{ kind: "verify_email", code: "111222", minutes: 30 }, { kind: "password_reset", code: "333444", minutes: 30 }, { kind: "signup_existing" }, { kind: "password_changed" }, { kind: "google_linked" }] as const) {
       const e = accountSecurityMail(m, SITE);
       expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
       expectSafeCopy(`segurança ${m.kind}`, e);

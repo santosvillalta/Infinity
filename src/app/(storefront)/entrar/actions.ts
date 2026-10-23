@@ -1,6 +1,10 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { customerAccount } from "@config/customer-account";
 import { confirmEmail, logInWithPassword, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
+import { confirmGoogleSignInCode } from "@/modules/customers/customer-oauth.service";
+import { decodeConfirmationCookie } from "@/lib/confirmation-cookie";
 import { clearBrowserAccess, clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
@@ -68,6 +72,23 @@ export async function resetPasswordAction(input: { email: string; code: string; 
   if (r.reason === "locked") return { ok: false, field: "code", error: CODE_LOCKED_MESSAGE };
   if (r.reason === "password") return { ok: false, field: r.field, error: r.message };
   return { ok: false, field: "code", error: "Código inválido ou expirado. Confira o e-mail ou peça outro código." };
+}
+
+/**
+ * M-1 do "Entrar com o Google" (LOGIN_GOOGLE.md §10): conta existente fora do Gmail — o código que foi ao e-mail + o comprovante
+ * deste navegador (cookie httpOnly das rotas do Google). Acertou: sessão nova e o comprovante sai.
+ */
+export async function confirmGoogleCodeAction(code: string, back: string): Promise<ActionState> {
+  const jar = await cookies();
+  const r = await confirmGoogleSignInCode({ code: str(code, 12) }, decodeConfirmationCookie(jar.get(customerAccount.google.codeCookie)?.value ?? ""), { ip: await trustedRequestIp() });
+  if (!r.ok) {
+    if (r.reason === "disabled") return { ok: false, error: "Entrar com o Google não está disponível agora. Entre com seu e-mail e senha." };
+    return { ok: false, error: r.reason === "limited" ? LIMITED : r.reason === "locked" ? CODE_LOCKED_MESSAGE : "Código inválido ou expirado." };
+  }
+  jar.delete({ name: customerAccount.google.codeCookie, path: "/entrar/google" });
+  await setCustomerSessionCookie(r.session.token, r.session.expiresAt);
+  await track("account_login_completed");
+  return { ok: true, next: safeBack(back) };
 }
 
 export async function logoutAction() {

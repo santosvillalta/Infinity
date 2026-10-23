@@ -132,6 +132,7 @@ describe("código de acesso e segurança da conta", () => {
     [{ kind: "signup_existing" }, "Você já tem conta na Infinity", ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${SITE}/entrar`, `Esqueceu a senha? ${SITE}/esqueci-minha-senha`]],
     [{ kind: "password_changed" }, "Sua senha da Infinity foi alterada", ["A senha da sua conta Infinity acabou de ser alterada.", `redefina agora: ${SITE}/esqueci-minha-senha`, "e fale com o nosso atendimento",
       `Atendimento: ${SITE}/institucional/contato`]],        // revisão do #68 (B-5): a vítima de tomada de conta recebe um caminho de ajuda (link fixo do site, sem ler o banco)
+    [{ kind: "google_linked" }, "Sua conta da Infinity foi acessada com o Google", ["acessada pela primeira vez com \"Entrar com o Google\"", `${SITE}/esqueci-minha-senha`, "fale com o nosso atendimento"]],   // M-1 do Google (23/10)
   ];
   for (const [m, subject, phrases] of SECURITY) {
     it(`segurança (${m.kind}): layout da marca, assunto e frases de antes`, async () => {

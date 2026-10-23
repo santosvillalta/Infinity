@@ -31,7 +31,7 @@ import { customerPasswordError } from "./password-policy";
 import { hasControlChars } from "@/lib/text";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { TOMBSTONE_SELECT, hasTombstone } from "@/modules/orders/order-tombstone";
-import { decodeOAuthStateCookie, encodeOAuthStateCookie, type OAuthStateCookie } from "./google-oauth";
+import { decodeOAuthStateCookie, encodeOAuthStateCookie, isGoogleOwnedEmail, type OAuthStateCookie } from "./google-oauth";
 
 const C = customerAccount;
 const emailSchema = z.string().trim().toLowerCase().max(254).email().refine(notAnonymized);   // G-20 (LGPD, PR-L2)
@@ -41,7 +41,8 @@ const nameSchema = z.string().trim().min(2).max(120).refine((v) => !hasControlCh
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list"] as const;
+/** `login`: o código do "Entrar com o Google" numa conta que já existe, fora do Gmail (M-1, LOGIN_GOOGLE.md §10) — preso a este navegador. */
+export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "login"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
@@ -204,7 +205,12 @@ export async function purgeAccessCodeFailures() {
  * pedido/orçamento, que só existem quando há pedido/orçamento (revisão do PR #34, achado 1, e do delta). Sem emitir, a
  * transação ainda grava e apaga uma marca (como a validação uniforme do SEC-01): o commit espera o flush do WAL do mesmo jeito.
  */
-async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
+/**
+ * `browser` (M-1 do Google): o código só vale no navegador que tem o comprovante — o SHA-256 do comprovante entra no HMAC do código
+ * (como o pedido/orçamento entra), sem coluna: o `CHECK` do banco reserva `binding_hash` à confirmação do cadastro (`verify_email`).
+ * Um código certo digitado em outro navegador não confere e conta como tentativa errada.
+ */
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; browser?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
   const code = newCode();
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
   const outcome = await db.$transaction(async (tx) => {
@@ -214,10 +220,10 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
     // Revisão do delta do PR #34 (achado 1, ALTA): códigos de CONTA (confirmar e-mail, redefinir senha) contam só os de conta —
     // os de pedido/orçamento só existem quando há pedido/orçamento, e quem sabe a senha de uma conta não confirmada veria a
     // diferença nos logins seguintes. Códigos de consulta contam todos (o envio total fica em até 2 × o teto por endereço).
-    const account = purpose === "verify_email" || purpose === "password_reset";
+    const account = purpose === "verify_email" || purpose === "password_reset" || purpose === "login";
     const [issued] = account
       ? await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
-          WHERE email = ${email} AND purpose IN ('verify_email', 'password_reset') AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
+          WHERE email = ${email} AND purpose IN ('verify_email', 'password_reset', 'login') AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
       : await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
           WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
     if (locked || issued!.n >= C.code.maxIssuedPerWindow) {
@@ -226,7 +232,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
       return locked ? "locked" as const : "capped" as const;
     }
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
-    await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
+    await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId ?? o.browser ?? null), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
     return "issued" as const;
   });
@@ -235,6 +241,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
+  else if (purpose === "login") void sendAccessCodeEmail(email, code, "google_login", C.code.ttlMinutes);
   else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
   return "issued";
 }
@@ -244,7 +251,7 @@ type Consumed = { ok: true; pendingPasswordHash: string | null } | { ok: false; 
  * Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. R-88: no teto de
  * erradas, recusa ANTES de conferir (nem o certo vale; nada é gravado); errar grava a tentativa, exista ou não código.
  */
-async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}): Promise<Consumed> {
+async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string; browser?: string } = {}): Promise<Consumed> {
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null; const binding = o.binding ?? null;
   await lockCodeScope(tx, email, purpose);
   if (await wrongCapReached(tx, email, purpose)) return { ok: false, locked: true };
@@ -256,7 +263,7 @@ async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose:
     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
   const row = rows[0];
   if (!row || row.attempts >= C.code.maxAttempts) { await recordWrongAttempt(tx, email, purpose); return { ok: false, locked: false }; }
-  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId))) {
+  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId ?? o.browser ?? null))) {
     await tx.customerAccessCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 }, ...(row.attempts + 1 >= C.code.maxAttempts ? { consumedAt: new Date() } : {}) } });
     await recordWrongAttempt(tx, email, purpose);
     return { ok: false, locked: false };
@@ -429,7 +436,11 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
 export const sealGoogleState = (p: OAuthStateCookie) => encodeOAuthStateCookie(p, secret());
 export const openGoogleState = (v: string | null | undefined) => decodeOAuthStateCookie(v, secret());
 
-export type VerifiedSignIn = { ok: true; customerId: string; session: Session; created: boolean } | { ok: false; reason: "invalid" };
+export type VerifiedSignIn =
+  | { ok: true; customerId: string; session: Session; created: boolean }
+  | { ok: false; reason: "invalid" }
+  /** M-1: linha existente fora do Gmail — o código foi para o e-mail; o comprovante vai para ESTE navegador (cookie httpOnly) */
+  | { ok: false; reason: "code"; ticket: ConfirmationTicket };
 
 /**
  * "Entrar com o Google" (docs/05-seguranca/LOGIN_GOOGLE.md §3): o provedor COMPROVOU o e-mail. Conta comprovada → só a sessão
@@ -438,18 +449,27 @@ export type VerifiedSignIn = { ok: true; customerId: string; session: Session; c
  * apagada e confirmações pendentes sem valor; a SENHA da linha (cadastro não confirmado legado, anterior ao R-99) é apagada e as
  * sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
  * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
+ *
+ * M-1 (auditoria de 23/10/2026, §10): fora do Gmail, o Google comprovou o e-mail quando a conta Google NASCEU. Com linha EXISTENTE,
+ * nada muda e nenhuma sessão abre sem um código mandado AGORA ao próprio e-mail (`login`, preso a este navegador): `{ reason: "code" }`.
+ * `codeProven` = a confirmação com esse código (`signInWithGoogleCode`). Sem linha, criar continua direto.
  */
-export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", o: { codeProven?: boolean } = {}): Promise<VerifiedSignIn> {
   const email = emailSchema.safeParse(i.email);
   if (!email.success) return { ok: false, reason: "invalid" };
   const typed = nameSchema.safeParse(i.name ?? "");
   const local = email.data.split("@")[0]!.slice(0, 120);
   const name = typed.success ? typed.data : nameSchema.safeParse(local).success ? local : email.data.slice(0, 120);
-  const attempt = () => db.$transaction(async (tx): Promise<VerifiedSignIn> => {
+  const ownedByGoogle = isGoogleOwnedEmail(email.data);
+  let firstGoogleEntry = false;
+  const attempt = () => db.$transaction(async (tx): Promise<VerifiedSignIn | { ok: false; reason: "needs_code" }> => {
     await tx.$queryRaw`SELECT id FROM customers WHERE email = ${email.data} FOR UPDATE`;
     const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true, isGuest: true, phone: true, document: true } });
     const now = new Date();
     if (c?.deletedAt) return { ok: false, reason: "invalid" };
+    if (c && !ownedByGoogle && !o.codeProven) return { ok: false, reason: "needs_code" };   // M-1: nada muda na linha
+    // 1ª entrada pelo Google numa linha que já existia: aviso ao e-mail da conta (depois do commit)
+    firstGoogleEntry = !!c && (await tx.auditLog.count({ where: { entityType: "customer", entityId: c.id, action: `customer.login_${via}` } })) === 0;
     let id: string; let created = false;
     if (!c) {
       id = (await tx.customer.create({ data: { email: email.data, name, isGuest: false, emailVerifiedAt: now }, select: { id: true } })).id;
@@ -471,15 +491,42 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
       // BAIXA-1 (revisão do PR #58): como o login com senha, a marca do R-99 de um cadastro alheio recente não sobrevive
       await tx.customer.updateMany({ where: { id, pendingSignupHash: { not: null } }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
     }
-    await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created } }, tx);
+    await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created, ...(o.codeProven ? { comCodigo: true } : {}) } }, tx);
     return { ok: true, customerId: id, session: await createSession(tx, id), created };
   });
-  try { return await attempt(); }
+  let r: Awaited<ReturnType<typeof attempt>>;
+  try { r = await attempt(); }
   catch (e) {
-    // corrida: outra volta criou a mesma conta entre a leitura e a criação (e-mail único) → segue como conta existente
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return attempt();
-    throw e;
+    // corrida: outra volta (ou uma compra sem conta) criou a linha entre a leitura e a criação (e-mail único) → segue como linha
+    // existente, com a MESMA regra (fora do Gmail, pede código: do lado seguro)
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+    r = await attempt();
   }
+  if (r.ok && firstGoogleEntry) void sendAccountSecurityEmail(email.data, { kind: "google_linked" });
+  if (r.ok || r.reason === "invalid") return r;
+  // M-1: código no próprio e-mail, preso a um comprovante novo deste navegador; o nome do Google viaja no comprovante (R-104: vale
+  // na confirmação, para quem provar o e-mail). `locked`/`capped` respondem igual: a tela do código mostra o bloqueio ao validar.
+  const ticket = newTicket(email.data, typed.success ? typed.data : undefined);
+  await issueCode(email.data, "login", { browser: sessionTokenHash(ticket.token) });
+  return { ok: false, reason: "code", ticket };
+}
+
+export type GoogleCodeResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" | "locked" };
+
+/**
+ * M-1: o código do `login` + o comprovante deste navegador (mesmo e-mail) → as regras do §3 valem, como se o Google fosse dono do
+ * endereço. O consumo tem transação própria (a tentativa errada persiste, R-88); depois, a mesma regra de `signInWithVerifiedEmail`
+ * (linha relida com trava: anonimizada no meio → conta nova vazia; `deletedAt` → recusa).
+ */
+export async function signInWithGoogleCode(raw: unknown, ticket: { token?: unknown; email?: unknown; name?: unknown } | null, ctx: { ip: string | null }): Promise<GoogleCodeResult> {
+  if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
+  const code = codeSchema.safeParse((raw as { code?: unknown } | null)?.code); const email = emailSchema.safeParse(ticket?.email);
+  if (!code.success || !email.success || !validToken(ticket?.token)) return { ok: false, reason: "invalid" };
+  const used = await db.$transaction((tx) => consumeCode(tx, email.data, "login", code.data, { browser: sessionTokenHash(ticket.token as string) }));
+  if (!used.ok) return { ok: false, reason: used.locked ? "locked" : "invalid" };
+  const name = nameSchema.safeParse(ticket?.name);
+  const r = await signInWithVerifiedEmail({ email: email.data, name: name.success ? name.data : null }, "google", { codeProven: true });
+  return r.ok ? { ok: true, customerId: r.customerId, session: r.session } : { ok: false, reason: "invalid" };
 }
 
 // ---------------------------------------------------------------- recuperação / redefinição

@@ -35,8 +35,10 @@ o fluxo é próprio, atrás de uma porta (`ports/identity-provider.ts`) com o ad
 3. **Conta** (regras da seção 3), sessão nova (token novo, como no login com senha) e redirecionamento ao destino.
 
 Nada do Google é guardado: nem tokens, nem o identificador da conta do Google. A loja usa só o **e-mail comprovado** e o
-**nome**. A ligação é pelo e-mail comprovado — o mesmo nível de confiança do "esqueci minha senha" (quem recebe e-mails no
-endereço entra na conta).
+**nome**. A ligação é pelo e-mail comprovado. **Desde a auditoria de 23/10/2026 (M-1, §10):** numa conta que **já existe**, o Google
+só entra direto quando o e-mail é `@gmail.com`/`@googlemail.com` (o Google é dono do endereço); com qualquer outro domínio, a loja manda
+um código **agora** ao próprio e-mail, como o "esqueci minha senha" (quem recebe e-mails no endereço hoje entra na conta). A frase
+antiga ("o mesmo nível de confiança do esqueci minha senha") não valia para e-mail de empresa que mudou de dono.
 
 ## 3. Regras da conta (pelo e-mail comprovado pelo Google)
 | Situação da linha `customers` com o e-mail | O que acontece |
@@ -44,7 +46,8 @@ endereço entra na conta).
 | **Não existe** | Cria a conta já comprovada (`emailVerifiedAt`), **sem senha** (quem quiser senha usa "esqueci minha senha"), com o nome do Google (sem nome no Google: a parte do e-mail antes do `@`). |
 | **Conta comprovada** | Só abre a sessão. Nada muda (nome, telefone, documento e senha ficam); só a marca do R-99 de um cadastro alheio recente sai, como no login com senha. |
 | **Linha de visitante** (compra sem conta) **ou cadastro não confirmado** (R-99) | Vira conta comprovada, como na confirmação do cadastro: **R-104** — sai o telefone e o documento de quem comprou (`clearInheritedGuestData`, auditoria só com os nomes dos campos); o **nome passa a ser o do Google** (de quem provou o e-mail; sem nome válido no Google, a parte do e-mail antes do `@` — nunca o nome antigo da linha); a marca do R-99 (`pendingSignupHash`) é apagada e as confirmações pendentes deixam de valer; a **senha da linha** (cadastro não confirmado legado, anterior ao R-99) é apagada e as sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). Os pedidos feitos sem conta continuam fora da sessão (R-87). Fecha o **R-106 (c)**. |
-| **Conta excluída** (`deletedAt`) | Recusa ("Não foi possível entrar com o Google"), sem dizer por quê. |
+| **Conta excluída** (`deletedAt`) | Recusa ("Não foi possível entrar com o Google"), sem dizer por quê. **Só pega linha legada** com `deletedAt` e o e-mail real: desde o PR-L2 (#99), o titular anonimizado tem o e-mail `removido-…@anonimizado.invalid`, então o Google com o e-mail antigo cai em **"Não existe"** e cria uma conta **nova, vazia** (B-1 da auditoria de 23/10; teste em `tests/db/google-m1-domain.test.ts`). |
+| **Qualquer linha existente** (as três de cima) **com e-mail que não é Gmail** | **M-1 (§10):** antes de tudo, nenhuma sessão e nada muda; um código vai para o e-mail e a tela `/entrar/google/codigo` o pede (só neste navegador). Com o código certo, valem as regras das linhas de cima. |
 
 Auditoria: `customer.login_google` (sempre); `customer.email_verified` com `via: "google"` e `customer.guest_data_cleared`
 com `via: "google"` (quando a linha vira conta). Nunca o token, nunca o identificador do Google.
@@ -67,12 +70,14 @@ com `via: "google"` (quando a linha vira conta). Nunca o token, nunca o identifi
 - **Resposta perdida / repetição da volta** (recarregar a página de retorno, link de retorno repetido): o cookie já foi
   apagado → mensagem neutra; nenhuma sessão nova.
 - **Concorrência** (duas voltas ao mesmo tempo para o mesmo e-mail novo): o e-mail é único no banco; a criação perdedora
-  relê a linha criada e segue a regra de "conta comprovada" (nenhuma conta duplicada).
+  relê a linha criada e segue a regra de "conta comprovada" (nenhuma conta duplicada) — desde o M-1 (§10), fora do Gmail, a regra de
+  linha existente pede o código.
 - **`state` trocado ou cookie forjado** (CSRF de login): sem o cookie assinado deste navegador, nada acontece.
 - **E-mail não comprovado no Google** (`email_verified` falso): recusa; nada é criado.
 - **Acesso de outra pessoa:** só entra quem controla a conta do Google com o e-mail. Resíduo: quem administra o **domínio**
   do e-mail (Google Workspace de uma empresa) pode criar ou recuperar o endereço e entrar — o mesmo que já consegue pelo
-  "esqueci minha senha". Registrado como **R-116** (LOW).
+  "esqueci minha senha". Registrado como **R-116** (LOW). **Corrigido em 23/10 (M-1, §10):** quem tinha o endereço ANTES (ex-funcionário,
+  domínio vencido) não entra mais numa conta existente sem receber o código no e-mail **hoje**.
 - **Chave desligada no meio do fluxo:** a volta responde 404; nenhuma sessão.
 
 ## 6. Rollback
@@ -151,3 +156,91 @@ chegarem.
   migration, sem tela nova. **Rollback:** reverter os commits.
 - **Cenários:** clique duplo/concorrência (a linha é lida com trava; sem mudança); acesso de outra pessoa (é o que a ALTA-1
   fecha); provedor fora (sem mudança).
+
+## 10. Auditoria de 23/10/2026 (comentário 6358468592 no #100): M-1 e baixas — desenho ANTES do código
+
+**O problema (M-1).** O Google diz que o e-mail é da pessoa (`email_verified`), mas para um endereço que **não é do Gmail** isso
+quer dizer "comprovado quando a conta Google nasceu", não "ela ainda controla o endereço hoje". Ex-funcionário com conta Google criada
+com o e-mail da empresa, ou domínio vencido e registrado de novo: a pessoa antiga "prova" o e-mail ao Google e, até aqui, **entrava
+direto** na conta da loja de quem ficou com o endereço (CPF, endereços, pedidos). O "esqueci minha senha" é diferente: exige receber
+o e-mail **agora**. O `hd` (domínio do Workspace) não resolve: um domínio vencido e recriado como Workspace também o traz.
+
+**A regra nova** (desenhada sem migration; o teste achou a necessidade de uma, de uma linha — ver "Achado no teste" abaixo):
+
+| Linha `customers` com o e-mail | `@gmail.com` / `@googlemail.com` (o Google é dono do endereço) | Qualquer outro domínio |
+|---|---|---|
+| não existe | cria a conta (como antes) | cria a conta (como antes) |
+| conta comprovada, visitante ou cadastro não confirmado | entra direto (regras do §3, como antes) | **não entra**: um código de 6 dígitos vai **para o próprio e-mail**, preso a ESTE navegador (cookie httpOnly com token aleatório, como a confirmação do cadastro); a tela `/entrar/google/codigo` pede o código; só com ele valem as regras do §3 |
+| excluída (`deletedAt`, legado) | recusa neutra (como antes) | recusa neutra (como antes) |
+
+- **O código** usa a finalidade `login` (já aceita pelo `CHECK` do banco desde a 1ª versão da conta, e com e-mail próprio: "entrar na sua
+  conta Infinity"), com todas as regras do R-88: 10 minutos, 5 tentativas, só o último vale, uso único, teto de erradas por e-mail e de
+  códigos emitidos por endereço (conta junto dos códigos de conta). Sem o cookie deste navegador o código não vale (um código vazado não
+  abre nada em outro aparelho): o SHA-256 do comprovante entra no **HMAC do código** (como o pedido entra no código de consulta), porque o
+  `CHECK` do banco reserva a coluna `binding_hash` à confirmação do cadastro. Em outro navegador, o código certo conta como tentativa errada.
+  A senha nunca entra nesse caminho.
+- **Achado no teste (antes do push):** a tabela do teto de erradas (`access_code_failures`) tem a **sua** lista fechada de finalidades, sem
+  `login`. A tentativa errada falhava no `INSERT` e **desfazia a transação inteira — inclusive o +1 de tentativas do código**: força bruta sem
+  limite (o erro virava "provider" na tela). Correção: migration `20261028210000_google_login_code` (só amplia o `CHECK` de
+  `access_code_failures`; `customer_access_codes` já aceitava `login`), rollback em `docs/rollback/20261028210000_google_login_code.down.sql`,
+  **ensaiado** num banco `_test` (`docs/evidence/google-m1/rollback.log`). O teste da força bruta exige `invalid` (não `provider`) e confere
+  `attempts = 5` e o código consumido.
+- **Ordem com o PR-L3:** o L3 também amplia essas listas (finalidades novas). Esta migration (`…210000`) tem de entrar **antes** da do L3
+  (`…210500`), que já repete `login` nas listas dela.
+- **Primeira entrada pelo Google numa conta que já existia** (Gmail direto ou com o código): sai um e-mail "Sua conta passou a entrar com o
+  Google" para o endereço da conta, com o caminho do "não fui eu" (redefinir a senha, que derruba as sessões, e falar com o atendimento).
+  "Primeira" = nenhuma auditoria `customer.login_google` anterior desse cadastro.
+- **Anonimizado (PR-L2) → Google com o e-mail antigo:** o e-mail real já não existe em nenhuma linha (o cadastro tem
+  `removido-…@anonimizado.invalid`), então cai em "não existe": **conta nova, vazia** (B-1). `LOGIN_GOOGLE.md` §3 dizia "conta
+  excluída → recusa": isso só vale para linha legada com `deletedAt` e o e-mail real.
+
+**Baixas do mesmo comentário (no mesmo PR):**
+- **B-1:** §3 corrigido (acima) e teste "anonimizar → Google com o e-mail real → id novo, `created: true`, nada antigo visível, limite do
+  cupom contando os usos antigos".
+- **B-4 (prontidão):** item novo `GOOGLE_SIGNIN_POLICY` — com a chave **ligada**, **bloqueia** se a política publicada
+  (`policies.privacy_html`) não cita o Google ou se o site não é `https`. Desligada, não conta.
+- **B-5:** erro de banco no login pelo Google (`40P01`, segundo `P2002`, banco fora) vira a mesma recusa neutra ("provider"), nunca 500;
+  o servidor registra só o nome do erro.
+- **B-6:** nome com caractere invisível ou de direção (`U+202E`, `U+200B`, categorias Unicode `Cc` e `Cf`) é recusado no nome do cadastro,
+  no "Meus dados" e no nome vindo do Google (que cai na parte do e-mail antes do `@`).
+- **Guia** (`GUIA_ENTRAR_COM_O_GOOGLE.md`): o aviso "NÃO LIGUE AINDA" passa a dizer o que a correção faz e que ainda depende do merge; a
+  Parte 3 ganha o teste do e-mail que não é Gmail (pede o código). **R-116** reescrito (a premissa "mesmo nível do esqueci minha senha"
+  era falsa; com a regra nova, volta a ser verdade para quem não é Gmail). **O aceite do risco que fica é do dono** — este PR não o registra.
+
+**Cenários de falha (cada um com teste):**
+- **Acesso de outra pessoa:** Google de `@exemplo.com` com linha existente → nenhuma sessão, nada muda na linha (nome, telefone,
+  documento, senha), nenhuma auditoria `customer.login_google`; com um código errado, idem; com o código certo **em outro navegador**
+  (cookie de outro token), idem.
+- **Gmail com linha existente:** entra direto (como antes) e recebe o e-mail de primeira entrada uma vez só.
+- **Clique duplo / duas abas / duas voltas:** cada volta emite um código novo e o anterior deixa de valer (só o último vale); o cookie é do
+  último; o código só abre uma sessão (uso único).
+- **Resposta perdida / recarregar** a tela do código: o código já consumido não abre outra sessão.
+- **Atraso:** código vencido (10 min) → "Código inválido ou expirado"; pedir de novo = entrar com o Google de novo.
+- **Força bruta:** 5 tentativas por código e o teto de 10 erradas por e-mail em 24 h (R-88) — no teto, nem o certo vale.
+- **Concorrência com a anonimização ou com o checkout:** a linha é relida com `FOR UPDATE` na hora de entrar; se ficou `deletedAt`, recusa.
+  Anonimizada entre a volta e o código: o PR-L2 apaga os códigos do e-mail, então o código pendente **morre** ("inválido"); entrar com o
+  Google de novo cai em "não existe" e cria uma conta nova, vazia (teste).
+- **Duas voltas ao mesmo tempo para um e-mail novo:** uma cria a conta; a outra (perdeu a corrida pelo e-mail único) relê e segue a regra
+  de linha existente — fora do Gmail, pede o código (do lado seguro: a linha pode ter nascido de uma compra sem conta no mesmo instante).
+- **Banco fora no meio:** recusa neutra, nenhuma sessão (B-5).
+- **Chave desligada no meio:** a tela do código e a confirmação respondem 404 / recusam.
+- **Linha nova criada entre a volta e o código** (visitante por compra sem conta no mesmo minuto): o código prova o e-mail; a linha vira conta
+  pelas regras do §3 (R-104: telefone e documento de quem comprou saem).
+
+**O que continua (franqueza, vai para o R-116):**
+- **Oráculo pequeno:** com a regra nova, quem controla uma conta Google com um e-mail que não é Gmail descobre se esse e-mail **tem cadastro**
+  na loja (pede código × entra direto). Só serve a quem já "prova" o e-mail ao Google; o cadastro e o "esqueci minha senha" continuam neutros.
+- **Gmail:** o Google é dono do endereço; um Gmail apagado e recriado não volta para outra pessoa (regra do Google, lida na documentação).
+- **Sem o `sub`:** a correção durável (guardar o identificador da conta Google, com migration) continua possível depois.
+
+**Impacto:** `customer-auth.service.ts` (`signInWithVerifiedEmail` ganha o ramo "pede código" e a confirmação com código; nome sem invisíveis),
+`customer-oauth.service.ts` (o retorno passa o comprovante ao navegador; erro de banco vira recusa), `google-oauth.ts` (`isGoogleOwnedEmail`),
+a rota de retorno (cookie do comprovante e destino `/entrar/google/codigo`), tela nova `/entrar/google/codigo` (formulário de código, como
+o de "Confirmar e-mail"), `notifications.service.ts` (e-mail "entrou com o Google" e o texto do código `login`), `customer-account.service.ts`
+(nome sem invisíveis), `text.ts`, `readiness.ts`, `access-codes-admin.service.ts` (a finalidade nova no "Liberar códigos" do painel),
+migration `20261028210000_google_login_code` (só o `CHECK`), documentos. Telas e e-mails novos → capturas em `coordenacao\capturas\google-m1`.
+
+**Rollback:** reverter o PR volta ao comportamento de antes (entra direto com qualquer domínio) — por isso a chave **não deve ser ligada**
+sem esta correção; com a chave desligada (o padrão), reverter não muda nada para cliente nenhum. Códigos `login` emitidos ficam no banco
+até vencer (10 min) e não abrem nada sem a tela. Nenhum dado é migrado. A migration é aditiva: o código anterior não grava `login` e
+convive com ela; o `.down.sql` só é preciso para tirá-la do banco (depois de reverter o código).

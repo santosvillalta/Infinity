@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { customerAccount } from "@config/customer-account";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { ValidationError } from "@/lib/errors";
+import { hasControlChars } from "@/lib/text";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { audit } from "@/modules/audit/audit.service";
 import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment } from "@/modules/payments/payment-identity";
@@ -160,7 +161,7 @@ export async function getCustomerDocument(customerId: string, rawId: unknown) {
 // ---------------------------------------------------------------- dados e endereços
 const profileLimiter = createRateLimiter(customerAccount.rate.profilePerCustomer);
 const profileSchema = z.object({
-  name: z.string().trim().min(2, "Informe seu nome.").max(120),
+  name: z.string().trim().min(2, "Informe seu nome.").max(120).refine((v) => !hasControlChars(v), "O nome tem um caractere que não pode ser usado."),   // B-6 (Google, 23/10)
   phone: z.string().trim().max(20).transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || (v.length >= 10 && v.length <= 13), "Informe um telefone com DDD.").transform((v) => v || null),
 }).strict();
 
