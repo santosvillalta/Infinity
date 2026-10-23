@@ -42,17 +42,21 @@ async function newAccount(browser: Browser, email: string, viewport = { width: 1
 const privacy = async (page: Page) => { await page.goto("/minha-conta/privacidade"); await page.waitForLoadState("networkidle"); };
 
 test.describe("LGPD — Seus dados e privacidade", () => {
-  test("baixar os dados: o arquivo é da própria conta e sai o aviso por e-mail", async ({ browser }) => {
+  test("baixar os dados: código no e-mail, o arquivo é o da conta (sem anotações internas) e sai o aviso por e-mail", async ({ browser }) => {
     const email = `baixar.${Date.now()}@exemplo.com`;
     const { ctx, page } = await newAccount(browser, email);
     await privacy(page);
     await expect(page.getByRole("navigation", { name: "Minha conta" }).getByRole("link", { name: "Privacidade" })).toHaveAttribute("aria-current", "page");
     const t0 = Date.now() - 1000;
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator('#baixar-dados button[name="formato"][value="txt"]').click()]);
+    await page.locator("#baixar-dados button").first().click();
+    const code = codeOf(await mailFor(email, t0, "Código para baixar os seus dados na Infinity"));
+    await page.locator('#baixar-dados-codigo input[name="codigo"]').fill(code);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator('#baixar-dados-codigo button[name="formato"][value="txt"]').click()]);
     expect(download.suggestedFilename()).toMatch(/^seus-dados-infinity-\d{4}-\d{2}-\d{2}\.txt$/);
     const body = readFileSync(await download.path(), "utf8");
     expect(body).toContain("SEUS DADOS NA INFINITY TECHNOLOGY");
     expect(body).toContain(`E-mail: ${email}`);
+    expect(body).toContain("pedido pelo atendimento");                                  // o completo, com as anotações, é pelo atendimento
     await mailFor(email, t0, "Você baixou os seus dados na Infinity");
     await ctx.close();
   });

@@ -386,7 +386,11 @@ export type AccountSecurityEmail =
   | { kind: "deletion_requested"; date: string; url: string }
   | { kind: "deletion_done" }
   | { kind: "deletion_blocked" }
-  | { kind: "data_exported" };
+  | { kind: "data_exported" }
+  // revisão do #103 (6362086644): código para baixar os dados (ALTA-1), exclusão cancelada (B-A3, M-1) e o aviso ao e-mail novo no desfazer (M-4)
+  | { kind: "data_export"; code: string; minutes: number }
+  | { kind: "deletion_cancelled" }
+  | { kind: "email_change_reverted_new" };
 
 const SECURITY_SUBJECTS: Record<AccountSecurityEmail["kind"], string> = {
   verify_email: "Confirme seu e-mail na Infinity",
@@ -405,13 +409,17 @@ const SECURITY_SUBJECTS: Record<AccountSecurityEmail["kind"], string> = {
   deletion_done: "Exclusão concluída: sua conta na Infinity foi excluída",
   deletion_blocked: "Não conseguimos concluir a exclusão da sua conta",
   data_exported: "Você baixou os seus dados na Infinity",
+  data_export: "Código para baixar os seus dados na Infinity",
+  deletion_cancelled: "Exclusão da conta cancelada",
+  email_change_reverted_new: "A troca de e-mail para este endereço foi desfeita",
 };
 
 /** LGPD, PR-L3: os textos dos e-mails da tela "Seus dados e privacidade" (R-08 §15). Exportado para teste (sem banco). */
 function privacyAccountParas(m: AccountSecurityEmail, site: string): string[] | null {
   const forgot = `${site}/esqueci-minha-senha`;
   const valid = (min: number) => `Ele vale por ${min} minutos, só pode ser usado uma vez e só funciona no aparelho em que você pediu.`;
-  const kept = "Pedidos e notas fiscais ficam guardados até o fim do 5º ano depois da compra, sem acesso pelo site, porque a lei exige.";
+  // B-4 da revisão do #103 (V-50): o CPF/CNPJ, o nome e o endereço da compra ficam NOS PEDIDOS guardados — o texto diz isso
+  const kept = "Os pedidos e as notas fiscais, com o nome, o CPF/CNPJ e o endereço da compra, ficam guardados até o fim do 5º ano depois da compra, sem acesso pelo site, porque a lei exige.";
   switch (m.kind) {
     case "account_delete": return ["Use este código para confirmar o pedido de exclusão da sua conta:", `§${m.code}`, valid(m.minutes),
       "Depois de confirmar, a exclusão fica marcada para daqui a 7 dias, e você pode cancelar até lá.",
@@ -431,14 +439,21 @@ function privacyAccountParas(m: AccountSecurityEmail, site: string): string[] | 
       `Por segurança, todas as sessões foram encerradas e a senha foi apagada. Crie uma senha nova em ${forgot}.`, "Se precisar de ajuda, fale com o nosso atendimento."];
     case "deletion_requested": return [`Recebemos o pedido para excluir a sua conta na Infinity. A exclusão está marcada para ${m.date}.`,
       "Até lá, sua conta continua funcionando. Para cancelar, use o botão abaixo (não precisa entrar na conta) ou vá em Minha conta → Privacidade.",
-      `Na exclusão, apagamos seu nome, telefone, documento, endereços salvos e senha. ${kept}`,
+      `Na exclusão, apagamos do seu cadastro o nome, o telefone, o CPF/CNPJ, os endereços salvos e a senha. ${kept}`,
       `Se você não pediu, cancele pelo botão e troque sua senha em ${forgot}.`];
-    case "deletion_done": return ["A exclusão da sua conta na Infinity foi concluída. Apagamos seu nome, telefone, documento, endereços salvos e senha.", kept,
+    case "deletion_done": return ["A exclusão da sua conta na Infinity foi concluída. Apagamos do seu cadastro o nome, o telefone, o CPF/CNPJ, os endereços salvos e a senha.", kept,
       "Este é o último e-mail sobre a sua conta. Se quiser comprar de novo, é só criar uma conta nova: ela começa vazia."];
     case "deletion_blocked": return ["Na data marcada, ainda havia pedido, pagamento, devolução ou conversa em andamento na sua conta, e por isso a exclusão não foi feita. Nada foi apagado.",
       "Quando tudo terminar (e passados 7 dias da entrega), peça de novo em Minha conta → Privacidade, ou fale com o nosso atendimento."];
     case "data_exported": return ["O arquivo com os seus dados acabou de ser baixado na sua conta Infinity.", "Se foi você, não precisa fazer nada.",
       `Se não foi você, alguém pode estar com acesso à sua conta: troque sua senha agora em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
+    case "data_export": return ["Use este código para baixar o arquivo com os seus dados:", `§${m.code}`, valid(m.minutes),
+      "O arquivo traz o que a sua conta mostra (o CPF/CNPJ só com o final). O arquivo completo, com as anotações da equipe, é pedido pelo atendimento.",
+      `Se não foi você, não informe este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`];
+    case "deletion_cancelled": return ["A exclusão da sua conta na Infinity foi cancelada: nada será apagado e a conta continua como estava.",
+      `Se não foi você que cancelou, alguém pode estar com acesso à sua conta: troque a senha em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
+    case "email_change_reverted_new": return ["A troca do e-mail de uma conta da Infinity para este endereço foi desfeita pelo dono do e-mail anterior (\"Não fui eu\"). Este endereço não é mais o da conta.",
+      "Se foi você que trocou o e-mail e não reconhece esse pedido, fale com o nosso atendimento."];
     default: return null;
   }
 }

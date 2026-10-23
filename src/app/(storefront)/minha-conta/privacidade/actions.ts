@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { currentSessionToken } from "@/lib/customer-session";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
 import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
-import { cancelDeletionFromAccount, confirmDeletion, requestDeletionCode } from "@/modules/privacy/privacy-account.service";
+import { cancelDeletionFromAccount, confirmDeletion, requestDataExportCode, requestDeletionCode } from "@/modules/privacy/privacy-account.service";
 import { confirmEmailChange, requestEmailChange } from "@/modules/privacy/email-change.service";
 import { privacyAccount } from "@config/privacy-account";
 
@@ -17,12 +17,21 @@ const EXPIRED = "Sua sessão expirou. Entre novamente.";
 const LIMITED = "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
 const BAD_ORIGIN = "Não foi possível confirmar de onde veio o pedido. Recarregue a página e tente de novo.";
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
-const BLOCKED = "Ainda há pedido, pagamento, devolução ou conversa em andamento na sua conta. Quando tudo terminar (e passados 7 dias da entrega), você pode pedir a exclusão. Se tiver dúvida, fale com o nosso atendimento.";
+const BLOCKED = "Ainda há pedido, pagamento, devolução ou conversa em andamento na sua conta, então não dá para pedir a exclusão agora. Quando tudo terminar (e passados 7 dias da entrega), peça de novo aqui. Se tiver dúvida, fale com o nosso atendimento.";
 
 async function session(): Promise<{ token: string; error?: undefined } | { token: null; error: string }> {
   if (!(await requestHasAllowedOrigin())) return { token: null, error: BAD_ORIGIN };
   const token = await currentSessionToken();
   return token ? { token } : { token: null, error: EXPIRED };
+}
+
+/** "Baixar meus dados", passo 1 (ALTA-1 da revisão do #103): o código vai ao e-mail da conta; o passo 2 é o formulário que baixa o arquivo. */
+export async function requestDataExportCodeAction(): Promise<PrivacyState> {
+  const s = await session(); if (s.token === null) return { ok: false, error: s.error };
+  const r = await requestDataExportCode(s.token);
+  if (r.status === "unauthorized") return { ok: false, error: EXPIRED };
+  if (r.status === "limited") return { ok: false, error: `Você já baixou seus dados ${privacyAccount.download.perDay} vezes hoje. Tente de novo amanhã.` };
+  return { ok: true, step: "code" };
 }
 
 export async function requestDeletionCodeAction(): Promise<PrivacyState> {

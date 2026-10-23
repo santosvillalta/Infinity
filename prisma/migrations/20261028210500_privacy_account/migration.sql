@@ -4,7 +4,8 @@
 --    pendente por conta (índice único parcial: clique duplo e duas abas viram uma só).
 -- 2) customer_email_changes: a troca de e-mail com código nos dois endereços. `new_email` só enquanto a troca está pendente (destino do
 --    código) e, depois de concluída, `old_email` + `new_email` só nos 7 dias do "não fui eu" (o job os apaga depois; a anonimização apaga a linha).
--- 3) as listas fechadas de finalidade dos códigos e das tentativas erradas (R-88) ganham as três finalidades da conta e `login` (do PR do
+-- 3) as listas fechadas de finalidade dos códigos e das tentativas erradas (R-88) ganham as quatro finalidades da conta (`data_export`
+--    entrou na revisão do #103: a migration foi editada no lugar, nunca esteve na main) e `login` (do PR do
 --    Google M-1, 20261028210000, que entra antes — repetir aqui não muda nada).
 -- Rollback: docs/rollback/20261028210500_privacy_account.down.sql (recusa com exclusão pendente ou "não fui eu" válido, salvo confirmo_perda).
 CREATE TABLE "account_deletion_requests" (
@@ -43,7 +44,7 @@ CREATE INDEX "customer_email_changes_customer_id_created_at_idx" ON "customer_em
 
 ALTER TABLE "customer_access_codes" DROP CONSTRAINT IF EXISTS "customer_access_codes_purpose_check";
 ALTER TABLE "customer_access_codes" ADD CONSTRAINT "customer_access_codes_purpose_check"
-  CHECK ("purpose" IN ('login','order_lookup','verify_email','password_reset','quote_access','quote_list','account_delete','email_change_current','email_change_new'));
+  CHECK ("purpose" IN ('login','order_lookup','verify_email','password_reset','quote_access','quote_list','account_delete','email_change_current','email_change_new','data_export'));
 ALTER TABLE "access_code_failures" DROP CONSTRAINT IF EXISTS "access_code_failures_purpose_check";
 ALTER TABLE "access_code_failures" ADD CONSTRAINT "access_code_failures_purpose_check"
-  CHECK ("purpose" IN ('order_lookup','verify_email','password_reset','quote_access','quote_list','login','account_delete','email_change_current','email_change_new'));
+  CHECK ("purpose" IN ('order_lookup','verify_email','password_reset','quote_access','quote_list','login','account_delete','email_change_current','email_change_new','data_export'));

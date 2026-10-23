@@ -59,12 +59,14 @@ afterAll(async () => {
 
 // ---------------------------------------------------------------------------------------------------------------- baixar
 describe("§15.2 baixar meus dados", () => {
-  it("o MESMO conteúdo do ops:privacy-export; auditoria ANTES do arquivo; aviso por e-mail; 3 por dia", async () => {
+  it("o arquivo DA CONTA (revisão do #103: só o que a conta mostra, com código no e-mail); auditoria ANTES do arquivo; aviso por e-mail; 3 por dia", async () => {
     const a = await account("baixar.l3@exemplo.com");
-    const download = await fn(P(), "downloadMyData");
+    const ask = await fn(P(), "requestDataExportCode");
+    const dl = await fn(P(), "downloadMyData");
+    const download = async (token: string, format: string) => { await ask(token); await flush(); return dl(token, format, codeIn(a.email, /baixar/i)); };
     const r = await download(a.token, "txt");
     expect(r.ok).toBe(true);
-    const ref = await buildPrivacyExport(a.email);
+    const ref = await buildPrivacyExport(a.email, new Date(), { view: "account" });
     const expected = privacyExportText(ref!.arquivo).replace(/gerado em [^\n]+/, "");
     expect(String(r.body).replace(/gerado em [^\n]+/, "")).toBe(expected);
     expect(r.contentType).toMatch(/text\/plain/);
@@ -77,15 +79,16 @@ describe("§15.2 baixar meus dados", () => {
     await flush();
     expect(mail.sent.filter((m) => m.to === a.email && /baixou/i.test(m.subject))).toHaveLength(2);
     expect(await download(a.token, "txt")).toMatchObject({ ok: true });
-    expect(await download(a.token, "txt")).toMatchObject({ ok: false, reason: "limited" });   // 4º em 24 h
+    expect(await ask(a.token)).toMatchObject({ status: "limited" });                          // 4º em 24 h: nem o código sai
+    expect(await dl(a.token, "txt", "123456")).toMatchObject({ ok: false, reason: "limited" });
   });
 
   it("sem sessão válida (token de ninguém, sessão revogada) → nenhum arquivo e nenhuma auditoria", async () => {
     const download = await fn(P(), "downloadMyData");
-    expect(await download("token-que-nao-existe-com-mais-de-32-caracteres-aqui", "txt")).toMatchObject({ ok: false, reason: "unauthorized" });
+    expect(await download("token-que-nao-existe-com-mais-de-32-caracteres-aqui", "txt", "123456")).toMatchObject({ ok: false, reason: "unauthorized" });
     const a = await account("revogada.l3@exemplo.com");
     await db.customerSession.updateMany({ where: { customerId: a.id }, data: { revokedAt: new Date() } });
-    expect(await download(a.token, "txt")).toMatchObject({ ok: false, reason: "unauthorized" });
+    expect(await download(a.token, "txt", "123456")).toMatchObject({ ok: false, reason: "unauthorized" });
     expect(await db.auditLog.count({ where: { action: "privacy.export", entityId: a.id } })).toBe(0);
   });
 });

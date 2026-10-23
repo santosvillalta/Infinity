@@ -25,8 +25,8 @@ END $$;
 BEGIN;
 DROP TABLE "account_deletion_requests";
 DROP TABLE "customer_email_changes";
-DELETE FROM "customer_access_codes" WHERE "purpose" IN ('account_delete', 'email_change_current', 'email_change_new');
-DELETE FROM "access_code_failures" WHERE "purpose" IN ('account_delete', 'email_change_current', 'email_change_new');
+DELETE FROM "customer_access_codes" WHERE "purpose" IN ('account_delete', 'email_change_current', 'email_change_new', 'data_export');
+DELETE FROM "access_code_failures" WHERE "purpose" IN ('account_delete', 'email_change_current', 'email_change_new', 'data_export');
 -- as listas de antes deste PR (com `login`, do PR do Google M-1, 20261028210000)
 ALTER TABLE "customer_access_codes" DROP CONSTRAINT IF EXISTS "customer_access_codes_purpose_check";
 ALTER TABLE "customer_access_codes" ADD CONSTRAINT "customer_access_codes_purpose_check"

@@ -238,10 +238,14 @@ describe("LGPD, PR-L3 — e-mails de 'Seus dados e privacidade' (R-08 §15)", ()
     [{ kind: "email_changed_old", target: "n***@exemplo.com", url: revert, until: "30/10/2026" }, ["foi trocado para n***@exemplo.com", "até 30/10/2026", `Não fui eu: ${revert}`]],
     [{ kind: "email_changed_new" }, ["este passa a ser o e-mail da sua conta", "entrava com o Google usando o e-mail antigo"]],
     [{ kind: "email_change_reverted" }, ["Desfizemos a troca", "a senha foi apagada", "esqueci-minha-senha"]],
-    [{ kind: "deletion_requested", date: "30/10/2026", url: cancel }, ["marcada para 30/10/2026", `Cancelar a exclusão: ${cancel}`, "até o fim do 5º ano"]],
+    [{ kind: "deletion_requested", date: "30/10/2026", url: cancel }, ["marcada para 30/10/2026", `Cancelar a exclusão: ${cancel}`, "até o fim do 5º ano", "com o nome, o CPF/CNPJ e o endereço da compra"]],
     [{ kind: "deletion_done" }, ["foi concluída", "até o fim do 5º ano", "começa vazia"]],
     [{ kind: "deletion_blocked" }, ["a exclusão não foi feita. Nada foi apagado.", "Minha conta → Privacidade"]],
     [{ kind: "data_exported" }, ["acabou de ser baixado", "esqueci-minha-senha"]],
+    // revisão do #103 (6362086644)
+    [{ kind: "data_export", code: "482913", minutes: 10 }, ["baixar o arquivo com os seus dados", "o CPF/CNPJ só com o final", "pedido pelo atendimento"]],
+    [{ kind: "deletion_cancelled" }, ["foi cancelada: nada será apagado", "esqueci-minha-senha"]],
+    [{ kind: "email_change_reverted_new" }, ["foi desfeita pelo dono do e-mail anterior", "Este endereço não é mais o da conta"]],
   ];
   it("cada um diz o que aconteceu e o que fazer; o código fica fora do assunto; o link é do próprio site; sem contatos de Empresa", () => {
     for (const [m, phrases] of cases) {

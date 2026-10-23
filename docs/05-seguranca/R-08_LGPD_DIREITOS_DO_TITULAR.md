@@ -1096,3 +1096,9 @@ de merge obrigatória é **#101 → #103 → #102**.
 
 **Ficam para o dono decidir (sem registro aqui):** desfazer automático × revisão humana no "não fui eu"; recusar × esperar quando há algo em
 andamento na exclusão (hoje recusa e o texto diz isso); se as ações da conta entram no registro `privacy_requests` do PR-L4.
+
+**Resultado (depois do código):** a suíte da revisão, a da conta, a do Google M-1 e os textos de e-mail passam
+(`docs/evidence/lgpd-l3/after-revisao1.log`). Prova de mutação em `docs/evidence/lgpd-l3/mutacao-revisao1.log`: cada correção desligada
+uma por vez faz os testes falharem. Na primeira rodada a B-B1 **escapou** — o gancho do teste criava a linha antes da reconferência, que a
+pegava sem passar pelo índice único; o gancho foi para logo antes do `UPDATE` (a janela real da corrida) e a B-B1 passou a ser pega. O
+teste da M-3 (cotas separadas) foi escrito junto com o código do merge, não antes: a mutação prova que ele falha sem a separação.

@@ -1,0 +1,195 @@
+# LGPD PR-L3, revisão 1 do #103 (6362086644) — testes ANTES das correções (head 1782939 = 0d54d16 + o #101 juntado): 9 falham pelo motivo certo; o de PURPOSES × CHECK já passa depois da junção
+# gerado em 2026-10-23T10:10:03.700Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/lgpd-l3-review.test.ts
+
+ ❯ tests/db/lgpd-l3-review.test.ts (10 tests | 9 failed) 10762ms
+   × ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > sem código não sai arquivo; com o código: CPF só com o final, sem razão social, sem anotações nem mensagens internas 2686ms
+     → now.getTime is not a function
+   × ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > o código de outra sessão não vale 9ms
+     → any(...) is not a function
+   × ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > mesma resposta, mesma troca pendente (alvo mascarado) — a tela do passo 2 não tem como diferir 193ms
+     → expected null to deeply equal { target: 'o***@exemplo.com' }
+   × ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B3: o código do e-mail atual de uma troca (o e-mail dele mostra o alvo A) não confirma outra troca (alvo B) 444ms
+     → expected { ok: true, …(1) } to match object { ok: false }
+(1 matching property omitted from actual)
+   × ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B1: uma compra sem conta cria a linha com o e-mail novo no meio da troca → 'indisponível', nunca erro 500 297ms
+     → expected { ok: true, …(1) } to match object { ok: false, reason: 'unavailable' }
+(1 matching property omitted from actual)
+   × ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > M-5: o orçamento pedido SEM conta com o e-mail antigo vai junto (a exclusão depois o acha) 411ms
+     → expected 'orcamento.semconta.rev@exemplo.com' to be 'orcamento.semconta.novo.rev@exemplo.c…' // Object.is equality
+   × 'não fui eu': M-1 e M-4 > M-1: o desfazer CANCELA a exclusão pendente (e avisa); M-4: avisa também o e-mail novo e o dono 709ms
+     → expected { …(10) } to match object { status: 'cancelled' }
+(9 matching properties omitted from actual)
+   × 'não fui eu': M-1 e M-4 > B-A3: cancelar a exclusão pela conta manda o e-mail 'exclusão cancelada' 313ms
+     → expected false to be true // Object.is equality
+   × M-2: uma exclusão que falha não para as outras > erro na primeira da fila: ela fica pendente e a seguinte é executada 390ms
+     → falha simulada
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > sem código não sai arquivo; com o código: CPF só com o final, sem razão social, sem anotações nem mensagens internas
+TypeError: now.getTime is not a function
+ ❯ downloadMyData src/modules/privacy/privacy-account.service.ts:40:30
+     38|   const c = await me(sessionToken);
+     39|   if (!c) return { ok: false, reason: "unauthorized" };
+     40|   const since = new Date(now.getTime() - 86_400_000);
+       |                              ^
+     41|   const done = await db.auditLog.count({ where: { action: "privacy.exp…
+     42|     after: { path: ["by"], equals: privacyAccount.download.operator } …
+ ❯ tests/db/lgpd-l3-review.test.ts:64:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-1: o arquivo da CONTA traz só o que a conta mostra, e só com código no e-mail > o código de outra sessão não vale
+TypeError: any(...) is not a function
+ ❯ tests/db/lgpd-l3-review.test.ts:81:45
+     79|   it("o código de outra sessão não vale", async () => {
+     80|     const a = await account("arquivo.outra.sessao.rev@exemplo.com");
+     81|     expect(await any(P.requestDataExportCode)(a.token)).toMatchObject(…
+       |                                             ^
+     82|     await flush();
+     83|     const b = await account("arquivo.outra.conta.rev@exemplo.com");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > mesma resposta, mesma troca pendente (alvo mascarado) — a tela do passo 2 não tem como diferir
+AssertionError: expected null to deeply equal { target: 'o***@exemplo.com' }
+
+- Expected:
+Object {
+  "target": "o***@exemplo.com",
+}
+
++ Received:
+null
+
+ ❯ tests/db/lgpd-l3-review.test.ts:97:16
+     95|     const pa = await E.pendingEmailChange(a.token); const pb = await E…
+     96|     expect(pa).toEqual({ target: "o***@exemplo.com" });
+     97|     expect(pb).toEqual(pa);
+       |                ^
+     98|     await flush();
+     99|     expect(codeIn("ocupado.rev@exemplo.com")).toBeNull();             …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B3: o código do e-mail atual de uma troca (o e-mail dele mostra o alvo A) não confirma outra troca (alvo B)
+AssertionError: expected { ok: true, …(1) } to match object { ok: false }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
++   "ok": true,
+  }
+
+ ❯ tests/db/lgpd-l3-review.test.ts:113:115
+    111|     E.resetEmailChangeLimitsForTests(a.id);
+    112|     await E.requestEmailChange(a.token, "alvo.b.rev@exemplo.com"); awa…
+    113|     expect(await E.confirmEmailChange(a.token, { currentCode: curA, ne…
+       |                                                                                                                   ^
+    114|     expect((await db.customer.findUniqueOrThrow({ where: { id: a.id } …
+    115|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > B-B1: uma compra sem conta cria a linha com o e-mail novo no meio da troca → 'indisponível', nunca erro 500
+AssertionError: expected { ok: true, …(1) } to match object { ok: false, reason: 'unavailable' }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "unavailable",
++   "ok": true,
+  }
+
+ ❯ tests/db/lgpd-l3-review.test.ts:122:15
+    120|     const r = await any(E.confirmEmailChange)(a.token, { currentCode: …
+    121|       { beforeUpdate: async () => { await db.customer.create({ data: {…
+    122|     expect(r).toMatchObject({ ok: false, reason: "unavailable" });
+       |               ^
+    123|     expect((await db.customer.findUniqueOrThrow({ where: { id: a.id } …
+    124|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado > M-5: o orçamento pedido SEM conta com o e-mail antigo vai junto (a exclusão depois o acha)
+AssertionError: expected 'orcamento.semconta.rev@exemplo.com' to be 'orcamento.semconta.novo.rev@exemplo.c…' // Object.is equality
+
+Expected: "orcamento.semconta.novo.rev@exemplo.com"
+Received: "orcamento.semconta.rev@exemplo.com"
+
+ ❯ tests/db/lgpd-l3-review.test.ts:129:79
+    127|     const q = await db.quote.create({ data: { name: "Antes do Cadastro…
+    128|     await changed("orcamento.semconta.rev@exemplo.com", "orcamento.sem…
+    129|     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } }))…
+       |                                                                               ^
+    130|   });
+    131| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > 'não fui eu': M-1 e M-4 > M-1: o desfazer CANCELA a exclusão pendente (e avisa); M-4: avisa também o e-mail novo e o dono
+AssertionError: expected { …(10) } to match object { status: 'cancelled' }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "status": "cancelled",
++   "status": "pending",
+  }
+
+ ❯ tests/db/lgpd-l3-review.test.ts:141:95
+    139|     const before = mail.sent.length;
+    140|     expect(await E.revertEmailChange(a.revert)).toMatchObject({ status…
+    141|     expect(await db.accountDeletionRequest.findFirstOrThrow({ where: {…
+       |                                                                                               ^
+    142|     await flush();
+    143|     const novos = mail.sent.slice(before);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > 'não fui eu': M-1 e M-4 > B-A3: cancelar a exclusão pela conta manda o e-mail 'exclusão cancelada'
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/lgpd-l3-review.test.ts:158:98
+    156|     expect(await P.cancelDeletionFromAccount(a.token)).toMatchObject({…
+    157|     await flush();
+    158|     expect(mail.sent.slice(before).some((m) => m.to === a.email && /ca…
+       |                                                                                                  ^
+    159|   });
+    160| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/lgpd-l3-review.test.ts > M-2: uma exclusão que falha não para as outras > erro na primeira da fila: ela fica pendente e a seguinte é executada
+Error: falha simulada
+ ❯ Object.beforeGuard tests/db/lgpd-l3-review.test.ts:169:101
+
+ ❯ Module.runDueDeletions src/modules/privacy/privacy-account.service.ts:160:13
+ ❯ tests/db/lgpd-l3-review.test.ts:169:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  07:09:10
+   Duration  20.35s (transform 3.02s, setup 83ms, collect 8.56s, tests 10.76s, environment 0ms, prepare 394ms)

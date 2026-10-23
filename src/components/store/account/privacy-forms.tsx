@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileJson, FileText, MailCheck, Trash2, Undo2 } from "lucide-react";
-import { cancelDeletionAction, confirmDeletionAction, confirmEmailChangeAction, requestDeletionCodeAction, requestEmailChangeAction, type PrivacyState } from "@/app/(storefront)/minha-conta/privacidade/actions";
+import { cancelDeletionAction, confirmDeletionAction, confirmEmailChangeAction, requestDataExportCodeAction, requestDeletionCodeAction, requestEmailChangeAction, type PrivacyState } from "@/app/(storefront)/minha-conta/privacidade/actions";
 import { ErrorBox, Field, SubmitButton } from "./auth-forms";
 
 /**
@@ -19,18 +19,38 @@ function useFocusError(state: PrivacyState | null) {
   return ref;
 }
 
-export function DownloadDataForm({ limited, failed = false }: { limited: boolean; failed?: boolean }) {
-  return (<form id="baixar-dados" method="post" action="/minha-conta/privacidade/baixar">
-    {limited && <p role="alert" className="mb-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Você já baixou seus dados 3 vezes hoje. Tente de novo amanhã.</p>}
-    {failed && <p role="alert" className="mb-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Não foi possível gerar o arquivo agora. Tente de novo em alguns minutos.</p>}
-    <div className="grid gap-3 sm:flex">
-      <button name="formato" value="txt" className="st-btn st-btn-primary min-h-12 w-full sm:w-auto"><FileText className="h-4 w-4" aria-hidden />Baixar em texto (.txt)</button>
-      <button name="formato" value="json" className="st-btn min-h-12 w-full border border-st-line bg-st-surface text-st-ink hover:bg-st-soft sm:w-auto"><FileJson className="h-4 w-4" aria-hidden />Baixar completo (.json)</button>
+const NOTICE = { limite: "Você já baixou seus dados 3 vezes hoje. Tente de novo amanhã.", erro: "Não foi possível gerar o arquivo agora. Tente de novo em alguns minutos.",
+  codigo: "Código inválido ou expirado. Peça outro código.", bloqueado: "Muitas tentativas erradas. Aguarde 24 horas ou fale com o nosso atendimento." } as const;
+
+/**
+ * "Baixar meus dados" em dois passos (ALTA-1 da revisão do #103): (1) `#baixar-dados` pede o código ao e-mail; (2) `#baixar-dados-codigo` é um
+ * formulário comum (POST para a rota, sem depender de JavaScript para baixar) com o código e o formato. Um código = um arquivo.
+ */
+export function DownloadDataForm({ notice }: { notice: keyof typeof NOTICE | null }) {
+  const [step, setStep] = useState<"start" | "code">(notice === "codigo" ? "code" : "start");
+  const [code, setCode] = useState("");
+  const [state, setState] = useState<PrivacyState | null>(null);
+  const [pending, start] = useTransition();
+  const errId = useId();
+  const error = state && !state.ok ? state.error : notice ? NOTICE[notice] : null;
+  if (step === "start") return (<form id="baixar-dados" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await requestDataExportCodeAction(); setState(r); if (r.ok) setStep("code"); }); }} noValidate className="max-w-md">
+    <ErrorBox id={errId} error={error} />
+    <SubmitButton pending={pending} icon={<FileText className="h-4 w-4" aria-hidden />}>Enviar código para baixar</SubmitButton>
+  </form>);
+  return (<form id="baixar-dados-codigo" method="post" action="/minha-conta/privacidade/baixar" className="max-w-md">
+    <ErrorBox id={errId} error={error} />
+    <p className="mb-4 text-sm text-st-muted">Enviamos um código para o seu e-mail. Ele vale por 10 minutos, só funciona neste aparelho e serve para um arquivo.</p>
+    <Field label="Código de 6 dígitos" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+      onChange={(e) => setCode(onlyDigits(e.target.value))} error={!!error} errId={errId} className={codeCls} />
+    <div className="mt-5 grid gap-3 sm:flex">
+      <button name="formato" value="txt" disabled={code.length !== 6} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto"><FileText className="h-4 w-4" aria-hidden />Baixar em texto (.txt)</button>
+      <button name="formato" value="json" disabled={code.length !== 6} className="st-btn min-h-12 w-full border border-st-line bg-st-surface text-st-ink hover:bg-st-soft disabled:opacity-60 sm:w-auto"><FileJson className="h-4 w-4" aria-hidden />Baixar em formato aberto (.json)</button>
     </div>
+    <button type="button" onClick={() => { setStep("start"); setState(null); setCode(""); }} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Pedir outro código</button>
   </form>);
 }
 
-export function EmailChangeForm({ current, pendingTarget, hasPassword }: { current: string; pendingTarget: string | null; hasPassword: boolean }) {
+export function EmailChangeForm({ current, pendingTarget }: { current: string; pendingTarget: string | null }) {
   const [step, setStep] = useState<"email" | "code" | "done">(pendingTarget ? "code" : "email");
   const [email, setEmail] = useState(""); const [codes, setCodes] = useState({ currentCode: "", newCode: "" });
   const [state, setState] = useState<PrivacyState | null>(null);
@@ -56,7 +76,7 @@ export function EmailChangeForm({ current, pendingTarget, hasPassword }: { curre
         hint="Vamos mandar um código para o e-mail atual e outro para o novo. A troca só acontece com os dois." />
       <SubmitButton pending={pending} disabled={!email.trim()} icon={<MailCheck className="h-4 w-4" aria-hidden />}>Enviar os códigos</SubmitButton>
     </> : <>
-      <p className="mb-4 text-sm text-st-muted">Enviamos um código para <span className="break-all font-medium text-st-ink">{current}</span>{pendingTarget ? <> e outro para <span className="break-all font-medium text-st-ink">{pendingTarget}</span></> : " e outro para o e-mail novo"}. Cada um vale por 10 minutos e só funciona neste aparelho.</p>
+      <p className="mb-4 text-sm text-st-muted">Enviamos um código para <span className="font-medium text-st-ink [overflow-wrap:anywhere]">{current}</span> e outro para <span className="font-medium text-st-ink [overflow-wrap:anywhere]">{pendingTarget ?? "o e-mail novo"}</span>. Cada um vale por 10 minutos e só funciona neste aparelho. Se o e-mail novo não puder ser usado, o código dele não chega e a troca não acontece.</p>
       <Field label="Código do e-mail atual" name="codigo-atual" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codes.currentCode}
         onChange={(e) => setCodes({ ...codes, currentCode: onlyDigits(e.target.value) })} error={!!err} errId={errId} className={codeCls} />
       <Field label="Código do e-mail novo" name="codigo-novo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codes.newCode}
@@ -64,7 +84,7 @@ export function EmailChangeForm({ current, pendingTarget, hasPassword }: { curre
       <SubmitButton pending={pending} disabled={codes.currentCode.length !== 6 || codes.newCode.length !== 6}>Trocar e-mail</SubmitButton>
       <button type="button" disabled={pending} onClick={() => { setStep("email"); setState(null); }} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Pedir os códigos de novo</button>
     </>}
-    {!hasPassword && <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Você entra com o Google? Depois da troca, entrar com o Google usando o e-mail <strong>antigo</strong> cria uma conta nova, vazia. Use uma conta Google do e-mail novo ou crie uma senha em “Esqueci minha senha”.</p>}
+    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Você entra com o Google? Depois da troca, o e-mail <strong>antigo</strong> não leva mais a esta conta (entrar com ele pelo Google cria uma conta nova, vazia). Use uma conta Google do e-mail novo ou crie uma senha em “Esqueci minha senha”.</p>
   </form>);
 }
 

@@ -43,16 +43,16 @@ const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.pass
 
 /**
  * `login`: o código do "Entrar com o Google" fora do Gmail (M-1, LOGIN_GOOGLE.md §10) — preso a este navegador. LGPD, PR-L3 (R-08 §15):
- * `account_delete`, `email_change_current`, e `email_change_new` — códigos da conta presos à SESSÃO que os pediu.
+ * `account_delete`, `email_change_current`, `email_change_new` e `data_export` (baixar os dados, ALTA-1 da revisão do #103) — códigos da conta presos à SESSÃO que os pediu.
  */
-export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "login", "account_delete", "email_change_current", "email_change_new"] as const;
+export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "login", "account_delete", "email_change_current", "email_change_new", "data_export"] as const;
 /**
  * Tetos de emissão do R-88 por endereço, em GRUPOS separados (M-3 da revisão do #103): os códigos de CONTA (cadastro, "esqueci minha
  * senha", Google) não dividem a cota com os de SESSÃO (excluir, trocar e-mail, baixar dados) — uma sessão roubada pedindo códigos de
  * sessão não esgota o "esqueci minha senha" do dono. Os de consulta (pedido/orçamento) contam todos, como antes.
  */
 const ACCOUNT_PURPOSES: readonly Purpose[] = ["verify_email", "password_reset", "login"];
-const SESSION_PURPOSES: readonly Purpose[] = ["account_delete", "email_change_current", "email_change_new"];
+const SESSION_PURPOSES: readonly Purpose[] = ["account_delete", "email_change_current", "email_change_new", "data_export"];
 export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
@@ -252,7 +252,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
   else if (purpose === "login") void sendAccessCodeEmail(email, code, "google_login", C.code.ttlMinutes);
-  else if (purpose === "verify_email" || purpose === "password_reset" || purpose === "account_delete") void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  else if (purpose === "verify_email" || purpose === "password_reset" || purpose === "account_delete" || purpose === "data_export") void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
   else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes, target: o.target ?? "" });
   return "issued";
 }
@@ -645,21 +645,23 @@ export async function getCustomerSecurity(customerId: string) {
 }
 
 // ---------------------------------------------------------------- códigos da conta presos à sessão (LGPD, PR-L3)
-export type SessionCodePurpose = "account_delete" | "email_change_current" | "email_change_new";
+export type SessionCodePurpose = "account_delete" | "email_change_current" | "email_change_new" | "data_export";
+/** O comprovante do código de sessão: o token da sessão e, se houver, o ESCOPO (B-B3 da revisão do #103: o id da troca de e-mail). */
+const sessionBrowser = (sessionToken: string, scope?: string) => sessionTokenHash(scope ? `${sessionToken}|${scope}` : sessionToken);
 /** O e-mail como o cadastro o guarda (minúsculas, sem o domínio anonimizado) — a mesma regra de toda entrada de e-mail da conta. */
 export const parseAccountEmail = (v: unknown) => emailSchema.safeParse(v);
 /**
  * R-08 §15: código de exclusão ou de troca de e-mail para `email`, preso à SESSÃO que o pediu (o SHA-256 do token no HMAC do código).
  * Todas as regras do R-88. `locked`/`capped` não mudam a resposta de quem chama (a tela é neutra; o bloqueio aparece ao validar).
  */
-export async function issueSessionCode(email: string, purpose: SessionCodePurpose, sessionToken: string, o: { target?: string } = {}) {
-  return issueCode(email, purpose, { browser: sessionTokenHash(sessionToken), target: o.target });
+export async function issueSessionCode(email: string, purpose: SessionCodePurpose, sessionToken: string, o: { target?: string; scope?: string } = {}) {
+  return issueCode(email, purpose, { browser: sessionBrowser(sessionToken, o.scope), target: o.target });
 }
 /** Consome o código da sessão — transação própria: a tentativa errada persiste (R-88). */
-export async function consumeSessionCode(email: string, purpose: SessionCodePurpose, rawCode: unknown, sessionToken: string): Promise<"ok" | "invalid" | "locked"> {
+export async function consumeSessionCode(email: string, purpose: SessionCodePurpose, rawCode: unknown, sessionToken: string, scope?: string): Promise<"ok" | "invalid" | "locked"> {
   const code = codeSchema.safeParse(rawCode);
   if (!code.success || !validToken(sessionToken)) return "invalid";
-  const r = await db.$transaction((tx) => consumeCode(tx, email, purpose, code.data, { browser: sessionTokenHash(sessionToken) }));
+  const r = await db.$transaction((tx) => consumeCode(tx, email, purpose, code.data, { browser: sessionBrowser(sessionToken, scope) }));
   return r.ok ? "ok" : r.locked ? "locked" : "invalid";
 }
 

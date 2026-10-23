@@ -18,11 +18,15 @@ import { audit } from "@/modules/audit/audit.service";
 import { auditEmailRef, consumeSessionCode, issueSessionCode, parseAccountEmail, resolveCustomerSession, sessionTokenHash } from "@/modules/customers/customer-auth.service";
 import { sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { sendPrivacyOwnerNotice } from "@/modules/notifications/owner-notices";
+import { notifyDeletionCancelled } from "./privacy-account.service";
 import { maskEmail } from "@/modules/quotes/quote-notice";
 
 type Tx = Prisma.TransactionClient;
 const X = privacyAccount.emailChange;
 const limiter = createRateLimiter(X.requestsPerWindow);
+/** M-3 da revisão do #103: o aviso "este e-mail já é usado" tem limite POR DESTINO (não vira canal de spam para um endereço de outra pessoa) */
+const takenNotices = createRateLimiter({ max: 3, windowMs: 24 * 3_600_000 });
+const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 export function resetEmailChangeLimitsForTests(customerId: string) { limiter.reset(`troca-email:${customerId}`); }
 const revertHash = (t: string) => createHash("sha256").update(`email_change_revert|${t}`).digest("hex");
 const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;
@@ -46,9 +50,16 @@ async function emailTaken(tx: Tx | typeof db, email: string) {
   return r!.n > 0;
 }
 
-/** Move o rastro DA CONTA de um e-mail para outro: orçamentos dela e o e-mail da foto dos pedidos dela (nunca de outro cadastro). */
-async function moveAccountTrail(tx: Tx, customerId: string, from: string, to: string, now: Date) {
-  const quotes = await tx.$executeRaw`UPDATE quotes SET email = ${to}, updated_at = ${now} WHERE customer_id = ${customerId}::uuid AND lower(email) = ${from}`;
+/**
+ * Move o rastro DA CONTA de um e-mail para outro: orçamentos dela e o e-mail da foto dos pedidos dela (nunca de outro cadastro). M-5 da revisão
+ * do #103: na TROCA (`claim`), também o orçamento pedido SEM conta com o e-mail antigo (o titular provou esse e-mail com o código) — ele passa a
+ * ser da conta, e a exclusão futura o acha. No desfazer, só os da conta voltam (um orçamento sem conta do e-mail novo, de quem tem a caixa nova, fica).
+ */
+async function moveAccountTrail(tx: Tx, customerId: string, from: string, to: string, now: Date, claim = false) {
+  const quotes = claim
+    ? await tx.$executeRaw`UPDATE quotes SET email = ${to}, customer_id = COALESCE(customer_id, ${customerId}::uuid), updated_at = ${now}
+        WHERE (customer_id = ${customerId}::uuid OR customer_id IS NULL) AND lower(email) = ${from}`
+    : await tx.$executeRaw`UPDATE quotes SET email = ${to}, updated_at = ${now} WHERE customer_id = ${customerId}::uuid AND lower(email) = ${from}`;
   const orders = await tx.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', to_jsonb(${to}::text)), updated_at = ${now}
     WHERE customer_id = ${customerId}::uuid AND lower(customer_snapshot->>'email') = ${from}`;
   // códigos e sessões de consulta do e-mail que sai deixam de valer
@@ -60,7 +71,10 @@ async function moveAccountTrail(tx: Tx, customerId: string, from: string, to: st
 // ---------------------------------------------------------------------------------------------------------------- pedir
 export type EmailChangeRequest = { status: "sent" } | { status: "invalid"; message: string } | { status: "limited" } | { status: "blocked"; reason: "deletion" | "cooldown" } | { status: "unauthorized" };
 
-/** Passo 1. A resposta é a MESMA esteja o e-mail novo livre ou não (só o e-mail que chega ao novo endereço muda). */
+/**
+ * Passo 1. ALTA-2 da revisão do #103: a resposta, a troca pendente gravada e, portanto, a tela do passo 2 são as MESMAS esteja o e-mail novo
+ * livre ou não — só o e-mail que chega ao novo endereço muda (código × aviso). B-B3: os dois códigos ficam presos à sessão E a esta troca.
+ */
 export async function requestEmailChange(sessionToken: unknown, rawNew: unknown, now = new Date()): Promise<EmailChangeRequest> {
   const c = typeof sessionToken === "string" ? await resolveCustomerSession(sessionToken) : null;
   if (!c) return { status: "unauthorized" };
@@ -78,15 +92,15 @@ export async function requestEmailChange(sessionToken: unknown, rawNew: unknown,
     // só a última troca pendente vale
     await tx.customerEmailChange.updateMany({ where: { customerId: c.id, status: "pending" }, data: { status: "expired", newEmail: null } });
     const taken = await emailTaken(tx, next);
-    if (!taken) await tx.customerEmailChange.create({ data: { customerId: c.id, newEmail: next, createdAt: now, expiresAt: new Date(now.getTime() + X.ttlMinutes * 60_000) } });
+    const change = await tx.customerEmailChange.create({ data: { customerId: c.id, newEmail: next, createdAt: now, expiresAt: new Date(now.getTime() + X.ttlMinutes * 60_000) }, select: { id: true } });
     await audit({ actorType: "customer", actorId: c.id, action: "customer.email_change_requested", entityType: "customer", entityId: c.id,
       after: { novoRef: auditEmailRef("email_change", next) } }, tx);
-    return { status: "ok" as const, taken };
+    return { status: "ok" as const, taken, changeId: change.id };
   });
   if (r.status !== "ok") return r;
-  await issueSessionCode(c.email, "email_change_current", sessionToken as string, { target: masked(next) });
-  if (r.taken) void sendAccountSecurityEmail(next, { kind: "email_change_taken" });
-  else await issueSessionCode(next, "email_change_new", sessionToken as string, { target: masked(next) });
+  await issueSessionCode(c.email, "email_change_current", sessionToken as string, { target: masked(next), scope: r.changeId });
+  if (!r.taken) await issueSessionCode(next, "email_change_new", sessionToken as string, { target: masked(next), scope: r.changeId });
+  else if (takenNotices.hit(`aviso-email-usado:${next}`).allowed) void sendAccountSecurityEmail(next, { kind: "email_change_taken" });
   return { status: "sent" };
 }
 
@@ -102,15 +116,18 @@ export async function pendingEmailChange(sessionToken: unknown, now = new Date()
 export type EmailChangeConfirm = { ok: true; email: string } | { ok: false; reason: "invalid" | "locked" | "unavailable" | "unauthorized" };
 
 /** Passo 2: os dois códigos (cada um na sua transação: a errada persiste) e a troca, numa transação só, reconferindo tudo sob as travas. */
-export async function confirmEmailChange(sessionToken: unknown, raw: { currentCode?: unknown; newCode?: unknown } | null, now = new Date()): Promise<EmailChangeConfirm> {
+export async function confirmEmailChange(sessionToken: unknown, raw: { currentCode?: unknown; newCode?: unknown } | null, now = new Date(),
+  /** só para teste (B-B1): uma compra sem conta cria a linha com o e-mail novo no meio da troca */
+  t: { beforeUpdate?: () => Promise<void> } = {}): Promise<EmailChangeConfirm> {
   const c = typeof sessionToken === "string" ? await resolveCustomerSession(sessionToken) : null;
   if (!c) return { ok: false, reason: "unauthorized" };
   const p = await db.customerEmailChange.findFirst({ where: { customerId: c.id, status: "pending", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, select: { id: true, newEmail: true } });
-  // sem troca pendente (ou o e-mail novo já era usado: nenhuma foi gravada) → o código do atual ainda é conferido, para a tentativa contar
-  const current = await consumeSessionCode(c.email, "email_change_current", raw?.currentCode, sessionToken as string);
+  // sem troca pendente → o código do atual ainda é conferido (escopo vazio: não confere), para a tentativa contar
+  const current = await consumeSessionCode(c.email, "email_change_current", raw?.currentCode, sessionToken as string, p?.id ?? "sem-troca");
   if (current !== "ok") return { ok: false, reason: current };
   if (!p?.newEmail) return { ok: false, reason: "invalid" };
-  const neu = await consumeSessionCode(p.newEmail, "email_change_new", raw?.newCode, sessionToken as string);
+  // ALTA-2: com o e-mail novo ocupado nenhum código foi emitido a ele — o consumo erra e conta a tentativa como no livre (o "bloqueado" chega igual)
+  const neu = await consumeSessionCode(p.newEmail, "email_change_new", raw?.newCode, sessionToken as string, p.id);
   if (neu !== "ok") return { ok: false, reason: neu };
   const next = p.newEmail; const old = c.email;
   const token = randomBytes(32).toString("base64url");
@@ -123,13 +140,19 @@ export async function confirmEmailChange(sessionToken: unknown, raw: { currentCo
       await tx.customerEmailChange.updateMany({ where: { id: p.id, status: "pending" }, data: { status: "expired", newEmail: null } });
       return null;
     }
+    await t.beforeUpdate?.();   // teste (B-B1): a linha nasce DEPOIS da reconferência — só o índice único a pega
     await tx.customer.update({ where: { id: c.id }, data: { email: next, pendingSignupHash: null, pendingSignupUntil: null } });
-    const moved = await moveAccountTrail(tx, c.id, old, next, now);
+    const moved = await moveAccountTrail(tx, c.id, old, next, now, true);
     const revoked = await tx.customerSession.updateMany({ where: { customerId: c.id, revokedAt: null, tokenHash: { not: sessionTokenHash(sessionToken as string) } }, data: { revokedAt: now } });
     await tx.customerEmailChange.update({ where: { id: p.id }, data: { status: "done", doneAt: now, oldEmail: old, revertTokenHash: revertHash(token), revertUntil } });
     await audit({ actorType: "customer", actorId: c.id, action: "customer.email_changed", entityType: "customer", entityId: c.id,
       after: { antigoRef: auditEmailRef("email_change", old), novoRef: auditEmailRef("email_change", next), ...moved, outrasSessoesEncerradas: revoked.count } }, tx);
     return true;
+  }).catch(async (e) => {
+    // B-B1: o índice único do e-mail (uma compra sem conta, um cadastro ou o Google criaram a linha no meio) → "indisponível", nunca 500
+    if (!isUniqueViolation(e)) throw e;
+    await db.customerEmailChange.updateMany({ where: { id: p.id, status: "pending" }, data: { status: "expired", newEmail: null } });
+    return null;
   });
   if (!r) return { ok: false, reason: "unavailable" };
   void sendAccountSecurityEmail(old, { kind: "email_changed_old", target: masked(next), url: `${site()}${privacyAccount.paths.revertEmail}?t=${token}`, until: dateBr(revertUntil) });
@@ -146,32 +169,49 @@ export async function revertInfo(token: unknown, now = new Date()): Promise<{ va
 }
 
 /**
- * O POST do link. Com o e-mail antigo livre: desfaz tudo, derruba TODAS as sessões e apaga a senha (quem trocou pode tê-la). Antigo
- * ocupado (uma compra sem conta criou outra linha) ou a conta já mudou de novo: não desfaz, derruba as sessões e avisa o dono.
+ * O POST do link. Com o e-mail antigo livre: desfaz tudo, derruba TODAS as sessões, apaga a senha (quem trocou pode tê-la) e — M-1 da revisão
+ * do #103 — CANCELA a exclusão pendente (o invasor pode tê-la pedido com o e-mail dele); avisa o antigo, o novo e o dono (M-4). Antigo ocupado
+ * (uma compra sem conta criou outra linha) ou a conta já mudou de novo: não desfaz, derruba as sessões e avisa o dono.
  */
 export async function revertEmailChange(token: unknown, now = new Date()): Promise<{ status: "reverted" | "contested" | "invalid" }> {
   if (!validToken(token)) return { status: "invalid" };
   const ch = await db.customerEmailChange.findUnique({ where: { revertTokenHash: revertHash(token) }, select: { id: true, customerId: true, status: true, oldEmail: true, newEmail: true, revertUntil: true } });
   if (!ch || ch.status !== "done" || !ch.oldEmail || !ch.revertUntil || ch.revertUntil <= now) return { status: "invalid" };
-  const old = ch.oldEmail; const cur = await db.customer.findUnique({ where: { id: ch.customerId }, select: { email: true } });
+  const old = ch.oldEmail; const neu = ch.newEmail; const cur = await db.customer.findUnique({ where: { id: ch.customerId }, select: { email: true } });
+  let deletionCancelled = false;
+  const contest = async (tx: Tx, motivo: string) => {
+    await tx.customerSession.updateMany({ where: { customerId: ch.customerId, revokedAt: null }, data: { revokedAt: now } });
+    await tx.customerEmailChange.update({ where: { id: ch.id }, data: { status: "contested" } });
+    await audit({ actorType: "system", action: "customer.email_change_contested", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, motivo } }, tx);
+    return "contested" as const;
+  };
   const r = await db.$transaction(async (tx) => {
     const c = await lockAccount(tx, ch.customerId, [old, cur?.email ?? old]);
     const [again] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM customer_email_changes WHERE id = ${ch.id}::uuid FOR UPDATE`;
     if (again?.status !== "done" || !c || c.deleted_at) return "invalid" as const;
     await tx.customerSession.updateMany({ where: { customerId: ch.customerId, revokedAt: null }, data: { revokedAt: now } });
     const [other] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customers WHERE lower(email) = ${old} AND id <> ${ch.customerId}::uuid`;
-    if (other!.n > 0 || c.email !== ch.newEmail) {
-      await tx.customerEmailChange.update({ where: { id: ch.id }, data: { status: "contested" } });
-      await audit({ actorType: "system", action: "customer.email_change_contested", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, motivo: other!.n > 0 ? "antigo_ocupado" : "conta_mudou_de_novo" } }, tx);
-      return "contested" as const;
-    }
+    if (other!.n > 0 || c.email !== ch.newEmail) return contest(tx, other!.n > 0 ? "antigo_ocupado" : "conta_mudou_de_novo");
     await tx.customer.update({ where: { id: ch.customerId }, data: { email: old, passwordHash: null, passwordChangedAt: null, pendingSignupHash: null, pendingSignupUntil: null } });
     const moved = await moveAccountTrail(tx, ch.customerId, c.email, old, now);
     await tx.customerEmailChange.update({ where: { id: ch.id }, data: { status: "reverted", revertedAt: now, oldEmail: null, newEmail: null } });
-    await audit({ actorType: "system", action: "customer.email_change_reverted", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, ...moved, senhaApagada: true } }, tx);
+    // M-1: a exclusão pendente sai junto (o invasor pode tê-la pedido depois de trocar o e-mail para o dele)
+    const cancelled = await tx.accountDeletionRequest.updateMany({ where: { customerId: ch.customerId, status: "pending" }, data: { status: "cancelled", cancelledVia: "link", finishedAt: now } });
+    deletionCancelled = cancelled.count > 0;
+    if (deletionCancelled) await audit({ actorType: "system", action: "privacy.deletion.cancelled", entityType: "customer", entityId: ch.customerId, after: { via: "nao_fui_eu", troca: ch.id } }, tx);
+    await audit({ actorType: "system", action: "customer.email_change_reverted", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, ...moved, senhaApagada: true, exclusaoCancelada: deletionCancelled } }, tx);
     return "reverted" as const;
+  }).catch(async (e) => {
+    // B-B1: o e-mail antigo foi ocupado no meio (índice único) → contestada, numa transação nova; nunca 500
+    if (!isUniqueViolation(e)) throw e;
+    return db.$transaction((tx) => contest(tx, "antigo_ocupado"));
   });
-  if (r === "reverted") void sendAccountSecurityEmail(old, { kind: "email_change_reverted" });
+  if (r === "reverted") {
+    void sendAccountSecurityEmail(old, { kind: "email_change_reverted" });
+    if (deletionCancelled) await notifyDeletionCancelled(ch.customerId);
+    if (neu) void sendAccountSecurityEmail(neu, { kind: "email_change_reverted_new" });   // M-4
+    void sendPrivacyOwnerNotice("email_change_reverted");
+  }
   if (r === "contested") void sendPrivacyOwnerNotice("email_change_contested");
   return { status: r };
 }

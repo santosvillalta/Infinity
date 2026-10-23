@@ -1,6 +1,8 @@
 /**
  * LGPD, PR-L3 — "Seus dados e privacidade" em Minha conta (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §15.2 e §15.4).
- *  - baixar: o MESMO arquivo do `ops:privacy-export` (`buildPrivacyExport`), auditoria ANTES do arquivo, 3 por dia, aviso por e-mail;
+ *  - baixar (ALTA-1 da revisão do #103): o arquivo DA CONTA (`buildPrivacyExport(…, { view: "account" })`: só o que a conta mostra — CPF/CNPJ
+ *    só com o final, sem anotações nem mensagens internas), com CÓDIGO no e-mail preso à sessão (um código = um arquivo), auditoria ANTES do
+ *    arquivo, 3 por dia, aviso por e-mail. O arquivo completo continua só pelo `ops:privacy-export`, lido pela equipe antes de enviar;
  *  - excluir: código no e-mail preso à sessão + "EXCLUIR" → pendente por 7 dias (D-4), cancelável pela conta ou pelo link do e-mail;
  *  - executar (job): o MESMO `executeAnonymization` do PR-L2, que reconfere as pré-condições na hora; a exclusão conclui na mesma
  *    transação (`applyAnonymization`) e o `guard` impede anonimizar quem cancelou no meio.
@@ -31,17 +33,32 @@ async function me(sessionToken: unknown) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- baixar
-export type Download = { ok: true; filename: string; contentType: string; body: string } | { ok: false; reason: "unauthorized" | "limited" };
+export type Download = { ok: true; filename: string; contentType: string; body: string } | { ok: false; reason: "unauthorized" | "limited" | "code" | "locked" };
 
-/** §15.2: o arquivo da conta. A auditoria é gravada ANTES (sem ela, nada sai); o limite conta a própria auditoria (sobrevive a reinício). */
-export async function downloadMyData(sessionToken: unknown, format: "txt" | "json", now = new Date()): Promise<Download> {
+/** Já baixou `perDay` arquivos nas últimas 24 h? Conta a própria auditoria (sobrevive a reinício). */
+async function downloadsToday(customerId: string) {
+  const [r] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'privacy.export' AND entity_type = 'customer'
+    AND entity_id = ${customerId} AND created_at > now() - interval '24 hours' AND after->>'by' = ${privacyAccount.download.operator}`;
+  return r!.n;
+}
+
+/** Passo 1 do "Baixar meus dados" (ALTA-1 da revisão do #103): o código vai ao e-mail da conta, preso a esta sessão. */
+export async function requestDataExportCode(sessionToken: unknown): Promise<{ status: "sent" | "limited" | "unauthorized" }> {
+  const c = await me(sessionToken);
+  if (!c) return { status: "unauthorized" };
+  if ((await downloadsToday(c.id)) >= privacyAccount.download.perDay) return { status: "limited" };
+  await issueSessionCode(c.email, "data_export", sessionToken as string);
+  return { status: "sent" };
+}
+
+/** §15.2: o arquivo da conta, com o código. A auditoria é gravada ANTES (sem ela, nada sai). */
+export async function downloadMyData(sessionToken: unknown, format: "txt" | "json", code: unknown, now = new Date()): Promise<Download> {
   const c = await me(sessionToken);
   if (!c) return { ok: false, reason: "unauthorized" };
-  const since = new Date(now.getTime() - 86_400_000);
-  const done = await db.auditLog.count({ where: { action: "privacy.export", entityType: "customer", entityId: c.id, createdAt: { gt: since },
-    after: { path: ["by"], equals: privacyAccount.download.operator } } });
-  if (done >= privacyAccount.download.perDay) return { ok: false, reason: "limited" };
-  const built = await buildPrivacyExport(c.email, now);
+  if ((await downloadsToday(c.id)) >= privacyAccount.download.perDay) return { ok: false, reason: "limited" };
+  const used = await consumeSessionCode(c.email, "data_export", code, sessionToken as string);
+  if (used !== "ok") return { ok: false, reason: used === "locked" ? "locked" : "code" };
+  const built = await buildPrivacyExport(c.email, now, { view: "account" });
   if (!built) return { ok: false, reason: "unauthorized" };
   const a = built.arquivo;
   await recordPrivacyExport({ operador: privacyAccount.download.operator, email: c.email, customerId: c.id, encontrado: true,
@@ -90,11 +107,14 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
   if (used !== "ok") return { ok: false, reason: used };
   if ((await blockersFor(c.email, now)).length) return { ok: false, reason: "blocked" };
   const token = randomBytes(32).toString("base64url");
-  const executeAfter = new Date(now.getTime() + D.graceDays * 86_400_000);
+  let executeAfter = now;
   const created = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM customers WHERE id = ${c.id}::uuid FOR UPDATE`;
     if (await tx.accountDeletionRequest.count({ where: { customerId: c.id, status: "pending" } })) return null;
-    const r = await tx.accountDeletionRequest.create({ data: { customerId: c.id, requestedAt: now, executeAfter, cancelTokenHash: tokenHash(token) }, select: { id: true } });
+    // B-A5 da revisão do #103: o relógio do BANCO (o mesmo que escolhe as vencidas), não o do app
+    const [clock] = await tx.$queryRaw<{ at: Date; after: Date }[]>`SELECT now() AS at, now() + (${D.graceDays}::int * interval '1 day') AS after`;
+    executeAfter = clock!.after;
+    const r = await tx.accountDeletionRequest.create({ data: { customerId: c.id, requestedAt: clock!.at, executeAfter, cancelTokenHash: tokenHash(token) }, select: { id: true } });
     await audit({ actorType: "customer", actorId: c.id, action: "privacy.deletion.requested", entityType: "customer", entityId: c.id,
       after: { pedido: r.id, executarDepoisDe: executeAfter.toISOString() } }, tx);
     return r;
@@ -105,13 +125,21 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
 }
 
 async function cancelWhere(where: { id: string }, via: "conta" | "link", actor: { type: "customer" | "system"; id: string | null }) {
-  return db.$transaction(async (tx) => {
+  const customerId = await db.$transaction(async (tx) => {
     const n = await tx.accountDeletionRequest.updateMany({ where: { ...where, status: "pending" }, data: { status: "cancelled", cancelledVia: via, finishedAt: new Date() } });
-    if (!n.count) return false;
+    if (!n.count) return null;
     const r = await tx.accountDeletionRequest.findUniqueOrThrow({ where, select: { customerId: true } });
     await audit({ actorType: actor.type, actorId: actor.type === "customer" ? actor.id : null, action: "privacy.deletion.cancelled", entityType: "customer", entityId: r.customerId, after: { pedido: where.id, via } }, tx);
-    return true;
+    return r.customerId;
   });
+  if (customerId) await notifyDeletionCancelled(customerId);
+  return !!customerId;
+}
+
+/** B-A3 da revisão do #103: todo cancelamento (conta, link, "não fui eu") avisa o e-mail da conta — uma sessão roubada não cancela em silêncio. */
+export async function notifyDeletionCancelled(customerId: string) {
+  const c = await db.customer.findUnique({ where: { id: customerId }, select: { email: true, deletedAt: true } });
+  if (c && !c.deletedAt) void sendAccountSecurityEmail(c.email, { kind: "deletion_cancelled" });
 }
 
 /** Cancelar pela conta (sessão). */
@@ -147,38 +175,57 @@ export type RunResult = { done: number; blocked: number; aborted: number };
  * `beforeGuard`: só para teste (a corrida com o cancelamento).
  */
 export async function runDueDeletions(now = new Date(), t: { beforeGuard?: () => Promise<void> } = {}): Promise<RunResult> {
-  const due = await db.accountDeletionRequest.findMany({ where: { status: "pending", executeAfter: { lte: now } }, orderBy: { executeAfter: "asc" }, take: D.jobBatch,
-    select: { id: true, customerId: true } });
+  // B-A5: as vencidas pelo relógio do BANCO
+  const due = await db.$queryRaw<{ id: string; customerId: string }[]>`SELECT id::text, customer_id::text AS "customerId" FROM account_deletion_requests
+    WHERE status = 'pending' AND execute_after <= now() ORDER BY execute_after LIMIT ${D.jobBatch}`;
   const out: RunResult = { done: 0, blocked: 0, aborted: 0 };
   let anonymized = false;
-  for (const r of due) {
-    const c = await db.customer.findUnique({ where: { id: r.customerId }, select: { email: true, deletedAt: true } });
-    if (!c || c.deletedAt) {   // o dono anonimizou pelo comando (a lápide já concluiu a exclusão) ou a linha sumiu
-      await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
-      continue;
+  try {
+    for (const r of due) {
+      // M-2 da revisão do #103: uma exclusão que falha (40P01, tempo, banco) fica pendente para a próxima rodada e NÃO para as outras
+      try { anonymized = (await runOne(r, now, t, out)) || anonymized; }
+      catch (e) { console.warn(`[privacidade] exclusão ${r.id.slice(0, 8)} não rodou nesta rodada: ${(e as Error)?.name ?? "erro"}`); }
     }
-    await t.beforeGuard?.();
-    const res = await executeAnonymization({ email: c.email, operador: privacyAccount.download.operator, pedido: `conta:${r.id.slice(0, 8)}`, identidade: "codigo-no-email-cadastrado",
-      via: "conta", now,
-      guard: async (tx) => (await tx.$queryRaw<{ status: string }[]>`SELECT status FROM account_deletion_requests WHERE id = ${r.id}::uuid FOR UPDATE`)[0]?.status === "pending" });
-    if (res.status === "done") {
-      out.done++; anonymized = true;
-      void sendAccountSecurityEmail(c.email, { kind: "deletion_done" });   // o endereço lido ANTES: depois do commit ele não existe mais
-    } else if (res.status === "refused") {
-      const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "blocked", finishedAt: now, blockReasons: res.reasons.slice(0, 30) } });
-      if (n.count) {
-        out.blocked++;
-        await audit({ actorType: "system", action: "privacy.deletion.blocked", entityType: "customer", entityId: r.customerId, after: { pedido: r.id, motivos: res.reasons.slice(0, 30) } });
-        void sendAccountSecurityEmail(c.email, { kind: "deletion_blocked" });
-        void sendPrivacyOwnerNotice("deletion_blocked");
-      }
-    } else if (res.status === "aborted") out.aborted++;
-    else await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });   // already / not_found
-  }
-  if (anonymized) {
-    // §14.6: a lista de fora; sem destino (ou fora do ar), a prontidão bloqueia até `pnpm ops:privacy-tombstones --exportar`
-    try { await exportTombstones({ destination: destinationFromEnv() }); }
-    catch (e) { console.warn(`[privacidade] lista de fora não gravada: ${(e as Error)?.name ?? "erro"}`); }
+  } finally {
+    if (anonymized) {
+      // §14.6: a lista de fora; sem destino (ou fora do ar), a prontidão bloqueia até `pnpm ops:privacy-tombstones --exportar`
+      try { await exportTombstones({ destination: destinationFromEnv() }); }
+      catch (e) { console.warn(`[privacidade] lista de fora não gravada: ${(e as Error)?.name ?? "erro"}`); }
+    }
   }
   return out;
+}
+
+async function blockRequest(r: { id: string; customerId: string }, now: Date, reasons: string[], out: RunResult, email: string | null) {
+  const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "blocked", finishedAt: now, blockReasons: reasons.slice(0, 30) } });
+  if (!n.count) return;
+  out.blocked++;
+  await audit({ actorType: "system", action: "privacy.deletion.blocked", entityType: "customer", entityId: r.customerId, after: { pedido: r.id, motivos: reasons.slice(0, 30) } });
+  if (email) void sendAccountSecurityEmail(email, { kind: "deletion_blocked" });
+  void sendPrivacyOwnerNotice("deletion_blocked");
+}
+
+/** Uma exclusão vencida. Devolve se anonimizou (para exportar a lista de fora uma vez no fim). */
+async function runOne(r: { id: string; customerId: string }, now: Date, t: { beforeGuard?: () => Promise<void> }, out: RunResult): Promise<boolean> {
+  const c = await db.customer.findUnique({ where: { id: r.customerId }, select: { email: true, deletedAt: true } });
+  if (!c || c.deletedAt) {   // o dono anonimizou pelo comando (a lápide já concluiu a exclusão) ou a linha sumiu
+    await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
+    return false;
+  }
+  await t.beforeGuard?.();
+  const res = await executeAnonymization({ email: c.email, operador: privacyAccount.download.operator, pedido: `conta:${r.id.slice(0, 8)}`, identidade: "codigo-no-email-cadastrado",
+    via: "conta", now,
+    guard: async (tx) => (await tx.$queryRaw<{ status: string }[]>`SELECT status FROM account_deletion_requests WHERE id = ${r.id}::uuid FOR UPDATE`)[0]?.status === "pending" });
+  if (res.status === "done") {
+    out.done++;
+    void sendAccountSecurityEmail(c.email, { kind: "deletion_done" });   // o endereço lido ANTES: depois do commit ele não existe mais
+    return true;
+  }
+  if (res.status === "refused") { await blockRequest(r, now, res.reasons, out, c.email); return false; }
+  if (res.status === "aborted") { out.aborted++; return false; }
+  // already / not_found — B-A1 da revisão do #103: só conclui se ESTE cadastro está de fato excluído; senão, bloqueia e avisa o dono
+  const after = await db.customer.findUnique({ where: { id: r.customerId }, select: { deletedAt: true } });
+  if (!after || after.deletedAt) await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
+  else await blockRequest(r, now, ["o titular não foi encontrado pelo e-mail da conta na hora da exclusão"], out, c.email);
+  return false;
 }

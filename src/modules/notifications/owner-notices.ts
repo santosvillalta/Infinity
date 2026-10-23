@@ -145,7 +145,7 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
 }
 
 // ------------------------------------------------------------------ LGPD, PR-L3 (R-08 §15): avisos de privacidade ao dono
-export type PrivacyOwnerNotice = "deletion_blocked" | "email_change_contested";
+export type PrivacyOwnerNotice = "deletion_blocked" | "email_change_contested" | "email_change_reverted";
 /** Monta o aviso SEM dado pessoal (nem nome, nem e-mail): só o que aconteceu e onde agir. Exportado para teste e para as capturas. */
 export function privacyOwnerNoticeEmail(kind: PrivacyOwnerNotice, brand?: EmailBrand): RenderedEmail {
   if (kind === "deletion_blocked") return renderEmail({
@@ -155,10 +155,17 @@ export function privacyOwnerNoticeEmail(kind: PrivacyOwnerNotice, brand?: EmailB
       para(bold("O que fazer:"), " o cliente já recebeu um e-mail explicando. Quando o que está em andamento terminar, ele pode pedir de novo. Se ele procurar o atendimento, o técnico vê os motivos com `pnpm ops:privacy-anonymize` (prévia, sem apagar nada)."),
       para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
     ] });
+  if (kind === "email_change_reverted") return renderEmail({
+    subject: "Troca de e-mail desfeita (\"Não fui eu\")", title: "Um cliente desfez uma troca de e-mail da conta", brand, footer: NOTICE_FOOTER,
+    blocks: [
+      para("Um cliente usou o link \"Não fui eu\" do e-mail antigo: a troca de e-mail da conta foi desfeita, todas as sessões foram encerradas, a senha foi apagada e uma exclusão pendente (se havia) foi cancelada."),
+      para(bold("O que fazer:"), " normalmente nada. Se a pessoa do e-mail novo procurar o atendimento dizendo que a troca era dela, confira a identidade pelo e-mail antigo antes de mexer na conta. A auditoria `customer.email_change_reverted` mostra qual conta."),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
+    ] });
   return renderEmail({
     subject: "Troca de e-mail contestada (LGPD)", title: "Um cliente disse \"não fui eu\" numa troca de e-mail", brand, footer: NOTICE_FOOTER,
     blocks: [
-      para("Um cliente usou o link \"Não fui eu\" depois de uma troca de e-mail da conta, mas o e-mail antigo já estava em uso por outro cadastro, então a troca NÃO foi desfeita automaticamente."),
+      para("Um cliente usou o link \"Não fui eu\" depois de uma troca de e-mail da conta, mas não deu para desfazer sozinho (o e-mail antigo já estava em uso por outro cadastro, ou a conta já tinha trocado de e-mail de novo), então a troca NÃO foi desfeita automaticamente."),
       para(bold("O que já foi feito:"), " todas as sessões dessa conta foram encerradas."),
       para(bold("O que fazer:"), " quando o cliente procurar o atendimento, confirme a identidade dele pelo e-mail antigo e peça ao técnico para corrigir o e-mail da conta. A auditoria `customer.email_change_contested` mostra qual conta."),
       para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome nem e-mail."),
