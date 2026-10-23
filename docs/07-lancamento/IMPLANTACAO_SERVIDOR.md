@@ -181,7 +181,20 @@ Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0":
 | Faixas do Cloudflare desatualizadas | cron semanal com `PATH` completo, provado no servidor em 23/10/2026; falha deixa ALERTA no login por SSH e no syslog (não manda e-mail: alertas por e-mail são o R-23) |
 | Deploy de `origin/main` sem conferir assinatura | quem controla a `main` controla a produção: proteção do `main` (check `verify` obrigatório) é o controle; a deploy key é só leitura |
 | Docker fora do `unattended-upgrades` | atualização mensal à mão (§3) |
-| Estes resíduos ainda não têm linha no `RISK_REGISTER` | precisam de número reservado pela coordenação |
+
+
+Os resíduos acima estão no `RISK_REGISTER` como **R-142**.
+
+**Decisões do dono ao fim da instalação** (a coordenação leva, com recomendação):
+
+| Decisão | Se SIM — o que muda | Se NÃO — o que fica |
+|---|---|---|
+| **A. Chave de acesso só do dono** (gerar no PC dele uma chave nova, **com frase-senha**, cadastrá-la e apagar a `infinity-vps-2026-10-23` do servidor e o arquivo `infinity_vps` do PC) | o agente de implantação perde o acesso; o dono digita a frase-senha a cada comando (ou uma vez por sessão, com o agente SSH do Windows); para um técnico voltar a mexer, o dono cadastra uma chave temporária e a apaga depois | qualquer sessão do Claude no PC do dono, e quem usar o Windows logado, entra no servidor com poder de administrador |
+| **B. `sudo` com senha** (definir senha para `infinity` e apagar `/etc/sudoers.d/90-infinity`) | um roubo só da chave SSH não vira administrador **sem a senha** — mas o grupo `docker` ainda dá poder de root; para valer de verdade, tirar `infinity` do grupo `docker` e rodar o `infinity-compose` com `sudo` | quem tem a chave é root direto |
+| **C. Girar os segredos** postos enquanto o agente tinha acesso (Mercado Pago, Resend, Google, backup) | gerar valores novos no painel de cada serviço e pô-los com `infinity-segredo`; os antigos deixam de valer | os valores que o agente **poderia** ter lido continuam válidos |
+
+Recomendação técnica: **A e C ao terminar a implantação** (baratas e fecham o acesso do agente); **B** junto com A se o dono
+aceitar digitar uma senha a mais nas atualizações.
 
 ## 12. O que falta ao dono (fase 0)
 1. Trocar os servidores DNS no registro.br para os do Cloudflare (zona ativa) → certificado de origem → "Full (strict)".
