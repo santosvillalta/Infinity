@@ -1,0 +1,27 @@
+# DEPOIS do código: M-2 do #86 (e-mail 'atenção no dinheiro' diz qual pedido e o botão abre o pedido)
+## unitários: security-alerts (e-mail e regras)
+ Test Files  2 passed (2)
+      Tests  54 passed (54)
+## banco: security-alerts-order (novo) e security-alerts (os 27 de sempre) e a prontidão/doc que leem o Manual
+ ✓ tests/db/security-alerts.test.ts (27 tests) 15142ms
+ ✓ tests/db/security-alerts-order.test.ts (4 tests) 8444ms
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)
+
+# DEPOIS das correções da revisão do #97 (M-1 resumo sobre todas as ocorrências, M-2 três estados + botão de Pedidos, baixas)
+## unitários: security-alerts (e-mail, regras e contrato com os gravadores)
+ Test Files  2 passed (2)
+      Tests  72 passed (72)
+## banco: security-alerts-order (4) e security-alerts (27)
+ ✓ tests/db/security-alerts.test.ts (27 tests) 13068ms
+ ✓ tests/db/security-alerts-order.test.ts (4 tests) 9735ms
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)

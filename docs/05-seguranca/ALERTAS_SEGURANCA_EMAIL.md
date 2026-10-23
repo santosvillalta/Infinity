@@ -52,8 +52,9 @@ errado não esconde um sinal raro, e quando o teto é atingido o e-mail diz "N *
 ## 3. O que o e-mail leva — e o que NÃO leva
 - **Leva:** o tipo, quantas ocorrências, quando (horário de Brasília), de onde só **mascarado** (IP com o final oculto), quem
   (conta mascarada `a***@dominio`; nome do usuário do painel quando o alerta é sobre papéis), o que mudou (papéis; valores da
-  Empresa **mascarados**, antigo e novo), valores de estorno (total e maior) e um botão para a tela certa do painel (Centro
-  de atenção, Usuários, Dados da empresa) — link só do próprio site.
+  Empresa **mascarados**, antigo e novo), valores de estorno (total e maior), no alerta de dinheiro o **número do pedido** de cada
+  ocorrência ([`ALERTA_DINHEIRO_QUAL_PEDIDO.md`](ALERTA_DINHEIRO_QUAL_PEDIDO.md)) e um botão para a tela certa do painel (o pedido ou o
+  Status da loja no alerta de dinheiro; Usuários; Dados da empresa) — link só do próprio site.
 - **NÃO leva:** senha, hash, token, código de acesso ou de 2FA, segredo, CPF/CNPJ, endereço completo, telefone/e-mail de cliente,
   conteúdo de mensagem, número de cartão, IP completo, user-agent cru, texto livre vindo de fora. Tudo escapado (layout único).
 - **Rodapé SEM os contatos de Empresa** (R-121, decisão do dono de 16/10, mesma regra dos e-mails do estorno e do código):
