@@ -16,7 +16,8 @@ import path from "node:path";
 import { verify } from "@node-rs/argon2";
 import { db } from "@/lib/db";
 import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
-import { backupOffsiteCheck, backupRestoreCheck } from "@/modules/backup/config";
+import { backupOffsiteCheck, backupRestoreCheck, backupRetentionMaxCheck } from "@/modules/backup/config";
+import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
 import { declarerProblem } from "@/lib/declarations";
 import { FISCAL_DECISION_DATE, FISCAL_DECLARE_HOW, fiscalRecordProblem } from "@/modules/fiscal/manual-invoice-declaration";
 
@@ -413,16 +414,27 @@ export async function privacyTombstonesCheck(env: Env): Promise<Check> {
   return { ...base, status: "READY", detail: r!.total ? `${r!.total} lápide(s), todas na lista de fora` : "nenhuma exclusão até agora" };
 }
 
+/**
+ * LGPD D-12 (R-08_L4 §5): o dono decidiu guardar IP + hora do login de cliente, mas a política publicada promete avisar ANTES de começar —
+ * a chave fica desligada até o parágrafo novo ser publicado. Em produção, desligada = AVISO (lembrete), nunca bloqueio.
+ */
+export function customerLoginIpCheck(env: Env): Check {
+  const base = { id: "CUSTOMER_LOGIN_IP", area: "legal", label: "LGPD: IP do login de cliente (Marco Civil, D-12)", ref: "R-08 D-12" } as const;
+  if (customerLoginIpLogOn(env.CUSTOMER_LOGIN_IP_LOG)) return { ...base, status: "READY", detail: "ligado: IP + hora do login guardados por 6 meses (a limpeza automática apaga)" };
+  return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY",
+    detail: "desligado — publique na política o parágrafo \"Registro de acesso: guardamos o IP…\" e só DEPOIS ligue CUSTOMER_LOGIN_IP_LOG=on" };
+}
+
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env), customerLoginIpCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await backupRetentionMaxCheck(env));
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
     await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro

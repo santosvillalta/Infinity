@@ -27,6 +27,7 @@ const before = (days: number, from = NOW) => new Date(from.getTime() - days * DA
 const MARKER = "[removido a pedido do titular]";
 const ANON_RE = /^removido-[0-9a-f]{24}@anonimizado\.invalid$/;
 const mailer = new RecordingSender();
+const OLD_TO_ORDER = randomUUID();
 
 async function run(o: RunOpts = {}) {
   const { runRetention } = await svc();
@@ -58,7 +59,7 @@ async function quote(email: string, status: "expired" | "accepted" | "rejected",
 }
 
 async function resolvedCase(customerId: string, resolvedDaysAgo: number) {
-  const c = await db.supportCase.create({ data: { customerId, category: "duvida", subject: "Dúvida", status: "resolved", resolvedAt: before(resolvedDaysAgo), lastMessageAt: before(resolvedDaysAgo) } });
+  const c = await db.supportCase.create({ data: { customerId, category: "other", subject: "Dúvida", status: "resolved", resolvedAt: before(resolvedDaysAgo), lastMessageAt: before(resolvedDaysAgo) } });
   const mc = await db.supportMessage.create({ data: { caseId: c.id, authorType: "customer", body: "mensagem do cliente com dado pessoal" } });
   await db.supportMessage.create({ data: { caseId: c.id, authorType: "staff", body: "resposta da equipe" } });
   const key = await putFile(`support/${c.id}/${randomUUID()}.jpg`);
@@ -170,11 +171,11 @@ describe("conversa e pós-venda encerrados (D-6: 2 anos)", () => {
   let oldCase: { id: string; key: string }; let newCase: { id: string; key: string }; let asOld: string; let asNew: string;
   beforeAll(async () => {
     const cu = await customer("conversa-l4@exemplo.com");
-    oldCase = await resolvedCase(cu.id, 2 * 365 + 20);
-    newCase = await resolvedCase(cu.id, 2 * 365 - 20);
-    const o = await orderFor(cu.id, "conversa-l4@exemplo.com", "delivered");
+    oldCase = await resolvedCase(cu, 2 * 365 + 20);
+    newCase = await resolvedCase(cu, 2 * 365 - 20);
+    const o = await orderFor(cu, "conversa-l4@exemplo.com", "delivered");
     const mk = async (ago: number) => {
-      const r = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: cu.id, type: "return", status: "completed", reason: "defeito", details: "texto do cliente", internalNote: "nota da equipe" } });
+      const r = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: cu, type: "return", status: "completed", reason: "damaged", details: "texto do cliente", internalNote: "nota da equipe" } });
       await db.$executeRaw`UPDATE after_sales_requests SET updated_at = ${before(ago)}, resolved_at = ${before(ago)} WHERE id = ${r.id}::uuid`;
       return r.id;
     };
@@ -195,7 +196,7 @@ describe("conversa e pós-venda encerrados (D-6: 2 anos)", () => {
   });
   it("pós-venda: `details` vira o marcador depois de 2 anos; a nota da equipe e o motivo ficam", async () => {
     const a = await db.afterSalesRequest.findUniqueOrThrow({ where: { id: asOld } });
-    expect(a.details).toBe(MARKER); expect(a.internalNote).toBe("nota da equipe"); expect(a.reason).toBe("defeito");
+    expect(a.details).toBe(MARKER); expect(a.internalNote).toBe("nota da equipe"); expect(a.reason).toBe("damaged");
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: asNew } })).details).toBe("texto do cliente");
   });
 });
@@ -204,10 +205,10 @@ describe("IPs e o e-mail antigo na auditoria (D-5, D-12, G-16)", () => {
   beforeAll(async () => {
     const mk = (action: string, ago: number, extra: object = {}) => db.auditLog.create({ data: { actorType: "system", action, entityType: "user", ip: "203.0.113.9", createdAt: before(ago), ...extra } });
     await mk("auth.login.success", 230); await mk("auth.login.failed", 190); await mk("refund.requested", 400);
-    await db.auditLog.create({ data: { actorType: "system", action: "email.sent.order_placed", entityType: "order", entityId: randomUUID(), after: { to: "destinatario-antigo@exemplo.com", sender: "console" } } });
+    await db.auditLog.create({ data: { actorType: "system", action: "email.sent.order_placed", entityType: "order", entityId: OLD_TO_ORDER, after: { to: "destinatario-antigo@exemplo.com", sender: "console" } } });
     await db.auditLog.create({ data: { actorType: "system", action: "email.sent.quote_notice", entityType: "quote", entityId: randomUUID(), after: { kind: "sent", sentAt: "x" } } });
     const cu = await customer("login-ip@exemplo.com");
-    await db.$executeRaw`INSERT INTO customer_login_events (id, customer_id, ip, method, created_at) VALUES (${randomUUID()}::uuid, ${cu.id}::uuid, '198.51.100.7', 'password', ${before(200)}), (${randomUUID()}::uuid, ${cu.id}::uuid, '198.51.100.8', 'password', ${before(170)})`;
+    await db.$executeRaw`INSERT INTO customer_login_events (id, customer_id, ip, method, created_at) VALUES (${randomUUID()}::uuid, ${cu}::uuid, '198.51.100.7', 'password', ${before(200)}), (${randomUUID()}::uuid, ${cu}::uuid, '198.51.100.8', 'password', ${before(170)})`;
     await run();
   });
   it("IP do login do painel some depois de 6 meses + 30 dias (+ folga); o recente e o resto da auditoria ficam", async () => {
@@ -220,7 +221,7 @@ describe("IPs e o e-mail antigo na auditoria (D-5, D-12, G-16)", () => {
     expect(left.map((x) => x.ip)).toEqual(["198.51.100.8"]);
   });
   it("o destinatário completo antigo de `email.sent.*` vira a máscara; o aviso do orçamento não é tocado", async () => {
-    const a = await db.auditLog.findFirstOrThrow({ where: { action: "email.sent.order_placed" } });
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "email.sent.order_placed", entityId: OLD_TO_ORDER } });
     expect((a.after as { to: string }).to).toBe("d***@exemplo.com");
     const q = await db.auditLog.findFirstOrThrow({ where: { action: "email.sent.quote_notice" } });
     expect(q.after).toEqual({ kind: "sent", sentAt: "x" });
@@ -231,14 +232,14 @@ describe("pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da ven
   let o: { orderId: string }; let blocked: { orderId: string }; let docKey: string;
   beforeAll(async () => {
     const cu = await customer("fiscal-l4@exemplo.com");
-    o = await orderFor(cu.id, "fiscal-l4@exemplo.com", "delivered");
-    blocked = await orderFor(cu.id, "fiscal-l4@exemplo.com", "delivered");
+    o = await orderFor(cu, "fiscal-l4@exemplo.com", "delivered");
+    blocked = await orderFor(cu, "fiscal-l4@exemplo.com", "delivered");
     for (const id of [o.orderId, blocked.orderId])
       await db.$executeRaw`UPDATE orders SET placed_at = '2026-06-01T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z', notes_internal = 'nota interna', notes_customer = 'nota do cliente' WHERE id = ${id}::uuid`;
     docKey = await putFile(`documents/${o.orderId}/${randomUUID()}.pdf`);
-    await db.orderDocument.create({ data: { orderId: o.orderId, kind: "nf", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "manual" } });
+    await db.orderDocument.create({ data: { orderId: o.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture" } });
     const pay = await db.payment.findFirstOrThrow({ where: { orderId: blocked.orderId } });
-    await db.paymentRefund.create({ data: { orderId: blocked.orderId, paymentId: pay.id, amountCents: 100, status: "unknown", mode: "gateway", reason: "teste", idempotencyKey: randomUUID() } });
+    await db.paymentRefund.create({ data: { orderId: blocked.orderId, paymentId: pay.id, amountCents: 100, status: "unknown", mode: "gateway", reason: "adjustment", idempotencyKey: randomUUID() } });
   });
   it("em 31/12/2031 ainda fica", async () => {
     await run({ now: new Date("2031-12-31T12:00:00Z") });
@@ -272,6 +273,19 @@ describe("rodada segura: ensaio, lote, queda, armazenamento, relógio", () => {
     expect(await fileExists(q.key)).toBe(true);
     const a = await db.auditLog.findFirst({ where: { action: "privacy.retention.run" }, orderBy: { createdAt: "desc" } });
     expect((a?.after as { dryRun?: boolean })?.dryRun).toBe(true);
+  });
+  it("ensaio do comprador sem conta: conta, sem travar nem mudar nada (autorrevisão: antes o ensaio travava as linhas)", async () => {
+    const g = await guest("ensaio-sem-conta@exemplo.com", 200);
+    const r = await run({ dryRun: true });
+    expect(r.counts.guests!.done).toBe(1);
+    const c = await db.customer.findUniqueOrThrow({ where: { id: g.customerId } });
+    expect(c.email).toBe("ensaio-sem-conta@exemplo.com"); expect(c.deletedAt).toBeNull();
+    expect(await db.privacyTombstone.count()).toBe(0);
+  });
+  it("teto de tempo (a trava do worker dura até 10 min): estourado, nenhum item novo começa; o resto fica contado", async () => {
+    const r = await run({ maxRunMs: 0 });
+    expect(r.counts.quotes!.done).toBe(0);
+    expect(r.counts.quotes!.remaining).toBeGreaterThan(0);
   });
   it("lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio)", async () => {
     for (let i = 0; i < 4; i++) await quote(`lote-${i}@exemplo.com`, "expired", 400);
@@ -323,7 +337,7 @@ describe("trava: o comando e o worker nunca rodam juntos", () => {
     expect(typeof cliMod.runPrivacyRetention).toBe("function");
     let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
     let held!: () => void; const locked = new Promise<void>((r) => { held = r; });
-    const holder = db.$transaction(async (tx) => { await tx.$queryRaw`SELECT pg_advisory_xact_lock(${job.lockKey})`; held(); await gate; }, { timeout: 30_000 });
+    const holder = db.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(${job.lockKey})`; held(); await gate; }, { timeout: 30_000 });
     await locked;
     const out: string[] = [];
     const code = await cliMod.runPrivacyRetention!(["--ensaio"], { out: (s) => out.push(s), err: (s) => out.push(s) });

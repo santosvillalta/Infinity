@@ -299,6 +299,7 @@ model User {
   adminSessions   AdminSession[]
   adminLoginChallenges AdminLoginChallenge[]
   adminDevices    AdminDevice[]
+  privacyRequests PrivacyRequest[]
   adminRecoveryCodes AdminRecoveryCode[]
 
   @@map("users")
@@ -450,6 +451,8 @@ model Customer {
   returnCases       ReturnCase[]
   afterSalesFiles   AfterSalesAttachment[]
   supportCases      SupportCase[]
+  privacyRequests   PrivacyRequest[]
+  loginEvents       CustomerLoginEvent[]
 
   @@map("customers")
 }
@@ -2214,4 +2217,46 @@ model CouponSubjectMark {
 
   @@index([couponId, subjectHash], map: "coupon_subject_marks_coupon_subject_idx")
   @@map("coupon_subject_marks")
+}
+
+/// LGPD, PR-L4 (G-12): registro dos pedidos do titular. SEM o e-mail real (só a máscara e o HMAC — o registro sobrevive à anonimização)
+/// e SEM texto livre da equipe; `detail` é escrito só pelo sistema. Prazo: recebido + 15 dias (R-08 §1).
+model PrivacyRequest {
+  id              String    @id @db.Uuid
+  number          Int       @unique @default(autoincrement())
+  kind            String
+  channel         String
+  subjectRef      String    @map("subject_ref") @db.Char(16)
+  subjectMask     String    @map("subject_mask")
+  customerId      String?   @map("customer_id") @db.Uuid
+  status          String    @default("open")
+  receivedAt      DateTime  @map("received_at") @db.Timestamptz
+  dueAt           DateTime  @map("due_at") @db.Timestamptz
+  doneAt          DateTime? @map("done_at") @db.Timestamptz
+  detail          Json      @default("{}")
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  operator        String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdBy       User?     @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([subjectRef])
+  @@index([status, dueAt], map: "privacy_requests_status_due_idx")
+  @@map("privacy_requests")
+}
+
+/// LGPD, PR-L4 (D-12, Marco Civil art. 15): IP (só o confiável) + hora do login de cliente, 6 meses, sob sigilo — nenhuma tela mostra.
+/// Só gravado com `CUSTOMER_LOGIN_IP_LOG=on` (a política promete avisar antes de começar).
+model CustomerLoginEvent {
+  id         String   @id @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  ip         String?
+  method     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([customerId], map: "customer_login_events_customer_idx")
+  @@map("customer_login_events")
 }

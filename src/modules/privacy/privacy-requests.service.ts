@@ -1,0 +1,162 @@
+/**
+ * LGPD, PR-L4 — registro dos pedidos do titular (G-12; docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3). Quem pediu, o quê, quando,
+ * prazo (recebido + 15 dias) e situação. Gravam aqui: a tela do painel (`privacy.manage`, código do celular de novo), os comandos
+ * `ops:privacy-export`/`ops:privacy-anonymize` e (depois) a Minha conta do PR-L3 (`channel: "account"`).
+ *  - NUNCA o e-mail real: só a máscara (`a***@dominio`) e o HMAC do e-mail normalizado — o registro sobrevive à anonimização, e o
+ *    e-mail desfaria a anonimização. Identificar a pessoa = HMAC IGUAL (comparação exata; nunca ILIKE/contains — V-55);
+ *  - NUNCA texto livre da equipe: `detail` é escrito só pelo sistema (contagens, motivos com número de pedido).
+ */
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { db, Prisma } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { notAnonymized } from "@/lib/anonymized-email";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { audit } from "@/modules/audit/audit.service";
+import { auditEmailRef } from "@/modules/customers/customer-auth.service";
+import { maskEmail } from "@/modules/quotes/quote-notice";
+
+type Client = Prisma.TransactionClient | PrismaClient;
+
+export const REQUEST_KINDS = ["confirmation", "access", "export", "correction", "anonymize", "other"] as const;
+export const REQUEST_CHANNELS = ["email", "panel", "terminal", "account"] as const;
+export const REQUEST_STATUSES = ["open", "in_progress", "done", "refused", "cancelled"] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+export const REQUEST_KIND_LABEL: Record<RequestKind, string> = {
+  confirmation: "Confirmar se temos dados", access: "Ver os dados (acesso)", export: "Cópia dos dados (arquivo)",
+  correction: "Corrigir dados", anonymize: "Excluir / anonimizar", other: "Outro",
+};
+export const REQUEST_CHANNEL_LABEL: Record<RequestChannel, string> = { email: "E-mail", panel: "Painel", terminal: "Comando no servidor", account: "Minha conta" };
+export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
+  open: "Recebido", in_progress: "Em andamento", done: "Atendido", refused: "Recusado", cancelled: "Cancelado",
+};
+/** O que o painel deixa mudar (fechado não reabre: um pedido novo é um registro novo). */
+export const REQUEST_NEXT: Record<RequestStatus, readonly RequestStatus[]> = {
+  open: ["in_progress", "done", "refused", "cancelled"], in_progress: ["done", "refused", "cancelled"], done: [], refused: [], cancelled: [],
+};
+/** Prazo de resposta (R-08 §1: trabalhar com 15 dias; o dobro do pequeno porte fica de folga). */
+export const RESPONSE_DAYS = 15;
+const DAY = 86_400_000;
+
+export const requestLabel = (n: number) => `LGPD-${n}`;
+/** `LGPD-<n>` (a referência que os comandos aceitam em `--pedido`); qualquer outra coisa → null (texto livre, como antes). */
+export function parseRequestRef(s: string): number | null {
+  const m = /^LGPD-(\d{1,9})$/i.exec(s.trim());
+  return m ? Number(m[1]) : null;
+}
+const norm = (e: string) => e.trim().toLowerCase();
+const subjectRef = (email: string) => auditEmailRef("privacy_request", norm(email));
+
+/**
+ * Grava um pedido. `email` só vira máscara e HMAC (nada do e-mail real fica). `detail` é do sistema. Devolve o número.
+ */
+export async function recordPrivacyRequest(c: Client, i: { kind: RequestKind; channel: RequestChannel; email: string; customerId?: string | null;
+  status?: RequestStatus; detail?: Record<string, unknown>; receivedAt?: Date; createdByUserId?: string | null; operator?: string | null; now?: Date }) {
+  const email = norm(i.email);
+  const mask = maskEmail(email);
+  if (!mask) throw new ValidationError("E-mail inválido.", "email");
+  const now = i.now ?? new Date();
+  const received = i.receivedAt ?? now;
+  const status = i.status ?? "open";
+  const row = await c.privacyRequest.create({ data: { id: randomUUID(), kind: i.kind, channel: i.channel, subjectRef: subjectRef(email), subjectMask: mask,
+    customerId: i.customerId ?? null, status, receivedAt: received, dueAt: new Date(received.getTime() + RESPONSE_DAYS * DAY),
+    doneAt: status === "done" ? now : null, detail: (i.detail ?? {}) as Prisma.InputJsonValue, createdByUserId: i.createdByUserId ?? null,
+    operator: i.operator?.slice(0, 120) ?? null, updatedAt: now }, select: { id: true, number: true } });
+  await audit({ actorType: i.createdByUserId ? "user" : "system", actorId: i.createdByUserId ?? null, action: "privacy.request.recorded", entityType: "privacy_request",
+    entityId: row.id, after: { number: row.number, kind: i.kind, channel: i.channel, status } }, c);
+  return row;
+}
+
+/**
+ * `--pedido LGPD-<n>` nos comandos: confere ANTES de qualquer coisa que o pedido existe, ainda não foi fechado e é do MESMO e-mail
+ * (HMAC igual) — um número trocado nunca exporta nem anonimiza a pessoa errada.
+ */
+export async function findRequestForCommand(c: Client, i: { number: number; email: string; kinds: readonly RequestKind[] }):
+  Promise<{ ok: true; id: string; number: number } | { ok: false; error: string }> {
+  const r = await c.privacyRequest.findUnique({ where: { number: i.number }, select: { id: true, number: true, subjectRef: true, status: true, kind: true } });
+  if (!r) return { ok: false, error: `${requestLabel(i.number)} não existe no registro` };
+  if (r.subjectRef !== subjectRef(i.email)) return { ok: false, error: `${requestLabel(i.number)} é de OUTRO e-mail — confira o número e o e-mail` };
+  if (!["open", "in_progress"].includes(r.status)) return { ok: false, error: `${requestLabel(i.number)} já está fechado (${REQUEST_STATUS_LABEL[r.status as RequestStatus] ?? r.status})` };
+  if (!i.kinds.includes(r.kind as RequestKind)) return { ok: false, error: `${requestLabel(i.number)} é um pedido de "${REQUEST_KIND_LABEL[r.kind as RequestKind] ?? r.kind}", não deste comando` };
+  return { ok: true, id: r.id, number: r.number };
+}
+
+/** O comando terminou: atualiza a situação e junta o que o sistema sabe (sem texto livre). Pedido já fechado não muda. */
+export async function updateRequestFromCommand(c: Client, id: string, i: { status: RequestStatus; detail: Record<string, unknown>; operator?: string; now?: Date }) {
+  const now = i.now ?? new Date();
+  const cur = await c.privacyRequest.findUnique({ where: { id }, select: { status: true, detail: true, number: true } });
+  if (!cur || !["open", "in_progress"].includes(cur.status)) return;
+  await c.privacyRequest.update({ where: { id }, data: { status: i.status, doneAt: i.status === "done" ? now : null, updatedAt: now,
+    detail: { ...((cur.detail ?? {}) as Record<string, unknown>), ...i.detail } as Prisma.InputJsonValue, ...(i.operator ? { operator: i.operator.slice(0, 120) } : {}) } });
+  await audit({ actorType: "system", action: "privacy.request.updated", entityType: "privacy_request", entityId: id,
+    before: { status: cur.status }, after: { number: cur.number, status: i.status, via: "terminal" } }, c);
+}
+
+// ---------------------------------------------------------------- painel (`privacy.manage`; a action pede o código do celular de novo)
+const registerSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254).email().refine(notAnonymized),
+  kind: z.enum(REQUEST_KINDS),
+  /** AAAA-MM-DD; vazio = hoje. Não pode ser no futuro nem antes de 2026 (a loja não existia) */
+  receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+}).strict();
+
+export async function registerRequestFromPanel(user: SessionUser, raw: unknown, now = new Date()) {
+  requirePermission(user, "privacy.manage");
+  const p = registerSchema.safeParse(raw);
+  if (!p.success) {
+    const f = String(p.error.issues[0]?.path[0] ?? "");
+    throw new ValidationError(f === "email" ? "Digite o e-mail do titular (ex.: nome@exemplo.com)." : f === "kind" ? "Escolha o que a pessoa pediu." : "Data de recebimento inválida (use o calendário).", f);
+  }
+  let received = now;
+  if (p.data.receivedAt) {
+    // meio-dia no horário de Brasília (UTC−3): a data escolhida não "vira" a do dia anterior
+    const d = new Date(`${p.data.receivedAt}T15:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== p.data.receivedAt || d.getTime() > now.getTime() + DAY || d.getUTCFullYear() < 2026)
+      throw new ValidationError("Data de recebimento inválida: não pode ser no futuro.", "receivedAt");
+    received = d;
+  }
+  const customer = await db.customer.findUnique({ where: { email: p.data.email }, select: { id: true } });   // igualdade EXATA (V-55)
+  return db.$transaction((tx) => recordPrivacyRequest(tx, { kind: p.data.kind, channel: "email", email: p.data.email, customerId: customer?.id ?? null,
+    receivedAt: received, createdByUserId: user.id, now }));
+}
+
+const statusSchema = z.object({ id: z.string().uuid(), status: z.enum(REQUEST_STATUSES) }).strict();
+
+export async function changeRequestStatusFromPanel(user: SessionUser, raw: unknown, now = new Date()) {
+  requirePermission(user, "privacy.manage");
+  const p = statusSchema.safeParse(raw);
+  if (!p.success) throw new ValidationError("Situação inválida.", "status");
+  return db.$transaction(async (tx) => {
+    const [cur] = await tx.$queryRaw<{ status: RequestStatus; number: number }[]>`SELECT status, number FROM privacy_requests WHERE id = ${p.data.id}::uuid FOR UPDATE`;
+    if (!cur) throw new NotFoundError("Pedido");
+    if (!REQUEST_NEXT[cur.status]?.includes(p.data.status))
+      throw new ConflictError(`${requestLabel(cur.number)} está "${REQUEST_STATUS_LABEL[cur.status]}" e não pode ir para "${REQUEST_STATUS_LABEL[p.data.status]}". Um pedido novo é um registro novo.`, "status");
+    await tx.privacyRequest.update({ where: { id: p.data.id }, data: { status: p.data.status, doneAt: p.data.status === "done" ? now : null, updatedAt: now } });
+    await audit({ actorType: "user", actorId: user.id, action: "privacy.request.status_changed", entityType: "privacy_request", entityId: p.data.id,
+      before: { status: cur.status }, after: { number: cur.number, status: p.data.status } }, tx);
+    return { number: cur.number, status: p.data.status };
+  });
+}
+
+/** o dia (calendário de Brasília, UTC−3) em ms — "vence em N dias" conta dias do calendário, não horas (registrado hoje = 15 dias) */
+const spDay = (d: Date) => Date.parse(new Date(d.getTime() - 3 * 3_600_000).toISOString().slice(0, 10));
+
+export type PrivacyRequestRow = { id: string; number: number; kind: RequestKind; channel: RequestChannel; subjectMask: string; customerId: string | null;
+  status: RequestStatus; receivedAt: Date; dueAt: Date; doneAt: Date | null; overdue: boolean; daysLeft: number };
+
+/** A lista do painel: em aberto (padrão) ou todos; os abertos primeiro pelo prazo. Só máscara — nunca o e-mail. */
+export async function listPrivacyRequests(user: SessionUser, f: { filter: "open" | "all" }, now = new Date()): Promise<PrivacyRequestRow[]> {
+  requirePermission(user, "privacy.manage");
+  const rows = await db.privacyRequest.findMany({ where: f.filter === "open" ? { status: { in: ["open", "in_progress"] } } : {},
+    orderBy: [{ dueAt: "asc" }, { number: "asc" }], take: 500,
+    select: { id: true, number: true, kind: true, channel: true, subjectMask: true, customerId: true, status: true, receivedAt: true, dueAt: true, doneAt: true } });
+  return rows.map((r) => {
+    const open = r.status === "open" || r.status === "in_progress";
+    return { ...r, kind: r.kind as RequestKind, channel: r.channel as RequestChannel, status: r.status as RequestStatus,
+      overdue: open && r.dueAt.getTime() < now.getTime(), daysLeft: (spDay(r.dueAt) - spDay(now)) / DAY };
+  });
+}

@@ -17,8 +17,9 @@
  *    (confirmação ou redefinição por código). A 1ª comprovação é auditada (`customer.email_verified` + nº de pedidos).
  *  - nada de senha, hash, código, token ou e-mail em log, auditoria ou analytics.
  */
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
 import { db, Prisma } from "@/lib/db";
 import { serverSecret } from "@/lib/access-grant";
 import { env } from "@config/env";
@@ -96,7 +97,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice" | "privacy_request", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 /**
  * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro
@@ -375,7 +376,7 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
   // R-99: quem entrou com a senha da conta apaga a senha de um cadastro alheio que estivesse valendo
   if (c.pendingSignupHash) await db.customer.update({ where: { id: c.id }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
-  const session = await createSession(db, c.id);
+  const session = await createSession(db, c.id, { ip, method: "password" });
   return { status: "ok", customerId: c.id, session };
 }
 
@@ -417,7 +418,7 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
     await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now, pendingSignupHash: null, pendingSignupUntil: null, ...(typed.success ? { name: typed.data } : {}), ...cleared } });
     await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
     await markVerified(tx, c.id, "confirmation");
-    return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
+    return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id, { ip: ctx.ip, method: "email_code" }) };
   });
 }
 
@@ -439,7 +440,7 @@ export type VerifiedSignIn = { ok: true; customerId: string; session: Session; c
  * sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
  * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
  */
-export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", ctx: { ip: string | null } = { ip: null }): Promise<VerifiedSignIn> {
   const email = emailSchema.safeParse(i.email);
   if (!email.success) return { ok: false, reason: "invalid" };
   const typed = nameSchema.safeParse(i.name ?? "");
@@ -472,7 +473,7 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
       await tx.customer.updateMany({ where: { id, pendingSignupHash: { not: null } }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
     }
     await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created } }, tx);
-    return { ok: true, customerId: id, session: await createSession(tx, id), created };
+    return { ok: true, customerId: id, session: await createSession(tx, id, { ip: ctx.ip, method: via }), created };
   });
   try { return await attempt(); }
   catch (e) {
@@ -763,10 +764,22 @@ export async function revokeQuoteViewerSession(token: string | null | undefined)
 }
 
 // ---------------------------------------------------------------- sessão
-async function createSession(tx: Prisma.TransactionClient | typeof db, customerId: string): Promise<Session> {
+/**
+ * LGPD D-12 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §5): IP + hora do login de cliente, 6 meses, sob sigilo (nenhuma tela mostra; a
+ * limpeza do PR-L4 apaga), só com `CUSTOMER_LOGIN_IP_LOG=on` (`customerLoginIpLogOn`). O IP é só o da origem confiável (`ctx.ip` vem de
+ * `resolveClientIp`); sem política de IP, nulo.
+ */
+export type LoginMethod = "password" | "email_code" | "google";
+
+async function createSession(tx: Prisma.TransactionClient | typeof db, customerId: string, login: { ip: string | null; method: LoginMethod }): Promise<Session> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + C.session.ttlDays * 86_400_000);
-  await tx.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
+  const write = async (c: Prisma.TransactionClient) => {
+    await c.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
+    // na MESMA transação da sessão: com a chave ligada, sessão sem registro não existe
+    if (customerLoginIpLogOn()) await c.customerLoginEvent.create({ data: { id: randomUUID(), customerId, ip: login.ip?.slice(0, 45) ?? null, method: login.method } });
+  };
+  if ("$transaction" in tx) await tx.$transaction(write); else await write(tx);
   return { token, expiresAt };
 }
 

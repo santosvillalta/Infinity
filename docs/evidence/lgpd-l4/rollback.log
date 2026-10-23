@@ -1,0 +1,57 @@
+# PR-L4 — ensaio do rollback da migration 20261028220000_privacy_retention (banco descartável infinity_l4rb_test, Postgres 16, 2026-10-23T08:12Z)
+## 1. migrate deploy (todas as migrations, inclusive a nova) num banco novo
+46 migrations found in prisma/migrations
+Applying migration `20261028220000_privacy_retention`
+  └─ 20261028220000_privacy_retention/
+All migrations have been successfully applied.
+## 2. dados: um cliente, um pedido no registro, um IP de login; a permissão do admin
+linhas: registro=1 ips=1 permissao do admin=1
+## 3. rollback SEM as flags → recusa (registro com pedidos); nada muda
+ERROR:  há pedidos no registro de privacidade: guarde uma cópia (\copy, no cabeçalho deste script) e rode de novo com -v registro_salvo=1
+CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE
+código de saída do psql: 3
+tabelas: privacy_requests customer_login_events
+## 4. só -v registro_salvo=1 → recusa (IPs de login guardados)
+registro_salvo definido: o registro dos pedidos de privacidade será apagado (a cópia é a única que fica).
+ERROR:  há IPs de login de cliente guardados (Marco Civil): guarde uma cópia cifrada (\copy, no cabeçalho deste script) e rode de novo com -v ips_salvos=1
+CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE
+código de saída do psql: 3
+tabelas: privacy_requests customer_login_events
+## 5. -v registro_salvo=0 -v ips_salvos=1 → recusa (0 não libera)
+ERROR:  há pedidos no registro de privacidade: guarde uma cópia (\copy, no cabeçalho deste script) e rode de novo com -v registro_salvo=1
+CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE
+código de saída do psql: 3
+tabelas: privacy_requests customer_login_events
+## 6. cópia do registro (o \copy do cabeçalho do script) e as duas flags → apaga
+COPY 1
+linhas no CSV (com cabeçalho): 2
+registro_salvo definido: o registro dos pedidos de privacidade será apagado (a cópia é a única que fica).
+ips_salvos definido: os IPs de login de cliente serão apagados (a cópia é a única que fica).
+BEGIN
+DELETE 1
+DELETE 1
+DROP TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+código de saída do psql: 0
+tabelas: - - · permissão privacy.manage: 0 · migration registrada: 0 · cliente intacto: 1
+## 7. migrate deploy de novo (caminho de volta) sobre o banco com dados → reaplica só a nova
+46 migrations found in prisma/migrations
+Applying migration `20261028220000_privacy_retention`
+  └─ 20261028220000_privacy_retention/
+All migrations have been successfully applied.
+tabelas: privacy_requests customer_login_events · permissão do admin: 1
+## 8. rollback com as tabelas novas vazias → passa sem flags
+DO
+DO
+BEGIN
+DELETE 1
+DELETE 1
+DROP TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+código de saída do psql: 0
+tabelas: - -
+## fim: banco descartável e cópia apagados

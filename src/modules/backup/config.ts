@@ -41,6 +41,43 @@ export function retentionFromEnv(env: Env, target: BackupTarget): RetentionPolic
   return { mode, daily: n("BACKUP_KEEP_DAILY", 14), weekly: n("BACKUP_KEEP_WEEKLY", 8), monthly: n("BACKUP_KEEP_MONTHLY", 12) };
 }
 
+/**
+ * LGPD D-11 / G-18 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §4): nenhum backup passa de 12 meses — a política só promete o prazo com o teto
+ * travado. Modo `app`: a configuração não pode guardar mais que isso (no Google Drive o apagado fica ~30 dias na lixeira: 11 meses).
+ * Modo `provider`: a declaração do ciclo de vida do bucket (versões atuais E antigas). Nos dois: o backup mais velho VISTO no destino.
+ */
+export const BACKUP_MAX_RETENTION_MONTHS = 12;
+const CEILING = { default: { daily: 365, weekly: 52, monthly: 12 }, gdrive: { daily: 335, weekly: 48, monthly: 11 } } as const;
+
+export async function backupRetentionMaxCheck(env: Env = process.env, now = new Date()): Promise<BackupCheck> {
+  const base = { id: "BACKUP_RETENTION_MAX", area: "legal", label: "Backups guardados no máximo 12 meses (LGPD)", ref: "R-08 D-11" };
+  const problems: string[] = [];
+  const target = backupTarget(env);
+  if (!target) problems.push("sem destino de backup configurado (BACKUP_TARGET) — o teto só se confere com o destino");
+  else {
+    const r = retentionFromEnv(env, target);
+    if (r.mode === "app") {
+      const c = target === "gdrive" ? CEILING.gdrive : CEILING.default;
+      const why = target === "gdrive" ? " (no Google Drive o apagado fica ~30 dias na lixeira)" : "";
+      if (r.daily > c.daily) problems.push(`BACKUP_KEEP_DAILY=${r.daily} passa de ${c.daily}${why}`);
+      if (r.weekly > c.weekly) problems.push(`BACKUP_KEEP_WEEKLY=${r.weekly} passa de ${c.weekly}${why}`);
+      if (r.monthly > c.monthly) problems.push(`BACKUP_KEEP_MONTHLY=${r.monthly} passa de ${c.monthly}${why}`);
+    } else {
+      const at = val(env, "BACKUP_LIFECYCLE_DECLARED_AT"), by = val(env, "BACKUP_LIFECYCLE_DECLARED_BY");
+      const p = at ? proofDateProblem(at, now.getTime(), false) : "ausente";
+      const byProblem = declarerProblem(by);
+      if (p || byProblem) problems.push(`BACKUP_LIFECYCLE_DECLARED_AT/BY ${p ?? `responsável ${byProblem}`} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o ciclo de vida do bucket apaga as versões atuais E as antigas em até ${BACKUP_MAX_RETENTION_MONTHS} meses e que o bloqueio de objeto não passa disso (${HOW})`);
+    }
+  }
+  const last = await db.auditLog.findFirst({ where: { action: "backup.offsite.succeeded" }, orderBy: { createdAt: "desc" }, select: { after: true } }).catch(() => null);
+  const seen = Date.parse(String((last?.after as { oldestBackupAt?: unknown } | null)?.oldestBackupAt ?? ""));
+  const limit = new Date(now); limit.setUTCMonth(limit.getUTCMonth() - BACKUP_MAX_RETENTION_MONTHS);
+  if (!Number.isNaN(seen) && seen < limit.getTime())
+    problems.push(`o destino ainda tem um backup de ${new Date(seen).toISOString().slice(0, 10)} (mais de ${BACKUP_MAX_RETENTION_MONTHS} meses) — confira a retenção e apague os antigos`);
+  if (problems.length) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: problems.join(" · ") };
+  return { ...base, status: "READY", detail: `no máximo ${BACKUP_MAX_RETENTION_MONTHS} meses${Number.isNaN(seen) ? "" : `; o mais velho visto no destino é de ${new Date(seen).toISOString().slice(0, 10)}`}` };
+}
+
 /** Data declarada AAAA-MM-DD: ausente, inválida, no futuro ou velha demais → o problema; senão null. */
 function proofDateProblem(v: string, now: number, checkAge = true): string | null {
   if (!v) return "ausente";

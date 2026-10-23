@@ -6,6 +6,10 @@ set -euo pipefail
 : "${DATABASE_URL:?defina DATABASE_URL}"
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
+# LGPD D-11 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §4): nenhum backup passa de 12 meses — número inteiro de 0 a 365
+if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || [ "$RETENTION_DAYS" -gt 365 ]; then
+  echo "RETENTION_DAYS deve ser um número de 0 a 365 (LGPD: backup no máximo 12 meses)" >&2; exit 2
+fi
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 FILE="$BACKUP_DIR/infinity_store_${STAMP}.dump"

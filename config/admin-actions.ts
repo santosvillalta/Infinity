@@ -348,6 +348,17 @@ export const ADMIN_ACTIONS = {
     customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
     operation: "Apaga as tentativas erradas e os códigos já enviados desse e-mail. Fica registrado quem liberou.", money: "Nenhum.", permission: "customers.write",
     risk: "Só com pedido do próprio cliente e identidade conferida (ex.: WhatsApp com os dados do pedido)." },
+  // ------------------------------------------------------------------ LGPD: registro dos pedidos do titular (privacy-requests.service; R-08_L4 §3)
+  "privacy.request_create": { stepUp: true, label: "Registrar pedido de privacidade", cls: "record", reversibility: "none",
+    undo: "O registro não se apaga (é a prova do atendimento). Registrou errado? Mude a situação para “Cancelado” e registre de novo.",
+    customer: "Nada muda para o cliente: só anota o pedido, com o e-mail MASCARADO, e conta o prazo de 15 dias.",
+    operation: "O pedido aparece na lista com o prazo. Para atender: os comandos de exportar e de anonimizar (no servidor), com o número LGPD-<n>.",
+    money: "Nenhum.", permission: "privacy.manage", risk: "Responda só para o e-mail CADASTRADO (R-08 §5): quem escreveu de outro e-mail recebe um código no cadastrado antes." },
+  "privacy.request_status": { stepUp: true, label: "Mudar a situação de um pedido de privacidade", cls: "record", reversibility: "irreversible",
+    undo: "“Atendido”, “Recusado” e “Cancelado” não reabrem: um pedido novo é um registro novo.",
+    customer: "Nada é enviado ao cliente por este botão: a resposta é do dono, pelo e-mail.",
+    operation: "Muda a situação na lista (e sai da lista “em aberto” quando fecha). Fica na auditoria quem mudou e quando.",
+    money: "Nenhum.", permission: "privacy.manage" },
   // ------------------------------------------------------------------ atendimento (support.service, deliveries.service)
   "support.reply": { label: "Responder ao cliente", cls: "sensitive", reversibility: "irreversible", undo: "Resposta enviada não se apaga; corrija com outra resposta.",
     customer: "Vê a resposta na conta e recebe aviso por e-mail (se já abriu o aviso anterior). “Responder e resolver” também resolve o atendimento.",

@@ -8,8 +8,10 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
-import { admin, atendimento, customer, orderFor, setupStore } from "./helpers/stage25";
-import { RecordingSender } from "./helpers/stage26";
+import { atendimento, customer, orderFor, setupStore } from "./helpers/stage25";
+import type { SessionUser } from "@/modules/auth/rbac";
+let admin: SessionUser;
+import { RecordingSender, staffUser } from "./helpers/stage26";
 import { roles } from "@config/roles";
 import { ADMIN_ACTIONS } from "@config/admin-actions";
 import { ACTION_IMPACT } from "@config/admin-action-impact";
@@ -36,6 +38,7 @@ const rows = () => db.$queryRaw<Req[]>`SELECT id::text, number, kind, channel, s
 
 beforeAll(async () => {
   await truncateAll(); await setupStore();
+  admin = await staffUser("admin", "adm-l4@exemplo.com", "Administração L4");
   setEmailSenderForTests(mailer);
   process.env.BACKUP_TARGET = "dir"; process.env.BACKUP_DIR_PATH = outDir;
   process.env.PRIVACY_ANONYMIZE_CONFIRM = "ANONIMIZAR";
@@ -85,6 +88,13 @@ describe("painel: permissão privacy.manage (só admin), lista fechada, transiç
     await expect(registerRequestFromPanel!(admin, { email: "nao-e-email", kind: "access" })).rejects.toThrow();
     await expect(registerRequestFromPanel!(admin, { email: "removido-0123456789abcdef01234567@anonimizado.invalid", kind: "access" })).rejects.toThrow();
   });
+  it("o prazo conta dias do calendário: recebido hoje (de manhã) = vence em 15 dias, não 16", async () => {
+    const { recordPrivacyRequest, listPrivacyRequests } = await svc();
+    const morning = new Date("2026-10-23T11:00:00Z");   // 08h em Brasília
+    const r = await recordPrivacyRequest!(db, { kind: "access", channel: "email", email: "prazo-l4@exemplo.com", receivedAt: new Date("2026-10-23T15:00:00Z") });
+    const row = (await listPrivacyRequests!(admin, { filter: "open" }, morning)).find((x) => x.id === r.id) as unknown as { daysLeft: number };
+    expect(row.daysLeft).toBe(15);
+  });
   it("registrar, listar (atrasado), andar e fechar; fechado não reabre", async () => {
     const { registerRequestFromPanel, changeRequestStatusFromPanel, listPrivacyRequests } = await svc();
     const r = await registerRequestFromPanel!(admin, { email: "outro-l4@exemplo.com", kind: "correction", receivedAt: "2026-10-01" });
@@ -105,7 +115,7 @@ describe("os comandos L1/L2 gravam no registro (e conferem o número antes de qu
   beforeAll(async () => {
     const { recordPrivacyRequest } = await svc();
     const cu = await customer(EMAIL);
-    await db.customer.update({ where: { id: cu.id }, data: { name: "Titular L4", emailVerifiedAt: new Date() } });
+    await db.customer.update({ where: { id: cu }, data: { name: "Titular L4", emailVerifiedAt: new Date() } });
     num = (await recordPrivacyRequest!(db, { kind: "anonymize", channel: "email", email: EMAIL })).number;
     otherNum = (await recordPrivacyRequest!(db, { kind: "anonymize", channel: "email", email: "terceiro-l4@exemplo.com" })).number;
   });
@@ -146,7 +156,7 @@ describe("os comandos L1/L2 gravam no registro (e conferem o número antes de qu
   it("anonimização com texto livre: cria a linha sem guardar o texto", async () => {
     const { runPrivacyAnonymize } = await anonCli();
     const cu = await customer("livre-l4@exemplo.com");
-    await db.customer.update({ where: { id: cu.id }, data: { emailVerifiedAt: new Date() } });
+    await db.customer.update({ where: { id: cu }, data: { emailVerifiedAt: new Date() } });
     expect(await runPrivacyAnonymize(["--email", "livre-l4@exemplo.com", "--operador", "Eduardo (dono)", "--pedido", "anotado no caderno Maria", "--identidade", "resposta-do-email-cadastrado"], { interactive: false }, sink)).toBe(0);
     const dump = JSON.stringify(await db.$queryRaw`SELECT * FROM privacy_requests`);
     expect(dump).not.toContain("caderno");
@@ -157,7 +167,7 @@ describe("os comandos L1/L2 gravam no registro (e conferem o número antes de qu
 describe("G-16 (PR-L0b): só o e-mail mascarado em after.to daqui para a frente", () => {
   it("sendOrderEmail grava a máscara", async () => {
     const cu = await customer("mascara-l4@exemplo.com");
-    const o = await orderFor(cu.id, "mascara-l4@exemplo.com", "awaiting_payment");
+    const o = await orderFor(cu, "mascara-l4@exemplo.com", "awaiting_payment");
     await sendOrderEmail(o.orderId, "order_placed");
     const a = await db.auditLog.findFirstOrThrow({ where: { action: "email.sent.order_placed", entityId: o.orderId } });
     expect((a.after as { to: string }).to).toBe("m***@exemplo.com");
@@ -169,7 +179,7 @@ describe("D-12: IP + hora do login de cliente (desligado por padrão)", () => {
   beforeAll(async () => {
     const { hashPassword } = await import("@/lib/password").catch(() => ({ hashPassword: undefined as never }));
     const cu = await customer(email);
-    await db.customer.update({ where: { id: cu.id }, data: { emailVerifiedAt: new Date(), passwordHash: await hashPassword("Senha-Forte-L4-123!") } });
+    await db.customer.update({ where: { id: cu }, data: { emailVerifiedAt: new Date(), passwordHash: await hashPassword("Senha-Forte-L4-123!") } });
   });
   const events = () => db.$queryRaw<{ ip: string | null; method: string }[]>`SELECT ip, method FROM customer_login_events ORDER BY created_at`;
   it("desligado: o login não grava nada", async () => {

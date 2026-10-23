@@ -46,6 +46,7 @@
     "ops:privacy-anonymize": "tsx --tsconfig tsconfig.json scripts/ops/privacy-anonymize.ts",
     "ops:privacy-tombstones": "tsx --tsconfig tsconfig.json scripts/ops/privacy-tombstones.ts",
     "ops:privacy-reapply": "tsx --tsconfig tsconfig.json scripts/ops/privacy-reapply.ts",
+    "ops:privacy-retention": "tsx --tsconfig tsconfig.json scripts/ops/privacy-retention.ts",
     "risk:summary": "tsx --tsconfig tsconfig.json scripts/ops/risk-summary.ts",
     "ops:backup-gdrive-auth": "tsx --tsconfig tsconfig.json scripts/ops/backup-gdrive-auth.ts",
     "ops:export": "bash scripts/ops/export.sh"

@@ -19,7 +19,7 @@ import { storeContact } from "@/modules/settings/store-contact";
 import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
-import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
+import { maskEmail, quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
 import { isAnonymizedEmail } from "@/lib/anonymized-email";
 
@@ -131,7 +131,8 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const sender = getEmailSender();
   try {
     const r = await sender.send({ to, ...content });
-    await audit({ actorType: "system", action: `email.sent.${kind}`, entityType: "order", entityId: orderId, after: { to, sender: sender.id, externalId: r.id, simulated: sender.id === "console" && !env.RESEND_API_KEY } });
+    // LGPD G-16 (PR-L0b, R-08_L4 §5): só o destinatário MASCARADO na auditoria — nada lê `after.to` como prova (a idempotência olha a ação)
+    await audit({ actorType: "system", action: `email.sent.${kind}`, entityType: "order", entityId: orderId, after: { to: maskEmail(to), sender: sender.id, externalId: r.id, simulated: sender.id === "console" && !env.RESEND_API_KEY } });
     return { sent: true, sender: sender.id };
   } catch (e) {
     await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: orderId, after: { kind, error: String(e).slice(0, 200) } });
@@ -357,7 +358,7 @@ export async function sendPaymentReminderEmail(orderId: string, endsAt: Date) {
     return { sent: false, reason: "falha no envio" };
   }
   // enviado: uma falha ao registrar não vira "falhou" (a marca do lembrete já impede um segundo)
-  await audit({ actorType: "system", action: "email.sent.payment_reminder", entityType: "order", entityId: orderId, after: { to: snap.email, sender: sender.id, externalId: r.id, endsAt: endsAt.toISOString(), simulated: sender.id === "console" && !env.RESEND_API_KEY } }).catch(() => undefined);
+  await audit({ actorType: "system", action: "email.sent.payment_reminder", entityType: "order", entityId: orderId, after: { to: maskEmail(snap.email), sender: sender.id, externalId: r.id, endsAt: endsAt.toISOString(), simulated: sender.id === "console" && !env.RESEND_API_KEY } }).catch(() => undefined);
   return { sent: true, sender: sender.id };
 }
 

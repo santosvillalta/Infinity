@@ -17,14 +17,18 @@ import { declarerProblem } from "@/lib/declarations";
 import { buildPrivacyExport, privacyExportText, recordPrivacyExport } from "@/modules/privacy/privacy-export.service";
 import { termSafe } from "@/modules/ops/security-audit";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { db } from "@/lib/db";
+import { findRequestForCommand, parseRequestRef, recordPrivacyRequest, requestLabel, updateRequestFromCommand } from "@/modules/privacy/privacy-requests.service";
 
-export const USAGE = 'Uso: pnpm ops:privacy-export --email "<e-mail do titular>" --operador "<seu nome>" --saida "<pasta fora do repositório>"';
+export const USAGE = 'Uso: pnpm ops:privacy-export --email "<e-mail do titular>" --operador "<seu nome>" --saida "<pasta fora do repositório>" [--pedido LGPD-<n>]';
 const REPO_ROOT = path.resolve(__dirname, "../..");
-const OPTIONS = ["--email", "--operador", "--saida"] as const;
+const OPTIONS = ["--email", "--operador", "--saida", "--pedido"] as const;
+/** PR-L4: `--pedido` é opcional (o número do registro, `LGPD-<n>`); as outras três são obrigatórias */
+const REQUIRED = ["--email", "--operador", "--saida"] as const;
 type Option = (typeof OPTIONS)[number];
-export type PrivacyExportArgs = { email: string; operador: string; saida: string };
+export type PrivacyExportArgs = { email: string; operador: string; saida: string; pedido: number | null };
 
-/** Lista fechada: as três opções, cada uma uma vez e com valor. */
+/** Lista fechada: as três opções (mais o `--pedido` opcional), cada uma uma vez e com valor. */
 export function parsePrivacyExportArgs(argv: string[]): PrivacyExportArgs | { error: string } {
   const got = new Map<Option, string>();
   for (let i = 0; i < argv.length; i++) {
@@ -36,15 +40,18 @@ export function parsePrivacyExportArgs(argv: string[]): PrivacyExportArgs | { er
     if (value === undefined || value.startsWith("-")) return { error: `falta o valor de ${tok}` };
     got.set(tok as Option, value); i++;
   }
-  for (const o of OPTIONS) if (!got.get(o)?.trim()) return { error: `falta ${o}` };
+  for (const o of REQUIRED) if (!got.get(o)?.trim()) return { error: `falta ${o}` };
   const email = z.string().trim().toLowerCase().max(254).email().refine(notAnonymized).safeParse(got.get("--email"));
   if (!email.success) return { error: "e-mail inválido" };
+  const pedidoRaw = got.get("--pedido");
+  const pedido = pedidoRaw === undefined ? null : parseRequestRef(pedidoRaw);
+  if (pedidoRaw !== undefined && pedido === null) return { error: "--pedido é o número do registro de pedidos de privacidade (LGPD-<n>, na tela Pedidos de privacidade)" };
   const operador = got.get("--operador")!.trim();
   const p = declarerProblem(operador);
   if (p) return { error: `operador ${p}` };
   // baixa 9 da revisão do #94: com as opções trocadas, o e-mail iria parar na auditoria como "operador"
   if (operador.includes("@")) return { error: "operador não pode ter @ (parece um e-mail)" };
-  return { email: email.data, operador, saida: got.get("--saida")!.trim() };
+  return { email: email.data, operador, saida: got.get("--saida")!.trim(), pedido };
 }
 
 /** A pasta existe, é pasta e fica fora do repositório (comparando caminhos reais, sem diferença de maiúsculas no Windows). */
@@ -87,9 +94,17 @@ export async function runPrivacyExport(argv: string[], deps: Deps = {}): Promise
   const dirProblem = outputDirProblem(a.saida);
   if (dirProblem) { err(`Recusado: a pasta de saída ${dirProblem}. Nada foi gerado.`); return 2; }
 
+  // PR-L4: o número do registro confere ANTES de qualquer coisa (existe, está aberto, é deste e-mail)
+  let linked: { id: string; number: number } | null = null;
+  if (a.pedido !== null) {
+    const f = await findRequestForCommand(db, { number: a.pedido, email: a.email, kinds: ["access", "export", "confirmation"] });
+    if (!f.ok) { err(`Recusado: ${f.error}. Nada foi gerado.`); return 2; }
+    linked = f;
+  }
   const now = deps.now ?? new Date();
   const built = await buildPrivacyExport(a.email, now);
   if (!built) {
+    if (linked) await updateRequestFromCommand(db, linked.id, { status: "in_progress", detail: { exportNotFoundAt: now.toISOString() }, operator: a.operador }).catch(() => undefined);
     try { await record({ operador: a.operador, email: a.email, customerId: null, encontrado: false }); }
     catch { err("A auditoria da tentativa falhou (o banco respondeu com erro)."); }
     err("Nenhum cadastro nem orçamento com esse e-mail. Nada foi gerado (a tentativa fica registrada na auditoria, sem o e-mail).");
@@ -126,6 +141,13 @@ export async function runPrivacyExport(argv: string[], deps: Deps = {}): Promise
       : "Não deu para dar o nome final aos arquivos; eles foram apagados. A auditoria registrou a exportação, mas nada ficou na pasta.");
     return 1;
   }
+  // PR-L4: o registro diz que o arquivo existe; "atendido" é do dono, depois de enviar (R-08 §5 passo 7)
+  try {
+    const detail = { exportedAt: now.toISOString(), contagens };
+    if (linked) await updateRequestFromCommand(db, linked.id, { status: "in_progress", detail, operator: a.operador, now });
+    else linked = await recordPrivacyRequest(db, { kind: "export", channel: "terminal", email: a.email, customerId: built.customerId, status: "in_progress", detail, operator: a.operador, now });
+    out(`Registro: ${requestLabel(linked.number)} fica "em andamento"; depois de enviar o arquivo, marque "atendido" na tela Pedidos de privacidade.`);
+  } catch { err("ATENÇÃO: o arquivo foi gerado, mas o registro de pedidos não foi atualizado — anote na tela Pedidos de privacidade."); }
   for (const w of built.operador) out(`AVISO: ${w}`);
   out(`Arquivos gerados em ${a.saida}:`);
   out(`  ${base}.json (completo, formato aberto)`);

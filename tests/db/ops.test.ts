@@ -99,7 +99,9 @@ describe("Etapa 22 — readiness", () => {
     // arquivos) e da restauração verificada — só a data declarada não basta mais (tests/db/backup-readiness.test.ts)
     const BACKUP_PUB = generateBackupKeyPair().publicKey;
     const BACKUP_KEYID = createHash("sha256").update(Buffer.from(BACKUP_PUB.slice("infbk1pub:".length), "base64url")).digest("hex").slice(0, 16);
-    const BACKUP_OK = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: BACKUP_PUB, BACKUP_PROTECTION_DECLARED_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10), BACKUP_PROTECTION_DECLARED_BY: "Eduardo (dono)", BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com", BACKUP_S3_BUCKET: "infinity-backup",
+    const BACKUP_OK = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: BACKUP_PUB, BACKUP_PROTECTION_DECLARED_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10), BACKUP_PROTECTION_DECLARED_BY: "Eduardo (dono)",
+      // LGPD D-11 (PR-L4): no modo provider, o ciclo de vida do bucket (≤ 12 meses) também declarado
+      BACKUP_LIFECYCLE_DECLARED_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10), BACKUP_LIFECYCLE_DECLARED_BY: "Eduardo (dono)", BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com", BACKUP_S3_BUCKET: "infinity-backup",
       BACKUP_S3_ACCESS_KEY: "chave-de-teste", BACKUP_S3_SECRET_KEY: "segredo-de-teste", BACKUP_RESTORE_PROVEN_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10) };
     await db.auditLog.createMany({ data: [{ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { includesFiles: true, files: 1, keyId: BACKUP_KEYID, sha256: "a".repeat(64) } },
       { actorType: "system", action: "backup.restore.verified", entityType: "backup", after: { files: 1, rows: 100, tables: 80, keyId: BACKUP_KEYID, ibkSha256: "a".repeat(64), backupCreatedAt: new Date().toISOString() } }] });
@@ -232,7 +234,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures", "payment-reminders", "security-alerts"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código · lembrete de pagamento · R-23: alertas de segurança
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures", "payment-reminders", "security-alerts", "privacy-retention"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código · lembrete de pagamento · R-23: alertas de segurança · LGPD PR-L4: limpeza por prazo
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");
