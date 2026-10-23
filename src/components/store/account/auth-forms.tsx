@@ -228,7 +228,7 @@ export function GoogleCodeForm({ email, back, minutes }: { email: string; back: 
         className="text-center text-2xl font-semibold tracking-[0.5em] tabular-nums" />
       <SubmitButton pending={pending} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
     </form>
-    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Não chegou? Confira o spam ou <a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="ui-link">entre com o Google de novo</a> para receber outro código. Prefere não usar o Google? Crie uma senha em <Link href="/esqueci-minha-senha" className="ui-link">Esqueci minha senha</Link> (vale também para quem nunca teve senha).</p>
+    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Não chegou? Confira o spam ou <a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="ui-link">entre com o Google de novo</a> para receber outro código. Prefere não usar o Google? Se você já tem conta na Infinity, crie uma senha em <Link href="/esqueci-minha-senha" className="ui-link">Esqueci minha senha</Link>; se ainda não tem, <Link href="/criar-conta" className="ui-link">crie sua conta com e-mail e senha</Link>.</p>
   </Card>);
 }
 
