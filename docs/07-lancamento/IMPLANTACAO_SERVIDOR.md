@@ -32,7 +32,7 @@ Visitante ──HTTPS──► Cloudflare (proxy, "Full (strict)") ──HTTPS, 
    `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/etc/infinity/ALERTA-cloudflare-ips`, que aparece a
    quem entra por SSH, + syslog). Rodar o `01` de novo não troca as chaves do `infinity` pelas do root. O `fail2ban` 1.1 do Ubuntu
    26.04 já reconhece o `sshd-session` do OpenSSH novo.
-   Os scripts ficam numa cópia em `/opt/infinity/bin` (fora do clone) e viram comandos com `instalar-comandos.sh` (§8).
+   Os scripts ficam numa cópia em `/opt/infinity/bin` (root, fora do clone) e viram comandos com `instalar-comandos.sh` (§8).
 2. **Provar numa conexão nova** que `ssh infinity@…` entra e que `sudo -n true` funciona.
 3. `02-ssh-so-chave.sh`: `PermitRootLogin no`, sem senha nem teclado-interativo, `AllowUsers infinity` (em `00-infinity.conf`,
    lido antes do `50-cloud-init.conf`). Conferido em 23/10: root e senha recusados (`Permission denied (publickey)`).
@@ -120,6 +120,18 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> sudo infinity-senha-
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-criar-admin
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo RESEND_API_KEY
 ```
+**Instalar (ou reinstalar) os comandos** — sempre a partir de um commit da `main`, nunca de uma pasta solta ou de um clone
+voltado para trás; o instalador recusa se os scripts não forem idênticos (sha256) aos do commit e, no fim, confere os comandos
+instalados contra ele:
+```bash
+cd /opt/infinity/app && git fetch -q origin
+rm -rf /tmp/deploy-main && mkdir /tmp/deploy-main && git archive origin/main scripts/deploy | tar -x -C /tmp/deploy-main
+sudo bash /tmp/deploy-main/scripts/deploy/instalar-comandos.sh origin/main && rm -rf /tmp/deploy-main
+```
+Rodar depois de todo merge que mude `scripts/deploy/`. Instala também o cron que apaga os dumps com 7 dias e o aviso de
+`ALERTA-*` no login (que também aparece no `infinity-atualizar` e no `infinity-prontidao`, porque `ssh … comando` não mostra o
+motd).
+
 - `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup, inclusive
   `BACKUP_TARGET` = `s3` ou `gdrive`), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
   tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
@@ -134,28 +146,32 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo RES
 infinity-atualizar            # main mais recente
 infinity-atualizar <commit>   # um commit específico
 ```
-Ordem: trava (uma execução por vez) → **banco no ar, senão recusa** → confere as migrations → `pg_dump` em
-`/opt/infinity/backups/antes-<commit>-<data>.dump` (700/600) → checkout → build → migrations → app/worker/backup → espera
-`/api/health`. Histórico em `/opt/infinity/deploys.log` (inclusive falha de build ou de migration). `--sem-backup` só na 1ª
-instalação (recusado se o banco já existe).
+Ordem: trava (uma execução por vez — a mesma do reinício do `infinity-segredo`) → mostra os `ALERTA-*` → **banco no ar, senão
+recusa** → confere as migrations (migration que **falhou** no banco também recusa) → `pg_dump` em
+`/opt/infinity/backups/de-<commit atual>-para-<commit novo>-<data>.dump` (700/600; gravado como `.parcial` e só renomeado se o
+`pg_dump` terminar) → checkout → build → migrations → app/worker/backup → espera `/api/health`. Histórico em
+`/opt/infinity/deploys.log`, com a **etapa** em que falhou (a mensagem diz se a loja já subiu com o código novo ou não). **Não há
+atalho sem backup**: a 1ª instalação foi feita à mão (§7).
 
 **Voltar não é só código.** As notas dos próprios `docs/rollback/*.down.sql` dizem que o código anterior sobre o schema novo pode
 **expor dados** (conversas da loja na conta errada — `20261028170000`; pedido de titular anonimizado reaberto pelo cookie —
 `20261028200000`) ou **agir errado em estorno** (`20261010120000`); e o `config/env.ts` proíbe voltar para antes do SEC-01. Por
 isso o `infinity-atualizar <commit>` lê as migrations **aplicadas no banco** e **RECUSA** (código 3) se o commit-alvo não tiver
-alguma, listando os `down.sql` necessários (ensaiado no servidor em 23/10/2026, com uma cópia que para antes do backup: alvo
-anterior ao #101 → recusado, código 3, listando `20261028210000_google_login_code.down.sql`; alvo atual → segue). Caminhos,
-nesta ordem de preferência:
+alguma, listando os `down.sql` necessários. A trava olha só **migrations**: proibições sem migration (como a do SEC-01, que
+não tem schema próprio) continuam sendo responsabilidade de quem escolhe o commit. Ensaio do código 3 no servidor:
+[`docs/evidence/deploy-fase0/ensaio-trava-volta.log`](../evidence/deploy-fase0/ensaio-trava-volta.log). Caminhos, nesta ordem de
+preferência:
 1. **Para a frente:** corrigir o defeito num commit novo (revisado) e atualizar. É o caminho normal.
-2. **Restaurar** o dump `antes-*` (ou o backup R-04) num banco NOVO, conferir, e só então apontar o `DATABASE_URL` para ele e
-   voltar o código ao commit do dump (procedimento de `scripts/ops/restore.sh` e do R-04) — com revisão: pedido pago, estorno e
-   cadastro feitos depois do dump somem do banco restaurado e precisam ser reconciliados com o Mercado Pago.
+2. **Restaurar** o dump `de-<A>-para-<B>-…` (ou o backup R-04) num banco NOVO, conferir, e só então apontar o `DATABASE_URL`
+   para ele e voltar o código ao commit **`<A>`** (o banco do dump é o do commit de onde se saiu — nunca o `<B>`), pelo
+   procedimento de `scripts/ops/restore.sh` e do R-04 — com revisão: pedido pago, estorno e cadastro feitos depois do dump somem
+   do banco restaurado e precisam ser reconciliados com o Mercado Pago.
 3. **`down.sql`** na ordem inversa, cada um com o **ensaio** que ele próprio pede (banco `_test` descartável primeiro), parando
    `app worker backup` antes — e só então voltar o código. Migration **sem** `down.sql` não volta: só para a frente.
 - **Fase 0 inteira** (não há dado de cliente): recriar o ambiente — `infinity-compose down` (sem `-v`, os volumes ficam) e subir
   de novo; apagar volumes só com confirmação do dono.
-- **Dumps `antes-*`:** têm dado pessoal e ficam no mesmo disco da `APP_ENCRYPTION_KEY`; são apagados com **7 dias** (cron diário
-  `infinity-limpa-dumps` e a cada atualização; no máximo 10). A anonimização/exclusão do titular (R-08) não os alcança — por
+- **Dumps `de-*-para-*`:** têm dado pessoal e ficam no mesmo disco da `APP_ENCRYPTION_KEY`; são apagados com **7 dias**
+  (`-mmin +10080`, cron diário `infinity-limpa-dumps` e a cada atualização; no máximo 10). A anonimização/exclusão do titular (R-08) não os alcança — por
   isso o prazo curto. Para voltar mais que 7 dias, o backup é o R-04.
 
 ## 10. Abrir ao público (fase 3 — não fazer antes)
@@ -177,7 +193,7 @@ Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0":
 | `sudo` sem senha + grupo `docker` para `infinity` | quem tem a chave lê todos os segredos (§8); `sudo` com senha e giro dos segredos depois — **decisão do dono** |
 | Outro cliente do Cloudflare pode apontar o domínio dele para este IP | nginx recusa host desconhecido, mas Host/SNI trocado por *Origin Rules* passa; fase 0: senha de porta; **condição da fase 3**: *Authenticated Origin Pulls* por zona (§10) |
 | Senha de porta por HTTP Basic | `fail2ban` não ajuda (as conexões vêm do Cloudflare; rodízio de IPv6); limite de 20 req/s por IP real no nginx; senha de 16+ escolhida pelo dono; melhoria: Cloudflare Access ou regra de 401 no WAF |
-| Dumps `antes-*` no mesmo disco, com dado pessoal | só para voltar uma atualização; apagados com 7 dias (§9); o backup de verdade é o R-04 (fora do servidor) |
+| Dumps `de-*-para-*` no mesmo disco, com dado pessoal | só para voltar uma atualização; apagados com 7 dias (§9); o backup de verdade é o R-04 (fora do servidor) |
 | Faixas do Cloudflare desatualizadas | cron semanal com `PATH` completo, provado no servidor em 23/10/2026; falha deixa ALERTA no login por SSH e no syslog (não manda e-mail: alertas por e-mail são o R-23) |
 | Deploy de `origin/main` sem conferir assinatura | quem controla a `main` controla a produção: proteção do `main` (check `verify` obrigatório) é o controle; a deploy key é só leitura |
 | Docker fora do `unattended-upgrades` | atualização mensal à mão (§3) |

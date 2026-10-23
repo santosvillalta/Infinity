@@ -108,8 +108,10 @@ proxy_buffering on;
 EOF
 
 ln -sf /etc/nginx/sites-available/infinity /etc/nginx/sites-enabled/infinity
+TINHA_DEFAULT=""; [ -e /etc/nginx/sites-enabled/default ] && TINHA_DEFAULT=1
 rm -f /etc/nginx/sites-enabled/default
 if ! nginx -t; then
+  [ -n "$TINHA_DEFAULT" ] && ln -sf /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
   echo "configuração nova RECUSADA pelo nginx — voltando os arquivos anteriores"
   for f in "${GERADOS[@]}"; do
     if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi

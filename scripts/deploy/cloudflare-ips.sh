@@ -42,7 +42,10 @@ if [ -d /etc/nginx/snippets ]; then
     echo "real_ip_header CF-Connecting-IP;"
     echo "real_ip_recursive off;"
   } > /etc/nginx/snippets/cloudflare-real-ip.conf
-  if systemctl is-active --quiet nginx; then nginx -t -q && systemctl reload nginx; fi
+  if systemctl is-active --quiet nginx; then
+    nginx -t -q || { echo "o nginx recusou a lista nova — firewall atualizado, nginx NÃO recarregado"; exit 1; }
+    systemctl reload nginx
+  fi
 fi
 rm -f "$ALERTA"
 echo "$(date -Iseconds) faixas do Cloudflare aplicadas: $(wc -l < "$tmp/novo")"

@@ -45,6 +45,9 @@ unset VALOR
 printf 'Reiniciar a loja agora para valer? (s/n) '
 read -r R
 if [ "$R" = "s" ] || [ "$R" = "S" ]; then
+  # mesma trava do infinity-atualizar: o reinício também dispara o migrate (depends_on)
+  exec 9>/opt/infinity/.atualizar.lock
+  flock -n 9 || { echo "há uma atualização rodando — o segredo foi gravado; reinicie depois (infinity-compose up -d --no-build app worker backup)"; exit 0; }
   cd "$APP" && docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build app worker backup >/dev/null
   echo "loja reiniciada"
 else
