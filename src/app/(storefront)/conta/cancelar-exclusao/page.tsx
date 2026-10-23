@@ -18,8 +18,9 @@ export default async function CancelDeletionPage({ searchParams }: { searchParam
     <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Cancelar a exclusão da conta</h1>
     <div className="mt-6"><Card>
       {info.valid ? <>
-        <p className="mb-5 text-sm text-st-muted">A exclusão da sua conta está marcada para <strong className="text-st-ink">{fmt(info.executeAfter!)}</strong>. Se você mudou de ideia (ou não pediu), cancele aqui: nada será apagado e a conta continua como estava.</p>
-        <PrivacyLinkForm kind="cancel" token={token} label="Cancelar a exclusão" />
+        <PrivacyLinkForm kind="cancel" token={token} label="Cancelar a exclusão">
+          <p className="mb-5 text-sm text-st-muted">A exclusão da sua conta está marcada para <strong className="text-st-ink">{fmt(info.executeAfter!)}</strong>. Se você mudou de ideia (ou não pediu), cancele aqui: nada será apagado e a conta continua como estava.</p>
+        </PrivacyLinkForm>
       </> : <p className="text-sm text-st-muted">Este link não vale mais: a exclusão já foi cancelada ou concluída. Se precisar de ajuda, fale com o nosso <Link href="/institucional/contato" className="ui-link">atendimento</Link>.</p>}
     </Card></div>
   </div>);
