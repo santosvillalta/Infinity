@@ -750,7 +750,7 @@ recusado em toda entrada (inclusive login do painel, Google e "Liberar códigos"
 transação (`set_config(…, true)`) e só para o marcador em mensagem do cliente; `payment_transactions.raw` não leva dado do pagador
 (`safeRaw` no adaptador do Mercado Pago); nenhum e-mail real sobra em nenhuma tabela depois da anonimização (teste varre todas).
 
-**Ficam (riscos residuais; o número de risco foi pedido à coordenação):**
+**Ficam (riscos residuais, registrados como R-138):**
 1. Restore feito **à mão** (`pg_restore` fora dos dois comandos) não grava a marca: a prontidão não sabe que precisa reaplicar.
 2. Quem tem **escrita no destino do backup** pode trocar a lista: omitir lápide (o titular volta no restore) ou plantar ids (anonimiza
    cadastros no banco restaurado). O restore mostra quantas lápides e de quando, para o dono conferir com o registro (R-08 §5).
