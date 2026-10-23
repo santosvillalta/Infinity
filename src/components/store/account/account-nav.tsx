@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Headset, LayoutGrid, LogOut, Package, ShieldCheck, UserRound } from "lucide-react";
+import { FileLock2, Headset, LayoutGrid, LogOut, Package, ShieldCheck, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
 
 const ITEMS = [
@@ -10,6 +10,8 @@ const ITEMS = [
   { href: "/minha-conta/suporte", label: "Atendimento", Icon: Headset, match: (p: string) => p.startsWith("/minha-conta/suporte") },
   { href: "/minha-conta/dados", label: "Meus dados", Icon: UserRound, match: (p: string) => p.startsWith("/minha-conta/dados") },
   { href: "/minha-conta/seguranca", label: "Segurança", Icon: ShieldCheck, match: (p: string) => p.startsWith("/minha-conta/seguranca") },
+  // LGPD, PR-L3 (R-08 §15): baixar os dados, trocar o e-mail, excluir a conta
+  { href: "/minha-conta/privacidade", label: "Privacidade", Icon: FileLock2, match: (p: string) => p.startsWith("/minha-conta/privacidade") },
 ];
 
 /**

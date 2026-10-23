@@ -34,6 +34,8 @@ async function codeFor(email: string, after: number, subject = SUBJECT.lookup): 
 }
 async function login(page: Page, email: string, password: string, back = "") {
   await page.goto(`/entrar${back ? `?voltar=${back}` : ""}`);
+  // espera a página hidratar: preenchido antes, o React zera os campos e o "Entrar" sai vazio (falha intermitente no CI do #103)
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();

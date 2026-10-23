@@ -1,0 +1,11 @@
+# LGPD PR-L3, revisão do delta do #103 (6366557509) — prova de mutação
+# gerado em 2026-10-23T14:14:42Z
+
+Cada proteção nova desligada uma por vez (o arquivo é restaurado depois); tests/db/lgpd-l3-review2.test.ts tem de FALHAR.
+
+PEGO    contestada cancela a exclusão
+PEGO    pedir a exclusão com troca aberta
+PEGO    confirmar a exclusão com troca aberta (sob a trava)
+PEGO    guard do job com troca aberta
+PEGO    troca contestada conta como aberta
+PEGO    espera de 24 h conta a contestada

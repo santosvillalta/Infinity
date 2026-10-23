@@ -18,6 +18,10 @@ export const ACCESS_CODE_PURPOSE_LABEL: Record<Purpose, string> = {
   quote_access: "Ver um orçamento",
   quote_list: "Lista de orçamentos por e-mail",
   login: "Entrar com o Google (e-mail que não é Gmail)",
+  account_delete: "Excluir a conta (Minha conta)",
+  email_change_current: "Trocar e-mail: código no e-mail atual",
+  email_change_new: "Trocar e-mail: código no e-mail novo",
+  data_export: "Baixar os dados (Minha conta)",
 };
 
 const inputSchema = z.object({

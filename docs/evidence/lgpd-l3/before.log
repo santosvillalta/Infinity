@@ -1,0 +1,344 @@
+# LGPD PR-L3 — testes ANTES do código (main c8bef9a): os módulos novos não existem, tudo falha pelo motivo certo
+# gerado em 2026-10-23T08:15:05.045Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/lgpd-l3-account.test.ts
+
+ ❯ tests/db/lgpd-l3-account.test.ts (17 tests | 17 failed) 10795ms
+   × §15.2 baixar meus dados > o MESMO conteúdo do ops:privacy-export; auditoria ANTES do arquivo; aviso por e-mail; 3 por dia 57ms
+     → downloadMyData existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.2 baixar meus dados > sem sessão válida (token de ninguém, sessão revogada) → nenhum arquivo e nenhuma auditoria 5ms
+     → downloadMyData existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > pré-condição do §14.3 já no pedido: pedido pago e não entregue → nenhum código, mensagem genérica 1450ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > fluxo inteiro: código + EXCLUIR → pendente; e-mail com o link de cancelar; clique duplo = uma pendente; código de outra sessão não vale 18ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > cancelar pelo link do e-mail (sem entrar): cancela; o mesmo link de novo não faz nada; token errado não faz nada 23ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > cancelar pela conta (sessão) 19ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > antes dos 7 dias nada roda; depois, o MESMO serviço do L2 anonimiza, a exclusão conclui na mesma transação e sai o e-mail 'concluída' 17ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > pré-condição que surge na carência: a execução RECUSA, nada é apagado, cliente e dono avisados; nunca vira 'concluída' por tempo 18ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > corrida: cancelado depois de o job ler e antes de anonimizar → nada é apagado (a exclusão é travada e conferida dentro da transação) 18ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.4 excluir minha conta (carência de 7 dias) > o dono anonimiza pelo comando no meio da carência → a exclusão pendente conclui junto (sem e-mail: o endereço já não existe) 20ms
+     → requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > fluxo inteiro: código no atual e no novo; troca; rastro da conta vai junto; sessões de fora caem; e-mails aos dois; auditoria sem e-mail 1282ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > R-99/R-104: e-mail novo que já existe (visitante, não confirmada, excluída) ou só em orçamento → mesma resposta, NENHUM código ao novo, aviso a ele; nada muda 167ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > com exclusão pendente a troca é recusada; troca concluída há menos de 24 h também 17ms
+     → Cannot read properties of undefined (reading 'create')
+   × §15.3 trocar e-mail > 'não fui eu': desfaz (e-mail, orçamentos e fotos de volta), derruba TODAS as sessões e apaga a senha; o link não vale duas vezes 21ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > 'não fui eu' com o e-mail antigo já ocupado por outra linha → não desfaz, derruba as sessões, avisa o dono (sem dado pessoal) 18ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > depois de 7 dias o link vence e o e-mail antigo guardado é apagado; a anonimização apaga as trocas da conta 19ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+   × §15.3 trocar e-mail > código de outra sessão não vale; sem sessão nada acontece 19ms
+     → requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.2 baixar meus dados > o MESMO conteúdo do ops:privacy-export; auditoria ANTES do arquivo; aviso por e-mail; 3 por dia
+AssertionError: downloadMyData existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:63:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.2 baixar meus dados > sem sessão válida (token de ninguém, sessão revogada) → nenhum arquivo e nenhuma auditoria
+AssertionError: downloadMyData existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:83:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > pré-condição do §14.3 já no pedido: pedido pago e não entregue → nenhum código, mensagem genérica
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:98:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > fluxo inteiro: código + EXCLUIR → pendente; e-mail com o link de cancelar; clique duplo = uma pendente; código de outra sessão não vale
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:105:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > cancelar pelo link do e-mail (sem entrar): cancela; o mesmo link de novo não faz nada; token errado não faz nada
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:135:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > cancelar pela conta (sessão)
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:147:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > antes dos 7 dias nada roda; depois, o MESMO serviço do L2 anonimiza, a exclusão conclui na mesma transação e sai o e-mail 'concluída'
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:153:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > pré-condição que surge na carência: a execução RECUSA, nada é apagado, cliente e dono avisados; nunca vira 'concluída' por tempo
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:172:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > corrida: cancelado depois de o job ler e antes de anonimizar → nada é apagado (a exclusão é travada e conferida dentro da transação)
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:190:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.4 excluir minha conta (carência de 7 dias) > o dono anonimiza pelo comando no meio da carência → a exclusão pendente conclui junto (sem e-mail: o endereço já não existe)
+AssertionError: requestDeletionCode existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ pendingFor tests/db/lgpd-l3-account.test.ts:126:19
+ ❯ tests/db/lgpd-l3-account.test.ts:201:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > fluxo inteiro: código no atual e no novo; troca; rastro da conta vai junto; sessões de fora caem; e-mails aos dois; auditoria sem e-mail
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:220:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > R-99/R-104: e-mail novo que já existe (visitante, não confirmada, excluída) ou só em orçamento → mesma resposta, NENHUM código ao novo, aviso a ele; nada muda
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:255:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > com exclusão pendente a troca é recusada; troca concluída há menos de 24 h também
+TypeError: Cannot read properties of undefined (reading 'create')
+ ❯ tests/db/lgpd-l3-account.test.ts:266:37
+    264|   it("com exclusão pendente a troca é recusada; troca concluída há men…
+    265|     const a = await account("pendente.troca.l3@exemplo.com");
+    266|     await db.accountDeletionRequest.create({ data: { customerId: a.id,…
+       |                                     ^
+    267|     expect(await (await fn(E(), "requestEmailChange"))(a.token, "novo.…
+    268|     const b = await account("cooldown.l3@exemplo.com");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > 'não fui eu': desfaz (e-mail, orçamentos e fotos de volta), derruba TODAS as sessões e apaga a senha; o link não vale duas vezes
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ changed tests/db/lgpd-l3-account.test.ts:275:19
+ ❯ tests/db/lgpd-l3-account.test.ts:283:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > 'não fui eu' com o e-mail antigo já ocupado por outra linha → não desfaz, derruba as sessões, avisa o dono (sem dado pessoal)
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ changed tests/db/lgpd-l3-account.test.ts:275:19
+ ❯ tests/db/lgpd-l3-account.test.ts:296:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > depois de 7 dias o link vence e o e-mail antigo guardado é apagado; a anonimização apaga as trocas da conta
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ changed tests/db/lgpd-l3-account.test.ts:275:19
+ ❯ tests/db/lgpd-l3-account.test.ts:309:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/17]⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts > §15.3 trocar e-mail > código de outra sessão não vale; sem sessão nada acontece
+AssertionError: requestEmailChange existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ fn tests/db/lgpd-l3-account.test.ts:23:119
+     21| const P = async () => (await import("@/modules/privacy/privacy-account…
+     22| const E = async () => (await import("@/modules/privacy/email-change.se…
+     23| const fn = async (mod: Promise<Any>, name: string) => { const m = awai…
+       |                                                                                                                       ^
+     24|
+     25| const mail = new RecordingSender();
+ ❯ tests/db/lgpd-l3-account.test.ts:323:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/17]⎯
+
+ Test Files  1 failed (1)
+      Tests  17 failed (17)
+   Start at  05:14:33
+   Duration  23.02s (transform 4.32s, setup 124ms, collect 10.65s, tests 10.79s, environment 1ms, prepare 707ms)

@@ -58,6 +58,18 @@ const NOTES = [
   // baixa 8 da revisão do #94: o que o arquivo corta e o que fica de fora
   "O arquivo segue os mesmos limites das telas da conta (por exemplo: até 20 endereços, 20 pedidos de pós-venda por pedido e 20 eventos de rastreio). Não traz o IP do consentimento, os e-mails enviados pela loja nem o carrinho.",
 ];
+/** O arquivo da CONTA (PR-L3, ALTA-1 da revisão do #103): o que ele não traz e onde pedir o completo. */
+const ACCOUNT_NOTES = [
+  "Este arquivo traz o que a sua conta mostra no site: cadastro, endereços, pedidos, orçamentos e conversas.",
+  "O CPF/CNPJ aparece só com o final. O arquivo completo (com o documento inteiro, a razão social e as anotações da equipe sobre os seus pedidos e conversas) é pedido pelo atendimento, que o confere antes de enviar.",
+  ...NOTES.slice(1),
+];
+/** CPF/CNPJ só com os 4 últimos dígitos (o resto vira •). */
+export function maskDocument(doc: string | null): string | null {
+  if (!doc) return null;
+  const d = doc.replace(/\D/g, "");
+  return d.length < 5 ? "•".repeat(d.length) : `${"•".repeat(d.length - 4)}${d.slice(-4)}`;
+}
 /** A-1 da revisão do #94: a linha de visitante guarda os dados de QUEM COMPROU, que pode não ser o dono do e-mail (R-104). */
 export const GUEST_NOTICE = "Cadastro de visitante: nome, telefone e documento omitidos, porque podem ser de quem comprou ou pediu orçamento com este e-mail.";
 
@@ -68,7 +80,7 @@ async function allCases(customerId: string) {
 }
 
 /** Conversas da conta, com o filtro de troca de dono e as mensagens internas onde a D-15 vale (§13.3). */
-async function conversations(customerId: string) {
+async function conversations(customerId: string, account = false) {
   const out: unknown[] = [];
   for (const s of await allCases(customerId)) {
     const c = await getCustomerCase(customerId, s.number, { all: true });
@@ -90,7 +102,7 @@ async function conversations(customerId: string) {
     const own = relinks.length === 0 && !meta?.quoteId && meta?.order?.placedWithoutAccount !== true;
     const messages = c.messages.filter(mine).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
       anexos: m.attachments.map((a) => ({ arquivo: a.fileName, tipo: a.contentType, bytes: a.sizeBytes })) }));
-    const internas = own ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
+    const internas = own && !account ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
       select: { body: true, createdAt: true } })).map((m) => ({ de: "Equipe Infinity (anotação interna)", em: m.createdAt, texto: m.body })) : [];
     // baixa 1 da revisão do #94: a mesma limpeza das outras partes (datas viram texto e chegam ao .txt)
     out.push(stripScreenFields({ numero: c.number, assunto: c.subject, categoria: c.categoryLabel, tipo: c.intentLabel, situacao: c.statusLabel, abertaEm: c.createdAt,
@@ -100,25 +112,31 @@ async function conversations(customerId: string) {
 }
 
 /** Pedidos do cadastro pela visão da conta + a D-15 só nos feitos com a conta. */
-async function orders(customerId: string) {
+async function orders(customerId: string, account = false) {
   const rows = await db.order.findMany({ where: { customerId }, orderBy: { placedAt: "desc" }, select: { number: true, placedWithoutAccount: true, notesInternal: true, id: true } });
   const out: unknown[] = [];
   for (const r of rows) {
     const d = await getCustomerOrderDetail(customerId, String(r.number));
     if (!d) continue;
-    const extras = r.placedWithoutAccount ? null : await db.afterSalesRequest.findMany({ where: { orderId: r.id, customerId }, select: { id: true, details: true, internalNote: true } });
+    const extras = r.placedWithoutAccount || account ? null : await db.afterSalesRequest.findMany({ where: { orderId: r.id, customerId }, select: { id: true, details: true, internalNote: true } });
     const afterSales = d.afterSalesRequests.map((a) => {
       const x = extras?.find((e) => e.id === a.id);
       return { ...a, fotos: a.photos.length, photos: undefined, ...(x?.details ? { textoDoCliente: x.details } : {}), ...(x?.internalNote ? { anotacaoInterna: x.internalNote } : {}) };
     });
     out.push({ ...(stripScreenFields({ ...d, afterSalesRequests: afterSales }) as object), feitoComAConta: !r.placedWithoutAccount,
-      ...(!r.placedWithoutAccount && r.notesInternal ? { anotacaoInterna: r.notesInternal } : {}) });
+      ...(!account && !r.placedWithoutAccount && r.notesInternal ? { anotacaoInterna: r.notesInternal } : {}) });
   }
   return out;
 }
 
 /** O arquivo do titular (e o id do cadastro, só para a auditoria), ou `null` se não há cadastro nem orçamento com o e-mail. Só leitura. */
-export async function buildPrivacyExport(rawEmail: string, now = new Date()): Promise<{ arquivo: PrivacyExport; customerId: string | null; operador: string[] } | null> {
+/**
+ * `view: "account"` (PR-L3, ALTA-1 da revisão do #103): o arquivo que a CONTA baixa sozinha, sem leitura humana — só o que a conta mostra:
+ * CPF/CNPJ só com o final, sem razão social, sem anotação interna (pedido, pós-venda, conversa) e sem o texto livre do pós-venda. O arquivo
+ * completo (o padrão, `view: "operator"`) continua só pelo `ops:privacy-export`, que a equipe lê antes de enviar (política, D-15).
+ */
+export async function buildPrivacyExport(rawEmail: string, now = new Date(), o: { view?: "operator" | "account" } = {}): Promise<{ arquivo: PrivacyExport; customerId: string | null; operador: string[] } | null> {
+  const account = o.view === "account";
   const email = rawEmail.trim().toLowerCase();
   const c = await db.customer.findUnique({ where: { email }, select: { id: true, name: true, email: true, phone: true, document: true, documentType: true,
     companyName: true, isGuest: true, emailVerifiedAt: true, createdAt: true, passwordChangedAt: true, deletedAt: true } });
@@ -133,15 +151,15 @@ export async function buildPrivacyExport(rawEmail: string, now = new Date()): Pr
     listCustomerAddresses(c.id),
     db.consent.findMany({ where: { customerId: c.id }, orderBy: { acceptedAt: "asc" }, select: { kind: true, version: true, acceptedAt: true } }),
     db.customerSession.count({ where: { customerId: c.id, revokedAt: null, expiresAt: { gt: now } } }),
-    orders(c.id),
-    conversations(c.id),
+    orders(c.id, account),
+    conversations(c.id, account),
   ]) : [[], [], 0, [], []];
   const arquivo: PrivacyExport = {
     geradoEm: now.toISOString(),
-    avisos: restricted ? [GUEST_NOTICE, ...NOTES] : NOTES,
+    avisos: account ? (restricted ? [GUEST_NOTICE, ...ACCOUNT_NOTES] : ACCOUNT_NOTES) : restricted ? [GUEST_NOTICE, ...NOTES] : NOTES,
     cadastro: !c ? null : restricted
       ? stripScreenFields({ email: c.email, comConta: false, criadoEm: c.createdAt }) as Record<string, unknown>
-      : stripScreenFields({ nome: c.name, email: c.email, telefone: c.phone, documento: c.document, tipoDocumento: c.documentType, razaoSocial: c.companyName,
+      : stripScreenFields({ nome: c.name, email: c.email, telefone: c.phone, documento: account ? maskDocument(c.document) : c.document, tipoDocumento: c.documentType, ...(account ? {} : { razaoSocial: c.companyName }),
         comConta: !c.isGuest, emailConfirmadoEm: c.emailVerifiedAt, criadoEm: c.createdAt, senhaTrocadaEm: c.passwordChangedAt, excluidoEm: c.deletedAt,
         sessoesAtivas: sessions }) as Record<string, unknown>,
     enderecos: restricted ? [] : (addresses as unknown[]).map(stripScreenFields),

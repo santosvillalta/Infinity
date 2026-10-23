@@ -41,8 +41,18 @@ const nameSchema = z.string().trim().min(2).max(120).refine((v) => !hasControlCh
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-/** `login`: o código do "Entrar com o Google" numa conta que já existe, fora do Gmail (M-1, LOGIN_GOOGLE.md §10) — preso a este navegador. */
-export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "login"] as const;
+/**
+ * `login`: o código do "Entrar com o Google" fora do Gmail (M-1, LOGIN_GOOGLE.md §10) — preso a este navegador. LGPD, PR-L3 (R-08 §15):
+ * `account_delete`, `email_change_current`, `email_change_new` e `data_export` (baixar os dados, ALTA-1 da revisão do #103) — códigos da conta presos à SESSÃO que os pediu.
+ */
+export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list", "login", "account_delete", "email_change_current", "email_change_new", "data_export"] as const;
+/**
+ * Tetos de emissão do R-88 por endereço, em GRUPOS separados (M-3 da revisão do #103): os códigos de CONTA (cadastro, "esqueci minha
+ * senha", Google) não dividem a cota com os de SESSÃO (excluir, trocar e-mail, baixar dados) — uma sessão roubada pedindo códigos de
+ * sessão não esgota o "esqueci minha senha" do dono. Os de consulta (pedido/orçamento) contam todos, como antes.
+ */
+const ACCOUNT_PURPOSES: readonly Purpose[] = ["verify_email", "password_reset", "login"];
+const SESSION_PURPOSES: readonly Purpose[] = ["account_delete", "email_change_current", "email_change_new", "data_export"];
 export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
@@ -97,7 +107,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice" | "email_change", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 /**
  * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro
@@ -206,11 +216,11 @@ export async function purgeAccessCodeFailures() {
  * transação ainda grava e apaga uma marca (como a validação uniforme do SEC-01): o commit espera o flush do WAL do mesmo jeito.
  */
 /**
- * `browser` (M-1 do Google): o código só vale no navegador que tem o comprovante — o SHA-256 do comprovante entra no HMAC do código
- * (como o pedido/orçamento entra), sem coluna: o `CHECK` do banco reserva `binding_hash` à confirmação do cadastro (`verify_email`).
- * Um código certo digitado em outro navegador não confere e conta como tentativa errada.
+ * `browser`: o código só vale no navegador (sessão, ou o comprovante do Google — M-1) que o pediu — o SHA-256 entra no HMAC do código (como o pedido/orçamento entra), sem
+ * coluna: o `CHECK` do banco reserva `binding_hash` à confirmação do cadastro (`verify_email`). Em outro navegador, o código certo não
+ * confere e conta como tentativa errada. `target`: o destino mascarado que o e-mail do código mostra (troca de e-mail, PR-L3).
  */
-async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; browser?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; browser?: string; target?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
   const code = newCode();
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
   const outcome = await db.$transaction(async (tx) => {
@@ -220,10 +230,10 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
     // Revisão do delta do PR #34 (achado 1, ALTA): códigos de CONTA (confirmar e-mail, redefinir senha) contam só os de conta —
     // os de pedido/orçamento só existem quando há pedido/orçamento, e quem sabe a senha de uma conta não confirmada veria a
     // diferença nos logins seguintes. Códigos de consulta contam todos (o envio total fica em até 2 × o teto por endereço).
-    const account = purpose === "verify_email" || purpose === "password_reset" || purpose === "login";
-    const [issued] = account
+    const group = ACCOUNT_PURPOSES.includes(purpose) ? ACCOUNT_PURPOSES : SESSION_PURPOSES.includes(purpose) ? SESSION_PURPOSES : null;
+    const [issued] = group
       ? await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
-          WHERE email = ${email} AND purpose IN ('verify_email', 'password_reset', 'login') AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
+          WHERE email = ${email} AND purpose = ANY(${[...group]}::text[]) AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
       : await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
           WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
     if (locked || issued!.n >= C.code.maxIssuedPerWindow) {
@@ -242,7 +252,8 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
   else if (purpose === "login") void sendAccessCodeEmail(email, code, "google_login", C.code.ttlMinutes);
-  else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  else if (purpose === "verify_email" || purpose === "password_reset" || purpose === "account_delete" || purpose === "data_export") void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes, target: o.target ?? "" });
   return "issued";
 }
 
@@ -631,6 +642,27 @@ export async function getCustomerSecurity(customerId: string) {
     db.customerSession.count({ where: { customerId, revokedAt: null, expiresAt: { gt: new Date() } } }),
   ]);
   return { hasPassword: !!c?.passwordHash, passwordChangedAt: c?.passwordChangedAt ?? null, activeSessions: sessions };
+}
+
+// ---------------------------------------------------------------- códigos da conta presos à sessão (LGPD, PR-L3)
+export type SessionCodePurpose = "account_delete" | "email_change_current" | "email_change_new" | "data_export";
+/** O comprovante do código de sessão: o token da sessão e, se houver, o ESCOPO (B-B3 da revisão do #103: o id da troca de e-mail). */
+const sessionBrowser = (sessionToken: string, scope?: string) => sessionTokenHash(scope ? `${sessionToken}|${scope}` : sessionToken);
+/** O e-mail como o cadastro o guarda (minúsculas, sem o domínio anonimizado) — a mesma regra de toda entrada de e-mail da conta. */
+export const parseAccountEmail = (v: unknown) => emailSchema.safeParse(v);
+/**
+ * R-08 §15: código de exclusão ou de troca de e-mail para `email`, preso à SESSÃO que o pediu (o SHA-256 do token no HMAC do código).
+ * Todas as regras do R-88. `locked`/`capped` não mudam a resposta de quem chama (a tela é neutra; o bloqueio aparece ao validar).
+ */
+export async function issueSessionCode(email: string, purpose: SessionCodePurpose, sessionToken: string, o: { target?: string; scope?: string } = {}) {
+  return issueCode(email, purpose, { browser: sessionBrowser(sessionToken, o.scope), target: o.target });
+}
+/** Consome o código da sessão — transação própria: a tentativa errada persiste (R-88). */
+export async function consumeSessionCode(email: string, purpose: SessionCodePurpose, rawCode: unknown, sessionToken: string, scope?: string): Promise<"ok" | "invalid" | "locked"> {
+  const code = codeSchema.safeParse(rawCode);
+  if (!code.success || !validToken(sessionToken)) return "invalid";
+  const r = await db.$transaction((tx) => consumeCode(tx, email, purpose, code.data, { browser: sessionBrowser(sessionToken, scope) }));
+  return r.ok ? "ok" : r.locked ? "locked" : "invalid";
 }
 
 // ---------------------------------------------------------------- consulta de pedido sem conta

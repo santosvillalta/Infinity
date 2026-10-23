@@ -14,6 +14,7 @@ import { run as reconcileRefunds } from "./reconcile-refunds";
 import { run as checkoutPro } from "./checkout-pro";
 import { run as paymentReminders } from "./payment-reminders";
 import { run as securityAlerts } from "./security-alerts";
+import { run as privacyDeletions } from "./privacy-deletions";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -45,6 +46,9 @@ export const JOBS: JobDef[] = [
   // R-23: alertas de segurança ao dono (login errado, aparelho novo, estorno, dinheiro, papéis, dados da Empresa). SÓ LÊ a auditoria
   // e enfileira avisos; sem e-mail do dono, não faz nada (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
   { name: "security-alerts", lockKey: 22_020, everySeconds: 60, run: securityAlerts },
+  // LGPD, PR-L3 (R-08 §15.4): exclusões pedidas pela conta, depois dos 7 dias (o serviço do PR-L2 reconfere tudo na hora); e o prazo do
+  // "não fui eu" das trocas de e-mail. No máximo 10 exclusões por rodada
+  { name: "privacy-deletions", lockKey: 22_031, everySeconds: 3600, run: privacyDeletions },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {
