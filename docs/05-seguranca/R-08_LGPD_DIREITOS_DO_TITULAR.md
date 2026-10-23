@@ -1078,10 +1078,10 @@ de merge obrigatória é **#101 → #103 → #102**.
 | **ALTA-1** | "Baixar meus dados" entregava o arquivo do comando (CPF/CNPJ completo, razão social, anotações e mensagens internas), na hora, sem leitura humana e só com a sessão | O arquivo **da conta** traz só o que a conta mostra: CPF/CNPJ só com o final, sem razão social, sem anotação interna de pedido e de pós-venda, sem o texto livre do pós-venda e sem mensagem interna de conversa (`buildPrivacyExport(…, { view: "account" })`; o comando continua com o arquivo completo). Antes de baixar, **código no e-mail**, preso à sessão (finalidade nova `data_export`, uso único: um código = um arquivo). A tela e o arquivo dizem que o arquivo completo (documento inteiro e anotações da equipe) é pedido pelo atendimento, que o lê antes de enviar |
 | **ALTA-2** | Com o e-mail novo ocupado, nenhuma troca pendente era gravada: a tela do passo 2 mostrava "o e-mail novo" (e não `m***@…`) e, ao recarregar, voltava ao passo 1 — e o código novo errado só chegava a "bloqueado" com o e-mail livre | A troca pendente é gravada **nos dois casos** (o e-mail novo fica nela; ocupado = nenhum código vai a ele, só o aviso). `pendingEmailChange` e a tela são **iguais**; o confirmar consome o código do atual **e** o do novo nos dois casos (a tentativa errada conta igual); a reconferência sob as travas recusa o ocupado. Teste: as duas respostas, a troca pendente e a tela (o passo e o alvo mascarado) comparadas |
 | **M-1** | O "não fui eu" não cancelava uma exclusão pendente (invasor troca o e-mail, pede a exclusão; a vítima desfaz a troca e perde a conta em 7 dias) | O desfazer **cancela a exclusão pendente** na mesma transação (`cancelled_via = link`, auditoria) e o e-mail "exclusão cancelada" (B-A3) avisa o titular, além do de "troca desfeita" |
-| **M-2** | Uma exceção numa exclusão parava a rodada (e a exportação da lista de fora e a purga) | `try/catch` por linha (o erro é registrado só pelo nome e a linha fica pendente para a próxima rodada), a exportação no `finally`, a purga das trocas num passo independente do job |
+| **M-2** | Uma exceção numa exclusão parava a rodada (e a exportação da lista de fora e a purga) | `try/catch` por linha (o erro é registrado só pelo nome e a linha fica pendente para a próxima rodada), a exportação no `finally`, a purga das trocas depois, no mesmo job (passa a rodar mesmo com falha na rodada: §15.10) |
 | **M-3** | Os códigos de sessão dividiam o teto de 20 emissões/24 h com o "esqueci minha senha" | Grupos separados (feito no merge): conta (`verify_email`, `password_reset`, `login`) × sessão (`account_delete`, `email_change_*`, `data_export`). O aviso "e-mail já usado" passa a ter limite por destino (3 por 24 h, por processo) |
 | **M-4** | O desfazer avisava só o e-mail antigo | Avisa também o e-mail **novo** ("a troca para este endereço foi desfeita") e o **dono** (aviso sem dado pessoal). Desfazer automático × revisão humana fica para o dono decidir; hoje é automático (como estava) |
-| **M-5** | Orçamento pedido **sem conta** (`customer_id` nulo) com o e-mail antigo ficava para trás (a exclusão não o achava depois) | A troca move também os orçamentos com `customer_id` nulo e o e-mail antigo exato; o desfazer devolve os do e-mail novo (da conta ou sem conta) |
+| **M-5** | Orçamento pedido **sem conta** (`customer_id` nulo) com o e-mail antigo ficava para trás (a exclusão não o achava depois) | A troca move também os orçamentos com `customer_id` nulo e o e-mail antigo exato; o desfazer devolve só os da conta (um orçamento sem conta do e-mail novo, de quem tem a caixa nova, fica — lado seguro; corrigido na §15.10) |
 
 **Baixas da mesma rodada:**
 - **B-A1:** `not_found`/`already` só concluem a exclusão se o cadastro da exclusão estiver de fato excluído; senão, fica "bloqueada" e o dono é avisado.
@@ -1102,3 +1102,45 @@ andamento na exclusão (hoje recusa e o texto diz isso); se as ações da conta 
 uma por vez faz os testes falharem. Na primeira rodada a B-B1 **escapou** — o gancho do teste criava a linha antes da reconferência, que a
 pegava sem passar pelo índice único; o gancho foi para logo antes do `UPDATE` (a janela real da corrida) e a B-B1 passou a ser pega. O
 teste da M-3 (cotas separadas) foi escrito junto com o código do merge, não antes: a mutação prova que ele falha sem a separação.
+
+### 15.10 Revisão do delta do #103 (`f71d59a`, comentário 6366557509): desenho da correção ANTES do código
+
+Veredito: CORREÇÃO OBRIGATÓRIA (1 MÉDIA). As duas ALTAS ficaram fechadas. Decisões da coordenação aplicadas aqui; testes antes em
+`tests/db/lgpd-l3-review2.test.ts` (log `docs/evidence/lgpd-l3/before-revisao2.log`).
+
+**MÉDIA-1 — "não fui eu" CONTESTADO deixava a exclusão do invasor correr.** Ataque: sessão roubada troca o e-mail para o do invasor → pede a
+exclusão (o código vai ao e-mail dele) → alguém ocupa o e-mail antigo sem login (cadastro, compra sem conta, Google com Gmail) → a vítima
+clica "Não fui eu", que cai em "contestada" e não tocava na exclusão → a conta seria anonimizada em 7 dias. Correção (lado seguro):
+
+1. **`contest()` cancela a exclusão pendente**, na mesma transação, com auditoria (`privacy.deletion.cancelled`, via `nao_fui_eu`), e o aviso
+   ao dono ("troca contestada") diz que uma exclusão pendente, se havia, foi cancelada. Nenhum e-mail ao endereço atual da conta (pode ser o
+   do invasor); a tela do link diz o que aconteceu.
+2. **Troca de e-mail "aberta" segura a exclusão.** Aberta = `done` com o "não fui eu" ainda valendo (`revert_until > agora` e o e-mail antigo
+   guardado) **ou** `contested` com o e-mail antigo ainda guardado (até o atendimento resolver; a purga o apaga 30 dias depois do prazo do
+   link). Com troca aberta: **pedir** a exclusão (`requestDeletionCode`) e **confirmar** (`confirmDeletion`, conferido de novo dentro da
+   transação, depois da trava do cadastro — a mesma trava da troca e do desfazer) são recusados com motivo próprio (`recent_change`) e uma
+   mensagem própria na tela: "Seu e-mail foi trocado há pouco. Por segurança, a exclusão só pode ser pedida 7 dias depois da troca. Se
+   precisar antes, fale com o nosso atendimento."
+3. **A mesma regra no `guard` do job**: na hora de executar, troca aberta → a exclusão fica **bloqueada** (motivo registrado) e o dono é
+   avisado; nenhum e-mail ao endereço atual (o texto de "bloqueada" fala de pedido/pagamento em andamento, que não é o caso).
+4. **A espera de 24 h entre trocas conta também a `contested`** (contestar não abre caminho para trocar de novo na hora).
+5. Testes: troca → exclusão pedida → `signUp` com o e-mail antigo → "não fui eu" ⇒ "contestada" **e nenhuma exclusão pendente**; pedir e
+   confirmar a exclusão com troca aberta (`done` no prazo e `contested`) ⇒ recusado; o job com troca aberta ⇒ bloqueada; a espera de 24 h
+   depois de uma contestada; e (B-8) o e-mail antigo ocupado **no meio** do desfazer (índice único) ⇒ contestada e a exclusão cancelada.
+
+**Texto da página do link (V-40/V-50):** a lista diz agora "se alguém pediu a exclusão da conta, o pedido é cancelado (também quando não der
+para desfazer a troca sozinho)", o que vale nos dois ramos; a mensagem do ramo contestado diz que a exclusão pendente, se havia, foi cancelada.
+
+**Baixas da mesma rodada:**
+- **B-1 (tempo da ALTA-2):** o código ao e-mail novo livre sai sem a resposta esperar por ele (como o aviso "já usado" no ocupado); nenhum
+  código de mentira é emitido.
+- **B-4:** a purga das trocas passa a rodar mesmo se a rodada de exclusões falhar (`finally` no job); o lote de 10 que falha sempre fica
+  registrado no R-140 como resíduo.
+- **B-5:** o `.down.sql` também recusa com troca **contestada** que ainda guarda o e-mail antigo.
+- **B-6:** os e-mails de código `account_delete`, `email_change_current` e `data_export` ganham o aviso "se alguém pedir este código a você, é
+  golpe"; o e-mail ao endereço ANTIGO depois da troca diz para não criar conta nem comprar com ele antes de usar o "Não fui eu".
+- **B-7:** o §15.9 dizia que o desfazer devolve orçamentos "da conta ou sem conta"; o código devolve só os da conta (lado seguro) — corrigido.
+- **B-2, B-3, B-9:** ficam no R-140 (negação de serviço resolvida por `ops:unlock-codes`; limite do aviso em memória).
+
+Muda tela e e-mail: capturas refeitas **só** do que mudou (a página do link, a mensagem nova da exclusão e os e-mails 40, 44, 47, 52, 53),
+com o LEIA-ME conferido contra cada imagem.
