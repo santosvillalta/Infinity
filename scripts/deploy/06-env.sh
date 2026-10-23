@@ -9,7 +9,8 @@ ADMIN_EMAIL="${2:?uso: $0 <dominio> <email-admin>}"
 APP="${APP_DIR:-/opt/infinity/app}"
 ARQ="$APP/.env.production"
 [ -e "$ARQ" ] && { echo "$ARQ já existe — nada mudou (apagar perde o acesso ao banco e derruba as sessões)"; exit 1; }
-case "$ADMIN_EMAIL" in *@*.*) ;; *) echo "e-mail do administrador inválido"; exit 1;; esac
+[[ "$DOMINIO" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || { echo "domínio inválido"; exit 1; }
+[[ "$ADMIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$ ]] || { echo "e-mail do administrador inválido"; exit 1; }
 
 umask 077
 PG_SENHA="$(openssl rand -hex 32)"                   # hex: sem caractere que precise de escape na URL do banco

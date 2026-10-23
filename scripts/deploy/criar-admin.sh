@@ -2,7 +2,8 @@
 # 1º administrador, rodado PELO DONO no terminal dele: gera uma senha forte, cria o administrador (seed idempotente:
 # papéis, permissões, configurações e catálogo em RASCUNHO) e mostra a senha SÓ nesta tela, uma vez. A senha não é gravada
 # em arquivo, nem no `.env.production`, nem em log. Ele entra no painel, troca a senha e liga a verificação em duas etapas.
-# Uso (no PowerShell do PC do dono):  ssh -t infinity-vps infinity-criar-admin
+# Uso (no PowerShell do PC do dono):  ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-criar-admin
+# Limite honesto: durante o seed (~1 min) a senha está no ambiente do contêiner — quem tem docker no servidor poderia lê-la.
 # Se o administrador já existe, NÃO mexe nele (a senha dele continua a mesma) — para perda de senha veja ops:admin-* no Manual.
 set -euo pipefail
 APP="${APP_DIR:-/opt/infinity/app}"

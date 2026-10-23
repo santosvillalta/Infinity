@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
-# Faixas do Cloudflare (R-01, G-SECURITY: origem sem acesso direto). Rode como root; idempotente. Também roda toda semana
-# (cron instalado pelo 03-proxy.sh). Baixa a lista oficial e:
+# Faixas do Cloudflare (R-01, G-SECURITY: origem só pelo Cloudflare). Rode como root; idempotente. Também roda toda segunda
+# (cron instalado pelo 05-proxy.sh). Baixa a lista oficial e:
 #  1. firewall: 80/443 abertos SÓ para essas faixas (quem chega direto no IP do servidor não conversa com o site);
 #  2. nginx: `set_real_ip_from` só para elas — o IP do visitante vem do CF-Connecting-IP apenas quando a conexão é do Cloudflare.
 # Lista vazia, curta ou com linha estranha = NÃO muda nada (lado seguro: mantém a lista anterior).
+# Falha = marca em /etc/infinity/ALERTA-cloudflare-ips (aparece ao entrar por SSH) + syslog; sucesso apaga a marca.
 set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin   # o cron só tem /usr/bin:/bin (ufw e nginx ficam em sbin)
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 ESTADO=/etc/infinity
+ALERTA="$ESTADO/ALERTA-cloudflare-ips"
 install -d -m 755 "$ESTADO"
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)"
+fim() { rc=$?; rm -rf "$tmp"
+  if [ "$rc" -ne 0 ]; then
+    echo "$(date -Iseconds) a atualização das faixas do Cloudflare FALHOU (código $rc); a lista anterior continua valendo. Rode: sudo infinity-cloudflare-ips" > "$ALERTA"
+    logger -p user.err -t infinity-cloudflare-ips "falhou (código $rc); lista anterior mantida" || true
+  fi; }
+trap fim EXIT
 
 curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4 -o "$tmp/v4"
 curl -fsS --max-time 20 https://www.cloudflare.com/ips-v6 -o "$tmp/v6"
@@ -35,4 +44,5 @@ if [ -d /etc/nginx/snippets ]; then
   } > /etc/nginx/snippets/cloudflare-real-ip.conf
   if systemctl is-active --quiet nginx; then nginx -t -q && systemctl reload nginx; fi
 fi
-echo "faixas do Cloudflare aplicadas: $(wc -l < "$tmp/novo")"
+rm -f "$ALERTA"
+echo "$(date -Iseconds) faixas do Cloudflare aplicadas: $(wc -l < "$tmp/novo")"

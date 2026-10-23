@@ -25,6 +25,8 @@ EOF
 echo "== fuso e relógio (V-28)"
 timedatectl set-timezone America/Sao_Paulo
 timedatectl set-ntp true
+# o cron guarda o fuso de quando subiu: sem reiniciar, "04:17" seria 04:17 UTC (provado no servidor em 23/10/2026)
+systemctl restart cron
 
 echo "== usuário $USUARIO"
 id "$USUARIO" >/dev/null 2>&1 || adduser --disabled-password --gecos "" "$USUARIO"
@@ -34,7 +36,9 @@ echo "$USUARIO ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-$USUARIO
 chmod 440 /etc/sudoers.d/90-$USUARIO
 visudo -cf /etc/sudoers.d/90-$USUARIO
 install -d -m 700 -o "$USUARIO" -g "$USUARIO" /home/$USUARIO/.ssh
-if [ -s /root/.ssh/authorized_keys ]; then
+if [ -s /home/$USUARIO/.ssh/authorized_keys ]; then
+  echo "chaves do $USUARIO já existem — mantidas (rodar de novo não as troca pelas do root)"
+elif [ -s /root/.ssh/authorized_keys ]; then
   install -m 600 -o "$USUARIO" -g "$USUARIO" /root/.ssh/authorized_keys /home/$USUARIO/.ssh/authorized_keys
 else
   echo "AVISO: /root/.ssh/authorized_keys vazio — cadastre a chave pública no hPanel antes"; exit 1

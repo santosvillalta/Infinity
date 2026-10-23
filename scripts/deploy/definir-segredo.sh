@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# O DONO põe um segredo (Mercado Pago, Resend, Google, backup) no `.env.production` SEM que ninguém veja:
-# a entrada é escondida, o valor não vai para a linha de comando, para o histórico nem para log, e a tela só diz o tamanho.
-# Uso (no PowerShell do PC do dono):  ssh -t infinity-vps infinity-segredo RESEND_API_KEY
-# Só aceita os nomes da lista abaixo (chaves e declarações têm caminhos próprios — IMPLANTACAO_SERVIDOR.md §8).
+# O DONO põe um segredo (Mercado Pago, Resend, Google, backup) no `.env.production` sem passar pelo chat: a entrada é
+# escondida, o valor não vai para a linha de comando, para o histórico nem para log, e a tela só diz o tamanho.
+# ATENÇÃO (honesto): quem administra o servidor (sudo/docker) CONSEGUE ler o .env.production — ver IMPLANTACAO_SERVIDOR.md §8.
+# Uso (no PowerShell do PC do dono):  ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-segredo RESEND_API_KEY
+# Só aceita os nomes da lista abaixo (chaves de ligar/desligar e declarações têm caminhos próprios — §8).
 set -euo pipefail
 APP="${APP_DIR:-/opt/infinity/app}"
 ARQ="$APP/.env.production"
 PERMITIDOS="MP_PUBLIC_KEY MP_ACCESS_TOKEN MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID RESEND_API_KEY
-GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET BACKUP_PUBLIC_KEY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION
+GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET BACKUP_TARGET BACKUP_PUBLIC_KEY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION
 BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_GDRIVE_CLIENT_ID BACKUP_GDRIVE_CLIENT_SECRET BACKUP_GDRIVE_REFRESH_TOKEN
 BACKUP_GDRIVE_FOLDER_ID"
 NOME="${1:-}"
-if [ -z "$NOME" ] || ! printf '%s\n' $PERMITIDOS | grep -qx "$NOME"; then
+# nome: só [A-Z0-9_] e comparação LITERAL (-F) com a lista fechada
+if ! [[ "$NOME" =~ ^[A-Z0-9_]+$ ]] || ! printf '%s\n' $PERMITIDOS | grep -qxF -- "$NOME"; then
   echo "Diga QUAL segredo. Opções:"; printf '  %s\n' $PERMITIDOS; exit 2
 fi
 [ -t 0 ] || { echo "rode num terminal (ssh -t ...): a digitação precisa ficar escondida"; exit 2; }
@@ -24,9 +26,15 @@ VALOR="${VALOR#"${VALOR%%[![:space:]]*}"}"; VALOR="${VALOR%"${VALOR##*[![:space:
 [ -n "$VALOR" ] || { echo "vazio — nada mudou"; exit 1; }
 case "$VALOR" in *"'"*|*$'\n'*) echo "o valor tem aspas simples ou quebra de linha — nada mudou (fale com o técnico)"; exit 1;; esac
 [ "${#VALOR}" -le 4096 ] || { echo "valor grande demais — nada mudou"; exit 1; }
+if [ "$NOME" = "BACKUP_TARGET" ] && [ "$VALOR" != "s3" ] && [ "$VALOR" != "gdrive" ]; then
+  echo "BACKUP_TARGET só aceita s3 ou gdrive — nada mudou"; exit 1
+fi
 
-# troca a linha NOME='...' (ou acrescenta) num arquivo novo 600 e substitui de uma vez; o valor passa por variável de ambiente
-tmp="$(mktemp "$APP/.env.production.XXXXXX")"; chmod 600 "$tmp"
+# troca a linha NOME='...' (ou acrescenta) num arquivo novo 600 e substitui de uma vez; o valor passa por variável de ambiente.
+# Interrupção no meio (Ctrl+C) apaga o temporário, que teria os segredos.
+tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 130' INT TERM
 NOME="$NOME" VALOR="$VALOR" awk 'BEGIN{n=ENVIRON["NOME"]; v=ENVIRON["VALOR"]; feito=0}
   index($0, n"=")==1 { print n "='"'"'" v "'"'"'"; feito=1; next } { print }
   END{ if(!feito) print n "='"'"'" v "'"'"'" }' "$ARQ" > "$tmp"

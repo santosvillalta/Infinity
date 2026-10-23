@@ -26,8 +26,13 @@ Visitante ──HTTPS──► Cloudflare (proxy, "Full (strict)") ──HTTPS, 
 
 ## 2. Endurecimento (`01-endurecer.sh`, `02-ssh-so-chave.sh`)
 1. `01-endurecer.sh` (root): atualizações + `unattended-upgrades` (só segurança, sem reinício automático); fuso
-   `America/Sao_Paulo` + NTP (V-28); usuário `infinity` com a chave do root; `fail2ban` no SSH; `ufw` com 22 aberto e 80/443
-   **só das faixas do Cloudflare** (`cloudflare-ips.sh`, revisado toda segunda 04:17 por cron; lista estranha = mantém a anterior).
+   `America/Sao_Paulo` + NTP (V-28) e **reinício do cron** (ele guarda o fuso de quando subiu — sem isso os horários do cron
+   ficam em UTC; achado na prova do cron em 23/10/2026); usuário `infinity` com a chave do root; `fail2ban` no SSH; `ufw` com 22 aberto e 80/443
+   **só das faixas do Cloudflare** (`cloudflare-ips.sh`, revisado toda segunda 04:17 por cron com `PATH` completo — `ufw` e
+   `nginx` ficam em `/usr/sbin`; lista estranha = mantém a anterior; falha = `/etc/infinity/ALERTA-cloudflare-ips`, que aparece a
+   quem entra por SSH, + syslog). Rodar o `01` de novo não troca as chaves do `infinity` pelas do root. O `fail2ban` 1.1 do Ubuntu
+   26.04 já reconhece o `sshd-session` do OpenSSH novo.
+   Os scripts ficam numa cópia em `/opt/infinity/bin` (fora do clone) e viram comandos com `instalar-comandos.sh` (§8).
 2. **Provar numa conexão nova** que `ssh infinity@…` entra e que `sudo -n true` funciona.
 3. `02-ssh-so-chave.sh`: `PermitRootLogin no`, sem senha nem teclado-interativo, `AllowUsers infinity` (em `00-infinity.conf`,
    lido antes do `50-cloud-init.conf`). Conferido em 23/10: root e senha recusados (`Permission denied (publickey)`).
@@ -39,7 +44,9 @@ Visitante ──HTTPS──► Cloudflare (proxy, "Full (strict)") ──HTTPS, 
 Repositório oficial `download.docker.com` (a chave é conferida pela impressão digital publicada). O script primeiro confere se o
 repositório tem o codinome do Ubuntu; se não tiver, **para sem instalar nada** e a saída é reinstalar o VPS com Ubuntu 24.04
 LTS pelo hPanel. Em 23/10/2026 o Ubuntu 26.04 (`resolute`) já tinha pacotes: Docker 29.9.2, Compose 5.6.1. Logs dos contêineres
-limitados a 5 × 20 MB.
+limitados a 5 × 20 MB. Remove os pacotes `docker.io`/`containerd` da distribuição sem perguntar (feito para servidor novo).
+O `unattended-upgrades` só aplica o repositório de segurança do Ubuntu: o Docker é atualizado à mão (`sudo apt-get update &&
+sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker-compose-plugin`), uma vez por mês.
 
 ## 4. Código: deploy key só leitura
 - Par ed25519 gerado **no servidor** (`~infinity/.ssh/github_deploy`; a privada nunca sai dele). Pública cadastrada em
@@ -56,15 +63,19 @@ limitados a 5 × 20 MB.
    15 anos → copia o certificado (público) para `/etc/ssl/infinity/origin.pem`. **SSL/TLS → Visão geral → Completo (estrito)**;
    **Certificados de borda → Sempre usar HTTPS** e TLS mínimo 1.2. O Cloudflare só emite com a zona **Ativa** (servidores DNS
    do registro.br trocados para os do Cloudflare).
-3. `05-proxy.sh <dominio>`: confere que o certificado é da chave do servidor e cobre o domínio; instala o nginx:
+3. `05-proxy.sh <dominio>`: confere que o certificado é da chave do servidor, do emissor Cloudflare Origin CA, válido por mais
+   de 30 dias e que cobre o domínio; grava a configuração do nginx e, se o `nginx -t` recusar, **volta os arquivos anteriores**:
    - host desconhecido → conexão fechada (`444` / handshake recusado);
    - `www` → raiz; HTTP → HTTPS;
    - `real_ip` só das faixas do Cloudflare; `X-Real-IP` e `X-Forwarded-For` **sobrescritos** com o IP real → app com
-     `CLIENT_IP_SOURCE=x-real-ip` (R-01/R-52). Com a origem fechada no firewall, isso fecha a parte de configuração do G-SECURITY;
+     `CLIENT_IP_SOURCE=x-real-ip` (R-01/R-52). A origem só aceita as faixas do Cloudflare — **de todos os clientes dele**, não só
+     da nossa zona (ver §10 e §11: *Authenticated Origin Pulls* é condição da fase 3);
    - **fase 0**: senha de porta (HTTP Basic, usuário `infinity`) em tudo, menos `/api/health` (monitor externo; só diz se app e
-     banco respondem); `X-Robots-Tag: noindex, nofollow` e `/robots.txt` com `Disallow: /` servidos pelo nginx. Motivo: com
-     `NEXT_PUBLIC_SITE_URL` real o app libera a indexação (`buildRobots`), e não há chave no app para isso. A senha da porta
-     não chega ao app (`Authorization` é apagado). Sem senha definida, ninguém entra.
+     banco respondem; o proxy pede sempre a URI fixa `/api/health`, com limite de requisições); `X-Robots-Tag: noindex, nofollow`
+     e `/robots.txt` com `Disallow: /` servidos pelo nginx. Motivo: com `NEXT_PUBLIC_SITE_URL` real o app libera a indexação
+     (`buildRobots`), e não há chave no app para isso. A senha da porta não chega ao app (`Authorization` é apagado). Sem senha
+     definida, ninguém entra. Os arquivos estáticos públicos (`/_next/static`) podem sair do cache do Cloudflare sem senha (é
+     código público do site, sem dado).
 
 ## 6. `.env.production` (`06-env.sh`)
 Gerado **no servidor**, nunca sobrescrito: senha do Postgres (hex 32 bytes), `AUTH_SECRET` (48 bytes), `APP_ENCRYPTION_KEY`
@@ -80,22 +91,39 @@ infinity-compose up -d db && infinity-compose run --rm migrate
 infinity-compose up -d --no-build app worker backup
 curl -s http://127.0.0.1:3000/api/health           # {"ok":true,...}
 ```
-- 1º administrador: **o dono** roda `ssh -t infinity-vps infinity-criar-admin` no PowerShell dele. O comando roda o seed
-  idempotente (papéis, permissões, configurações `[CONFIGURAR_*]`, catálogo da planilha em **rascunho**, estoque zero) e cria o
+- 1º administrador: **o dono** roda `infinity-criar-admin` (§8) no PowerShell dele. O comando roda o seed idempotente
+  (papéis, permissões, configurações `[CONFIGURAR_*]`, catálogo da planilha em **rascunho**, estoque zero) e cria o
   administrador com o `SEED_ADMIN_EMAIL` e uma senha aleatória de 24 caracteres que aparece **só na tela dele, uma vez** — não
-  fica em arquivo, no `.env.production` nem em log. Se o administrador já existe, não mexe. Depois: entrar no painel, trocar a
-  senha e ligar a verificação em duas etapas (R-02).
+  fica em arquivo, no `.env.production` nem em log (durante o seed, ~1 min, ela está no ambiente do contêiner). Se o
+  administrador já existe, não mexe nem roda o seed. Depois: entrar no painel, trocar a senha e ligar a verificação em duas
+  etapas (R-02). Feito em 23/10/2026.
+- **Seed em produção — decisão do dono:** rodar o seed de novo (outro comando, à mão) reescreve nomes de categoria e o preço/
+  estoque **externos** dos anúncios do Mercado Livre da planilha; preço e estoque do site nunca. Não rodar de novo sem combinar.
 - Prontidão: `infinity-prontidao`. Na fase 0 é **esperado BLOCKED** pelo que falta ao dono (§12).
 
-## 8. Comandos do dono (o técnico nunca vê os valores)
-No PowerShell do PC do dono (a chave já está em `C:\Users\<usuário>\.ssh\infinity_vps`):
+## 8. Comandos do dono (os valores não passam pelo chat)
+**O que é garantido e o que não é.** A entrada escondida garante que o valor **não passa por chat, argumento de comando,
+histórico nem log**, e que o técnico **não precisa** vê-lo. Ela **não** impede quem administra o servidor de vê-lo: o usuário
+`infinity` tem `sudo` e está no grupo `docker`, então `cat .env.production`, `docker inspect` e `docker compose config` mostram
+tudo — e a chave SSH desse usuário está hoje no PC do dono, sem frase-senha, usada pelo agente de implantação. O que reduz isso
+(decisão do dono, depois da implantação):
+1. **Tirar o acesso do agente:** gerar no PC do dono uma chave NOVA, com frase-senha, só dele; cadastrá-la no
+   `authorized_keys` do `infinity`; apagar a linha da chave `infinity-vps-2026-10-23` e o arquivo `infinity_vps` do PC.
+2. **`sudo` com senha** (o dono define uma senha para `infinity` e apaga `/etc/sudoers.d/90-infinity`).
+3. **Girar os segredos que o dono pôs** enquanto o agente tinha acesso (Mercado Pago, Resend, Google, backup): gerar valores
+   novos no painel de cada serviço e pô-los de novo com `infinity-segredo` (o `PLANO_DE_EMERGENCIA.md` tem o efeito de girar
+   os segredos do app).
+
+No PowerShell do PC do dono (a chave está em `C:\Users\<usuário>\.ssh\infinity_vps`; não há atalho `infinity-vps` configurado):
 ```powershell
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> sudo infinity-senha-porta
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-criar-admin
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo RESEND_API_KEY
 ```
-- `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup);
-  recusa vazio, aspas simples e quebra de linha; mostra só o tamanho; troca a linha num arquivo novo 600 e oferece reiniciar.
+- `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup, inclusive
+  `BACKUP_TARGET` = `s3` ou `gdrive`), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
+  tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
+- `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
 - Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`) **não** estão na lista:
   ligam em passo próprio, revisado (homologação R-06; guia do Google).
 - Declarações (`FISCAL_*`, `BACKUP_RESTORE_PROVEN_AT`, `ALERTS_CONFIGURED_AT`) seguem os comandos próprios do projeto
@@ -104,31 +132,56 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo RES
 ## 9. Atualizar e voltar (rollback)
 ```bash
 infinity-atualizar            # main mais recente
-infinity-atualizar <commit>   # um commit; é assim que se VOLTA o código
+infinity-atualizar <commit>   # um commit específico
 ```
-Ordem: `pg_dump` do banco em `/opt/infinity/backups/antes-<commit>-<data>.dump` (700/600; guarda os 10 últimos) → checkout →
-build → migrations → app/worker/backup → espera `/api/health`. Histórico em `/opt/infinity/deploys.log`.
-- **Código** volta com `infinity-atualizar <commit anterior>` (está no `deploys.log`).
-- **Banco** nunca volta sozinho: migrations são só aditivas e o código anterior roda sobre o schema novo. Se uma migration
-  estragar dado: parar `app worker backup`, restaurar o dump num banco NOVO, conferir, trocar o `DATABASE_URL` (procedimento de
-  `scripts/ops/restore.sh` e do R-04) — com revisão, porque pedido pago depois do dump some do banco restaurado.
+Ordem: trava (uma execução por vez) → **banco no ar, senão recusa** → confere as migrations → `pg_dump` em
+`/opt/infinity/backups/antes-<commit>-<data>.dump` (700/600) → checkout → build → migrations → app/worker/backup → espera
+`/api/health`. Histórico em `/opt/infinity/deploys.log` (inclusive falha de build ou de migration). `--sem-backup` só na 1ª
+instalação (recusado se o banco já existe).
+
+**Voltar não é só código.** As notas dos próprios `docs/rollback/*.down.sql` dizem que o código anterior sobre o schema novo pode
+**expor dados** (conversas da loja na conta errada — `20261028170000`; pedido de titular anonimizado reaberto pelo cookie —
+`20261028200000`) ou **agir errado em estorno** (`20261010120000`); e o `config/env.ts` proíbe voltar para antes do SEC-01. Por
+isso o `infinity-atualizar <commit>` lê as migrations **aplicadas no banco** e **RECUSA** (código 3) se o commit-alvo não tiver
+alguma, listando os `down.sql` necessários (ensaiado no servidor em 23/10/2026, com uma cópia que para antes do backup: alvo
+anterior ao #101 → recusado, código 3, listando `20261028210000_google_login_code.down.sql`; alvo atual → segue). Caminhos,
+nesta ordem de preferência:
+1. **Para a frente:** corrigir o defeito num commit novo (revisado) e atualizar. É o caminho normal.
+2. **Restaurar** o dump `antes-*` (ou o backup R-04) num banco NOVO, conferir, e só então apontar o `DATABASE_URL` para ele e
+   voltar o código ao commit do dump (procedimento de `scripts/ops/restore.sh` e do R-04) — com revisão: pedido pago, estorno e
+   cadastro feitos depois do dump somem do banco restaurado e precisam ser reconciliados com o Mercado Pago.
+3. **`down.sql`** na ordem inversa, cada um com o **ensaio** que ele próprio pede (banco `_test` descartável primeiro), parando
+   `app worker backup` antes — e só então voltar o código. Migration **sem** `down.sql` não volta: só para a frente.
 - **Fase 0 inteira** (não há dado de cliente): recriar o ambiente — `infinity-compose down` (sem `-v`, os volumes ficam) e subir
   de novo; apagar volumes só com confirmação do dono.
+- **Dumps `antes-*`:** têm dado pessoal e ficam no mesmo disco da `APP_ENCRYPTION_KEY`; são apagados com **7 dias** (cron diário
+  `infinity-limpa-dumps` e a cada atualização; no máximo 10). A anonimização/exclusão do titular (R-08) não os alcança — por
+  isso o prazo curto. Para voltar mais que 7 dias, o backup é o R-04.
 
 ## 10. Abrir ao público (fase 3 — não fazer antes)
-Remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0": `auth_basic`, `X-Robots-Tag` e o `/robots.txt` fixo;
-rodar o script de novo. Antes da homologação do Mercado Pago (fase 0), abrir **só** a rota do webhook (`auth_basic off`), com
-revisão.
+**Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
+Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do
+Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *Origin Rules*, falar com o app sem passar pelo
+WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não resolve: é o mesmo para todos os clientes). Na fase
+0 a senha de porta cobre isso. Registrado no `NEXT_STEPS.md` (fase 3).
+
+Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0": `auth_basic`, `X-Robots-Tag` e o
+`/robots.txt` fixo; rodar o script de novo. Antes da homologação do Mercado Pago (fase 0), abrir **só** a rota do webhook
+(`auth_basic off`), com revisão.
 
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |
 |---|---|
 | **Prisma sem motor no estágio `tools`** (worker, backup, seed, prontidão): o `deps` gera o cliente sem openssl (motor 1.1.x) e o `tools` tem libssl3 (motor 3.0.x esperado) | **contorno só no servidor** (`PRISMA_QUERY_ENGINE_LIBRARY` no `.env.production` aponta para o mesmo motor 1.1.x que o app usa; todos os jobs `job.ok` depois). Correção no `Dockerfile` (openssl antes do `prisma generate`) em PR próprio, com revisão; ao entrar, apagar a linha do contorno |
-| Chave SSH do PC do dono sem frase-senha (o agente a usa sem interação) | quem usar o Windows logado do dono entra no servidor; PC com senha e bloqueado; trocar por chave com frase-senha + agente quando o técnico não precisar mais |
-| `sudo` sem senha para `infinity` | o usuário não tem senha; quem tem a chave já administra o servidor |
-| Outro cliente do Cloudflare pode apontar o domínio dele para este IP | nginx recusa host desconhecido; *Authenticated Origin Pulls* com certificado próprio da zona é melhoria futura |
-| Senha de porta por HTTP Basic | `fail2ban` não ajuda (as conexões vêm do Cloudflare); limite de 20 req/s por IP real no nginx; senha de 12+ escolhida pelo dono |
-| Backup local antes de deploy fica no mesmo disco | é só para voltar uma migration; o backup de verdade é o R-04 (fora do servidor) |
+| Chave SSH do PC do dono sem frase-senha (o agente a usa sem interação) | quem usar o Windows logado do dono entra no servidor; PC com senha e bloqueado; §8 item 1 (chave nova só do dono, apagar a do agente) — **decisão do dono** |
+| `sudo` sem senha + grupo `docker` para `infinity` | quem tem a chave lê todos os segredos (§8); `sudo` com senha e giro dos segredos depois — **decisão do dono** |
+| Outro cliente do Cloudflare pode apontar o domínio dele para este IP | nginx recusa host desconhecido, mas Host/SNI trocado por *Origin Rules* passa; fase 0: senha de porta; **condição da fase 3**: *Authenticated Origin Pulls* por zona (§10) |
+| Senha de porta por HTTP Basic | `fail2ban` não ajuda (as conexões vêm do Cloudflare; rodízio de IPv6); limite de 20 req/s por IP real no nginx; senha de 16+ escolhida pelo dono; melhoria: Cloudflare Access ou regra de 401 no WAF |
+| Dumps `antes-*` no mesmo disco, com dado pessoal | só para voltar uma atualização; apagados com 7 dias (§9); o backup de verdade é o R-04 (fora do servidor) |
+| Faixas do Cloudflare desatualizadas | cron semanal com `PATH` completo, provado no servidor em 23/10/2026; falha deixa ALERTA no login por SSH e no syslog (não manda e-mail: alertas por e-mail são o R-23) |
+| Deploy de `origin/main` sem conferir assinatura | quem controla a `main` controla a produção: proteção do `main` (check `verify` obrigatório) é o controle; a deploy key é só leitura |
+| Docker fora do `unattended-upgrades` | atualização mensal à mão (§3) |
+| Estes resíduos ainda não têm linha no `RISK_REGISTER` | precisam de número reservado pela coordenação |
 
 ## 12. O que falta ao dono (fase 0)
 1. Trocar os servidores DNS no registro.br para os do Cloudflare (zona ativa) → certificado de origem → "Full (strict)".

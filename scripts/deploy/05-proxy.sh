@@ -5,16 +5,21 @@
 #  - Site FECHADO (fase 0): senha de porta (HTTP Basic) em tudo, exceto /api/health; `X-Robots-Tag: noindex` e /robots.txt
 #    com Disallow: / servidos pelo nginx (o app, com domínio real, liberaria a indexação). Sem senha definida = ninguém entra.
 #  - Host desconhecido (outro domínio apontado para este IP) = conexão fechada sem resposta.
-# Uso: sudo bash 05-proxy.sh <dominio>   — exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e origin.pem (do Cloudflare).
+# Uso: sudo bash 05-proxy.sh <dominio>   — exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
+# /etc/ssl/infinity/origin.pem (o certificado que o Cloudflare devolveu, colado num arquivo).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 DOMINIO="${1:?uso: $0 <dominio>}"
+[[ "$DOMINIO" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || { echo "domínio inválido"; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 C=/etc/ssl/infinity
 [ -s "$C/origin.pem" ] || { echo "falta $C/origin.pem (certificado de origem do Cloudflare)"; exit 1; }
-# o certificado tem de ser da NOSSA chave e cobrir o domínio
+openssl x509 -in "$C/origin.pem" -noout >/dev/null 2>&1 || { echo "origin.pem não é um certificado"; exit 1; }
+# o certificado tem de ser da NOSSA chave, do Cloudflare Origin CA, válido e cobrir o domínio
 [ "$(openssl x509 -in "$C/origin.pem" -noout -pubkey | openssl sha256)" = "$(openssl pkey -in "$C/origin.key" -pubout | openssl sha256)" ] \
   || { echo "o certificado não corresponde à chave privada deste servidor"; exit 1; }
+openssl x509 -in "$C/origin.pem" -noout -issuer | grep -qi "CloudFlare.*Origin" || { echo "emissor não é o Cloudflare Origin CA"; exit 1; }
+openssl x509 -in "$C/origin.pem" -noout -checkend 2592000 >/dev/null || { echo "certificado vencido ou vencendo em 30 dias"; exit 1; }
 openssl x509 -in "$C/origin.pem" -noout -checkhost "$DOMINIO" | grep -q "does match" || { echo "certificado não cobre $DOMINIO"; exit 1; }
 chmod 644 "$C/origin.pem"; chmod 600 "$C/origin.key"
 
@@ -23,6 +28,11 @@ dpkg -s nginx >/dev/null 2>&1 || apt-get -y -q install nginx
 bash "$DIR/cloudflare-ips.sh"   # gera snippets/cloudflare-real-ip.conf
 # porta fechada até o dono escolher a senha (definir-senha-porta.sh): arquivo vazio = toda senha recusada
 [ -e /etc/nginx/infinity-porta.htpasswd ] || install -m 640 -o root -g www-data /dev/null /etc/nginx/infinity-porta.htpasswd
+
+# grava numa pasta temporária, troca, testa; se o `nginx -t` falhar, volta os arquivos anteriores
+GERADOS=(/etc/nginx/conf.d/00-infinity-base.conf /etc/nginx/sites-available/infinity /etc/nginx/snippets/infinity-proxy-headers.conf)
+ANT="$(mktemp -d)"; trap 'rm -rf "$ANT"' EXIT
+for f in "${GERADOS[@]}"; do [ -e "$f" ] && cp -p "$f" "$ANT/$(basename "$f")"; done
 
 cat > /etc/nginx/conf.d/00-infinity-base.conf <<'EOF'
 server_tokens off;
@@ -63,22 +73,27 @@ server {
   add_header X-Robots-Tag "noindex, nofollow" always;
   location = /robots.txt { auth_basic off; default_type text/plain; return 200 "User-agent: *\nDisallow: /\n"; }
 
-  # monitor externo (G-OBSERVABILITY): só diz se app e banco respondem
-  location = /api/health { auth_basic off; include snippets/infinity-proxy.conf; }
+  # monitor externo (G-OBSERVABILITY): só diz se app e banco respondem. URI FIXA no proxy (nunca a crua do visitante)
+  location = /api/health {
+    auth_basic off;
+    limit_req zone=infinity_geral burst=10 nodelay;
+    include snippets/infinity-proxy-headers.conf;
+    proxy_pass http://127.0.0.1:3000/api/health;
+  }
 
   # FASE 0 — fechado ao público: senha de porta escolhida pelo dono
-  # (na homologação do Mercado Pago, abrir só a rota do webhook aqui, com auth_basic off)
+  # (na homologação do Mercado Pago, abrir só a rota do webhook aqui, com auth_basic off e revisão)
   location / {
     auth_basic "Infinity - acesso restrito";
     auth_basic_user_file /etc/nginx/infinity-porta.htpasswd;
     limit_req zone=infinity_geral burst=60 nodelay;
-    include snippets/infinity-proxy.conf;
+    include snippets/infinity-proxy-headers.conf;
+    proxy_pass http://127.0.0.1:3000;
   }
 }
 EOF
 
-cat > /etc/nginx/snippets/infinity-proxy.conf <<'EOF'
-proxy_pass http://127.0.0.1:3000;
+cat > /etc/nginx/snippets/infinity-proxy-headers.conf <<'EOF'
 proxy_http_version 1.1;
 proxy_set_header Host $host;
 # SOBRESCREVE (nunca acrescenta): o visitante não escolhe o IP que o app vê (R-01)
@@ -94,10 +109,20 @@ EOF
 
 ln -sf /etc/nginx/sites-available/infinity /etc/nginx/sites-enabled/infinity
 rm -f /etc/nginx/sites-enabled/default
-nginx -t
+if ! nginx -t; then
+  echo "configuração nova RECUSADA pelo nginx — voltando os arquivos anteriores"
+  for f in "${GERADOS[@]}"; do
+    if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
+  done
+  [ -e /etc/nginx/sites-available/infinity ] || rm -f /etc/nginx/sites-enabled/infinity
+  exit 1
+fi
 systemctl enable --now nginx
 systemctl reload nginx
-# revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior)
+# revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior e deixa ALERTA visível no login)
 install -m 755 "$DIR/cloudflare-ips.sh" /usr/local/sbin/infinity-cloudflare-ips
-echo "17 4 * * 1 root /usr/local/sbin/infinity-cloudflare-ips >/var/log/infinity-cloudflare-ips.log 2>&1" > /etc/cron.d/infinity-cloudflare-ips
+cat > /etc/cron.d/infinity-cloudflare-ips <<'EOF'
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 4 * * 1 root /usr/local/sbin/infinity-cloudflare-ips >>/var/log/infinity-cloudflare-ips.log 2>&1
+EOF
 echo "nginx pronto para $DOMINIO"
