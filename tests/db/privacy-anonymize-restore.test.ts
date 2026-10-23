@@ -97,7 +97,7 @@ describe("PR-L2 — §14.6: lápide, lista de fora e restauração", () => {
     ids = { c: c.id };
     const { runPrivacyAnonymize } = await anonymizeCli();
     expect(typeof runPrivacyAnonymize).toBe("function");
-    expect(await runPrivacyAnonymize!(["--email", EMAIL, "--operador", OPERADOR, "--pedido", "registro restaurado"], { interactive: false }, quiet)).toBe(0);
+    expect(await runPrivacyAnonymize!(["--email", EMAIL, "--operador", OPERADOR, "--pedido", "registro restaurado", "--identidade", "resposta-do-email-cadastrado"], { interactive: false }, quiet)).toBe(0);
   }, 120_000);
 
   it("a lista de fora foi gravada no destino do backup como objeto NOVO (sem a referência do e-mail, sem o e-mail)", async () => {
@@ -156,7 +156,8 @@ describe("PR-L2 — §14.6: lápide, lista de fora e restauração", () => {
     const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM privacy_tombstones WHERE reapplied_at IS NOT NULL`;
     expect(n).toBe(1);
     expect((await check!({ APP_ENV: "production", NODE_ENV: "production" })).status).not.toBe("BLOCKED");
-    // idempotente
+    // idempotente (uma reaplicação que caiu no meio é refeita com a marca ainda aberta)
+    await db.$executeRaw`INSERT INTO privacy_restore_marks (id, source) VALUES (gen_random_uuid(), 'manual')`;
     expect(await runPrivacyReapply!(["--lista", listFile, "--pasta", filesDir], { ...quiet, targetUrl: env.DATABASE_URL })).toBe(0);
     rmSync(filesDir, { recursive: true, force: true });
   }, 60_000);
@@ -188,11 +189,14 @@ describe("PR-L2 — §14.6: lápide, lista de fora e restauração", () => {
     expect(parseBackupRestoreArgs!([...base, "--lapides", "lista.json"])).toMatchObject({ lapides: "lista.json" });
     expect(parseBackupRestoreArgs!([...base, "--sem-lapides"])).toMatchObject({ lapides: null });
     expect(parseBackupRestoreArgs!([...base, "--lapides", "lista.json", "--sem-lapides"])).toHaveProperty("error");
-    const sh = readFileSync(path.resolve(__dirname, "../../scripts/ops/restore.sh"), "utf8");
-    expect(sh).toMatch(/LAPIDES/);
-    expect(sh).toMatch(/SEM_LAPIDES/);
-    expect(sh).toMatch(/ops:privacy-reapply/);
-    expect(sh).toMatch(/privacy_restore_marks/);
+    // B-B3 da revisão do #99: contra o CÓDIGO do script (comentários e textos de `echo` fora), não contra o que ele diz
+    const code = readFileSync(path.resolve(__dirname, "../../scripts/ops/restore.sh"), "utf8").split(/\r?\n/)
+      .filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/echo\s+"[^"]*"/g, "echo")).join("\n");
+    expect(code).toMatch(/\[ -z "\$\{LAPIDES:-\}" \] && \[ "\$\{SEM_LAPIDES:-0\}" != "1" \]; then\s*\n?\s*echo;?\s*exit 1/);
+    expect(code).toMatch(/INSERT INTO privacy_restore_marks \(id, source\) VALUES \(gen_random_uuid\(\), 'restore\.sh'\)/);
+    expect(code).toMatch(/pnpm -s ops:privacy-reapply --lista "\$LAPIDES"/);
+    // a marca é obrigatória: falhar ao gravá-la sai com erro (baixa B-B1)
+    expect(code).toMatch(/privacy_restore_marks[^\n]*\n(?:[^\n]*\n)?\s*echo;?\s*\n?\s*exit 1/);
   });
 });
 

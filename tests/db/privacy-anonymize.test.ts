@@ -50,7 +50,8 @@ const run = async (argv: string[], deps: Deps = {}) => {
   const code = await runPrivacyAnonymize!(argv, { interactive: false }, { out: (s) => out.push(s), err: (s) => err.push(s), ...deps });
   return { code, out: out.join("\n"), err: err.join("\n") };
 };
-const args = (email: string) => ["--email", email, "--operador", OPERADOR, "--pedido", PEDIDO];
+const IDENT = "resposta-do-email-cadastrado";
+const args = (email: string) => ["--email", email, "--operador", OPERADOR, "--pedido", PEDIDO, "--identidade", IDENT];
 
 /** pedido entregue há `ago` dias, pago pelo fluxo (o helper do stage25 + a data de entrega) */
 async function deliveredOrder(customerId: string, email: string, ago = 10) {

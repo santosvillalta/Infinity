@@ -1,0 +1,712 @@
+=== tests/db/privacy-anonymize-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+[e-mail:dev] para=ident-ok@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+[e-mail:dev] para=queda-arquivo@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+prisma:error 
+Invalid `db.privacyTombstone.findFirstOrThrow()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:132:41
+
+  129 await db.quoteAttachment.create({ data: { quoteId: q.id, kind: "photo", storageKey: key, contentType: "image/jpeg", sizeBytes: 4 } });
+  130 const { runPrivacyAnonymize } = await anonymizeCli();
+  131 await runPrivacyAnonymize(args(e), { interactive: false }, { ...collect(), deleteFiles: async () => { throw new Error("processo caiu"); } }).catch(() => 1);
+→ 132 const t = await db.privacyTombstone.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+[e-mail:dev] para=ebusy-arquivo@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova)
+[e-mail:dev] para=corrida-pagar@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)
+[e-mail:dev] para=corrida-cpro@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+[e-mail:dev] para=lista-prova@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > trigger: com a flag e o marcador, mudar case_id, created_at, author_user_id, client_key, system_code ou author_type é recusado; mensagem de sistema também
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pedido 7 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+[e-mail:dev] para=pre-requesting@exemplo.com assunto=Pedido 7 entregue
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+prisma:error 
+Invalid `db.payment.create()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:330:22
+
+  327   expect(io.lines.join("\n"), email).toMatch(re);
+  328 };
+  329 const r1 = await delivered("pre-requesting@exemplo.com");
+→ 330 await db.payment.create(
+Unique constraint failed on the fields: (`order_id`)
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 8 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+[e-mail:dev] para=sessao-ramo@exemplo.com assunto=Pedido 8 entregue
+
+ ❯ tests/db/privacy-anonymize-review.test.ts (19 tests | 10 failed | 7 skipped) 143638ms
+   × A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > sem --identidade, ou com valor fora da lista, recusa sem mudar nada 1142ms
+     → expected { email: 'ident@exemplo.com', …(2) } to have property "error"
+   × A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar 1976ms
+     → expected 2 to be +0 // Object.is equality
+   × A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > o armazenamento local distingue 'não existe' de erro 7ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa 2715ms
+     → 
+Invalid `db.privacyTombstone.findFirstOrThrow()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:132:41
+
+  129 await db.quoteAttachment.create({ data: { quoteId: q.id, kind: "photo", storageKey: key, contentType: "image/jpeg", sizeBytes: 4 } });
+  130 const { runPrivacyAnonymize } = await anonymizeCli();
+  131 await runPrivacyAnonymize(args(e), { interactive: false }, { ...collect(), deleteFiles: async () => { throw new Error("processo caiu"); } }).catch(() => 1);
+→ 132 const t = await db.privacyTombstone.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+   × A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado) 1673ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova) 60004ms
+     → Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão) 60013ms
+     → Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × B-M4 — o rollback da migration não apaga lápides sem a lista salva > o .down.sql recusa (RAISE) quando há lápide, salvo com a variável lista_salva do psql 13ms
+     → expected 'BEGIN;\nDROP TABLE "coupon_subject_ma…' to match /\\if :\{\?lista_salva\}/
+   × baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência 1792ms
+     → 
+Invalid `db.payment.create()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:330:22
+
+  327   expect(io.lines.join("\n"), email).toMatch(re);
+  328 };
+  329 const r1 = await delivered("pre-requesting@exemplo.com");
+→ 330 await db.payment.create(
+Unique constraint failed on the fields: (`order_id`)
+   × baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre 1321ms
+     → expected 2 to be +0 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > B-M1/B-M2/B-M3 — a lista de fora é a prova
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:191:83
+    189|     const e = "lista-prova@exemplo.com"; const { c } = await delivered…
+    190|     const { runPrivacyAnonymize } = await anonymizeCli();
+    191|     expect(await runPrivacyAnonymize(args(e), { interactive: false }, …
+       |                                                                                   ^
+    192|     const list = await Tomb.tombstoneList();
+    193|     const mine = list.lapides.find((l) => l.cliente === c)!;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > sem --identidade, ou com valor fora da lista, recusa sem mudar nada
+AssertionError: expected { email: 'ident@exemplo.com', …(2) } to have property "error"
+ ❯ tests/db/privacy-anonymize-review.test.ts:95:45
+     93|     const { parsePrivacyAnonymizeArgs, runPrivacyAnonymize } = await a…
+     94|     const base = ["--email", "ident@exemplo.com", "--operador", OPERAD…
+     95|     expect(parsePrivacyAnonymizeArgs(base)).toHaveProperty("error");
+       |                                             ^
+     96|     expect(parsePrivacyAnonymizeArgs([...base, "--identidade", "confio…
+     97|     expect(parsePrivacyAnonymizeArgs([...base, "--identidade", "codigo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M3 — identidade confirmada pelo e-mail cadastrado (R-08 §5 passo 2) > a auditoria registra COMO a identidade foi conferida; o terminal lista os NÚMEROS dos pedidos e orçamentos para cruzar
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:105:76
+    103|     const { runPrivacyAnonymize } = await anonymizeCli();
+    104|     const io = collect();
+    105|     expect(await runPrivacyAnonymize(args(e), { interactive: false }, …
+       |                                                                            ^
+    106|     const text = io.lines.join("\n");
+    107|     expect(text).toContain(`#${o.orderNumber}`);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > o armazenamento local distingue 'não existe' de erro
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:118:29
+    116|   it("o armazenamento local distingue 'não existe' de erro", async () …
+    117|     const s = getPrivateFileStorage() as unknown as { remove?: (k: str…
+    118|     expect(typeof s.remove).toBe("function");
+       |                             ^
+    119|     const key = `quotes/${randomUUID()}.jpg`;
+    120|     await getPrivateFileStorage().put(key, Buffer.from("x"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > queda DEPOIS do commit (o apagar nunca roda): a lápide já tem os arquivos como pendentes e a prontidão avisa
+PrismaClientKnownRequestError: 
+Invalid `db.privacyTombstone.findFirstOrThrow()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:132:41
+
+  129 await db.quoteAttachment.create({ data: { quoteId: q.id, kind: "photo", storageKey: key, contentType: "image/jpeg", sizeBytes: 4 } });
+  130 const { runPrivacyAnonymize } = await anonymizeCli();
+  131 await runPrivacyAnonymize(args(e), { interactive: false }, { ...collect(), deleteFiles: async () => { throw new Error("processo caiu"); } }).catch(() => 1);
+→ 132 const t = await db.privacyTombstone.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-anonymize-review.test.ts:132:15
+    130|     const { runPrivacyAnonymize } = await anonymizeCli();
+    131|     await runPrivacyAnonymize(args(e), { interactive: false }, { ...co…
+    132|     const t = await db.privacyTombstone.findFirstOrThrow({ where: { cu…
+       |               ^
+    133|     expect(t.filesPending).toContain(key);
+    134|     expect((await privacyTombstonesCheck({})).status).toBe("WARNING");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M1 — arquivos: pendentes desde a transação; erro ≠ 'não existe' > armazenamento com EBUSY/EACCES: o arquivo fica PENDENTE (nunca conta como apagado)
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:147:24
+    145|     const real = getPrivateFileStorage();
+    146|     const set = (Storage as unknown as { setPrivateFileStorageForTests…
+    147|     expect(typeof set).toBe("function");
+       |                        ^
+    148|     set!({ id: "local-private", put: real.put.bind(real), get: real.ge…
+    149|       remove: async (k: string) => { throw busy(k); } });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > cobrança direta: o 'Pagar' espera a trava do pedido e, depois, é recusado (nenhuma cobrança nova)
+ FAIL  tests/db/privacy-anonymize-review.test.ts > A-M2 — corrida 'Pagar' × anonimização > Checkout Pro: a sessão nova espera a trava e, depois, é recusada (nenhuma sessão)
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > B-M4 — o rollback da migration não apaga lápides sem a lista salva > o .down.sql recusa (RAISE) quando há lápide, salvo com a variável lista_salva do psql
+AssertionError: expected 'BEGIN;\nDROP TABLE "coupon_subject_ma…' to match /\\if :\{\?lista_salva\}/
+
+- Expected: 
+/\\if :\{\?lista_salva\}/
+
++ Received: 
+"BEGIN;
+DROP TABLE \"coupon_subject_marks\";
+DROP TABLE \"privacy_restore_marks\";
+DROP TABLE \"privacy_tombstones\";
+ALTER TABLE \"customers\" DROP CONSTRAINT \"customers_anonymized_email_ck\";
+
+CREATE OR REPLACE FUNCTION trg_support_messages_immutable() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'support_messages é imutável (%): mensagens de atendimento não são editadas nem apagadas', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+DELETE FROM \"_prisma_migrations\" WHERE \"migration_name\" = '20261028200000_privacy_anonymize';
+COMMIT;
+"
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:295:17
+    293|     const sql = readFileSync(path.resolve(__dirname, "../../docs/rollb…
+    294|       .split(/\r?\n/).filter((l) => !/^\s*--/.test(l)).join("\n");
+    295|     expect(sql).toMatch(/\\if :\{\?lista_salva\}/);
+       |                 ^
+    296|     expect(sql).toMatch(/IF EXISTS \(SELECT 1 FROM "privacy_tombstones…
+    297|     expect(sql.indexOf("RAISE EXCEPTION")).toBeLessThan(sql.indexOf('D…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > pré-condições: requesting, in_analysis, efeitos de estorno pendentes, devolução aberta, sessão aberta no prazo e retida órfã pela referência
+PrismaClientKnownRequestError: 
+Invalid `db.payment.create()` invocation in
+<repo>\tests\db\privacy-anonymize-review.test.ts:330:22
+
+  327   expect(io.lines.join("\n"), email).toMatch(re);
+  328 };
+  329 const r1 = await delivered("pre-requesting@exemplo.com");
+→ 330 await db.payment.create(
+Unique constraint failed on the fields: (`order_id`)
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-anonymize-review.test.ts:330:5
+    328|     };
+    329|     const r1 = await delivered("pre-requesting@exemplo.com");
+    330|     await db.payment.create({ data: { orderId: r1.o.orderId, gateway: …
+       |     ^
+    331|     await run("pre-requesting@exemplo.com", /desconhecid/);
+    332|     const r2 = await delivered("pre-analise@exemplo.com");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tests/db/privacy-anonymize-review.test.ts > baixas — trigger coluna a coluna, pré-condições e acessos que faltavam provar > ramo da SESSÃO do canAccessOrder: a conta viva abre o pedido dela; o código emitido ANTES da anonimização não abre
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize-review.test.ts:373:83
+    371|     await db.customerAccessCode.create({ data: { email: e, purpose: "o…
+    372|     const { runPrivacyAnonymize } = await anonymizeCli();
+    373|     expect(await runPrivacyAnonymize(args(e), { interactive: false }, …
+       |                                                                                   ^
+    374|     expect(await canAccessOrder(o.orderId, { customerId: c })).toBe(fa…
+    375|     expect(await db.customerAccessCode.count({ where: { orderId: o.ord…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 2 passed | 7 skipped (19)
+   Start at  22:37:57
+   Duration  151.34s (transform 2.86s, setup 102ms, collect 6.55s, tests 143.64s, environment 0ms, prepare 306ms)
+
+=== exit 1 tests/db/privacy-anonymize-review.test.ts
+=== tests/db/privacy-anonymize.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/privacy-anonymize.test.ts > PR-L2 — G-20: o domínio anonimizado é recusado em toda entrada e no banco > no banco: cadastro VIVO com o domínio anonimizado é recusado pelo CHECK
+prisma:error 
+Invalid `expect(db.customer.create()` invocation in
+<repo>\tests\db\privacy-anonymize.test.ts:421:30
+
+  418   await expect(Q.requestQuote({ name: "Fulano", email: anon, phone: "11999994444", items: [{ offerId: ctx.off100, quantity: 1 }] })).rejects.toThrow();
+  419 });
+  420 it("no banco: cadastro VIVO com o domínio anonimizado é recusado pelo CHECK", async () => {
+→ 421   await expect(db.customer.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customers\" violates check constraint \"customers_anonymized_email_ck\"", severity: "ERROR", detail: Some("Failing row contains (1de26903-9afa-4b6f-9c3c-c52656019fa0, removido-0123456789abcdef01234567@anonimizado.invalid, null, Plantado, null, null, null, null, t, 2026-10-23 01:41:23.686+00, 2026-10-23 01:41:23.686+00, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+ ❯ tests/db/privacy-anonymize.test.ts (26 tests | 8 failed | 14 skipped) 96662ms
+   ✓ PR-L2 — o comando (lista fechada, operador, palavra) > opção desconhecida, repetida, --x=y, solta, operador ou pedido com @, e-mail inválido ou anonimizado → recusa, nada muda 1391ms
+   × PR-L2 — o comando (lista fechada, operador, palavra) > sem a palavra ANONIMIZAR (sem terminal, ensaio sem a variável) → cancelado, nada muda; sem a chave do servidor → recusa 28ms
+     → expected 2 to be 1 // Object.is equality
+   × PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pedido pago e não entregue; entregue há menos de 7 dias 843ms
+     → Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+   × PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança com resultado desconhecido; Pix pendente no prazo; dinheiro em pedido cancelado; exceção aberta; estorno em andamento 741ms
+     → Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+   × PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança retida e disputa aberta (Checkout Pro); sessão de pagamento em criação 1851ms
+     → Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+   × PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pós-venda aberto, conversa aberta, orçamento aprovado à espera de virar pedido 1251ms
+     → Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+   × PR-L2 — pré-condições (§14.3): recusa sem mudar nada > NÃO bloqueiam: pedido aguardando pagamento sem cobrança em andamento e fora da validade + folga (D-13) 1153ms
+     → Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be +0 // Object.is equality
+   × PR-L2 — corrida e execução dupla (§14.9) > duas execuções ao mesmo tempo: uma anonimiza, a outra responde 'já anonimizado'; uma lápide só 1415ms
+     → expected [ 2, 2 ] to deeply equal [ +0, +0 ]
+   × PR-L2 — corrida e execução dupla (§14.9) > compra sem conta com o mesmo e-mail NO MEIO da anonimização: vira cadastro novo com o e-mail real, nunca um pedido preso ao cadastro excluído 60020ms
+     → Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — a anonimização (§14.4) e os caminhos pelo e-mail antigo (§14.5)
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize.test.ts:265:35
+    263|     before = { o1Access: await canAccessOrder(ids.o1!, { ownedOrderIds…
+    264|     const r = await run(args(EMAIL));
+    265|     expect(r.code, r.out + r.err).toBe(0);
+       |                                   ^
+    266|     expect(r.out + r.err).not.toContain(EMAIL);
+    267|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — o comando (lista fechada, operador, palavra) > sem a palavra ANONIMIZAR (sem terminal, ensaio sem a variável) → cancelado, nada muda; sem a chave do servidor → recusa
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/db/privacy-anonymize.test.ts:162:22
+    160|     try {
+    161|       const r = await run(args(EMAIL));
+    162|       expect(r.code).toBe(1);
+       |                      ^
+    163|       expect(r.err).toMatch(/cancelad/i);
+    164|     } finally { process.env.PRIVACY_ANONYMIZE_CONFIRM = "ANONIMIZAR"; }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pedido pago e não entregue; entregue há menos de 7 dias
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ blocked tests/db/privacy-anonymize.test.ts:175:35
+    173|   const blocked = async (email: string, reason: RegExp) => {
+    174|     const r = await run(args(email));
+    175|     expect(r.code, r.out + r.err).toBe(1);
+       |                                   ^
+    176|     expect(r.err, r.err).toMatch(reason);
+    177|     const c = await db.customer.findUnique({ where: { email } });
+ ❯ tests/db/privacy-anonymize.test.ts:185:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança com resultado desconhecido; Pix pendente no prazo; dinheiro em pedido cancelado; exceção aberta; estorno em andamento
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ blocked tests/db/privacy-anonymize.test.ts:175:35
+    173|   const blocked = async (email: string, reason: RegExp) => {
+    174|     const r = await run(args(email));
+    175|     expect(r.code, r.out + r.err).toBe(1);
+       |                                   ^
+    176|     expect(r.err, r.err).toMatch(reason);
+    177|     const c = await db.customer.findUnique({ where: { email } });
+ ❯ tests/db/privacy-anonymize.test.ts:194:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — pré-condições (§14.3): recusa sem mudar nada > cobrança retida e disputa aberta (Checkout Pro); sessão de pagamento em criação
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ blocked tests/db/privacy-anonymize.test.ts:175:35
+    173|   const blocked = async (email: string, reason: RegExp) => {
+    174|     const r = await run(args(email));
+    175|     expect(r.code, r.out + r.err).toBe(1);
+       |                                   ^
+    176|     expect(r.err, r.err).toMatch(reason);
+    177|     const c = await db.customer.findUnique({ where: { email } });
+ ❯ tests/db/privacy-anonymize.test.ts:220:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — pré-condições (§14.3): recusa sem mudar nada > pós-venda aberto, conversa aberta, orçamento aprovado à espera de virar pedido
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ blocked tests/db/privacy-anonymize.test.ts:175:35
+    173|   const blocked = async (email: string, reason: RegExp) => {
+    174|     const r = await run(args(email));
+    175|     expect(r.code, r.out + r.err).toBe(1);
+       |                                   ^
+    176|     expect(r.err, r.err).toMatch(reason);
+    177|     const c = await db.customer.findUnique({ where: { email } });
+ ❯ tests/db/privacy-anonymize.test.ts:235:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — pré-condições (§14.3): recusa sem mudar nada > NÃO bloqueiam: pedido aguardando pagamento sem cobrança em andamento e fora da validade + folga (D-13)
+AssertionError: Recusado: opção desconhecida: --identidade. Nada foi mudado.
+Uso: pnpm ops:privacy-anonymize --email "<e-mail do titular>" --operador "<seu nome>" --pedido "<referência do pedido no seu registro>": expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize.test.ts:252:35
+    250|     await db.order.update({ where: { id: o1.orderId }, data: { placedA…
+    251|     const r = await run(args(e1));
+    252|     expect(r.code, r.out + r.err).toBe(0);
+       |                                   ^
+    253|     expect((await db.customer.findUniqueOrThrow({ where: { id: c1 } })…
+    254|   }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — corrida e execução dupla (§14.9) > duas execuções ao mesmo tempo: uma anonimiza, a outra responde 'já anonimizado'; uma lápide só
+AssertionError: expected [ 2, 2 ] to deeply equal [ +0, +0 ]
+
+- Expected
++ Received
+
+  Array [
+-   0,
+-   0,
++   2,
++   2,
+  ]
+
+ ❯ tests/db/privacy-anonymize.test.ts:429:32
+    427|     const e = "dupla-l2@exemplo.com"; const c = await customer(e); awa…
+    428|     const [r1, r2] = await Promise.all([run(args(e)), run(args(e))]);
+    429|     expect([r1.code, r2.code]).toEqual([0, 0]);
+       |                                ^
+    430|     expect(r1.out + r1.err + r2.out + r2.err).toMatch(/já anonimizad/i…
+    431|     const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/privacy-anonymize.test.ts > PR-L2 — corrida e execução dupla (§14.9) > compra sem conta com o mesmo e-mail NO MEIO da anonimização: vira cadastro novo com o e-mail real, nunca um pedido preso ao cadastro excluído
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 4 passed | 14 skipped (26)
+   Start at  22:40:39
+   Duration  108.92s (transform 4.59s, setup 147ms, collect 10.48s, tests 96.66s, environment 0ms, prepare 778ms)
+
+=== exit 1 tests/db/privacy-anonymize.test.ts
+=== tests/db/privacy-anonymize-restore.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-anonymize-restore.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > sem a flag: nem o marcador passa
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag: outro texto, mensagem da equipe, outra coluna e DELETE continuam recusados
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.7: exceção ESTREITA no trigger de support_messages > com a flag, só o texto do cliente → o marcador: passa (e a flag não vaza para a transação seguinte)
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `P0001`. Message: `ERROR: support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas`
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+[e-mail:dev] para=restaurado-l2@exemplo.com assunto=Pedido 1 entregue
+
+ ❯ tests/db/privacy-anonymize-restore.test.ts (10 tests | 6 skipped) 16338ms
+   ✓ PR-L2 — §14.8 (B-1 do #94): o corte da troca de dono é lido SOB a trava > mensagem do dono anterior gravada com relógio à frente do `now` da equipe NÃO vai para o arquivo do dono novo 823ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-anonymize-restore.test.ts > PR-L2 — §14.6: lápide, lista de fora e restauração
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/privacy-anonymize-restore.test.ts:100:198
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 passed | 6 skipped (10)
+   Start at  22:42:34
+   Duration  32.24s (transform 5.39s, setup 154ms, collect 13.66s, tests 16.34s, environment 1ms, prepare 961ms)
+
+=== exit 1 tests/db/privacy-anonymize-restore.test.ts
+=== DONE
