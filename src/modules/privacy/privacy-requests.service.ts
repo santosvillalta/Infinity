@@ -113,6 +113,24 @@ export async function updateAccountDeletionRequest(c: Client, deletionId: string
 }
 
 /**
+ * Baixa da revisão da junção (6370585259): o "não fui eu" DESFEZ a troca de e-mail — a "Correção" dela (`detail.troca`) deixa de ser
+ * "Atendido" e passa a apontar para o e-mail de VOLTA (o do titular): o registro não guarda mais o e-mail de quem trocou. Só o sistema chama.
+ */
+export async function markEmailChangeUndone(c: Client, changeId: string, restoredEmail: string, now = new Date()) {
+  const mask = maskEmail(norm(restoredEmail));
+  if (!mask) return 0;
+  const rows = await c.privacyRequest.findMany({ where: { channel: "account", kind: "correction", detail: { path: ["troca"], equals: changeId } },
+    select: { id: true, number: true, status: true, detail: true } });
+  for (const r of rows) {
+    await c.privacyRequest.update({ where: { id: r.id }, data: { status: "cancelled", doneAt: null, subjectRef: subjectRef(restoredEmail), subjectMask: mask, updatedAt: now,
+      detail: { ...((r.detail ?? {}) as Record<string, unknown>), desfeitaEm: now.toISOString(), desfeitaPor: "nao_fui_eu" } as Prisma.InputJsonValue } });
+    await audit({ actorType: "system", action: "privacy.request.updated", entityType: "privacy_request", entityId: r.id,
+      before: { status: r.status }, after: { number: r.number, status: "cancelled", via: "nao_fui_eu" } }, c);
+  }
+  return rows.length;
+}
+
+/**
  * M-4 da revisão do #102: o painel só REGISTRA — não apaga nem exporta. "Atendido" de exclusão só depois do `ops:privacy-anonymize` (que
  * fecha o pedido sozinho); de cópia/acesso, só depois do arquivo gerado pelo `ops:privacy-export` (`exportedAt`). Sem isso, a prova do
  * atendimento (art. 37) diria o contrário do que aconteceu.
@@ -160,8 +178,12 @@ export async function changeRequestStatusFromPanel(user: SessionUser, raw: unkno
   const p = statusSchema.safeParse(raw);
   if (!p.success) throw new ValidationError("Situação inválida.", "status");
   return db.$transaction(async (tx) => {
-    const [cur] = await tx.$queryRaw<{ status: RequestStatus; number: number; kind: string; detail: Record<string, unknown> | null }[]>`SELECT status, number, kind, detail FROM privacy_requests WHERE id = ${p.data.id}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ status: RequestStatus; number: number; kind: string; channel: string; detail: Record<string, unknown> | null }[]>`SELECT status, number, kind, channel, detail FROM privacy_requests WHERE id = ${p.data.id}::uuid FOR UPDATE`;
     if (!cur) throw new NotFoundError("Pedido");
+    // MÉDIA-1 da revisão da junção (6370585259): o pedido da Minha conta é do SISTEMA — mudá-lo aqui não muda a exclusão real (que seguiria)
+    // e o registro diria o contrário do que aconteceu. Quem cancela é a conta, o link ou o "não fui eu"; o job fecha.
+    if (cur.channel === "account")
+      throw new ConflictError(`${requestLabel(cur.number)} foi feito pela Minha conta: o sistema atualiza sozinho (a pessoa cancela pela conta ou pelo link do e-mail). Se passou do prazo, confira com o técnico (pnpm ops:privacy-anonymize … --pedido ${requestLabel(cur.number)}).`, "status");
     if (!REQUEST_NEXT[cur.status]?.includes(p.data.status))
       throw new ConflictError(`${requestLabel(cur.number)} está "${REQUEST_STATUS_LABEL[cur.status]}" e não pode ir para "${REQUEST_STATUS_LABEL[p.data.status]}". Um pedido novo é um registro novo.`, "status");
     const needs = p.data.status === "done" ? doneNeedsCommand(cur.kind, cur.detail ?? {}) : null;
@@ -179,10 +201,18 @@ const spDay = (d: Date) => Date.parse(new Date(d.getTime() - 3 * 3_600_000).toIS
 export type PrivacyRequestRow = { id: string; number: number; kind: RequestKind; channel: RequestChannel; subjectMask: string; customerId: string | null;
   status: RequestStatus; receivedAt: Date; dueAt: Date; doneAt: Date | null; overdue: boolean; daysLeft: number };
 
-/** A lista do painel: em aberto (padrão) ou todos; os abertos primeiro pelo prazo. Só máscara — nunca o e-mail. */
-export async function listPrivacyRequests(user: SessionUser, f: { filter: "open" | "all" }, now = new Date()): Promise<PrivacyRequestRow[]> {
+const OPEN: RequestStatus[] = ["open", "in_progress"];
+/**
+ * A lista do painel, os abertos primeiro pelo prazo. Só máscara — nunca o e-mail. `open` = a fila da EQUIPE: sem as linhas da Minha conta que
+ * o sistema resolve sozinho (baixa da revisão da junção: centenas delas empurrariam um pedido real para fora da tela) — salvo as que passaram
+ * do prazo sem o sistema fechar (aí a equipe precisa ver); `account` = as da Minha conta em aberto; `all` = tudo.
+ */
+export async function listPrivacyRequests(user: SessionUser, f: { filter: "open" | "account" | "all" }, now = new Date()): Promise<PrivacyRequestRow[]> {
   requirePermission(user, "privacy.manage");
-  const rows = await db.privacyRequest.findMany({ where: f.filter === "open" ? { status: { in: ["open", "in_progress"] } } : {},
+  const today = new Date(spDay(now) + 3 * 3_600_000);   // meia-noite de hoje em Brasília: "passou do prazo" pelo mesmo calendário do "atrasado"
+  const where: Prisma.PrivacyRequestWhereInput = f.filter === "open" ? { status: { in: OPEN }, OR: [{ channel: { not: "account" } }, { dueAt: { lt: today } }] }
+    : f.filter === "account" ? { status: { in: OPEN }, channel: "account" } : {};
+  const rows = await db.privacyRequest.findMany({ where,
     orderBy: [{ dueAt: "asc" }, { number: "asc" }], take: 500,
     select: { id: true, number: true, kind: true, channel: true, subjectMask: true, customerId: true, status: true, receivedAt: true, dueAt: true, doneAt: true } });
   return rows.map((r) => {

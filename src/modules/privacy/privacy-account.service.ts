@@ -138,7 +138,11 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
     await recordPrivacyRequest(tx, { kind: "anonymize", channel: "account", email: c.email, customerId: c.id, status: "in_progress",
       detail: { exclusao: r.id, executarDepoisDe: executeAfter.toISOString() }, receivedAt: clock!.at, now: clock!.at });
     return r;
-  }).catch((e) => { if ((e as { code?: string })?.code === "P2002") return null; throw e; });   // índice único parcial: a outra aba ganhou
+  }).catch((e) => {   // índice único parcial: a outra aba ganhou. O número único do REGISTRO (sequência atrasada) não é "já pendente": erro de verdade
+    const p = e as { code?: string; meta?: { modelName?: string } };
+    if (p?.code === "P2002" && p.meta?.modelName !== "PrivacyRequest") return null;
+    throw e;
+  });
   if (!created) return { ok: false, reason: "pending" };
   if (created === "recent_change") return { ok: false, reason: "recent_change" };
   void sendAccountSecurityEmail(c.email, { kind: "deletion_requested", date: dateBr(executeAfter), url: `${site()}${privacyAccount.paths.cancelDeletion}?t=${token}` });
@@ -151,11 +155,21 @@ async function cancelWhere(where: { id: string }, via: "conta" | "link", actor: 
     if (!n.count) return null;
     const r = await tx.accountDeletionRequest.findUniqueOrThrow({ where, select: { customerId: true } });
     await audit({ actorType: actor.type, actorId: actor.type === "customer" ? actor.id : null, action: "privacy.deletion.cancelled", entityType: "customer", entityId: r.customerId, after: { pedido: where.id, via } }, tx);
-    await updateAccountDeletionRequest(tx, where.id, { status: "cancelled", detail: { canceladoVia: via } });
     return r.customerId;
   });
+  // MÉDIA-2 da revisão da junção (6370585259): o registro só DEPOIS do commit — uma falha dele nunca desfaz o cancelamento (no Postgres,
+  // um erro dentro da transação a aborta inteira; um try/catch em volta não bastaria). Falhou: o pedido fica "em andamento" e volta à fila no prazo
+  if (customerId) await closeCancelledInRegistry([where.id], via);
   if (customerId) await notifyDeletionCancelled(customerId);
   return !!customerId;
+}
+
+/** PR-L4: fecha como "Cancelado" os pedidos do registro ligados às exclusões já canceladas (DEPOIS do commit; falha só avisa no log). */
+export async function closeCancelledInRegistry(deletionIds: string[], via: string) {
+  for (const id of deletionIds) {
+    try { await updateAccountDeletionRequest(db, id, { status: "cancelled", detail: { canceladoVia: via } }); }
+    catch (e) { console.warn(`[privacidade] registro do pedido da exclusão ${id.slice(0, 8)} não atualizado: ${(e as Error)?.name ?? "erro"}`); }
+  }
 }
 
 /** B-A3 da revisão do #103: todo cancelamento (conta, link, "não fui eu") avisa o e-mail da conta — uma sessão roubada não cancela em silêncio. */

@@ -472,20 +472,26 @@ export async function privacyRetentionRunCheck(env: Env): Promise<Check> {
   const base = { id: "PRIVACY_RETENTION_RUN", area: "legal", label: "LGPD: última rodada da limpeza automática", ref: "R-08 §4.7" } as const;
   const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");
   if (mode === "off") return { ...base, status: "READY", detail: "a limpeza está desligada (ver a linha da chave)" };
-  const rows = await db.auditLog.findMany({ where: { action: { in: ["privacy.retention.run", "privacy.retention.refused"] } }, orderBy: { createdAt: "desc" }, take: 20,
+  // baixa da revisão da junção: as recusas "chave" (comando pedido sem `on`) saem já na consulta — 20 delas seguidas não escondem mais nada
+  const last = await db.auditLog.findFirst({ where: { action: { in: ["privacy.retention.run", "privacy.retention.refused"] },
+    NOT: { action: "privacy.retention.refused", after: { path: ["reason"], equals: "chave" } } }, orderBy: { createdAt: "desc" },
     select: { action: true, after: true, createdAt: true } });
-  const last = rows.find((r) => r.action === "privacy.retention.run" || (r.after as { reason?: string } | null)?.reason !== "chave");
   if (!last) return { ...base, status: "READY", detail: "nenhuma rodada registrada ainda (o worker roda a cada 6 h)" };
   const after = (last.after ?? {}) as { reason?: string; pasta?: boolean; dryRun?: boolean };
   const code = last.action === "privacy.retention.refused" ? after.reason ?? "?" : after.pasta ? "pasta" : null;
   const when = last.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  // baixa da aprovação do #102: rodada velha = worker parado (o job roda a cada 6 h) — "ok" antigo não prova que a limpeza continua
+  const severe = isProductionRuntime(env) && mode === "on" ? "BLOCKED" : "WARNING";
+  // baixa da aprovação do #102: rodada velha = worker parado (o job roda a cada 6 h) — "ok" antigo não prova que a limpeza continua; em
+  // produção com `on`, BLOQUEADO (revisão da junção: a política promete os prazos)
   const hours = Math.floor((Date.now() - last.createdAt.getTime()) / 3_600_000);
-  if (!code) return hours > RETENTION_STALE_HOURS
-    ? { ...base, status: "WARNING", detail: `a última rodada${after.dryRun ? " (ensaio)" : ""} foi há ${hours} h (${when}) — o job roda a cada 6 h: o worker está parado?` }
-    : { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
+  if (!code && hours > RETENTION_STALE_HOURS)
+    return { ...base, status: severe, detail: `a última rodada${after.dryRun ? " (ensaio)" : ""} foi há ${hours} h (${when}) — o job roda a cada 6 h: o worker está parado?` };
+  // revisão da junção: logo depois de trocar ensaio → `on`, o "ok" do ensaio não prova que a limpeza de VERDADE já rodou
+  if (!code && mode === "on" && after.dryRun)
+    return { ...base, status: "WARNING", detail: `a chave está ligada, mas a última rodada foi um ENSAIO (${when}) — a limpeza de verdade ainda não rodou (o job roda a cada 6 h)` };
+  if (!code) return { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
   const text = code === "pasta" && after.dryRun ? RETENTION_PROBLEM.pastaEnsaio : RETENTION_PROBLEM[code];
-  return { ...base, status: isProductionRuntime(env) && mode === "on" ? "BLOCKED" : "WARNING",
+  return { ...base, status: severe,
     detail: `${text ?? `a última rodada foi RECUSADA (${code})`} — ${after.dryRun ? "ensaio" : "rodada"} de ${when}` };
 }
 

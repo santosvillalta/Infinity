@@ -348,3 +348,26 @@ neste processo — tudo fica pendente na lápide (a prontidão `PRIVACY_TOMBSTON
 - **Suítes** (`after-juncao.log`): 48 arquivos (privacidade L1–L4, conta L3, login de cliente, Google, Prontidão) — 774 passam; as 2
   falhas são as conhecidas do Windows no `ops.test.ts`.
 - **Capturas:** `10-prontidao-lgpd-*` e `10b-prontidao-ultima-rodada-*` refeitas (o texto do ensaio sem a pasta mudou: "ficariam de fora").
+
+## 14. Revisão da junção (Revisor 2, `fb7f810`, comentário 6370585259): desenho das correções ANTES do código
+
+O resto da junção ficou aprovado (IP do Google sem reabrir `codeProven`, as duas linhas da Prontidão, travas, schema). Testes antes:
+`tests/db/privacy-l4-join2.test.ts` (log `docs/evidence/lgpd-l4/before-juncao2.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **MÉDIA-1** | O painel mudava à mão ("Cancelado"/"Recusado") um pedido da Minha conta; a exclusão REAL seguia e o registro ficava mentindo para sempre (o `closeRegistry` não fecha linha já fechada) | `changeRequestStatusFromPanel` RECUSA linhas do canal `account` (mensagem: o sistema atualiza; a pessoa cancela pela conta ou pelo link); a tela não mostra o "Mudar a situação" nelas (mostra "Feito pela Minha conta: o sistema atualiza a situação sozinho"). Teste: duas exclusões da mesma conta — cada linha fecha com o desfecho da SUA exclusão |
+| **MÉDIA-2** | O registro era gravado DENTRO das transações do cancelamento (`cancelWhere`) e do "não fui eu" (`revertEmailChange`): uma falha dele desfazia o cancelamento, a volta do e-mail, a senha apagada e as sessões derrubadas | O registro só DEPOIS do commit (`closeCancelledInRegistry`, falha só avisa no log) — como o job já fazia. Teste: com o registro fora do ar (gatilho que dá erro no Postgres), o cancelamento pela conta e pelo link e o "não fui eu" acontecem; o pedido fica "em andamento" e volta à fila da equipe quando passa do prazo |
+
+**Baixas no mesmo push:** (1) o "não fui eu" que desfaz a troca marca a "Correção" como "Cancelado" e troca a máscara e o HMAC para o e-mail de
+VOLTA (o registro não guarda mais o e-mail de quem trocou); o teste usa e-mails com iniciais diferentes; (2) Prontidão: as recusas "chave" saem
+na consulta (não escondem mais a rodada velha), rodada velha em produção com `on` = BLOQUEADO, chave `on` com a última rodada sendo ensaio =
+ATENÇÃO; (3) o número único do registro (sequência atrasada) não vira mais "já pendente"/"indisponível" — é erro de verdade, e nada fica
+pendente; (4) a fila "Em aberto" da equipe (lista e contadores) não inclui os pedidos da Minha conta que o sistema resolve — eles ficam na aba
+"Minha conta (automático)" e voltam para "Em aberto" se passarem do prazo. **Fica:** a guarda do `deleteSubjectFiles` só confere que a pasta
+existe (volume montado vazio passa; a amostra da limpeza avisa na Prontidão).
+
+**Autorrevisão desta rodada (Opus, antes do push):** prova de mutação (`mutacao-juncao2.log`) — 11 correções desligadas uma a uma: **11/11
+pegas** (uma escapou na 1ª rodada — o teste das recusas "chave" só olhava o BLOQUEADO; reforçado para exigir o motivo "worker parado").
+Suítes (`after-juncao2.log`): 49 arquivos, 786 passam; as 2 falhas são as conhecidas do Windows. Capturas da tela refeitas (abas novas) e a
+foto nova `11-minha-conta-automatico-*`; no celular a faixa de abas rola para o lado (o mesmo padrão das outras telas do painel).

@@ -109,10 +109,10 @@ describe("registro dos pedidos × Minha conta (PR-L3)", () => {
     const reqs = await requestsOf(a.id);
     expect(reqs.find((r) => r.kind === "anonymize")).toMatchObject({ status: "cancelled" });
   });
-  it("troca de e-mail concluída: pedido 'Correção' atendido, pela Minha conta, com a máscara do e-mail NOVO", async () => {
+  it("a troca de e-mail que o 'não fui eu' desfez: a 'Correção' fica 'Cancelado' (a troca feita e não desfeita: `privacy-l4-join2.test.ts`)", async () => {
     const reqs = await requestsOf((await db.customer.findFirstOrThrow({ where: { email: "registro.vitima@exemplo.com" } })).id);
     const corr = reqs.find((r) => r.kind === "correction");
-    expect(corr).toMatchObject({ channel: "account", status: "done", subjectMask: "r***@exemplo.com" });
+    expect(corr).toMatchObject({ channel: "account", status: "cancelled" });
     expect(JSON.stringify(corr)).not.toMatch(/registro\.(vitima|atacante)/);
   });
   it("cópia baixada pela Minha conta: pedido 'Cópia' atendido com `exportedAt`", async () => {
@@ -154,9 +154,9 @@ describe("baixas da aprovação (6367868881)", () => {
   const ran = (after: object, hoursAgo: number) => db.auditLog.create({ data: { actorType: "system", action: "privacy.retention.run", entityType: "privacy",
     after: { counts: {}, skipped: [], ...after } as never, createdAt: new Date(Date.now() - hoursAgo * 3_600_000) } });
   beforeEach(async () => { await db.auditLog.deleteMany({ where: { action: { startsWith: "privacy.retention" } } }); });
-  it("rodada ok há mais de 24 h (worker parado): ATENÇÃO; recente: pronta", async () => {
+  it("rodada ok há mais de 24 h (worker parado): ATENÇÃO fora de produção (em produção com `on`, BLOQUEADO — join2); recente: pronta", async () => {
     await ran({ dryRun: false, pasta: false }, 30);
-    const old = await runCheck(PROD_ON);
+    const old = await runCheck({ NODE_ENV: "test", PRIVACY_RETENTION: "on" });
     expect(old.status).toBe("WARNING");
     expect(old.detail).toMatch(/worker/i);
     await ran({ dryRun: false, pasta: false }, 1);

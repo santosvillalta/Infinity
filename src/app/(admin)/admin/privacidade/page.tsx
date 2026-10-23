@@ -28,10 +28,13 @@ export default async function PrivacyRequestsPage({ searchParams }: { searchPara
   if (!hasPermission(user, "privacy.manage"))
     return (<div>{header}<EmptyState title="Sem permissão" description="O registro dos pedidos de privacidade é só da Administração." /></div>);
   const sp = await searchParams;
-  const filter = sp.ver === "todos" ? "all" : "open";
+  const filter = sp.ver === "todos" ? "all" : sp.ver === "conta" ? "account" : "open";
   const now = new Date();
-  const [rows, open] = await Promise.all([listPrivacyRequests(user, { filter }, now), filter === "all" ? listPrivacyRequests(user, { filter: "open" }, now) : null]);
+  // a fila da equipe (contadores e aba "Em aberto") não inclui o que o sistema resolve sozinho pela Minha conta (revisão da junção do #102)
+  const [rows, open, account] = await Promise.all([listPrivacyRequests(user, { filter }, now), filter !== "open" ? listPrivacyRequests(user, { filter: "open" }, now) : null,
+    filter !== "account" ? listPrivacyRequests(user, { filter: "account" }, now) : null]);
   const openRows = open ?? rows;
+  const accountCount = (account ?? rows).length;
   const overdue = openRows.filter((r) => r.overdue).length;
   const soon = openRows.filter((r) => !r.overdue && r.daysLeft <= 3).length;
   const su = stepUpView(user);
@@ -53,9 +56,12 @@ export default async function PrivacyRequestsPage({ searchParams }: { searchPara
       <ImpactPanel action="privacy.request_create" />
     </div>
 
-    <FilterTabs current={filter === "all" ? "todos" : ""} items={[{ label: "Em aberto", value: "", href: "/admin/privacidade", count: openRows.length }, { label: "Todos", value: "todos", href: "/admin/privacidade?ver=todos" }]} />
+    <FilterTabs current={filter === "all" ? "todos" : filter === "account" ? "conta" : ""} items={[{ label: "Em aberto", value: "", href: "/admin/privacidade", count: openRows.length },
+      { label: "Minha conta (automático)", value: "conta", href: "/admin/privacidade?ver=conta", count: accountCount }, { label: "Todos", value: "todos", href: "/admin/privacidade?ver=todos" }]} />
+    {filter === "account" && <p className="mb-3 text-sm text-ad-muted">Pedidos que o cliente fez pela Minha conta (exclusão, cópia, troca de e-mail). O sistema atualiza a situação sozinho; se um passar do prazo, ele volta para “Em aberto”.</p>}
     {rows.length === 0
-      ? <EmptyState title={filter === "open" ? "Nenhum pedido em aberto" : "Nenhum pedido registrado"} description="Quando alguém pedir os próprios dados, registre o pedido acima." />
+      ? <EmptyState title={filter === "open" ? "Nenhum pedido em aberto" : filter === "account" ? "Nenhum pedido da Minha conta em andamento" : "Nenhum pedido registrado"}
+          description={filter === "account" ? "Quando um cliente pedir pela Minha conta, aparece aqui até o sistema concluir." : "Quando alguém pedir os próprios dados, registre o pedido acima."} />
       : <ol className="grid gap-2" aria-label="Pedidos de privacidade">{rows.map((r) => {
         const next = REQUEST_NEXT[r.status];
         const prazo = r.status === "open" || r.status === "in_progress"
@@ -73,7 +79,10 @@ export default async function PrivacyRequestsPage({ searchParams }: { searchPara
               <dd className="tabular-nums">{day(r.receivedAt)}</dd><dd className="tabular-nums">{r.doneAt ? `atendido ${day(r.doneAt)}` : day(r.dueAt)}</dd>
             </dl>
           </div>
-          {next.length > 0 && <details className="mt-3 rounded-lg border border-ad-line bg-ad-subtle">
+          {/* MÉDIA-1 da revisão da junção: o pedido da Minha conta é do sistema — sem "Mudar a situação" (o serviço também recusa) */}
+          {r.channel === "account" && next.length > 0 && <p className="mt-3 rounded-lg border border-ad-line bg-ad-subtle px-3 py-2.5 text-sm text-ad-muted">
+            Feito pela Minha conta: o sistema atualiza a situação sozinho (a pessoa cancela pela conta ou pelo link do e-mail).</p>}
+          {r.channel !== "account" && next.length > 0 && <details className="mt-3 rounded-lg border border-ad-line bg-ad-subtle">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">Mudar a situação</summary>
             <div className="grid gap-3 border-t border-ad-line p-3">
               <ImpactPanel action="privacy.request_status" />
