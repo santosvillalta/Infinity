@@ -13,6 +13,7 @@
  *  - RBAC (`quotes.write`) e auditoria em toda mutação administrativa.
  */
 import { createHash } from "node:crypto";
+import { hasControlChars } from "@/lib/text";
 import { notifyOwnerQuoteRequest } from "@/modules/notifications/owner-notices";
 import { computeQuoteTotals, quoteValuesFingerprint } from "./quote-values";
 import { z } from "zod";
@@ -59,7 +60,7 @@ function lineTotal(unitPriceCents: number, quantity: number) {
 const zip = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || v.length === 8, "CEP deve ter 8 dígitos").optional();
 
 export const quoteRequestSchema = z.object({
-  name: z.string().trim().min(3, "Informe o nome").max(QL.maxNameChars),
+  name: z.string().trim().min(3, "Informe o nome").max(QL.maxNameChars).refine((v) => !hasControlChars(v), "O nome tem um caractere que não pode ser usado."),   // B-6 (revisão do #101)
   email: z.string().trim().toLowerCase().email("E-mail inválido").refine(notAnonymized, "E-mail inválido"),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
   company: z.string().trim().max(QL.maxCompanyChars).optional().nullable(),

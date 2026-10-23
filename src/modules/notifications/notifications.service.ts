@@ -143,14 +143,17 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
  * Código de acesso (24B.2): login/criação de conta ou consulta de pedido sem conta. O código NUNCA vai para log nem
  * auditoria; o destinatário também não é registrado aqui. Falha de envio devolve `false` (a tela mostra mensagem neutra).
  */
-type AccessCodePurpose = "login" | "order_lookup" | "quote_access" | "quote_list";
+type AccessCodePurpose = "login" | "google_login" | "order_lookup" | "quote_access" | "quote_list";
 const ACCESS_CODE_SUBJECT = "Seu código de acesso à Infinity";
 /** O código fica FORA do assunto: o adapter de console registra o assunto no log. Exportado para teste (sem banco). */
 export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minutes: number, number?: string, brand?: EmailBrand): RenderedEmail {
   const what = purpose === "login" ? "entrar na sua conta Infinity"
+    : purpose === "google_login" ? "entrar com o Google na sua conta Infinity"
     : purpose === "quote_list" ? "ver seus orçamentos na Infinity"
     : purpose === "quote_access" ? `consultar o orçamento ${number ?? ""}`.trim() : `consultar o pedido ${number ?? ""}`.trim();
   const uses = purpose === "login" ? "Com ele você entra na sua conta e acompanha seus pedidos."
+    // M-1 (LOGIN_GOOGLE.md §10): fora do Gmail, o Google não garante que o e-mail ainda é da mesma pessoa — por isso o código
+    : purpose === "google_login" ? "Alguém escolheu \"Entrar com o Google\" usando este e-mail. Como ele não é do Gmail, a Infinity confere que você ainda recebe mensagens nele antes de abrir a conta. Se não foi você, ignore: ninguém entra sem este código. Se alguém pedir este código a você (por mensagem, e-mail ou ao telefone), essa pessoa está tentando entrar na SUA conta: nunca o repasse."
     : purpose === "quote_list" ? "Com ele você vê os seus orçamentos."
     : purpose === "quote_access" ? `Com ele você vê o orçamento ${number ?? ""}, sem precisar criar conta.`.replace(" ,", ",")
     : `Com ele você vê o pedido ${number ?? ""}, sem criar conta.`.replace(" ,", ",");
@@ -369,13 +372,16 @@ export type AccountSecurityEmail =
   | { kind: "verify_email"; code: string; minutes: number }
   | { kind: "password_reset"; code: string; minutes: number }
   | { kind: "signup_existing" }
-  | { kind: "password_changed" };
+  | { kind: "password_changed" }
+  /** M-1 (LOGIN_GOOGLE.md §10): a 1ª entrada pelo Google numa conta que já existia */
+  | { kind: "google_linked" };
 
 const SECURITY_SUBJECTS: Record<AccountSecurityEmail["kind"], string> = {
   verify_email: "Confirme seu e-mail na Infinity",
   password_reset: "Redefinição de senha na Infinity",
   signup_existing: "Você já tem conta na Infinity",
   password_changed: "Sua senha da Infinity foi alterada",
+  google_linked: "Sua conta da Infinity foi acessada com o Google",
 };
 
 /**
@@ -429,6 +435,8 @@ export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand
       ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "Escolha uma senha que você não usa em outros sites. A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", "Não compartilhe este código com ninguém.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
       : m.kind === "signup_existing"
         ? ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se foi você mesmo que tentou, não precisa fazer nada: é só entrar com a sua conta.", "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
+        : m.kind === "google_linked"
+          ? ["Sua conta da Infinity acabou de ser acessada pela primeira vez com \"Entrar com o Google\", usando este e-mail.", "Se foi você, não precisa fazer nada. Das próximas vezes, entre com o Google de novo: se o seu e-mail não for do Gmail, mandamos um código para ele a cada entrada.", `Se não foi você: troque a senha da sua conta Google e a do seu e-mail (quem entra neles consegue entrar na loja), crie uma senha nova na Infinity em ${site}/esqueci-minha-senha (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`, "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone."]
         : ["A senha da sua conta Infinity acabou de ser alterada.", "Se foi você, não precisa fazer nada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
   const subject = SECURITY_SUBJECTS[m.kind];
   const help = m.kind === "password_changed" ? [] : [helpBlock(`${site}${SUPPORT_PAGE_PATH}`)];     // a "senha alterada" já leva o link de Atendimento no próprio texto

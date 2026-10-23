@@ -8,6 +8,9 @@ e-mail e a loja **usa e guarda só o e-mail e o nome** (a tela do Google pode mo
 > **NÃO LIGUE A CHAVE AINDA.** A auditoria de segurança de 23/10/2026 achou um ponto a corrigir **no código** antes de ligar (item "M-1"): o Google garante que o e-mail era da pessoa **quando ela criou a conta Google**.
 > Em e-mail de empresa ou de domínio próprio que mudou de dono (um ex-funcionário, um domínio vencido), quem tinha o endereço antes poderia entrar na conta da loja de quem ficou com ele; com `@gmail.com` isso
 > não acontece. A correção está num **PR de código à parte** (a coordenação avisa quando entrar). **Só ligue `CUSTOMER_GOOGLE_SIGNIN` (Parte 2) depois dessa correção estar na versão que está no ar.**
+> **O que a correção faz:** se o e-mail **não é do Gmail** (`@gmail.com` ou `@googlemail.com`), o "Entrar com o Google" não entra direto — nem para criar a conta: a loja manda um **código de 6 dígitos para o próprio e-mail** e só abre (ou cria) a conta com ele (quem
+> perdeu o endereço não recebe o código). Com Gmail, continua entrando direto. Na primeira vez que uma conta antiga entra pelo Google, a loja manda um aviso para o e-mail dela.
+> Com a correção, a prontidão também **trava** se a chave estiver ligada e a política publicada não citar o Google.
 > A **Parte 1 (Google Cloud) pode ser feita já**. A decisão de aceitar ou não o risco que restar (registrado como R-116) é **sua**.
 
 Este guia é para **você, dono**, que não precisa entender de programação. Você faz a parte do Google (cerca de 30 minutos); **o técnico** que cuida do servidor faz a parte do
@@ -82,12 +85,16 @@ No arquivo de configuração do servidor (`.env.production`, o mesmo onde ficam 
 2. Clique, escolha uma conta Google (com o app "Em teste": uma conta cadastrada como usuário de teste), autorize: você volta ao site **já logado**, e o seu primeiro nome aparece no cabeçalho.
 3. Repita com um e-mail que **nunca comprou** e com um que **já comprou sem conta** (a loja liga ao e-mail comprovado; os pedidos feitos sem conta continuam fora da sessão).
 4. Ainda "Em produção": teste com uma conta de **outra pessoa de confiança**, não só a sua.
+5. **E-mail que não é do Gmail** (por exemplo, o da empresa, numa conta Google criada com ele), **tenha ou não conta na loja**: depois de escolher a conta no Google, a loja mostra
+   **"Confirme que este e-mail ainda é seu"** e manda um código para esse e-mail. Digite o código: você entra (ou a conta é criada). Sem o código, ninguém entra. Um Gmail entra direto
+   (e recebe, só na primeira vez, o aviso "Sua conta da Infinity foi acessada com o Google").
 
 | O que aparece | O que significa | O que fazer |
 |---|---|---|
 | Google mostra **"Erro 400: redirect_uri_mismatch"** | o endereço de retorno do Google não é igual ao do site | conferir letra por letra o passo 6 (https, `www`, sem barra no final) e o `NEXT_PUBLIC_SITE_URL` |
 | **"Acesso bloqueado"** / "app não verificado" / "o app não concluiu o processo de verificação" | o app está "Em teste" (e a conta não é de teste) ou falta verificar a marca | cadastrar a conta como usuário de teste, ou publicar o app (passo 8) |
 | O botão **não aparece** | a chave está `off`, falta o ID ou a chave secreta, ou o app não foi reiniciado | conferir os três valores e reiniciar |
+| Aparece **"Confirme que este e-mail ainda é seu"** | o e-mail não é do Gmail (proteção da auditoria de 23/10) | abrir o e-mail, digitar o código (vale 10 minutos, só neste navegador); não chegou → olhar o spam ou entrar com o Google de novo |
 | Volta para `/entrar` com **"Não foi possível entrar com o Google"** | o retorno não conferiu (demorou mais de 10 minutos, duas abas, recarregou a página, e-mail não confirmado pelo Google) | tentar de novo; se repetir com a mesma conta, avisar o técnico |
 
 **Nada disso foi testado com o Google de verdade ainda:** o código foi testado só com um Google de mentira (adaptador de teste). **O primeiro teste real acima é a homologação** (veja a lista do que só o Google real mostra em

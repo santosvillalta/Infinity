@@ -19,7 +19,9 @@ export const customerAccount = {
    */
   orderAccess: { cookie: "infinity_orders", ttlDays: 90, maxOrders: 20 },
   /** "Entrar com o Google": cookie do state/nonce/PKCE (assinado, uso único), prazo da ida e volta e tempo-limite da troca */
-  google: { stateCookie: "infinity_google", stateTtlMinutes: 10, timeoutMs: 8_000, redirectPath: "/entrar/google/retorno" },
+  google: { stateCookie: "infinity_google", stateTtlMinutes: 10, timeoutMs: 8_000, redirectPath: "/entrar/google/retorno",
+    /** M-1 (LOGIN_GOOGLE.md §10): comprovante do código `login` (conta existente fora do Gmail), só nas rotas do Google */
+    codeCookie: "infinity_google_codigo", codePath: "/entrar/google/codigo" },
   code: {
     length: 6,
     ttlMinutes: 10,

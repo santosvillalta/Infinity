@@ -17,6 +17,7 @@ export const ACCESS_CODE_PURPOSE_LABEL: Record<Purpose, string> = {
   password_reset: "Trocar senha (esqueci minha senha)",
   quote_access: "Ver um orçamento",
   quote_list: "Lista de orçamentos por e-mail",
+  login: "Entrar com o Google (e-mail que não é Gmail)",
 };
 
 const inputSchema = z.object({

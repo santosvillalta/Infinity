@@ -1,0 +1,225 @@
+# Google M-1 — testes ANTES da correção (main c8bef9a): falham pelo motivo certo; B-1 já passa (guarda de regressão)
+# gerado em 2026-10-23T07:27:19.742Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-m1-domain.test.ts
+
+ ❯ tests/db/google-m1-domain.test.ts (12 tests | 10 failed) 2456ms
+   × quem é dono do endereço > só @gmail.com e @googlemail.com (o domínio inteiro, sem confundir com parecidos) 6ms
+     → isGoogleOwnedEmail is not a function
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > conta comprovada: nenhuma sessão, nada muda; o código vai para o próprio e-mail e só vale neste navegador 30ms
+     → expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code', …(1) }
+(4 matching properties omitted from actual)
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > linha de VISITANTE (compra sem conta) também pede código; com ele, vira conta pelas regras do R-104 26ms
+     → expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > código errado 5 vezes derruba o código; nenhuma sessão 15ms
+     → x
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > duas voltas (clique duplo): só o último código vale 98ms
+     → x
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > chave desligada depois da volta: a confirmação com código recusa 26ms
+     → x
+   × Gmail: o Google é dono do endereço → entra direto, com o aviso da 1ª entrada > conta existente @gmail.com: sessão direto; e-mail 'entrou com o Google' só na primeira vez 61ms
+     → expected [] to have a length of 1 but got +0
+   ✓ B-1: titular anonimizado (PR-L2) → Google com o e-mail antigo = conta NOVA, vazia > id novo, created: true, nada antigo visível, e o limite do cupom continua contando o uso antigo 336ms
+   × B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500 > transação derrubada → reason 'provider', nenhuma sessão 3ms
+     → deadlock detected
+   × B-6: nome com caractere invisível ou de direção > nome do Google com U+202E/U+200B cai na parte do e-mail antes do @ 17ms
+     → expected 'Fulano\u202eomlac​' to be 'nome.bidi' // Object.is equality
+   × B-6: nome com caractere invisível ou de direção > cadastro e 'Meus dados' recusam o nome com invisíveis 38ms
+     → expected { status: 'sent', ticket: { …(4) } } to match object { status: 'invalid', field: 'name' }
+(5 matching properties omitted from actual)
+stdout | tests/db/google-readiness.test.ts
+
+ ❯ tests/db/google-readiness.test.ts (3 tests | 1 failed) 447ms
+   ✓ prontidão × adaptador de teste do login com o Google > GOOGLE_OAUTH_MODE=fixture → BLOCKED e citado; real (padrão) → não conta 349ms
+   × prontidão × política antes de ligar o Google (B-4 da auditoria de 23/10/2026) > chave LIGADA sem a política citar o Google, ou sem https → BLOCKED; com a política e https → READY 51ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > quem é dono do endereço > só @gmail.com e @googlemail.com (o domínio inteiro, sem confundir com parecidos)
+TypeError: isGoogleOwnedEmail is not a function
+ ❯ tests/db/google-m1-domain.test.ts:66:12
+     64| describe("quem é dono do endereço", () => {
+     65|   it("só @gmail.com e @googlemail.com (o domínio inteiro, sem confundi…
+     66|     expect(isGoogleOwnedEmail("pessoa.ficticia@gmail.com")).toBe(true);
+       |            ^
+     67|     expect(isGoogleOwnedEmail("Pessoa.Ficticia@GoogleMail.com")).toBe(…
+     68|     for (const e of ["pessoa@exemplo.com", "pessoa@gmail.com.br", "pes…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > conta comprovada: nenhuma sessão, nada muda; o código vai para o próprio e-mail e só vale neste navegador
+AssertionError: expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code', …(1) }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "back": "/checkout",
+-   "ok": false,
+-   "reason": "code",
++   "ok": true,
+  }
+
+ ❯ tests/db/google-m1-domain.test.ts:78:15
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > linha de VISITANTE (compra sem conta) também pede código; com ele, vira conta pelas regras do R-104
+AssertionError: expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "code",
++   "ok": true,
+  }
+
+ ❯ tests/db/google-m1-domain.test.ts:107:15
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > código errado 5 vezes derruba o código; nenhuma sessão
+Error: x
+ ❯ tests/db/google-m1-domain.test.ts:119:44
+    117|     const c = await db.customer.create({ data: { email, name: "Dona", …
+    118|     const r = await signIn(email);
+    119|     if (r.ok || r.reason !== "code") throw new Error("x");
+       |                                            ^
+    120|     const code = (await lastCode(email))!;
+    121|     const wrong = code === "000000" ? "111111" : "000000";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > duas voltas (clique duplo): só o último código vale
+Error: x
+ ❯ tests/db/google-m1-domain.test.ts:132:75
+    130|     const a = await signIn(email); const codeA = await lastCode(email);
+    131|     const b = await signIn(email); const codeB = await lastCode(email);
+    132|     if (a.ok || a.reason !== "code" || b.ok || b.reason !== "code") th…
+       |                                                                           ^
+    133|     if (codeA !== codeB) expect(await G.confirmGoogleSignInCode({ code…
+    134|     expect(await G.confirmGoogleSignInCode({ code: codeB }, b.ticket, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > chave desligada depois da volta: a confirmação com código recusa
+Error: x
+ ❯ tests/db/google-m1-domain.test.ts:141:44
+    139|     await db.customer.create({ data: { email, name: "Dona", emailVerif…
+    140|     const r = await signIn(email);
+    141|     if (r.ok || r.reason !== "code") throw new Error("x");
+       |                                            ^
+    142|     const code = await lastCode(email);
+    143|     env.CUSTOMER_GOOGLE_SIGNIN = "off";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > Gmail: o Google é dono do endereço → entra direto, com o aviso da 1ª entrada > conta existente @gmail.com: sessão direto; e-mail 'entrou com o Google' só na primeira vez
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/google-m1-domain.test.ts:160:22
+    158|     await flush();
+    159|     const avisos = () => sent.slice(before).filter((m) => m.to === ema…
+    160|     expect(avisos()).toHaveLength(1);
+       |                      ^
+    161|     expect(avisos()[0]!.text).toMatch(/esqueci-minha-senha/);
+    162|     expect(await signIn(email)).toMatchObject({ ok: true, created: fal…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500 > transação derrubada → reason 'provider', nenhuma sessão
+Error: deadlock detected
+ ❯ Proxy.d.$transaction tests/db/google-m1-domain.test.ts:196:57
+    194|     const d = db as unknown as { $transaction: unknown };
+    195|     const original = d.$transaction;
+    196|     d.$transaction = () => Promise.reject(Object.assign(new Error("dea…
+       |                                                         ^
+    197|     try {
+    198|       expect(await signIn("banco.fora@exemplo.com")).toMatchObject({ o…
+ ❯ attempt src/modules/customers/customer-auth.service.ts:448:28
+ ❯ Module.signInWithVerifiedEmail src/modules/customers/customer-auth.service.ts:477:22
+ ❯ Module.finishGoogleSignIn src/modules/customers/customer-oauth.service.ts:83:24
+ ❯ tests/db/google-m1-domain.test.ts:198:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > B-6: nome com caractere invisível ou de direção > nome do Google com U+202E/U+200B cai na parte do e-mail antes do @
+AssertionError: expected 'Fulano\u202eomlac​' to be 'nome.bidi' // Object.is equality
+
+Expected: "nome.bidi"
+Received: "Fulano‮omlac​"
+
+ ❯ tests/db/google-m1-domain.test.ts:207:127
+    205|   it("nome do Google com U+202E/U+200B cai na parte do e-mail antes do…
+    206|     await signIn("nome.bidi@exemplo.com", "Fulano\u202Eomlac\u200B");
+    207|     expect((await db.customer.findUniqueOrThrow({ where: { email: "nom…
+       |                                                                                                                               ^
+    208|   });
+    209|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > B-6: nome com caractere invisível ou de direção > cadastro e 'Meus dados' recusam o nome com invisíveis
+AssertionError: expected { status: 'sent', ticket: { …(4) } } to match object { status: 'invalid', field: 'name' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "field": "name",
+-   "status": "invalid",
++   "status": "sent",
+  }
+
+ ❯ tests/db/google-m1-domain.test.ts:213:8
+    211|     Auth.resetCustomerAuthLimitsForTests(IP, "cadastro.bidi@exemplo.co…
+    212|     expect(await Auth.signUp({ name: "Nome\u202Eoculto", email: "cadas…
+    213|       .toMatchObject({ status: "invalid", field: "name" });
+       |        ^
+    214|     const c = await db.customer.create({ data: { email: "perfil.bidi@e…
+    215|     await expect(updateCustomerProfile(c.id, { name: "Nome\u200Bzero",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  tests/db/google-readiness.test.ts > prontidão × política antes de ligar o Google (B-4 da auditoria de 23/10/2026) > chave LIGADA sem a política citar o Google, ou sem https → BLOCKED; com a política e https → READY
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected:
+"BLOCKED"
+
++ Received:
+undefined
+
+ ❯ tests/db/google-readiness.test.ts:39:70
+     37|   it("chave LIGADA sem a política citar o Google, ou sem https → BLOCK…
+     38|     await policy(null);
+     39|     expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).t…
+       |                                                                      ^
+     40|     await policy("Coletamos seu nome e e-mail para entregar o pedido."…
+     41|     expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "true" }))?.status)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+ Test Files  2 failed (2)
+      Tests  11 failed | 4 passed (15)
+   Start at  04:26:59
+   Duration  8.78s (transform 1.12s, setup 35ms, collect 5.22s, tests 2.90s, environment 0ms, prepare 254ms)

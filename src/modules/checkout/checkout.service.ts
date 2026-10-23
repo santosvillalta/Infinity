@@ -9,6 +9,7 @@
  *    com custo zero e sem prazo, explicitamente marcado como "a combinar".
  */
 import { z } from "zod";
+import { hasControlChars } from "@/lib/text";
 import { db, Prisma, type Db } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
@@ -36,7 +37,7 @@ export const PROVISIONAL_SHIPPING = { provider: PROVISIONAL_OPTION.providerId, s
 const zipSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP deve ter 8 dígitos");
 
 export const checkoutInputSchema = z.object({
-  name: z.string().trim().min(3, "Informe o nome completo").max(120),
+  name: z.string().trim().min(3, "Informe o nome completo").max(120).refine((v) => !hasControlChars(v), "O nome tem um caractere que não pode ser usado."),   // B-6 (revisão do #101)
   email: z.string().trim().toLowerCase().email("E-mail inválido").refine(notAnonymized, "E-mail inválido"),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
   document: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\D/g, "") : null)),

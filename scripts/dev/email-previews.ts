@@ -70,6 +70,9 @@ const emails: [string, RenderedEmail][] = [
   // parte 2: a conversa da solicitação de pós-venda (cancelamento ou devolução do pedido)
   ["32-falar-com-cliente-cancelamento", staffConversationEmail({ kind: "after_sales", afterSalesType: "cancel", number: "2", link: `${site}/meus-pedidos?numero=2`, viaCode: true, brand: bare })],
   ["33-falar-com-cliente-devolucao", staffConversationEmail({ kind: "after_sales", afterSalesType: "return", number: "2", link: `${site}/minha-conta/suporte/1`, viaCode: false, brand: bare })],
+  // M-1 do "Entrar com o Google" (LOGIN_GOOGLE.md §10): código para conta existente fora do Gmail e o aviso da 1ª entrada
+  ["34-codigo-entrar-com-google", accessCodeEmail("482913", "google_login", 10, undefined)],
+  ["35-conta-acessada-com-google", accountSecurityMail({ kind: "google_linked" }, site)],
 ];
 
 async function main() {
