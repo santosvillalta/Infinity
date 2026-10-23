@@ -17,8 +17,9 @@
 \else
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM "account_deletion_requests" WHERE "status" = 'pending')
-     OR EXISTS (SELECT 1 FROM "customer_email_changes" WHERE "status" = 'done' AND "revert_until" > now()) THEN
-    RAISE EXCEPTION 'há exclusão pendente ou troca de e-mail com "não fui eu" válido: avise os titulares e rode de novo com -v confirmo_perda=1';
+     OR EXISTS (SELECT 1 FROM "customer_email_changes" WHERE "status" = 'done' AND "revert_until" > now())
+     OR EXISTS (SELECT 1 FROM "customer_email_changes" WHERE "status" = 'contested' AND "old_email" IS NOT NULL) THEN
+    RAISE EXCEPTION 'há exclusão pendente, troca de e-mail com "não fui eu" válido ou troca contestada à espera do atendimento: resolva/avise os titulares e rode de novo com -v confirmo_perda=1';
   END IF;
 END $$;
 \endif

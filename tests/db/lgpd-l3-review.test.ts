@@ -18,7 +18,7 @@ import * as E from "@/modules/privacy/email-change.service";
 
 const mail = new RecordingSender();
 const backupDir = mkdtempSync(path.join(tmpdir(), "lgpd-l3-review-"));
-const flush = () => new Promise((r) => setTimeout(r, 40));
+const flush = async () => { await E.settleEmailChangeIssuesForTests(); await new Promise((r) => setTimeout(r, 40)); };
 const codeIn = (to: string, subject?: RegExp) => { const m = mail.sent.filter((x) => x.to === to && (!subject || subject.test(x.subject))).at(-1); return m ? /\b(\d{6})\b/.exec(m.text)?.[1] ?? null : null; };
 const linkIn = (to: string, p: string) => { const m = mail.sent.filter((x) => x.to === to).map((x) => x.text).reverse().find((t) => t.includes(p)); return m ? new RegExp(`${p.replace(/[/?]/g, "\\$&")}[?]t=([A-Za-z0-9_-]+)`).exec(m)?.[1] ?? null : null; };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- funções/opções que só existem depois da correção (antes: falha pelo motivo certo)
@@ -133,9 +133,9 @@ describe("ALTA-2: a troca de e-mail é IGUAL com o e-mail novo livre ou ocupado"
 describe("'não fui eu': M-1 e M-4", () => {
   it("M-1: o desfazer CANCELA a exclusão pendente (e avisa); M-4: avisa também o e-mail novo e o dono", async () => {
     const a = await changed("vitima.exclusao.rev@exemplo.com", "invasor.rev@exemplo.com");
-    // o invasor (com a sessão e a caixa nova) pede a exclusão
-    expect(await P.requestDeletionCode(a.token)).toMatchObject({ status: "sent" }); await flush();
-    expect(await P.confirmDeletion(a.token, { code: codeIn("invasor.rev@exemplo.com"), confirm: "EXCLUIR" })).toMatchObject({ ok: true });
+    // o invasor (com a sessão e a caixa nova) pede a exclusão — desde a revisão 6366557509 a tela recusa isso com a troca aberta
+    // (tests/db/lgpd-l3-review2.test.ts); aqui a exclusão pendente é gravada direto: o desfazer a cancela mesmo assim (defesa em profundidade)
+    await db.accountDeletionRequest.create({ data: { customerId: a.id, requestedAt: new Date(), executeAfter: new Date(Date.now() + 7 * 86_400_000), cancelTokenHash: randomBytes(32).toString("hex") } });
     const before = mail.sent.length;
     expect(await E.revertEmailChange(a.revert)).toMatchObject({ status: "reverted" });
     expect(await db.accountDeletionRequest.findFirstOrThrow({ where: { customerId: a.id } })).toMatchObject({ status: "cancelled" });

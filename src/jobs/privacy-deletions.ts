@@ -9,7 +9,12 @@ import { isEntrypoint } from "./entrypoint";
 
 export async function run() {
   const now = new Date();
-  return { exclusoes: await runDueDeletions(now), trocasDeEmail: await purgeEmailChanges(now) };
+  // B-4 da revisão 6366557509: a purga das trocas roda mesmo se a rodada de exclusões falhar
+  let failure: unknown = null;
+  const exclusoes = await runDueDeletions(now).catch((e: unknown) => { failure = e ?? new Error("falha nas exclusões"); return null; });
+  const trocasDeEmail = await purgeEmailChanges(now);
+  if (failure) throw failure;
+  return { exclusoes, trocasDeEmail };
 }
 
 if (isEntrypoint(process.argv[1], "privacy-deletions")) {

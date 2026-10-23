@@ -93,6 +93,8 @@ const emails: [string, RenderedEmail][] = [
   ["54-exclusao-cancelada", accountSecurityMail({ kind: "deletion_cancelled" }, site)],
   ["55-troca-desfeita-aviso-novo", accountSecurityMail({ kind: "email_change_reverted_new" }, site)],
   ["56-dono-troca-desfeita", privacyOwnerNoticeEmail("email_change_reverted", bare)],
+  // revisão do delta do #103 (6366557509)
+  ["57-dono-exclusao-segura-troca", privacyOwnerNoticeEmail("deletion_held", bare)],
 ];
 
 async function main() {

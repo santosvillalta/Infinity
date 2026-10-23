@@ -1,0 +1,178 @@
+# LGPD PR-L3, revisão do delta do #103 (6366557509) — testes ANTES da correção (head bba3f0b = f71d59a + o desenho §15.10): os 7 falham pelo motivo certo
+# gerado em 2026-10-23T14:02:39.940Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/lgpd-l3-review2.test.ts
+
+ ❯ tests/db/lgpd-l3-review2.test.ts (7 tests | 7 failed) 16219ms
+   × MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > troca → exclusão pendente → 'Criar conta' com o e-mail antigo (sem login) → 'não fui eu' ⇒ contestada E nenhuma exclusão pendente 760ms
+     → expected 1 to be +0 // Object.is equality
+   × MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > B-8: o e-mail antigo ocupado NO MEIO do desfazer (índice único) ⇒ contestada e a exclusão cancelada, nunca 500 648ms
+     → expected { status: 'reverted' } to match object { status: 'contested' }
+   × MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': pedir a exclusão é recusado (nenhum código sai) 536ms
+     → expected { status: 'sent' } to match object { status: 'recent_change' }
+   × MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': confirmar a exclusão com um código válido é recusado, e nada fica pendente 562ms
+     → expected { ok: true, …(1) } to match object { ok: false, reason: 'recent_change' }
+(1 matching property omitted from actual)
+   × MÉDIA-1: troca de e-mail aberta segura a exclusão > contestada: pedir a exclusão segue recusado (até o atendimento resolver) 527ms
+     → expected { status: 'sent' } to match object { status: 'recent_change' }
+   × MÉDIA-1: troca de e-mail aberta segura a exclusão > o job: exclusão vencida com troca aberta ⇒ BLOQUEADA (nada é apagado) e o dono é avisado 721ms
+     → expected 1 to be +0 // Object.is equality
+   × MÉDIA-1: troca de e-mail aberta segura a exclusão > a espera de 24 h entre trocas conta a CONTESTADA 559ms
+     → expected { status: 'sent' } to match object { status: 'blocked', …(1) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > troca → exclusão pendente → 'Criar conta' com o e-mail antigo (sem login) → 'não fui eu' ⇒ contestada E nenhuma exclusão pendente
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:75:103
+     73|     const before = mail.sent.length;
+     74|     expect(await E.revertEmailChange(a.revert)).toMatchObject({ status…
+     75|     expect(await db.accountDeletionRequest.count({ where: { customerId…
+       |                                                                                                       ^
+     76|     expect(await db.accountDeletionRequest.findFirstOrThrow({ where: {…
+     77|     expect(await db.auditLog.count({ where: { action: "privacy.deletio…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: o 'não fui eu' CONTESTADO cancela a exclusão do invasor > B-8: o e-mail antigo ocupado NO MEIO do desfazer (índice único) ⇒ contestada e a exclusão cancelada, nunca 500
+AssertionError: expected { status: 'reverted' } to match object { status: 'contested' }
+
+- Expected
++ Received
+
+  Object {
+-   "status": "contested",
++   "status": "reverted",
+  }
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:90:15
+     88|       beforeUpdate: async () => { await db.customer.create({ data: { e…
+     89|     });
+     90|     expect(r).toMatchObject({ status: "contested" });
+       |               ^
+     91|     expect(await db.customer.findUniqueOrThrow({ where: { id: a.id } }…
+     92|     expect(await db.accountDeletionRequest.count({ where: { customerId…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': pedir a exclusão é recusado (nenhum código sai)
+AssertionError: expected { status: 'sent' } to match object { status: 'recent_change' }
+
+- Expected
++ Received
+
+  Object {
+-   "status": "recent_change",
++   "status": "sent",
+  }
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:100:50
+     98|     const a = await changed("prazo.pedir.rev2@exemplo.com", "prazo.ped…
+     99|     const before = mail.sent.length;
+    100|     expect(await P.requestDeletionCode(a.token)).toMatchObject({ statu…
+       |                                                  ^
+    101|     await flush();
+    102|     expect(mail.sent.slice(before).some((m) => m.to === "prazo.pedir.n…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > no prazo do 'não fui eu': confirmar a exclusão com um código válido é recusado, e nada fica pendente
+AssertionError: expected { ok: true, …(1) } to match object { ok: false, reason: 'recent_change' }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "recent_change",
++   "ok": true,
+  }
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:108:125
+    106|     const a = await changed("prazo.confirmar.rev2@exemplo.com", "prazo…
+    107|     await Auth.issueSessionCode("prazo.confirmar.novo.rev2@exemplo.com…
+    108|     expect(await P.confirmDeletion(a.token, { code: codeIn("prazo.conf…
+       |                                                                                                                             ^
+    109|     expect(await db.accountDeletionRequest.count({ where: { customerId…
+    110|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > contestada: pedir a exclusão segue recusado (até o atendimento resolver)
+AssertionError: expected { status: 'sent' } to match object { status: 'recent_change' }
+
+- Expected
++ Received
+
+  Object {
+-   "status": "recent_change",
++   "status": "sent",
+  }
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:117:48
+    115|     expect(await E.revertEmailChange(a.revert)).toMatchObject({ status…
+    116|     const token = await session(a.id);                                …
+    117|     expect(await P.requestDeletionCode(token)).toMatchObject({ status:…
+       |                                                ^
+    118|   });
+    119|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > o job: exclusão vencida com troca aberta ⇒ BLOQUEADA (nada é apagado) e o dono é avisado
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:125:22
+    123|     const before = mail.sent.length;
+    124|     const out = await P.runDueDeletions(new Date());
+    125|     expect(out.done).toBe(0);
+       |                      ^
+    126|     expect(await db.accountDeletionRequest.findUniqueOrThrow({ where: …
+    127|     expect(await db.customer.findUniqueOrThrow({ where: { id: a.id } }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/lgpd-l3-review2.test.ts > MÉDIA-1: troca de e-mail aberta segura a exclusão > a espera de 24 h entre trocas conta a CONTESTADA
+AssertionError: expected { status: 'sent' } to match object { status: 'blocked', …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "reason": "cooldown",
+-   "status": "blocked",
++   "status": "sent",
+  }
+
+ ❯ tests/db/lgpd-l3-review2.test.ts:138:80
+    136|     const token = await session(a.id);
+    137|     E.resetEmailChangeLimitsForTests(a.id);
+    138|     expect(await E.requestEmailChange(token, "espera.outra.rev2@exempl…
+       |                                                                                ^
+    139|   });
+    140| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  11:02:13
+   Duration  25.53s (transform 2.47s, setup 91ms, collect 8.05s, tests 16.22s, environment 0ms, prepare 568ms)

@@ -1144,3 +1144,9 @@ para desfazer a troca sozinho)", o que vale nos dois ramos; a mensagem do ramo c
 
 Muda tela e e-mail: capturas refeitas **só** do que mudou (a página do link, a mensagem nova da exclusão e os e-mails 40, 44, 47, 52, 53),
 com o LEIA-ME conferido contra cada imagem.
+
+**Resultado (depois do código):** `docs/evidence/lgpd-l3/after-revisao2.log` (revisão 2, revisão 1, conta e textos de e-mail verdes);
+`mutacao-revisao2.log` — as 6 proteções novas desligadas uma por vez, **6 pegas**; `rollback-revisao2.log` — o `.down.sql` recusa com troca
+contestada. O teste M-1 da revisão 1 passou a gravar a exclusão pendente direto (a tela agora a recusa com a troca aberta): o desfazer a
+cancela mesmo assim. O B-1 segue o padrão do código de orçamento (`settleEmailChangeIssuesForTests`, só para os testes). Novo aviso ao
+dono `deletion_held` (exclusão segura por troca aberta: nenhum e-mail ao cliente, porque o endereço atual pode ser de quem trocou).

@@ -25,7 +25,7 @@ const fn = async (mod: Promise<Any>, name: string) => { const m = await mod; exp
 
 const mail = new RecordingSender();
 const backupDir = mkdtempSync(path.join(tmpdir(), "lgpd-l3-destino-"));
-const flush = () => new Promise((r) => setTimeout(r, 40));
+const flush = async () => { await (await E()).settleEmailChangeIssuesForTests?.(); await new Promise((r) => setTimeout(r, 40)); };
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
 const codeIn = (to: string, re?: RegExp) => { const m = mail.sent.filter((x) => x.to === to && (!re || re.test(x.subject + x.text))).at(-1); return m ? /\b(\d{6})\b/.exec(m.text)?.[1] ?? null : null; };
 const linkIn = (to: string, p: string) => { const m = mail.sent.filter((x) => x.to === to).map((x) => x.text).reverse().find((t) => t.includes(p)); return m ? new RegExp(`${p.replace(/[/?]/g, "\\$&")}[?]t=([A-Za-z0-9_-]+)`).exec(m)?.[1] ?? null : null; };

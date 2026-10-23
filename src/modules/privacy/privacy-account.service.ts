@@ -9,7 +9,7 @@
  * Quem chama passa o TOKEN da sessão (o cookie): o cliente vem dele, nunca de um id solto. Nada de e-mail na auditoria (só HMAC).
  */
 import { createHash, randomBytes } from "node:crypto";
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { env } from "@config/env";
 import { privacyAccount } from "@config/privacy-account";
 import { audit } from "@/modules/audit/audit.service";
@@ -86,18 +86,29 @@ async function blockersFor(email: string, now: Date) {
   return s ? anonymizationBlockers(db, s, now) : [];
 }
 
-export type DeletionCodeResult = { status: "sent" | "blocked" | "pending" | "unauthorized" };
+/**
+ * R-08 §15.10 (MÉDIA-1 da revisão 6366557509): a conta tem troca de e-mail ainda ABERTA — no prazo do "não fui eu" ou contestada com o
+ * e-mail antigo guardado (até o atendimento resolver)? Enquanto houver, a exclusão não é pedida, confirmada nem executada: quem trocou o
+ * e-mail com uma sessão roubada não apaga a conta antes de o dono do e-mail antigo poder desfazer.
+ */
+export async function openEmailChange(client: Prisma.TransactionClient | typeof db, customerId: string, now: Date) {
+  return (await client.customerEmailChange.count({ where: { customerId, oldEmail: { not: null },
+    OR: [{ status: "done", revertUntil: { gt: now } }, { status: "contested" }] } })) > 0;
+}
+
+export type DeletionCodeResult = { status: "sent" | "blocked" | "pending" | "recent_change" | "unauthorized" };
 /** Passo 1: confere as pré-condições JÁ AQUI (mensagem genérica na tela) e manda o código, preso à sessão. */
 export async function requestDeletionCode(sessionToken: unknown, now = new Date()): Promise<DeletionCodeResult> {
   const c = await me(sessionToken);
   if (!c) return { status: "unauthorized" };
   if (await db.accountDeletionRequest.count({ where: { customerId: c.id, status: "pending" } })) return { status: "pending" };
+  if (await openEmailChange(db, c.id, now)) return { status: "recent_change" };
   if ((await blockersFor(c.email, now)).length) return { status: "blocked" };
   await issueSessionCode(c.email, "account_delete", sessionToken as string);
   return { status: "sent" };
 }
 
-export type DeletionConfirm = { ok: true; executeAfter: Date } | { ok: false; reason: "confirm" | "invalid" | "locked" | "blocked" | "pending" | "unauthorized" };
+export type DeletionConfirm = { ok: true; executeAfter: Date } | { ok: false; reason: "confirm" | "invalid" | "locked" | "blocked" | "pending" | "recent_change" | "unauthorized" };
 /** Passo 2: palavra + código da sessão → exclusão PENDENTE (uma por conta: o índice único parcial segura o clique duplo). */
 export async function confirmDeletion(sessionToken: unknown, raw: { code?: unknown; confirm?: unknown } | null, now = new Date()): Promise<DeletionConfirm> {
   const c = await me(sessionToken);
@@ -111,6 +122,8 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
   const created = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM customers WHERE id = ${c.id}::uuid FOR UPDATE`;
     if (await tx.accountDeletionRequest.count({ where: { customerId: c.id, status: "pending" } })) return null;
+    // §15.10: reconferido sob a trava do cadastro (a mesma da troca e do "não fui eu")
+    if (await openEmailChange(tx, c.id, now)) return "recent_change" as const;
     // B-A5 da revisão do #103: o relógio do BANCO (o mesmo que escolhe as vencidas), não o do app
     const [clock] = await tx.$queryRaw<{ at: Date; after: Date }[]>`SELECT now() AS at, now() + (${D.graceDays}::int * interval '1 day') AS after`;
     executeAfter = clock!.after;
@@ -120,6 +133,7 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
     return r;
   }).catch((e) => { if ((e as { code?: string })?.code === "P2002") return null; throw e; });   // índice único parcial: a outra aba ganhou
   if (!created) return { ok: false, reason: "pending" };
+  if (created === "recent_change") return { ok: false, reason: "recent_change" };
   void sendAccountSecurityEmail(c.email, { kind: "deletion_requested", date: dateBr(executeAfter), url: `${site()}${privacyAccount.paths.cancelDeletion}?t=${token}` });
   return { ok: true, executeAfter };
 }
@@ -196,13 +210,13 @@ export async function runDueDeletions(now = new Date(), t: { beforeGuard?: () =>
   return out;
 }
 
-async function blockRequest(r: { id: string; customerId: string }, now: Date, reasons: string[], out: RunResult, email: string | null) {
+async function blockRequest(r: { id: string; customerId: string }, now: Date, reasons: string[], out: RunResult, email: string | null, notice: "deletion_blocked" | "deletion_held" = "deletion_blocked") {
   const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "blocked", finishedAt: now, blockReasons: reasons.slice(0, 30) } });
   if (!n.count) return;
   out.blocked++;
   await audit({ actorType: "system", action: "privacy.deletion.blocked", entityType: "customer", entityId: r.customerId, after: { pedido: r.id, motivos: reasons.slice(0, 30) } });
   if (email) void sendAccountSecurityEmail(email, { kind: "deletion_blocked" });
-  void sendPrivacyOwnerNotice("deletion_blocked");
+  void sendPrivacyOwnerNotice(notice);
 }
 
 /** Uma exclusão vencida. Devolve se anonimizou (para exportar a lista de fora uma vez no fim). */
@@ -213,15 +227,26 @@ async function runOne(r: { id: string; customerId: string }, now: Date, t: { bef
     return false;
   }
   await t.beforeGuard?.();
+  let heldByEmailChange = false;
   const res = await executeAnonymization({ email: c.email, operador: privacyAccount.download.operator, pedido: `conta:${r.id.slice(0, 8)}`, identidade: "codigo-no-email-cadastrado",
     via: "conta", now,
-    guard: async (tx) => (await tx.$queryRaw<{ status: string }[]>`SELECT status FROM account_deletion_requests WHERE id = ${r.id}::uuid FOR UPDATE`)[0]?.status === "pending" });
+    guard: async (tx) => {
+      if ((await tx.$queryRaw<{ status: string }[]>`SELECT status FROM account_deletion_requests WHERE id = ${r.id}::uuid FOR UPDATE`)[0]?.status !== "pending") return false;
+      // §15.10: troca de e-mail aberta → não anonimiza (e a exclusão fica bloqueada abaixo)
+      if (await openEmailChange(tx, r.customerId, now)) { heldByEmailChange = true; return false; }
+      return true;
+    } });
   if (res.status === "done") {
     out.done++;
     void sendAccountSecurityEmail(c.email, { kind: "deletion_done" });   // o endereço lido ANTES: depois do commit ele não existe mais
     return true;
   }
   if (res.status === "refused") { await blockRequest(r, now, res.reasons, out, c.email); return false; }
+  if (res.status === "aborted" && heldByEmailChange) {
+    // só o dono é avisado: o e-mail atual da conta pode ser o de quem trocou, e o texto ao cliente fala de pedido/pagamento em andamento
+    await blockRequest(r, now, ["troca de e-mail da conta ainda aberta (no prazo do \"não fui eu\" ou contestada)"], out, null, "deletion_held");
+    return false;
+  }
   if (res.status === "aborted") { out.aborted++; return false; }
   // already / not_found — B-A1 da revisão do #103: só conclui se ESTE cadastro está de fato excluído; senão, bloqueia e avisa o dono
   const after = await db.customer.findUnique({ where: { id: r.customerId }, select: { deletedAt: true } });

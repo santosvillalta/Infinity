@@ -28,6 +28,9 @@ const limiter = createRateLimiter(X.requestsPerWindow);
 const takenNotices = createRateLimiter({ max: 3, windowMs: 24 * 3_600_000 });
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 export function resetEmailChangeLimitsForTests(customerId: string) { limiter.reset(`troca-email:${customerId}`); }
+/** B-1: o código ao e-mail novo sai em segundo plano (como `pendingQuoteIssues` do orçamento); os testes esperam por ele aqui. */
+const pendingIssues = new Set<Promise<void>>();
+export async function settleEmailChangeIssuesForTests() { await Promise.allSettled([...pendingIssues]); }
 const revertHash = (t: string) => createHash("sha256").update(`email_change_revert|${t}`).digest("hex");
 const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;
 const site = () => env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "");
@@ -87,7 +90,8 @@ export async function requestEmailChange(sessionToken: unknown, rawNew: unknown,
     const cur = await lockAccount(tx, c.id, [c.email, next]);
     if (!cur || cur.deleted_at || cur.email !== c.email) return { status: "unauthorized" as const };
     if (await tx.accountDeletionRequest.count({ where: { customerId: c.id, status: "pending" } })) return { status: "blocked" as const, reason: "deletion" as const };
-    if (await tx.customerEmailChange.count({ where: { customerId: c.id, status: "done", doneAt: { gt: new Date(now.getTime() - X.cooldownHours * 3_600_000) } } }))
+    // §15.10: a contestada também conta (contestar não abre caminho para trocar de novo na hora)
+    if (await tx.customerEmailChange.count({ where: { customerId: c.id, status: { in: ["done", "contested"] }, doneAt: { gt: new Date(now.getTime() - X.cooldownHours * 3_600_000) } } }))
       return { status: "blocked" as const, reason: "cooldown" as const };
     // só a última troca pendente vale
     await tx.customerEmailChange.updateMany({ where: { customerId: c.id, status: "pending" }, data: { status: "expired", newEmail: null } });
@@ -99,7 +103,13 @@ export async function requestEmailChange(sessionToken: unknown, rawNew: unknown,
   });
   if (r.status !== "ok") return r;
   await issueSessionCode(c.email, "email_change_current", sessionToken as string, { target: masked(next), scope: r.changeId });
-  if (!r.taken) await issueSessionCode(next, "email_change_new", sessionToken as string, { target: masked(next), scope: r.changeId });
+  // B-1 da revisão 6366557509: a resposta não espera o código ao e-mail novo (o ramo ocupado também não espera o aviso) — mesmo tempo nos dois
+  if (!r.taken) {
+    const job: Promise<void> = issueSessionCode(next, "email_change_new", sessionToken as string, { target: masked(next), scope: r.changeId })
+      .then(() => undefined, (e) => { console.warn(`[privacidade] código da troca não emitido: ${(e as Error)?.name ?? "erro"}`); })
+      .finally(() => { pendingIssues.delete(job); });
+    pendingIssues.add(job);
+  }
   else if (takenNotices.hit(`aviso-email-usado:${next}`).allowed) void sendAccountSecurityEmail(next, { kind: "email_change_taken" });
   return { status: "sent" };
 }
@@ -171,18 +181,28 @@ export async function revertInfo(token: unknown, now = new Date()): Promise<{ va
 /**
  * O POST do link. Com o e-mail antigo livre: desfaz tudo, derruba TODAS as sessões, apaga a senha (quem trocou pode tê-la) e — M-1 da revisão
  * do #103 — CANCELA a exclusão pendente (o invasor pode tê-la pedido com o e-mail dele); avisa o antigo, o novo e o dono (M-4). Antigo ocupado
- * (uma compra sem conta criou outra linha) ou a conta já mudou de novo: não desfaz, derruba as sessões e avisa o dono.
+ * (um cadastro, uma compra sem conta ou o Google criaram outra linha — nada disso exige login) ou a conta já mudou de novo: não desfaz,
+ * derruba as sessões, CANCELA a exclusão pendente também (§15.10, MÉDIA-1 da revisão 6366557509) e avisa o dono.
  */
-export async function revertEmailChange(token: unknown, now = new Date()): Promise<{ status: "reverted" | "contested" | "invalid" }> {
+export async function revertEmailChange(token: unknown, now = new Date(),
+  /** só para teste (B-8): o e-mail antigo é ocupado DEPOIS da reconferência — só o índice único o pega */
+  t: { beforeUpdate?: () => Promise<void> } = {}): Promise<{ status: "reverted" | "contested" | "invalid" }> {
   if (!validToken(token)) return { status: "invalid" };
   const ch = await db.customerEmailChange.findUnique({ where: { revertTokenHash: revertHash(token) }, select: { id: true, customerId: true, status: true, oldEmail: true, newEmail: true, revertUntil: true } });
   if (!ch || ch.status !== "done" || !ch.oldEmail || !ch.revertUntil || ch.revertUntil <= now) return { status: "invalid" };
   const old = ch.oldEmail; const neu = ch.newEmail; const cur = await db.customer.findUnique({ where: { id: ch.customerId }, select: { email: true } });
   let deletionCancelled = false;
+  // M-1: a exclusão pendente sai junto (o invasor pode tê-la pedido depois de trocar o e-mail para o dele) — no desfazer E na contestada
+  const cancelDeletion = async (tx: Tx) => {
+    const cancelled = await tx.accountDeletionRequest.updateMany({ where: { customerId: ch.customerId, status: "pending" }, data: { status: "cancelled", cancelledVia: "link", finishedAt: now } });
+    deletionCancelled = cancelled.count > 0;
+    if (deletionCancelled) await audit({ actorType: "system", action: "privacy.deletion.cancelled", entityType: "customer", entityId: ch.customerId, after: { via: "nao_fui_eu", troca: ch.id } }, tx);
+  };
   const contest = async (tx: Tx, motivo: string) => {
     await tx.customerSession.updateMany({ where: { customerId: ch.customerId, revokedAt: null }, data: { revokedAt: now } });
     await tx.customerEmailChange.update({ where: { id: ch.id }, data: { status: "contested" } });
-    await audit({ actorType: "system", action: "customer.email_change_contested", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, motivo } }, tx);
+    await cancelDeletion(tx);
+    await audit({ actorType: "system", action: "customer.email_change_contested", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, motivo, exclusaoCancelada: deletionCancelled } }, tx);
     return "contested" as const;
   };
   const r = await db.$transaction(async (tx) => {
@@ -192,13 +212,11 @@ export async function revertEmailChange(token: unknown, now = new Date()): Promi
     await tx.customerSession.updateMany({ where: { customerId: ch.customerId, revokedAt: null }, data: { revokedAt: now } });
     const [other] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customers WHERE lower(email) = ${old} AND id <> ${ch.customerId}::uuid`;
     if (other!.n > 0 || c.email !== ch.newEmail) return contest(tx, other!.n > 0 ? "antigo_ocupado" : "conta_mudou_de_novo");
+    await t.beforeUpdate?.();
     await tx.customer.update({ where: { id: ch.customerId }, data: { email: old, passwordHash: null, passwordChangedAt: null, pendingSignupHash: null, pendingSignupUntil: null } });
     const moved = await moveAccountTrail(tx, ch.customerId, c.email, old, now);
     await tx.customerEmailChange.update({ where: { id: ch.id }, data: { status: "reverted", revertedAt: now, oldEmail: null, newEmail: null } });
-    // M-1: a exclusão pendente sai junto (o invasor pode tê-la pedido depois de trocar o e-mail para o dele)
-    const cancelled = await tx.accountDeletionRequest.updateMany({ where: { customerId: ch.customerId, status: "pending" }, data: { status: "cancelled", cancelledVia: "link", finishedAt: now } });
-    deletionCancelled = cancelled.count > 0;
-    if (deletionCancelled) await audit({ actorType: "system", action: "privacy.deletion.cancelled", entityType: "customer", entityId: ch.customerId, after: { via: "nao_fui_eu", troca: ch.id } }, tx);
+    await cancelDeletion(tx);
     await audit({ actorType: "system", action: "customer.email_change_reverted", entityType: "customer", entityId: ch.customerId, after: { troca: ch.id, ...moved, senhaApagada: true, exclusaoCancelada: deletionCancelled } }, tx);
     return "reverted" as const;
   }).catch(async (e) => {

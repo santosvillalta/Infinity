@@ -419,20 +419,23 @@ function privacyAccountParas(m: AccountSecurityEmail, site: string): string[] | 
   const forgot = `${site}/esqueci-minha-senha`;
   const valid = (min: number) => `Ele vale por ${min} minutos, só pode ser usado uma vez e só funciona no aparelho em que você pediu.`;
   // B-4 da revisão do #103 (V-50): o CPF/CNPJ, o nome e o endereço da compra ficam NOS PEDIDOS guardados — o texto diz isso
+  // B-6 da revisão 6366557509: o mesmo aviso de golpe do código do Google
+  const scam = "Se alguém pedir este código a você (por mensagem, e-mail ou ao telefone), essa pessoa está tentando mexer na SUA conta: nunca o repasse.";
   const kept = "Os pedidos e as notas fiscais, com o nome, o CPF/CNPJ e o endereço da compra, ficam guardados até o fim do 5º ano depois da compra, sem acesso pelo site, porque a lei exige.";
   switch (m.kind) {
     case "account_delete": return ["Use este código para confirmar o pedido de exclusão da sua conta:", `§${m.code}`, valid(m.minutes),
       "Depois de confirmar, a exclusão fica marcada para daqui a 7 dias, e você pode cancelar até lá.",
-      `Se não foi você, ignore este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`];
+      `Se não foi você, ignore este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`, scam];
     case "email_change_current": return [`Alguém pediu para trocar o e-mail da sua conta Infinity para ${m.target}.`, "Se foi você, use este código:", `§${m.code}`, valid(m.minutes),
-      `Se não foi você, ignore este código: sem ele, o e-mail não muda. E troque a senha agora em ${forgot} (isso encerra todas as sessões abertas).`];
+      `Se não foi você, ignore este código: sem ele, o e-mail não muda. E troque a senha agora em ${forgot} (isso encerra todas as sessões abertas).`, scam];
     case "email_change_new": return ["Use este código para confirmar que este e-mail é seu e passar a usá-lo na sua conta Infinity:", `§${m.code}`, valid(m.minutes),
       "Se você não pediu, ignore este e-mail: nada muda sem o código."];
     case "email_change_taken": return ["Alguém tentou trocar o e-mail de uma conta da Infinity para este endereço, mas ele já é usado na loja. Nada mudou.",
       `Se foi você, entre com este e-mail em ${site}/entrar (ou use "Esqueci minha senha").`, "Se não foi você, ignore este e-mail."];
     case "email_changed_old": return [`O e-mail da sua conta Infinity foi trocado para ${m.target}. A partir de agora, os avisos da conta e dos pedidos vão para o novo endereço.`,
       "Se foi você, não precisa fazer nada.",
-      `Não foi você? Use o botão "Não fui eu" abaixo até ${m.until}: a troca é desfeita, todas as sessões são encerradas e você cria uma senha nova pelo "Esqueci minha senha".`];
+      `Não foi você? Use o botão "Não fui eu" abaixo até ${m.until}: a troca é desfeita, todas as sessões são encerradas e você cria uma senha nova pelo "Esqueci minha senha".`,
+      "Antes de usar o botão, não crie conta nem faça compra com este e-mail: isso impede desfazer a troca sozinho (aí só o nosso atendimento resolve)."];
     case "email_changed_new": return ["Pronto: este passa a ser o e-mail da sua conta Infinity. Use-o para entrar e para acompanhar seus pedidos.",
       "Se você entrava com o Google usando o e-mail antigo, agora entre com uma conta Google deste e-mail ou crie uma senha em \"Esqueci minha senha\"."];
     case "email_change_reverted": return ["Desfizemos a troca de e-mail da sua conta Infinity: ela voltou a usar este endereço.",
@@ -449,7 +452,7 @@ function privacyAccountParas(m: AccountSecurityEmail, site: string): string[] | 
       `Se não foi você, alguém pode estar com acesso à sua conta: troque sua senha agora em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
     case "data_export": return ["Use este código para baixar o arquivo com os seus dados:", `§${m.code}`, valid(m.minutes),
       "O arquivo traz o que a sua conta mostra (o CPF/CNPJ só com o final). O arquivo completo, com as anotações da equipe, é pedido pelo atendimento.",
-      `Se não foi você, não informe este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`];
+      `Se não foi você, não informe este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`, scam];
     case "deletion_cancelled": return ["A exclusão da sua conta na Infinity foi cancelada: nada será apagado e a conta continua como estava.",
       `Se não foi você que cancelou, alguém pode estar com acesso à sua conta: troque a senha em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
     case "email_change_reverted_new": return ["A troca do e-mail de uma conta da Infinity para este endereço foi desfeita pelo dono do e-mail anterior (\"Não fui eu\"). Este endereço não é mais o da conta.",

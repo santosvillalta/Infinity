@@ -22,6 +22,6 @@ export async function revertEmailLinkAction(token: string): Promise<LinkState> {
   if (!(await requestHasAllowedOrigin())) return { ok: false, error: BAD_ORIGIN };
   const r = await revertEmailChange(tok(token));
   if (r.status === "reverted") return { ok: true, message: "Pronto: desfizemos a troca. A conta voltou a usar este e-mail, todas as sessões foram encerradas e a senha foi apagada. Crie uma senha nova em “Esqueci minha senha”." };
-  if (r.status === "contested") return { ok: true, message: "Encerramos todas as sessões da conta, mas não deu para desfazer a troca sozinho. Nossa equipe foi avisada; fale com o nosso atendimento para concluir." };
+  if (r.status === "contested") return { ok: true, message: "Encerramos todas as sessões da conta e cancelamos a exclusão da conta, se alguém a tinha pedido, mas não deu para desfazer a troca sozinho. Nossa equipe foi avisada; fale com o nosso atendimento para concluir." };
   return { ok: false, error: "Este link não vale mais (já foi usado ou passou do prazo). Se você não reconhece a troca, fale com o nosso atendimento." };
 }
