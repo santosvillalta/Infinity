@@ -21,6 +21,7 @@ import { absoluteUrl } from "@/modules/seo/seo.service";
 import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
+import { isAnonymizedEmail } from "@/lib/anonymized-email";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -100,6 +101,15 @@ async function dispatchDaysFor(items: { productId: string }[]): Promise<number |
   } catch { return null; }
 }
 
+/**
+ * LGPD, PR-L2 (R-08 §14.5): destino no domínio anonimizado (titular removido) → o aviso é PULADO e registrado como pulado
+ * (`email.skipped.*`, motivo `titular_removido`), nunca como `email.failed` (que vira ruído nos alertas). Nada é enviado.
+ */
+async function skippedForRemovedSubject(entityType: string, entityId: string, sentAction: string) {
+  await audit({ actorType: "system", action: sentAction.replace(/^email\.sent\./, "email.skipped."), entityType, entityId, after: { reason: "titular_removido" } }).catch(() => undefined);
+  return { sent: false as const, reason: "titular removido" };
+}
+
 /** Envia um aviso do pedido. Idempotente: registra em audit_logs e não repete o mesmo tipo. */
 export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const already = await db.auditLog.findFirst({ where: { entityType: "order", entityId: orderId, action: `email.sent.${kind}` } });
@@ -108,6 +118,7 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
+  if (isAnonymizedEmail(to)) return skippedForRemovedSubject("order", orderId, `email.sent.${kind}`);
   // configurações fora do ar não calam o aviso: sai sem os contatos de Empresa (WhatsApp, e-mail), com a página de Atendimento (revisão do PR #35)
   const contact = await storeContact().catch(() => null);
   const eta = (order.shippingSelected as { etaDays?: unknown } | null)?.etaDays;
@@ -159,6 +170,7 @@ export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minute
  * dos e-mails de código e de segurança sai sem os contatos de Empresa (só a marca), sempre igual, e o envio começa na mesma volta.
  */
 export async function sendAccessCodeEmail(to: string, code: string, purpose: AccessCodePurpose, minutes: number, number?: string): Promise<boolean> {
+  if (isAnonymizedEmail(to)) return false;   // LGPD, PR-L2: nada sai para o domínio anonimizado
   try { await getEmailSender().send({ to, ...accessCodeEmail(code, purpose, minutes, number) }); return true; }
   catch (e) { console.warn(`[e-mail] falha ao enviar código de acesso: ${(e as Error)?.name ?? "erro"}`); return false; }
 }
@@ -177,6 +189,7 @@ export async function sendAfterSalesEmail(requestId: string) {
   if (await db.auditLog.findFirst({ where: { entityType: "after_sales_request", entityId: r.id, action } })) return { sent: false, reason: "já enviado" };
   const to = (r.order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
+  if (isAnonymizedEmail(to)) return skippedForRemovedSubject("after_sales_request", r.id, action);
   // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
   const before = requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt));
   const tipo = before ? WITHDRAW_IN_TRANSIT.emailType : TYPE_LABEL[r.type as "cancel" | "return"] ?? "Solicitação";
@@ -268,6 +281,7 @@ export function afterSalesEmail(i: { number: string; tipo: string; label: string
 async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string | string[], order: FollowOrder, opts: { contacts?: boolean } = {}) {
   if (await db.auditLog.findFirst({ where: { entityType, entityId, action } })) return { sent: false, reason: "já enviado" };
   if (!to) return { sent: false, reason: "sem e-mail" };
+  if (isAnonymizedEmail(to)) return skippedForRemovedSubject(entityType, entityId, action);
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts), ...(opts.contacts === false ? { helpInOrder: true } : { supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }) });
   const sender = getEmailSender();
@@ -333,6 +347,7 @@ export async function sendPaymentReminderEmail(orderId: string, endsAt: Date) {
   const o = await db.order.findUnique({ where: { id: orderId }, select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } });
   const snap = (o?.customerSnapshot ?? {}) as { email?: string; name?: string };
   if (!o || !snap.email) return { sent: false, reason: "sem e-mail" };
+  if (isAnonymizedEmail(snap.email)) return skippedForRemovedSubject("order", orderId, "email.sent.payment_reminder");
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const mail = paymentReminderEmail({ number: String(o.number), name: snap.name ?? null, endsAt, inAccount: followsInAccount(o), site, brand: await loadEmailBrand() });
   const sender = getEmailSender();
@@ -376,6 +391,10 @@ export async function sendQuoteNoticeEmail(quoteId: string, ev: { sentAt: Date; 
   if (already) return { sent: false, reason: "já enviado" };
   const q = await db.quote.findUnique({ where: { id: quoteId }, select: { number: true, email: true, validUntil: true, status: true, sentAt: true } });
   if (!q) return { sent: false, reason: "orçamento inexistente" };
+  if (isAnonymizedEmail(q.email)) {   // LGPD, PR-L2: titular removido — pulado, com o envio identificado (o painel lê pelo `sentAt`)
+    await audit({ actorType: "system", action: "email.skipped.quote_notice", entityType: "quote", entityId: quoteId, after: { kind, sentAt, reason: "titular_removido" } }).catch(() => undefined);
+    return { sent: false, reason: "titular removido" };
+  }
   if (q.status !== "sent" || q.sentAt?.toISOString() !== sentAt) return { sent: false, reason: "envio substituído" };   // reaberto/reenviado no meio
   // revisão do PR #55 (BAIXA-2): com a consulta pública fechada (interruptor de rollback), o link não abriria nada — nenhum
   // e-mail sai; o motivo fica no histórico e no painel. Lido direto do env: importar `customer-auth.service` criaria ciclo.
@@ -418,6 +437,7 @@ export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand
 
 /** Fora da resposta, como o código de acesso (ver acima): sem leitura de configurações antes do envio, sem contatos no rodapé. */
 export async function sendAccountSecurityEmail(to: string, m: AccountSecurityEmail): Promise<boolean> {
+  if (isAnonymizedEmail(to)) return false;   // LGPD, PR-L2: nada sai para o domínio anonimizado
   try { await getEmailSender().send({ to, ...accountSecurityMail(m, env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")) }); return true; }
   catch (e) { console.warn(`[e-mail] falha ao enviar aviso da conta (${m.kind}): ${(e as Error)?.name ?? "erro"}`); return false; }
 }

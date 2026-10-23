@@ -5,6 +5,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { percentOf } from "@/lib/money";
+import { couponSubjectHash } from "@/modules/customers/customer-auth.service";
 
 export const couponInputSchema = z.object({
   code: z.string().trim().toUpperCase().min(3).max(30).regex(/^[A-Z0-9-]+$/),
@@ -20,6 +21,17 @@ export const couponInputSchema = z.object({
 
 export type CouponResult = { valid: true; code: string; type: "percent" | "fixed" | "free_shipping"; discountCents: number; freeShipping: boolean } | { valid: false; reason: string };
 
+/**
+ * Usos do cupom por este cliente: os pedidos dele + as marcas (LGPD, PR-L2, G-19/D-10) que um cadastro anonimizado com o MESMO e-mail
+ * deixou — sem isso, excluir a conta zerava o limite (cupom de primeira compra reusado). A marca é o HMAC do e-mail, com prazo.
+ */
+async function usesByCustomer(couponId: string, customerId: string, at: Date) {
+  const [own, me] = await Promise.all([db.couponRedemption.count({ where: { couponId, customerId } }), db.customer.findUnique({ where: { id: customerId }, select: { email: true } })]);
+  if (!me) return own;
+  const marks = await db.couponSubjectMark.aggregate({ where: { couponId, subjectHash: couponSubjectHash(me.email), expiresAt: { gt: at } }, _sum: { uses: true } });
+  return own + (marks._sum.uses ?? 0);
+}
+
 export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date()): Promise<CouponResult> {
   const c = await db.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
   if (!c || !c.isActive) return { valid: false, reason: "Cupom inválido" };
@@ -27,7 +39,7 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
   if (c.endsAt && c.endsAt <= at) return { valid: false, reason: "Cupom expirado" };
   if (subtotalCents < c.minSubtotalCents) return { valid: false, reason: `Cupom válido a partir de R$ ${(c.minSubtotalCents / 100).toFixed(2)}` };
   if (c.maxUses != null && (await db.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: "Cupom esgotado" };
-  if (c.maxUsesPerCustomer != null && customerId && (await db.couponRedemption.count({ where: { couponId: c.id, customerId } })) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
+  if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
   const discountCents = c.type === "percent" ? percentOf(subtotalCents, c.value) : c.type === "fixed" ? Math.min(c.value, subtotalCents) : 0;
   return { valid: true, code: c.code, type: c.type, discountCents, freeShipping: c.type === "free_shipping" };
 }

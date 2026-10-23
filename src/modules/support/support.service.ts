@@ -750,15 +750,20 @@ export async function sendStaffConversationMessage(user: SessionUser, entity: Co
     // M-1: a conversa de orçamento acompanha o e-mail ATUAL do orçamento — o caso passa ao cliente desse e-mail (auditado). É o
     // primeiro aviso a esse endereço: a leitura do cliente anterior não conta como "viu".
     const relinked = t.kind === "quote" && cur.customer_id !== customerId;
-    if (relinked) {
-      await tx.supportCase.update({ where: { id: c.id }, data: { customerId, customerLastReadAt: null } });
-      await audit({ actorType: "user", actorId: user.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id,
-        // `desde`: instante (relógio do app, o mesmo das mensagens abaixo) a partir do qual a conversa é do dono novo — a LGPD
-        // (PR-L1, revisão do #94) exporta só daí em diante; o createdAt da auditoria vem do banco e pode ficar depois da 1ª mensagem
-        before: { customerId: cur.customer_id }, after: { customerId, cause: "quote_email_changed", desde: now.toISOString() } }, tx);
-    }
+    // B-1 do #94 (LGPD, PR-L2 §14.8): o corte é lido SOB a trava do caso — o `now` acima vem de antes dela, e uma mensagem do dono
+    // anterior gravada nesse meio-tempo (com relógio maior) entraria no arquivo do dono novo. Nada grava no caso sem esta trava.
+    const prior = relinked ? await tx.supportMessage.aggregate({ where: { caseId: c.id }, _max: { createdAt: true } }) : null;
+    if (relinked) await tx.supportCase.update({ where: { id: c.id }, data: { customerId, customerLastReadAt: null } });
     if (cur.status === "resolved") await tx.supportMessage.create({ data: { caseId: c.id, authorType: "system", systemCode: "reopened_by_staff", body: SYSTEM_TEXT.reopened_by_staff, createdAt: now } });
-    const m = await tx.supportMessage.create({ data: { caseId: c.id, authorType: "staff", authorUserId: user.id, visibility: "public", body, clientKey: i.k, createdAt: new Date(now.getTime() + 1) }, select: { id: true } });
+    const m = await tx.supportMessage.create({ data: { caseId: c.id, authorType: "staff", authorUserId: user.id, visibility: "public", body, clientKey: i.k, createdAt: new Date(now.getTime() + 1) }, select: { id: true, createdAt: true } });
+    if (relinked) {
+      await audit({ actorType: "user", actorId: user.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id,
+        // a conversa é do dono novo a partir da mensagem `desdeMensagem` (a que causou a troca); `anterioresAte` = a mais nova que JÁ
+        // existia (lida sob a trava) — a exportação (LGPD) leva só as posteriores a ela, mais a própria `desdeMensagem`. `desde` fica
+        // para quem lê a auditoria antiga (PR-L1, revisão do #94)
+        before: { customerId: cur.customer_id }, after: { customerId, cause: "quote_email_changed", desde: m.createdAt.toISOString(), desdeMensagem: m.id,
+          anterioresAte: prior?._max.createdAt?.toISOString() ?? null } }, tx);
+    }
     await tx.supportCase.update({ where: { id: c.id }, data: { status: "waiting_customer", resolvedAt: null, waitingSince: null, lastMessageAt: now, lastStaffMessageAt: now,
       firstStaffReplyAt: cur.first_staff_reply_at ?? now, staffLastReadAt: now, ...(cur.status === "resolved" ? { reopenedCount: { increment: 1 } } : {}), version: { increment: 1 }, updatedAt: now } });
     const notify = relinked || await staffNotice(tx, c.id, cur, now);

@@ -1,0 +1,273 @@
+/**
+ * LGPD, PR-L2 — anonimizar o titular (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §14). Só o comando do servidor
+ * (`pnpm ops:privacy-anonymize`) e a reaplicação num banco restaurado (`privacy-tombstones.service.ts`) chamam isto.
+ *  - titular = o cadastro do e-mail, os pedidos dele e os com a FOTO desse e-mail (o caminho de acesso pelo e-mail antigo) e os
+ *    orçamentos com o e-mail;
+ *  - pré-condições do §14.3, conferidas de novo DENTRO da transação, sob a trava do e-mail e a linha do cadastro (`FOR UPDATE`);
+ *    resultado desconhecido de cobrança ou estorno nunca vira "tudo certo" (CLAUDE.md);
+ *  - tudo numa transação só (§14.4); os arquivos saem DEPOIS do commit (o que não sair fica pendente na lápide);
+ *  - nada de dado pessoal na auditoria nem no terminal: contagens, motivos com o número do pedido/conversa e a referência HMAC do e-mail.
+ */
+import { createHash, randomUUID } from "node:crypto";
+import { db, Prisma } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { audit } from "@/modules/audit/audit.service";
+import { auditEmailRef, couponSubjectHash } from "@/modules/customers/customer-auth.service";
+import { REMOVED_NAME, REMOVED_TEXT, isAnonymizedEmail, newAnonymizedEmail } from "@/lib/anonymized-email";
+import { maskEmail } from "@/modules/quotes/quote-notice";
+import { getPrivateFileStorage } from "@/modules/storage/storage.service";
+import { ACTIVE_AFTER_SALES, afterSalesConfig } from "@config/after-sales";
+import { checkoutProConfig } from "@config/checkout-pro";
+
+type Tx = Prisma.TransactionClient;
+export type Client = Tx | PrismaClient;
+
+/** Folga depois da validade da cobrança (D-13 com o M-2 da revisão do #89): pagamento tardio ainda pode chegar nessa janela. */
+export const CHARGE_GRACE_MS = 24 * 3_600_000;
+const PIX_MS = checkoutProConfig.pixExpirationMinutes * 60_000;
+const WITHDRAWAL_MS = afterSalesConfig.withdrawalDays * 86_400_000;
+const FINAL_PROVIDER_REFUND = ["approved", "rejected", "cancelled"];
+const LIVE_SESSION_UNKNOWN = ["creating", "unknown", "env_mismatch"];
+const LIVE_SESSION_TERM = ["open", "term_elapsed"];
+
+/** Sessão de pagamento do Checkout Pro ainda pode virar cobrança? (§14.3, testável sem banco) */
+export function sessionBlocks(s: { state: string; termEndsAt: Date; createdAt: Date }, now: Date) {
+  if (LIVE_SESSION_UNKNOWN.includes(s.state)) return true;
+  if (!LIVE_SESSION_TERM.includes(s.state)) return false;
+  return Math.max(s.termEndsAt.getTime(), s.createdAt.getTime() + PIX_MS) + CHARGE_GRACE_MS > now.getTime();
+}
+
+const norm = (e: string) => e.trim().toLowerCase();
+const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+
+/** O titular do e-mail (dentro da transação, com o cadastro TRAVADO). `null` = nada com esse e-mail. */
+export async function resolveSubject(c: Client, rawEmail: string, lock: boolean) {
+  const email = norm(rawEmail);
+  const [cust] = lock
+    ? await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email} FOR UPDATE`
+    : await c.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${email}`;
+  const customerId = cust?.id ?? null;
+  const orders = await c.$queryRaw<{ id: string; number: bigint; status: string; delivered_at: Date | null; placed_at: Date }[]>`
+    SELECT o.id::text, o.number, o.status::text, COALESCE(o.delivered_at, (SELECT max(s.delivered_at) FROM shipments s WHERE s.order_id = o.id)) AS delivered_at, o.placed_at
+    FROM orders o WHERE o.customer_id = ${customerId}::uuid OR lower(o.customer_snapshot->>'email') = ${email} ORDER BY o.placed_at`;
+  const quotes = await c.quote.findMany({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, number: true, status: true, convertedOrder: { select: { id: true } } } });
+  if (!customerId && orders.length === 0 && quotes.length === 0) return null;
+  return { email, customerId, orders, quotes };
+}
+export type Subject = NonNullable<Awaited<ReturnType<typeof resolveSubject>>>;
+
+/** §14.3: os motivos de RECUSA (vazio = pode anonimizar). Na dúvida, recusa. */
+export async function anonymizationBlockers(c: Client, s: Subject, now: Date): Promise<string[]> {
+  const out: string[] = [];
+  const orderIds = s.orders.map((o) => o.id);
+  const num = new Map(s.orders.map((o) => [o.id, `pedido #${o.number}`]));
+  for (const o of s.orders) {
+    const n = num.get(o.id)!;
+    if (["paid", "preparing", "shipped"].includes(o.status)) out.push(`${n}: pago e ainda não entregue`);
+    if (o.status === "delivered" && (!o.delivered_at || o.delivered_at.getTime() + WITHDRAWAL_MS > now.getTime()))
+      out.push(`${n}: entregue há menos de ${afterSalesConfig.withdrawalDays} dias (prazo de arrependimento)`);
+    if (o.status === "awaiting_payment" && o.placed_at.getTime() + PIX_MS + CHARGE_GRACE_MS > now.getTime())
+      out.push(`${n}: aguardando pagamento e ainda dentro da validade da cobrança (+ 24 h de folga)`);
+  }
+  if (orderIds.length) {
+    const pays = await c.$queryRaw<{ order_id: string; creation_status: string; status: string; pix_expires_at: Date | null; created_at: Date; effects_due: boolean; order_status: string }[]>`
+      SELECT p.order_id::text, p.creation_status, p.status::text, p.pix_expires_at, p.created_at, p.refund_effects_due_at IS NOT NULL AS effects_due, o.status::text AS order_status
+      FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.order_id = ANY(${orderIds}::uuid[])`;
+    for (const p of pays) {
+      const n = num.get(p.order_id)!;
+      if (["requesting", "unknown"].includes(p.creation_status)) out.push(`${n}: cobrança com resultado desconhecido`);
+      if (p.status === "in_analysis") out.push(`${n}: cobrança em andamento (em análise)`);
+      if (p.status === "pending" && p.creation_status === "created" && (p.pix_expires_at?.getTime() ?? p.created_at.getTime() + PIX_MS) + CHARGE_GRACE_MS > now.getTime())
+        out.push(`${n}: cobrança em andamento (ainda na validade)`);
+      if (p.effects_due) out.push(`${n}: efeitos de estorno ou contestação ainda pendentes`);
+      if (["approved", "partially_refunded"].includes(p.status) && ["cancelled", "refunded"].includes(p.order_status))
+        out.push(`${n}: dinheiro recebido em pedido cancelado e estorno não concluído`);
+    }
+    const sessions = await c.$queryRaw<{ order_id: string; state: string; term_ends_at: Date; created_at: Date }[]>`
+      SELECT order_id::text, state, term_ends_at, created_at FROM checkout_sessions WHERE order_id = ANY(${orderIds}::uuid[])`;
+    for (const x of sessions) if (sessionBlocks({ state: x.state, termEndsAt: x.term_ends_at, createdAt: x.created_at }, now))
+      out.push(`${num.get(x.order_id)}: sessão de pagamento em andamento ou com resultado desconhecido`);
+    const obs = await c.$queryRaw<{ order_id: string | null; verdict: string; dispute_open: boolean }[]>`
+      SELECT COALESCE(o.order_id, s.order_id)::text AS order_id, o.verdict, o.dispute_open FROM checkout_charge_observations o
+      LEFT JOIN checkout_sessions s ON s.id = o.session_id
+      WHERE o.order_id = ANY(${orderIds}::uuid[]) OR s.order_id = ANY(${orderIds}::uuid[])`;
+    for (const x of obs) {
+      const n = (x.order_id && num.get(x.order_id)) || "pedido";
+      if (x.verdict.startsWith("held_")) out.push(`${n}: cobrança retida (Checkout Pro) sem decisão`);
+      if (x.dispute_open) out.push(`${n}: disputa aberta no Mercado Pago`);
+    }
+    const refunds = await c.$queryRaw<{ order_id: string }[]>`
+      SELECT order_id::text FROM payment_refunds WHERE order_id = ANY(${orderIds}::uuid[])
+        AND (status IN ('processing','manual_pending','unknown') OR (status = 'succeeded' AND effects_applied_at IS NULL))`;
+    for (const x of refunds) out.push(`${num.get(x.order_id)}: estorno em andamento ou com resultado desconhecido`);
+    const prov = await c.$queryRaw<{ order_id: string }[]>`
+      SELECT p.order_id::text FROM provider_refund_observations r JOIN payments p ON p.id = r.payment_id
+      WHERE p.order_id = ANY(${orderIds}::uuid[]) AND r.status <> ALL(${FINAL_PROVIDER_REFUND}::text[])`;
+    for (const x of prov) out.push(`${num.get(x.order_id)}: estorno no painel do Mercado Pago ainda não concluído`);
+    const exc = await c.$queryRaw<{ order_id: string }[]>`SELECT order_id::text FROM payment_exceptions WHERE order_id = ANY(${orderIds}::uuid[]) AND status = 'open'`;
+    for (const x of exc) out.push(`${num.get(x.order_id)}: exceção de pagamento aberta`);
+  }
+  const whoOrders = { OR: [{ orderId: { in: orderIds } }, ...(s.customerId ? [{ customerId: s.customerId }] : [])] };
+  for (const r of await c.afterSalesRequest.findMany({ where: { ...whoOrders, status: { in: [...ACTIVE_AFTER_SALES] } }, select: { order: { select: { number: true } } } }))
+    out.push(`pós-venda do pedido #${r.order.number} aberto`);
+  for (const r of await c.returnCase.findMany({ where: { ...whoOrders, status: { notIn: ["resolved", "cancelled"] } }, select: { order: { select: { number: true } } } }))
+    out.push(`devolução do pedido #${r.order.number} aberta`);
+  if (s.customerId) for (const sc of await c.supportCase.findMany({ where: { customerId: s.customerId, status: { not: "resolved" } }, select: { number: true } }))
+    out.push(`conversa #${sc.number} aberta`);
+  for (const q of s.quotes) if (q.status === "accepted" && !q.convertedOrder) out.push(`orçamento #${q.number} aprovado esperando virar pedido`);
+  return [...new Set(out)];
+}
+
+/** Fim do 5º ano depois do ano do uso (D-3: venda em 2026 → até 31/12/2031): o prazo da marca do cupom. */
+const endOfFifthYear = (d: Date) => new Date(Date.UTC(d.getUTCFullYear() + 6, 0, 1));
+/** Mesma impressão de `publicQuoteRefused` (quotes.service): a auditoria do limite do pedido de orçamento guarda isto. */
+const quoteRefusalFingerprint = (email: string) => createHash("sha256").update(norm(email).slice(0, 254)).digest("hex").slice(0, 16);
+
+export type CouponMark = { id: string; couponId: string; subjectHash: string; uses: number; expiresAt: Date };
+export type Applied = { orderIds: string[]; quoteIds: string[]; fileKeys: string[]; marks: CouponMark[];
+  counts: { pedidos: number; orcamentos: number; conversas: number; posVendas: number; arquivos: number; auditoriasTrocadas: number; estatisticasApagadas: number } };
+
+/**
+ * §14.4: a anonimização em si, DENTRO da transação de quem chama (sem pré-condições: o comando confere antes; a reaplicação num banco
+ * restaurado não confere — o titular já foi atendido). `marks`: "compute" (no servidor, com a chave) ou as da lista de fora.
+ */
+export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmail: string; now: Date; tombstone: { id: string; subjectRef: string | null; createdAt?: Date; exportedAt?: Date | null; reappliedAt?: Date | null };
+  marks: "compute" | CouponMark[] }): Promise<Applied> {
+  const { subject: s, anonEmail, now } = i;
+  await tx.$executeRaw`SELECT set_config('infinity.privacy_anonymize', 'on', true)`;   // a exceção estreita do trigger (§14.7), só nesta transação
+  const orderIds = s.orders.map((o) => o.id);
+  const quotesNoOrder = s.quotes.filter((q) => !q.convertedOrder).map((q) => q.id);
+  const quoteIds = s.quotes.map((q) => q.id);
+  const cases = await tx.supportCase.findMany({ where: { OR: [...(s.customerId ? [{ customerId: s.customerId }] : []), { quoteId: { in: quoteIds } }, { orderId: { in: orderIds } }] }, select: { id: true, customerId: true } });
+  const ownCases = cases.filter((x) => x.customerId === s.customerId).map((x) => x.id);
+
+  // arquivos: fotos dos orçamentos sem pedido, do pós-venda e os anexos das mensagens DO CLIENTE (saem depois do commit)
+  const qFiles = await tx.quoteAttachment.findMany({ where: { quoteId: { in: quotesNoOrder } }, select: { id: true, storageKey: true } });
+  const aFiles = s.customerId ? await tx.afterSalesAttachment.findMany({ where: { customerId: s.customerId }, select: { id: true, storageKey: true } }) : [];
+  const sFiles = await tx.supportAttachment.findMany({ where: { caseId: { in: ownCases }, message: { authorType: "customer" } }, select: { id: true, storageKey: true } });
+  await tx.quoteAttachment.deleteMany({ where: { id: { in: ids(qFiles) } } });
+  await tx.afterSalesAttachment.deleteMany({ where: { id: { in: ids(aFiles) } } });
+  await tx.supportAttachment.deleteMany({ where: { id: { in: ids(sFiles) } } });
+  const fileKeys = [...qFiles, ...aFiles, ...sFiles].map((f) => f.storageKey);
+
+  // a lápide ANTES das marcas (chave estrangeira)
+  await tx.privacyTombstone.create({ data: { id: i.tombstone.id, customerId: s.customerId, anonEmail, subjectRef: i.tombstone.subjectRef, quoteIds, orderIds, fileKeys,
+    createdAt: i.tombstone.createdAt ?? now, exportedAt: i.tombstone.exportedAt ?? null, reappliedAt: i.tombstone.reappliedAt ?? null } });
+
+  // marca do cupom (G-19, D-10): os usos do cadastro presos ao HMAC do e-mail, com prazo
+  let marks: CouponMark[] = [];
+  if (i.marks === "compute") {
+    if (s.customerId) {
+      const used = await tx.couponRedemption.groupBy({ by: ["couponId"], where: { customerId: s.customerId }, _count: { _all: true }, _max: { redeemedAt: true } });
+      const subjectHash = couponSubjectHash(s.email);
+      marks = used.map((u) => ({ id: randomUUID(), couponId: u.couponId, subjectHash, uses: u._count._all, expiresAt: endOfFifthYear(u._max.redeemedAt ?? now) }));
+    }
+  } else {
+    const known = new Set(ids(await tx.coupon.findMany({ where: { id: { in: i.marks.map((m) => m.couponId) } }, select: { id: true } })));
+    marks = i.marks.filter((m) => known.has(m.couponId));   // backup antigo sem o cupom: a marca não tem a que se prender
+  }
+  if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: i.tombstone.id })) });
+
+  // o cadastro
+  if (s.customerId) {
+    await tx.customer.update({ where: { id: s.customerId }, data: { email: anonEmail, name: REMOVED_NAME, phone: null, document: null, documentType: null, companyName: null,
+      passwordHash: null, pendingSignupHash: null, pendingSignupUntil: null, emailVerifiedAt: null, supportInboxSeenAt: null, deletedAt: now } });
+    await tx.address.deleteMany({ where: { customerId: s.customerId } });
+    await tx.cart.deleteMany({ where: { customerId: s.customerId } });
+    await tx.customerSession.deleteMany({ where: { customerId: s.customerId } });
+  }
+  await tx.customerAccessCode.deleteMany({ where: { email: { equals: s.email, mode: "insensitive" } } });
+  await tx.quoteViewerSession.deleteMany({ where: { email: { equals: s.email, mode: "insensitive" } } });
+
+  // pedidos: só o e-mail da foto (nome, documento e endereço ficam pela guarda fiscal, D-3)
+  if (orderIds.length) await tx.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', to_jsonb(${anonEmail}::text)), updated_at = ${now}
+    WHERE id = ANY(${orderIds}::uuid[])`;
+  // orçamentos: e-mail de todos; os sem pedido perdem também nome, telefone, documento, empresa, CEP e mensagem
+  await tx.quote.updateMany({ where: { id: { in: quoteIds } }, data: { email: anonEmail } });
+  await tx.quote.updateMany({ where: { id: { in: quotesNoOrder } }, data: { name: REMOVED_NAME, phone: "", document: null, company: null, zip: null, message: null } });
+
+  // texto livre do titular → o marcador (pós-venda e mensagens DO CLIENTE nas conversas dele); notas e mensagens da equipe ficam
+  const posVendas = s.customerId ? (await tx.afterSalesRequest.updateMany({ where: { customerId: s.customerId, details: { not: null } }, data: { details: REMOVED_TEXT } })).count : 0;
+  if (ownCases.length) await tx.$executeRaw`UPDATE support_messages SET body = ${REMOVED_TEXT} WHERE case_id = ANY(${ownCases}::uuid[]) AND author_type = 'customer' AND body <> ${REMOVED_TEXT}`;
+
+  // auditoria: só o destinatário dos e-mails (G-16) e as impressões do e-mail — nunca o que o código lê como prova (refund.*, order.placed…)
+  let auditoriasTrocadas = 0;
+  if (orderIds.length) auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(${anonEmail}::text))
+    WHERE action LIKE 'email.sent.%' AND entity_type = 'order' AND entity_id = ANY(${orderIds}::text[]) AND after->>'to' IS NOT NULL`;
+  const masked = maskEmail(s.email);
+  if (masked && cases.length) auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(${maskEmail(anonEmail)}::text))
+    WHERE action IN ('support.case.started_by_staff', 'support.staff_message') AND entity_type = 'support_case' AND entity_id = ANY(${ids(cases)}::text[]) AND after->>'to' = ${masked}`;
+  auditoriasTrocadas += await tx.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{emailSha256}', '"removido"'::jsonb)
+    WHERE action = 'quote.request.rate_limited' AND after->>'emailSha256' = ${quoteRefusalFingerprint(s.email)}`;
+
+  // estatística ligada aos pedidos (D-14)
+  const estatisticasApagadas = orderIds.length ? (await tx.analyticsEvent.deleteMany({ where: { orderId: { in: orderIds } } })).count : 0;
+
+  return { orderIds, quoteIds, fileKeys, marks,
+    counts: { pedidos: orderIds.length, orcamentos: quoteIds.length, conversas: ownCases.length, posVendas, arquivos: fileKeys.length, auditoriasTrocadas, estatisticasApagadas } };
+}
+
+/** Apaga os arquivos (fora da transação). Devolve os que continuam lá (nova tentativa: `pnpm ops:privacy-tombstones --exportar`). */
+export async function deleteSubjectFiles(keys: string[]) {
+  const storage = getPrivateFileStorage();
+  const left: string[] = [];
+  for (const k of keys) {
+    await storage.delete(k).catch(() => undefined);
+    if (await storage.get(k).catch(() => null)) left.push(k);
+  }
+  return left;
+}
+
+export type AnonymizeOutcome =
+  | { status: "not_found" }
+  | { status: "already"; at: Date }
+  | { status: "refused"; reasons: string[]; customerId: string | null }
+  | { status: "done"; tombstoneId: string; customerId: string | null; counts: Applied["counts"]; filesPending: number };
+
+const alreadyDone = (c: Client, email: string) =>
+  c.privacyTombstone.findFirst({ where: { subjectRef: auditEmailRef("privacy_anonymize", email) }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+
+/** Prévia, sem travar nem mudar nada: o que existe e os motivos de recusa (o comando mostra isto antes da palavra). */
+export async function previewAnonymization(rawEmail: string, now = new Date()) {
+  const email = norm(rawEmail);
+  const s = await resolveSubject(db, email, false);
+  if (!s) {
+    const t = await alreadyDone(db, email);
+    return t ? { status: "already" as const, at: t.createdAt } : { status: "not_found" as const };
+  }
+  return { status: "found" as const, customerId: s.customerId, reasons: await anonymizationBlockers(db, s, now),
+    counts: { pedidos: s.orders.length, orcamentos: s.quotes.length } };
+}
+
+/** Recusa auditada (fora da transação, que não gravou nada): operador, motivos e a referência do e-mail — nunca o e-mail. */
+export async function recordRefusal(i: { operador: string; pedido: string; email: string; customerId: string | null; reasons: string[] }) {
+  await audit({ actorType: "system", action: "privacy.anonymize.refused", entityType: "customer", entityId: i.customerId,
+    after: { by: i.operador, pedido: i.pedido, emailRef: auditEmailRef("privacy_anonymize", i.email), motivos: i.reasons.slice(0, 30) } });
+}
+
+/**
+ * Executa (§14.2, passos 4 e 5): trava do e-mail + `FOR UPDATE` do cadastro, reconfere TUDO, anonimiza, grava a lápide e a auditoria
+ * na mesma transação; depois do commit, apaga os arquivos. `beforeCommit` só para teste (corrida com o checkout).
+ */
+export async function executeAnonymization(i: { email: string; operador: string; pedido: string; now?: Date; beforeCommit?: () => Promise<void> }): Promise<AnonymizeOutcome> {
+  const email = norm(i.email); const now = i.now ?? new Date();
+  if (isAnonymizedEmail(email)) return { status: "not_found" };
+  const tombstoneId = randomUUID(); const anonEmail = newAnonymizedEmail(); const subjectRef = auditEmailRef("privacy_anonymize", email);
+  const r = await db.$transaction(async (tx): Promise<AnonymizeOutcome | { status: "done"; applied: Applied; customerId: string | null }> => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`privacy_anonymize|${email}`}, 0))`;
+    const s = await resolveSubject(tx, email, true);
+    if (!s) { const t = await alreadyDone(tx, email); return t ? { status: "already", at: t.createdAt } : { status: "not_found" }; }
+    const reasons = await anonymizationBlockers(tx, s, now);
+    if (reasons.length) return { status: "refused", reasons, customerId: s.customerId };
+    const applied = await applyAnonymization(tx, { subject: s, anonEmail, now, tombstone: { id: tombstoneId, subjectRef }, marks: "compute" });
+    await audit({ actorType: "system", action: "privacy.anonymized", entityType: "customer", entityId: s.customerId,
+      after: { by: i.operador, pedido: i.pedido, via: "terminal", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
+    await i.beforeCommit?.();
+    return { status: "done", applied, customerId: s.customerId };
+  }, { timeout: 120_000, maxWait: 60_000 });
+  if (r.status === "refused") await recordRefusal({ operador: i.operador, pedido: i.pedido, email, customerId: r.customerId, reasons: r.reasons }).catch(() => undefined);
+  if (r.status !== "done" || !("applied" in r)) return r as AnonymizeOutcome;
+  const left = await deleteSubjectFiles(r.applied.fileKeys);
+  if (left.length) await db.privacyTombstone.update({ where: { id: tombstoneId }, data: { filesPending: left } });
+  return { status: "done", tombstoneId, customerId: r.customerId, counts: r.applied.counts, filesPending: left.length };
+}

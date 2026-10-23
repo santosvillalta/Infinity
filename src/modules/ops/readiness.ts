@@ -394,6 +394,25 @@ async function alertsDestinationCheck(env: Env): Promise<Check> {
     detail: ok ? "e-mail definido (alertas ou avisos de venda)" : "sem e-mail em Empresa → “Alertas de segurança por e-mail” (nem o de avisos de venda) — nenhum alerta de segurança é enviado (R-23)", ref: "R-23" };
 }
 
+/**
+ * LGPD, PR-L2 (R-08 §14.6): a lápide sobrevive ao backup. BLOQUEIA quando o banco foi RESTAURADO e as lápides ainda não foram reaplicadas
+ * (marca aberta: quem anonimizou voltaria) e, em produção, quando há lápide fora da lista de fora (um restore futuro a perderia). Avisa
+ * quando há arquivo de titular removido ainda no armazenamento.
+ */
+export async function privacyTombstonesCheck(env: Env): Promise<Check> {
+  const base = { id: "PRIVACY_TOMBSTONES", area: "legal", label: "LGPD: lápides fora do servidor e reaplicadas no restore", ref: "R-08" } as const;
+  const [r] = await db.$queryRaw<{ open: number; unexported: number; pending: number; total: number }[]>`SELECT
+    (SELECT count(*)::int FROM privacy_restore_marks WHERE applied_at IS NULL) AS open,
+    (SELECT count(*)::int FROM privacy_tombstones WHERE exported_at IS NULL) AS unexported,
+    (SELECT coalesce(sum(cardinality(files_pending)), 0)::int FROM privacy_tombstones) AS pending,
+    (SELECT count(*)::int FROM privacy_tombstones) AS total`;
+  if (r!.open) return { ...base, status: "BLOCKED", detail: `banco restaurado sem reaplicar as lápides — rode \`pnpm ops:privacy-reapply --lista <lista de fora mais nova>\` antes de apontar o app` };
+  if (r!.unexported) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING",
+    detail: `${r!.unexported} exclusão(ões) fora da lista de fora (destino do backup) — rode \`pnpm ops:privacy-tombstones --exportar\`` };
+  if (r!.pending) return { ...base, status: "WARNING", detail: `${r!.pending} arquivo(s) de titular removido ainda no armazenamento — rode \`pnpm ops:privacy-tombstones --exportar\` (tenta de novo)` };
+  return { ...base, status: "READY", detail: r!.total ? `${r!.total} lápide(s), todas na lista de fora` : "nenhuma exclusão até agora" };
+}
+
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env)];
@@ -403,7 +422,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env));
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
     await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro

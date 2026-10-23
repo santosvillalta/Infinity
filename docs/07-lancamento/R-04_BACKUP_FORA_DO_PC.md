@@ -74,6 +74,12 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
 
 ### 2.3 Restauração (`pnpm ops:backup-restore`)
 
+> **LGPD (PR-L2, R-08 §14.6):** o comando exige `--lapides <arquivo>` — a lista de lápides mais nova, baixada do destino
+> (`infinity-lapides/lapides-<data>-….json`) — ou `--sem-lapides`. Com a lista, depois da conferência das contagens, quem foi
+> anonimizado depois deste backup é anonimizado de novo no banco novo e os arquivos dele saem da pasta nova; sem ela, o banco novo fica
+> marcado e a prontidão (`PRIVACY_TOMBSTONES`) bloqueia até `pnpm ops:privacy-reapply`. O `restore.sh` (dump local) exige o mesmo
+> (`LAPIDES=<arquivo>` ou `SEM_LAPIDES=1`). No teste trimestral, num banco que será apagado, `--sem-lapides` basta.
+
 1. Pega o backup: `--arquivo <.ibk>` (baixado do painel do provedor — o caminho simples; conferir lá as versões do nome) ou
    `--objeto <nome> [--versao <id>]` (baixa pelo destino, com uma credencial de **leitura** usada só nessa hora). Política mínima da
    credencial de leitura no S3 (3ª conferência N3-1): `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucket` e

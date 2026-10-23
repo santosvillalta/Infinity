@@ -23,6 +23,7 @@ import { ReservationStatus } from "@/generated/prisma/enums";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -36,7 +37,7 @@ const zipSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")).refin
 
 export const checkoutInputSchema = z.object({
   name: z.string().trim().min(3, "Informe o nome completo").max(120),
-  email: z.string().trim().toLowerCase().email("E-mail inválido"),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").refine(notAnonymized, "E-mail inválido"),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
   document: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\D/g, "") : null)),
   address: z.object({
@@ -157,7 +158,14 @@ export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
  */
 async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string | null, linked: string | null = null) {
   if (customerId) {
-    return tx.customer.update({ where: { id: customerId }, data: { name: input.name, phone: input.phone, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
+    // LGPD, PR-L2 (§14.5): conta anonimizada no meio da compra → falha (nunca grava os dados digitados num cadastro excluído)
+    return tx.customer.update({ where: { id: customerId, deletedAt: null }, data: { name: input.name, phone: input.phone, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
+  }
+  if (!linked) {
+    // LGPD, PR-L2 (§14.5, corrida): FOR SHARE espera a anonimização em curso; depois dela o e-mail mudou e a linha não casa mais →
+    // o pedido nasce num cadastro NOVO com o e-mail real, nunca preso ao cadastro excluído
+    const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT id::text FROM customers WHERE email = ${input.email} AND deleted_at IS NULL FOR SHARE`;
+    if (row) return tx.customer.findUniqueOrThrow({ where: { id: row.id } });
   }
   const existing = linked ? await tx.customer.findUnique({ where: { id: linked } }) : await tx.customer.findUnique({ where: { email: input.email } });
   if (existing) return existing;

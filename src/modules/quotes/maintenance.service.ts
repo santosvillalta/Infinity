@@ -20,6 +20,7 @@ import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
 import { hitPublicQuoteAttempt, hitPublicQuoteRequest, peekPublicQuoteRequest, publicQuoteRefused, recalcQuote } from "./quotes.service";
 import { InvalidImageError, sanitizeImage } from "./image-sanitize";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 /** Remove caracteres de controle (mantém quebra de linha) e excesso de linhas em branco. */
 export function cleanFreeText(v: string): string {
@@ -42,7 +43,7 @@ export const maintenanceRequestSchema = z.object({
   contact: z.object({
     name: z.string().transform(cleanFreeText).pipe(z.string().min(2, "Informe seu nome.").max(120)),
     phone: z.string().transform((v) => v.replace(/\D/g, "")).pipe(z.string().min(10, "Informe um telefone/WhatsApp com DDD.").max(13, "Telefone inválido.")),
-    email: z.string().trim().toLowerCase().email("Informe um e-mail válido.").max(160),
+    email: z.string().trim().toLowerCase().email("Informe um e-mail válido.").max(160).refine(notAnonymized, "Informe um e-mail válido."),
   }).strict(),
   idempotencyKey: z.string().uuid().optional(),
 }).strict();

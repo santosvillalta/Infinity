@@ -13,6 +13,7 @@ import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { customerAccount } from "@config/customer-account";
 import { accessGrantMac } from "@/lib/access-grant";
+import { isAnonymizedEmail } from "@/lib/anonymized-email";
 
 const C = customerAccount.orderAccess;
 declare const verifiedGrant: unique symbol;
@@ -58,14 +59,23 @@ function parseGrants(raw: string | undefined | null, nowMs: number): Grant[] {
   return [...byOrder.values()];
 }
 
+/**
+ * LGPD, PR-L2 (R-08 §14.5): pedido com LÁPIDE — o cadastro foi excluído (anonimizado) ou a foto do pedido tem o e-mail anonimizado —
+ * não abre por nenhum caminho do site. Anula as permissões de 90 dias já emitidas; vale para página, pós-venda, devolução e etiqueta,
+ * conversa e pagamento (todos passam por aqui).
+ */
+const TOMBSTONE_SELECT = { customerSnapshot: true, customer: { select: { deletedAt: true } } } as const;
+const open = (o: { customerSnapshot: unknown; customer: { deletedAt: Date | null } } | null) =>
+  !!o && !o.customer.deletedAt && !isAnonymizedEmail((o.customerSnapshot as { email?: unknown } | null)?.email);
+
 export async function canAccessOrder(orderId: string, access: OrderAccess): Promise<boolean> {
   if (!UUID.test(orderId)) return false;
   const id = orderId.toLowerCase();
   if (access.ownedOrderIds?.some((o) => o.toLowerCase() === id)) {
-    return !!(await db.order.findUnique({ where: { id }, select: { id: true } }));
+    return open(await db.order.findUnique({ where: { id }, select: TOMBSTONE_SELECT }));
   }
   // R-87: pedido feito sem entrar na conta — a sessão da dona do e-mail não prova quem comprou; só a permissão do pedido abre
-  if (access.customerId) return !!(await db.order.findFirst({ where: { id, customerId: access.customerId, placedWithoutAccount: false }, select: { id: true } }));
+  if (access.customerId) return open(await db.order.findFirst({ where: { id, customerId: access.customerId, placedWithoutAccount: false }, select: TOMBSTONE_SELECT }));
   return false;
 }
 

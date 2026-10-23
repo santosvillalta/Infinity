@@ -80,10 +80,15 @@ async function conversations(customerId: string) {
     // baixa 2 da revisão do #94: houve troca de dono, mas nenhuma PARA este cadastro (dado inconsistente) → nada sai (lado seguro)
     if (relinks.length > 0 && !lastToMe) continue;
     // `desde` (gravado pela troca, relógio do app, o mesmo das mensagens) vale mais que o createdAt da auditoria (relógio do banco)
-    const desde = (lastToMe?.after as { desde?: unknown } | undefined)?.desde;
-    const from = typeof desde === "string" && !Number.isNaN(Date.parse(desde)) ? new Date(desde) : lastToMe?.createdAt ?? null;
+    const cut = (lastToMe?.after ?? {}) as { desde?: unknown; desdeMensagem?: unknown; anterioresAte?: unknown };
+    const date = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v) : null);
+    const from = date(cut.desde) ?? lastToMe?.createdAt ?? null;
+    // B-1 do #94 (PR-L2 §14.8): a troca gravada SOB a trava diz qual mensagem a causou e até quando iam as do dono anterior — só as
+    // posteriores a essas (mais a própria) são do titular, mesmo que uma do dono anterior tenha relógio depois de `desde`
+    const priorUntil = date(cut.anterioresAte); const causeId = typeof cut.desdeMensagem === "string" ? cut.desdeMensagem : null;
+    const mine = (m: { id: string; at: Date }) => (causeId ? m.id === causeId || (m.at >= from! && (!priorUntil || m.at > priorUntil)) : !from || m.at >= from);
     const own = relinks.length === 0 && !meta?.quoteId && meta?.order?.placedWithoutAccount !== true;
-    const messages = c.messages.filter((m) => !from || m.at >= from).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
+    const messages = c.messages.filter(mine).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
       anexos: m.attachments.map((a) => ({ arquivo: a.fileName, tipo: a.contentType, bytes: a.sizeBytes })) }));
     const internas = own ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
       select: { body: true, createdAt: true } })).map((m) => ({ de: "Equipe Infinity (anotação interna)", em: m.createdAt, texto: m.body })) : [];

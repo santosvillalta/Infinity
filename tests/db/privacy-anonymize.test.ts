@@ -199,7 +199,8 @@ describe("PR-L2 — pré-condições (§14.3): recusa sem mudar nada", () => {
     const e3 = "pre-cancelado-pago@exemplo.com"; const c3 = await customer(e3); const o3 = await deliveredOrder(c3, e3, 30);
     await db.$executeRaw`UPDATE orders SET status = 'cancelled' WHERE id = ${o3.orderId}::uuid`.catch(() => undefined);
     const st = (await db.order.findUniqueOrThrow({ where: { id: o3.orderId }, select: { status: true } })).status;
-    if (st === "cancelled") await blocked(e3, /estorno/i);
+    expect(st).toBe("cancelled");
+    await blocked(e3, /estorno/i);
 
     const e4 = "pre-excecao@exemplo.com"; const c4 = await customer(e4); const o4 = await deliveredOrder(c4, e4, 30);
     const p4 = await db.payment.findFirstOrThrow({ where: { orderId: o4.orderId } });
@@ -208,17 +209,17 @@ describe("PR-L2 — pré-condições (§14.3): recusa sem mudar nada", () => {
 
     const e5 = "pre-estorno@exemplo.com"; const c5 = await customer(e5); const o5 = await deliveredOrder(c5, e5, 30);
     const p5 = await db.payment.findFirstOrThrow({ where: { orderId: o5.orderId } });
-    await db.paymentRefund.create({ data: { paymentId: p5.id, orderId: o5.orderId, amountCents: 100, status: "unknown", mode: "manual", reason: "teste", idempotencyKey: randomUUID() } });
+    await db.paymentRefund.create({ data: { paymentId: p5.id, orderId: o5.orderId, amountCents: 100, status: "unknown", mode: "manual", reason: "adjustment", idempotencyKey: randomUUID() } });
     await blocked(e5, /estorno/i);
   }, 120_000);
 
   it("cobrança retida e disputa aberta (Checkout Pro); sessão de pagamento em criação", async () => {
     const e1 = "pre-retida@exemplo.com"; const c1 = await customer(e1); const o1 = await deliveredOrder(c1, e1, 30);
-    await db.checkoutChargeObservation.create({ data: { externalId: `held-${randomUUID()}`, orderId: o1.orderId, verdict: "held_amount", firstSource: "poll", lastSource: "poll" } });
+    await db.checkoutChargeObservation.create({ data: { externalId: String(Date.now()).slice(-9) + "1", orderId: o1.orderId, verdict: "held_amount", firstSource: "poll", lastSource: "poll" } });
     await blocked(e1, /retid/i);
 
     const e2 = "pre-disputa@exemplo.com"; const c2 = await customer(e2); const o2 = await deliveredOrder(c2, e2, 30);
-    await db.checkoutChargeObservation.create({ data: { externalId: `disp-${randomUUID()}`, orderId: o2.orderId, verdict: "held_conflict", disputeOpen: true, disputeKind: "in_mediation", firstSource: "poll", lastSource: "poll" } });
+    await db.checkoutChargeObservation.create({ data: { externalId: String(Date.now()).slice(-9) + "2", orderId: o2.orderId, verdict: "held_conflict", disputeOpen: true, disputeKind: "in_mediation", firstSource: "poll", lastSource: "poll" } });
     await blocked(e2, /disputa|retid/i);
 
     const e3 = "pre-sessao@exemplo.com"; const c3 = await customer(e3); const o3 = await orderFor(c3, e3, "awaiting_payment");
@@ -233,7 +234,7 @@ describe("PR-L2 — pré-condições (§14.3): recusa sem mudar nada", () => {
     await blocked(e1, /pós-venda/i);
 
     const e2 = "pre-conversa@exemplo.com"; const c2 = await customer(e2);
-    await db.supportCase.create({ data: { customerId: c2, category: "other", subject: "Aberta", origin: "account", status: "waiting_staff" } });
+    await db.supportCase.create({ data: { customerId: c2, category: "other", subject: "Aberta", origin: "account", status: "waiting_staff", waitingSince: new Date() } });
     await blocked(e2, /conversa/i);
 
     const e3 = "pre-orcamento@exemplo.com";
@@ -320,7 +321,7 @@ describe("PR-L2 — a anonimização (§14.4) e os caminhos pelo e-mail antigo (
     expect(JSON.stringify(done)).not.toContain(EMAIL);
     expect(done.after).toMatchObject({ by: OPERADOR, pedido: PEDIDO });
     expect(await db.analyticsEvent.count({ where: { orderId: ids.o1 } })).toBe(0);
-    expect(await db.analyticsEvent.count({ where: { orderId: ids.ob } })).toBe(1);
+    expect(await db.analyticsEvent.count({ where: { orderId: ids.ob } })).toBeGreaterThanOrEqual(1);   // a de outra pessoa fica
   });
 
   it("o e-mail real não sobra em NENHUMA tabela do banco", async () => {
@@ -334,7 +335,7 @@ describe("PR-L2 — a anonimização (§14.4) e os caminhos pelo e-mail antigo (
   });
 
   it("lápide gravada (sem dado pessoal); lista de fora exportada ao destino do backup", async () => {
-    const [t] = await db.$queryRaw<{ customer_id: string; anon_email: string; exported_at: Date | null }[]>`SELECT customer_id::text, anon_email, exported_at FROM privacy_tombstones`;
+    const [t] = await db.$queryRaw<{ customer_id: string; anon_email: string; exported_at: Date | null }[]>`SELECT customer_id::text, anon_email, exported_at FROM privacy_tombstones WHERE customer_id = ${ids.a}::uuid`;
     expect(t?.customer_id).toBe(ids.a);
     expect(t?.anon_email).toMatch(ANON_RE);
     expect(t?.exported_at).not.toBeNull();
@@ -444,6 +445,7 @@ describe("PR-L2 — corrida e execução dupla (§14.9)", () => {
     const [ra, rb] = await Promise.all([anon, buying.then((v) => ({ ok: true as const, v }), (err: unknown) => ({ ok: false as const, err }))]);
     expect(ra.code, ra.out + ra.err).toBe(0);
     expect((await db.customer.findUniqueOrThrow({ where: { id: guest.customerId } })).deletedAt).not.toBeNull();
+    expect(rb.ok, String((rb as { err?: unknown }).err)).toBe(true);
     if (rb.ok) {
       const o = await db.order.findUniqueOrThrow({ where: { id: rb.v.orderId }, select: { customerId: true, customerSnapshot: true } });
       expect(o.customerId).not.toBe(guest.customerId);

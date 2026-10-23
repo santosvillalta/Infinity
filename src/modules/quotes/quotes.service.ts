@@ -31,6 +31,7 @@ import { quoteRequestLimits as QL, quoteRequestRate } from "@config/quotes";
 import { grantMatches, type QuoteAccess } from "./quote-access";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { sendQuoteNoticeEmail } from "@/modules/notifications/notifications.service";
+import { notAnonymized } from "@/lib/anonymized-email";
 
 /** Transições permitidas do orçamento (espelha o padrão da máquina de estados dos pedidos). */
 export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
@@ -59,7 +60,7 @@ const zip = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) 
 
 export const quoteRequestSchema = z.object({
   name: z.string().trim().min(3, "Informe o nome").max(QL.maxNameChars),
-  email: z.string().trim().toLowerCase().email("E-mail inválido"),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").refine(notAnonymized, "E-mail inválido"),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
   company: z.string().trim().max(QL.maxCompanyChars).optional().nullable(),
   document: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\D/g, "") : null)),

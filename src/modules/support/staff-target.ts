@@ -6,6 +6,7 @@
 import { db, type Prisma } from "@/lib/db";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { TYPE_LABEL } from "@config/after-sales";
+import { isAnonymizedEmail } from "@/lib/anonymized-email";
 
 /** Parte 2 (§10): `after_sales` = a solicitação de pós-venda (cancelamento ou devolução), que cobre a devolução e o estorno dela. */
 export type ConversationEntity = { kind: "quote" | "order" | "after_sales"; id: string };
@@ -41,8 +42,10 @@ export async function staffTargetForEntity(entity: ConversationEntity, client: C
     const email = normEmail(q.email);
     const c = await client.customer.findUnique({ where: { email }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
     const n = String(q.number);
-    return { kind: "quote", entityId: q.id, number: n, recipient: email, customerId: c?.id ?? null, inAccount: !!c?.emailVerifiedAt && !c.deletedAt,
-      blocked: c?.deletedAt ? STAFF_BLOCKED.deleted : !quotePublicAccessOpen() ? STAFF_BLOCKED.quoteClosed : null,
+    // LGPD, PR-L2 (§14.5): orçamento de quem foi anonimizado — nunca religa o caso nem cria visitante com o e-mail anonimizado
+    const removed = !!c?.deletedAt || isAnonymizedEmail(email);
+    return { kind: "quote", entityId: q.id, number: n, recipient: email, customerId: c?.id ?? null, inAccount: !!c?.emailVerifiedAt && !removed,
+      blocked: removed ? STAFF_BLOCKED.deleted : !quotePublicAccessOpen() ? STAFF_BLOCKED.quoteClosed : null,
       quoteKind: q.kind === "maintenance" ? "maintenance" : "products", label: `Orçamento #${n}`, adminHref: `/admin/orcamentos/${q.id}` };
   }
   if (entity.kind === "after_sales") {

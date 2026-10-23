@@ -69,6 +69,13 @@ const privacyDetail = (after: Record<string, unknown>) => {
   const n = (v: unknown) => termSafe(String(v ?? 0), 6);
   return after.encontrado === true ? `exportação gerada · pedidos/orçamentos/conversas: ${n(c.pedidos)}/${n(c.orcamentos)}/${n(c.conversas)}` : "e-mail sem cadastro (nada gerado)";
 };
+/** Anonimização (LGPD, PR-L2): a referência do pedido no registro e o que mudou, ou os motivos da recusa — nunca o e-mail. */
+const anonymizeDetail = (after: Record<string, unknown>) => {
+  const c = (after.contagens && typeof after.contagens === "object" ? after.contagens : {}) as Record<string, unknown>;
+  const pedido = `pedido: ${termSafe(String(after.pedido ?? "?"), 80)}`;
+  if (Array.isArray(after.motivos)) return `${pedido} · recusada: ${termSafe(after.motivos.map(String).join("; "), 300)}`;
+  return `${pedido} · pedidos/orçamentos/conversas: ${termSafe(String(c.pedidos ?? 0), 6)}/${termSafe(String(c.orcamentos ?? 0), 6)}/${termSafe(String(c.conversas ?? 0), 6)}`;
+};
 /** Declaração/revogação fiscal (S-3 do #88): como foi confirmada e de onde veio — "via" ausente = registro anterior à 2ª rodada. */
 const fiscalDetail = (after: Record<string, unknown>) => {
   const o = (after.origem && typeof after.origem === "object" ? after.origem : {}) as Record<string, unknown>;
@@ -111,6 +118,7 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
       r.action.startsWith("fiscal.") ? fiscalDetail(after) : null,
       r.action === "privacy.export" ? privacyDetail(after) : null,
+      r.action.startsWith("privacy.anonymiz") ? anonymizeDetail(after) : null,
     ].filter((x): x is string => !!x);
     const by = typeof after.by === "string" ? termSafe(after.by, 80) : null;
     const actor = r.actorId ? users.get(r.actorId) ?? r.actorId : by ? `sistema (por: ${by})` : "sistema";

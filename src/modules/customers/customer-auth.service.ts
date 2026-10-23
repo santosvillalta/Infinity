@@ -29,10 +29,11 @@ import { audit } from "@/modules/audit/audit.service";
 import { sendAccessCodeEmail, sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { customerPasswordError } from "./password-policy";
 import { hasControlChars } from "@/lib/text";
+import { notAnonymized } from "@/lib/anonymized-email";
 import { decodeOAuthStateCookie, encodeOAuthStateCookie, type OAuthStateCookie } from "./google-oauth";
 
 const C = customerAccount;
-const emailSchema = z.string().trim().toLowerCase().max(254).email();
+const emailSchema = z.string().trim().toLowerCase().max(254).email().refine(notAnonymized);   // G-20 (LGPD, PR-L2)
 const codeSchema = z.string().trim().regex(new RegExp(`^\\d{${C.code.length}}$`));
 const orderNumberSchema = z.string().trim().regex(/^\d{1,12}$/);
 const nameSchema = z.string().trim().min(2).max(120).refine((v) => !hasControlChars(v));   // R-104 (B-4): recusado no cadastro, antes de gastar o código
@@ -94,8 +95,14 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
+/**
+ * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro
+ * com o segredo do servidor e rótulo próprio — sem a chave, não se confirma por lista de e-mails.
+ */
+export const couponSubjectHash = (email: string) =>
+  createHmac("sha256", secret()).update(`coupon_subject|${email.trim().toLowerCase()}`).digest("hex");
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;
@@ -567,8 +574,9 @@ export async function requestOrderLookupCode(raw: unknown, ctx: { ip: string | n
   if (!email.success) return { status: "invalid", field: "email" };
   if (!num.success) return { status: "invalid", field: "order" };
   if (!ipAllowed(L.reqIp, K.reqIp, ctx.ip) || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
-  const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, customerSnapshot: true } });
-  if (order && String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase() === email.data) await issueCode(email.data, "order_lookup", { orderId: order.id, orderNumber: num.data });
+  const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, customerSnapshot: true, customer: { select: { deletedAt: true } } } });
+  // LGPD, PR-L2 (§14.5): pedido com lápide (cadastro excluído) nunca recebe código — a mesma resposta neutra
+  if (order && !order.customer.deletedAt && String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase() === email.data) await issueCode(email.data, "order_lookup", { orderId: order.id, orderNumber: num.data });
   return { status: "sent" };
 }
 
@@ -577,7 +585,8 @@ export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string | nu
   if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
-  const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
+  // LGPD, PR-L2 (§14.5): pedido com lápide conta como inexistente — um código emitido antes da anonimização não abre nada
+  const order = await db.order.findFirst({ where: { number: BigInt(num.data), customer: { deletedAt: null } }, select: { id: true } });
   if (!order) return { ok: false, reason: await wrongWithoutCode(email.data, "order_lookup") };   // R-88: conta igual
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
   return used.ok ? { ok: true, orderId: order.id } : { ok: false, reason: used.locked ? "locked" : "invalid" };

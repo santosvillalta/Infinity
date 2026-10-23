@@ -6,8 +6,9 @@ import { audit } from "@/modules/audit/audit.service";
 import { findUserWithPermissionsByEmail, touchLastLogin } from "@/modules/users/users.repo";
 import type { Permission } from "@config/roles";
 import type { SessionUser } from "./rbac";
+import { notAnonymized } from "@/lib/anonymized-email";
 
-export const credentialsSchema = z.object({ email: z.string().email(), password: z.string().min(8).max(200) });
+export const credentialsSchema = z.object({ email: z.string().email().refine(notAnonymized), password: z.string().min(8).max(200) });
 
 /**
  * LIMITES DO LOGIN DO PAINEL (26A.7; 26C.1 — R-01). Tudo temporário (janela), nada de trava permanente na conta:

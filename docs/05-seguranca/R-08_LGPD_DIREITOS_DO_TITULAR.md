@@ -286,7 +286,7 @@ desconhecido.
 | **PR-L0** | **Parte 1 (§12):** política de privacidade (texto pronto para o dono publicar) + canal "Privacidade" na página + aviso discreto de estatística com "Recusar". O modelo do registro de incidentes (G-11) fica para o próximo | `analytics` (opt-out), loja (faixa e página), `updatePolicy`, docs | **sim** |
 | **PR-L0b** | Só o e-mail **mascarado** em `after.to` de `email.sent.*` daqui para a frente (G-16) | `notifications.service.ts` (sem mudar o que é lido como prova) | não |
 | **PR-L1** | `ops:privacy-export` (só leitura), com operador | `src/modules/privacy/` novo, script | não |
-| **PR-L2** | `ops:privacy-anonymize`; lápide (banco, arquivos e lista de fora); fechar os acessos do §4.2; pré-condições do §4.3; token aleatório e domínio recusado; marca do cupom; reaplicação nos **dois** restores; trava na prontidão | `customers`, `orders` (foto do e-mail), `order-access`, `customer-auth`, `quotes`, `support` (`staffTargetForEntity`), `notifications`, `coupons`, backup/restore, **migrations**: `privacy_tombstones` e a exceção estreita no trigger de `support_messages` | não |
+| **PR-L2** (desenho e entrega: §14) | `ops:privacy-anonymize`; lápide (banco, arquivos e lista de fora); fechar os acessos do §4.2; pré-condições do §4.3; token aleatório e domínio recusado; marca do cupom; reaplicação nos **dois** restores; trava na prontidão | `customers`, `orders` (foto do e-mail), `order-access`, `customer-auth`, `quotes`, `support` (`staffTargetForEntity`), `notifications`, `coupons`, backup/restore, **migrations**: `privacy_tombstones` e a exceção estreita no trigger de `support_messages` | não |
 | **PR-L3** | Minha conta: "Seus dados e privacidade" (baixar dados, excluir com carência, trocar e-mail) | storefront, e-mails novos | **sim** |
 | **PR-L4** | Job de guarda (§4.7) + `privacy_requests` no painel + teto de retenção do backup (G-18) | jobs, painel, prontidão, migration | **sim** |
 
@@ -636,7 +636,7 @@ O "cliente avisado do estorno" (D-9) não tem registro no sistema: o comando **p
 | nova linha | lápide em `privacy_tombstones` (§14.6) e auditoria `privacy.anonymized` **sem dado pessoal**: operador, `--pedido`, contagens, referência HMAC do e-mail. O nome é `privacy.anonymized` (e não `customer.anonymized`, como o §4.4 dizia) para cair no grupo `privacy.` do `ops:security-audit` |
 
 O que **não** é anonimizado e por quê fica escrito na saída do comando: pedido, pagamento, estorno, devolução, nota e etiqueta (até o fim
-do 5º ano depois da venda, D-3; a limpeza é o PR-L4), `payment_transactions.raw` (resposta do provedor, prova do R-38), os pedidos do
+do 5º ano depois da venda, D-3; a limpeza é o PR-L4), `payment_transactions.raw` (resposta do provedor já sem dado do pagador, prova do R-38), os pedidos do
 Mercado Livre (`channel_orders`, outro canal, sem ligação com o cadastro).
 
 ### 14.5 Fechar os caminhos pelo e-mail antigo (o §4.2, um por um)
@@ -731,3 +731,35 @@ mensagens que já existiam, lido **sob a trava**). A exportação usa só as men
   (`pnpm ops:privacy-tombstones --saida <pasta>`), porque um restore futuro ainda precisa dela.
 - **Política de privacidade:** depois deste PR provado (CI + revisão + merge), a frase de apagar/anonimizar da seção "Para acrescentar depois"
   pode entrar, **sem** a carência de 7 dias (PR-L3).
+
+### 14.11 Autorrevisão de segurança (Opus, cabeça de atacante, antes de entregar) e o que fica
+
+Roteiros percorridos (`infinity-security-review` §4): forjar o link do pedido/orçamento/conversa depois da exclusão, enumerar pelo
+"Meus pedidos", ocupar o e-mail anonimizado, reusar cupom com conta nova, plantar ou omitir a lista de fora, restaurar sem reaplicar,
+corrida com checkout e com a equipe, vazamento na auditoria e no terminal, abuso do trigger.
+
+**Achado e corrigido na autorrevisão:**
+- **A-1** o `canAccessOrder` usava um filtro JSON do Prisma (`NOT … string_ends_with`). Em pedido cuja foto não tem e-mail, o `NOT (NULL)`
+  do SQL excluía a linha: do lado seguro, mas **trancava pedido legítimo**. Trocado por uma conferência explícita no código (cadastro
+  excluído ou e-mail anonimizado → fecha; o resto abre como antes).
+- **A-2** o teste do pedido cancelado com dinheiro e o da corrida com o checkout tinham asserção condicional (`if`): passariam em silêncio
+  se o cenário não se montasse. Viraram asserções diretas.
+
+**Conferido e correto:** a resposta de "Meus pedidos" continua neutra (mesmo `sent`); o e-mail anonimizado é aleatório e o domínio é
+recusado em toda entrada (inclusive login do painel, Google e "Liberar códigos") e por `CHECK` no cadastro; a flag do trigger vale só na
+transação (`set_config(…, true)`) e só para o marcador em mensagem do cliente; `payment_transactions.raw` não leva dado do pagador
+(`safeRaw` no adaptador do Mercado Pago); nenhum e-mail real sobra em nenhuma tabela depois da anonimização (teste varre todas).
+
+**Ficam (riscos residuais; o número de risco foi pedido à coordenação):**
+1. Restore feito **à mão** (`pg_restore` fora dos dois comandos) não grava a marca: a prontidão não sabe que precisa reaplicar.
+2. Quem tem **escrita no destino do backup** pode trocar a lista: omitir lápide (o titular volta no restore) ou plantar ids (anonimiza
+   cadastros no banco restaurado). O restore mostra quantas lápides e de quando, para o dono conferir com o registro (R-08 §5).
+3. **Cupom por cliente no checkout sem conta:** hoje não há limite por cliente para quem compra sem entrar (já era assim antes deste PR);
+   a marca do cupom só protege a conta nova logada.
+4. **`--pedido`** é texto livre (recusa "@" e caractere de controle): um nome digitado ali vai para a auditoria.
+5. **Quem comprou sem conta com o e-mail de outra pessoa (R-87)** perde o acesso pelo site ao pedido (já encerrado, pelas pré-condições)
+   quando o dono do e-mail pede a exclusão. O pedido continua com a loja; o atendimento resolve.
+6. **Corrida rara com a equipe:** uma mensagem da equipe no orçamento no mesmo segundo da anonimização pode criar um visitante novo com o
+   e-mail real (sem nenhum dado do antigo; nenhum aviso sai, o orçamento já está anonimizado).
+7. O e-mail vai como **opção** no terminal (histórico do shell e lista de processos), como no `ops:privacy-export` (baixa 5 do #94).
+8. A busca dos pedidos pela foto do e-mail lê a tabela inteira (escala de MEI: aceitável; índice se crescer).
