@@ -203,6 +203,14 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
     await tx.address.deleteMany({ where: { customerId: s.customerId } });
     await tx.cart.deleteMany({ where: { customerId: s.customerId } });
     await tx.customerSession.deleteMany({ where: { customerId: s.customerId } });
+    // PR-L3 (§15.5): a troca de e-mail guarda o antigo e o novo nos 7 dias do "não fui eu" — sai junto; a exclusão pedida pela conta e ainda
+    // pendente fica CONCLUÍDA nesta mesma transação (o dono rodou o comando no meio da carência, ou o próprio job: nunca roda duas vezes).
+    // Banco restaurado de antes da migration do L3 (reaplicação) não tem as tabelas: pula, sem falhar.
+    const [l3] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('public.customer_email_changes') IS NOT NULL AS ok`;
+    if (l3?.ok) {
+      await tx.customerEmailChange.deleteMany({ where: { customerId: s.customerId } });
+      await tx.accountDeletionRequest.updateMany({ where: { customerId: s.customerId, status: "pending" }, data: { status: "done", finishedAt: now, tombstoneId: i.tombstone.id } });
+    }
   }
   // M-1: igualdade EXATA (sem curinga) — nunca apaga código ou sessão de consulta de outro e-mail
   await tx.$executeRaw`DELETE FROM customer_access_codes WHERE lower(email) = ${s.email}`;
@@ -252,7 +260,9 @@ export type AnonymizeOutcome =
   | { status: "not_found" }
   | { status: "already"; at: Date }
   | { status: "refused"; reasons: string[]; customerId: string | null }
-  | { status: "done"; tombstoneId: string; customerId: string | null; counts: Applied["counts"]; filesPending: number };
+  | { status: "done"; tombstoneId: string; customerId: string | null; counts: Applied["counts"]; filesPending: number }
+  /** PR-L3: o `guard` de quem chamou disse não, já sob as travas (a exclusão pedida pela conta foi cancelada no meio) — nada mudou */
+  | { status: "aborted" };
 
 const alreadyDone = (c: Client, email: string) =>
   c.privacyTombstone.findFirst({ where: { subjectRef: auditEmailRef("privacy_anonymize", email) }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
@@ -282,6 +292,10 @@ export async function recordRefusal(i: { operador: string; pedido: string; email
  * na mesma transação; depois do commit, apaga os arquivos. `beforeCommit` só para teste (corrida com o checkout).
  */
 export async function executeAnonymization(i: { email: string; operador: string; pedido: string; identidade: string; now?: Date;
+  /** de onde veio: o comando do terminal (padrão) ou a exclusão pedida pela conta (PR-L3, job) — vai para a auditoria */
+  via?: "terminal" | "conta";
+  /** PR-L3: conferido DENTRO da transação, já com o titular travado, antes das pré-condições; `false` → nada muda (`aborted`) */
+  guard?: (tx: Tx) => Promise<boolean>;
   /** só para teste: corrida com o checkout (`beforeCommit`) e com o "Pagar" (`beforeApply`); queda ou falha no apagar (`deleteFiles`) */
   beforeCommit?: () => Promise<void>; beforeApply?: () => Promise<void>; deleteFiles?: (keys: string[]) => Promise<string[]> }): Promise<AnonymizeOutcome> {
   const email = norm(i.email); const now = i.now ?? new Date();
@@ -291,12 +305,13 @@ export async function executeAnonymization(i: { email: string; operador: string;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`privacy_anonymize|${email}`}, 0))`;
     const s = await resolveSubject(tx, email, true);
     if (!s) { const t = await alreadyDone(tx, email); return t ? { status: "already", at: t.createdAt } : { status: "not_found" }; }
+    if (i.guard && !(await i.guard(tx))) return { status: "aborted" };
     const reasons = await anonymizationBlockers(tx, s, now);
     if (reasons.length) return { status: "refused", reasons, customerId: s.customerId };
     await i.beforeApply?.();
     const applied = await applyAnonymization(tx, { subject: s, anonEmail, now, tombstone: { id: tombstoneId, subjectRef }, marks: "compute" });
     await audit({ actorType: "system", action: "privacy.anonymized", entityType: "customer", entityId: s.customerId,
-      after: { by: i.operador, pedido: i.pedido, identidade: i.identidade, via: "terminal", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
+      after: { by: i.operador, pedido: i.pedido, identidade: i.identidade, via: i.via ?? "terminal", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
     await i.beforeCommit?.();
     return { status: "done", applied, customerId: s.customerId };
   }, { timeout: 120_000, maxWait: 60_000 });

@@ -1,0 +1,7 @@
+# LGPD PR-L3 — E2E da tela rodado localmente (o CI roda de novo)
+# gerado em 2026-10-23T08:57:28.748Z
+
+Comando: E2E_BASE_URL=http://localhost:<porta> pnpm exec playwright test tests/e2e/lgpd-conta.spec.ts --workers=1 (servidor de desenvolvimento, banco descartável, e-mail em arquivo)
+
+3 testes: baixar os dados; trocar o e-mail + 'não fui eu'; excluir com código + EXCLUIR e cancelar pelo link (celular)
+Resultado: 3 passed (1.4m)

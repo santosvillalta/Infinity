@@ -450,6 +450,8 @@ model Customer {
   returnCases       ReturnCase[]
   afterSalesFiles   AfterSalesAttachment[]
   supportCases      SupportCase[]
+  deletionRequests  AccountDeletionRequest[]
+  emailChanges      CustomerEmailChange[]
 
   @@map("customers")
 }
@@ -2214,4 +2216,46 @@ model CouponSubjectMark {
 
   @@index([couponId, subjectHash], map: "coupon_subject_marks_coupon_subject_idx")
   @@map("coupon_subject_marks")
+}
+
+/// LGPD, PR-L3 (R-08 §15.4): exclusão pedida pela conta, com carência de 7 dias (D-4). Executada pelo job com o MESMO serviço do PR-L2,
+/// que reconfere as pré-condições na hora. Sem dado pessoal. No máximo uma `pending` por conta (índice único parcial, só na migration).
+model AccountDeletionRequest {
+  id              String    @id @default(uuid()) @db.Uuid
+  customerId      String    @map("customer_id") @db.Uuid
+  /// pending | cancelled | done | blocked
+  status          String    @default("pending")
+  requestedAt     DateTime  @default(now()) @map("requested_at") @db.Timestamptz
+  executeAfter    DateTime  @map("execute_after") @db.Timestamptz
+  cancelTokenHash String    @unique @map("cancel_token_hash") @db.Char(64)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz
+  /// conta | link
+  cancelledVia    String?   @map("cancelled_via")
+  blockReasons    String[]  @default([]) @map("block_reasons")
+  tombstoneId     String?   @map("tombstone_id") @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([status, executeAfter])
+  @@map("account_deletion_requests")
+}
+
+/// LGPD, PR-L3 (R-08 §15.3): troca de e-mail com código nos dois endereços. `newEmail` enquanto pendente; depois de concluída, `oldEmail`
+/// e `newEmail` só nos 7 dias do "não fui eu" (o job apaga; a anonimização apaga a linha).
+model CustomerEmailChange {
+  id              String    @id @default(uuid()) @db.Uuid
+  customerId      String    @map("customer_id") @db.Uuid
+  /// pending | done | reverted | contested | expired
+  status          String    @default("pending")
+  newEmail        String?   @map("new_email")
+  oldEmail        String?   @map("old_email")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  doneAt          DateTime? @map("done_at") @db.Timestamptz
+  revertTokenHash String?   @unique @map("revert_token_hash") @db.Char(64)
+  revertUntil     DateTime? @map("revert_until") @db.Timestamptz
+  revertedAt      DateTime? @map("reverted_at") @db.Timestamptz
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+  @@map("customer_email_changes")
 }

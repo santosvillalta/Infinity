@@ -1,0 +1,13 @@
+# LGPD PR-L3, revisão do delta do #103 (B-5) — ensaio do .down.sql: troca CONTESTADA que ainda guarda o e-mail antigo também faz o rollback recusar
+# gerado em 2026-10-23T14:14:42.257Z
+
+== 0. dados: um cadastro e uma troca de e-mail CONTESTADA que ainda guarda o e-mail antigo (nenhuma exclusão pendente, nenhum 'não fui eu' válido)
+== 1. rollback SEM a confirmação: recusa (a troca contestada espera o atendimento) e não apaga nada
+ERROR:  há exclusão pendente, troca de e-mail com "não fui eu" válido ou troca contestada à espera do atendimento: resolva/avise os titulares e rode de novo com -v confirmo_perda=1
+CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE
+  status   | guarda_antigo
+-----------+---------------
+ contested | t
+(1 row)
+
+== 2. limpeza do banco _test
