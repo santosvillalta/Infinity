@@ -49,6 +49,9 @@ errado não esconde um sinal raro, e quando o teto é atingido o e-mail diz "N *
   também gera o alerta de "dados da Empresa mudaram" para o novo e o anterior. Serviço próprio do módulo
   (`alerts-settings.service.ts`) para não colidir com o aviso de venda (#64) na tela Empresa.
 
+> **Fora da varredura:** a declaração e a revogação da nota fiscal à mão (`pnpm ops:fiscal-declare`) têm o aviso próprio, mandado pelo comando na hora
+> ([`ALERTA_NF_A_MAO_EMAIL.md`](ALERTA_NF_A_MAO_EMAIL.md)): mesmo destino e mesma marca, mas sem janela, sem fila e sem retry.
+
 ## 3. O que o e-mail leva — e o que NÃO leva
 - **Leva:** o tipo, quantas ocorrências, quando (horário de Brasília), de onde só **mascarado** (IP com o final oculto), quem
   (conta mascarada `a***@dominio`; nome do usuário do painel quando o alerta é sobre papéis), o que mudou (papéis; valores da

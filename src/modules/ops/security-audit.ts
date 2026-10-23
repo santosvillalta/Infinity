@@ -36,7 +36,7 @@ const GROUPS: { title: string; actions: string[]; prefixes?: string[] }[] = [
     prefixes: ["privacy."] },
   // revisão do #88 (S-3): declarar ou revogar a nota fiscal à mão libera ou trava o lançamento — com como foi confirmado
   { title: "Loja e integrações", actions: ["setting.updated", "integration.connected", "integration.disconnected", "import.applied", "import.rolled_back",
-    "customer.access_codes_unlocked"], prefixes: ["fiscal."] },
+    "customer.access_codes_unlocked", "alert.fiscal_notice"], prefixes: ["fiscal."] },
 ];
 const EXACT = GROUPS.flatMap((g) => g.actions);
 const PREFIXES = GROUPS.flatMap((g) => g.prefixes ?? []);
@@ -63,6 +63,14 @@ export type SecurityAuditSummary = {
 /** Detalhe de uma linha do resumo: cabe a lista de contas desativadas no restore (4ª revisão do #72, B4-5); a lista inteira: ops:admin-list-users */
 const DETAIL_MAX = 600;
 const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
+/** Aviso ao dono da declaração/revogação fiscal (S-3 do #88): se o e-mail saiu ou por que não, e por qual remetente — nunca o endereço. */
+const fiscalNoticeDetail = (after: Record<string, unknown>) =>
+  `aviso ao dono: ${after.about === "revoked" ? "revogada" : after.about === "declared" ? "declarada" : "?"} → ${termSafe(String(after.result ?? "?"), 20)} (remetente: ${termSafe(String(after.sender ?? "?"), 20)})`;
+/** Cada declaração/revogação com o aviso que a acompanha; SEM aviso registrado = comando interrompido ou registro feito sem o comando. */
+const fiscalNoticeOf = (result: unknown) => ` · aviso ao dono: ${result === undefined ? "NÃO REGISTRADO (comando interrompido ou registro feito sem o comando)" : termSafe(String(result), 20)}`;
+/** Ambiente do registro que não é de produção: um aviso "enviado" de lá pode não ter chegado ao dono. */
+const notProduction = (o: Record<string, unknown>) => (o.nodeEnv !== undefined || o.appEnv !== undefined) && (o.nodeEnv !== "production" || ["test", "e2e", "development", "staging-demo"].includes(String(o.appEnv ?? "")))
+  ? " · ATENÇÃO: não é ambiente de produção" : "";
 /** Exportação dos dados de um titular (LGPD, PR-L1): se achou e quanto — nunca o e-mail (a auditoria guarda só um resumo dele). */
 const privacyDetail = (after: Record<string, unknown>) => {
   const c = (after.contagens && typeof after.contagens === "object" ? after.contagens : {}) as Record<string, unknown>;
@@ -74,7 +82,7 @@ const fiscalDetail = (after: Record<string, unknown>) => {
   const o = (after.origem && typeof after.origem === "object" ? after.origem : {}) as Record<string, unknown>;
   const s = (v: unknown, max = 40) => termSafe(String(v ?? "?"), max) || "?";
   return `via: ${s(after.via, 12)} · terminal: ${o.terminal === true ? "sim" : o.terminal === false ? "não" : "?"} · máquina: ${s(o.maquina)} · usuário do sistema: ${s(o.usuarioSistema)}`
-    + ` · NODE_ENV/APP_ENV: ${s(o.nodeEnv, 20)}/${s(o.appEnv, 20)}`;
+    + ` · NODE_ENV/APP_ENV: ${s(o.nodeEnv, 20)}/${s(o.appEnv, 20)}${notProduction(o)}`;
 };
 
 /**
@@ -95,6 +103,12 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
   const people = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } });
   const users = new Map(people.map((u) => [u.id, `${termSafe(u.name, 60)} <${u.email}>`]));
   const emails = new Map(people.map((u) => [u.id, u.email]));
+  // aviso ao dono de cada registro fiscal (S-3): a linha `alert.fiscal_notice` aponta para o registro (`after.registro`)
+  const noticeResult = new Map<string, unknown>();
+  if (rows.some((r) => r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked"))
+    for (const n of await db.auditLog.findMany({ where: { action: "alert.fiscal_notice", createdAt: { gte: p.since } }, select: { after: true } })) {
+      const a = (n.after ?? {}) as Record<string, unknown>; if (typeof a.registro === "string") noticeResult.set(a.registro, a.result);
+    }
   const recent = rows.map((r) => {
     const after = (r.after ?? {}) as Record<string, unknown>;
     const before = (r.before ?? {}) as Record<string, unknown>;
@@ -109,7 +123,8 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "auth.login.new_device" && typeof after.device === "string" ? `${termSafe(after.device, 60)} (${termSafe(String(after.method ?? ""), 20)})` : null,
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
-      r.action.startsWith("fiscal.") ? fiscalDetail(after) : null,
+      r.action.startsWith("fiscal.") ? fiscalDetail(after) + (r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked" ? fiscalNoticeOf(noticeResult.get(r.id)) : "") : null,
+      r.action === "alert.fiscal_notice" ? fiscalNoticeDetail(after) : null,
       r.action === "privacy.export" ? privacyDetail(after) : null,
     ].filter((x): x is string => !!x);
     const by = typeof after.by === "string" ? termSafe(after.by, 80) : null;

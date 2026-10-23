@@ -63,7 +63,7 @@ o limite do MEI. A trava `FISCAL` da prontidão passou a aceitar a declaração 
 [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md). O aviso "nota fiscal sob pedido" já está na loja (#35) e a pergunta ao
 Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FISCAL` em
 [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md).
-- **Pendente (S-3 da revisão do #88):** um **e-mail ao dono a cada declaração ou revogação** da nota à mão (`pnpm ops:fiscal-declare`).
+- **S-3 da revisão do #88 (fechado no PR do aviso):** o comando `pnpm ops:fiscal-declare` manda um **e-mail ao dono a cada declaração ou revogação** da nota à mão; falha de envio fica auditada e o `ops:security-audit` destaca o registro sem aviso ([`ALERTA_NF_A_MAO_EMAIL.md`](../05-seguranca/ALERTA_NF_A_MAO_EMAIL.md)).
   Hoje a declaração aparece só no `pnpm ops:security-audit`. É um PR próprio, porque muda um e-mail e pede captura e o "sim" do dono
   ([`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md) §8).
 

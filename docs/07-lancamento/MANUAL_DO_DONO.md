@@ -230,7 +230,14 @@ Só mudar a configuração não basta: sem o registro, o item continua em "Falta
 **O que isso protege, e o que não protege.** O comando só aceita a confirmação digitada num terminal; um teste sem terminal fica
 marcado como "ensaio" e não vale. Mesmo assim, **quem tem acesso ao servidor ou ao banco consegue contornar** (simulando um terminal
 ou escrevendo direto no banco). Por isso cada declaração e cada revogação aparecem no relatório de segurança
-(`pnpm ops:security-audit`), com a máquina e se havia terminal. Peça ao técnico para conferir. O aviso por e-mail ainda vai ser feito.
+(`pnpm ops:security-audit`), com a máquina e se havia terminal. Peça ao técnico para conferir. **Quando se usa o comando**, cada declaração e cada
+revogação mandam um e-mail de alerta para você ("Alerta de segurança: a nota fiscal à mão foi declarada" ou "revogada"), logo depois do registro, para
+o e-mail de alertas (ou, se estiver vazio, o de avisos de venda). Se um deles chegar e **não foi você nem alguém de confiança**, a trava fiscal foi
+mexida sem a sua decisão: confira quem tem acesso ao servidor e revogue. **O e-mail não cobre tudo:** uma declaração gravada **sem passar pelo comando**
+(direto no banco) ou um comando **interrompido** no meio do envio **não mandam e-mail**; esses casos só aparecem no relatório de segurança, como
+"aviso ao dono: NÃO REGISTRADO" (por isso o técnico precisa conferir o relatório). O aviso é uma tentativa só, no momento do comando, e "enviado" quer
+dizer que o provedor de e-mail aceitou: **confira também a caixa de spam**. Se a tela do comando disser que o aviso **não saiu** (ou que não foi
+possível confirmar), **o técnico avisa você por outro canal**; o fato fica no relatório de segurança.
 
 **Voltar a travar.** Se a empresa deixar de ser MEI, o faturamento chegar perto do limite, o Sebrae ou o contador disserem o
 contrário, ou a emissão à mão não estiver dando conta: o técnico roda `pnpm ops:fiscal-declare --revogar --por "<seu nome>"`, você

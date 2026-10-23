@@ -1,0 +1,14 @@
+# DEPOIS do código: S-3 do #88 (aviso por e-mail ao dono na declaração/revogação da NF à mão), já com as correções da revisão do Opus
+## unitários: fiscal (e-mail 8 + CLI 5)
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+## banco: fiscal-notice (18, novo), fiscal-declaration (23, os de sempre) e emergency-commands (7, lê o relatório de segurança)
+ ✓ tests/db/fiscal-declaration.test.ts (23 tests) 18165ms
+ ✓ tests/db/fiscal-notice.test.ts (18 tests) 9510ms
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 8083ms
+ Test Files  3 passed (3)
+      Tests  48 passed (48)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)
