@@ -1066,3 +1066,33 @@ pendente ou "não fui eu" válido, inclusive com `confirmo_perda=0`; com `=1` ap
    passa para o novo (o dono do e-mail é o titular).
 6. Se a lista de fora não puder ser gravada depois de uma exclusão pelo job, a prontidão já bloqueia (`PRIVACY_TOMBSTONES`), mas ninguém é avisado
    na hora: o técnico vê na prontidão.
+
+### 15.9 Revisão do #103 (`0d54d16`, comentário 6362086644): desenho das correções ANTES do código
+
+Veredito: CORREÇÃO OBRIGATÓRIA (2 ALTAS, 5 MÉDIAS). Decisões da coordenação, do lado seguro, aplicadas aqui. Testes antes em
+`tests/db/lgpd-l3-review.test.ts` (log `docs/evidence/lgpd-l3/before-revisao1.log`). A branch passou a conter o #101 (merge `1782939`): a ordem
+de merge obrigatória é **#101 → #103 → #102**.
+
+| # | Achado | Correção |
+|---|---|---|
+| **ALTA-1** | "Baixar meus dados" entregava o arquivo do comando (CPF/CNPJ completo, razão social, anotações e mensagens internas), na hora, sem leitura humana e só com a sessão | O arquivo **da conta** traz só o que a conta mostra: CPF/CNPJ só com o final, sem razão social, sem anotação interna de pedido e de pós-venda, sem o texto livre do pós-venda e sem mensagem interna de conversa (`buildPrivacyExport(…, { view: "account" })`; o comando continua com o arquivo completo). Antes de baixar, **código no e-mail**, preso à sessão (finalidade nova `data_export`, uso único: um código = um arquivo). A tela e o arquivo dizem que o arquivo completo (documento inteiro e anotações da equipe) é pedido pelo atendimento, que o lê antes de enviar |
+| **ALTA-2** | Com o e-mail novo ocupado, nenhuma troca pendente era gravada: a tela do passo 2 mostrava "o e-mail novo" (e não `m***@…`) e, ao recarregar, voltava ao passo 1 — e o código novo errado só chegava a "bloqueado" com o e-mail livre | A troca pendente é gravada **nos dois casos** (o e-mail novo fica nela; ocupado = nenhum código vai a ele, só o aviso). `pendingEmailChange` e a tela são **iguais**; o confirmar consome o código do atual **e** o do novo nos dois casos (a tentativa errada conta igual); a reconferência sob as travas recusa o ocupado. Teste: as duas respostas, a troca pendente e a tela (o passo e o alvo mascarado) comparadas |
+| **M-1** | O "não fui eu" não cancelava uma exclusão pendente (invasor troca o e-mail, pede a exclusão; a vítima desfaz a troca e perde a conta em 7 dias) | O desfazer **cancela a exclusão pendente** na mesma transação (`cancelled_via = link`, auditoria) e o e-mail de "troca desfeita" diz isso |
+| **M-2** | Uma exceção numa exclusão parava a rodada (e a exportação da lista de fora e a purga) | `try/catch` por linha (o erro é registrado só pelo nome e a linha fica pendente para a próxima rodada), a exportação no `finally`, a purga das trocas num passo independente do job |
+| **M-3** | Os códigos de sessão dividiam o teto de 20 emissões/24 h com o "esqueci minha senha" | Grupos separados (feito no merge): conta (`verify_email`, `password_reset`, `login`) × sessão (`account_delete`, `email_change_*`, `data_export`). O aviso "e-mail já usado" passa a ter limite por destino (3 por 24 h, por processo) |
+| **M-4** | O desfazer avisava só o e-mail antigo | Avisa também o e-mail **novo** ("a troca para este endereço foi desfeita") e o **dono** (aviso sem dado pessoal). Desfazer automático × revisão humana fica para o dono decidir; hoje é automático (como estava) |
+| **M-5** | Orçamento pedido **sem conta** (`customer_id` nulo) com o e-mail antigo ficava para trás (a exclusão não o achava depois) | A troca move também os orçamentos com `customer_id` nulo e o e-mail antigo exato; o desfazer devolve os do e-mail novo (da conta ou sem conta) |
+
+**Baixas da mesma rodada:**
+- **B-A1:** `not_found`/`already` só concluem a exclusão se o cadastro da exclusão estiver de fato excluído; senão, fica "bloqueada" e o dono é avisado.
+- **B-A3:** cancelar a exclusão (conta, link ou "não fui eu") manda um e-mail "exclusão cancelada" ao e-mail da conta.
+- **B-A5:** a data da exclusão e a escolha das vencidas usam o relógio do **banco** (`now()`), não o do app.
+- **B-B1:** `P2002` (o índice único do e-mail) no meio da troca ou do desfazer vira "indisponível"/"contestada", nunca erro 500 (teste com uma compra sem conta criando a linha no meio).
+- **B-B3:** os códigos da troca ficam presos à **troca** (o id dela entra no comprovante do código, com a sessão): o código de uma aba velha não confirma a troca pedida na outra.
+- **B-4 (textos, V-50):** a tela e os e-mails diziam que a exclusão "espera tudo terminar" (o código recusa) e que "apagamos o CPF/CNPJ" (ele fica nos pedidos guardados): corrigidos.
+- **B-B5:** o aviso sobre o Google aparece para todos na troca de e-mail (antes, só para conta sem senha).
+- Teste de que **todo valor de `PURPOSES`** está nas listas fechadas de `customer_access_codes` e de `access_code_failures` (lê o `CHECK` do banco).
+- A migration `20261028210500` foi **editada no lugar** (acrescenta `data_export` às duas listas; o `.down.sql` também): ela não está na `main` nem em banco real; um banco de teste que a aplicou tem de ser recriado.
+
+**Ficam para o dono decidir (sem registro aqui):** desfazer automático × revisão humana no "não fui eu"; recusar × esperar quando há algo em
+andamento na exclusão (hoje recusa e o texto diz isso); se as ações da conta entram no registro `privacy_requests` do PR-L4.
