@@ -35,10 +35,16 @@ ANT="$(mktemp -d)"; trap 'rm -rf "$ANT"' EXIT
 for f in "${GERADOS[@]}"; do [ -e "$f" ] && cp -p "$f" "$ANT/$(basename "$f")"; done
 
 cat > /etc/nginx/conf.d/00-infinity-base.conf <<'EOF'
-server_tokens off;
 client_max_body_size 30m;            # fotos de manutenção/atendimento; o app tem os próprios limites
 limit_req_zone $binary_remote_addr zone=infinity_geral:10m rate=20r/s;
 EOF
+# o nginx.conf do Ubuntu 26.04 já traz `server_tokens build;` (mostra a versão; repetir a diretiva é erro): troca lá por `off`;
+# se a distribuição não tiver a linha, põe no nosso arquivo
+if grep -Eq '^\s*server_tokens\s' /etc/nginx/nginx.conf; then
+  sed -i -E 's/^(\s*)server_tokens\s+[a-z]+;.*/\1server_tokens off; # Infinity: 05-proxy.sh/' /etc/nginx/nginx.conf
+else
+  echo "server_tokens off;" >> /etc/nginx/conf.d/00-infinity-base.conf
+fi
 
 cat > /etc/nginx/sites-available/infinity <<EOF
 # gerado por scripts/deploy/05-proxy.sh — não edite à mão (rode o script de novo)
