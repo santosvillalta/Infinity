@@ -12,3 +12,26 @@
 tsc limpo (saída vazia acima)
 ## eslint
 eslint limpo (saída vazia acima)
+
+# DEPOIS das correções da revisão independente do #98 (M-1 registro certo, M-2 destino mascarado, V-50, baixas, data no futuro)
+## unitários: fiscal (e-mail 8 + CLI 5)
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+## banco: fiscal-notice (20), fiscal-declaration (23), emergency-* (7+), security-alerts (27+), admin-ops (27)
+ ✓ tests/db/admin-ops.test.ts (27 tests) 17033ms
+ ✓ tests/db/security-alerts.test.ts (27 tests) 16013ms
+ ✓ tests/db/fiscal-notice.test.ts (20 tests) 12799ms
+ ✓ tests/db/fiscal-declaration.test.ts (23 tests) 16319ms
+ ✓ tests/db/emergency-review2.test.ts (10 tests) 8606ms
+ ✓ tests/db/emergency-review.test.ts (11 tests) 10475ms
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 6689ms
+ ✓ tests/db/security-alerts-settings.test.ts (7 tests) 5292ms
+ Test Files  8 passed (8)
+      Tests  132 passed (132)
+## unitários de todo o src
+ Test Files  99 passed (99)
+      Tests  951 passed (951)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)

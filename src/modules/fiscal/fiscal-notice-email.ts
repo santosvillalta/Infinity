@@ -9,7 +9,10 @@ import { brt } from "@/modules/security-alerts/alert-email";
 import { plainLine } from "@/modules/security-alerts/mask";
 
 /** Texto do registro, de fora: sai controle, formato, separadores e invisíveis (inclui o "Hangul filler"), some o "://" (cliente de e-mail não vira link) e vira uma linha curta. */
-const clean = (v: unknown, max: number) => plainLine(String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/:\/\//g, ": "), max);
+const clean = (v: unknown, max: number) => plainLine(String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/:\/\//g, ": ")
+  .replace(/([A-Za-z0-9])\.(?=[A-Za-z]{2,})/g, "$1·"), max);       // "www.site.com" e "site.com" também viram link em Gmail/Outlook: o ponto do domínio vira "·"
+/** Máquina e usuário vão a um provedor de e-mail fora do país: só o começo no e-mail; o valor inteiro fica na auditoria. */
+const head = (v: string, keep: number) => (v.length > keep ? `${v.slice(0, keep)}…` : v);
 
 export type FiscalNoticeKind = "declared" | "revoked";
 export type FiscalNoticeInput = {
@@ -19,16 +22,16 @@ export type FiscalNoticeInput = {
 };
 
 const SUBJECT: Record<FiscalNoticeKind, string> = {
-  declared: "Alerta de segurança: a nota fiscal à mão foi declarada (trava fiscal liberada)",
+  declared: "Alerta de segurança: a nota fiscal à mão foi declarada",
   revoked: "Alerta de segurança: a nota fiscal à mão foi revogada (trava fiscal voltou)",
 };
 const TITLE: Record<FiscalNoticeKind, string> = { declared: "Nota fiscal à mão: declaração registrada", revoked: "Nota fiscal à mão: declaração revogada" };
 const WHAT_HAPPENED = (when: string): Record<FiscalNoticeKind, string> => ({
-  declared: `Em ${when} (horário de Brasília), alguém registrou que a nota fiscal será emitida à mão. Isso libera a trava fiscal do lançamento da loja.`,
+  declared: `Em ${when} (horário de Brasília), alguém registrou que a nota fiscal será emitida à mão. A trava fiscal só passa a "Pronto" no Status da loja depois de as duas linhas irem para a configuração do servidor e o app reiniciar.`,
   revoked: `Em ${when} (horário de Brasília), a declaração da nota fiscal emitida à mão foi revogada. A trava fiscal volta a "Falta configurar" e a loja não deve abrir ao público até uma nova declaração.`,
 });
 const IF_NOT_YOU: Record<FiscalNoticeKind, string> = {
-  declared: "Se foi você ou alguém de confiança, não precisa fazer nada. Se não foi você nem alguém de confiança, a trava fiscal foi liberada sem a sua decisão: confira quem tem acesso ao servidor e revogue a declaração (Manual, capítulo 7).",
+  declared: "Se foi você ou alguém de confiança, não precisa fazer nada. Se não foi você nem alguém de confiança, o registro foi feito sem a sua decisão: confira quem tem acesso ao servidor e revogue a declaração (Manual, capítulo 7).",
   revoked: "Se foi você ou alguém de confiança, não precisa fazer nada (declare de novo quando a emissão à mão voltar a valer). Se não foi você nem alguém de confiança, confira quem tem acesso ao servidor.",
 };
 
@@ -38,8 +41,8 @@ export function buildFiscalNoticeEmail(i: FiscalNoticeInput): RenderedEmail {
     { label: "Responsável informado", value: clean(i.by, 80) || "?" },
     ...(i.kind === "revoked" && reason ? [{ label: "Motivo", value: reason }] : []),
     { label: "Como foi confirmada", value: i.origem.terminal ? "digitada num terminal (veja a máquina abaixo)" : "sem terminal (ensaio, não vale)" },
-    { label: "Máquina", value: clean(i.origem.maquina, 40) || "?" },
-    { label: "Usuário do sistema", value: clean(i.origem.usuarioSistema, 40) || "?" },
+    { label: "Máquina", value: head(clean(i.origem.maquina, 40), 4) || "?" },
+    { label: "Usuário do sistema", value: head(clean(i.origem.usuarioSistema, 40), 3) || "?" },
   ];
   const blocks: EmailBlock[] = [
     { kind: "p", text: WHAT_HAPPENED(brt(i.at))[i.kind] }, { kind: "facts", rows },

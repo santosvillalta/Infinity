@@ -35,6 +35,11 @@ export async function alertsDestination(): Promise<string | null> {
   return null;
 }
 
+/** O campo PRÓPRIO dos alertas (válido), sem o plano B — para quem avisa os DOIS endereços e registra qual é qual (aviso da declaração fiscal, #98). */
+export async function alertsOwnDestination(): Promise<string | null> {
+  return validEmail(await getSetting<unknown>(alertConfig.settings.alertsEmail, "").catch(() => ""));
+}
+
 /** O e-mail de avisos de venda do dono (válido) — o "plano B" do destino dos alertas. */
 export async function ownerDestination(): Promise<string | null> {
   return validEmail(await getSetting<unknown>(alertConfig.settings.ownerEmail, "").catch(() => ""));

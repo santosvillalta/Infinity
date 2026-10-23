@@ -74,10 +74,10 @@ export async function runFiscalDeclare(argv: string[], io: Io = {}, deps: Deps =
   const via = terminal ? "terminal" as const : "ensaio" as const;
   const origem = fiscalProvenance(terminal);
   /** S-3: avisa o dono depois do registro (só com terminal; o ensaio não libera nada). Nunca muda o resultado do comando. */
-  const tellOwner = async (kind: "declared" | "revoked", reason?: string) => {
+  const tellOwner = async (kind: "declared" | "revoked", registro: string | null, reason?: string) => {
     if (!terminal) return;
     out(`Avisando o dono por e-mail (até ${FISCAL_NOTICE_TIMEOUT_MS / 1000} s; não interrompa)…`);
-    const r = await (deps.notify ?? notifyOwnerFiscalChange)({ kind, by: p.by, reason, origem }).catch((): FiscalNoticeResult => "failed");
+    const r = await (deps.notify ?? notifyOwnerFiscalChange)({ kind, by: p.by, reason, origem, registro }).catch((): FiscalNoticeResult => "failed");
     const what = kind === "declared" ? "declaração" : "revogação";
     out(r === "sent" ? "Aviso ao dono: e-mail de alerta aceito pelo provedor de e-mail (pode cair no spam)."
       : `Aviso ao dono: ${r === "unknown" ? "NÃO foi possível confirmar" : "NÃO foi enviado"} (${FISCAL_NOTICE_WHY[r]}). A ${what} continua valendo e ficou na auditoria; avise o dono por outro canal.`);
@@ -87,9 +87,9 @@ export async function runFiscalDeclare(argv: string[], io: Io = {}, deps: Deps =
     out("REVOGAR a declaração da nota fiscal emitida à mão: a trava FISCAL da prontidão volta a \"Falta configurar\" na hora");
     out("(gatilho de reabertura — deixou de ser MEI, perto do limite, Sebrae/contador contra, ou a emissão não acompanha as vendas).");
     if (!(await confirm("Digite REVOGAR para revogar: ", "REVOGAR"))) { err("Cancelado — nada foi registrado."); return 1; }
-    await revokeManualInvoice({ by: p.by, reason: p.reason, via, origem });
+    const rv = await revokeManualInvoice({ by: p.by, reason: p.reason, via, origem });
     out("Revogada (auditoria fiscal.manual_invoice.revoked). Apague FISCAL_MANUAL_INVOICE_DECLARED_AT e _BY do .env.production e reinicie o app.");
-    await tellOwner("revoked", p.reason);
+    await tellOwner("revoked", rv.registro, p.reason);
     return 0;
   }
   out([
@@ -108,6 +108,6 @@ export async function runFiscalDeclare(argv: string[], io: Io = {}, deps: Deps =
     : "\nENSAIO registrado (não libera a trava). As linhas abaixo NÃO valem na prontidão:");
   out(`FISCAL_MANUAL_INVOICE_DECLARED_AT=${r.declaredAt}`);
   out(`FISCAL_MANUAL_INVOICE_DECLARED_BY=${JSON.stringify(r.by)}`);
-  await tellOwner("declared");
+  await tellOwner("declared", r.registro);
   return 0;
 }

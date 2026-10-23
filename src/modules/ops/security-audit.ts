@@ -64,10 +64,15 @@ export type SecurityAuditSummary = {
 const DETAIL_MAX = 600;
 const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
 /** Aviso ao dono da declaração/revogação fiscal (S-3 do #88): se o e-mail saiu ou por que não, e por qual remetente — nunca o endereço. */
-const fiscalNoticeDetail = (after: Record<string, unknown>) =>
-  `aviso ao dono: ${after.about === "revoked" ? "revogada" : after.about === "declared" ? "declarada" : "?"} → ${termSafe(String(after.result ?? "?"), 20)} (remetente: ${termSafe(String(after.sender ?? "?"), 20)})`;
+const fiscalNoticeDetail = (after: Record<string, unknown>) => {
+  const destinos = Array.isArray(after.destinos) ? after.destinos.map((d) => { const x = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+    return `${termSafe(String(x.chave ?? "?"), 30)} ${termSafe(String(x.para ?? "?"), 40)} → ${termSafe(String(x.resultado ?? "?"), 12)}${x.mensagem ? ` (msg ${termSafe(String(x.mensagem), 40)})` : ""}`; }) : [];
+  return `aviso ao dono: ${after.about === "revoked" ? "revogada" : after.about === "declared" ? "declarada" : "?"} → ${termSafe(String(after.result ?? "?"), 20)} (remetente: ${termSafe(String(after.sender ?? "?"), 20)}${destinos.length ? `; para: ${destinos.join("; ")}` : ""})`;
+};
 /** Cada declaração/revogação com o aviso que a acompanha; SEM aviso registrado = comando interrompido ou registro feito sem o comando. */
-const fiscalNoticeOf = (result: unknown) => ` · aviso ao dono: ${result === undefined ? "NÃO REGISTRADO (comando interrompido ou registro feito sem o comando)" : termSafe(String(result), 20)}`;
+const fiscalNoticeOf = (result: unknown, after: Record<string, unknown>) => ` · aviso ao dono: ${result !== undefined ? termSafe(String(result), 20)
+  : after.via === "ensaio" ? "não se aplica (ensaio: não avisa por desenho)" : after.via !== "terminal" ? "não se aplica (registro anterior ao aviso por e-mail)"
+  : "NÃO REGISTRADO (comando interrompido ou registro feito sem o comando)"}`;
 /** Ambiente do registro que não é de produção: um aviso "enviado" de lá pode não ter chegado ao dono. */
 const notProduction = (o: Record<string, unknown>) => (o.nodeEnv !== undefined || o.appEnv !== undefined) && (o.nodeEnv !== "production" || ["test", "e2e", "development", "staging-demo"].includes(String(o.appEnv ?? "")))
   ? " · ATENÇÃO: não é ambiente de produção" : "";
@@ -123,7 +128,7 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       r.action === "auth.login.new_device" && typeof after.device === "string" ? `${termSafe(after.device, 60)} (${termSafe(String(after.method ?? ""), 20)})` : null,
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
-      r.action.startsWith("fiscal.") ? fiscalDetail(after) + (r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked" ? fiscalNoticeOf(noticeResult.get(r.id)) : "") : null,
+      r.action.startsWith("fiscal.") ? fiscalDetail(after) + (r.action === "fiscal.manual_invoice.declared" || r.action === "fiscal.manual_invoice.revoked" ? fiscalNoticeOf(noticeResult.get(r.id), after) : "") : null,
       r.action === "alert.fiscal_notice" ? fiscalNoticeDetail(after) : null,
       r.action === "privacy.export" ? privacyDetail(after) : null,
     ].filter((x): x is string => !!x);

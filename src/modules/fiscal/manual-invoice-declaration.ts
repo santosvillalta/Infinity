@@ -45,20 +45,21 @@ function cleanVia(via: unknown): FiscalVia {
 }
 
 /** Registra a declaração (data de hoje em Brasília + responsável + como foi confirmada). Devolve o que vai para o `.env.production`. */
-export async function declareManualInvoice(i: { by: string; via: FiscalVia; origem?: FiscalOrigin; now?: Date }): Promise<{ declaredAt: string; by: string }> {
+export async function declareManualInvoice(i: { by: string; via: FiscalVia; origem?: FiscalOrigin; now?: Date }): Promise<{ declaredAt: string; by: string; registro: string | null }> {
   const by = cleanBy(i.by); const via = cleanVia(i.via);
   const declaredAt = toCivilDate(i.now ?? new Date());
-  await audit({ actorType: "system", action: FISCAL_DECLARED, entityType: "fiscal", entityId: "manual_invoice",
+  const registro = await audit({ actorType: "system", action: FISCAL_DECLARED, entityType: "fiscal", entityId: "manual_invoice",
     after: { declaredAt, by, via, origem: i.origem ?? fiscalProvenance(via === "terminal"), decision: "docs/07-lancamento/NF_EMITIDA_A_MAO.md" } });
-  return { declaredAt, by };
+  return { declaredAt, by, registro };   // o id gravado: o aviso ao dono aponta para ELE (nunca para "o mais recente")
 }
 
 /** Revoga (gatilho de reabertura do §4): a prontidão volta a BLOQUEADO até uma declaração nova. */
-export async function revokeManualInvoice(i: { by: string; reason?: string; via: FiscalVia; origem?: FiscalOrigin; now?: Date }) {
+export async function revokeManualInvoice(i: { by: string; reason?: string; via: FiscalVia; origem?: FiscalOrigin; now?: Date }): Promise<{ registro: string | null }> {
   const by = cleanBy(i.by); const via = cleanVia(i.via);
   const reason = termSafe(String(i.reason ?? ""), 200);
-  await audit({ actorType: "system", action: FISCAL_REVOKED, entityType: "fiscal", entityId: "manual_invoice",
+  const registro = await audit({ actorType: "system", action: FISCAL_REVOKED, entityType: "fiscal", entityId: "manual_invoice",
     after: { revokedAt: toCivilDate(i.now ?? new Date()), by, reason: reason || null, via, origem: i.origem ?? fiscalProvenance(via === "terminal") } });
+  return { registro };
 }
 
 /** Mesmo nome escrito de formas diferentes (NFC, espaço especial) conta como igual (S-6). */
@@ -72,7 +73,8 @@ const shown = (v: unknown, max = 80) => termSafe(String(v ?? ""), max) || "?";
 /** Problema da declaração do ambiente contra o último registro, ou null (bate, foi digitada num terminal e não foi revogada). */
 export async function fiscalRecordProblem(env: { FISCAL_MANUAL_INVOICE_DECLARED_AT?: string; FISCAL_MANUAL_INVOICE_DECLARED_BY?: string }): Promise<string | null> {
   const actions = { in: [FISCAL_DECLARED, FISCAL_REVOKED] };
-  const newest = await db.auditLog.findFirst({ where: { action: actions }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  // revisão do #98: um registro com `createdAt` no FUTURO (escrito direto no banco) não vence a revogação nem a declaração de verdade: só vale o que já aconteceu
+  const newest = await db.auditLog.findFirst({ where: { action: actions, createdAt: { lte: new Date() } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
   if (!newest) return `sem registro da declaração — a variável sozinha não vale: ${FISCAL_DECLARE_HOW}`;
   // S-4: TODOS os registros do instante mais recente — declaração e revogação no mesmo instante → do lado seguro, conta a revogação
   const tied = await db.auditLog.findMany({ where: { action: actions, createdAt: newest.createdAt }, orderBy: { id: "desc" }, select: { action: true, after: true } });
