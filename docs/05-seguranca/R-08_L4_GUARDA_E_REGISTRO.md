@@ -162,7 +162,7 @@ prontidão do backup. Não reabre acesso: as categorias 1 a 5 só **tiram** dado
 permissão. **Recusa** se houver pedido no registro, salvo `-v registro_salvo=1` (depois de guardar uma cópia do registro fora do servidor —
 o próprio script diz o comando `\copy`; só máscara e HMAC, sem e-mail), no padrão do `.down.sql` do L2. Ensaiado num `_test` com dados (`docs/evidence/lgpd-l4/rollback.log`).
 
-**Riscos residuais (pedir número à coordenação; não abrir R-xx sem reserva):**
+**Riscos residuais — registrados como R-139 (número reservado pela coordenação para o #102):**
 1. App **e** banco com o relógio adiantado juntos em mais de 7 dias apagam antes do prazo (irreversível). Mitigação: folga de 7 dias,
    comparação dos dois relógios, NTP do servidor (dever de casa de produção).
 2. Mensagens **da equipe** nas conversas ficam depois dos 2 anos (o trigger só deixa trocar as do cliente; o L2 faz o mesmo). Se citarem
