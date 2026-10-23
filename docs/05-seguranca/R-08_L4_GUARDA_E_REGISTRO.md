@@ -242,3 +242,17 @@ Veredito: CORREÇÃO OBRIGATÓRIA, nenhuma ALTA, 5 MÉDIAS. Testes antes: `tests
 
 **Baixas no mesmo push:** A-B2 o arquivo sai **dentro** da transação, depois da reconferência sob a trava (erro no armazenamento desfaz tudo e adia o item; queda depois de apagar e antes do commit: a próxima rodada acha "não existe"); A-B4 a lista de fora é exportada sempre que houver lápide sem exportar (num `finally`); A-B5 erro de um item é contado (`errors`) e a rodada segue; A-B6 banco restaurado com marca aberta → a rodada recusa; A-B8 teto de **90 s** por rodada e 30 s por item (o worker é sequencial: a limpeza não segura os jobs de dinheiro); A-B10 meses calendário sem estouro (31/08 − 6 = 28/02); B-B1 o balde `ip-indisponivel:<origem>` do limite vira nulo no registro de IP; B-B2 testes do IP nos três jeitos de entrar e uma trava estática: toda chamada de `createSession`/`signInWithVerifiedEmail` passa o IP (o 3º parâmetro `{ ip }` é **obrigatório**: na junção com o #101, o caminho do código do Google não compila sem o IP); B-B3/B-B4 "Atrasado" e "vence em" pelo calendário e recebimento no futuro recusado pela data de Brasília; B-B5 comando sobre pedido já fechado não muda nada e diz isso (atualização condicional); B-B7 `.env.example` com o teto do Drive e a declaração do ciclo de vida.
 **Ficam (R-139):** orçamento convertido nunca limpo (A-B1), dados residuais do A-B9, máscara com domínio próprio (B-B10), troca da chave do HMAC (B-B11), paginação (B-B12), idempotência do registro em duas abas (B-B13), `ON DELETE CASCADE` dos IPs (B-B14), retenção por idade (B-B8), `backup.sh` +1 dia (B-B9).
+
+**Autorrevisão desta rodada (Opus, antes do push):**
+- **Achado ao testar e corrigido:** a prontidão lia a chave do **processo** quando o ambiente passado não a tinha (parâmetro padrão do JavaScript
+  vale para `undefined`): `CUSTOMER_LOGIN_IP` e `PRIVACY_RETENTION` podiam dizer "pronto" olhando outro ambiente. Agora o ambiente passado decide.
+- **Achado na leitura e corrigido:** no comprador sem conta, os arquivos eram apagados se o trabalho da transação tinha terminado — mesmo que o
+  **commit** falhasse depois. Agora só com o commit confirmado.
+- **Prova de mutação** (`docs/evidence/lgpd-l4/mutacao-revisao1.log`): 14 correções desligadas uma a uma; na 1ª rodada a do M-1 escapou porque a
+  **mutação** era fraca (desligava só a 1ª linha do `GREATEST`); refeita desligando a data mais tardia inteira, é pega. Todas as 14 são pegas.
+- **Capturas** refeitas com os estados que faltavam (V-40): recusa do "Atendido" sem o comando, código obrigatório e errado, sem permissão, sem
+  2FA, lista vazia, "Vence hoje" e "Recusado" (`coordenacao/capturas/lgpd-l4`, LEIA-ME).
+- **Junção com o #101:** o 3º parâmetro de `signInWithVerifiedEmail` é `{ ip }` **obrigatório**; o #101 usa `o: { codeProven? }`. Na junção:
+  `o: { codeProven?: boolean; ip: string | null }`, `createSession(tx, id, { ip: o.ip, method: via })` (o método continua `"google"` no caminho do
+  código — um valor novo bate no `CHECK`), `{ ip: ctx.ip }` no retorno do Google e `{ codeProven: true, ip: ctx.ip }` em `signInWithGoogleCode`; na
+  prontidão, as duas listas de checagens juntas. O teste estático de `privacy-l4-review.test.ts` recusa qualquer chamada sem o IP.

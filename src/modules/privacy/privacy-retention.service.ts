@@ -122,7 +122,7 @@ async function removeFilesOrDefer(keys: string[], remove: Opts["remove"]) {
  * Um item: hook de teste, transação travada (`work` reconfere e faz tudo; devolve false = deixou de valer), contagem. Erro do armazenamento
  * ou concorrência → adiado; outro erro → contado (A-B5) e a rodada segue. `afterItem` fica FORA (é a "queda" simulada: propaga).
  */
-async function item(o: Opts, cat: Category, id: string, out: CategoryCount, work: (tx: Tx) => Promise<boolean>) {
+async function item(o: Opts, cat: Category, id: string, out: CategoryCount, work: (tx: Tx) => Promise<boolean>, afterCommit?: () => Promise<void>) {
   let ok = false;
   try {
     await o.beforeLock?.(cat, id);
@@ -134,6 +134,8 @@ async function item(o: Opts, cat: Category, id: string, out: CategoryCount, work
   }
   if (!ok) return;
   out.done++;
+  // só DEPOIS do commit confirmado (autorrevisão da revisão do #102: um commit que falha não pode levar arquivos junto)
+  await afterCommit?.();
   await o.afterItem?.(cat);
 }
 const stop = (o: Opts, out: CategoryCount) => out.done >= o.batch || Date.now() > o.deadline;
@@ -205,13 +207,13 @@ async function guests(c: Cuts, o: Opts, now: Date, out: CategoryCount) {
         after: { by: "guarda automática", via: "guarda", motivo: "D-6: comprador sem conta, 6 meses sem atividade e sem pedido pago", emailRef: subjectRef, lapide: tombstoneId, contagens: applied.counts } }, tx);
       made = { tombstoneId, fileKeys: applied.fileKeys };
       return true;
-    });
-    const m = made as { tombstoneId: string; fileKeys: string[] } | null;
-    if (m) {   // como no L2 (A-M1): a lápide nasceu com tudo pendente; só sai o que se confirmou apagado
+    }, async () => {   // só com o commit confirmado. Como no L2 (A-M1): a lápide nasceu com tudo pendente; só sai o que se confirmou apagado
+      const m = made as { tombstoneId: string; fileKeys: string[] } | null;
+      if (!m) return;
       let left = m.fileKeys;
       try { left = await deleteSubjectFiles(m.fileKeys); } catch { /* fica pendente; a prontidão avisa */ }
       await db.privacyTombstone.update({ where: { id: m.tombstoneId }, data: { filesPending: left } }).catch(() => undefined);
-    }
+    });
   }
   out.remaining = Math.max(0, scan.length - out.done - out.deferred - out.errors);
 }
