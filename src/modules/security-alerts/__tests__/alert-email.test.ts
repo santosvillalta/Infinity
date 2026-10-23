@@ -18,7 +18,7 @@ const row = (action: string, minAgo: number, extra: Partial<AuditRow> = {}): Aud
   before: null, after: null, ip: "203.0.113.45", userAgent: null, createdAt: new Date(NOW.getTime() - minAgo * 60_000), ...extra });
 const names = { u1: "Ana Souza", a1: "Eduardo", u2: "Maria <b>Lima</b>" };
 // o link do botão só vale se for do site da marca (layout único): aqui a marca é a do BASE de teste
-const mail = (kind: AlertKind, events: AuditRow[], extra: { total?: number } = {}) => buildAlertEmail({ kind, events, total: extra.total ?? events.length, now: NOW, base: BASE, names, brand: buildBrand({}, BASE) });
+const mail = (kind: AlertKind, events: AuditRow[], extra: { total?: number; orders?: Record<string, { id: string; number: string }> } = {}) => buildAlertEmail({ kind, events, total: extra.total ?? events.length, now: NOW, base: BASE, names, brand: buildBrand({}, BASE), orders: extra.orders });
 /** o que NUNCA pode aparecer em nenhum alerta */
 const FORBIDDEN = [/password|passwordHash|\$argon2|hash/i, /token|secret|segredo/i, /Mozilla|AppleWebKit|Win64/, /\b203\.0\.113\.45\b/, /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/, /dono@exemplo\.com|ana\.cliente@exemplo\.com/];
 function expectClean(label: string, e: { subject: string; text: string; html: string }) {
@@ -102,19 +102,60 @@ describe("estornos", () => {
   });
 });
 
-describe("atenção no dinheiro", () => {
-  it("agrupa por tipo em português, sem valores nem ids de pagamento; botão para o Centro de atenção", () => {
-    const e = mail("payment_anomaly", [row("payment.webhook.amount_mismatch", 1, { entityType: "payment", entityId: "p1", after: { expected: 100, received: 90 } }),
-      row("payment.webhook.amount_mismatch", 2, { entityType: "payment", entityId: "p2", after: { expected: 100, received: 90 } }),
-      row("payment.exception.opened.paid_without_stock", 3, { entityType: "order", entityId: "o1", after: { exceptionId: "x", paymentId: "p3", externalId: "MP-123456" } }),
-      row("checkout_charge.orphan", 4, { entityType: "checkout_charge_observation", after: { externalId: "MP-999", externalReference: "ref" } })]);
+describe("atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido)", () => {
+  const O1 = "11111111-1111-4111-8111-111111111111"; const O2 = "22222222-2222-4222-8222-222222222222";
+  const money = () => {
+    const a = row("payment.webhook.amount_mismatch", 1, { entityType: "payment", entityId: "p1", after: { expected: 100, received: 90 } });
+    const b = row("payment.webhook.amount_mismatch", 2, { entityType: "payment", entityId: "p1", after: { expected: 100, received: 90 } });
+    const c = row("payment.exception.opened.paid_without_stock", 3, { entityType: "order", entityId: O2, after: { exceptionId: "x", paymentId: "p3", externalId: "MP-123456" } });
+    const d = row("checkout_charge.orphan", 4, { entityType: "checkout_charge_observation", after: { externalId: "MP-999", externalReference: "ref" } });
+    return { events: [a, b, c, d], orders: { [a.id]: { id: O1, number: "1001" }, [b.id]: { id: O1, number: "1001" }, [c.id]: { id: O2, number: "1002" } } };
+  };
+  it("uma linha por pedido e motivo (com a contagem), 'sem pedido ligado' quando não há, sem valores nem ids do provedor", () => {
+    const { events, orders } = money();
+    const e = mail("payment_anomaly", events, { orders });
     expect(e.subject).toBe("Alerta de segurança: atenção no dinheiro (pagamento ou webhook)");
-    expect(e.text).toMatch(/2 × valor do pagamento diferente do esperado/);
-    expect(e.text).toMatch(/1 × pagamento aprovado sem estoque/);
-    expect(e.text).toMatch(/1 × cobrança sem pedido/);
-    expect(e.text).not.toMatch(/MP-\d+|externalId|expected|received/);
-    expect(e.html).toContain(`href="${BASE}/admin/atencao"`);
+    expect(e.text).toMatch(/Pedido #1001: valor do pagamento diferente do esperado \(2 ocorrências\)/);
+    expect(e.text).toMatch(/Pedido #1002: pagamento aprovado sem estoque/);
+    expect(e.text).toMatch(/Sem pedido ligado[^\n]*: cobrança sem pedido/);
+    expect(e.text).not.toMatch(/MP-\d+|externalId|expected|received|exceptionId/);
     expectClean("dinheiro", e);
+  });
+  it("o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Centro de atenção", () => {
+    const { events, orders } = money();
+    const e = mail("payment_anomaly", events, { orders });
+    expect(e.html).toContain(`href="${BASE}/admin/pedidos/${O1}"`);
+    expect(e.html).toContain("Abrir o pedido #1001");
+    expect(e.html).not.toContain("/admin/atencao");
+    expect(e.html + e.text).not.toMatch(/Centro de atenção/);
+    // a mais recente é outra: o botão acompanha
+    const outra = mail("payment_anomaly", events, { orders: { [events[2]!.id]: { id: O2, number: "1002" } } });
+    expect(outra.html).toContain(`href="${BASE}/admin/pedidos/${O2}"`);
+  });
+  it("sem nenhum pedido identificado: o botão abre o Status da loja (onde esse caso aparece) e o texto não inventa pedido", () => {
+    const e = mail("payment_anomaly", [row("checkout_charge.orphan", 1, { entityType: "checkout_charge_observation" })]);
+    expect(e.html).toContain(`href="${BASE}/admin/status"`);
+    expect(e.html).toContain("Abrir o Status da loja");
+    expect(e.text).toMatch(/Sem pedido ligado/);
+    expect(e.text).not.toMatch(/Pedido #/);
+    expectClean("dinheiro sem pedido", e);
+  });
+  it("número ou id estranho (não é UUID, texto, vazio) nunca vira link nem 'Pedido #': tratado como sem pedido", () => {
+    const x = row("payment.webhook.amount_mismatch", 1, { entityType: "payment", entityId: "p1" });
+    for (const bad of [{ id: "../../admin/usuarios", number: "5" }, { id: O1, number: "5; <script>" }, { id: O1, number: "" }, { id: "", number: "7" }]) {
+      const e = mail("payment_anomaly", [x], { orders: { [x.id]: bad } });
+      expect(e.html + e.text, JSON.stringify(bad)).not.toMatch(/Pedido #|admin\/pedidos\/|admin\/usuarios|<script/);
+      expect(e.html).toContain(`href="${BASE}/admin/status"`);
+    }
+  });
+  it("mais de 10 grupos: lista os 10 mais recentes e diz quantas ocorrências ficaram de fora (nada some em silêncio)", () => {
+    const evs = Array.from({ length: 12 }, (_, i) => row("payment.webhook.amount_mismatch", i + 1, { entityType: "payment", entityId: `p${i}` }));
+    const orders = Object.fromEntries(evs.map((e, i) => [e.id, { id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}`, number: String(2000 + i) }]));
+    const e = mail("payment_anomaly", evs, { orders });
+    expect((e.text.match(/Pedido #\d+/g) ?? []).length).toBe(10);
+    expect(e.text).toContain("Pedido #2000");
+    expect(e.text).not.toContain("Pedido #2011");
+    expect(e.text).toMatch(/e mais 2 ocorrências/);
   });
   it("exceção de tipo desconhecido vira 'exceção de pagamento aberta'", () => {
     expect(mail("payment_anomaly", [row("payment.exception.opened.tipo_novo", 1, { entityType: "order" })]).text).toMatch(/exceção de pagamento aberta/);
@@ -232,7 +273,7 @@ describe("revisão do #70 — o e-mail não pode esconder a troca nem carregar t
   it("B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência não é diluída)", () => {
     for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as AlertKind[]) {
       const e = mail(kind, [row(kind === "company_change" ? "setting.updated" : "auth.login.failed", 1, { entityId: kind === "company_change" ? "store.email" : null, before: { value: "a@exemplo.com" }, after: { value: "b@exemplo.com" } })]);
-      expect(e.text, kind).toMatch(/(Se não foi|Se você não reconhece|Confira cada|Bloqueio por erros)[\s\S]*só informativo/);
+      expect(e.text, kind).toMatch(/(Se não foi|Se você não reconhece|Confira o pagamento|Bloqueio por erros)[\s\S]*só informativo/);
     }
     const bg = mail("mfa", [row("auth.mfa.reset_breakglass", 1, { actorType: "system", actorId: null, entityId: "u1" })]);
     expect(bg.text).toMatch(/emergência/);

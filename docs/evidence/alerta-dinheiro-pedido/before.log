@@ -1,0 +1,48 @@
+# ANTES do código (main d770544b + testes novos): o e-mail só conta por tipo e o botão vai ao Centro de atenção
+## unitários
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > uma linha por pedido e motivo (com a contagem), 'sem pedido ligado' quando não há, sem valores nem ids do provedor 47ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Centro de atenção 56ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > sem nenhum pedido identificado: o botão abre o Status da loja (onde esse caso aparece) e o texto não inventa pedido 27ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > número ou id estranho (não é UUID, texto, vazio) nunca vira link nem 'Pedido #': tratado como sem pedido 14ms
+   × atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > mais de 10 grupos: lista os 10 mais recentes e diz quantas ocorrências ficaram de fora (nada some em silêncio) 11ms
+   × revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência não é diluída) 12ms
+   × de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > direto: `after.orderId` ou a própria entidade `order` 16ms
+   × de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > por pagamento ou sessão de checkout: o serviço troca o id pelo pedido 1ms
+   × de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > sem pedido ligado: cobrança órfã e cobrança retida por conflito (a sessão não é o pedido certo) 1ms
+   × de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > id que não é UUID, ausente ou lixo nunca vira pedido (nada de texto livre num link) 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > uma linha por pedido e motivo (com a contagem), 'sem pedido ligado' quando não 
+AssertionError: expected 'Atenção no dinheiro (pagamento ou web…' to match /Pedido #1001: valor do pagamento dife…/
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > o botão leva ao pedido da ocorrência MAIS RECENTE que tem pedido, não ao Cent
+AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain 'href="https://loja.exemplo.com/admin/…'
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > sem nenhum pedido identificado: o botão abre o Status da loja (onde esse caso a
+AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain 'href="https://loja.exemplo.com/admin/…'
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > número ou id estranho (não é UUID, texto, vazio) nunca vira link nem 'Pedido 
+AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain 'href="https://loja.exemplo.com/admin/…'
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > atenção no dinheiro (M-2 da revisão do #86: diz QUAL pedido e leva ao pedido) > mais de 10 grupos: lista os 10 mais recentes e diz quantas ocorrências ficaram 
+AssertionError: expected +0 to be 10 // Object.is equality
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora > B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência 
+AssertionError: payment_anomaly: expected 'Atenção no dinheiro (pagamento ou web…' to match /(Se não foi|Se você não reconhece|Con…/
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > direto: `after.orderId` ou a própria entidade `order`
+TypeError: orderRefOf is not a function
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > por pagamento ou sessão de checkout: o serviço troca o id pelo pedido
+TypeError: orderRefOf is not a function
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > sem pedido ligado: cobrança órfã e cobrança retida por conflito (a sessão não 
+TypeError: orderRefOf is not a function
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts > de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86) > id que não é UUID, ausente ou lixo nunca vira pedido (nada de texto livre num link
+## banco: tests/db/security-alerts-order.test.ts (antes do código; a resolução do pedido ainda é um esboço que não acha nada)
+   × o alerta de dinheiro diz qual pedido > pagamento, sessão de checkout e o próprio pedido viram 'Pedido #N'; o botão abre o pedido mais recente; cobrança órfã vira 'sem pedido ligado' 662ms
+   × o alerta de dinheiro diz qual pedido > pedido que não existe (id válido, mas sem linha) e id estranho: 'sem pedido ligado', botão do Status da loja, nada de link inventado 127ms
+   × o alerta de dinheiro diz qual pedido > falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI igual, sem número, com o botão do Status da loja 133ms
+   × o alerta de dinheiro diz qual pedido > a varredura só LÊ: pedidos, pagamentos e sessões ficam como estavam 156ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/security-alerts-order.test.ts > o alerta de dinheiro diz qual pedido > pagamento, sessão de checkout e o próprio pedido viram 'Pedido #N'; o botão abre o pedido mais recente; cobrança órfã vira 'sem pedido ligado'
+AssertionError: expected 'Atenção no dinheiro (pagamento ou web…' to contain 'Pedido #1: valor do pagamento diferen…'
+ FAIL  tests/db/security-alerts-order.test.ts > o alerta de dinheiro diz qual pedido > pedido que não existe (id válido, mas sem linha) e id estranho: 'sem pedido ligado', botão do Status da loja, nada de link inventado
+AssertionError: expected 'Atenção no dinheiro (pagamento ou web…' to match /Sem pedido ligado/
+ FAIL  tests/db/security-alerts-order.test.ts > o alerta de dinheiro diz qual pedido > falha ao achar o número do pedido (banco recusa a consulta): o e-mail SAI igual, sem número, com o botão do Status da loja
+AssertionError: expected '<!doctype html><html lang="pt-BR"><he…' to contain '/admin/status'
+ FAIL  tests/db/security-alerts-order.test.ts > o alerta de dinheiro diz qual pedido > a varredura só LÊ: pedidos, pagamentos e sessões ficam como estavam
+TypeError: Do not know how to serialize a BigInt
+ Test Files  1 failed (1)
+      Tests  4 failed (4)

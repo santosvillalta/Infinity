@@ -23,15 +23,19 @@ const names = { u1: "Ana Souza (atendimento)", a1: "Eduardo (dono)", u2: "Maria 
 let n = 0;
 const row = (action: string, minAgo: number, x: Partial<AuditRow> = {}): AuditRow => ({ id: `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, action, actorType: "system", actorId: null,
   entityType: "user", entityId: null, before: null, after: null, ip: "203.0.113.45", userAgent: UA, createdAt: new Date(NOW.getTime() - minAgo * 60_000), ...x });
-const mail = (kind: AlertKind, events: AuditRow[], total = events.length, previousDestination = false): RenderedEmail => buildAlertEmail({ kind, events, total, now: NOW, base: site, names, brand, previousDestination });
+const mail = (kind: AlertKind, events: AuditRow[], total = events.length, previousDestination = false, orders?: Record<string, { id: string; number: string }>): RenderedEmail => buildAlertEmail({ kind, events, total, now: NOW, base: site, names, brand, previousDestination, orders });
+// alerta de dinheiro (M-2 da revisão do #86): o número do pedido de cada ocorrência (no envio real vem de `resolveAlertOrders`)
+const money = [row("payment.webhook.amount_mismatch", 1, { entityType: "payment" }), row("payment.webhook.amount_mismatch", 4, { entityType: "payment" }),
+  row("payment.exception.opened.paid_without_stock", 6, { entityType: "order" }), row("checkout_charge.orphan", 9, { entityType: "checkout_charge_observation" })];
+const moneyOrders = { [money[0]!.id]: { id: "11111111-1111-4111-8111-111111111111", number: "1042" }, [money[1]!.id]: { id: "11111111-1111-4111-8111-111111111111", number: "1042" },
+  [money[2]!.id]: { id: "22222222-2222-4222-8222-222222222222", number: "1038" } };
 const change = (key: string, before: string, after: string, min: number) => row("setting.updated", min, { actorType: "user", actorId: "a1", entityType: "setting", entityId: key, before: { value: before }, after: { value: after } });
 
 const emails: [string, RenderedEmail][] = [
   ["01-login-errado", mail("login_failures", [...Array.from({ length: 7 }, (_, i) => row("auth.login.failed", i + 1, { after: { email: "dono@exemplo.com" } })), row("auth.login.rate_limited", 1, { after: { email: "dono@exemplo.com", limit: "conta" } })])],
   ["02-login-novo", mail("new_device", [row("auth.login.new_device", 3, { actorType: "user", actorId: "u1", entityId: "u1", after: { method: "senha" } })])],
   ["03-estornos", mail("refunds", [150_000, 42_000, 8_900].map((c, i) => row("refund.requested", i * 7 + 2, { actorType: "user", actorId: "u1", entityType: "order", entityId: `o${i}`, after: { amountCents: c } })))],
-  ["04-dinheiro", mail("payment_anomaly", [row("payment.webhook.amount_mismatch", 1, { entityType: "payment" }), row("payment.webhook.amount_mismatch", 4, { entityType: "payment" }),
-    row("payment.exception.opened.paid_without_stock", 6, { entityType: "order" }), row("checkout_charge.orphan", 9, { entityType: "checkout_charge_observation" })])],
+  ["04-dinheiro", mail("payment_anomaly", money, money.length, false, moneyOrders)],
   ["05-papel-de-usuario", mail("role_change", [row("user.roles.changed", 2, { actorType: "user", actorId: "a1", entityId: "u2", before: { roles: ["atendimento"] }, after: { roles: ["atendimento", "admin"] } }),
     row("user.created", 11, { actorType: "user", actorId: "a1", entityId: "u1", after: { name: "Ana Souza", roles: ["atendimento"] } })])],
   ["06-dados-da-empresa", mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444", 1), change("store.pickup_address", "Rua das Flores, 100, Centro", "Av. Brasil, 9000, Distrito", 3),

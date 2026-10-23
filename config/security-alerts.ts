@@ -12,6 +12,8 @@ export const alertConfig = {
   maxListed: 10,
   /** teto de linhas de auditoria lidas por varredura (enxurrada) */
   maxRows: 5000,
+  /** alerta de dinheiro: de quantas ocorrências (as mais recentes) o e-mail descobre o pedido; o resto entra só na contagem */
+  maxOrderLookups: 200,
   /** no máximo 1 e-mail por tipo por janela; o seguinte cobre tudo desde o anterior */
   windowMinutes: { login_failures: 30, new_device: 5, refunds: 30, payment_anomaly: 15, role_change: 5, company_change: 5, mfa: 5 } satisfies Record<AlertKind, number>,
   login: { perAccount: 5, total: 10, spanMinutes: 15 },

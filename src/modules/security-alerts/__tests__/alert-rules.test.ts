@@ -3,7 +3,7 @@
  * auditoria, quando avisar, o que agrupar e com que limite. Sem banco.
  */
 import { describe, expect, it } from "vitest";
-import { alertKindOf, selectAlertGroups, type AuditRow } from "../alert-rules";
+import { alertKindOf, orderRefOf, selectAlertGroups, type AuditRow } from "../alert-rules";
 
 const NOW = new Date("2026-10-15T15:00:00Z");
 const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
@@ -157,5 +157,37 @@ describe("outros tipos: qualquer linha alerta", () => {
   });
   it("configuração que não é de Empresa não alerta", () => {
     expect(groups([row("setting.updated", 3, { entityType: "setting", entityId: "pricing.min_margin_percent" })])).toEqual([]);
+  });
+});
+
+describe("de onde sai o pedido de uma ocorrência de dinheiro (M-2 da revisão do #86)", () => {
+  const O = "11111111-1111-4111-8111-111111111111"; const P = "22222222-2222-4222-8222-222222222222"; const S = "33333333-3333-4333-8333-333333333333";
+  const ref = (action: string, extra: Partial<AuditRow> = {}) => orderRefOf(row(action, 1, extra));
+  it("direto: `after.orderId` ou a própria entidade `order`", () => {
+    expect(ref("checkout_session.create.unknown", { entityType: "checkout_session", entityId: S, after: { orderId: O } })).toEqual({ orderId: O });
+    expect(ref("checkout_session.env_mismatch", { entityType: "checkout_session", entityId: S, after: { orderId: O } })).toEqual({ orderId: O });
+    expect(ref("payment.refunded.without_settlement", { entityType: "payment", entityId: P, after: { orderId: O } })).toEqual({ orderId: O });
+    expect(ref("payment.refund_effects_held", { entityType: "payment", entityId: P, after: { orderId: O } })).toEqual({ orderId: O });
+    expect(ref("payment.exception.opened.paid_without_stock", { entityType: "order", entityId: O })).toEqual({ orderId: O });
+    expect(ref("refund.provider_amount_divergence", { entityType: "order", entityId: O })).toEqual({ orderId: O });
+  });
+  it("por pagamento ou sessão de checkout: o serviço troca o id pelo pedido", () => {
+    expect(ref("payment.webhook.amount_mismatch", { entityType: "payment", entityId: P, after: { expected: 1, received: 2 } })).toEqual({ payment: P });
+    expect(ref("payment.attach.amount_mismatch", { entityType: "payment", entityId: P })).toEqual({ payment: P });
+    expect(ref("checkout_session.failed_but_charged", { entityType: "checkout_session", entityId: S })).toEqual({ session: S });
+    expect(ref("checkout_charge.dispute_open", { entityType: "checkout_session", entityId: S, after: { verdict: "linked" } })).toEqual({ session: S });
+    expect(ref("checkout_charge.held", { entityType: "checkout_session", entityId: S, after: { verdict: "held_amount" } })).toEqual({ session: S });
+  });
+  it("sem pedido ligado: cobrança órfã e cobrança retida por conflito (a sessão não é o pedido certo)", () => {
+    expect(ref("checkout_charge.orphan", { entityType: "checkout_charge_observation", entityId: S, after: { externalId: "x" } })).toBeNull();
+    expect(ref("checkout_charge.held", { entityType: "checkout_session", entityId: S, after: { verdict: "held_conflict" } })).toBeNull();
+  });
+  it("id que não é UUID, ausente ou lixo nunca vira pedido (nada de texto livre num link)", () => {
+    for (const bad of ["../../admin", "1; drop table", "", null, 12345, {}, [O]]) {
+      expect(ref("checkout_session.create.unknown", { entityType: "checkout_session", entityId: "x", after: { orderId: bad } }), String(bad)).toBeNull();
+      expect(ref("payment.webhook.amount_mismatch", { entityType: "payment", entityId: typeof bad === "string" ? bad : "x" }), String(bad)).toBeNull();
+    }
+    expect(ref("payment.webhook.amount_mismatch", { entityType: "user", entityId: P })).toBeNull();
+    expect(ref("payment.webhook.amount_mismatch", { entityType: "payment", entityId: null, after: "texto" })).toBeNull();
   });
 });
