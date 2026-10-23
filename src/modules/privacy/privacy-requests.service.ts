@@ -85,15 +85,34 @@ export async function findRequestForCommand(c: Client, i: { number: number; emai
   return { ok: true, id: r.id, number: r.number };
 }
 
-/** O comando terminou: atualiza a situação e junta o que o sistema sabe (sem texto livre). Pedido já fechado não muda. */
+/**
+ * O comando terminou: atualiza a situação e junta o que o sistema sabe (sem texto livre). Devolve `false` (e não muda nada) se o pedido já
+ * estava fechado — a atualização é CONDICIONAL ao status aberto (B-5 da revisão do #102: uma corrida com o painel não troca "Cancelado" por
+ * "Atendido"), e o comando diz isso em vez de "atendido".
+ */
 export async function updateRequestFromCommand(c: Client, id: string, i: { status: RequestStatus; detail: Record<string, unknown>; operator?: string; now?: Date }) {
   const now = i.now ?? new Date();
   const cur = await c.privacyRequest.findUnique({ where: { id }, select: { status: true, detail: true, number: true } });
-  if (!cur || !["open", "in_progress"].includes(cur.status)) return;
-  await c.privacyRequest.update({ where: { id }, data: { status: i.status, doneAt: i.status === "done" ? now : null, updatedAt: now,
+  if (!cur || !["open", "in_progress"].includes(cur.status)) return false;
+  const r = await c.privacyRequest.updateMany({ where: { id, status: { in: ["open", "in_progress"] } }, data: { status: i.status, doneAt: i.status === "done" ? now : null, updatedAt: now,
     detail: { ...((cur.detail ?? {}) as Record<string, unknown>), ...i.detail } as Prisma.InputJsonValue, ...(i.operator ? { operator: i.operator.slice(0, 120) } : {}) } });
+  if (r.count !== 1) return false;
   await audit({ actorType: "system", action: "privacy.request.updated", entityType: "privacy_request", entityId: id,
     before: { status: cur.status }, after: { number: cur.number, status: i.status, via: "terminal" } }, c);
+  return true;
+}
+
+/**
+ * M-4 da revisão do #102: o painel só REGISTRA — não apaga nem exporta. "Atendido" de exclusão só depois do `ops:privacy-anonymize` (que
+ * fecha o pedido sozinho); de cópia/acesso, só depois do arquivo gerado pelo `ops:privacy-export` (`exportedAt`). Sem isso, a prova do
+ * atendimento (art. 37) diria o contrário do que aconteceu.
+ */
+function doneNeedsCommand(kind: string, detail: Record<string, unknown>): string | null {
+  if (kind === "anonymize" && !detail.anonymizedAt && !detail.alreadyAnonymizedAt)
+    return "Exclusão só fica “Atendido” pelo comando no servidor (pnpm ops:privacy-anonymize … --pedido LGPD-<n>): este botão não apaga nem exporta nada.";
+  if ((kind === "export" || kind === "access") && !detail.exportedAt)
+    return "Cópia/acesso só fica “Atendido” depois do arquivo gerado no servidor (pnpm ops:privacy-export … --pedido LGPD-<n>) e enviado: este botão não apaga nem exporta nada.";
+  return null;
 }
 
 // ---------------------------------------------------------------- painel (`privacy.manage`; a action pede o código do celular de novo)
@@ -113,9 +132,9 @@ export async function registerRequestFromPanel(user: SessionUser, raw: unknown, 
   }
   let received = now;
   if (p.data.receivedAt) {
-    // meio-dia no horário de Brasília (UTC−3): a data escolhida não "vira" a do dia anterior
+    // meio-dia no horário de Brasília (UTC−3): a data escolhida não "vira" a do dia anterior; "no futuro" = depois de HOJE em Brasília (B-4)
     const d = new Date(`${p.data.receivedAt}T15:00:00Z`);
-    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== p.data.receivedAt || d.getTime() > now.getTime() + DAY || d.getUTCFullYear() < 2026)
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== p.data.receivedAt || spDay(d) > spDay(now) || d.getUTCFullYear() < 2026)
       throw new ValidationError("Data de recebimento inválida: não pode ser no futuro.", "receivedAt");
     received = d;
   }
@@ -131,10 +150,12 @@ export async function changeRequestStatusFromPanel(user: SessionUser, raw: unkno
   const p = statusSchema.safeParse(raw);
   if (!p.success) throw new ValidationError("Situação inválida.", "status");
   return db.$transaction(async (tx) => {
-    const [cur] = await tx.$queryRaw<{ status: RequestStatus; number: number }[]>`SELECT status, number FROM privacy_requests WHERE id = ${p.data.id}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ status: RequestStatus; number: number; kind: string; detail: Record<string, unknown> | null }[]>`SELECT status, number, kind, detail FROM privacy_requests WHERE id = ${p.data.id}::uuid FOR UPDATE`;
     if (!cur) throw new NotFoundError("Pedido");
     if (!REQUEST_NEXT[cur.status]?.includes(p.data.status))
       throw new ConflictError(`${requestLabel(cur.number)} está "${REQUEST_STATUS_LABEL[cur.status]}" e não pode ir para "${REQUEST_STATUS_LABEL[p.data.status]}". Um pedido novo é um registro novo.`, "status");
+    const needs = p.data.status === "done" ? doneNeedsCommand(cur.kind, cur.detail ?? {}) : null;
+    if (needs) throw new ConflictError(needs, "status");
     await tx.privacyRequest.update({ where: { id: p.data.id }, data: { status: p.data.status, doneAt: p.data.status === "done" ? now : null, updatedAt: now } });
     await audit({ actorType: "user", actorId: user.id, action: "privacy.request.status_changed", entityType: "privacy_request", entityId: p.data.id,
       before: { status: cur.status }, after: { number: cur.number, status: p.data.status } }, tx);
@@ -157,6 +178,7 @@ export async function listPrivacyRequests(user: SessionUser, f: { filter: "open"
   return rows.map((r) => {
     const open = r.status === "open" || r.status === "in_progress";
     return { ...r, kind: r.kind as RequestKind, channel: r.channel as RequestChannel, status: r.status as RequestStatus,
-      overdue: open && r.dueAt.getTime() < now.getTime(), daysLeft: (spDay(r.dueAt) - spDay(now)) / DAY };
+      // B-3 da revisão do #102: "atrasado" e "vence em" pelo MESMO calendário (no dia do prazo: "vence hoje", nunca "atrasado 0 dia")
+      overdue: open && spDay(r.dueAt) < spDay(now), daysLeft: (spDay(r.dueAt) - spDay(now)) / DAY };
   });
 }

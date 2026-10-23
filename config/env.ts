@@ -105,6 +105,8 @@ export const envSchema = z.object({
    * LGPD D-12 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §5): guardar IP + hora do login de cliente por 6 meses. DESLIGADO por
    * padrão — a política publicada promete avisar ANTES de começar: publique o parágrafo novo e só depois ligue. Mesma leitura do Google.
    */
+  /** LGPD PR-L4 (M-3 da revisão do #102): limpeza por prazo — `off` | `ensaio` (PADRÃO: só conta) | `on` (apaga). Leitura em src/lib/privacy-retention-mode.ts */
+  PRIVACY_RETENTION: z.preprocess((v) => { const x = String(v ?? "").trim().toLowerCase(); return x === "on" || x === "off" ? x : "ensaio"; }, z.enum(["off", "ensaio", "on"])),
   CUSTOMER_LOGIN_IP_LOG: z.preprocess((v) => (["on", "true", "1"].includes(String(v ?? "").trim().toLowerCase()) ? "on" : "off"), z.enum(["on", "off"])),
   GOOGLE_OAUTH_CLIENT_SECRET: optional,
   /** "real" (Google) ou "fixture" (identidade fictícia de TESTE para E2E e capturas — recusado em produção; readiness acusa). */

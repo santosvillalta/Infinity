@@ -170,28 +170,30 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       stage = "enviar";
       const objectKey = backupObjectKey(now, id.slice(-8), o.prefix ?? "infinity/");
       await o.destination.put(objectKey, ibk, { bytes: info.bytes, md5: info.md5 });
+      await audit({ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", entityId: objectKey,
+        after: { destination: o.destination.id, objectKey, bytes: info.bytes, sha256: info.sha256, keyId, includesFiles, files: entries.length,
+          filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration,
+          rows: Object.values(tables).reduce((s, n) => s + n, 0), proofHash: createHash("sha256").update(proof).digest("hex") } });
 
-      // 7) retenção — só no modo `app`, só agora (depois do envio), nunca o recém-enviado. LGPD D-11 (R-08_L4 §4): nos DOIS modos, o backup
-      // mais velho que ainda está no destino (o que o sistema VIU, não o que alguém declarou — V-42) vai para a auditoria; a prontidão
-      // (`BACKUP_RETENTION_MAX`) bloqueia acima de 12 meses. Sem conseguir listar (credencial só de escrita no modo provider): fica nulo.
-      let deleted = 0; let oldestBackupAt: string | null = null;
+      // 7) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado. LGPD D-11 (R-08_L4 §4 e M-5 da revisão do #102):
+      // nos DOIS modos, o backup mais velho que ainda está no destino (o que o sistema VIU — V-42) vai para `backup.retention.observed`; sem
+      // conseguir listar ou apagar, `backup.retention.failed`. A prontidão (`BACKUP_RETENTION_MAX`) nunca trata "não observado" como pronto.
+      let deleted = 0;
       try {
         const listed = await o.destination.list(o.prefix ?? "infinity/");
         let kept = listed.map((x) => x.key);
         if (o.retention.mode === "app") {
           const plan = planRetention(listed, o.retention, now);
-          try { for (const k of plan.delete) if (k !== objectKey) { await o.destination.delete(k); deleted++; } kept = plan.keep; }
-          catch (e) { await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, reason: shortReason(e) } }).catch(() => undefined); }
+          for (const k of plan.delete) if (k !== objectKey) { await o.destination.delete(k); deleted++; }
+          kept = plan.keep;
         }
         const dates = kept.map(parseBackupKey).filter((d): d is Date => !!d && d.getTime() <= now.getTime() + 3_600_000);
-        if (dates.length) oldestBackupAt = new Date(Math.min(...dates.map((d) => d.getTime()))).toISOString();
+        const oldestBackupAt = dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))).toISOString() : null;
+        await audit({ actorType: "system", action: "backup.retention.observed", entityType: "backup", entityId: objectKey,
+          after: { destination: o.destination.id, mode: o.retention.mode, oldestBackupAt, deleted } }).catch(() => undefined);
       } catch (e) {
-        if (o.retention.mode === "app") await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, reason: shortReason(e) } }).catch(() => undefined);
+        await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, mode: o.retention.mode, reason: shortReason(e) } }).catch(() => undefined);
       }
-      await audit({ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", entityId: objectKey,
-        after: { destination: o.destination.id, objectKey, bytes: info.bytes, sha256: info.sha256, keyId, includesFiles, files: entries.length,
-          filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration,
-          rows: Object.values(tables).reduce((s, n) => s + n, 0), proofHash: createHash("sha256").update(proof).digest("hex"), oldestBackupAt } });
       return { status: "succeeded", objectKey, bytes: info.bytes, files: entries.length, deleted };
     } catch (e) {
       return fail(shortReason(e), stage);

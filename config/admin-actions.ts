@@ -356,8 +356,8 @@ export const ADMIN_ACTIONS = {
     money: "Nenhum.", permission: "privacy.manage", risk: "Responda só para o e-mail CADASTRADO (R-08 §5): quem escreveu de outro e-mail recebe um código no cadastrado antes." },
   "privacy.request_status": { stepUp: true, label: "Mudar a situação de um pedido de privacidade", cls: "record", reversibility: "irreversible",
     undo: "“Atendido”, “Recusado” e “Cancelado” não reabrem: um pedido novo é um registro novo.",
-    customer: "Nada é enviado ao cliente por este botão: a resposta é do dono, pelo e-mail.",
-    operation: "Muda a situação na lista (e sai da lista “em aberto” quando fecha). Fica na auditoria quem mudou e quando.",
+    customer: "Nada é enviado ao cliente por este botão: a resposta é do dono, pelo e-mail. Este botão não apaga nem exporta nenhum dado.",
+    operation: "Muda a situação na lista (e sai da lista “em aberto” quando fecha). Exclusão só fica “Atendido” pelo comando de anonimizar no servidor; cópia ou acesso, só depois do arquivo gerado. Fica na auditoria quem mudou e quando.",
     money: "Nenhum.", permission: "privacy.manage" },
   // ------------------------------------------------------------------ atendimento (support.service, deliveries.service)
   "support.reply": { label: "Responder ao cliente", cls: "sensitive", reversibility: "irreversible", undo: "Resposta enviada não se apaga; corrija com outra resposta.",

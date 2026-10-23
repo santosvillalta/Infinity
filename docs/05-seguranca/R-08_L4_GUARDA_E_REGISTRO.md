@@ -7,7 +7,7 @@
 
 ## 0. Resumo para o dono
 
-- **Limpeza automática:** uma vez a cada 6 horas o sistema procura o que já passou do prazo que você decidiu (D-3, D-5, D-6, D-12) e
+- **Limpeza automática** (nasce em **ensaio**: só conta, até o técnico ligar `PRIVACY_RETENTION=on` — §10): uma vez a cada 6 horas o sistema procura o que já passou do prazo que você decidiu (D-3, D-5, D-6, D-12) e
   apaga ou deixa sem os dados da pessoa. Ele **nunca** mexe em pedido com pagamento ou estorno em dúvida, nem antes de 5 anos no que
   o fisco exige. Cada rodada faz no máximo um lote (o resto fica para a próxima) e anota na auditoria **quanto** fez, sem nome nem e-mail.
 - **Ensaio:** `pnpm ops:privacy-retention --ensaio` mostra quanto **seria** limpo, sem mudar nada. Dá para rodar de verdade num lote
@@ -62,11 +62,11 @@ próprio `privacy_requests` (é a prova de que a loja atendeu, art. 37: sem praz
   (`runWithLock`): o worker e o técnico nunca rodam juntos; a segunda cópia pula.
 - **Uma transação por item**, em ordem de id, com o item **travado** (`FOR UPDATE`) e a condição **conferida de novo** dentro dela. Uma
   queda no meio deixa feito o que já foi feito e o resto para a próxima rodada: nada parcial dentro de um item.
-- **Arquivos antes da linha** (categorias 2 a 5): o arquivo é apagado **primeiro**; só com "apagado" ou "não existe" (`ENOENT`) a linha
-  sai na transação. Erro no armazenamento → o item fica para a próxima rodada, inteiro. Queda depois de apagar o arquivo e antes do
-  commit → a próxima rodada acha o arquivo ausente e termina. Nenhum arquivo fica sem dono.
+- **Arquivo dentro da transação, depois da reconferência** (categorias 2 a 5; A-B2 da revisão, §10): com o item travado e a condição conferida
+  de novo, o arquivo é apagado; só "apagado" ou "não existe" (`ENOENT`) deixam a linha sair. Erro no armazenamento → tudo desfeito, o item
+  fica para a próxima rodada, inteiro. Queda depois de apagar o arquivo e antes do commit → a próxima rodada acha o arquivo ausente e termina.
 - **Idempotente:** a seleção exclui o que já foi limpo (nome "Cliente removido", e-mail anonimizado, marcador no texto, IP nulo).
-- **Teto por rodada** (`RETENTION_BATCH`: 100 itens por categoria; 5 000 linhas nas categorias 6 a 8): um lote grande vira várias rodadas;
+- **Teto por rodada** (100 itens por categoria; 5 000 linhas nas categorias 6 a 8; **90 s** — o worker é sequencial e os jobs de dinheiro esperam, §10): um lote grande vira várias rodadas;
   a auditoria diz quantos **restam**.
 - **Relógio:** a rodada compara a hora do app com a do banco (`now()`); diferença acima de 5 minutos → **recusa** (auditoria
   `privacy.retention.refused`, motivo "relógio") e não muda nada. Com a folga de 7 dias, um relógio adiantado em até 7 dias não apaga
@@ -95,8 +95,8 @@ entram no painel de impacto (`ADMIN_ACTIONS`/`ACTION_IMPACT`). O e-mail digitado
 **Os comandos gravam nele:** `ops:privacy-export` e `ops:privacy-anonymize` aceitam `--pedido LGPD-<n>`: o comando confere, **antes de
 qualquer coisa**, que o pedido existe, está aberto e é **do mesmo e-mail** (HMAC igual); senão recusa sem mudar nada (um número trocado
 nunca exporta nem anonimiza a pessoa errada). No fim, atualiza a situação (`anonymize` → `done`; recusa → continua aberto, com os motivos
-em `detail`; exportação → `in_progress` com a data do arquivo: o dono marca "atendido" depois de enviar). Com `--pedido` em texto livre
-(como hoje), o comando cria uma linha nova no registro (canal `terminal`), **sem** guardar o texto livre (ele já vai para a auditoria, R-138
+em `detail` (só com `--pedido LGPD-<n>`; com texto livre, a recusa fica só na auditoria); exportação → `in_progress` com a data do arquivo: o dono marca "atendido" depois de enviar). Com `--pedido` em texto livre
+(como hoje), o comando, quando **anonimiza** ou **exporta**, cria uma linha nova no registro (canal `terminal`), **sem** guardar o texto livre (ele já vai para a auditoria, R-138
 item 4). A anonimização automática (categoria 1) **não** cria pedido (não houve pedido do titular).
 
 ## 4. Teto de 12 meses do backup (D-11, G-18)
@@ -176,9 +176,8 @@ o próprio script diz o comando `\copy`; só máscara e HMAC, sem e-mail), no pa
 7. A limpeza de um pedido de 5 anos ou de um comprador sem conta também limpa a foto de um pedido de OUTRO cadastro cuja foto tenha o e-mail
    do titular (só acontece com orçamento convertido para outro cadastro com e-mail diferente, já sem dinheiro na guarda) — o mesmo critério
    de titular do L2 (o e-mail).
-8. A rodada tem teto de 8 minutos porque a trava do worker vive numa transação de até 10 (`runWithLock`); um único item que demorasse mais
-   de 2 minutos depois do teto poderia sobrepor duas rodadas (cada item continua em transação própria e travado; o efeito seria só repetir
-   a conferência).
+8. A rodada tem teto de 90 s e cada item 30 s (§10), bem abaixo dos 10 min da trava do worker (`runWithLock`); um item que travasse
+   além disso seria derrubado pelo próprio banco (cada item em transação própria e travado; nada parcial).
 
 ## 8. Como usar (para o dono e para o técnico)
 
@@ -228,3 +227,18 @@ chamam `requireStepUp` com a chave escrita (teste estático do #69); o e-mail di
 não tem o e-mail real (teste varre a tabela) nem texto da equipe; `--pedido LGPD-<n>` compara o HMAC do e-mail (igualdade exata, V-55); a
 limpeza nunca usa `ILIKE`/`contains` sobre e-mail; a auditoria da rodada só tem contagens e as datas de corte; o comprador sem conta passa
 pela MESMA trava de e-mail do `ops:privacy-anonymize` (os dois nunca anonimizam o mesmo titular ao mesmo tempo).
+
+## 10. Revisão do #102 (Revisor 2, `fd737f9`): desenho das correções ANTES do código
+
+Veredito: CORREÇÃO OBRIGATÓRIA, nenhuma ALTA, 5 MÉDIAS. Testes antes: `tests/db/privacy-l4-review.test.ts` (log `docs/evidence/lgpd-l4/before-revisao1.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **M-1** | O corte fiscal contava só a data do **pedido**: pago, faturado ou estornado no ano seguinte, saía ~12 meses antes | Data de referência = a **mais tardia** do pedido: `placed_at`, `paid_at`, `shipped_at`, `delivered_at`, `cancelled_at`, pagamentos (criação e atualização), estornos (criação, conclusão, efeitos), documentos (`issued_at`, criação), devoluções, envios e pós-venda. A MESMA regra no comprador sem conta. Lado seguro: na dúvida, a data mais tardia. **Qual data vale é pergunta para o contador** (`NEXT_STEPS.md`, lista do contador); até a resposta, fica a mais tardia |
+| **M-2** | A trava do job (`22_021`) era a da varredura de alertas | `PRIVACY_RETENTION_LOCK = 22_022` e teste de **unicidade** de todas as chaves numéricas de trava em `src/` |
+| **M-3** | O job apagava de verdade assim que o worker subia | Chave `PRIVACY_RETENTION` = `off` \| `ensaio` \| `on`, **padrão `ensaio`** (conta e audita, não muda nada). O serviço recusa limpar de verdade sem `on` (defesa em profundidade); o comando de verdade também. Prontidão `PRIVACY_RETENTION`: aviso em produção enquanto não for `on` |
+| **M-4** | O painel marcava "Atendido" uma exclusão que nenhum comando fez | Exclusão: "Atendido" só pelo `ops:privacy-anonymize` (registro `anonymizedAt`/`alreadyAnonymizedAt`); cópia/acesso: só depois do arquivo (`exportedAt`). O aviso de impacto diz "este botão não apaga nem exporta" |
+| **M-5** | Listagem do backup falhando (`oldestBackupAt: null`) dava "pronto" | A observação vira auditoria própria (`backup.retention.observed`, gravada depois do `backup.offsite.succeeded`, que volta a ser o 1º registro — B-15). Modo `app`: sem observação, observação nula ou `backup.retention.failed` depois dela → **BLOQUEADO** (aviso fora de produção); modo `provider`: sem observação → **AVISO**. "Não observado" nunca é "pronto" |
+
+**Baixas no mesmo push:** A-B2 o arquivo sai **dentro** da transação, depois da reconferência sob a trava (erro no armazenamento desfaz tudo e adia o item; queda depois de apagar e antes do commit: a próxima rodada acha "não existe"); A-B4 a lista de fora é exportada sempre que houver lápide sem exportar (num `finally`); A-B5 erro de um item é contado (`errors`) e a rodada segue; A-B6 banco restaurado com marca aberta → a rodada recusa; A-B8 teto de **90 s** por rodada e 30 s por item (o worker é sequencial: a limpeza não segura os jobs de dinheiro); A-B10 meses calendário sem estouro (31/08 − 6 = 28/02); B-B1 o balde `ip-indisponivel:<origem>` do limite vira nulo no registro de IP; B-B2 testes do IP nos três jeitos de entrar e uma trava estática: toda chamada de `createSession`/`signInWithVerifiedEmail` passa o IP (o 3º parâmetro `{ ip }` é **obrigatório**: na junção com o #101, o caminho do código do Google não compila sem o IP); B-B3/B-B4 "Atrasado" e "vence em" pelo calendário e recebimento no futuro recusado pela data de Brasília; B-B5 comando sobre pedido já fechado não muda nada e diz isso (atualização condicional); B-B7 `.env.example` com o teto do Drive e a declaração do ciclo de vida.
+**Ficam (R-139):** orçamento convertido nunca limpo (A-B1), dados residuais do A-B9, máscara com domínio próprio (B-B10), troca da chave do HMAC (B-B11), paginação (B-B12), idempotência do registro em duas abas (B-B13), `ON DELETE CASCADE` dos IPs (B-B14), retenção por idade (B-B8), `backup.sh` +1 dia (B-B9).

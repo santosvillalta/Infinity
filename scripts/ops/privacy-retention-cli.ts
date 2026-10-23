@@ -3,13 +3,14 @@
  * worker (`privacy-retention`), com a MESMA trava: se o worker estiver rodando, o comando pula.
  *  - `--ensaio`: só conta o que SERIA limpo; não muda nenhuma linha nem arquivo (é o primeiro passo antes de deixar o automático trabalhar);
  *  - `--lote <n>` (1 a 1000): no máximo n itens por categoria nesta rodada — o ensaio de verdade em lote pequeno;
- *  - de verdade (sem `--ensaio`) pede a palavra LIMPAR, digitada num terminal. Sem terminal, só num banco `_test`
+ *  - de verdade (sem `--ensaio`) exige `PRIVACY_RETENTION=on` e pede a palavra LIMPAR, digitada num terminal. Sem terminal, só num banco `_test`
  *    (`PRIVACY_RETENTION_CONFIRM=LIMPAR`), nunca em produção. A limpeza é IRREVERSÍVEL.
  *  - opções numa lista fechada (lição do `ops:fiscal-declare`); o terminal mostra só contagens.
  * Separado do ponto de entrada para ser testado (tests/db/privacy-retention.test.ts).
  */
 import { db } from "@/lib/db";
 import { isProductionRuntime } from "@/lib/runtime-env";
+import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { runRetention, CATEGORIES, type Category, type RetentionResult } from "@/modules/privacy/privacy-retention.service";
 import { termSafe } from "@/modules/ops/security-audit";
 import { runWithLock } from "@/jobs/runner";
@@ -54,6 +55,8 @@ export async function runPrivacyRetention(argv: string[], deps: Deps = {}): Prom
   const a = parsePrivacyRetentionArgs(argv);
   if ("error" in a) { err(`Recusado: ${a.error}. Nada foi mudado.`); err(USAGE); return 2; }
   if (!a.dryRun) {
+    // M-3 da revisão do #102: apagar de verdade só com a chave ligada de propósito (o padrão é ensaio)
+    if (privacyRetentionMode() !== "on") { err("Recusado: a limpeza de verdade está DESLIGADA. Rode com --ensaio, confira as contagens e, só então, ponha PRIVACY_RETENTION=on no ambiente do servidor. Nada foi mudado."); return 1; }
     const terminal = deps.interactive ?? isInteractive();
     if (!terminal) {
       if (isProductionRuntime()) { err("Sem terminal interativo em produção: a confirmação só vale digitada num terminal. Nada foi mudado."); return 1; }

@@ -69,13 +69,23 @@ export async function backupRetentionMaxCheck(env: Env = process.env, now = new 
       if (p || byProblem) problems.push(`BACKUP_LIFECYCLE_DECLARED_AT/BY ${p ?? `responsável ${byProblem}`} — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o ciclo de vida do bucket apaga as versões atuais E as antigas em até ${BACKUP_MAX_RETENTION_MONTHS} meses e que o bloqueio de objeto não passa disso (${HOW})`);
     }
   }
-  const last = await db.auditLog.findFirst({ where: { action: "backup.offsite.succeeded" }, orderBy: { createdAt: "desc" }, select: { after: true } }).catch(() => null);
-  const seen = Date.parse(String((last?.after as { oldestBackupAt?: unknown } | null)?.oldestBackupAt ?? ""));
+  // M-5 da revisão do #102: a prova é a ÚLTIMA observação do destino (`backup.retention.observed`, gravada depois de cada backup). Sem ela, com a
+  // data nula ou com uma falha (`backup.retention.failed`) depois dela, o teto é DESCONHECIDO — nunca "pronto" (V-42)
+  const last = (action: string) => db.auditLog.findFirst({ where: { action }, orderBy: { createdAt: "desc" }, select: { createdAt: true, after: true } }).catch(() => null);
+  const [obs, failed] = await Promise.all([last("backup.retention.observed"), last("backup.retention.failed")]);
+  const seen = Date.parse(String((obs?.after as { oldestBackupAt?: unknown } | null)?.oldestBackupAt ?? ""));
   const limit = new Date(now); limit.setUTCMonth(limit.getUTCMonth() - BACKUP_MAX_RETENTION_MONTHS);
   if (!Number.isNaN(seen) && seen < limit.getTime())
     problems.push(`o destino ainda tem um backup de ${new Date(seen).toISOString().slice(0, 10)} (mais de ${BACKUP_MAX_RETENTION_MONTHS} meses) — confira a retenção e apague os antigos`);
-  if (problems.length) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: problems.join(" · ") };
-  return { ...base, status: "READY", detail: `no máximo ${BACKUP_MAX_RETENTION_MONTHS} meses${Number.isNaN(seen) ? "" : `; o mais velho visto no destino é de ${new Date(seen).toISOString().slice(0, 10)}`}` };
+  const unknown = !obs || Number.isNaN(seen) ? "a idade dos backups no destino ainda não foi observada (nenhum backup listou o destino com sucesso)"
+    : failed && failed.createdAt >= obs.createdAt ? `a última listagem/retenção do destino FALHOU (${String((failed.after as { reason?: unknown } | null)?.reason ?? "sem motivo").slice(0, 100)})` : null;
+  if (problems.length) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: [...problems, ...(unknown ? [unknown] : [])].join(" · ") };
+  if (unknown) {
+    // modo `app`: quem apaga é o próprio comando — sem ver o destino, ninguém garante o teto; `provider`: há a declaração do ciclo de vida
+    const app = target && retentionFromEnv(env, target).mode === "app";
+    return { ...base, status: app && isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: `${unknown} — a retenção de ${BACKUP_MAX_RETENTION_MONTHS} meses não está provada` };
+  }
+  return { ...base, status: "READY", detail: `no máximo ${BACKUP_MAX_RETENTION_MONTHS} meses; o mais velho visto no destino é de ${new Date(seen).toISOString().slice(0, 10)}` };
 }
 
 /** Data declarada AAAA-MM-DD: ausente, inválida, no futuro ou velha demais → o problema; senão null. */

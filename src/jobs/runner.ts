@@ -46,7 +46,8 @@ export const JOBS: JobDef[] = [
   // R-23: alertas de segurança ao dono (login errado, aparelho novo, estorno, dinheiro, papéis, dados da Empresa). SÓ LÊ a auditoria
   // e enfileira avisos; sem e-mail do dono, não faz nada (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
   { name: "security-alerts", lockKey: 22_020, everySeconds: 60, run: securityAlerts },
-  // LGPD, PR-L4: guarda e limpeza por prazo (D-3, D-5, D-6, D-12, G-16) — lote por categoria, nunca dinheiro em dúvida; só contagens no log
+  // LGPD, PR-L4: guarda e limpeza por prazo (D-3, D-5, D-6, D-12, G-16) — PRIVACY_RETENTION: padrão ENSAIO (só conta); `on` limpa. Teto de 90 s
+  // (o loop é sequencial: os jobs de dinheiro não esperam por minutos); nunca dinheiro em dúvida; só contagens no log
   { name: "privacy-retention", lockKey: PRIVACY_RETENTION_LOCK, everySeconds: 21_600, run: privacyRetention },
 ];
 

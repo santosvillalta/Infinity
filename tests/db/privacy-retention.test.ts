@@ -17,7 +17,7 @@ import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 
 type Counts = Record<string, { done: number; deferred: number; remaining: number }>;
 type RunOut = { status: "ok" | "refused"; reason?: string; dryRun: boolean; counts: Counts };
-type RunOpts = { now?: Date; dbNow?: Date; dryRun?: boolean; batch?: number; removeFile?: (key: string) => Promise<"deleted" | "absent">; afterItem?: (category: string) => Promise<void> };
+type RunOpts = { now?: Date; dbNow?: Date; dryRun?: boolean; batch?: number; removeFile?: (key: string) => Promise<"deleted" | "absent">; afterItem?: (category: string) => Promise<void>; maxRunMs?: number };
 const svc = async () => (await import("@/modules/privacy/privacy-retention.service").catch(() => ({}))) as { runRetention?: (o: RunOpts) => Promise<RunOut> };
 const runner = async () => (await import("@/jobs/runner").catch(() => ({}))) as { JOBS?: { name: string; lockKey: number; everySeconds: number }[] };
 
@@ -70,6 +70,7 @@ async function resolvedCase(customerId: string, resolvedDaysAgo: number) {
 beforeAll(async () => {
   await truncateAll(); await setupStore();
   setEmailSenderForTests(mailer);
+  process.env.PRIVACY_RETENTION = "on";   // M-3 da revisão do #102: sem a chave ligada a limpeza de verdade é recusada (o padrão é ensaio)
   process.env.BACKUP_TARGET = "dir"; process.env.BACKUP_DIR_PATH = (await import("node:os")).tmpdir();
 });
 afterAll(async () => { setEmailSenderForTests(null); });

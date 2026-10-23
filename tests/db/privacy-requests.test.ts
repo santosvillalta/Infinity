@@ -209,6 +209,9 @@ describe("D-11: prontidão bloqueia backup acima de 12 meses", () => {
   const PROD = { NODE_ENV: "production", APP_ENV: "" };
   const check = async (env: Record<string, string>) => (await runReadiness(env as never)).checks.find((c) => c.id === "BACKUP_RETENTION_MAX");
   const GD = { BACKUP_TARGET: "gdrive" };
+  // M-5 da revisão do #102: a prova é a observação do destino (`backup.retention.observed`); sem ela nada fica "pronto"
+  const observe = (days: number) => db.auditLog.create({ data: { actorType: "system", action: "backup.retention.observed", entityType: "backup", after: { oldestBackupAt: new Date(Date.now() - days * 86_400_000).toISOString() } } });
+  beforeAll(async () => { await db.auditLog.deleteMany({ where: { action: { startsWith: "backup." } } }); await observe(200); });
   it("modo app: mensal acima de 12 (11 no Google Drive, pela lixeira) bloqueia em produção; dentro do teto, pronto", async () => {
     expect((await check({ ...PROD, BACKUP_TARGET: "dir", BACKUP_RETENTION: "app", BACKUP_KEEP_MONTHLY: "13" }))?.status).toBe("BLOCKED");
     expect((await check({ ...PROD, ...GD, BACKUP_KEEP_MONTHLY: "12" }))?.status).toBe("BLOCKED");
@@ -217,13 +220,13 @@ describe("D-11: prontidão bloqueia backup acima de 12 meses", () => {
   });
   it("modo provider (S3): sem a declaração do ciclo de vida, bloqueia; com data e nome, pronto", async () => {
     expect((await check({ ...PROD, BACKUP_TARGET: "s3" }))?.status).toBe("BLOCKED");
-    expect((await check({ ...PROD, BACKUP_TARGET: "s3", BACKUP_LIFECYCLE_DECLARED_AT: "2026-10-20", BACKUP_LIFECYCLE_DECLARED_BY: "Eduardo (dono)" }))?.status).toBe("READY");
+    expect((await check({ ...PROD, BACKUP_TARGET: "s3", BACKUP_LIFECYCLE_DECLARED_AT: "2026-10-20", BACKUP_LIFECYCLE_DECLARED_BY: "Eduardo (dono)" }))?.status).toBe("READY");   // com a observação do beforeAll
     expect((await check({ ...PROD, BACKUP_TARGET: "s3", BACKUP_LIFECYCLE_DECLARED_AT: "2026-10-20", BACKUP_LIFECYCLE_DECLARED_BY: "TODO" }))?.status).toBe("BLOCKED");
   });
   it("prova observada: o backup mais velho visto no destino com mais de 12 meses bloqueia", async () => {
-    await db.auditLog.create({ data: { actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { oldestBackupAt: new Date(Date.now() - 400 * 86_400_000).toISOString() } } });
+    await observe(400);
     expect((await check({ ...PROD, ...GD, BACKUP_KEEP_MONTHLY: "11" }))?.status).toBe("BLOCKED");
-    await db.auditLog.create({ data: { actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { oldestBackupAt: new Date(Date.now() - 300 * 86_400_000).toISOString() } } });
+    await observe(300);
     expect((await check({ ...PROD, ...GD, BACKUP_KEEP_MONTHLY: "11" }))?.status).toBe("READY");
   });
   it("fora de produção, aviso em vez de bloqueio", async () => {

@@ -20,6 +20,7 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
+import { normalizeIp } from "@/lib/client-ip";
 import { db, Prisma } from "@/lib/db";
 import { serverSecret } from "@/lib/access-grant";
 import { env } from "@config/env";
@@ -440,7 +441,8 @@ export type VerifiedSignIn = { ok: true; customerId: string; session: Session; c
  * sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
  * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
  */
-export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", ctx: { ip: string | null } = { ip: null }): Promise<VerifiedSignIn> {
+// LGPD D-12 (B-2 da revisão do #102): o IP é OBRIGATÓRIO aqui — todo caminho que abre sessão pelo Google (o retorno e, no #101, o código) passa o seu
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", o: { ip: string | null }): Promise<VerifiedSignIn> {
   const email = emailSchema.safeParse(i.email);
   if (!email.success) return { ok: false, reason: "invalid" };
   const typed = nameSchema.safeParse(i.name ?? "");
@@ -473,7 +475,7 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
       await tx.customer.updateMany({ where: { id, pendingSignupHash: { not: null } }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
     }
     await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created } }, tx);
-    return { ok: true, customerId: id, session: await createSession(tx, id, { ip: ctx.ip, method: via }), created };
+    return { ok: true, customerId: id, session: await createSession(tx, id, { ip: o.ip, method: via }), created };
   });
   try { return await attempt(); }
   catch (e) {
@@ -777,7 +779,8 @@ async function createSession(tx: Prisma.TransactionClient | typeof db, customerI
   const write = async (c: Prisma.TransactionClient) => {
     await c.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
     // na MESMA transação da sessão: com a chave ligada, sessão sem registro não existe
-    if (customerLoginIpLogOn()) await c.customerLoginEvent.create({ data: { id: randomUUID(), customerId, ip: login.ip?.slice(0, 45) ?? null, method: login.method } });
+    // B-1 da revisão do #102: só um IP de verdade — o balde `ip-indisponivel:<origem>` do limite (proxy sem o cabeçalho) e lixo viram NULO
+    if (customerLoginIpLogOn()) await c.customerLoginEvent.create({ data: { id: randomUUID(), customerId, ip: (login.ip && normalizeIp(login.ip)) || null, method: login.method } });
   };
   if ("$transaction" in tx) await tx.$transaction(write); else await write(tx);
   return { token, expiresAt };

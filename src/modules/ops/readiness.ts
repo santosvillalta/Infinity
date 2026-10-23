@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
 import { backupOffsiteCheck, backupRestoreCheck, backupRetentionMaxCheck } from "@/modules/backup/config";
 import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
+import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { declarerProblem } from "@/lib/declarations";
 import { FISCAL_DECISION_DATE, FISCAL_DECLARE_HOW, fiscalRecordProblem } from "@/modules/fiscal/manual-invoice-declaration";
 
@@ -420,14 +421,26 @@ export async function privacyTombstonesCheck(env: Env): Promise<Check> {
  */
 export function customerLoginIpCheck(env: Env): Check {
   const base = { id: "CUSTOMER_LOGIN_IP", area: "legal", label: "LGPD: IP do login de cliente (Marco Civil, D-12)", ref: "R-08 D-12" } as const;
-  if (customerLoginIpLogOn(env.CUSTOMER_LOGIN_IP_LOG)) return { ...base, status: "READY", detail: "ligado: IP + hora do login guardados por 6 meses (a limpeza automática apaga)" };
+  if (customerLoginIpLogOn(env.CUSTOMER_LOGIN_IP_LOG ?? "")) return { ...base, status: "READY", detail: "ligado: IP + hora do login guardados por 6 meses (a limpeza automática apaga)" };
   return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY",
     detail: "desligado — publique na política o parágrafo \"Registro de acesso: guardamos o IP…\" e só DEPOIS ligue CUSTOMER_LOGIN_IP_LOG=on" };
 }
 
+/**
+ * LGPD, PR-L4 (M-3 da revisão do #102): a limpeza automática por prazo só apaga com `PRIVACY_RETENTION=on`. Padrão: ensaio (conta e audita). Em
+ * produção, enquanto não for `on`, AVISO: a política promete os prazos (o primeiro vence ~6 meses depois da publicação).
+ */
+export function privacyRetentionCheck(env: Env): Check {
+  const base = { id: "PRIVACY_RETENTION", area: "legal", label: "LGPD: limpeza automática por prazo", ref: "R-08 §4.7" } as const;
+  const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");   // `?? ""`: o ambiente PASSADO decide (nunca o do processo)
+  if (mode === "on") return { ...base, status: "READY", detail: "ligada: o job apaga ou anonimiza o que passou do prazo (lote a cada 6 h; só contagens na auditoria)" };
+  return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY",
+    detail: `${mode === "off" ? "desligada" : "em ENSAIO (só conta)"} — confira as contagens (pnpm ops:privacy-retention --ensaio) e ligue PRIVACY_RETENTION=on antes de o primeiro prazo da política vencer` };
+}
+
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env), customerLoginIpCheck(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env), customerLoginIpCheck(env), privacyRetentionCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });

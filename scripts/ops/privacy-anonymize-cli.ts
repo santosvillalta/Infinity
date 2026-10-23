@@ -112,8 +112,10 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
   }
   const register = async (status: "in_progress" | "done", detail: Record<string, unknown>, customerId: string | null) => {
     try {
-      if (linked) await updateRequestFromCommand(db, linked.id, { status, detail, operator: a.operador });
-      else linked = await recordPrivacyRequest(db, { kind: "anonymize", channel: "terminal", email: a.email, customerId, status, detail, operator: a.operador });
+      if (linked) {
+        // B-5 da revisão do #102: pedido fechado no painel enquanto o comando rodava não muda — e o terminal diz isso
+        if (!(await updateRequestFromCommand(db, linked.id, { status, detail, operator: a.operador }))) { out(`Registro: ${requestLabel(linked.number)} já estava fechado no painel — nada mudou nele; confira a situação na tela.`); return; }
+      } else linked = await recordPrivacyRequest(db, { kind: "anonymize", channel: "terminal", email: a.email, customerId, status, detail, operator: a.operador });
       out(`Registro: ${requestLabel(linked.number)} — ${status === "done" ? "atendido" : "continua aberto (motivos anotados)"}.`);
     } catch { err("ATENÇÃO: o registro de pedidos não foi atualizado — anote na tela Pedidos de privacidade."); }
   };

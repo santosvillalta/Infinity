@@ -80,7 +80,7 @@ export async function finishGoogleSignIn(q: { code?: string | null; state?: stri
   catch { return { ok: false, reason: "provider" }; }
   if (!r.ok) return { ok: false, reason: r.error === "provider_unavailable" ? "provider" : "invalid" };
   if (!r.identity.emailVerified || !sameSecret(r.identity.nonce, saved.nonce)) return { ok: false, reason: "invalid" };
-  const signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google", ctx);
+  const signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google", { ip: ctx.ip });
   if (!signed.ok) return { ok: false, reason: "invalid" };
   return { ok: true, session: signed.session, back: saved.back, created: signed.created };
 }

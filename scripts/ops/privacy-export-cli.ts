@@ -144,9 +144,10 @@ export async function runPrivacyExport(argv: string[], deps: Deps = {}): Promise
   // PR-L4: o registro diz que o arquivo existe; "atendido" é do dono, depois de enviar (R-08 §5 passo 7)
   try {
     const detail = { exportedAt: now.toISOString(), contagens };
-    if (linked) await updateRequestFromCommand(db, linked.id, { status: "in_progress", detail, operator: a.operador, now });
-    else linked = await recordPrivacyRequest(db, { kind: "export", channel: "terminal", email: a.email, customerId: built.customerId, status: "in_progress", detail, operator: a.operador, now });
-    out(`Registro: ${requestLabel(linked.number)} fica "em andamento"; depois de enviar o arquivo, marque "atendido" na tela Pedidos de privacidade.`);
+    if (linked) {
+      if (!(await updateRequestFromCommand(db, linked.id, { status: "in_progress", detail, operator: a.operador, now }))) { out(`Registro: ${requestLabel(linked.number)} já estava fechado no painel — nada mudou nele.`); linked = null; }
+    } else linked = await recordPrivacyRequest(db, { kind: "export", channel: "terminal", email: a.email, customerId: built.customerId, status: "in_progress", detail, operator: a.operador, now });
+    if (linked) out(`Registro: ${requestLabel(linked.number)} fica "em andamento"; depois de enviar o arquivo, marque "atendido" na tela Pedidos de privacidade.`);
   } catch { err("ATENÇÃO: o arquivo foi gerado, mas o registro de pedidos não foi atualizado — anote na tela Pedidos de privacidade."); }
   for (const w of built.operador) out(`AVISO: ${w}`);
   out(`Arquivos gerados em ${a.saida}:`);
