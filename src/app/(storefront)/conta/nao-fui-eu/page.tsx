@@ -21,7 +21,8 @@ export default async function RevertEmailPage({ searchParams }: { searchParams: 
           <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-st-muted">
             <li>a conta volta a usar este e-mail;</li>
             <li>todas as sessões abertas são encerradas;</li>
-            <li>a senha é apagada — você cria uma nova em “Esqueci minha senha”.</li>
+            <li>a senha é apagada — você cria uma nova em “Esqueci minha senha”;</li>
+            <li>se alguém pediu a exclusão da conta, o pedido é cancelado.</li>
           </ul>
         </PrivacyLinkForm>
       </> : <p className="text-sm text-st-muted">Este link não vale mais (já foi usado ou passou do prazo de 7 dias). Se você não reconhece a troca, fale com o nosso <Link href="/institucional/contato" className="ui-link">atendimento</Link>.</p>}

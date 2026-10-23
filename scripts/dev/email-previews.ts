@@ -88,6 +88,11 @@ const emails: [string, RenderedEmail][] = [
   ["50-dados-baixados", accountSecurityMail({ kind: "data_exported" }, site)],
   ["51-dono-exclusao-bloqueada", privacyOwnerNoticeEmail("deletion_blocked", bare)],
   ["52-dono-troca-contestada", privacyOwnerNoticeEmail("email_change_contested", bare)],
+  // revisão do #103 (6362086644)
+  ["53-codigo-baixar-dados", accountSecurityMail({ kind: "data_export", code: "482913", minutes: 10 }, site)],
+  ["54-exclusao-cancelada", accountSecurityMail({ kind: "deletion_cancelled" }, site)],
+  ["55-troca-desfeita-aviso-novo", accountSecurityMail({ kind: "email_change_reverted_new" }, site)],
+  ["56-dono-troca-desfeita", privacyOwnerNoticeEmail("email_change_reverted", bare)],
 ];
 
 async function main() {
