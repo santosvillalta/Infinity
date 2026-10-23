@@ -232,7 +232,7 @@ marcado como "ensaio" e não vale. Mesmo assim, **quem tem acesso ao servidor ou
 ou escrevendo direto no banco). Por isso cada declaração e cada revogação aparecem no relatório de segurança
 (`pnpm ops:security-audit`), com a máquina e se havia terminal. Peça ao técnico para conferir. **Quando se usa o comando**, cada declaração e cada
 revogação mandam um e-mail de alerta para você ("Alerta de segurança: a nota fiscal à mão foi declarada" ou "revogada"), logo depois do registro, para
-o e-mail de alertas (ou, se estiver vazio, o de avisos de venda). Se um deles chegar e **não foi você nem alguém de confiança**, a trava fiscal foi
+os **dois** e-mails (o de alertas e o de avisos de venda). Se um deles chegar e **não foi você nem alguém de confiança**, a trava fiscal foi
 mexida sem a sua decisão: confira quem tem acesso ao servidor e revogue. (O e-mail diz que a trava só passa a "Pronto" depois de as duas linhas irem para a
 configuração do servidor e o app reiniciar: até lá o Status da loja não muda.) **O e-mail não cobre tudo:** uma declaração gravada **sem passar pelo comando**
 (direto no banco) **não manda e-mail**, e um comando **interrompido** no meio do envio **pode não mandar** (ou pode ter mandado); esses casos só aparecem no

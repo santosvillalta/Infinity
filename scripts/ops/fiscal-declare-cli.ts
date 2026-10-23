@@ -14,7 +14,7 @@ import { db } from "@/lib/db";
 import { declarerProblem } from "@/lib/declarations";
 import { isProductionRuntime } from "@/lib/runtime-env";
 import { declareManualInvoice, fiscalProvenance, revokeManualInvoice } from "@/modules/fiscal/manual-invoice-declaration";
-import { FISCAL_NOTICE_TIMEOUT_MS, FISCAL_NOTICE_WHY, notifyOwnerFiscalChange, type FiscalNoticeResult } from "@/modules/fiscal/fiscal-notice";
+import { FISCAL_NOTICE_TIMEOUT_MS, FISCAL_NOTICE_WHY, notifyOwnerFiscalChange, type FiscalNoticeOutcome } from "@/modules/fiscal/fiscal-notice";
 import { termSafe } from "@/modules/ops/security-audit";
 import { confirmWord, isInteractive } from "./backup-tty";
 import type { Readable, Writable } from "node:stream";
@@ -77,10 +77,12 @@ export async function runFiscalDeclare(argv: string[], io: Io = {}, deps: Deps =
   const tellOwner = async (kind: "declared" | "revoked", registro: string | null, reason?: string) => {
     if (!terminal) return;
     out(`Avisando o dono por e-mail (até ${FISCAL_NOTICE_TIMEOUT_MS / 1000} s; não interrompa)…`);
-    const r = await (deps.notify ?? notifyOwnerFiscalChange)({ kind, by: p.by, reason, origem, registro }).catch((): FiscalNoticeResult => "failed");
+    const o = await (deps.notify ?? notifyOwnerFiscalChange)({ kind, by: p.by, reason, origem, registro }).catch((): FiscalNoticeOutcome => ({ result: "failed", aceitos: 0, total: 0, para: [], naoConfirmados: [] }));
     const what = kind === "declared" ? "declaração" : "revogação";
-    out(r === "sent" ? "Aviso ao dono: e-mail de alerta aceito pelo provedor de e-mail (pode cair no spam)."
-      : `Aviso ao dono: ${r === "unknown" ? "NÃO foi possível confirmar" : "NÃO foi enviado"} (${FISCAL_NOTICE_WHY[r]}). A ${what} continua valendo e ficou na auditoria; avise o dono por outro canal.`);
+    if (o.result === "sent") {
+      out(`Aviso ao dono: e-mail de alerta aceito pelo provedor em ${o.aceitos} de ${o.total} endereço(s) (${o.para.join(", ")}); pode cair no spam.`);
+      if (o.naoConfirmados.length) out(`NÃO confirmado em: ${o.naoConfirmados.join(", ")} — avise o dono por outro canal.`);
+    } else out(`Aviso ao dono: ${o.result === "unknown" ? "NÃO foi possível confirmar" : "NÃO foi enviado"} (${FISCAL_NOTICE_WHY[o.result]}). A ${what} continua valendo e ficou na auditoria; avise o dono por outro canal.`);
   };
 
   if (p.action === "revoke") {

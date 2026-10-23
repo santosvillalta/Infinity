@@ -11,8 +11,8 @@ import { plainLine } from "@/modules/security-alerts/mask";
 /** Texto do registro, de fora: sai controle, formato, separadores e invisíveis (inclui o "Hangul filler"), some o "://" (cliente de e-mail não vira link) e vira uma linha curta. */
 const clean = (v: unknown, max: number) => plainLine(String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/:\/\//g, ": ")
   .replace(/([A-Za-z0-9])\.(?=[A-Za-z]{2,})/g, "$1·"), max);       // "www.site.com" e "site.com" também viram link em Gmail/Outlook: o ponto do domínio vira "·"
-/** Máquina e usuário vão a um provedor de e-mail fora do país: só o começo no e-mail; o valor inteiro fica na auditoria. */
-const head = (v: string, keep: number) => (v.length > keep ? `${v.slice(0, keep)}…` : v);
+/** Máquina e usuário vão a um provedor de e-mail fora do país: só o começo e o fim no e-mail; o valor inteiro fica na auditoria. */
+const ends = (v: string, start: number, end: number) => (v.length > start + end ? `${v.slice(0, start)}…${v.slice(-end)}` : v);
 
 export type FiscalNoticeKind = "declared" | "revoked";
 export type FiscalNoticeInput = {
@@ -41,8 +41,8 @@ export function buildFiscalNoticeEmail(i: FiscalNoticeInput): RenderedEmail {
     { label: "Responsável informado", value: clean(i.by, 80) || "?" },
     ...(i.kind === "revoked" && reason ? [{ label: "Motivo", value: reason }] : []),
     { label: "Como foi confirmada", value: i.origem.terminal ? "digitada num terminal (veja a máquina abaixo)" : "sem terminal (ensaio, não vale)" },
-    { label: "Máquina", value: head(clean(i.origem.maquina, 40), 4) || "?" },
-    { label: "Usuário do sistema", value: head(clean(i.origem.usuarioSistema, 40), 3) || "?" },
+    { label: "Máquina", value: ends(clean(i.origem.maquina, 40), 3, 2) || "?" },
+    { label: "Usuário do sistema", value: ends(clean(i.origem.usuarioSistema, 40), 2, 2) || "?" },
   ];
   const blocks: EmailBlock[] = [
     { kind: "p", text: WHAT_HAPPENED(brt(i.at))[i.kind] }, { kind: "facts", rows },

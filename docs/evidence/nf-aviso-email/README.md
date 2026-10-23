@@ -10,5 +10,7 @@ manda um e-mail de alerta ao dono depois de cada declaração ou revogação con
 
 Depois da revisão independente do #98 (head `06427412`, comentário 6355055097): `before.log` ganhou a rodada com 2 unitários e 8 testes de banco vermelhos contra o head; `after.log`, o resultado com as correções (unitários do `src` 951/951; banco `fiscal-notice` 20/20 e as suítes vizinhas).
 
+Depois da conferência do delta do #98 (head `fe8dfa60`, comentário 6355486688): `before.log` ganhou a rodada com 1 unitário e 11 testes de banco vermelhos contra o head; `after.log`, o resultado (unitários do `src` 951/951; banco `fiscal-notice` 27/27 e as suítes vizinhas 149/149).
+
 Capturas claro/escuro (computador e celular) dos dois e-mails ficam na pasta da coordenação `capturas/nf-aviso/`, fora do repositório. Revisão: autorrevisão com Opus (achado ALTA e 3 MÉDIAS
 tratados) + revisão independente pendente.

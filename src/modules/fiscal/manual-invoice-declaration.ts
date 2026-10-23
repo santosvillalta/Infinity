@@ -19,6 +19,8 @@ import { termSafe } from "@/modules/ops/security-audit";
 export const FISCAL_DECISION_DATE = "2026-10-15";
 export const FISCAL_DECLARED = "fiscal.manual_invoice.declared";
 export const FISCAL_REVOKED = "fiscal.manual_invoice.revoked";
+/** Diferença de relógio aceita entre quem grava o registro e quem o lê. */
+export const FISCAL_FUTURE_TOLERANCE_MS = 5 * 60_000;
 export const FISCAL_DECLARE_HOW = 'rode pnpm ops:fiscal-declare --por "<nome>" no terminal do servidor';
 
 /** Como a declaração foi confirmada: digitada num terminal, ou ensaio sem terminal (só em banco `_test`; nunca vale). */
@@ -73,9 +75,12 @@ const shown = (v: unknown, max = 80) => termSafe(String(v ?? ""), max) || "?";
 /** Problema da declaração do ambiente contra o último registro, ou null (bate, foi digitada num terminal e não foi revogada). */
 export async function fiscalRecordProblem(env: { FISCAL_MANUAL_INVOICE_DECLARED_AT?: string; FISCAL_MANUAL_INVOICE_DECLARED_BY?: string }): Promise<string | null> {
   const actions = { in: [FISCAL_DECLARED, FISCAL_REVOKED] };
-  // revisão do #98: um registro com `createdAt` no FUTURO (escrito direto no banco) não vence a revogação nem a declaração de verdade: só vale o que já aconteceu
-  const newest = await db.auditLog.findFirst({ where: { action: actions, createdAt: { lte: new Date() } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const newest = await db.auditLog.findFirst({ where: { action: actions }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
   if (!newest) return `sem registro da declaração — a variável sozinha não vale: ${FISCAL_DECLARE_HOW}`;
+  // revisão do #98: um registro com data no FUTURO (relógios diferentes ou escrito direto no banco) NUNCA é ignorado — ignorar uma revogação deixaria a trava aberta, e
+  // uma declaração forjada viraria bomba-relógio. Até 5 min à frente é diferença de relógio e vale como sempre; além disso, BLOQUEADO até alguém conferir o banco.
+  if (newest.createdAt.getTime() > Date.now() + FISCAL_FUTURE_TOLERANCE_MS)
+    return `há registro fiscal com data no futuro (${newest.createdAt.toISOString().slice(0, 16)} UTC) — isso não acontece no uso normal: confira o banco e declare de novo: ${FISCAL_DECLARE_HOW}`;
   // S-4: TODOS os registros do instante mais recente — declaração e revogação no mesmo instante → do lado seguro, conta a revogação
   const tied = await db.auditLog.findMany({ where: { action: actions, createdAt: newest.createdAt }, orderBy: { id: "desc" }, select: { action: true, after: true } });
   const revocation = tied.find((r) => r.action === FISCAL_REVOKED);

@@ -35,3 +35,26 @@ eslint limpo (saída vazia acima)
 tsc limpo (saída vazia acima)
 ## eslint
 eslint limpo (saída vazia acima)
+
+# DEPOIS das correções da conferência do delta do #98 (MÉDIA-1 data no futuro/revogação nunca ignorada, MÉDIA-2 HMAC do destino, baixas)
+## unitários: fiscal
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+## banco: fiscal-notice (27), fiscal-declaration (23), emergency-* , security-alerts, admin-ops, customer-auth/privacy (leem auditEmailRef)
+ ✓ tests/db/admin-ops.test.ts (27 tests) 9138ms
+ ✓ tests/db/fiscal-notice.test.ts (27 tests) 8293ms
+ ✓ tests/db/privacy-export.test.ts (17 tests) 12032ms
+ ✓ tests/db/security-alerts.test.ts (27 tests) 10220ms
+ ✓ tests/db/fiscal-declaration.test.ts (23 tests) 8979ms
+ ✓ tests/db/emergency-review2.test.ts (10 tests) 14790ms
+ ✓ tests/db/emergency-review.test.ts (11 tests) 6823ms
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 6739ms
+ Test Files  8 passed (8)
+      Tests  149 passed (149)
+## unitários de todo o src
+ Test Files  99 passed (99)
+      Tests  951 passed (951)
+## tsc
+tsc limpo (saída vazia acima)
+## eslint
+eslint limpo (saída vazia acima)

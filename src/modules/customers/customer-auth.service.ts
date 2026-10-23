@@ -94,7 +94,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "fiscal_notice", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
