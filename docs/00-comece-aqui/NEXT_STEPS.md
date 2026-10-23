@@ -85,6 +85,11 @@ analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia 
   pedido, a do pagamento, a da nota ou a do estorno? Até a resposta, o sistema usa a **mais tardia** de todas (lado seguro; M-1 da revisão do #102);
   (2) fotos e texto de devolução com estorno: apagar em 2 anos (D-6) ou guardar 5 com o pedido? (3) orçamento que virou pedido: anonimizar junto com
   o pedido no fim da guarda? Com o Google Drive como cofre, `BACKUP_KEEP_MONTHLY=11` (com 12 a prontidão bloqueia — a lixeira guarda ~30 dias).
+  - **Detector de sobrescrita no S3 (antes de adotar a regra 330/30; R-139 item 12):** no backup diário, comparar cada cópia com o `LastModified`
+    e a lista de versões (`ListBucketVersions`) e ALERTAR quando uma cópia antiga tiver versão mais nova que a data do nome — hoje nada avisa, e
+    com a regra 330/30 a cópia boa sobrescrita só fica recuperável por 30 dias.
+  - A conferência da pasta privada (amostra de anexos, documentos e etiquetas) passa com 1 arquivo achado em ~60 e só roda no início da rodada;
+    a exclusão de conta do PR-L3 (`deleteSubjectFiles`) ainda não tem a mesma guarda contra volume perdido.
 - **Pendências do PR-L1** (`pnpm ops:privacy-export`; revisão do #94, baixas que não entraram; R-08 §13.7):
   - pedir o e-mail por pergunta no terminal, e não como opção: hoje ele vai para o histórico do shell e para a lista de processos;
   - guarda de quem chama `buildPrivacyExport` e `quotesForDataSubject` (eles devolvem tudo por e-mail, sem prova), como a do R-71,

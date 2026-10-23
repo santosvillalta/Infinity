@@ -68,12 +68,18 @@ describe("M-1 — corte fiscal pela data MAIS TARDIA do pedido", () => {
     await db.$executeRaw`UPDATE orders SET paid_at = '2027-01-02T12:00:00Z' WHERE id = ${late.orderId}::uuid`;
     const docKey = `documents/${late.orderId}/${randomUUID()}.pdf`;
     await getPrivateFileStorage().put(docKey, Buffer.from("%PDF"));   // ALTA-1: o arquivo existe na pasta (a rodada confere)
-    await db.orderDocument.create({ data: { orderId: late.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture", issuedAt: new Date("2027-01-03T12:00:00Z") } });
+    await db.orderDocument.create({ data: { orderId: late.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture", issuedAt: new Date("2027-01-03T12:00:00Z"),
+      createdAt: new Date("2027-01-03T12:00:00Z") } });   // item 1 da conferência de cd142b2: sem isto, a data real entraria (o teste quebraria em 2028)
     const pay = await db.payment.findFirstOrThrow({ where: { orderId: late.orderId } });
     await db.paymentRefund.create({ data: { orderId: late.orderId, paymentId: pay.id, amountCents: 100, status: "succeeded", mode: "gateway", reason: "adjustment", idempotencyKey: randomUUID(),
       completedAt: new Date("2027-03-15T12:00:00Z"), effectsAppliedAt: new Date("2027-03-15T12:00:00Z"), createdAt: new Date("2027-03-15T12:00:00Z") } });
     // pedido às 23h30 de 31/12/2026 em Brasília (02h30 de 01/01/2027 em UTC): é venda de 2026 → sai a partir de 2032
     nye = await datedOrder("fiscal-reveillon@exemplo.com", "2027-01-01T02:30:00Z");
+  });
+  it("a referência fiscal de cada pedido é exatamente a data montada (nenhuma data real entra: o teste não depende do ano)", async () => {
+    const { fiscalReferenceOf } = (await R()) as unknown as { fiscalReferenceOf: (id: string) => Promise<Date | null> };
+    expect((await fiscalReferenceOf(late.orderId))?.toISOString()).toBe("2027-03-15T12:00:00.000Z");
+    expect((await fiscalReferenceOf(nye.orderId))?.toISOString()).toBe("2027-01-01T02:30:00.000Z");
   });
   it("09/01/2032: o pedido com pagamento/nota/estorno em 2027 FICA; o da virada (2026 em Brasília) sai", async () => {
     await run({ now: new Date("2032-01-09T12:00:00Z") });
@@ -96,6 +102,8 @@ describe("M-1 — corte fiscal pela data MAIS TARDIA do pedido", () => {
       completedAt: new Date("2031-02-10T12:00:00Z"), effectsAppliedAt: new Date("2031-02-10T12:00:00Z"), createdAt: new Date("2031-02-10T12:00:00Z"), updatedAt: new Date("2031-02-10T12:00:00Z") } });
     await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL WHERE id = ${pay.id}::uuid`;   // efeitos do estorno já aplicados (senão o L2 adia, com razão)
     await db.$executeRaw`UPDATE customers SET created_at = '2030-06-01T12:00:00Z', updated_at = '2030-06-01T12:00:00Z' WHERE id = ${customerId}::uuid`;
+    const { fiscalReferenceOf } = (await R()) as unknown as { fiscalReferenceOf: (id: string) => Promise<Date | null> };
+    expect((await fiscalReferenceOf(p.orderId))?.toISOString(), "nenhuma data real (o teste não depende do ano)").toBe("2031-02-10T12:00:00.000Z");
     await run({ now: new Date("2036-01-09T12:00:00Z") });   // pela data do PEDIDO (2030) já sairia; pelo estorno (2031) fica
     expect((await db.customer.findUniqueOrThrow({ where: { id: customerId } })).deletedAt).toBeNull();
     await run({ now: new Date("2037-01-09T12:00:00Z") });

@@ -282,5 +282,39 @@ As 5 MÉDIAS do §10 ficaram fechadas. Testes antes: `tests/db/privacy-l4-review
 - **Prova de mutação** (`docs/evidence/lgpd-l4/mutacao-revisao2.log`): 9 correções desligadas uma a uma (pasta inexistente, pasta errada, o
   guarda inteiro, o volume do compose, `updated_at` do envio e do pagamento, o envio parado, `fiscalExpired` soltando o dinheiro, o aviso
   compacto): todas pegas.
-- **Conferido:** a referência fiscal dos testes é exatamente a data montada (`fiscalReferenceOf`), então nenhum teste depende do ano real; as
-  pré-condições de dinheiro continuam valendo com `fiscalExpired` (teste do estorno desconhecido; mutação 8).
+- **Conferido:** as pré-condições de dinheiro continuam valendo com `fiscalExpired` (teste do estorno desconhecido; mutação 8). ~~"nenhum
+  teste depende do ano real"~~ — **era falso** (§12, item 1): dois testes ainda tinham a data real do documento do pedido.
+
+## 12. Conferência do delta do #102 (Revisor 2, `cd142b2`): desenho das correções ANTES do código
+
+A ALTA-1 e a MÉDIA-B do §11 ficaram fechadas. Testes antes: `tests/db/privacy-l4-review3.test.ts` e as asserções novas de
+`fiscalReferenceOf` em `privacy-retention.test.ts` e `privacy-l4-review.test.ts` (log `docs/evidence/lgpd-l4/before-revisao3.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **1** | Bomba-relógio de data: o documento do pedido era criado com `created_at` = agora, e a referência fiscal o considera — o teste de 09/01/2032 falharia sozinho a partir de 01/01/2027 e o de 09/01/2033 a partir de 2028. O §11 dizia o contrário | `createdAt` fixo nos dois `orderDocument.create`; cada teste de corte fiscal confere **antes** a referência exata (`fiscalReferenceOf`) dos pedidos que monta (inclusive o comprador sem conta) — uma data real que entre na referência derruba o teste HOJE, não daqui a um ano |
+| **2** | A recusa da pasta privada parava a rodada **inteira** (também IP do painel, IP do login e e-mail na auditoria, que não usam arquivo) e a Prontidão continuava "pronta": a promessa de prazo da política parava sem aviso | A rodada fica **parcial** (`status: "partial"`, `skipped`): só as categorias com arquivo (comprador sem conta, orçamentos, conversas, pós-venda, pedidos fora da guarda fiscal) ficam de fora; as em massa seguem. A recusa vai para a auditoria (`privacy.retention.refused`, motivo `pasta`) e a rodada registra `pasta: true`. O **ensaio também confere** a pasta (só avisa). Linha nova da Prontidão `PRIVACY_RETENTION_RUN`: a última rodada (worker ou comando) recusada ou sem a pasta → **ATENÇÃO**; em produção com `on`, **BLOQUEADO** (vale também para a recusa por relógio ou restauração; a recusa por "chave desligada" do comando não conta). O comando avisa e sai com erro na rodada parcial. A amostra da pasta pega também os arquivos mais **novos** de cada tabela e as etiquetas de devolução |
+| **3** | O texto da regra do S3 (335 + 30) prometia que "os alertas e a prontidão diária" pegariam a sobrescrita — não existe esse detector | Manual, R-04, R-139 (12): "**hoje nada avisa** se a cópia for sobrescrita"; o detector foi para o `NEXT_STEPS.md`. Baixas no mesmo push: **330**/30 (folga para o atraso da expiração no provedor) e bloqueio de objeto de **exatamente** 30 dias (em *compliance* não encurta depois) — também no texto da declaração na prontidão |
+| **Baixa E2E** | `{ name: "Pedidos", exact: true }` falha quando o item tem contador (o nome vira "Pedidos 3 pendente(s)") | O E2E acha o item pelo endereço (`a[href="/admin/pedidos"]`), confere que é um só e que mostra "Pedidos" |
+
+**Ficam (NEXT_STEPS/R-139):** o detector de sobrescrita no S3; a conferência da pasta que passa com 1 arquivo achado e só roda no início; a
+exclusão de conta do PR-L3 (`deleteSubjectFiles`) sem a guarda da pasta (junção); testes próprios de `payment_transactions` e rastreio novos
+segurando o pedido.
+
+**Autorrevisão desta rodada (Opus, antes do push):**
+- **Lado seguro mantido:** sem a pasta, nada que apague arquivo roda (as 5 categorias com arquivo ficam inteiras de fora, inclusive o
+  comprador sem conta, cujas fotos saem depois do commit); só rodam as 3 em massa, que mexem em linhas sem arquivo. O `--confirmo-ausentes`
+  continua só no comando, e o worker nunca o passa.
+- **A Prontidão lê a auditoria, não o disco:** é a pasta do **worker** que importa (o painel pode enxergar a pasta e o worker não). A
+  primeira rodada depois de montar a pasta limpa o aviso. Uma recusa de "pasta" sem a rodada registrada depois (queda no meio) também
+  conta como problema.
+- **Prova de mutação** (`docs/evidence/lgpd-l4/mutacao-revisao3.log`): 12 correções desligadas uma a uma (recusa inteira de volta, pasta
+  ignorada, sem auditoria, sem a marca `pasta`, ensaio sem conferir, a Prontidão ignorando a pasta, ignorando recusas, só avisando em
+  produção, contando a chave desligada, sem a linha no `runReadiness`, e a data real do documento nos dois testes): **12/12 pegas**.
+- **Suíte inteira no PC (Windows), com o CI rodando na mesma máquina:** além das 2 falhas já conhecidas do `ops.test.ts` (CRLF; `export.sh`
+  sem `zip`), estouraram tempo `stage25-concurrency`, `r99-signup-login-enumeration` e `placeholder-brand-offer` (passam isolados com prazo
+  maior) e falharam `backup-review`/`backup-review2` (restauração e recibo, em `proof.service.ts`, que esta rodada não toca). O CI em Linux
+  confere.
+- **E2E não rodado no PC:** o seletor novo do HUD vai ser conferido pelo `verify-e2e` do CI.
+- **Capturas:** `10-prontidao-lgpd-*` refeitas e `10b-prontidao-ultima-rodada-*` (novas): a linha nova em ATENÇÃO, num servidor de teste com
+  uma rodada fictícia de ensaio sem a pasta.

@@ -438,6 +438,33 @@ export function privacyRetentionCheck(env: Env): Check {
     detail: `${mode === "off" ? "desligada" : "em ENSAIO (só conta)"} — confira as contagens (pnpm ops:privacy-retention --ensaio) e ligue PRIVACY_RETENTION=on antes de o primeiro prazo da política vencer` };
 }
 
+/** o que a última recusa/rodada parcial quer dizer, para quem lê a Prontidão (o código vem da auditoria `privacy.retention.*`) */
+const RETENTION_PROBLEM: Record<string, string> = {
+  pasta: "a última rodada NÃO alcançou os arquivos privados (pasta do worker sem o volume, volume perdido ou banco restaurado sem a pasta) — orçamentos, conversas, pós-venda, comprador sem conta e documentos fiscais vencidos NÃO estão sendo limpos (o IP e o e-mail na auditoria seguem). Monte a pasta e rode `pnpm ops:privacy-retention --ensaio`",
+  relogio: "a última rodada foi RECUSADA: relógio do app e do banco desencontrados — nada foi limpo; acerte o relógio (NTP)",
+  restauracao: "a última rodada foi RECUSADA: banco restaurado sem reaplicar as lápides — rode `pnpm ops:privacy-reapply`",
+};
+/**
+ * Item 2 da conferência de cd142b2 (#102): a recusa da limpeza não pode ficar calada — a política promete os prazos. Lê a última rodada na
+ * auditoria (a do worker ou a do comando; ensaio também confere a pasta): recusada ou sem alcançar os arquivos privados → ATENÇÃO; em produção
+ * com a chave `on`, BLOQUEADO. A recusa por "chave desligada" é do comando pedido sem `on` (a linha `PRIVACY_RETENTION` já avisa) e não conta.
+ */
+export async function privacyRetentionRunCheck(env: Env): Promise<Check> {
+  const base = { id: "PRIVACY_RETENTION_RUN", area: "legal", label: "LGPD: última rodada da limpeza automática", ref: "R-08 §4.7" } as const;
+  const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");
+  if (mode === "off") return { ...base, status: "READY", detail: "a limpeza está desligada (ver a linha da chave)" };
+  const rows = await db.auditLog.findMany({ where: { action: { in: ["privacy.retention.run", "privacy.retention.refused"] } }, orderBy: { createdAt: "desc" }, take: 20,
+    select: { action: true, after: true, createdAt: true } });
+  const last = rows.find((r) => r.action === "privacy.retention.run" || (r.after as { reason?: string } | null)?.reason !== "chave");
+  if (!last) return { ...base, status: "READY", detail: "nenhuma rodada registrada ainda (o worker roda a cada 6 h)" };
+  const after = (last.after ?? {}) as { reason?: string; pasta?: boolean; dryRun?: boolean };
+  const code = last.action === "privacy.retention.refused" ? after.reason ?? "?" : after.pasta ? "pasta" : null;
+  const when = last.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  if (!code) return { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
+  return { ...base, status: isProductionRuntime(env) && mode === "on" ? "BLOCKED" : "WARNING",
+    detail: `${RETENTION_PROBLEM[code] ?? `a última rodada foi RECUSADA (${code})`} — ${after.dryRun ? "ensaio" : "rodada"} de ${when}` };
+}
+
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env), customerLoginIpCheck(env), privacyRetentionCheck(env)];
@@ -447,7 +474,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await backupRetentionMaxCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env));
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
     await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro

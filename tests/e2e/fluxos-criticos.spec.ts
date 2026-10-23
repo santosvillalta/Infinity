@@ -211,10 +211,13 @@ test.describe.serial("painel administrativo", () => {
     for (const grupo of ["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]) {   // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
       await expect(menu.getByText(grupo, { exact: true })).toBeVisible();
     }
-    // nome EXATO: o grupo Clientes tem "Pedidos de privacidade" (LGPD, PR-L4), que também contém "Pedidos"
-    await menu.getByRole("link", { name: "Pedidos", exact: true }).click();
+    // pelo ENDEREÇO do item: o nome acessível leva o contador ("Pedidos 3 pendente(s)") e o grupo Clientes tem "Pedidos de privacidade" (PR-L4)
+    const pedidos = menu.locator('a[href="/admin/pedidos"]');
+    await expect(pedidos).toHaveCount(1);
+    await expect(pedidos).toContainText("Pedidos");
+    await pedidos.click();
     await expect(page).toHaveURL(/\/admin\/pedidos/);
-    await expect(menu.getByRole("link", { name: "Pedidos", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(pedidos).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: /^#\d+$/ }).first().click();
     await expect(page.getByRole("navigation", { name: "Trilha de navegação" })).toBeVisible();
     await page.getByRole("button", { name: "Recolher menu" }).click();

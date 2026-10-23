@@ -50,7 +50,12 @@ export const CATEGORIES = ["guests", "quotes", "conversations", "afterSales", "f
 export type Category = (typeof CATEGORIES)[number];
 /** `errors`: itens que deram erro (contados; a rodada segue — A-B5) */
 export type CategoryCount = { done: number; deferred: number; remaining: number; errors: number };
-export type RetentionResult = { status: "ok" | "refused"; reason?: string; dryRun: boolean; counts: Record<Category, CategoryCount>; listExported?: boolean | null };
+/** as categorias que apagam arquivo (foto, anexo, documento, etiqueta): sem alcançar a pasta privada, ficam de fora da rodada */
+export const FILE_CATEGORIES: readonly Category[] = ["guests", "quotes", "conversations", "afterSales", "fiscalOrders"];
+/** `partial`: a pasta dos arquivos privados não foi alcançada — só as categorias sem arquivo rodaram (`skipped` diz quais ficaram de fora) */
+export type RetentionResult = { status: "ok" | "partial" | "refused"; reason?: string; dryRun: boolean; counts: Record<Category, CategoryCount>; skipped?: Category[];
+  /** o problema da pasta privada (também no ensaio, que só avisa) */
+  folder?: string; listExported?: boolean | null };
 
 const DAY = 86_400_000;
 const SP_OFFSET_MS = 3 * 3_600_000;   // horário de Brasília (UTC−3, sem horário de verão desde 2019, como o resto do projeto)
@@ -125,14 +130,18 @@ export async function fiscalReferenceOf(orderId: string): Promise<Date | null> {
 }
 
 /**
- * ALTA-1 da conferência do delta do #102: a limpeza de verdade só roda se ALCANÇA os arquivos privados — senão "não existe" (ENOENT) contaria
- * como "apagado" e a foto ficaria no disco e no backup. Pasta inexistente, ou nenhum dos arquivos que o banco conhece (amostra) nela → problema.
+ * ALTA-1 da conferência do delta do #102: a limpeza de verdade só apaga arquivo se ALCANÇA os arquivos privados — senão "não existe" (ENOENT)
+ * contaria como "apagado" e a foto ficaria no disco e no backup. Pasta inexistente, ou nenhum dos arquivos que o banco conhece (amostra) nela →
+ * problema. Item 2 da conferência de cd142b2: a amostra pega os mais antigos e os mais NOVOS de cada tabela, e as etiquetas de devolução.
  */
 async function privateFolderProblem(root: string, confirmAbsent = false): Promise<string | null> {
   try { if (!statSync(root).isDirectory()) return "a pasta dos arquivos privados não é uma pasta"; }
   catch { return "a pasta dos arquivos privados (PRIVATE_UPLOAD_DIR) não existe neste processo — monte o volume no worker"; }
-  const keys = await db.$queryRaw<{ k: string }[]>`(SELECT storage_key AS k FROM quote_attachments LIMIT 15) UNION ALL (SELECT storage_key FROM support_attachments LIMIT 15)
-    UNION ALL (SELECT storage_key FROM after_sales_attachments LIMIT 10) UNION ALL (SELECT storage_key FROM order_documents LIMIT 10)`;
+  const keys = await db.$queryRaw<{ k: string }[]>`(SELECT storage_key AS k FROM quote_attachments LIMIT 8) UNION ALL (SELECT storage_key FROM quote_attachments ORDER BY created_at DESC LIMIT 7)
+    UNION ALL (SELECT storage_key FROM support_attachments LIMIT 8) UNION ALL (SELECT storage_key FROM support_attachments ORDER BY created_at DESC LIMIT 7)
+    UNION ALL (SELECT storage_key FROM after_sales_attachments LIMIT 5) UNION ALL (SELECT storage_key FROM after_sales_attachments ORDER BY created_at DESC LIMIT 5)
+    UNION ALL (SELECT storage_key FROM order_documents LIMIT 5) UNION ALL (SELECT storage_key FROM order_documents ORDER BY created_at DESC LIMIT 5)
+    UNION ALL (SELECT label_storage_key FROM return_shipments WHERE label_storage_key IS NOT NULL ORDER BY created_at DESC LIMIT 5)`;
   if (!confirmAbsent && keys.length && !keys.some(({ k }) => existsSync(path.join(root, ...k.split("/")))))
     return `nenhum dos ${keys.length} arquivo(s) que o banco conhece está na pasta dos arquivos privados — é a pasta certa (o volume montado)? Se ela é a certa e os arquivos já sumiram, rode o comando com --confirmo-ausentes`;
   return null;
@@ -393,12 +402,15 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
   // A-B6: banco restaurado com as lápides ainda não reaplicadas — limpar agora brigaria com o `ops:privacy-reapply` (e ele é o caminho certo)
   if (await db.privacyRestoreMark.count({ where: { appliedAt: null } }))
     return refuse("banco restaurado sem reaplicar as lápides — rode `ops:privacy-reapply` antes; nada foi limpo", "restauracao", dryRun);
-  // ALTA-1 da conferência do delta do #102: sem alcançar os arquivos privados, apagar a linha deixaria a foto no disco e no backup
-  if (!dryRun) {
-    let folder: string | null;
-    try { folder = await privateFolderProblem(opts.privateRoot ?? privateRoot(), !!opts.confirmAbsent); } catch (e) { folder = `a pasta dos arquivos privados é inválida (${(e as Error).message.slice(0, 120)})`; }
-    if (folder) return refuse(`${folder} — nada foi limpo`, "pasta", dryRun);
-  }
+  // ALTA-1 da conferência do delta do #102: sem alcançar os arquivos privados, apagar a linha deixaria a foto no disco e no backup. Item 2 da
+  // conferência de cd142b2: a recusa não para mais a rodada INTEIRA nem fica calada — só as categorias com arquivo ficam de fora (IP e e-mail na
+  // auditoria seguem), a recusa vai para a auditoria e a Prontidão (`PRIVACY_RETENTION_RUN`) avisa. O ensaio também confere (avisa antes do `on`).
+  let folder: string | null;
+  try { folder = await privateFolderProblem(opts.privateRoot ?? privateRoot(), !!opts.confirmAbsent); } catch (e) { folder = `a pasta dos arquivos privados é inválida (${(e as Error).message.slice(0, 120)})`; }
+  const skipped: Category[] = folder && !dryRun ? [...FILE_CATEGORIES] : [];
+  if (folder && !dryRun)
+    await audit({ actorType: "system", action: "privacy.retention.refused", entityType: "privacy", entityId: null, after: { reason: "pasta", dryRun, skipped } }).catch(() => undefined);
+  const runs = (k: Category) => !skipped.includes(k);
   const now = dbNow;
   const c = retentionCutoffs(now);
   const o: Opts = { ...opts, dryRun, batch: Math.max(1, Math.min(opts.batch ?? RETENTION.batch, 10_000)), deadline: Date.now() + (opts.maxRunMs ?? RETENTION.maxRunMs),
@@ -406,11 +418,11 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
   const counts = empty();
   let listExported: boolean | null = null;
   try {
-    await guests(c, o, now, counts.guests);
-    await quotes(c, o, counts.quotes);
-    await conversations(c, o, counts.conversations);
-    await afterSales(c, o, counts.afterSales);
-    await fiscalOrders(c, o, now, counts.fiscalOrders);
+    if (runs("guests")) await guests(c, o, now, counts.guests);
+    if (runs("quotes")) await quotes(c, o, counts.quotes);
+    if (runs("conversations")) await conversations(c, o, counts.conversations);
+    if (runs("afterSales")) await afterSales(c, o, counts.afterSales);
+    if (runs("fiscalOrders")) await fiscalOrders(c, o, now, counts.fiscalOrders);
     // A-B7 da revisão do #102: `--lote` também limita as categorias em massa
     const b = { ...o, bulk: Math.min(RETENTION.bulkBatch, opts.batch ?? RETENTION.bulkBatch) };
     await bulk(b, counts.panelIp,
@@ -432,6 +444,7 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
       try { await exportTombstones({ destination: destinationFromEnv() }); listExported = true; } catch { listExported = false; }
   }
   await audit({ actorType: "system", action: "privacy.retention.run", entityType: "privacy", entityId: null,
-    after: { dryRun, counts, listExported, cortes: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.toISOString().slice(0, 10)])) } });
-  return { status: "ok", dryRun, counts, listExported };
+    after: { dryRun, counts, listExported, pasta: !!folder, skipped, cortes: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.toISOString().slice(0, 10)])) } });
+  if (skipped.length) return { status: "partial", reason: `${folder} — fotos, anexos e documentos ficaram de fora; IP e e-mail na auditoria foram limpos`, dryRun, counts, skipped, folder: folder!, listExported };
+  return { status: "ok", dryRun, counts, ...(folder ? { folder } : {}), listExported };
 }

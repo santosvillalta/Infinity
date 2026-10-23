@@ -1,0 +1,32 @@
+# Conferência do delta do #102 (cd142b2) — testes rodados ANTES das correções. Esperado: falham pelo item 1 (data real do documento na referência fiscal) e pelo item 2 (pasta: rodada recusada inteira, sem Prontidão).
+ × tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > a referência fiscal é a data mais tardia MONTADA (a entrega) — nenhuma data real entra (o teste não depende do ano)
+   → expected '2026-10-23T12:57:23.661Z' to be '2026-06-10T12:00:00.000Z' // Object.is equality
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio) 318ms
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B2: o arquivo só sai DEPOIS da reconferência sob a trava (o item deixou de valer → foto intacta)
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B6: banco restaurado com a marca aberta (lápides não reaplicadas) → a rodada recusa sem mudar nada
+ × tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta inexistente (worker sem o volume): o que tem arquivo fica de fora e não muda (item 2 da conferência de cd142b2: rodada PARCIAL)
+   → expected 'refused' to be 'partial' // Object.is equality
+ × tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → o que tem arquivo fica de fora
+   → expected 'refused' to be 'partial' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > sem nenhuma rodada registrada, a Prontidão da rodada está pronta
+   → privacyRetentionRunCheck existe: expected 'undefined' to be 'function' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > pasta inexistente: a rodada é PARCIAL — o orçamento com foto fica; o IP do painel e o do login saem
+   → expected 'refused' to be 'partial' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > a recusa da pasta fica registrada (auditoria) e a rodada diz o que pulou
+   → expected undefined to be true // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > Prontidão: BLOQUEADO em produção com a chave ligada; ATENÇÃO fora de produção
+   → privacyRetentionRunCheck existe: expected 'undefined' to be 'function' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > pasta errada (vazia): também parcial — nenhum arquivo conhecido nela
+   → expected 'refused' to be 'partial' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > o ensaio com a pasta inalcançável conta tudo, mas registra o problema: a Prontidão avisa ANTES de ligar a chave
+   → expected undefined to be true // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > com a pasta certa, limpa e a Prontidão volta a ficar pronta
+   → privacyRetentionRunCheck existe: expected 'undefined' to be 'function' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > outra recusa da rodada inteira (relógio desencontrado) também aparece na Prontidão
+   → privacyRetentionRunCheck existe: expected 'undefined' to be 'function' // Object.is equality
+ × tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > a recusa por chave desligada (comando pedido sem `on`) não conta como problema da rodada
+   → privacyRetentionRunCheck existe: expected 'undefined' to be 'function' // Object.is equality
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → o que tem arquivo fica de fora
+ Test Files  3 failed | 1 passed (4)
+      Tests  12 failed | 61 passed (73)

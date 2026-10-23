@@ -252,9 +252,14 @@ describe("pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da ven
       await db.$executeRaw`UPDATE shipment_tracking_events SET occurred_at = '2026-06-05T12:00:00Z' WHERE shipment_id IN (SELECT id FROM shipments WHERE order_id = ${id}::uuid)`;
     }
     docKey = await putFile(`documents/${o.orderId}/${randomUUID()}.pdf`);
-    await db.orderDocument.create({ data: { orderId: o.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture" } });
+    await db.orderDocument.create({ data: { orderId: o.orderId, kind: "nfe_danfe", title: "Nota", storageKey: docKey, contentType: "application/pdf", sizeBytes: 13, source: "test_fixture",
+      createdAt: new Date("2026-06-03T12:00:00Z") } });   // item 1 da conferência de cd142b2: a data do documento entra na referência fiscal — fixa
     const pay = await db.payment.findFirstOrThrow({ where: { orderId: blocked.orderId } });
     await db.paymentRefund.create({ data: { orderId: blocked.orderId, paymentId: pay.id, amountCents: 100, status: "unknown", mode: "gateway", reason: "adjustment", idempotencyKey: randomUUID() } });
+  });
+  it("a referência fiscal é a data mais tardia MONTADA (a entrega) — nenhuma data real entra (o teste não depende do ano)", async () => {
+    const { fiscalReferenceOf } = (await import("@/modules/privacy/privacy-retention.service")) as { fiscalReferenceOf: (id: string) => Promise<Date | null> };
+    expect((await fiscalReferenceOf(o.orderId))?.toISOString()).toBe("2026-06-10T12:00:00.000Z");
   });
   it("em 31/12/2031 ainda fica", async () => {
     await run({ now: new Date("2031-12-31T12:00:00Z") });
@@ -329,16 +334,16 @@ describe("rodada segura: ensaio, lote, queda, armazenamento, relógio", () => {
     await run();
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toMatch(ANON_RE);
   });
-  it("ALTA-1: se NENHUM arquivo conhecido está na pasta, recusa — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`)", async () => {
+  it("ALTA-1: se NENHUM arquivo conhecido está na pasta, o que tem arquivo fica de fora (rodada PARCIAL, item 2 da conferência de cd142b2) — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`)", async () => {
     await truncateAll(); await setupStore();
     const q = await quote("so-um-sumido@exemplo.com", "expired", 400);
     await getPrivateFileStorage().remove(q.key);
-    expect((await run()).status).toBe("refused");
+    expect((await run()).status).toBe("partial");
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toBe("so-um-sumido@exemplo.com");
     expect((await run({ confirmAbsent: true } as RunOpts)).status).toBe("ok");
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).email).toMatch(ANON_RE);
     await db.auditLog.deleteMany({ where: { action: "privacy.retention.refused" } });
-  });
+  }, 30_000);
   it("relógio do app e do banco desencontrados (> 5 min): recusa sem mudar nada", async () => {
     const q = await quote("relogio@exemplo.com", "expired", 400);
     const { runRetention } = await svc();

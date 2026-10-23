@@ -62,15 +62,15 @@ describe("ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade REC
     await db.quoteAttachment.create({ data: { quoteId: q.id, kind: "photo", storageKey: key, contentType: "image/jpeg", sizeBytes: 4 } });
     quoteId = q.id;
   });
-  it("pasta inexistente (worker sem o volume): recusa e não muda nada", async () => {
+  it("pasta inexistente (worker sem o volume): o que tem arquivo fica de fora e não muda (item 2 da conferência de cd142b2: rodada PARCIAL)", async () => {
     const r = await run({ now: new Date("2027-09-01T12:00:00Z"), privateRoot: path.join(tmpdir(), `nao-existe-${randomUUID()}`) });
-    expect(r.status).toBe("refused");
+    expect(r.status).toBe("partial");
     expect(r.reason).toMatch(/pasta dos arquivos/);
     expect((await db.quote.findUniqueOrThrow({ where: { id: quoteId } })).email).toBe("alta1@exemplo.com");
   });
-  it("pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → recusa", async () => {
+  it("pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → o que tem arquivo fica de fora", async () => {
     const r = await run({ now: new Date("2027-09-01T12:00:00Z"), privateRoot: mkdtempSync(path.join(tmpdir(), "privada-vazia-")) });
-    expect(r.status).toBe("refused");
+    expect(r.status).toBe("partial");
     expect(r.reason).toMatch(/nenhum dos/);
     expect(await getPrivateFileStorage().get(key)).not.toBeNull();
   });

@@ -462,14 +462,18 @@ com o **arquivo da chave** e a **senha**. Assim, quem invadir o servidor não l�
 **O que o cofre precisa ter (senão as cópias não aguentam um invasor).** Quem invadir o servidor também vê a senha de acesso ao cofre.
 Para ele não conseguir **apagar** as cópias boas, o cofre tem de ter, ligados pelo técnico no painel do provedor:
 - **versionamento** (se alguém gravar por cima de uma cópia, a anterior continua guardada como **versão anterior**);
-- **bloqueio de objeto** com retenção de pelo menos **30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
-  modo "governance" a conta principal ainda apaga);
+- **bloqueio de objeto** com retenção de **exatamente 30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
+  modo "governance" a conta principal ainda apaga). Não ponha mais que 30: no modo "compliance" o prazo não encurta depois, e um bloqueio
+  longo faria cópias passarem dos 12 meses para sempre;
 - uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**, mas que possa **listar** o cofre
   (no S3: `ListBucket`) — é assim que a prontidão vê a idade da cópia mais velha (sem listar, fica em AVISO para sempre);
 - uma regra de limpeza que deixe **nenhuma cópia passar de 12 meses** (a política de privacidade promete isso — LGPD, decisão D-11): no
-  painel, "expirar versões atuais" com **335 dias** e "expirar versões não atuais" com **30 dias** (o mesmo prazo do bloqueio). **Troca que você
-  aceita com isso:** se um invasor gravar uma cópia falsa por cima de uma boa, a boa fica guardada como versão antiga só por **30 dias** — os
-  alertas e a prontidão diária precisam mostrar o problema dentro desse prazo (proposta do PR-L4; decisão sua com o técnico). Depois de
+  painel, "expirar versões atuais" com **330 dias** e "expirar versões não atuais" com **30 dias** (o mesmo prazo do bloqueio; os 5 dias que
+  sobram cobrem o atraso do provedor, que apaga depois da meia-noite e às vezes com dias de atraso). **Troca que você aceita com isso:** se um
+  invasor gravar uma cópia falsa por cima de uma boa, a boa fica guardada como versão antiga só por **30 dias** (antes eram 12 meses). **Hoje
+  nada avisa se a cópia for sobrescrita:** o backup diário só lê o nome e a data dos arquivos; a troca só aparece quando alguém tenta
+  restaurar. Um aviso automático disso está na lista do que falta fazer (`NEXT_STEPS.md`). Decida sabendo disso (proposta do PR-L4; decisão
+  sua com o técnico). Depois de
   configurar, o técnico declara a regra na prontidão (`BACKUP_LIFECYCLE_DECLARED_AT` e `BACKUP_LIFECYCLE_DECLARED_BY`);
 - para o teste de restauração, uma **segunda senha de acesso, só de leitura**, guardada com o técnico (nunca no servidor), que
   possa **ler e listar as versões** (no S3: `GetObject`, `GetObjectVersion`, `ListBucket` e `ListBucketVersions`; nada de gravar ou

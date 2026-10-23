@@ -1,0 +1,98 @@
+# Conferência do delta do #102 (cd142b2) — DEPOIS das correções (prazos 30 s/60 s: o PC estava com o CI rodando ao mesmo tempo).
+ ✓ tests/db/privacy-retention.test.ts > o job está no worker, com trava própria > privacy-retention no JOBS, lockKey único, no máximo a cada 6 h
+ ✓ tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > depois de 6 meses + folga, sem atividade e sem pedido pago: anonimizado com a lápide do L2
+ ✓ tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > antes do prazo, com orçamento recente, com pedido pago na guarda fiscal ou com cobrança desconhecida: fica
+ ✓ tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > a cobrança desconhecida conta como ADIADA na auditoria da rodada (sem e-mail)
+ ✓ tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > rodar de novo não faz nada novo (idempotente)
+ ✓ tests/db/privacy-retention.test.ts > orçamento que não fechou (D-6: 12 meses depois de vencer) > vencido há mais de 12 meses + folga: anonimizado, foto apagada (arquivo e linha)
+ ✓ tests/db/privacy-retention.test.ts > orçamento que não fechou (D-6: 12 meses depois de vencer) > vencido há menos de 12 meses, dentro da folga de 7 dias, ou aprovado: fica, com a foto
+ ✓ tests/db/privacy-retention.test.ts > conversa e pós-venda encerrados (D-6: 2 anos) > conversa: texto DO CLIENTE vira o marcador, anexo apagado; a equipe fica
+ ✓ tests/db/privacy-retention.test.ts > conversa e pós-venda encerrados (D-6: 2 anos) > conversa mais nova que 2 anos: intacta
+ ✓ tests/db/privacy-retention.test.ts > conversa e pós-venda encerrados (D-6: 2 anos) > pós-venda: `details` vira o marcador depois de 2 anos; a nota da equipe e o motivo ficam
+ ✓ tests/db/privacy-retention.test.ts > IPs e o e-mail antigo na auditoria (D-5, D-12, G-16) > IP do login do painel some depois de 6 meses + 30 dias (+ folga); o recente e o resto da auditoria ficam
+ ✓ tests/db/privacy-retention.test.ts > IPs e o e-mail antigo na auditoria (D-5, D-12, G-16) > IP do login de cliente apagado depois de 6 meses (+ folga)
+ ✓ tests/db/privacy-retention.test.ts > IPs e o e-mail antigo na auditoria (D-5, D-12, G-16) > o destinatário completo antigo de `email.sent.*` vira a máscara; o aviso do orçamento não é tocado
+ ✓ tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > a referência fiscal é a data mais tardia MONTADA (a entrega) — nenhuma data real entra (o teste não depende do ano)
+ ✓ tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > em 31/12/2031 ainda fica
+ ✓ tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > em 09/01/2032: foto do cliente, endereço e notas anonimizados; documento apagado; com estorno desconhecido, fica
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > ensaio (--ensaio): conta, mas não muda nenhuma linha nem arquivo
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > ensaio do comprador sem conta: conta, sem travar nem mudar nada (autorrevisão: antes o ensaio travava as linhas)
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > teto de tempo (a trava do worker dura até 10 min): estourado, nenhum item novo começa; o resto fica contado
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio)
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > armazenamento com erro (≠ não existe): o item fica INTEIRO para a próxima rodada
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > queda depois do 1º item: ele fica feito; a rodada seguinte termina o resto
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > arquivo já apagado e queda antes do commit: a próxima rodada acha 'não existe' e termina
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > ALTA-1: se NENHUM arquivo conhecido está na pasta, o que tem arquivo fica de fora (rodada PARCIAL, item 2 da conferência de cd142b2) — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`)
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > relógio do app e do banco desencontrados (> 5 min): recusa sem mudar nada
+ ✓ tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > sem `now` injetado, o relógio do banco vale (o job de verdade não muda nada recente)
+ ✓ tests/db/privacy-retention.test.ts > trava: o comando e o worker nunca rodam juntos > com a trava do job segura, o comando pula a rodada
+ ✓ tests/db/privacy-retention.test.ts > trava: o comando e o worker nunca rodam juntos > opções numa lista fechada
+ ✓ tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > a referência fiscal de cada pedido é exatamente a data montada (nenhuma data real entra: o teste não depende do ano)
+ ✓ tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > 09/01/2032: o pedido com pagamento/nota/estorno em 2027 FICA; o da virada (2026 em Brasília) sai
+ ✓ tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > 09/01/2033: o pedido de 2027 (pela data mais tardia) sai
+ ✓ tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > comprador sem conta com estorno concluído no ano seguinte: fica até a guarda vencer pela data do estorno
+ ✓ tests/db/privacy-l4-review.test.ts > M-2 — nenhuma chave de trava (advisory lock) repetida em src/ > as chaves numéricas são únicas e a do job não é a da varredura de alertas (22_021)
+ ✓ tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > sem a chave (padrão): o job roda como ENSAIO e não muda nada; a auditoria diz o modo
+ ✓ tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o serviço recusa limpar de verdade sem a chave ligada (defesa em profundidade)
+ ✓ tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > `off`: o job não faz nada; `on`: limpa
+ ✓ tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > prontidão PRIVACY_RETENTION: em produção, AVISO enquanto não for `on`
+ ✓ tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o comando de verdade (sem --ensaio) é recusado sem a chave ligada
+ ✓ tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > exclusão: o painel recusa 'Atendido'; cópia: só depois do arquivo gerado; correção: livre
+ ✓ tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > o aviso de impacto diz que o botão não apaga nem exporta
+ ✓ tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > comando sobre pedido JÁ fechado não muda nada e diz isso (B-5)
+ ✓ tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > prazo no dia do vencimento (à tarde): 'Vence hoje', não 'Atrasado 0 dia(s)'; recebimento 'amanhã' recusado (B-3, B-4)
+ ✓ tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > modo app sem observação do destino: BLOQUEADO (desconhecido não é 'no máximo 12 meses')
+ ✓ tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > observação recente dentro do teto: pronto; falha da retenção DEPOIS dela: BLOQUEADO
+ ✓ tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > modo provider (S3) declarado, sem observação: AVISO (nunca 'pronto')
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B2: o arquivo só sai DEPOIS da reconferência sob a trava (o item deixou de valer → foto intacta)
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B5: um item com erro não para a rodada (as outras categorias seguem); o erro fica contado
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B4: lápide fora da lista de fora é exportada na rodada mesmo sem anonimização nova
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B6: banco restaurado com a marca aberta (lápides não reaplicadas) → a rodada recusa sem mudar nada
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B8: a rodada não segura o worker (teto de tempo ≤ 90 s; transação do item ≤ 30 s)
+ ✓ tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B10: 31/08 − 6 meses = 28/02 (não 03/03)
+ ✓ tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > senha: o balde `ip-indisponivel:<origem>` do limite vira nulo
+ ✓ tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > código de confirmação do e-mail (cadastro novo): grava o IP com `email_code`
+ ✓ tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > Google (o mesmo ponto que o caminho do código do Google usa): grava o IP com `google`
+ ✓ tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > toda chamada de createSession e de signInWithVerifiedEmail em src/ passa o IP (o caminho do código do Google, do #101, também terá de passar)
+ ✓ tests/db/privacy-requests.test.ts > registro: só máscara e HMAC, nunca o e-mail; prazo de 15 dias > recordPrivacyRequest grava máscara, referência HMAC e prazo
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > o papel admin tem privacy.manage; atendimento, financeiro e estoque não
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > as duas ações pedem o código de novo e estão no painel de impacto
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > sem a permissão, registrar, mudar e listar são recusados PELA PERMISSÃO (pessoa real do Atendimento; nada gravado)
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > entrada fora da lista ou e-mail anonimizado: recusado
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > o prazo conta dias do calendário: recebido hoje (de manhã) = vence em 15 dias, não 16
+ ✓ tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > registrar, listar (atrasado), andar e fechar; fechado não reabre
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > --pedido LGPD-<n> de OUTRO e-mail: recusa sem mudar nada
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > --pedido LGPD-<n> inexistente: recusa
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > exportação com --pedido: o pedido fica 'em andamento' com a data do arquivo
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > exportação sem --pedido: cria uma linha nova (canal terminal)
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > anonimização com o número certo: o pedido vira 'atendido'; o registro continua sem o e-mail real
+ ✓ tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa) > anonimização com texto livre: cria a linha sem guardar o texto
+ ✓ tests/db/privacy-requests.test.ts > G-16 (PR-L0b): só o e-mail mascarado em after.to daqui para a frente > sendOrderEmail grava a máscara
+ ✓ tests/db/privacy-requests.test.ts > D-12: IP + hora do login de cliente (desligado por padrão) > desligado: o login não grava nada
+ ✓ tests/db/privacy-requests.test.ts > D-12: IP + hora do login de cliente (desligado por padrão) > ligado: grava o IP confiável e a forma; sem IP confiável, nulo
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > modo app: mensal acima de 12 (11 no Google Drive, pela lixeira) bloqueia em produção; dentro do teto, pronto
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > modo provider (S3): sem a declaração do ciclo de vida, bloqueia; com data e nome, pronto
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > prova observada: o backup mais velho visto no destino com mais de 12 meses bloqueia
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > fora de produção, aviso em vez de bloqueio
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > backup.sh local recusa RETENTION_DAYS acima de 365
+ ✓ tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > D-12 desligado em produção: aviso para ligar depois de publicar o parágrafo
+ ✓ tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta inexistente (worker sem o volume): o que tem arquivo fica de fora e não muda (item 2 da conferência de cd142b2: rodada PARCIAL)
+ ✓ tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → o que tem arquivo fica de fora
+ ✓ tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > o ensaio não depende da pasta (só conta)
+ ✓ tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > com a pasta certa, limpa (foto e linha)
+ ✓ tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > compose: o worker e o migrate de produção montam a pasta privada; o worker da demonstração também
+ ✓ tests/db/privacy-l4-review2.test.ts > MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > BAIXA-3: a referência fiscal do pedido montado é exatamente a data escolhida (o teste não depende do ano real)
+ ✓ tests/db/privacy-l4-review2.test.ts > MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > 09/01/2032: o `updated_at` reescrito pelo rastreio/conciliação não segura o pedido; o envio parado também sai
+ ✓ tests/db/privacy-l4-review2.test.ts > MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > mas dinheiro em dúvida continua segurando (estorno desconhecido)
+ ✓ tests/db/privacy-l4-review2.test.ts > BAIXA-4 — o painel do 'Mudar a situação' mostra que o botão não apaga nem exporta > a tela usa o aviso completo (o compacto omite a linha do cliente)
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > sem nenhuma rodada registrada, a Prontidão da rodada está pronta
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > pasta inexistente: a rodada é PARCIAL — o orçamento com foto fica; o IP do painel e o do login saem
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > a recusa da pasta fica registrada (auditoria) e a rodada diz o que pulou
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > Prontidão: BLOQUEADO em produção com a chave ligada; ATENÇÃO fora de produção
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > pasta errada (vazia): também parcial — nenhum arquivo conhecido nela
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > o ensaio com a pasta inalcançável conta tudo, mas registra o problema: a Prontidão avisa ANTES de ligar a chave
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > com a pasta certa, limpa e a Prontidão volta a ficar pronta
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > outra recusa da rodada inteira (relógio desencontrado) também aparece na Prontidão
+ ✓ tests/db/privacy-l4-review3.test.ts > item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > a recusa por chave desligada (comando pedido sem `on`) não conta como problema da rodada
+ Test Files  5 passed (5)
+      Tests  95 passed (95)

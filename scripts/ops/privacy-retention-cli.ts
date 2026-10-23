@@ -41,7 +41,7 @@ export function parsePrivacyRetentionArgs(argv: string[]): { dryRun: boolean; ba
     if (v === undefined || !/^\d{1,4}$/.test(v) || Number(v) < 1 || Number(v) > 1000) return { error: "--lote é um número de 1 a 1000" };
     batch = Number(v);
   }
-  if (confirmAbsent && dryRun) return { error: "--confirmo-ausentes só vale na limpeza de verdade (o ensaio não confere a pasta)" };
+  if (confirmAbsent && dryRun) return { error: "--confirmo-ausentes só vale na limpeza de verdade (o ensaio só avisa da pasta; não apaga nada)" };
   return { dryRun, batch, confirmAbsent };
 }
 
@@ -79,6 +79,8 @@ export async function runPrivacyRetention(argv: string[], deps: Deps = {}): Prom
     const c = result.counts[k];
     out(`  ${LABEL[k]}: ${c.done}${c.deferred ? ` · adiados ${c.deferred} (pagamento/estorno em dúvida, pendência aberta ou arquivo preso)` : ""}${c.remaining ? ` · restam ${c.remaining} para as próximas rodadas` : ""}`);
   }
+  // item 2 da conferência de cd142b2: a pasta inalcançável não para mais tudo — mas nunca passa calada
+  if (result.folder) err(`ATENÇÃO: ${result.folder}. ${result.dryRun ? "Na limpeza de verdade, fotos, anexos e documentos ficariam de fora" : "Fotos, anexos e documentos ficaram de fora; IP e e-mail na auditoria foram limpos"} — a Prontidão mostra até a pasta voltar.`);
   if (result.listExported === false) err("ATENÇÃO: a lista de lápides NÃO foi gravada no destino do backup. Rode `pnpm ops:privacy-tombstones --exportar` — a prontidão fica bloqueada até lá.");
-  return 0;
+  return result.status === "partial" ? 1 : 0;
 }
