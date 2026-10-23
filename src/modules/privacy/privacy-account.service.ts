@@ -172,6 +172,29 @@ export async function closeCancelledInRegistry(deletionIds: string[], via: strin
   }
 }
 
+/**
+ * Reconciliador (aprovação 6371761655 do #102): o registro é gravado DEPOIS do commit — se falhou, a linha da Minha conta ficou "em
+ * andamento" com a exclusão já resolvida. Roda no job `privacy-deletions`: cada linha aberta ligada a uma exclusão (`detail.exclusao`) fecha
+ * com o desfecho DELA. "Concluída" só vira "Atendido" se a conta está de fato excluída; pendente e sem ligação não mudam.
+ */
+export async function reconcileAccountRegistry(now = new Date()) {
+  const out = { cancelados: 0, atendidos: 0, recusados: 0 };
+  const open = await db.$queryRaw<{ id: string; exclusao: string }[]>`SELECT id::text, detail->>'exclusao' AS exclusao FROM privacy_requests
+    WHERE channel = 'account' AND kind = 'anonymize' AND status IN ('open', 'in_progress') AND detail ? 'exclusao' ORDER BY number LIMIT 500`;
+  for (const r of open) {
+    const d = await db.accountDeletionRequest.findUnique({ where: { id: r.exclusao }, select: { id: true, status: true, cancelledVia: true, finishedAt: true, blockReasons: true,
+      customer: { select: { deletedAt: true } } } }).catch(() => null);   // id inválido no `detail` → não toca
+    if (!d || d.status === "pending") continue;
+    const at = (d.finishedAt ?? now).toISOString();
+    try {
+      if (d.status === "cancelled" && (await updateAccountDeletionRequest(db, d.id, { status: "cancelled", detail: { canceladoVia: d.cancelledVia ?? "?", reconciliado: true }, now }))) out.cancelados++;
+      else if (d.status === "done" && d.customer.deletedAt && (await updateAccountDeletionRequest(db, d.id, { status: "done", detail: { alreadyAnonymizedAt: at, reconciliado: true }, now }))) out.atendidos++;
+      else if (d.status === "blocked" && (await updateAccountDeletionRequest(db, d.id, { status: "refused", detail: { motivos: d.blockReasons.slice(0, 30), recusadoEm: at, reconciliado: true }, now }))) out.recusados++;
+    } catch (e) { console.warn(`[privacidade] reconciliação do pedido ${r.id.slice(0, 8)} falhou: ${(e as Error)?.name ?? "erro"}`); }
+  }
+  return out;
+}
+
 /** B-A3 da revisão do #103: todo cancelamento (conta, link, "não fui eu") avisa o e-mail da conta — uma sessão roubada não cancela em silêncio. */
 export async function notifyDeletionCancelled(customerId: string) {
   const c = await db.customer.findUnique({ where: { id: customerId }, select: { email: true, deletedAt: true } });

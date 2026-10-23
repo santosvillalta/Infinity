@@ -183,7 +183,8 @@ export async function changeRequestStatusFromPanel(user: SessionUser, raw: unkno
     // MÉDIA-1 da revisão da junção (6370585259): o pedido da Minha conta é do SISTEMA — mudá-lo aqui não muda a exclusão real (que seguiria)
     // e o registro diria o contrário do que aconteceu. Quem cancela é a conta, o link ou o "não fui eu"; o job fecha.
     if (cur.channel === "account")
-      throw new ConflictError(`${requestLabel(cur.number)} foi feito pela Minha conta: o sistema atualiza sozinho (a pessoa cancela pela conta ou pelo link do e-mail). Se passou do prazo, confira com o técnico (pnpm ops:privacy-anonymize … --pedido ${requestLabel(cur.number)}).`, "status");
+      // aprovação 6371761655: NUNCA sugerir anonimizar pelo comando aqui — com a exclusão CANCELADA, isso apagaria quem desistiu
+      throw new ConflictError(`${requestLabel(cur.number)} foi feito pela Minha conta: o sistema atualiza a situação sozinho (a cada hora ele fecha o que a exclusão já resolveu — cancelada, concluída ou bloqueada). Não há nada para fazer aqui. Se passar do prazo e continuar em andamento, peça ao técnico para conferir a exclusão dessa conta — sem anonimizar nada antes de saber se a pessoa cancelou.`, "status");
     if (!REQUEST_NEXT[cur.status]?.includes(p.data.status))
       throw new ConflictError(`${requestLabel(cur.number)} está "${REQUEST_STATUS_LABEL[cur.status]}" e não pode ir para "${REQUEST_STATUS_LABEL[p.data.status]}". Um pedido novo é um registro novo.`, "status");
     const needs = p.data.status === "done" ? doneNeedsCommand(cur.kind, cur.detail ?? {}) : null;

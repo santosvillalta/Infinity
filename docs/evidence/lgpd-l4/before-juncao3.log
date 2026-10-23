@@ -1,0 +1,10 @@
+# Ajuste da aprovação do #102 (0117d5e, comentário 6371761655) — testes rodados ANTES do código. Esperado: falham o texto da recusa (sugeria ops:privacy-anonymize) e o reconciliador (não existe); os 2 que só conferem o que NÃO deve mudar já passam.
+ × tests/db/privacy-l4-join3.test.ts > a recusa do painel diz o que fazer de verdade > pedido da Minha conta: a mensagem NÃO manda anonimizar pelo comando e fala em conferir a exclusão
+   → expected 'LGPD-1 foi feito pela Minha conta: o …' not to match /privacy-anonymize/
+ × tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > fecha cada linha aberta com o desfecho da SUA exclusão; a pendente fica; uma 2ª rodada não muda nada
+   → expected { exclusoes: { done: +0, …(2) }, …(1) } to match object { registro: { …(3) } }
+ ✓ tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > exclusão 'concluída' mas a conta NÃO está excluída: não vira 'Atendido' (fica para a equipe ver)
+ ✓ tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > linha da Minha conta sem exclusão ligada (registro manual, cópia, correção): o reconciliador não toca
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)

@@ -371,3 +371,16 @@ existe (volume montado vazio passa; a amostra da limpeza avisa na Prontidão).
 pegas** (uma escapou na 1ª rodada — o teste das recusas "chave" só olhava o BLOQUEADO; reforçado para exigir o motivo "worker parado").
 Suítes (`after-juncao2.log`): 49 arquivos, 786 passam; as 2 falhas são as conhecidas do Windows. Capturas da tela refeitas (abas novas) e a
 foto nova `11-minha-conta-automatico-*`; no celular a faixa de abas rola para o lado (o mesmo padrão das outras telas do painel).
+
+## 15. Ajuste da aprovação (`0117d5e`, comentário 6371761655): o que a coordenação pediu antes do "sim" visual
+
+Testes antes: `tests/db/privacy-l4-join3.test.ts` (log `docs/evidence/lgpd-l4/before-juncao3.log`).
+- **Texto da recusa no painel:** não sugere mais `pnpm ops:privacy-anonymize … --pedido` para um pedido da Minha conta — com a exclusão
+  CANCELADA, isso levaria a equipe a anonimizar quem desistiu. Diz o que fazer: nada (o sistema fecha sozinho a cada hora); se passar do
+  prazo e continuar em andamento, o técnico confere a exclusão, sem anonimizar nada antes de saber se a pessoa cancelou.
+- **Reconciliador no job `privacy-deletions`** (`reconcileAccountRegistry`, a cada hora): cada linha da Minha conta ainda aberta e ligada a
+  uma exclusão já resolvida fecha com o desfecho DELA — cancelada → "Cancelado"; concluída → "Atendido" (`alreadyAnonymizedAt`) **só** se a
+  conta está de fato excluída; bloqueada → "Recusado" com os motivos. Pendente, sem ligação ou com ligação inválida: não toca. Idempotente
+  (a atualização condicional de sempre). É o que fecha o que um registro que falhou depois do commit (§14, MÉDIA-2) deixou para trás.
+- **Provas:** mutação (`mutacao-juncao3.log`) 4/4 pegas; suítes (`after-juncao3.log`). A tela não mudou (a mensagem só aparece se alguém
+  forçar o envio; o formulário já não existe nessas linhas) — nenhuma captura refeita.

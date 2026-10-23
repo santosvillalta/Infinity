@@ -3,7 +3,7 @@
  * (que reconfere as pré-condições na hora), e apaga das trocas de e-mail o que passou do prazo do "não fui eu". `pnpm tsx src/jobs/privacy-deletions.ts`
  */
 import { db } from "@/lib/db";
-import { runDueDeletions } from "@/modules/privacy/privacy-account.service";
+import { reconcileAccountRegistry, runDueDeletions } from "@/modules/privacy/privacy-account.service";
 import { purgeEmailChanges } from "@/modules/privacy/email-change.service";
 import { isEntrypoint } from "./entrypoint";
 
@@ -13,8 +13,10 @@ export async function run() {
   let failure: unknown = null;
   const exclusoes = await runDueDeletions(now).catch((e: unknown) => { failure = e ?? new Error("falha nas exclusões"); return null; });
   const trocasDeEmail = await purgeEmailChanges(now);
+  // PR-L4 (aprovação 6371761655 do #102): fecha no registro dos pedidos o que a exclusão já resolveu e o registro não acompanhou
+  const registro = await reconcileAccountRegistry(now).catch((e: unknown) => { failure ??= e; return null; });
   if (failure) throw failure;
-  return { exclusoes, trocasDeEmail };
+  return { exclusoes, trocasDeEmail, registro };
 }
 
 if (isEntrypoint(process.argv[1], "privacy-deletions")) {
