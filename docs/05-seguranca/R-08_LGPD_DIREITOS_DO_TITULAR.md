@@ -816,7 +816,7 @@ As 7 MÉDIAS do §14.12 ficaram fechadas. Sobraram 1 MÉDIA, 1 pedido de registr
 | # | Achado | Correção |
 |---|---|---|
 | **MÉDIA-1** | `--pasta` errada (a raiz privada do servidor, a pasta de cima) fazia todas as chaves darem `ENOENT`: "ausentes", marca fechada e as fotos do titular no disco sem referência | (1) Com alguma lápide da lista com arquivo, a pasta tem de **conter** `private/`; senão, recusa (código 2) sem mudar nada. (2) Lápide com arquivos em que **nenhum** foi apagado e **todos** deram `ENOENT`: os arquivos ficam pendentes, a marca **aberta** e o comando sai com erro ("nenhum dos N arquivos está nesta pasta — é a pasta certa?"), salvo `--confirmo-ausentes` (o backup pode ser anterior às fotos; no `restore.sh`, `CONFIRMO_AUSENTES=1`). No `ops:backup-restore` a pasta é a que o próprio comando acabou de criar: ele confirma os ausentes sozinho. (3) Textos: "a pasta que contém `private/`" |
-| **BAIXA-1** | Ciclo de travas raro: a anonimização travava cadastro → pedidos, e o "Pagar"/aprovação tardia trava pedido → (reserva com chave estrangeira para o) cadastro: o Postgres derrubava uma das duas (`40P01`). Resultado seguro, mas sem registro | A anonimização passa a travar na **mesma ordem** do "Pagar": primeiro os **pedidos** (e os orçamentos), depois o **cadastro**, e relê os pedidos já com o cadastro travado (um pedido criado no meio entra na lista e na trava). Sem ciclo. Se o banco ainda assim derrubar a tentativa (`40P01`/`40001`), o comando diz "o banco derrubou esta tentativa por concorrência; nada foi mudado; rode de novo", sem o erro cru. Teste: o "Pagar" segura o pedido e grava a reserva no meio da anonimização; as duas terminam. Registrado no R-138 (item 12) |
+| **BAIXA-1** | Ciclo de travas raro: a anonimização travava cadastro → pedidos, e o "Pagar"/aprovação tardia trava pedido → (reserva com chave estrangeira para o) cadastro: o Postgres derrubava uma das duas (`40P01`). Resultado seguro, mas sem registro | A anonimização passa a travar na **mesma ordem** do "Pagar": primeiro os **pedidos** (e os orçamentos), depois o **cadastro**, e relê os pedidos já com o cadastro travado (um pedido criado no meio entra na lista e na trava). Sem ciclo no **dinheiro** ("Pagar", aprovação tardia, webhook, estorno); ficam dois ciclos raros e seguros fora dele (conversa nova e código de orçamento, §14.14). Se o banco derrubar a tentativa (`40P01`/`40001`), o comando diz "o banco derrubou esta tentativa por concorrência; nada foi mudado; rode de novo", sem o erro cru. Teste: o "Pagar" segura o pedido e grava a reserva no meio da anonimização; as duas terminam. Registrado no R-138 (item 12) |
 
 **Baixas no mesmo push:**
 - `.down.sql`: liga `ON_ERROR_STOP` na 1ª linha (sem ele o `psql` seguia para os `DROP` depois do `RAISE`) e só libera com `lista_salva` **verdadeiro** (`-v lista_salva=0` não libera mais). Ensaio em `rollback-revisao2.log`.
@@ -839,7 +839,24 @@ As 7 MÉDIAS do §14.12 ficaram fechadas. Sobraram 1 MÉDIA, 1 pedido de registr
   o A-B2 isolado, as pré-condições do `--marcar-restaurado` e a marca divergente: todas pegas.
 - **Ensaio** do `.down.sql` (`rollback-revisao2.log`): sem `-v ON_ERROR_STOP` e sem `lista_salva`, recusa e **não** chega aos `DROP`;
   `lista_salva=0` recusa; `lista_salva=1` apaga.
-- **Conferido:** a nova ordem de travas (pedidos → orçamentos → cadastro → pedidos de novo) não cria outro ciclo — o checkout que tinha o
+- **Conferido (corrigido no §14.14):** a nova ordem de travas (pedidos → orçamentos → cadastro → pedidos de novo) não cria ciclo no dinheiro — o checkout que tinha o
   cadastro em `FOR SHARE` só insere pedido NOVO (sem trava em pedido existente), e o "Pagar" e a aprovação tardia travam pedido antes do
   cadastro, como a anonimização; no `ops:backup-restore` a pasta é a criada pelo próprio comando (`folderTrusted`), então a conferência de
   `private/` e o "nenhum arquivo" ficam com quem digita a pasta (`ops:privacy-reapply`, `restore.sh`).
+
+### 14.14 Conferência do delta 2 do #99 (Revisor 2, `ce228cb`): desenho das correções ANTES do código
+
+A MÉDIA-1 e a BAIXA-1 do §14.13 ficaram fechadas. Testes antes: `tests/db/privacy-anonymize-review3.test.ts` (log
+`docs/evidence/lgpd-l2/before-revisao3.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **M-1** | A igualdade "sem diferenciar maiúsculas" do Prisma (`mode: "insensitive"`) vira `ILIKE` **sem escapar** o `_` (e o `%`): **provado por execução** no `before-revisao3.log`. Na anonimização de `a_b@…`, o orçamento de **outra pessoa** (`axb@…`) entrava no titular, era anonimizado e tinha as fotos apagadas — irreversível —, e os códigos e as sessões de consulta dela eram apagados. **O mesmo padrão estava no PR-L1 (já na `main`):** `accountCaseWhere` (`support.service.ts`), o filtro do que a **conta** vê das conversas iniciadas pela loja — usado pela tela do Atendimento **e** pelo arquivo do `ops:privacy-export`. Caso real: a equipe corrige o e-mail de um orçamento de `a_b@…` para `axb@…`; até a próxima mensagem da equipe a conversa continua com a conta `a_b@…`, que (e cujo arquivo "seus dados") via a conversa do orçamento que já é de outra pessoa | Igualdade **exata** sobre o e-mail normalizado nos três pontos da anonimização (`lower(email) = $1` em SQL, sem curinga) e em `accountCaseWhere` (o e-mail da conta é gravado em minúsculas; o do orçamento também, pelo esquema de entrada). O resto das buscas por e-mail do PR-L1 (`quotesForDataSubject`, o cadastro) já era igualdade exata. O SQL espelho (`ACCOUNT_VISIBLE_SQL`) já usava `lower(q.email) = lower(cu.email)`, exato |
+| **V-50** | O §14.13 e o R-138 (12) diziam "sem ciclo": a ordem nova tira o ciclo do **dinheiro**, mas restam dois raros e **seguros** fora dele (conversa nova sobre pedido/orçamento; código de acesso de orçamento), que terminam em `40P01` sem efeito parcial | Texto corrigido no §14.13 e no R-138 (12). A troca para `FOR NO KEY UPDATE` fica de fora desta rodada (mexeria no mapa de travas inteiro, já conferido) |
+
+**Baixas no mesmo push:** o `restore.sh` só confirma ausentes com `CONFIRMO_AUSENTES=1` (antes qualquer valor, até `0`, confirmava); o
+reconhecimento do `40P01` reaproveita a regra do 2FA (`P2034` do Prisma em consulta de modelo, `meta.code` `40P01`/`55P03`) e é testado
+executando; o `ops:backup-restore` avisa quando o pacote não tem `private/` e a lista tem arquivos (os arquivos ficam pendentes); o Manual
+(cap. 10) diz o que fazer quando a lista é recusada por pendência que só existe no backup; o teste do pagamento exige a frase própria
+("não pode ser pago pelo site"). **Ficam (R-138):** cadastro legado com e-mail em maiúscula (igualdade exata, já existia); pedido ou código de
+orçamento enviado durante a anonimização grava depois com o e-mail real (resíduo até a limpeza do PR-L4).
