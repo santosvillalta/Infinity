@@ -29,6 +29,7 @@
 | guardar a cópia de segurança da loja (backup) e testar se ela abre | [10. Backup fora do computador](#10-backup-fora-do-computador-cópia-de-segurança) |
 | ver o faturamento, o lucro e saber de onde vêm os números | [11. Faturamento e lucro](#11-faturamento-e-lucro) |
 | receber um e-mail a cada venda paga | [12. Aviso de venda por e-mail](#12-aviso-de-venda-por-e-mail) |
+| ligar o botão "Entrar com o Google" (uma vez, no lançamento) | [13. Ligar o "Entrar com o Google"](#13-ligar-o-entrar-com-o-google-uma-vez) |
 
 ## Onde fica cada coisa no painel
 O menu tem oito grupos. Cada pessoa vê só os itens que o papel dela permite.
@@ -598,10 +599,14 @@ mesmo pagamento for reprocessado. Se o e-mail falhar, o sistema tenta de novo so
 cliente"); na manutenção, os defeitos marcados e quantas fotos —, **sem nome, e-mail, telefone nem a mensagem do cliente**. O botão leva ao
 orçamento no painel. O que a equipe cria pelo painel não gera aviso.
 
+## 13. Ligar o "Entrar com o Google" (uma vez)
+O botão **"Entrar com o Google"** já existe no site, mas está **desligado**. Ligar não custa nada. Você cria, **uma vez**, uma credencial na sua conta do Google (Google Cloud) e o técnico põe **no servidor** o ID e a chave secreta e liga a chave `CUSTOMER_GOOGLE_SIGNIN`. O passo a passo, com o endereço exato de retorno, o teste e como desligar, está no
+[**Guia: ligar o "Entrar com o Google"**](GUIA_ENTRAR_COM_O_GOOGLE.md). Três regras: **nunca** mande o ID, a chave secreta ou prints dessa tela por chat, e-mail ou WhatsApp; **acrescente à política de privacidade o parágrafo do Google no mesmo dia** em que ligar (ele está em [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois"); e nada disso foi testado com o Google de verdade ainda: o primeiro teste real é a homologação do guia.
+
 ## O que ainda não está neste manual
 - Cadastro de produtos, preços, promoções, estoque e frete (cada tela tem a sua explicação; entram na próxima versão).
 - Importação de vendas do Mercado Livre.
-- Como **ligar o "Entrar com o Google"** e **configurar o e-mail real** (domínio, hospedagem, Resend): ver [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md), "Dever de casa do dono".
+- Como **configurar o e-mail real** (domínio, hospedagem, Resend): ver [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md), "Dever de casa do dono". (O "Entrar com o Google" está no capítulo 13.)
 
 *Este manual é um rascunho e será atualizado a cada etapa. Fontes: os textos do painel de impacto (`config/admin-actions.ts`), `docs/04-pagamentos/CHECKOUT_PRO.md`,
 `docs/03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md`, `docs/07-lancamento/POS_LANCAMENTO.md`, `docs/07-lancamento/NF_EMITIDA_A_MAO.md`,
