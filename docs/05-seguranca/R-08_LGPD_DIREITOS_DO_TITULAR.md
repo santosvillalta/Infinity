@@ -109,7 +109,7 @@ advogado: confirmar que a loja não se enquadra.
 | Melhor Envio | **só CEP de origem e destino e o pacote** (cotação; `melhorenvio-provider.ts`). O sistema **não compra etiqueta**: a expedição é registrada à mão, com transportadora e código (`melhorenvio-logistics.ts`). Se o dono comprar a etiqueta no site da transportadora, é ele quem digita nome e endereço, fora do sistema (entra na política) | operador (cotação) | não |
 | Resend (e-mail) | e-mail e conteúdo do aviso | operador | **sim** (EUA) |
 | Hospedagem e armazenamento (S3 ou Google Drive do backup) | tudo, criptografado no backup | operador | depende do provedor escolhido |
-| Google (login com Google, se ligado) | o Google **envia** nome e e-mail | controlador próprio | sim |
+| Google (login com Google, se ligado) | o Google **envia** e confirma nome e e-mail (e pode ter outros dados do perfil, como foto e idioma, que a loja **não usa nem guarda**) | controlador próprio | sim |
 | ViaCEP | o **CEP** e, na busca por endereço, **UF, cidade e logradouro** digitados | — | não |
 | Provedor de IA — **na main só existe o adaptador da Anthropic** (`src/modules/ai/provider.ts`; a troca para Gemini está nos PRs da IA, abertos) | **Nenhum dado de cliente.** O contexto dos insights (`context-builder.ts`) leva: o insight (tipo, título e descrição); o produto (nome, SKU, situação, estoque, ofertas e preços, mudanças de preço em 120 dias, promoções, a *natureza* dos fatos dos últimos 90 dias, sem autor nem texto livre) e números de venda; **custo, lucro e margem só se quem pediu tiver permissão de finanças e custos**; comparação site × Mercado Livre; o funil do site (contagem de sessões); e, no insight de busca, o termo **saneado** com números agregados e os produtos clicados | operador | **sim** (EUA) |
 
@@ -404,7 +404,7 @@ decisões que dependem de código novo para os PRs seguintes).
 ### 12.2 O que entra
 1. **Texto da política** (D-1), em linguagem simples, escrito a partir do que o código faz (§2.1, §2.4) e dos prazos do §8, e **revisto por uma segunda
    leitura independente contra o código**. Os dados que só o dono sabe (razão social, CNPJ, endereço, nome de quem atende, provedores de hospedagem
-   e de backup) e as frases **condicionais** (login com o Google, inteligência artificial, país da hospedagem) ficam marcados `[PREENCHER: …]`.
+   e de backup) e as frases **condicionais** (inteligência artificial, WhatsApp, país da hospedagem) ficam marcados `[PREENCHER: …]`.
    As frases que **ainda não são verdade no sistema** (apagar ou anonimizar a pedido, mandar uma cópia com as anotações internas, teto de 12 meses do backup, IP do
    login de cliente, carência de 7 dias da exclusão) **não estão no texto**: a seção 7 só promete **analisar e responder em até 15 dias**, dizendo o que foi feito, o que
    ficou guardado, por qual motivo e até quando. Elas ficam na seção "Para acrescentar depois" do arquivo (a de apagar/anonimizar só entra com o PR-L2 provado, a da cópia só com o PR-L1 e leitura humana do arquivo antes de enviar), cada uma com a condição para entrar. O e-mail do canal **não** é digitado na política: o
