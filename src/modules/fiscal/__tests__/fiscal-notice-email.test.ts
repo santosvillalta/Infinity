@@ -22,8 +22,8 @@ describe("declarada: a trava fiscal foi LIBERADA", () => {
     expect(e.text).not.toMatch(/Isso libera a trava/);
     expect(e.text).toMatch(/Responsável informado[^\n]*Eduardo \(dono\)/);
     expect(e.text).toMatch(/digitada num terminal/);
-    expect(e.text).toMatch(/Máquina[^\n]*srv-…/);                    // o nome inteiro fica só na auditoria (o e-mail vai a um provedor fora do país)
-    expect(e.text).toMatch(/Usuário do sistema[^\n]*dep…/);
+    expect(e.text).toMatch(/Máquina[^\n]*srv…ja/);                    // o nome inteiro fica só na auditoria (o e-mail vai a um provedor fora do país)
+    expect(e.text).toMatch(/Usuário do sistema[^\n]*de…oy/);
     expect(e.text).not.toMatch(/srv-loja|deploy/);
     expect(e.text).toMatch(/Se não foi você[\s\S]*só informativo/);
     expect(e.text).not.toMatch(/Motivo/);

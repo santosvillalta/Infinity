@@ -74,7 +74,7 @@ describe("declarar num terminal avisa o dono", () => {
     expect(n).toHaveLength(1);
     expect(n[0]!.after).toMatchObject({ about: "declared", result: "sent", sender: "fake" });
     expect((n[0]!.after as { destinos: unknown[] }).destinos).toEqual(expect.arrayContaining([
-      { chave: "alerts_email", para: "a***@exemplo.com", resultado: "sent", mensagem: "msg-123" }, { chave: "owner_email", para: "d***@exemplo.com", resultado: "sent", mensagem: "msg-123" }]));
+      expect.objectContaining({ chave: "alerts_email", para: "a***@exemplo.com", resultado: "sent", mensagem: "msg-123" }), expect.objectContaining({ chave: "owner_email", para: "d***@exemplo.com", resultado: "sent", mensagem: "msg-123" })]));
     expect(JSON.stringify(n)).not.toMatch(/alertas@|dono@/);                  // o endereço inteiro nunca fica na auditoria
     expect(r.out).toMatch(/Avisando o dono por e-mail/);
     expect(r.out).toMatch(/Aviso ao dono: e-mail de alerta aceito pelo provedor/);
@@ -157,17 +157,17 @@ describe("falha de envio nunca desfaz a declaração, mas fica auditada", () => 
     setEmailSenderForTests(never);
     const t0 = Date.now();
     const r = await notifyOwnerFiscalChange({ kind: "declared", by: "Eduardo (dono)", origem: ORIGEM, registro: null }, { timeoutMs: 60 });
-    expect(r).toBe("unknown");
+    expect(r.result).toBe("unknown");
     expect(Date.now() - t0).toBeLessThan(5_000);
     expect((await notices())[0]!.after).toMatchObject({ about: "declared", result: "unknown" });
-    const c = await declare("DECLARO", { notify: async () => "unknown" as never });
+    const c = await declare("DECLARO", { notify: async () => ({ result: "unknown", aceitos: 0, total: 1, para: [] }) as never });
     expect(c.code).toBe(0);
     expect(c.out).toMatch(/Aviso ao dono: NÃO foi possível confirmar[^\n]*pode ter saído ou não/);
   });
   it("sem endereço público do site: 'no_public_url' (auditado); declaração intacta", async () => {
     const { notifyOwnerFiscalChange } = await import("@/modules/fiscal/fiscal-notice");
     const r = await notifyOwnerFiscalChange({ kind: "revoked", by: "Eduardo (dono)", origem: ORIGEM, registro: null }, { site: "isso nao e um endereco" });
-    expect(r).toBe("no_public_url");
+    expect(r.result).toBe("no_public_url");
     expect(sent).toHaveLength(0);
     expect((await notices())[0]!.after).toMatchObject({ about: "revoked", result: "no_public_url" });
   });
@@ -231,15 +231,36 @@ describe("o aviso é ligado ao registro CERTO (revisão do #98, M-1)", () => {
     await declare();
     const legit = await db.auditLog.findFirstOrThrow({ where: { action: "fiscal.manual_invoice.declared", id: { not: forged.id } } });
     expect((await notices())[0]!.after).toMatchObject({ registro: legit.id });
-    const s = await securityAuditSummary({ since: new Date(Date.now() - 3_600_000), until: new Date(Date.now() + 7_200_000) });
-    const f = s.recent.find((x) => x.action === "fiscal.manual_invoice.declared" && /Forjado|NÃO REGISTRADO/.test(x.detail ?? "") && x.at.getTime() > Date.now());
+    const s = await securityAuditSummary({ since: new Date(Date.now() - 3_600_000) });                       // até "agora": a linha futura aparece assim mesmo
+    const f = s.recent.find((x) => x.action === "fiscal.manual_invoice.declared" && x.at.getTime() > Date.now());
     expect(f?.detail).toMatch(/NÃO REGISTRADO/);
+    expect(f?.detail).toMatch(/DATA NO FUTURO/);
   });
-  it("uma declaração com `createdAt` no futuro não vence a revogação: a prontidão segue mostrando 'revogada'", async () => {
-    await declare(); await revoke();
-    await db.auditLog.create({ data: { actorType: "system", action: "fiscal.manual_invoice.declared", entityType: "fiscal", entityId: "manual_invoice",
-      after: { declaredAt: "2026-10-18", by: "Eduardo (dono)", via: "terminal" }, createdAt: new Date(Date.now() + 3_600_000) } });
-    expect(await fiscalRecordProblem({ FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-18", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" })).toMatch(/revogada/);
+  const ENVF = { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-18", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" };
+  const forge = (action: string, plusMs: number) => db.auditLog.create({ data: { actorType: "system", action, entityType: "fiscal", entityId: "manual_invoice",
+    after: action.endsWith("revoked") ? { revokedAt: "2026-10-18", by: "Eduardo (dono)", via: "terminal" } : { declaredAt: "2026-10-18", by: "Eduardo (dono)", via: "terminal" }, createdAt: new Date(Date.now() + plusMs) } });
+  it("MÉDIA-1: a REVOGAÇÃO nunca é ignorada, mesmo com a hora adiantada alguns minutos (relógios diferentes): a prontidão segue 'revogada'", async () => {
+    await declare();
+    await forge("fiscal.manual_invoice.revoked", 2 * 60_000);
+    expect(await fiscalRecordProblem(ENVF)).toMatch(/revogada/);
+  });
+  it("MÉDIA-1: registro fiscal (declaração OU revogação) com data além de agora + 5 min ⇒ BLOQUEADO 'data no futuro' (não é ignorado, nem libera a trava)", async () => {
+    await declare();
+    const legit = await db.auditLog.findFirstOrThrow({ where: { action: "fiscal.manual_invoice.declared" } });
+    expect(await fiscalRecordProblem({ ...ENVF, FISCAL_MANUAL_INVOICE_DECLARED_AT: (legit.after as { declaredAt: string }).declaredAt })).toBeNull();     // controle: a declaração de verdade vale
+    await forge("fiscal.manual_invoice.declared", 3_600_000);
+    expect(await fiscalRecordProblem(ENVF)).toMatch(/data no futuro/);
+    await db.auditLog.deleteMany({ where: { action: "fiscal.manual_invoice.declared", createdAt: { gt: new Date() } } });
+    await forge("fiscal.manual_invoice.revoked", 3_600_000);
+    expect(await fiscalRecordProblem(ENVF)).toMatch(/data no futuro/);
+  });
+  it("MÉDIA-1: o relatório de segurança SEMPRE lista registro fiscal com data no futuro, marcado, mesmo com o período terminando agora", async () => {
+    await forge("fiscal.manual_invoice.declared", 3_600_000);
+    const s = await securityAuditSummary({ since: new Date(Date.now() - 3_600_000) });
+    const f = s.recent.find((x) => x.action === "fiscal.manual_invoice.declared");
+    expect(f?.detail).toMatch(/ATENÇÃO: DATA NO FUTURO/);
+    const so = await securityAuditSummary({ since: new Date(Date.now() - 3_600_000), action: "fiscal.manual_invoice.revoked" });   // o filtro por ação continua valendo
+    expect(so.recent.find((x) => x.action === "fiscal.manual_invoice.declared")).toBeUndefined();
   });
 });
 
@@ -275,5 +296,56 @@ describe("o relatório de segurança mostra o aviso", () => {
     expect(details.some((d) => /não se aplica \(ensaio: não avisa por desenho\)/.test(d))).toBe(true);
     expect(details.some((d) => /não se aplica \(registro anterior ao aviso por e-mail\)/.test(d))).toBe(true);
     expect(details.some((d) => /NÃO REGISTRADO/.test(d))).toBe(false);
+  });
+});
+
+describe("MÉDIA-2: o destino do aviso se confere por impressão (HMAC), não pela máscara", () => {
+  const since = () => new Date(Date.now() - 3_600_000);
+  it("a auditoria guarda uma impressão curta do endereço (nunca o endereço) e o relatório diz 'confere com o destino atual'", async () => {
+    await declare();
+    const dest = ((await notices())[0]!.after as { destinos: { ref: string }[] }).destinos;
+    expect(dest.every((d) => /^[0-9a-f]{16}$/.test(d.ref))).toBe(true);
+    expect(JSON.stringify(dest)).not.toMatch(/alertas@|dono@/);
+    const row = (await securityAuditSummary({ since: since() })).recent.find((x) => x.action === "alert.fiscal_notice");
+    expect(row?.detail).toMatch(/confere com o destino atual/);
+    expect(row?.detail).not.toMatch(/NÃO CONFERE/);
+  });
+  it("conta com a MESMA inicial no MESMO provedor (máscara idêntica) ou destino trocado depois: o relatório diz 'NÃO CONFERE'", async () => {
+    await declare();
+    await setting("notifications.alerts_email", "arquivo@exemplo.com");                     // "a***@exemplo.com", igual à máscara de alertas@exemplo.com
+    const row = (await securityAuditSummary({ since: since() })).recent.find((x) => x.action === "alert.fiscal_notice");
+    expect(row?.detail).toMatch(/a\*\*\*@exemplo\.com[^;]*NÃO CONFERE/);
+    expect(row?.detail).toMatch(/d\*\*\*@exemplo\.com[^;]*confere com o destino atual/);    // o outro destino não mudou
+  });
+});
+
+describe("baixas da conferência do delta do #98", () => {
+  it("1 de 2 endereços aceito e 1 recusado: resultado 'sent', a tela diz '1 de 2' e qual não foi confirmado, e a auditoria guarda cada resultado", async () => {
+    const mixed: EmailSender = { id: "fake", isConfigured: () => true, send: async (m) => { if (m.to === OWNER) throw new Error("Resend 422"); sent.push(m); return { id: "msg-1" }; } };
+    setEmailSenderForTests(mixed);
+    const r = await declare();
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/aceito pelo provedor em 1 de 2 endereço/);
+    expect(r.out).toMatch(/NÃO confirmado em: d\*\*\*@exemplo\.com/);
+    const d = ((await notices())[0]!.after as { result: string; destinos: { resultado: string }[] });
+    expect(d.result).toBe("sent");
+    expect(d.destinos.map((x) => x.resultado).sort()).toEqual(["failed", "sent"]);
+  });
+  it("o 2º endereço não responde a tempo: o 1º continua 'sent' na auditoria (o progresso não se perde no prazo) e o 2º fica 'unknown'", async () => {
+    const { notifyOwnerFiscalChange } = await import("@/modules/fiscal/fiscal-notice");
+    const slowSecond: EmailSender = { id: "fake", isConfigured: () => true, send: (m) => (m.to === ALERTS ? Promise.resolve({ id: "msg-1" }) : new Promise(() => undefined)) };
+    setEmailSenderForTests(slowSecond);
+    const r = await notifyOwnerFiscalChange({ kind: "declared", by: "Eduardo (dono)", origem: ORIGEM, registro: null }, { timeoutMs: 80 });
+    expect(r.result).toBe("sent");
+    expect(r.aceitos).toBe(1);
+    const dest = (await notices())[0]!.after as { destinos: { chave: string; resultado: string }[] };
+    expect(dest.destinos.find((x) => x.chave === "alerts_email")?.resultado).toBe("sent");
+    expect(dest.destinos.find((x) => x.chave === "owner_email")?.resultado).toBe("unknown");
+  });
+  it("registro fiscal com `via` estranha não é chamado de 'anterior ao aviso': o relatório diz 'via desconhecida'", async () => {
+    await db.auditLog.create({ data: { actorType: "system", action: "fiscal.manual_invoice.declared", entityType: "fiscal", entityId: "manual_invoice", after: { declaredAt: "2026-10-18", by: "X", via: "algo-novo" } } });
+    const row = (await securityAuditSummary({ since: new Date(Date.now() - 3_600_000) })).recent.find((x) => x.action === "fiscal.manual_invoice.declared");
+    expect(row?.detail).toMatch(/via desconhecida/);
+    expect(row?.detail).not.toMatch(/anterior ao aviso/);
   });
 });
