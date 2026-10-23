@@ -807,3 +807,25 @@ em produção).
   "Pagar" e o Checkout Pro conferem a lápide **antes** de devolver a tentativa ou a sessão existente; a exportação da lápide pela conta continua
   com as mesmas exportações do `order-access` (guarda do R-71 intacta); cobranças descobertas depois (dinheiro que chega) seguem o R-37
   (exceção visível), sem cobrança nova.
+
+### 14.13 Conferência do delta do #99 (Revisor 2, `cc31ec7`): desenho das correções ANTES do código
+
+As 7 MÉDIAS do §14.12 ficaram fechadas. Sobraram 1 MÉDIA, 1 pedido de registro e baixas. Testes antes: `tests/db/privacy-anonymize-review2.test.ts`
+(log `docs/evidence/lgpd-l2/before-revisao2.log`).
+
+| # | Achado | Correção |
+|---|---|---|
+| **MÉDIA-1** | `--pasta` errada (a raiz privada do servidor, a pasta de cima) fazia todas as chaves darem `ENOENT`: "ausentes", marca fechada e as fotos do titular no disco sem referência | (1) Com alguma lápide da lista com arquivo, a pasta tem de **conter** `private/`; senão, recusa (código 2) sem mudar nada. (2) Lápide com arquivos em que **nenhum** foi apagado e **todos** deram `ENOENT`: os arquivos ficam pendentes, a marca **aberta** e o comando sai com erro ("nenhum dos N arquivos está nesta pasta — é a pasta certa?"), salvo `--confirmo-ausentes` (o backup pode ser anterior às fotos; no `restore.sh`, `CONFIRMO_AUSENTES=1`). No `ops:backup-restore` a pasta é a que o próprio comando acabou de criar: ele confirma os ausentes sozinho. (3) Textos: "a pasta que contém `private/`" |
+| **BAIXA-1** | Ciclo de travas raro: a anonimização travava cadastro → pedidos, e o "Pagar"/aprovação tardia trava pedido → (reserva com chave estrangeira para o) cadastro: o Postgres derrubava uma das duas (`40P01`). Resultado seguro, mas sem registro | A anonimização passa a travar na **mesma ordem** do "Pagar": primeiro os **pedidos** (e os orçamentos), depois o **cadastro**, e relê os pedidos já com o cadastro travado (um pedido criado no meio entra na lista e na trava). Sem ciclo. Se o banco ainda assim derrubar a tentativa (`40P01`/`40001`), o comando diz "o banco derrubou esta tentativa por concorrência; nada foi mudado; rode de novo", sem o erro cru. Teste: o "Pagar" segura o pedido e grava a reserva no meio da anonimização; as duas terminam. Registrado no R-138 (item 12) |
+
+**Baixas no mesmo push:**
+- `.down.sql`: liga `ON_ERROR_STOP` na 1ª linha (sem ele o `psql` seguia para os `DROP` depois do `RAISE`) e só libera com `lista_salva` **verdadeiro** (`-v lista_salva=0` não libera mais). Ensaio em `rollback-revisao2.log`.
+- `--marcar-restaurado` (marca `manual`, o único caminho para um banco que não veio pelos dois restores): antes de aplicar qualquer lápide, roda as **pré-condições** de cada titular que ainda tem dado no banco; com pedido, cobrança ou conversa em aberto, recusa tudo (lista plantada num banco vivo não anonimiza quem tem pedido em aberto). Um titular sem nada em aberto ainda pode ser anonimizado por uma lista plantada: fica no R-138.
+- Pagamento × acesso: o pedido de **outra conta viva** cuja foto tem o e-mail anonimizado abre pela sessão (só fecha por cadastro excluído); o pagamento agora recusa com o motivo ("este pedido não pode ser pago pelo site; fale conosco") em vez de "pedido não encontrado". Pedido de cadastro excluído continua "não encontrado".
+- Orçamentos do titular travados (`FOR UPDATE`) junto com os pedidos: uma aprovação no meio espera e, depois, já não tem acesso (o e-mail do orçamento mudou).
+- Reaplicação: marca de cupom da lista com o **mesmo id** e dados diferentes dos do banco aparece na saída e na auditoria (`marcasDivergentes`), em vez de sumir no `skipDuplicates`.
+- `setPrivateFileStorageForTests` recusa em produção, como as outras costuras de teste de dinheiro.
+- Teste do A-B2 isolado (código emitido antes, só a foto anonimizada, cadastro vivo) e as corridas exigem `NotFoundError` (um `40P01` não passa mais por "recusado").
+- A migration foi **editada no lugar** nesta revisão (sem a chave estrangeira de `coupons`, `CHECK NOT VALID`): um banco de desenvolvimento ou de E2E que aplicou a versão de `7c134d2` tem de ser **recriado**. A loja não abriu e o PR não está na `main`: nenhum banco real a aplicou.
+
+**Fica (R-138):** o `linked` do orçamento convertido para um cadastro excluído (sub: exige a equipe aprovar e converter à mão um orçamento já anonimizado, digitando um e-mail) e as pré-condições lidas sem a trava do pedido (observação órfã, `provider_refund_observations`, troca de estado da sessão: janela de milissegundos, resultado visível).
