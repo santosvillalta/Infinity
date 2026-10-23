@@ -240,10 +240,11 @@ describe("§15.3 trocar e-mail", () => {
     await flush();
     expect(linkIn(a.email, "/conta/nao-fui-eu")).toBeTruthy();
     expect(mail.sent.some((m) => m.to === "novo.endereco.l3@exemplo.com" && /trocado/i.test(m.subject))).toBe(true);
-    // requisito 6 da auditoria do Google: entrar com o Google usando o e-mail ANTIGO cria uma conta nova, vazia
+    // requisito 6 da auditoria do Google: o e-mail ANTIGO já não leva a esta conta — com o #101, fora do Gmail o Google pede o código ao
+    // próprio e-mail antes de criar qualquer coisa, e o que ele criaria é uma conta NOVA (nenhuma linha tem mais o e-mail antigo)
     const g = await signInWithVerifiedEmail({ email: a.email, name: "Quem Tem o Antigo" }, "google");
-    expect(g).toMatchObject({ ok: true, created: true });
-    if (g.ok) expect(g.customerId).not.toBe(a.id);
+    expect(g).toMatchObject({ ok: false, reason: "code" });
+    expect(await db.customer.count({ where: { email: a.email } })).toBe(0);
   });
 
   it("R-99/R-104: e-mail novo que já existe (visitante, não confirmada, excluída) ou só em orçamento → mesma resposta, NENHUM código ao novo, aviso a ele; nada muda", async () => {

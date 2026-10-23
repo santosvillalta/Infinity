@@ -46,10 +46,21 @@ async function start(back = "/minha-conta") {
 }
 const finish = (s: { cookie: string; url: URL }, extra: Record<string, string> = {}) =>
   G.finishGoogleSignIn({ code: "codigo-do-google", state: s.url.searchParams.get("state")!, ...extra }, s.cookie, { ip: IP });
+/**
+ * M-1 (LOGIN_GOOGLE.md §10) e revisão do #101 (6361035142, item 1): fora do Gmail TODA entrada — com ou sem linha — pede o código do
+ * e-mail; com ele, valem as regras do §3. O ajudante faz a volta, lê o código e confirma (as regras da conta continuam conferidas).
+ */
 async function signIn(email: string, o: { verified?: boolean; name?: string | null } = {}) {
   idp.next = identity(email, o);
-  return finish(await start());
+  const r = await finish(await start());
+  if (r.ok || r.reason !== "code") return r;
+  await flush();
+  const to = email.trim().toLowerCase();
+  const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === to).at(-1)!.text)![1]!;
+  const c = await G.confirmGoogleSignInCode({ code }, r.ticket, { ip: IP });
+  return c.ok ? { ok: true as const, session: c.session, created: c.created } : c;
 }
+const signInExisting = signIn;
 const row = (email: string) => db.customer.findUnique({ where: { email }, select: { id: true, name: true, phone: true, document: true, documentType: true, isGuest: true, emailVerifiedAt: true, passwordHash: true, pendingSignupHash: true } });
 const audits = (id: string, action: string) => db.auditLog.findMany({ where: { entityType: "customer", entityId: id, action } });
 
@@ -79,13 +90,13 @@ describe("chave e início do fluxo", () => {
   it("início: PKCE S256 e o destino filtrado; a volta usa o verificador certo e o endereço de retorno da loja", async () => {
     const s = await start("/checkout");
     expect(s.url.searchParams.get("redirectUri")).toBe(`${env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/entrar/google/retorno`);
-    idp.next = identity("pkce@exemplo.com");
+    idp.next = identity("pkce.ficticio@gmail.com");   // Gmail: a 2ª volta (linha já criada pela 1ª) entra direto (M-1)
     const r = await finish(s);
     expect(r).toMatchObject({ ok: true, back: "/checkout" });
     expect(pkceChallenge(idp.calls[0]!.codeVerifier)).toBe(s.url.searchParams.get("codeChallenge"));
     expect(idp.calls[0]!.nonce).toBe(s.url.searchParams.get("nonce"));
     const fora = await start("https://outro.exemplo.com/roubo");
-    idp.next = identity("pkce@exemplo.com");
+    idp.next = identity("pkce.ficticio@gmail.com");
     expect(await finish(fora)).toMatchObject({ ok: true, back: "/minha-conta" });          // destino externo vira o padrão
   });
 });
@@ -111,7 +122,7 @@ describe("regras da conta pelo e-mail comprovado", () => {
 
   it("conta JÁ comprovada: só abre a sessão — nome, telefone, documento e senha ficam", async () => {
     const c = await db.customer.create({ data: { email: "comprovada@exemplo.com", name: "Nome Antigo", phone: "11911112222", document: "52998224725", documentType: "cpf", passwordHash: "hash-existente", emailVerifiedAt: new Date("2026-09-01T00:00:00Z") } });
-    expect(await signIn("comprovada@exemplo.com", { name: "Outro Nome" })).toMatchObject({ ok: true, created: false });
+    expect(await signInExisting("comprovada@exemplo.com", { name: "Outro Nome" })).toMatchObject({ ok: true, created: false });
     expect(await row("comprovada@exemplo.com")).toMatchObject({ name: "Nome Antigo", phone: "11911112222", document: "52998224725", passwordHash: "hash-existente" });
     expect(await audits(c.id, "customer.email_verified")).toHaveLength(0);
     expect(await audits(c.id, "customer.login_google")).toHaveLength(1);
@@ -119,7 +130,7 @@ describe("regras da conta pelo e-mail comprovado", () => {
 
   it("linha de VISITANTE (compra sem conta) vira conta: telefone e documento de quem comprou saem (R-104, R-106 c); nome do Google", async () => {
     const c = await db.customer.create({ data: { email: "visitante@exemplo.com", name: "Quem Comprou", phone: "11933334444", document: "52998224725", documentType: "cpf", isGuest: true } });
-    expect(await signIn("visitante@exemplo.com", { name: "Dona Real" })).toMatchObject({ ok: true, created: false });
+    expect(await signInExisting("visitante@exemplo.com", { name: "Dona Real" })).toMatchObject({ ok: true, created: false });
     expect(await row("visitante@exemplo.com")).toMatchObject({ name: "Dona Real", phone: null, document: null, documentType: null, isGuest: false });
     expect((await row("visitante@exemplo.com"))!.emailVerifiedAt).toBeInstanceOf(Date);
     const a = await audits(c.id, "customer.guest_data_cleared");
@@ -136,7 +147,7 @@ describe("regras da conta pelo e-mail comprovado", () => {
     await flush();
     const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === email).at(-1)!.text)![1]!;
     expect((await row(email))!.pendingSignupHash).not.toBeNull();
-    expect(await signIn(email, { name: "Dona do E-mail" })).toMatchObject({ ok: true });
+    expect(await signInExisting(email, { name: "Dona do E-mail" })).toMatchObject({ ok: true });
     expect(await row(email)).toMatchObject({ name: "Dona do E-mail", pendingSignupHash: null, passwordHash: null, isGuest: false });
     expect(await Auth.confirmEmail({ code }, s.ticket, { ip: IP })).toMatchObject({ ok: false });   // a confirmação alheia não vale
     expect((await row(email))!.passwordHash).toBeNull();
@@ -175,11 +186,11 @@ describe("falhas e repetição", () => {
 
   it("volta REPETIDA (recarregar o retorno com o mesmo cookie): a segunda é recusada e o Google não é chamado de novo", async () => {
     const s = await start();
-    idp.next = identity("repetida@exemplo.com");
+    idp.next = identity("repetida.ficticia@gmail.com");   // Gmail: a volta abre a sessão direto (fora dele, pede código)
     expect(await finish(s)).toMatchObject({ ok: true });
     expect(await finish(s)).toMatchObject({ ok: false, reason: "invalid" });
     expect(idp.calls).toHaveLength(1);
-    expect(await db.customerSession.count({ where: { customer: { email: "repetida@exemplo.com" } } })).toBe(1);
+    expect(await db.customerSession.count({ where: { customer: { email: "repetida.ficticia@gmail.com" } } })).toBe(1);
   });
 
   it("Google FORA (erro ou demora na troca do code): recusa 'provider', nada é gravado", async () => {
@@ -191,12 +202,12 @@ describe("falhas e repetição", () => {
     expect(await db.customer.count()).toBe(before);
   });
 
-  it("duas voltas AO MESMO TEMPO para o mesmo e-mail novo: as duas entram, UMA conta só", async () => {
+  it("duas voltas AO MESMO TEMPO para o mesmo e-mail novo (Gmail): as duas entram, UMA conta só (a perdedora relê a linha criada)", async () => {
     const a = await start(); const b = await start();
-    idp.next = identity("concorrente@exemplo.com");
+    idp.next = identity("concorrente.ficticio@gmail.com");
     const [ra, rb] = await Promise.all([finish(a), finish(b)]);
     expect(ra.ok && rb.ok).toBe(true);
-    expect(await db.customer.count({ where: { email: "concorrente@exemplo.com" } })).toBe(1);
+    expect(await db.customer.count({ where: { email: "concorrente.ficticio@gmail.com" } })).toBe(1);
   });
 });
 
@@ -205,8 +216,8 @@ describe("revisão do PR #58 (b3dad53) — correções", () => {
     const email = "legado@exemplo.com"; const SENHA_ALHEIA = "senha do cadastro antigo azul";
     const c = await db.customer.create({ data: { email, name: "Quem Cadastrou", passwordHash: await hashPassword(SENHA_ALHEIA), passwordChangedAt: new Date("2026-09-01T00:00:00Z") } });
     await db.customerSession.create({ data: { customerId: c.id, tokenHash: "x".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) } });
-    expect(await signIn(email, { name: "Dona do E-mail" })).toMatchObject({ ok: true, created: false });
-    const after = await db.customer.findUniqueOrThrow({ where: { email }, select: { passwordHash: true, passwordChangedAt: true, emailVerifiedAt: true, name: true } });
+    expect(await signInExisting(email, { name: "Dona do E-mail" })).toMatchObject({ ok: true, created: false });
+    const after =await db.customer.findUniqueOrThrow({ where: { email }, select: { passwordHash: true, passwordChangedAt: true, emailVerifiedAt: true, name: true } });
     expect(after).toMatchObject({ passwordHash: null, passwordChangedAt: null, name: "Dona do E-mail" });
     expect(after.emailVerifiedAt).toBeInstanceOf(Date);
     expect(await db.customerSession.count({ where: { customerId: c.id, tokenHash: "x".repeat(64), revokedAt: null } })).toBe(0);   // a sessão antiga caiu
@@ -217,7 +228,7 @@ describe("revisão do PR #58 (b3dad53) — correções", () => {
   it("BAIXA-1: conta já comprovada — o Google também apaga a marca do R-99 de um cadastro alheio recente (como o login com senha)", async () => {
     const email = "comprovada.marca@exemplo.com";
     await db.customer.create({ data: { email, name: "Dona", emailVerifiedAt: new Date("2026-09-01T00:00:00Z"), pendingSignupHash: "marca-de-outra-pessoa", pendingSignupUntil: new Date(Date.now() + 3_600_000) } });
-    expect(await signIn(email)).toMatchObject({ ok: true, created: false });
+    expect(await signInExisting(email)).toMatchObject({ ok: true, created: false });
     expect(await db.customer.findUniqueOrThrow({ where: { email }, select: { pendingSignupHash: true, pendingSignupUntil: true } })).toEqual({ pendingSignupHash: null, pendingSignupUntil: null });
   });
 

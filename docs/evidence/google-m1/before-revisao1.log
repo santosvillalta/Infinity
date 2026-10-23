@@ -1,0 +1,132 @@
+# Google M-1, revisão 1 (6361035142) — testes ANTES da correção (head f141181): código na criação fora do Gmail, opção codeProven de fora, comprovante assinado, nome com bidi no checkout e no orçamento
+# gerado em 2026-10-23T09:27:15.432Z
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-m1-domain.test.ts
+
+stderr | tests/db/google-m1-domain.test.ts > B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500 > transação derrubada → reason 'provider', nenhuma sessão
+[google] falha ao entrar: Error
+
+ ❯ tests/db/google-m1-domain.test.ts (16 tests | 3 failed) 8407ms
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > e-mail NOVO fora do Gmail (revisão do #101, item 1): também pede o código — nada é criado antes dele (sem pré-cadastro por quem tinha o endereço antes) 45ms
+     → expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > baixa 4 da revisão: a opção de 'código já conferido' não é aceita de fora — chamar com ela ainda pede o código 32ms
+     → expected { ok: true, …(3) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+   × M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > baixa 5 da revisão: o comprovante do código é ASSINADO — cookie forjado ou vencido não vale e não gasta tentativa de ninguém 43ms
+     → sealGoogleCodeTicket is not a function
+   ✓ B-1: titular anonimizado (PR-L2) → Google com o e-mail antigo = conta NOVA, vazia > id novo, created: true, nada antigo visível, e o limite do cupom continua contando o uso antigo 805ms
+stdout | src/lib/__tests__/invisible-names.test.ts
+
+ ❯ src/lib/__tests__/invisible-names.test.ts (3 tests | 2 failed) 27ms
+   × nome com caractere invisível ou de direção > checkout recusa; nome comum passa 21ms
+     → "Fulano‮omlac": expected true to be false // Object.is equality
+   × nome com caractere invisível ou de direção > pedido de orçamento recusa; nome comum passa 2ms
+     → "Fulano‮omlac": expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/invisible-names.test.ts > nome com caractere invisível ou de direção > checkout recusa; nome comum passa
+AssertionError: "Fulano‮omlac": expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/__tests__/invisible-names.test.ts:22:116
+     20|   it("checkout recusa; nome comum passa", () => {
+     21|     const base = { email: "cliente@exemplo.com", phone: "11999990000",…
+     22|     for (const name of BAD) expect(checkoutInputSchema.safeParse({ ...…
+       |                                                                                                                    ^
+     23|     expect(checkoutInputSchema.safeParse({ ...base, name: "José da Sil…
+     24|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/lib/__tests__/invisible-names.test.ts > nome com caractere invisível ou de direção > pedido de orçamento recusa; nome comum passa
+AssertionError: "Fulano‮omlac": expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/__tests__/invisible-names.test.ts:28:115
+     26|   it("pedido de orçamento recusa; nome comum passa", () => {
+     27|     const base = { email: "cliente@exemplo.com", phone: "11999990000",…
+     28|     for (const name of BAD) expect(quoteRequestSchema.safeParse({ ...b…
+       |                                                                                                                   ^
+     29|     expect(quoteRequestSchema.safeParse({ ...base, name: "José da Silv…
+     30|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > e-mail NOVO fora do Gmail (revisão do #101, item 1): também pede o código — nada é criado antes dele (sem pré-cadastro por quem tinha o endereço antes)
+AssertionError: expected { ok: true, session: { …(2) }, …(2) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "code",
++   "ok": true,
+  }
+
+ ❯ tests/db/google-m1-domain.test.ts:178:15
+    176|     const email = "novo.dominio@exemplo.com";
+    177|     const r = await signIn(email, "Dona Nova");
+    178|     expect(r).toMatchObject({ ok: false, reason: "code" });
+       |               ^
+    179|     if (r.ok || r.reason !== "code") throw new Error("x");
+    180|     expect(await db.customer.findUnique({ where: { email } })).toBeNul…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > baixa 4 da revisão: a opção de 'código já conferido' não é aceita de fora — chamar com ela ainda pede o código
+AssertionError: expected { ok: true, …(3) } to match object { ok: false, reason: 'code' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "code",
++   "ok": true,
+  }
+
+ ❯ tests/db/google-m1-domain.test.ts:194:93
+    192|     await db.customer.create({ data: { email, name: "Dona", emailVerif…
+    193|     const call = Auth.signInWithVerifiedEmail as unknown as (i: unknow…
+    194|     expect(await call({ email, name: "Quem Tinha Antes" }, "google", {…
+       |                                                                                             ^
+    195|   });
+    196|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/google-m1-domain.test.ts > M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > baixa 5 da revisão: o comprovante do código é ASSINADO — cookie forjado ou vencido não vale e não gasta tentativa de ninguém
+TypeError: sealGoogleCodeTicket is not a function
+ ❯ tests/db/google-m1-domain.test.ts:202:25
+    200|     const r = await signIn(email);
+    201|     if (r.ok || r.reason !== "code") throw new Error("x");
+    202|     const sealed = Auth.sealGoogleCodeTicket(r.ticket);
+       |                         ^
+    203|     expect(Auth.openGoogleCodeTicket(sealed)).toMatchObject({ email, t…
+    204|     const [data, mac] = sealed.split(".");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  2 failed (2)
+      Tests  5 failed | 14 passed (19)
+   Start at  06:26:43
+   Duration  18.62s (transform 2.58s, setup 85ms, collect 8.23s, tests 8.43s, environment 1ms, prepare 753ms)

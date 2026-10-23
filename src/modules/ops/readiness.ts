@@ -372,6 +372,21 @@ async function ownerSaleNoticeCheck(): Promise<Check> {
     detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };
 }
 
+/**
+ * B-4 da auditoria do Google (23/10/2026, LOGIN_GOOGLE.md §10): "política antes de ligar". Com a chave ligada (a mesma leitura do
+ * `config/env`: on/true/1), BLOQUEIA se a política publicada não cita o Google (o botão fica público assim que liga) ou se o site
+ * não é https. Desligada, não conta. É uma conferência de texto (a palavra "Google"), não de redação: o texto é do dono.
+ */
+async function googleSignInPolicyCheck(env: Env): Promise<Check | null> {
+  if (!["on", "true", "1"].includes(String(env.CUSTOMER_GOOGLE_SIGNIN ?? "").trim().toLowerCase())) return null;
+  const base = { id: "GOOGLE_SIGNIN_POLICY", area: "legal", label: "Entrar com o Google: política publicada antes de ligar", ref: "R-116" } as const;
+  const privacy = await getSettingRaw("policies.privacy_html");
+  const cites = realSetting(privacy) && /google/i.test(String(privacy));
+  const https = isHttps(env.NEXT_PUBLIC_SITE_URL);
+  if (cites && https) return { ...base, status: "READY", detail: "chave ligada; a política cita o Google e o site usa https" };
+  return { ...base, status: "BLOCKED", detail: [!cites && "a política de privacidade publicada não cita o login com o Google (publique o parágrafo do Google antes de ligar)", !https && "o site não usa https"].filter(Boolean).join("; ") };
+}
+
 async function legalChecks(): Promise<Check[]> {
   const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
     ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
@@ -423,6 +438,8 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env));
+    const google = await googleSignInPolicyCheck(env);
+    if (google) checks.push(google);
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
     await requireFiscalRecord(checks, env, true);   // sem banco não dá para conferir o registro: do lado seguro
