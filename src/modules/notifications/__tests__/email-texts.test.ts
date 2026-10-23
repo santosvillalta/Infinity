@@ -218,7 +218,7 @@ describe("códigos de acesso e segurança da conta — dizem para que serve, nã
     has(accountSecurityMail({ kind: "signup_existing" }, SITE), "Se foi você mesmo que tentou, não precisa fazer nada", `página de Atendimento: ${SUP}`);
     has(accountSecurityMail({ kind: "password_changed" }, SITE), "Se foi você, não precisa fazer nada.", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.");
     // M-1 do Google (LOGIN_GOOGLE.md §10): a 1ª entrada pelo Google numa conta que já existia — o caminho do "não fui eu"
-    has(accountSecurityMail({ kind: "google_linked" }, SITE), "pela primeira vez com \"Entrar com o Google\"", `Se não foi você, crie uma senha nova agora em ${SITE}/esqueci-minha-senha`, "encerra todas as sessões abertas", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `página de Atendimento: ${SUP}`);
+    has(accountSecurityMail({ kind: "google_linked" }, SITE), "pela primeira vez com \"Entrar com o Google\"", "troque a senha da sua conta Google e a do seu e-mail", `crie uma senha nova na Infinity em ${SITE}/esqueci-minha-senha`, "encerra todas as sessões abertas", "se o seu e-mail não for do Gmail, mandamos um código para ele a cada entrada", "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `página de Atendimento: ${SUP}`);
     for (const m of [{ kind: "verify_email", code: "111222", minutes: 30 }, { kind: "password_reset", code: "333444", minutes: 30 }, { kind: "signup_existing" }, { kind: "password_changed" }, { kind: "google_linked" }] as const) {
       const e = accountSecurityMail(m, SITE);
       expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);

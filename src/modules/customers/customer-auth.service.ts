@@ -31,7 +31,7 @@ import { customerPasswordError } from "./password-policy";
 import { hasControlChars } from "@/lib/text";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { TOMBSTONE_SELECT, hasTombstone } from "@/modules/orders/order-tombstone";
-import { decodeOAuthStateCookie, encodeOAuthStateCookie, isGoogleOwnedEmail, type OAuthStateCookie } from "./google-oauth";
+import { decodeCodeTicketCookie, decodeOAuthStateCookie, encodeCodeTicketCookie, encodeOAuthStateCookie, isGoogleOwnedEmail, type OAuthStateCookie } from "./google-oauth";
 
 const C = customerAccount;
 const emailSchema = z.string().trim().toLowerCase().max(254).email().refine(notAnonymized);   // G-20 (LGPD, PR-L2)
@@ -450,11 +450,21 @@ export type VerifiedSignIn =
  * sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
  * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
  *
- * M-1 (auditoria de 23/10/2026, §10): fora do Gmail, o Google comprovou o e-mail quando a conta Google NASCEU. Com linha EXISTENTE,
- * nada muda e nenhuma sessão abre sem um código mandado AGORA ao próprio e-mail (`login`, preso a este navegador): `{ reason: "code" }`.
- * `codeProven` = a confirmação com esse código (`signInWithGoogleCode`). Sem linha, criar continua direto.
+ * M-1 (auditoria de 23/10/2026, §10): fora do Gmail, o Google comprovou o e-mail quando a conta Google NASCEU. Nada muda e nenhuma
+ * sessão abre sem um código mandado AGORA ao próprio e-mail (`login`, preso a este navegador): `{ reason: "code" }`. Revisão do #101
+ * (6361035142, item 1): vale também quando NÃO há linha — sem isso, quem tinha o endereço antes criava a conta (pré-cadastro com sessão de
+ * 30 dias) e a resposta (código × entrada direta) dizia se o e-mail tinha cadastro. No Gmail, entra direto (com ou sem linha).
  */
-export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", o: { codeProven?: boolean } = {}): Promise<VerifiedSignIn> {
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
+  return verifiedSignIn(i, via, false);
+}
+
+/**
+ * A regra em si. `codeProven` = a confirmação com o código (`signInWithGoogleCode`), DEPOIS de consumi-lo — interna (baixa 4 da revisão
+ * do #101): nenhum chamador de fora (outro provedor, script) consegue pular o código.
+ */
+async function verifiedSignIn(i: { email: string; name: string | null }, via: "google", codeProven: boolean): Promise<VerifiedSignIn> {
+  const o = { codeProven };
   const email = emailSchema.safeParse(i.email);
   if (!email.success) return { ok: false, reason: "invalid" };
   const typed = nameSchema.safeParse(i.name ?? "");
@@ -467,7 +477,7 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
     const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true, isGuest: true, phone: true, document: true } });
     const now = new Date();
     if (c?.deletedAt) return { ok: false, reason: "invalid" };
-    if (c && !ownedByGoogle && !o.codeProven) return { ok: false, reason: "needs_code" };   // M-1: nada muda na linha
+    if (!ownedByGoogle && !o.codeProven) return { ok: false, reason: "needs_code" };   // M-1 + revisão do #101: nada é criado nem muda
     // 1ª entrada pelo Google numa linha que já existia: aviso ao e-mail da conta (depois do commit)
     firstGoogleEntry = !!c && (await tx.auditLog.count({ where: { entityType: "customer", entityId: c.id, action: `customer.login_${via}` } })) === 0;
     let id: string; let created = false;
@@ -511,7 +521,16 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
   return { ok: false, reason: "code", ticket };
 }
 
-export type GoogleCodeResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" | "locked" };
+export type GoogleCodeResult = { ok: true; customerId: string; session: Session; created: boolean } | { ok: false; reason: "invalid" | "limited" | "locked" };
+
+/** O comprovante do código vai ASSINADO para o cookie (baixa 5 da revisão do #101); o segredo fica neste módulo (guarda do R-71). */
+export const sealGoogleCodeTicket = (t: ConfirmationTicket) =>
+  encodeCodeTicketCookie({ token: t.token, email: t.email, exp: t.expiresAt.getTime(), ...(t.name ? { name: t.name } : {}) }, secret());
+/** Forjado, adulterado ou vencido → null (e a confirmação nem chega a conferir código: nenhuma tentativa é gravada). */
+export function openGoogleCodeTicket(v: string | null | undefined): { token: string; email: string; name?: string } | null {
+  const t = decodeCodeTicketCookie(v, secret());
+  return t ? { token: t.token, email: t.email, ...(t.name ? { name: t.name } : {}) } : null;
+}
 
 /**
  * M-1: o código do `login` + o comprovante deste navegador (mesmo e-mail) → as regras do §3 valem, como se o Google fosse dono do
@@ -525,8 +544,8 @@ export async function signInWithGoogleCode(raw: unknown, ticket: { token?: unkno
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "login", code.data, { browser: sessionTokenHash(ticket.token as string) }));
   if (!used.ok) return { ok: false, reason: used.locked ? "locked" : "invalid" };
   const name = nameSchema.safeParse(ticket?.name);
-  const r = await signInWithVerifiedEmail({ email: email.data, name: name.success ? name.data : null }, "google", { codeProven: true });
-  return r.ok ? { ok: true, customerId: r.customerId, session: r.session } : { ok: false, reason: "invalid" };
+  const r = await verifiedSignIn({ email: email.data, name: name.success ? name.data : null }, "google", true);
+  return r.ok ? { ok: true, customerId: r.customerId, session: r.session, created: r.created } : { ok: false, reason: "invalid" };
 }
 
 // ---------------------------------------------------------------- recuperação / redefinição

@@ -2,9 +2,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { customerAccount } from "@config/customer-account";
-import { confirmEmail, logInWithPassword, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
+import { confirmEmail, logInWithPassword, openGoogleCodeTicket, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
 import { confirmGoogleSignInCode } from "@/modules/customers/customer-oauth.service";
-import { decodeConfirmationCookie } from "@/lib/confirmation-cookie";
 import { clearBrowserAccess, clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
@@ -80,7 +79,7 @@ export async function resetPasswordAction(input: { email: string; code: string; 
  */
 export async function confirmGoogleCodeAction(code: string, back: string): Promise<ActionState> {
   const jar = await cookies();
-  const r = await confirmGoogleSignInCode({ code: str(code, 12) }, decodeConfirmationCookie(jar.get(customerAccount.google.codeCookie)?.value ?? ""), { ip: await trustedRequestIp() });
+  const r = await confirmGoogleSignInCode({ code: str(code, 12) }, openGoogleCodeTicket(jar.get(customerAccount.google.codeCookie)?.value), { ip: await trustedRequestIp() });
   if (!r.ok) {
     if (r.reason === "disabled") return { ok: false, error: "Entrar com o Google não está disponível agora. Entre com seu e-mail e senha." };
     return { ok: false, error: r.reason === "limited" ? LIMITED : r.reason === "locked" ? CODE_LOCKED_MESSAGE : "Código inválido ou expirado." };

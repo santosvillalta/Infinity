@@ -56,6 +56,31 @@ export function isGoogleOwnedEmail(email: string): boolean {
   return at > 0 && GOOGLE_OWNED_DOMAINS.includes(email.slice(at + 1).trim().toLowerCase());
 }
 
+/**
+ * Comprovante do código do Google (M-1; baixa 5 da revisão do #101): token aleatório deste navegador, e-mail, nome do Google e prazo,
+ * ASSINADO com o segredo do servidor (rótulo próprio). Forjado, adulterado ou vencido → `null`: nenhum código é conferido — e, por isso,
+ * nenhuma tentativa errada é gravada contra o e-mail de outra pessoa (sem assinatura, qualquer um travava o caminho por 24 h).
+ */
+export type CodeTicketCookie = { token: string; email: string; name?: string; exp: number };
+const ticketMac = (data: string, secret: string) => createHmac("sha256", secret).update(`google-code-ticket|${data}`).digest("base64url");
+export function encodeCodeTicketCookie(t: CodeTicketCookie, secret: string): string {
+  const data = Buffer.from(JSON.stringify(t)).toString("base64url");
+  return `${data}.${ticketMac(data, secret)}`;
+}
+export function decodeCodeTicketCookie(value: string | null | undefined, secret: string, now = new Date()): CodeTicketCookie | null {
+  if (typeof value !== "string" || value.length > 2_000) return null;
+  const parts = value.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [data, given] = parts as [string, string];
+  const expected = ticketMac(data, secret);
+  if (given.length !== expected.length || !timingSafeEqual(Buffer.from(given), Buffer.from(expected))) return null;
+  try {
+    const p = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as Partial<CodeTicketCookie>;
+    if (typeof p.token !== "string" || typeof p.email !== "string" || typeof p.exp !== "number" || p.exp <= now.getTime()) return null;
+    return { token: p.token, email: p.email, exp: p.exp, ...(typeof p.name === "string" ? { name: p.name } : {}) };
+  } catch { return null; }
+}
+
 /** Comparação de tempo constante (o `state` da volta com o do cookie). */
 export function sameSecret(a: string, b: string): boolean {
   const x = createHash("sha256").update(a).digest(); const y = createHash("sha256").update(b).digest();

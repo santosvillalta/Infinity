@@ -46,19 +46,21 @@ async function start(back = "/minha-conta") {
 }
 const finish = (s: { cookie: string; url: URL }, extra: Record<string, string> = {}) =>
   G.finishGoogleSignIn({ code: "codigo-do-google", state: s.url.searchParams.get("state")!, ...extra }, s.cookie, { ip: IP });
+/**
+ * M-1 (LOGIN_GOOGLE.md §10) e revisão do #101 (6361035142, item 1): fora do Gmail TODA entrada — com ou sem linha — pede o código do
+ * e-mail; com ele, valem as regras do §3. O ajudante faz a volta, lê o código e confirma (as regras da conta continuam conferidas).
+ */
 async function signIn(email: string, o: { verified?: boolean; name?: string | null } = {}) {
   idp.next = identity(email, o);
-  return finish(await start());
-}
-/** M-1 (LOGIN_GOOGLE.md §10): linha existente fora do Gmail — a volta pede o código do e-mail; com ele, valem as regras do §3. */
-async function signInExisting(email: string, o: { verified?: boolean; name?: string | null } = {}) {
-  const r = await signIn(email, o);
+  const r = await finish(await start());
   if (r.ok || r.reason !== "code") return r;
   await flush();
-  const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === email).at(-1)!.text)![1]!;
+  const to = email.trim().toLowerCase();
+  const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === to).at(-1)!.text)![1]!;
   const c = await G.confirmGoogleSignInCode({ code }, r.ticket, { ip: IP });
-  return c.ok ? { ok: true as const, session: c.session, created: false } : c;
+  return c.ok ? { ok: true as const, session: c.session, created: c.created } : c;
 }
+const signInExisting = signIn;
 const row = (email: string) => db.customer.findUnique({ where: { email }, select: { id: true, name: true, phone: true, document: true, documentType: true, isGuest: true, emailVerifiedAt: true, passwordHash: true, pendingSignupHash: true } });
 const audits = (id: string, action: string) => db.auditLog.findMany({ where: { entityType: "customer", entityId: id, action } });
 
@@ -94,7 +96,7 @@ describe("chave e início do fluxo", () => {
     expect(pkceChallenge(idp.calls[0]!.codeVerifier)).toBe(s.url.searchParams.get("codeChallenge"));
     expect(idp.calls[0]!.nonce).toBe(s.url.searchParams.get("nonce"));
     const fora = await start("https://outro.exemplo.com/roubo");
-    idp.next = identity("pkce@exemplo.com");
+    idp.next = identity("pkce.ficticio@gmail.com");
     expect(await finish(fora)).toMatchObject({ ok: true, back: "/minha-conta" });          // destino externo vira o padrão
   });
 });
@@ -184,11 +186,11 @@ describe("falhas e repetição", () => {
 
   it("volta REPETIDA (recarregar o retorno com o mesmo cookie): a segunda é recusada e o Google não é chamado de novo", async () => {
     const s = await start();
-    idp.next = identity("repetida@exemplo.com");
+    idp.next = identity("repetida.ficticia@gmail.com");   // Gmail: a volta abre a sessão direto (fora dele, pede código)
     expect(await finish(s)).toMatchObject({ ok: true });
     expect(await finish(s)).toMatchObject({ ok: false, reason: "invalid" });
     expect(idp.calls).toHaveLength(1);
-    expect(await db.customerSession.count({ where: { customer: { email: "repetida@exemplo.com" } } })).toBe(1);
+    expect(await db.customerSession.count({ where: { customer: { email: "repetida.ficticia@gmail.com" } } })).toBe(1);
   });
 
   it("Google FORA (erro ou demora na troca do code): recusa 'provider', nada é gravado", async () => {
@@ -200,13 +202,12 @@ describe("falhas e repetição", () => {
     expect(await db.customer.count()).toBe(before);
   });
 
-  it("duas voltas AO MESMO TEMPO para o mesmo e-mail novo: UMA conta só; a que perde a corrida segue a regra de linha existente (fora do Gmail, pede o código — M-1)", async () => {
+  it("duas voltas AO MESMO TEMPO para o mesmo e-mail novo (Gmail): as duas entram, UMA conta só (a perdedora relê a linha criada)", async () => {
     const a = await start(); const b = await start();
-    idp.next = identity("concorrente@exemplo.com");
+    idp.next = identity("concorrente.ficticio@gmail.com");
     const [ra, rb] = await Promise.all([finish(a), finish(b)]);
-    expect(ra.ok || rb.ok).toBe(true);
-    for (const r of [ra, rb]) expect(r.ok || r.reason === "code").toBe(true);
-    expect(await db.customer.count({ where: { email: "concorrente@exemplo.com" } })).toBe(1);
+    expect(ra.ok && rb.ok).toBe(true);
+    expect(await db.customer.count({ where: { email: "concorrente.ficticio@gmail.com" } })).toBe(1);
   });
 });
 

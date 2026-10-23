@@ -46,6 +46,12 @@ async function signIn(email: string, name: string | null = "Nome do Google", bac
 }
 /** O código de 6 dígitos do último e-mail mandado ao endereço. */
 const lastCode = async (to: string) => { await flush(); const m = sent.filter((x) => x.to === to).at(-1); return m ? /\b(\d{6})\b/.exec(m.text)?.[1] ?? null : null; };
+/** Revisão do #101 (6361035142, item 1): fora do Gmail TODA entrada pede o código, inclusive a que cria a conta — a volta, o código do e-mail e a confirmação. */
+async function signInWithCode(email: string, name: string | null = "Nome do Google") {
+  const r = await signIn(email, name);
+  if (r.ok || r.reason !== "code") return r;
+  return G.confirmGoogleSignInCode({ code: await lastCode(email) }, r.ticket, { ip: IP });
+}
 const sessions = (customerId: string) => db.customerSession.count({ where: { customerId, revokedAt: null } });
 const audits = (id: string, action: string) => db.auditLog.findMany({ where: { entityType: "customer", entityId: id, action } });
 
@@ -139,7 +145,7 @@ describe("M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-m
       expect(await executeAnonymization({ email, operador: "Teste M1", pedido: "M1-2", identidade: "codigo-no-email-cadastrado" })).toMatchObject({ status: "done" });
     } finally { delete process.env.PRIVACY_ANONYMIZE_CONFIRM; }
     expect(await G.confirmGoogleSignInCode({ code }, r.ticket, { ip: IP })).toMatchObject({ ok: false, reason: "invalid" });
-    expect(await signIn(email, "Pessoa Nova")).toMatchObject({ ok: true, created: true });   // sem linha com o e-mail real: cria direto
+    expect(await signInWithCode(email, "Pessoa Nova")).toMatchObject({ ok: true, created: true });   // sem linha com o e-mail real: conta nova (com o código)
     const novo = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true, name: true, phone: true } });
     expect(novo.id).not.toBe(old.id);
     expect(novo).toMatchObject({ name: "Pessoa Nova", phone: null });
@@ -166,8 +172,44 @@ describe("M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-m
     expect(await G.confirmGoogleSignInCode({ code }, r.ticket, { ip: IP })).toMatchObject({ ok: false, reason: "disabled" });
   });
 
-  it("e-mail NOVO fora do Gmail: cria a conta direto, como antes", async () => {
-    expect(await signIn("novo.dominio@exemplo.com")).toMatchObject({ ok: true, created: true });
+  it("e-mail NOVO fora do Gmail (revisão do #101, item 1): também pede o código — nada é criado antes dele (sem pré-cadastro por quem tinha o endereço antes)", async () => {
+    const email = "novo.dominio@exemplo.com";
+    const r = await signIn(email, "Dona Nova");
+    expect(r).toMatchObject({ ok: false, reason: "code" });
+    if (r.ok || r.reason !== "code") throw new Error("x");
+    expect(await db.customer.findUnique({ where: { email } })).toBeNull();                  // nenhuma conta, nenhuma sessão antes do código
+    const ok = await G.confirmGoogleSignInCode({ code: await lastCode(email) }, r.ticket, { ip: IP });
+    expect(ok).toMatchObject({ ok: true, created: true });
+    expect(await db.customer.findUniqueOrThrow({ where: { email }, select: { name: true, passwordHash: true } })).toEqual({ name: "Dona Nova", passwordHash: null });
+  });
+
+  it("e-mail NOVO no Gmail: cria a conta direto, como antes", async () => {
+    expect(await signIn("novo.ficticio.infinity@gmail.com")).toMatchObject({ ok: true, created: true });
+  });
+
+  it("baixa 4 da revisão: a opção de 'código já conferido' não é aceita de fora — chamar com ela ainda pede o código", async () => {
+    const email = "opcao.de.fora@exemplo.com";
+    await db.customer.create({ data: { email, name: "Dona", emailVerifiedAt: new Date() } });
+    const call = Auth.signInWithVerifiedEmail as unknown as (i: unknown, via: string, o?: unknown) => ReturnType<typeof Auth.signInWithVerifiedEmail>;
+    expect(await call({ email, name: "Quem Tinha Antes" }, "google", { codeProven: true })).toMatchObject({ ok: false, reason: "code" });
+  });
+
+  it("baixa 5 da revisão: o comprovante do código é ASSINADO — cookie forjado ou vencido não vale e não gasta tentativa de ninguém", async () => {
+    const email = "comprovante.forjado@exemplo.com";
+    await db.customer.create({ data: { email, name: "Dona", emailVerifiedAt: new Date() } });
+    const r = await signIn(email);
+    if (r.ok || r.reason !== "code") throw new Error("x");
+    const sealed = Auth.sealGoogleCodeTicket(r.ticket);
+    expect(Auth.openGoogleCodeTicket(sealed)).toMatchObject({ email, token: r.ticket.token });
+    const [data, mac] = sealed.split(".");
+    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(data!, "base64url").toString("utf8")), email: "outra.pessoa@exemplo.com" })).toString("base64url");
+    expect(Auth.openGoogleCodeTicket(`${forged}.${mac}`)).toBeNull();
+    expect(Auth.openGoogleCodeTicket(`${data}.${mac}x`)).toBeNull();
+    expect(Auth.openGoogleCodeTicket(Auth.sealGoogleCodeTicket({ ...r.ticket, expiresAt: new Date(Date.now() - 1000) }))).toBeNull();
+    const count = async () => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM access_code_failures`)[0]!.n;
+    const before = await count();
+    expect(await G.confirmGoogleSignInCode({ code: "000000" }, Auth.openGoogleCodeTicket(`${forged}.${mac}`), { ip: IP })).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await count()).toBe(before);
   });
 });
 
@@ -201,7 +243,7 @@ describe("B-1: titular anonimizado (PR-L2) → Google com o e-mail antigo = cont
     try {
       expect(await executeAnonymization({ email, operador: "Teste M1", pedido: "M1-1", identidade: "codigo-no-email-cadastrado" })).toMatchObject({ status: "done" });
     } finally { delete process.env.PRIVACY_ANONYMIZE_CONFIRM; }
-    const r = await signIn(email, "Pessoa Nova");
+    const r = await signInWithCode(email, "Pessoa Nova");
     expect(r).toMatchObject({ ok: true, created: true });
     const novo = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true, name: true, phone: true, addresses: { select: { id: true } }, orders: { select: { id: true } } } });
     expect(novo.id).not.toBe(old.id);
@@ -225,7 +267,7 @@ describe("B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500"
 
 describe("B-6: nome com caractere invisível ou de direção", () => {
   it("nome do Google com U+202E/U+200B cai na parte do e-mail antes do @", async () => {
-    await signIn("nome.bidi@exemplo.com", "Fulano\u202Eomlac\u200B");
+    await signInWithCode("nome.bidi@exemplo.com", "Fulano\u202Eomlac\u200B");
     expect((await db.customer.findUniqueOrThrow({ where: { email: "nome.bidi@exemplo.com" }, select: { name: true } })).name).toBe("nome.bidi");
   });
 

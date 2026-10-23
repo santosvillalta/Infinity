@@ -90,13 +90,13 @@ export async function finishGoogleSignIn(q: { code?: string | null; state?: stri
   return { ok: true, session: signed.session, back: saved.back, created: signed.created };
 }
 
-export type GoogleCodeConfirm = { ok: true; session: Session } | { ok: false; reason: "disabled" | "invalid" | "limited" | "locked" | "provider" };
+export type GoogleCodeConfirm = { ok: true; session: Session; created: boolean } | { ok: false; reason: "disabled" | "invalid" | "limited" | "locked" | "provider" };
 
 /** M-1: a tela `/entrar/google/codigo` — código do e-mail + o comprovante deste navegador. Chave desligada → recusa. */
 export async function confirmGoogleSignInCode(raw: unknown, ticket: { token?: unknown; email?: unknown; name?: unknown } | null, ctx: { ip: string | null }): Promise<GoogleCodeConfirm> {
   if (!googleSignInAvailable()) return { ok: false, reason: "disabled" };
   try {
     const r = await signInWithGoogleCode(raw, ticket, ctx);
-    return r.ok ? { ok: true, session: r.session } : r;
+    return r.ok ? { ok: true, session: r.session, created: r.created } : r;
   } catch (e) { console.warn(`[google] falha ao confirmar o código: ${(e as Error)?.name ?? "erro"}`); return { ok: false, reason: "provider" }; }
 }

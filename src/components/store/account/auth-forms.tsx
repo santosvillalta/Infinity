@@ -220,15 +220,15 @@ export function GoogleCodeForm({ email, back, minutes }: { email: string; back: 
     <form id="google-codigo" ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-st-soft"><MailCheck className="h-5 w-5" /></span>
       <h2 className="text-lg font-semibold">Confirme que este e-mail ainda é seu</h2>
-      <p className="mt-1 text-sm text-st-muted">Você entrou com o Google usando <span className="break-all font-medium text-st-ink">{email}</span>. Como esse e-mail não é do Gmail, o Google não garante que ele continua com a mesma pessoa.</p>
-      <p className="mb-5 mt-2 text-sm text-st-muted">Por segurança, enviamos um código de 6 dígitos para esse e-mail. Ele vale por {minutes} minutos e só funciona neste aparelho.</p>
+      <p className="mt-1 text-sm text-st-muted">Você escolheu entrar com o Google usando <span className="font-medium text-st-ink [overflow-wrap:anywhere]">{email}</span>. Como esse e-mail não é do Gmail, o Google não garante que ele continua com a mesma pessoa.</p>
+      <p className="mb-5 mt-2 text-sm text-st-muted">Por segurança, enviamos um código de 6 dígitos para esse e-mail. Ele vale por {minutes} minutos e só funciona neste navegador.</p>
       <ErrorBox id={errId} error={error} />
       <Field inputRef={first} label="Código de 6 dígitos" name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} error={!!error} errId={errId}
         className="text-center text-2xl font-semibold tracking-[0.5em] tabular-nums" />
       <SubmitButton pending={pending} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
     </form>
-    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Não chegou? Confira o spam ou <a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="ui-link">entre com o Google de novo</a> para receber outro código. Também dá para <Link href={withBack("/entrar", back)} className="ui-link">entrar com e-mail e senha</Link>.</p>
+    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Não chegou? Confira o spam ou <a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="ui-link">entre com o Google de novo</a> para receber outro código. Prefere não usar o Google? Crie uma senha em <Link href="/esqueci-minha-senha" className="ui-link">Esqueci minha senha</Link> (vale também para quem nunca teve senha).</p>
   </Card>);
 }
 

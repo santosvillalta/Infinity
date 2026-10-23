@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@config/env";
 import { customerAccount } from "@config/customer-account";
 import { trustedRequestIp } from "@/lib/request-ip";
-import { encodeConfirmationCookie } from "@/lib/confirmation-cookie";
+import { sealGoogleCodeTicket } from "@/modules/customers/customer-auth.service";
 import { finishGoogleSignIn } from "@/modules/customers/customer-oauth.service";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ const G = customerAccount.google;
  * único: o cookie é apagado em qualquer resultado), troca o code no servidor e abre a sessão do cliente (token novo, como no
  * login com senha). Falha → /entrar com a mensagem neutra. Chave desligada → 404.
  * M-1 (§10): conta existente fora do Gmail → nenhuma sessão; o comprovante do código vai para um cookie httpOnly só das rotas do
- * Google e a pessoa segue para a tela do código.
+ * Google (ASSINADO: forjado não vale) e a pessoa segue para a tela do código.
  */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     res.cookies.set(customerAccount.session.cookie, r.session.token, { httpOnly: true, sameSite: "lax", path: "/", expires: r.session.expiresAt, secure: process.env.NODE_ENV === "production" });
     res.cookies.delete(customerAccount.confirmation.cookie);   // confirmação de cadastro pendente neste navegador deixa de importar
   } else if (r.reason === "code") {
-    res.cookies.set(G.codeCookie, encodeConfirmationCookie(r.ticket), { httpOnly: true, sameSite: "lax", path: "/entrar/google", expires: r.ticket.expiresAt, secure: process.env.NODE_ENV === "production" });
+    res.cookies.set(G.codeCookie, sealGoogleCodeTicket(r.ticket), { httpOnly: true, sameSite: "lax", path: "/entrar/google", expires: r.ticket.expiresAt, secure: process.env.NODE_ENV === "production" });
   }
   return res;
 }
