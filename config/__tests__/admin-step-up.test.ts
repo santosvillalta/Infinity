@@ -36,7 +36,9 @@ describe("reautenticação nas ações críticas", () => {
   it("as chaves com reautenticação são exatamente as do documento", () => {
     expect(STEP_UP_KEYS).toEqual([
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
-      "bundle.change", "cancellation.refund", "category.change", "customer.unlock_codes",   // 2ª revisão do #69, N-3: kit e categoria
+      "bundle.change", "cancellation.refund",                                                // 2ª revisão do #69, N-3: kit e categoria
+      "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
+      "category.change", "customer.unlock_codes",
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
       "privacy.request_create", "privacy.request_status",                                    // LGPD PR-L4: registro dos pedidos do titular (dado pessoal)
       "product.category",                                                                    // N-3; 3ª revisão (R3-4): em qualquer situação do produto
@@ -56,7 +58,7 @@ describe("reautenticação nas ações críticas", () => {
       "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
       "privacidade/changeRequestStatusAction", "privacidade/registerRequestAction",
-      "produtos/addBundleComponentAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",
+      "produtos/addBundleComponentAction", "produtos/planilha/applyCatalogAction", "produtos/planilha/rollbackCatalogAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",
       "promocoes/resumePromotionAction", "promocoes/savePromotionAction",
       "seguranca/regenerateRecoveryCodesAction", "seguranca/startMfaChangeAction",
       "usuarios/createUserAction", "usuarios/resetMfaAction", "usuarios/resetPasswordAction", "usuarios/revokeAllSessionsAction", "usuarios/setActiveAction", "usuarios/setRolesAction",

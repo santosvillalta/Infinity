@@ -33,6 +33,10 @@ describe("R-144 — CSV da importação de vendas", () => {
     expect(p.counts.errors).toBe(1);
   });
 
+  it("autorrevisão (A2): separador `,` com \"12,50\" sem aspas é recusado — nunca preço 12 e tarifa 50", () => {
+    expect(() => Imp.parseSalesCsv("date,line,sku,qty,unitPrice,fee,shipping\n2026-10-10,8100000000020,DH,1,12,50,3,0")).toThrow(/colunas/);
+  });
+
   it("(3) quebra de linha dentro de aspas não parte a linha", () => {
     const rows = Imp.parseSalesCsv(`${HEAD}\n2026-10-10;8100000000004;"DH";1;"197,50";"35,55";"0"\n"2026-10-11";"8100000000005";"D\nH";1;10;1;0`);
     expect(rows).toHaveLength(2);

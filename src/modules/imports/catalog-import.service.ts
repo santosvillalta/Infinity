@@ -56,7 +56,8 @@ export type SkuPlan = {
   cost?: { before: number | null; after: number };
   stock?: { beforeOnHand: number; counted: number };
 };
-type RowView = { sku: string; packQty: number | null; kind: "novo" | "muda" | "igual" | "erro"; changes: Change[]; errors: string[]; warnings: string[]; big: boolean };
+type RowView = { sku: string; packQty: number | null; kind: "novo" | "muda" | "igual" | "erro"; changes: Change[]; errors: string[]; warnings: string[];
+  /** avisos que mostram custo ou margem: só para quem tem `costs.read` */ costWarnings: string[]; big: boolean };
 export type CatalogCounts = { rows: number; products: number; newProducts: number; changedProducts: number; unchanged: number; errorRows: number; warningRows: number;
   prices: number; costs: number; stock: number; big: number };
 type CatalogSummary = { version: 1; counts: CatalogCounts; plans: SkuPlan[]; bigItems: string[]; applied?: AppliedOp[]; rollback?: { done: string[]; skipped: string[] } };
@@ -64,6 +65,10 @@ type AppliedOp = { sku: string; productId: string; createdProduct: boolean; crea
   prices: { channelPriceId: string; before: number | null; after: number; created: boolean }[]; cost: { before: number | null; after: number; costId: string } | null;
   stock: { movementId: string; delta: number } | null };
 
+/** id vindo do formulário: texto que não é uuid nunca chega ao SQL (vira "não encontrada", não erro de banco). */
+const assertImportId = (id: string) => { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new NotFoundError("Importação"); };
+/** Campos que o checklist de publicação exige (nome; peso e medidas para o frete): o desfazer não os esvazia em produto na loja. */
+const REQUIRED_ON_STORE: string[] = ["name", "weightGrams", "heightMm", "widthMm", "lengthMm"];
 const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
 const pct = (before: number, after: number) => Math.round(((after - before) / before) * 100);
 const isBig = (before: number | null, after: number) => before != null && before > 0 && Math.abs(after - before) / before > BIG_CHANGE_RATIO;
@@ -149,7 +154,7 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
 
   for (const [key, rows] of groups) {
     const first = rows[0];
-    for (const r of rows) views.set(r, { sku: r.sku || r.skuTyped, packQty: r.packQty, kind: "igual", changes: [], errors: r.errors.map((e) => `${e.column}: ${e.message}`), warnings: [], big: false });
+    for (const r of rows) views.set(r, { sku: r.sku || r.skuTyped, packQty: r.packQty, kind: "igual", changes: [], errors: r.errors.map((e) => `${e.column}: ${e.message}`), warnings: [], costWarnings: [], big: false });
     const skuErrors: string[] = [];
     const v0 = views.get(first)!;
     if (key.startsWith("#") || rows.some((r) => r.errors.length)) { finishWithErrors(rows, views, skuErrors); continue; }
@@ -188,8 +193,6 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
       const owner = await db.product.findUnique({ where: { gtin: merged.gtin }, select: { sku: true } });
       if (owner && owner.sku !== key) skuErrors.push(`gtin: este código de barras já é do produto ${owner.sku}.`);
     }
-    if (merged.costCents !== undefined && !canCost) skuErrors.push("custo_por_peca: você não tem permissão para alterar custo.");
-    if (merged.counted !== undefined && !canStock) skuErrors.push("estoque_contado: você não tem permissão para alterar estoque.");
     if (skuErrors.length) { finishWithErrors(rows, views, skuErrors); continue; }
 
     const plan: SkuPlan = { sku: key, productId: p?.id ?? null, prices: [] };
@@ -243,6 +246,8 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
     // ---------------- custo de UMA peça (D6): nova vigência; kit tem custo derivado das peças
     if (merged.costCents !== undefined) {
       if (kind === "bundle") skuErrors.push("custo_por_peca: o custo de kit é a soma das peças — informe o custo de cada peça.");
+      // permissão só para MUDAR: o papel Estoque baixa a planilha com o custo (que ele vê) e reenvia sem mexer (autorrevisão A3)
+      else if (!same(currentCost, merged.costCents) && !canCost) skuErrors.push("custo_por_peca: você não tem permissão para alterar custo.");
       else if (!same(currentCost, merged.costCents)) {
         plan.cost = { before: currentCost, after: merged.costCents };
         const big = isBig(currentCost, merged.costCents);
@@ -255,6 +260,7 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
       const s = p ? await getStock(p.id) : { onHand: 0, reserved: 0, source: "own" as const };
       if (s.source === "from_components") skuErrors.push("estoque_contado: o estoque deste kit vem das peças — conte as peças.");
       else if (merged.counted < s.reserved) skuErrors.push(`estoque_contado: ${merged.counted} é menor que o reservado por pedidos em aberto (${s.reserved}).`);
+      else if (merged.counted !== s.onHand && !canStock) skuErrors.push("estoque_contado: você não tem permissão para alterar estoque.");
       else if (merged.counted !== s.onHand) {
         plan.stock = { beforeOnHand: s.onHand, counted: merged.counted };
         v0.changes.push({ label: "Estoque (contagem)", before: String(s.onHand), after: `${merged.counted} (${merged.counted - s.onHand > 0 ? "+" : ""}${merged.counted - s.onHand})` });
@@ -304,8 +310,9 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
         const view = views.get(row ?? first)!;
         const costPack = costPiece * pack;
         const margin = (price - costPack - percentOf(price, taxRate) - feeOf(price)) / price;
-        if (price < costPack) { view.warnings.push(`${offerLabel(pack)}: preço ${formatBRL(price)} ABAIXO do custo (${formatBRL(costPack)}). Confira se o custo é de UMA peça.`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): preço abaixo do custo`); }
-        else if (margin * 100 < minMargin) { view.warnings.push(`${offerLabel(pack)}: margem estimada ${(margin * 100).toFixed(1).replace(".", ",")}% abaixo do mínimo (${minMargin}%).`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): margem abaixo do mínimo`); }
+        // avisos com custo/margem ficam à parte: só quem vê custo os lê (autorrevisão A6)
+        if (price < costPack) { view.costWarnings.push(`${offerLabel(pack)}: preço ${formatBRL(price)} ABAIXO do custo (${formatBRL(costPack)}). Confira se o custo é de UMA peça.`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): preço abaixo do custo`); }
+        else if (margin * 100 < minMargin) { view.costWarnings.push(`${offerLabel(pack)}: margem estimada ${(margin * 100).toFixed(1).replace(".", ",")}% abaixo do mínimo (${minMargin}%).`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): margem abaixo do mínimo`); }
       }
     }
 
@@ -319,13 +326,13 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
     } else counts.unchanged += 1;
   }
 
-  for (const v of views.values()) { if (v.kind === "erro") counts.errorRows += 1; else if (v.warnings.length) counts.warningRows += 1; }
+  for (const v of views.values()) { if (v.kind === "erro") counts.errorRows += 1; else if (v.warnings.length || v.costWarnings.length) counts.warningRows += 1; }
   counts.big = bigItems.length;
   const summary: CatalogSummary = { version: 1, counts, plans, bigItems };
   const imp = await db.$transaction(async (tx) => {
     const created = await tx.import.create({ data: { kind: "products_csv", fileName: fileName.slice(0, 200), status: "validated", createdById: user.id, summary: summary as never } });
     await tx.importRow.createMany({ data: sheet.map((r) => { const v = views.get(r)!; return {
-      importId: created.id, rowNumber: r.line, status: v.kind === "erro" ? "error" as const : v.warnings.length ? "warning" as const : "ok" as const,
+      importId: created.id, rowNumber: r.line, status: v.kind === "erro" ? "error" as const : v.warnings.length || v.costWarnings.length ? "warning" as const : "ok" as const,
       field: v.errors[0]?.split(":")[0] ?? null, problem: (v.errors.length ? v.errors : v.warnings).join(" · ").slice(0, 2000) || null, suggestion: null,
       resolvedProductId: bySku.get(r.sku)?.id ?? null, aliasUsed: null, payload: v as never }; }) });
     await audit({ actorType: "user", actorId: user.id, action: "import.previewed", entityType: "import", entityId: created.id, after: { kind: "products_csv", fileName, counts } }, tx);
@@ -354,6 +361,7 @@ const stale = (sku: string, what: string) => new ConflictError(`${what} de ${sku
  */
 export async function applyCatalogImport(user: SessionUser, importId: string, opts: { confirmBig?: boolean } = {}) {
   requirePermission(user, "products.write");
+  assertImportId(importId);
   await assertEnabled();
   const result = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
@@ -364,7 +372,7 @@ export async function applyCatalogImport(user: SessionUser, importId: string, op
     if (Date.now() - imp.createdAt.getTime() > PREVIEW_MAX_AGE_MS) throw new ConflictError("A prévia tem mais de 24 horas. Envie a planilha de novo para gerar uma prévia nova.", "status");
     const summary = imp.summary as unknown as CatalogSummary;
     if (!summary.plans.length) throw new ValidationError("Nada a aplicar: nenhuma linha muda a loja.", "status");
-    if (summary.counts.big > 0 && !opts.confirmBig) throw new ValidationError(`Marque “Conferi as ${summary.counts.big} mudança(s) grande(s)” antes de aplicar.`, "confirmBig");
+    if (summary.counts.big > 0 && !opts.confirmBig) throw new ValidationError(`Marque “Conferi…” das ${summary.counts.big} mudança(s) grande(s) antes de aplicar.`, "confirmBig");
     if (summary.plans.some((p) => p.cost)) requirePermission(user, "costs.write");
     if (summary.plans.some((p) => p.stock)) requirePermission(user, "inventory.write");
     await lockProductRows(tx, summary.plans.flatMap((p) => (p.productId ? [p.productId] : [])));
@@ -382,6 +390,7 @@ export async function applyCatalogImport(user: SessionUser, importId: string, op
 
 async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: string; code: string }, importId: string, fileName: string): Promise<AppliedOp> {
   const op: AppliedOp = { sku: plan.sku, productId: plan.productId ?? "", createdProduct: false, createdOfferIds: [], fields: undefined, prices: [], cost: null, stock: null };
+  let liveStatus: ProductStatus | null = null;   // situação AGORA (sob a trava), não a da prévia — autorrevisão A5
   if (plan.create) {
     if (await tx.product.findUnique({ where: { sku: plan.sku }, select: { id: true } })) throw stale(plan.sku, "O cadastro");
     if (await tx.product.findUnique({ where: { slug: plan.create.slug }, select: { id: true } })) throw stale(plan.sku, "O endereço do produto");
@@ -391,6 +400,7 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
   } else {
     const p = await tx.product.findUnique({ where: { id: plan.productId! } });
     if (!p || p.deletedAt) throw stale(plan.sku, "O produto");
+    liveStatus = p.status;
     const current = p as unknown as Record<string, unknown>;
     if (plan.patch && Object.keys(plan.patch).length) {
       for (const [k, ch] of Object.entries(plan.patch)) if (!same(current[k], ch!.before)) throw stale(plan.sku, FIELD_LABEL[k as DbField]);
@@ -412,7 +422,7 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
     if (!plan.create && !same(offer?.id, pr.offerId)) throw stale(plan.sku, `A opção de ${pr.packQty}`);
     if (!offer) {
       const hasDefault = await tx.productOffer.count({ where: { productId, isDefault: true } });
-      offer = await addOfferTx(tx, user, productId, { label: pr.newOffer!.label, packQty: pr.packQty, minQty: 1, qtyStep: 1, isDefault: hasDefault === 0, isActive: pr.newOffer!.active, needsReview: false, sortOrder: 0 }, { importId });
+      offer = await addOfferTx(tx, user, productId, { label: pr.newOffer!.label, packQty: pr.packQty, minQty: 1, qtyStep: 1, isDefault: hasDefault === 0, isActive: pr.newOffer!.active && liveStatus !== ProductStatus.active, needsReview: false, sortOrder: 0 }, { importId });
       op.createdOfferIds.push(offer.id);
     }
     const cp = await tx.channelPrice.findFirst({ where: { channelId: site.id, offerId: offer.id }, include: { tiers: true } });
@@ -446,6 +456,7 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
  */
 export async function rollbackCatalogImport(user: SessionUser, importId: string) {
   requirePermission(user, "products.write");
+  assertImportId(importId);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
     const imp = await tx.import.findUnique({ where: { id: importId } });
@@ -463,8 +474,12 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
       if (op.stock) {
         const s = await getStock(op.productId, tx);
         const after = s.onHand - op.stock.delta;
-        if (after < 0 || after < s.reserved) skipped.push(`${op.sku}: estoque já usado por pedidos — ajuste na tela de Estoque.`);
-        else { const mv = await tx.inventoryMovement.findUniqueOrThrow({ where: { id: op.stock.movementId } }); await reverseMovementTx(tx, user, mv, note); done.push(`${op.sku}: estoque`); }
+        const mv = await tx.inventoryMovement.findUniqueOrThrow({ where: { id: op.stock.movementId } });
+        // autorrevisão (A1): contagem ou ajuste DEPOIS da planilha é a verdade da prateleira — desfazer a diferença antiga inventaria peças
+        const recount = await tx.inventoryMovement.findFirst({ where: { productId: op.productId, createdAt: { gt: mv.createdAt }, type: { in: ["inventory_count", "adjustment"] } }, select: { id: true } });
+        if (recount) skipped.push(`${op.sku}: estoque contado de novo depois da planilha — confira na tela de Estoque.`);
+        else if (after < 0 || after < s.reserved) skipped.push(`${op.sku}: estoque já usado por pedidos — ajuste na tela de Estoque.`);
+        else { await reverseMovementTx(tx, user, mv, note); done.push(`${op.sku}: estoque`); }
       }
       if (op.cost) {
         const current = await tx.productCost.findFirst({ where: { productId: op.productId, validTo: null }, orderBy: { validFrom: "desc" } });
@@ -495,8 +510,18 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
         const p = await tx.product.findUniqueOrThrow({ where: { id: op.productId } });
         const current = p as unknown as Record<string, unknown>;
         const back: Record<string, unknown> = {};
+        // autorrevisão (A4): produto NA LOJA não volta a ter texto provisório nem perde dado que a publicação exige
+        const live = p.status === ProductStatus.active;
+        const unsafeOnStore = async (k: string, v: unknown) => {
+          if (!live) return false;
+          if (REQUIRED_ON_STORE.includes(k) && (v === null || v === undefined || v === "")) return true;
+          if (k === "brandId" && v) return visiblePlaceholders({ brandName: (await tx.brand.findUnique({ where: { id: String(v) }, select: { name: true } }))?.name }).length > 0;
+          return ["name", "shortDescription", "warrantyText"].includes(k) && visiblePlaceholders({ [k]: v as string }).length > 0;
+        };
         for (const [k, ch] of Object.entries(op.fields)) {
-          if (same(current[k], ch!.after)) back[k] = ch!.before; else skipped.push(`${op.sku}: ${FIELD_LABEL[k as DbField].toLowerCase()} mudou depois da planilha.`);
+          if (!same(current[k], ch!.after)) skipped.push(`${op.sku}: ${FIELD_LABEL[k as DbField].toLowerCase()} mudou depois da planilha.`);
+          else if (await unsafeOnStore(k, ch!.before)) skipped.push(`${op.sku}: ${FIELD_LABEL[k as DbField].toLowerCase()} não voltou — o produto está na loja e ficaria com texto provisório ou sem dado obrigatório.`);
+          else back[k] = ch!.before;
         }
         if (Object.keys(back).length) { await updateProductTx(tx, user, p.id, back as ProductUpdate, current, { importId }); done.push(`${op.sku}: dados do produto`); }
       }
@@ -516,6 +541,7 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
 /** Relatório de uma planilha: contagens, linhas (com o "antes → depois") e, se aplicada/desfeita, o resultado. Custo só para quem vê custo. */
 export async function getCatalogImportReport(user: SessionUser, importId: string) {
   requirePermission(user, "products.write");
+  assertImportId(importId);
   const imp = await db.import.findUnique({ where: { id: importId }, include: { rows: { orderBy: { rowNumber: "asc" } } } });
   if (!imp || imp.kind !== "products_csv") throw new NotFoundError("Importação");
   const canCost = user.permissions.includes("costs.read");
@@ -526,7 +552,7 @@ export async function getCatalogImportReport(user: SessionUser, importId: string
     counts: summary?.counts ?? null, bigItems: canCost ? summary?.bigItems ?? [] : (summary?.bigItems ?? []).filter((b) => !/custo/.test(b)),
     applied: (summary?.applied ?? []).map((a) => ({ sku: a.sku, productId: a.productId, createdProduct: a.createdProduct })), rollback: summary?.rollback ?? null,
     rows: imp.rows.map((r) => { const v = r.payload as unknown as RowView;
-      return { line: r.rowNumber, status: r.status, sku: v.sku, packQty: v.packQty, kind: v.kind, errors: v.errors, warnings: v.warnings, big: v.big,
+      return { line: r.rowNumber, status: r.status, sku: v.sku, packQty: v.packQty, kind: v.kind, errors: v.errors, warnings: canCost ? [...v.warnings, ...(v.costWarnings ?? [])] : v.warnings, big: v.big,
         productId: r.resolvedProductId, changes: canCost ? v.changes : v.changes.filter((c) => !c.cost) }; }),
   };
 }

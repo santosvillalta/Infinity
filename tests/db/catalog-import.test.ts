@@ -11,7 +11,7 @@ import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 import { createProduct, setProductStatus, addImage } from "@/modules/products/products.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { costAt, setProductCost } from "@/modules/costs/costs.service";
-import { getStock, recordMovement } from "@/modules/inventory/inventory.service";
+import { getStock, recordInventoryCount, recordMovement } from "@/modules/inventory/inventory.service";
 import * as C from "@/modules/imports/catalog-import.service";
 import { parseCsv } from "@/lib/csv";
 
@@ -175,6 +175,29 @@ describe("planilha de produtos — aplicar", () => {
     expect(await priceOf("TPL-A", 100)).toBe(4000);
   });
 
+  it("produto publicado entre a prévia e o 'Aplicar': a opção nova entra DESATIVADA mesmo assim (A5)", async () => {
+    const p = await preview([{ sku: "TPL-A", qtd_por_pacote: "10", preco_site: "9,00" }]);
+    await db.product.update({ where: { id: pA }, data: { status: "active" } });
+    await C.applyCatalogImport(admin, p.importId);
+    expect(await db.productOffer.findFirstOrThrow({ where: { productId: pA, packQty: 10 } })).toMatchObject({ isActive: false });
+  });
+
+  it("papel Estoque: baixa (com custo, que ele vê) e reenvia sem mexer = sem erro; só MUDAR o custo é recusado (A3)", async () => {
+    const out = await C.exportCatalogCsv(estoque);
+    const p = await C.previewCatalogImport(estoque, out.fileName, bytes(out.content));
+    expect(p.counts.errorRows).toBe(0);
+    const p2 = await preview([{ sku: "TPL-A", custo_por_peca: "0,50", estoque_contado: "1000" }], estoque);
+    expect((await rowOf(p2.importId, "TPL-A")).errors).toEqual([]);
+  });
+
+  it("quem não vê custo não lê o custo nos avisos da prévia (A6)", async () => {
+    const semCusto: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000c5a04", roles: [], permissions: ["products.read", "products.write"] };
+    const p = await preview([{ sku: "TPL-B", preco_site: "1,00" }], semCusto);
+    const r = (await C.getCatalogImportReport(semCusto, p.importId)).rows.find((x) => x.sku === "TPL-B")!;
+    expect(r.warnings.join(" ")).not.toMatch(/custo|margem/i);
+    expect((await rowOf(p.importId, "TPL-B")).warnings.join(" ")).toMatch(/ABAIXO do custo/);   // admin vê
+  });
+
   it("opção nova num produto NA LOJA entra desativada", async () => {
     const p = await preview([{ sku: "TPL-B", qtd_por_pacote: "10", preco_site: "95,00" }]);
     expect((await rowOf(p.importId, "TPL-B")).warnings.join(" ")).toMatch(/DESATIVADA/);
@@ -245,6 +268,25 @@ describe("planilha de produtos — desfazer e ida e volta", () => {
     expect(r.skipped.join(" ")).toMatch(/TPL-B: preço mudou depois/);
     expect(await priceOf("TPL-B", 1)).toBe(1300);
     expect(await priceOf("TPL-A", 100)).toBe(8000);
+  });
+
+  // autorrevisão Opus (A1): uma contagem do painel DEPOIS da planilha é a verdade da prateleira — o desfazer não pode somar a diferença antiga
+  it("desfazer NÃO desfaz a contagem de estoque se houve outra contagem depois (A1)", async () => {
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "600" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    await recordInventoryCount(admin, { productId: pA, counted: 550, note: "contagem do painel" });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-A: estoque.*contado de novo/);
+    expect((await getStock(pA)).onHand).toBe(550);
+  });
+
+  it("desfazer NÃO devolve texto provisório a produto que está na loja (A4)", async () => {
+    await db.product.update({ where: { id: pB }, data: { name: "Produto [CONFIRMAR_NOME] B" } });   // legado: publicado antes da regra
+    const p = await preview([{ sku: "TPL-B", nome: "Produto B definitivo" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-B: nome.*na loja/);
+    expect((await db.product.findUniqueOrThrow({ where: { id: pB } })).name).toBe("Produto B definitivo");
   });
 
   it("ida e volta: baixar e reenviar sem mexer = tudo igual, nada a aplicar; nome que começa com '=' sai neutralizado e volta igual", async () => {

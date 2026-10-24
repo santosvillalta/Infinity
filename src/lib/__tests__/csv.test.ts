@@ -22,6 +22,11 @@ describe("CSV — leitura", () => {
     expect(r.header).toEqual(["a", "b"]);
     expect(r.records.map((x) => x.line)).toEqual([2, 5]);
   });
+  // autorrevisão Opus (A2): "12,50" sem aspas num arquivo separado por vírgula empurra os valores para a coluna do lado
+  it("linha com MAIS células que o cabeçalho é recusada (vírgula decimal sem aspas); com menos, as que faltam ficam vazias", () => {
+    expect(() => parseCsv("sku,preco\nX-1,12,50")).toThrow(/Linha 2 tem 3 colunas.*2/);
+    expect(parseCsv("a;b;c\n1").records[0].cells).toEqual(["1"]);
+  });
   it("recusa arquivo vazio e aspas sem fechar", () => {
     expect(() => parseCsv("")).toThrow(/vazio/);
     expect(() => parseCsv("a;b\n\"aberta;2")).toThrow(/aspas/);
@@ -41,7 +46,7 @@ describe("CSV — leitura", () => {
   it("entrada longa e maliciosa termina rápido (sem regex com retrocesso — V-52)", () => {
     const t0 = Date.now();
     expect(() => parseCsv(`a\n"${"\"\"".repeat(200_000)}`, { ...CSV_LIMITS, maxCell: 1_000_000 })).toThrow(/aspas/);
-    parseCsv(`a;b\n${"x;".repeat(30)}\n`.repeat(1), { ...CSV_LIMITS });
+    expect(parseCsv(`a;b\n${"x;\"y;z\"\n".repeat(1_500)}`).records).toHaveLength(1_500);
     expect(Date.now() - t0).toBeLessThan(2_000);
   });
 });

@@ -58,6 +58,10 @@ export function parseCsv(text: string, limits: CsvLimits = CSV_LIMITS): { header
   const records = raw.map((cells, idx) => ({ line: idx + 1, cells: cells.map((c) => c.trim()) }));
   const [head, ...rest] = records;
   if (!head || head.cells.every((c) => c === "")) throw new ValidationError("Arquivo vazio ou sem cabeçalho.", "file");
+  // autorrevisão (A2): célula a MAIS que o cabeçalho = valor deslocado ("12,50" sem aspas num arquivo com `,`) — nunca grava o valor do lado.
+  // A MENOS é aceito (as que faltam ficam vazias = "não mexer")
+  const over = rest.find((r) => r.cells.length > head.cells.length);
+  if (over) throw new ValidationError(`Linha ${over.line} tem ${over.cells.length} colunas e o cabeçalho tem ${head.cells.length}: provavelmente um número com vírgula sem aspas ou o separador errado. Salve de novo pelo Excel como CSV.`, "file");
   return { header: head.cells, records: rest.filter((r) => r.cells.some((c) => c !== "")), separator };
 }
 

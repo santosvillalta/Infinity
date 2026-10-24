@@ -22,7 +22,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageHeader title="Produtos" description={`${total} produto(s) no catálogo. Publique um produto para que ele apareça na loja.`}
-        actions={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>} />
+        actions={<>{canWrite && <ButtonLink href="/admin/produtos/planilha" variant="secondary">Planilha (baixar e enviar)</ButtonLink>}<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink></>} />
       <PageFeedback sp={sp} />
       <form><Toolbar>
         <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Nome, código ou identificador antigo" /></FieldLabel>

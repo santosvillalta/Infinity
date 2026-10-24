@@ -2,10 +2,12 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-> **Situação: FASE 1 — proposta, sem código.** Escrita ANTES da implementação (regra "Segurança e dinheiro vêm antes de
-> prazo", `CLAUDE.md`; checklist `infinity-secure-change` §1). Mexe em **produto, preço, custo e estoque**: alto risco.
-> A implementação (Fase 2) só começa depois das respostas do dono às decisões da §12.
-> Autor: Arquiteto 8 (24/10/2026). Base lida: `main` `47a76cf`.
+> **Situação: FASE 2 — implementada no PR da planilha de produtos (falta CI, revisão independente, "sim" visual do dono e merge).**
+> A Fase 1 (esta proposta) foi escrita ANTES da implementação (regra "Segurança e dinheiro vêm antes de prazo", `CLAUDE.md`;
+> checklist `infinity-secure-change` §1). Mexe em **produto, preço, custo e estoque**: alto risco.
+> Decisões D1–D8 (§12): a coordenação aprovou TODAS as recomendações em 24/10/2026, de madrugada, por delegação do dono; o dono
+> confirma às 9h — se mudar alguma, o PR é ajustado antes do merge. Autor: Arquiteto 8 (24/10/2026). Base: `main` `47a76cf`.
+> O que mudou da proposta para o código está na §14.
 
 **Pedido do dono (palavras dele):** "importar uma planilha para a loja já contendo preços, custos etc.; ter um modelo que eu
 aperte para baixar a planilha, eu preencho, mando para o site e ele já preenche automaticamente os novos produtos ou alterações".
@@ -190,7 +192,7 @@ nunca é copiado — R12), apagar produto.
 
 | O que a importação fez | O que o desfazer faz |
 |---|---|
-| criou produto (rascunho) | se ainda é rascunho e **não tem** pedido, orçamento, carrinho, movimento de estoque nem foto: remove. Senão: **arquiva** e lista no relatório |
+| criou produto (rascunho) | **arquiva**, se ainda for rascunho; se já foi publicado, não mexe e lista no relatório (§14 item 2) |
 | criou opção de venda | desativa (opção com pedido nunca é apagada) |
 | mudou preço | volta o preço anterior (motivo `import`; o histórico guarda as duas mudanças) |
 | mudou custo | cria **nova vigência** com o custo anterior, a partir de agora. Vendas feitas entre a aplicação e o desfazer **mantêm** o custo gravado nelas (é o custo que valia) |
@@ -222,8 +224,8 @@ e auditoria `import.rolled_back`.
 
 ## 9. Plano de rollback (código / produção)
 
-1. **Desligar sem deploy:** a página e as ações ficam atrás de uma chave de configuração (`settings`, ex.
-   `catalog_import.enabled`, padrão **desligado** em produção até o dono testar). Desligar esconde o botão e recusa as ações.
+1. **Desligar sem deploy:** chave `catalog_import.enabled` na tabela `settings` (ausente = ligada; `false` recusa prévia e
+   aplicação; o desfazer continua funcionando — §14 item 6).
 2. **Reverter o código:** `git revert` do merge. Sem migration, não há script de banco a desfazer. Os registros em `imports` /
    `import_rows` com `kind = products_csv` ficam (inofensivos, histórico).
 3. **Dados aplicados por engano:** "Desfazer esta importação" (§7). Se o código já tiver sido revertido, o relatório de cada
@@ -291,10 +293,11 @@ permissões) + `infinity-visual-accessibility-review`. Sem merge pelo autor.
 
 ---
 
-## 13. Achados no código existente (fora do escopo; anotados para a coordenação)
+## 13. Achados no código existente (R-144)
 
-Encontrados ao ler o código para esta proposta; nenhum foi corrigido aqui (pedem número de risco reservado se a coordenação
-decidir registrar):
+Encontrados ao ler o código para esta proposta. A coordenação reservou o **R-144** para eles (`RISK_REGISTER.md`); (1) a (4)
+foram corrigidos neste PR, com teste que falhava antes (`docs/evidence/r144/`); o (5) — achado depois, na implementação — fica
+aberto: `setChannelPrice` não confere as faixas por quantidade contra o novo preço regular (a planilha recusa esse caso).
 
 1. **`fromDecimal("1.234")` vira R$ 1,23** (`src/lib/money.ts`): ponto sem vírgula é lido como decimal. Quem digitar "1.234"
    querendo mil e duzentos reais grava 1,23. Hoje afeta a importação de vendas do ML (`parseSalesCsv` não usa, ele troca só a
@@ -306,3 +309,62 @@ decidir registrar):
 4. **`applyMercadoLivreSales` confere o status fora da transação**: dois "Aplicar" simultâneos podem passar os dois pela
    checagem; o índice único de `channel_orders` impede o pedido duplicado (a 2ª transação falha com erro de banco, não com a
    mensagem "já aplicada"). Sem dano financeiro; só mensagem ruim.
+
+---
+
+## 14. Implementação (Fase 2) — onde está e o que mudou da proposta
+
+**Onde está:**
+
+| Peça | Arquivo |
+|---|---|
+| Leitor/escritor de CSV (RFC 4180, UTF-8 ou Windows-1252, `;`/`,`, limites, fórmula neutralizada) | `src/lib/csv.ts` |
+| Colunas e leitura das células (sem banco) | `src/modules/imports/catalog-sheet.ts` |
+| Baixar, prévia, aplicar, relatório, desfazer | `src/modules/imports/catalog-import.service.ts` |
+| Miolos dentro da transação, compartilhados com o painel | `createProductTx`, `updateProductTx`, `setProductStatusTx`, `addOfferTx`, `updateOfferTx` (produtos); `writeChannelPriceTx` + `validatePriceRules` (preços); `setProductCostTx` (custos); `recordInventoryCountTx`, `reverseMovementTx` (estoque) |
+| Telas | `/admin/produtos/planilha` (baixar + enviar + envios anteriores), `/admin/produtos/planilha/[id]` (prévia, aplicar, relatório, desfazer); botão "Planilha (baixar e enviar)" na lista de Produtos |
+| Download | `/admin/produtos/planilha/baixar` (`?modelo=1` = modelo em branco); `no-store`, `nosniff`, auditoria `catalog.exported` |
+| Ações e impacto | `catalog_import.apply` e `catalog_import.rollback` com `stepUp: true` (`config/admin-actions.ts`); registro em `config/admin-action-impact.ts` |
+| Testes | `src/lib/__tests__/csv.test.ts`, `src/lib/__tests__/money.test.ts` (R-144), `tests/db/catalog-import.test.ts` (17 cenários), `tests/db/r144-sales-import-csv.test.ts`; provas em `docs/evidence/catalog-import/` e `docs/evidence/r144/` |
+
+**O que mudou da proposta (decidido ao implementar, sempre para o lado seguro):**
+
+1. **`qtd_por_pacote` vazia:** produto novo ou sem opção = 1; produto com **uma** opção = essa opção; com **várias**, a linha com preço
+   vira ERRO pedindo a quantidade. A proposta dizia "vazio = 1", o que criaria sem querer uma opção "Unidade" num produto vendido
+   só em pacotes de 100 (o teste pegou).
+2. **Desfazer arquiva o produto criado** (se ainda for rascunho), em vez de apagá-lo: o histórico de preço (`price_history`) prende o
+   produto por chave estrangeira, e apagar histórico não é o padrão da loja. Produto que já foi publicado não é tocado ("mudou depois").
+3. **Opção nova em produto que está NA LOJA entra desativada** (aviso na prévia): nada novo aparece para o cliente sem passar pela tela.
+4. **Colunas só de informação:** `situacao` e `estoque_atual` (a prévia avisa se forem editadas: "use `estoque_contado`"). Promoção
+   e margem não saem no arquivo (a margem aparece na prévia, como aviso, quando preço ou custo mudam).
+5. **Coluna desconhecida recusa o arquivo inteiro** (ex.: "preco" em vez de "preco_site"): nunca é ignorada em silêncio.
+6. **Chave de desligar:** `catalog_import.enabled` na tabela `settings`; **ausente = ligada**. Com `false`, prévia e aplicação são
+   recusadas (o desfazer continua funcionando). Não há tela para isso: é o "botão de emergência" de quem opera o servidor.
+7. **Margem abaixo do mínimo** (`pricing.min_margin_percent`, com imposto e taxa do canal site, como em `estimateMargin`) também
+   conta como mudança grande (S-7), junto com > 30% e preço abaixo do custo.
+8. **Faixas por quantidade:** preço novo que deixaria uma faixa existente mais cara que o regular é ERRO (o painel ainda não confere
+   isso — R-144 item 5).
+9. **Produto publicado entre a prévia e o "Aplicar":** a regra do texto provisório é conferida de novo na aplicação.
+10. A importação de VENDAS (`/admin/importacao`) passou a listar, relatar e desfazer **só** importações de vendas (antes, o "Desfazer"
+    dela aceitava uma importação de outro tipo e a marcava como revertida sem desfazer nada — achado e coberto pelo teste do R-144).
+
+## 15. Autorrevisão Opus (24/10/2026) — corrigido e residual
+
+Veredito da autorrevisão: CORREÇÃO OBRIGATÓRIA (A1–A5). Cada correção tem teste que falhava antes
+(`docs/evidence/catalog-import/before-review-a1-a6.log`, `before-review-a2-csv.log`) e passa depois.
+
+| # | Achado | Correção |
+|---|---|---|
+| A1 (ALTA) | o desfazer somava a diferença da contagem mesmo depois de outra contagem no painel (estoque fantasma) | contagem ou ajuste do produto DEPOIS da planilha → o estoque não é desfeito ("contado de novo"), fica listado |
+| A2 | linha com mais células que o cabeçalho ("12,50" sem aspas num arquivo com `,`) gravava o valor da coluna do lado — vendas e produtos | `parseCsv` recusa o arquivo e diz a linha; célula a menos continua "não mexer" |
+| A3 | o papel Estoque (vê custo, não muda) não conseguia reenviar a planilha baixada | permissão de custo/estoque só quando o valor MUDA |
+| A4 | o desfazer devolvia texto provisório ou esvaziava peso/medidas de produto que já estava na loja | nesses campos, produto na loja não volta; fica listado |
+| A5 | opção nova entrava ativa se o produto fosse publicado entre a prévia e o "Aplicar" | situação lida sob a trava, na aplicação |
+| A6 | avisos "abaixo do custo"/"margem" mostravam custo a quem não tem `costs.read` | avisos de custo à parte, só para quem vê custo |
+
+**Residuais aceitos (baixos; registrados no R-144):**
+- **A7** — a aplicação segura a trava dos produtos da planilha até terminar (transação de até 120 s). Com planilha grande, um checkout
+  desses produtos no mesmo instante espera e pode falhar com erro (lado seguro: nada é cobrado nem baixado pela metade). Com o catálogo
+  de dezenas de itens, a aplicação leva poucos segundos. Se o catálogo crescer: aplicar em lotes ou `lock_timeout`.
+- **A8** — texto digitado começando com apóstrofo e `=` (`'=abc`) perde o apóstrofo e é gravado como `=abc`. A loja mostra texto
+  escapado e a próxima exportação neutraliza de novo; o risco de fórmula é só no Excel de quem baixa, que já recebe neutralizado.
