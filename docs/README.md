@@ -46,6 +46,7 @@
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
 | | [`EMAILS_IDENTIDADE_VISUAL.md`](03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md) | identidade da Infinity em TODOS os e-mails (layout único, celular, modo escuro, texto igual): segurança, falhas e rollback | vivo |
+| | [`UIUX_L5_INSTITUCIONAIS_E_ERROS.md`](03-funcionalidades/UIUX_L5_INSTITUCIONAIS_E_ERROS.md) | lote L5 da auditoria de design: institucionais, 404 geral e "link vencido" no molde da loja (nenhum texto legal muda): impacto, falhas e rollback | referência |
 | | [`FALAR_COM_O_CLIENTE.md`](03-funcionalidades/FALAR_COM_O_CLIENTE.md) | "Falar com o cliente": conversa iniciada pela loja a partir do orçamento e do pedido (aviso sem o texto, limite de e-mails, freios contra golpe, rollback fail-closed), R-120 | vivo |
 | | [`AVISO_DE_VENDA.md`](03-funcionalidades/AVISO_DE_VENDA.md) | aviso de venda por e-mail para a loja (e de novo pedido de orçamento/manutenção): quando sai, o que diz, falhas e rollback | vivo |
 | | [`PACOTE_FINANCEIRO.md`](03-funcionalidades/PACOTE_FINANCEIRO.md) | frete cobrado na receita, cupom e estorno parcial descontados, lucro estimado (R-129 a R-132): como o painel conta, impacto e rollback | vivo |
