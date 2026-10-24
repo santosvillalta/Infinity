@@ -26,7 +26,7 @@
    - situação da linha em selo (`importRowStatusLabels`);
    - "1 item / 2 itens" e "Importar 1 pedido / 4 pedidos";
    - resumo em grade de 2 colunas no celular;
-   - "Desfazer esta importação" fica com a cara de ação de perigo (botão `danger` do painel). A ação, o painel de impacto e a confirmação continuam iguais;
+   - "Desfazer esta importação" fica com a cara de ação de perigo (botão `danger` do painel). A ação e o painel de impacto continuam iguais. **Não há passo extra de confirmação** (nem antes nem depois deste lote: a página não tem `ConfirmButton` e `import.rollback` é `stepUpExempt` no catálogo); a confirmação de verdade fica para outro PR, aberto pela coordenação (revisão do #120);
    - o texto do problema é **o mesmo gravado pelo serviço**, só com os códigos trocados na tela. `"pending_confirmation"` vira "aguardando sua confirmação", `"ambiguous"` vira "ambíguo", e a marca ` (NEEDS_REVIEW)` sai porque a linha já está na lista "precisam de revisão". A função pura é `importProblemText` (`config/labels.ts`). Nada muda no banco nem no serviço.
 4. **Integrações:** "Outras integrações" usa o `DataTable` (cartão no celular), com a situação em selo ("Configurada" / "Não configurada"), e o âmbar vira `text-ad-warning`.
 5. **Pedido → Histórico:**
