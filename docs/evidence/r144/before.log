@@ -1,0 +1,30 @@
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/money.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/lib/__tests__/money.test.ts (8 tests | 1 failed) 464ms
+   ✓ money — centavos inteiros > formata em BRL 423ms
+   × money — parse de strings > R-144: recusa o valor ambíguo ou com mais de 2 casas, com erro de validação (nunca grava outro valor) 29ms
+     → 1.234: expected [Function] to throw an error
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/money.test.ts > money — parse de strings > R-144: recusa o valor ambíguo ou com mais de 2 casas, com erro de validação (nunca grava outro valor)
+AssertionError: 1.234: expected [Function] to throw an error
+ ❯ src/lib/__tests__/money.test.ts:42:39
+     40|   it("R-144: recusa o valor ambíguo ou com mais de 2 casas, com erro d…
+     41|     for (const v of ["1.234", "1,234", "12.345", "0.125", "1.2345", "1…
+     42|       expect(() => fromDecimal(v), v).toThrow(InvalidMoneyError);
+       |                                       ^
+     43|     expect(() => fromDecimal("abc")).toThrow(InvalidMoneyError);
+     44|     expect(() => fromDecimal("")).toThrow(InvalidMoneyError);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  02:51:12
+   Duration  8.60s (transform 520ms, setup 228ms, collect 527ms, tests 464ms, environment 1ms, prepare 4.03s)
+

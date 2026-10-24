@@ -324,16 +324,24 @@ export async function recordMovement(user: SessionUser, raw: unknown) {
 export async function recordInventoryCount(user: SessionUser, raw: { productId: string; counted: number; note?: string }) {
   requirePermission(user, "inventory.write");
   const { productId, counted, note } = z.object({ productId: z.string().uuid(), counted: z.coerce.number().int().min(0), note: z.string().max(500).optional() }).parse(raw);
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
-    const before = await ownStock(tx, productId);
-    const delta = counted - before.onHand;
-    if (delta === 0) return { movementId: null, delta: 0 };
-    if (counted < before.reserved) throw new ValidationError(`Contagem (${counted}) menor que o reservado (${before.reserved}) — libere reservas antes ou revise a contagem`, "counted");
-    const m = await tx.inventoryMovement.create({ data: { productId, type: MovementType.inventory_count, quantity: delta, note: note ?? `inventário: contado ${counted}`, createdById: user.id } });
-    await audit({ actorType: "user", actorId: user.id, action: "inventory.count.recorded", entityType: "product", entityId: productId, before: { onHand: before.onHand }, after: { onHand: counted, delta } }, tx);
-    return { movementId: m.id, delta };
-  });
+  return db.$transaction((tx) => recordInventoryCountTx(tx, user, { productId, counted, note }));
+}
+
+/**
+ * Miolo de `recordInventoryCount` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): trava o
+ * produto, recalcula o saldo, recusa contagem menor que o reservado e grava UM movimento `inventory_count` com a diferença.
+ */
+export async function recordInventoryCountTx(tx: Tx, user: SessionUser, input: { productId: string; counted: number; note?: string; importId?: string }) {
+  const { productId, counted, note } = input;
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+  const before = await ownStock(tx, productId);
+  const delta = counted - before.onHand;
+  if (delta === 0) return { movementId: null, delta: 0 };
+  if (counted < before.reserved) throw new ValidationError(`Contagem (${counted}) menor que o reservado (${before.reserved}) — libere reservas antes ou revise a contagem`, "counted");
+  const m = await tx.inventoryMovement.create({ data: { productId, type: MovementType.inventory_count, quantity: delta, note: note ?? `inventário: contado ${counted}`, createdById: user.id, importId: input.importId ?? null } });
+  await audit({ actorType: "user", actorId: user.id, action: "inventory.count.recorded", entityType: "product", entityId: productId, before: { onHand: before.onHand },
+    after: { onHand: counted, delta, ...(input.importId ? { importId: input.importId } : {}) } }, tx);
+  return { movementId: m.id, delta };
 }
 
 /** Estorno de um movimento errado: novo movimento com sinal inverso, referenciando o original. Idempotente por referência. */
@@ -342,14 +350,17 @@ export async function reverseMovement(user: SessionUser, movementId: string, not
   const orig = await db.inventoryMovement.findUnique({ where: { id: movementId } });
   if (!orig) throw new NotFoundError("Movimento");
   if (orig.type === MovementType.sale || orig.type === MovementType.cancellation) throw new ValidationError("Movimentos de venda/cancelamento são controlados por pedidos — não estornar manualmente", "type");
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM products WHERE id = ${orig.productId}::uuid FOR UPDATE`;
-    const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "movement_reversal", referenceId: orig.id } });
-    if (already) return { movementId: already.id, reused: true };
-    const m = await tx.inventoryMovement.create({ data: { productId: orig.productId, type: MovementType.adjustment, quantity: -orig.quantity, referenceType: "movement_reversal", referenceId: orig.id, note: `estorno de ${orig.id}: ${note}`, createdById: user.id } });
-    await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.reversed", entityType: "product", entityId: orig.productId, before: { movementId: orig.id, quantity: orig.quantity }, after: { movementId: m.id, quantity: m.quantity, note } }, tx);
-    return { movementId: m.id, reused: false };
-  });
+  return db.$transaction((tx) => reverseMovementTx(tx, user, orig, note));
+}
+
+/** Miolo de `reverseMovement` dentro da transação de quem chama (o painel e o desfazer da planilha de produtos). Idempotente por referência. */
+export async function reverseMovementTx(tx: Tx, user: SessionUser, orig: { id: string; productId: string; quantity: number }, note: string) {
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${orig.productId}::uuid FOR UPDATE`;
+  const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "movement_reversal", referenceId: orig.id } });
+  if (already) return { movementId: already.id, reused: true };
+  const m = await tx.inventoryMovement.create({ data: { productId: orig.productId, type: MovementType.adjustment, quantity: -orig.quantity, referenceType: "movement_reversal", referenceId: orig.id, note: `estorno de ${orig.id}: ${note}`, createdById: user.id } });
+  await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.reversed", entityType: "product", entityId: orig.productId, before: { movementId: orig.id, quantity: orig.quantity }, after: { movementId: m.id, quantity: m.quantity, note } }, tx);
+  return { movementId: m.id, reused: false };
 }
 
 // ------------------------------------------------------------------ consultas do painel
