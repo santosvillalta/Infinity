@@ -64,7 +64,7 @@ export default async function PortfolioListPage({ searchParams }: { searchParams
             <TBody>{rows.map((c, i) => (
               <TR key={c.id}>
                 <TD m="wide"><Link href={`/admin/trabalhos/${c.id}`} aria-label={`Editar ${c.panelType}`}><PortfolioThumbs cover={c.cover} /></Link></TD>
-                <TD m="title"><Link href={`/admin/trabalhos/${c.id}`} className="font-semibold hover:underline">{c.panelType}</Link>
+                <TD m="title"><Link href={`/admin/trabalhos/${c.id}`} className="ui-link font-semibold">{c.panelType}</Link>
                   <span className="block text-ad-muted">{c.problem.length > 70 ? `${c.problem.slice(0, 70)}…` : c.problem}</span>
                   <span className="block text-xs text-ad-muted">{count(c.photos, "foto", "fotos")}{c.videos ? `, ${count(c.videos, "vídeo", "vídeos")}` : ""}</span></TD>
                 <TD label="Modalidade">{PORTFOLIO_KIND_SHORT[c.kind as PortfolioKindCode]}</TD>
