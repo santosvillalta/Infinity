@@ -13,12 +13,12 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { slugify } from "@/lib/slug";
-import type { RangeSource } from "@/lib/media-range";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { PORTFOLIO_KINDS, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits as L, type PortfolioPhaseCode } from "@config/portfolio";
 import type { PortfolioUpload } from "./media-validate";
+import { mediaSource, posterType } from "./portfolio-files";
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 const PERM = "portfolio.write" as const;
@@ -268,17 +268,6 @@ export async function moveMedia(user: SessionUser, mediaId: string, direction: "
 }
 
 // ---------------------------------------------------------------- arquivo (rotas do painel e da loja)
-/** Leitura em pedaços (Range) pelo armazenamento privado; sem `size/readRange` no adapter, lê inteiro e recorta. */
-export async function mediaSource(key: string): Promise<RangeSource | null> {
-  const s = getPrivateFileStorage();
-  if (s.size && s.readRange) {
-    const size = await s.size(key);
-    return size === null ? null : { size, read: (a, b) => s.readRange!(key, a, b) };
-  }
-  const all = await s.get(key);
-  return all ? { size: all.length, read: async (a, b) => all.subarray(a, b + 1) } : null;
-}
-
 /** Painel: qualquer trabalho (rascunho também). O tipo vem do banco, nunca da extensão. */
 export async function readMediaForAdmin(user: SessionUser, mediaId: string, variant: "file" | "poster") {
   requirePermission(user, PERM);
@@ -287,5 +276,3 @@ export async function readMediaForAdmin(user: SessionUser, mediaId: string, vari
   const key = variant === "poster" ? m.posterKey! : m.storageKey;
   return { key, contentType: variant === "poster" ? posterType(key) : m.contentType, source: () => mediaSource(key) };
 }
-/** a capa é sempre foto validada; o tipo sai da extensão que o PRÓPRIO servidor escolheu ao gravar */
-export const posterType = (key: string) => (key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");

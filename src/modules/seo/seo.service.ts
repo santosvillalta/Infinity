@@ -12,7 +12,8 @@ import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
-import { sitemapCategories, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
+import { PREVENTIVE_PLANS } from "@config/maintenance-page";
+import { sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
@@ -292,6 +293,28 @@ export async function organizationJsonLd(): Promise<Json> {
   });
 }
 
+/**
+ * Página /manutencao (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6): `Service` com quem presta, Brasil (todas as cidades,
+ * conforme a agenda — D-2b), o reparo avulso e os 3 pacotes da preventiva. SEM preço (sob consulta) e só com o que o dono confirmou.
+ */
+export function maintenanceServiceJsonLd(storeName: string): Json {
+  const offer = (name: string, description: string) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name, description } });
+  return {
+    "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
+    url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
+    hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
+      offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),
+      ...PREVENTIVE_PLANS.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${p.items.map((i) => i.text).join("; ")}. ${p.for}`)),
+    ] },
+  };
+}
+
+/** FAQPage montado da MESMA lista que desenha as perguntas (`config/maintenance-page.ts`). Texto puro, sem HTML. */
+export function faqJsonLd(items: readonly { q: string; a: string }[]): Json {
+  return { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+}
+
 /** WebSite (nome e idioma). Sem SearchAction: o Google aposentou a caixa de busca nos resultados e `/buscar` é noindex/bloqueada. */
 export function websiteJsonLd(storeName: string): Json {
   return compact({
@@ -307,12 +330,14 @@ type SitemapInput = {
   categories: { slug: string; updatedAt: Date }[];
   /** páginas institucionais com texto real + a data da última edição do texto (quando conhecida) */
   institutional: { slug: string; updatedAt?: Date }[];
+  /** Trabalhos PUBLICADOS (página de cada um em /manutencao/trabalhos/<slug>) */
+  portfolio?: { slug: string; updatedAt: Date }[];
 };
 
 const newest = (dates: Date[]) => (dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : undefined);
 
 /** Monta o sitemap: SÓ páginas públicas e indexáveis. Data de modificação só quando é conhecida (nunca "agora"). */
-export function composeSitemap({ products, categories, institutional }: SitemapInput): SitemapEntry[] {
+export function composeSitemap({ products, categories, institutional, portfolio = [] }: SitemapInput): SitemapEntry[] {
   const catalogUpdated = newest(products.map((p) => p.updatedAt));
   return [
     { url: absoluteUrl("/"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 1 },
@@ -321,6 +346,7 @@ export function composeSitemap({ products, categories, institutional }: SitemapI
     ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products.map((p) => ({ url: absoluteUrl(productPath(p.slug)), lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.9 })),
     ...institutional.map((i) => ({ url: absoluteUrl(`/institucional/${i.slug}`), ...(i.updatedAt ? { lastModified: i.updatedAt } : {}), changeFrequency: "monthly" as const, priority: 0.3 })),
+    ...portfolio.map((c) => ({ url: absoluteUrl(`/manutencao/trabalhos/${c.slug}`), lastModified: c.updatedAt, changeFrequency: "monthly" as const, priority: 0.5 })),
   ];
 }
 
@@ -328,11 +354,11 @@ export function composeSitemap({ products, categories, institutional }: SitemapI
 export async function buildSitemap(): Promise<SitemapEntry[]> {
   // loja fechada: o sitemap fica VAZIO (nada de catálogo nem URL provisória para quem já tem o endereço); a porta abre com a chave
   if (!searchIndexingOpen()) return [];
-  const [products, categories] = await Promise.all([sitemapProducts(), sitemapCategories()]);
+  const [products, categories, portfolio] = await Promise.all([sitemapProducts(), sitemapCategories(), sitemapPortfolio()]);
   const slugs = Object.keys(INSTITUTIONAL_PAGES);
   const indexable = (await Promise.all(slugs.map(async (s) => ((await institutionalIndexable(s)) ? s : null)))).filter((s): s is string => s !== null);
   const dates = await settingsUpdatedAt(indexable.flatMap((s) => INSTITUTIONAL_PAGES[s].settingKey ?? []));
-  return composeSitemap({ products, categories, institutional: indexable.map((slug) => ({ slug, updatedAt: dates.get(INSTITUTIONAL_PAGES[slug].settingKey ?? "") })) });
+  return composeSitemap({ products, categories, portfolio, institutional: indexable.map((slug) => ({ slug, updatedAt: dates.get(INSTITUTIONAL_PAGES[slug].settingKey ?? "") })) });
 }
 
 /** Regras do robots.txt. Loja fechada (domínio provisório OU SEARCH_INDEXING≠on): bloqueia tudo e não anuncia sitemap. */

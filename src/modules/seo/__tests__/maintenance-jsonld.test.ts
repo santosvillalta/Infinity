@@ -1,0 +1,38 @@
+import { describe, expect, it, vi } from "vitest";
+
+/** JSON-LD da página de Manutenção — só com o que o dono confirmou (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6 e §8). */
+vi.mock("@config/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://infinityled.com.br", SEARCH_INDEXING: "on" } }));
+vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (_k: string, fb: unknown) => fb }));
+vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: "Infinity Technology" }) }));
+vi.mock("../seo.public-repo", () => ({ sitemapProducts: async () => [], sitemapCategories: async () => [], settingsUpdatedAt: async () => new Map() }));
+
+import { composeSitemap, faqJsonLd, maintenanceServiceJsonLd } from "../seo.service";
+import { MAINTENANCE_FAQ, PREVENTIVE_PLANS } from "@config/maintenance-page";
+
+describe("JSON-LD da Manutenção", () => {
+  it("Service: tipo, quem presta, Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
+    const j = maintenanceServiceJsonLd("Infinity Technology") as Record<string, any>;
+    expect(j).toMatchObject({ "@type": "Service", serviceType: "Manutenção de painéis de LED", url: "https://infinityled.com.br/manutencao",
+      provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: { "@type": "Country", name: "Brasil" } });
+    const names = j.hasOfferCatalog.itemListElement.map((o: any) => o.itemOffered.name);
+    expect(names).toEqual(["Reparo avulso", ...PREVENTIVE_PLANS.map((p) => `Manutenção preventiva — ${p.name}`)]);
+    expect(JSON.stringify(j)).not.toMatch(/price|"7 dias"|certificad|gr[aá]tis/i);
+  });
+  it("FAQPage sai da MESMA lista que desenha as perguntas; sem HTML nas respostas", () => {
+    const j = faqJsonLd(MAINTENANCE_FAQ) as Record<string, any>;
+    expect(j["@type"]).toBe("FAQPage");
+    expect(j.mainEntity.map((q: any) => q.name)).toEqual(MAINTENANCE_FAQ.map((f) => f.q));
+    expect(j.mainEntity[0].acceptedAnswer).toEqual({ "@type": "Answer", text: MAINTENANCE_FAQ[0].a });
+  });
+  it("as verdades do dono: 90 dias conforme a lei, diagnóstico depois da chegada; nada de 7 dias, certificado, diagnóstico grátis/pago", () => {
+    const all = JSON.stringify({ MAINTENANCE_FAQ, PREVENTIVE_PLANS });
+    expect(all).toMatch(/90 dias de garantia no serviço, conforme a lei/);
+    expect(all).toMatch(/depois que o painel chega/);
+    expect(all).not.toMatch(/7 dias|certificad|diagnóstico (grátis|gratuito|pago|cobrado)|\d+ ?%/i);
+  });
+  it("sitemap: a página de cada trabalho publicado entra, com a data", () => {
+    const d = new Date("2026-10-24T10:00:00Z");
+    const s = composeSitemap({ products: [], categories: [], institutional: [], portfolio: [{ slug: "painel-p10-abc123", updatedAt: d }] });
+    expect(s).toContainEqual({ url: "https://infinityled.com.br/manutencao/trabalhos/painel-p10-abc123", lastModified: d, changeFrequency: "monthly", priority: 0.5 });
+  });
+});

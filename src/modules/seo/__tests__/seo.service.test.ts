@@ -14,7 +14,7 @@ vi.mock("@config/env", () => ({ env: h.env }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
-  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories,
+  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, sitemapPortfolio: async () => [],
   settingsUpdatedAt: async (keys: string[]) => new Map(keys.filter((k) => k in h.settings).map((k) => [k, new Date("2026-10-01T00:00:00Z")])),
 }));
 
