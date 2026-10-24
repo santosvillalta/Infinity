@@ -58,6 +58,7 @@ body { background: var(--background); color: var(--foreground); }
   --ad-danger: #a4232e;  --ad-danger-bg: #fbe7e8;
   --ad-neutral: #4a4d54; --ad-neutral-bg: #ededea;
   --ad-shadow: 0 1px 2px rgb(23 24 28 / 0.05), 0 8px 24px -16px rgb(23 24 28 / 0.25);
+  --ad-scroll-thumb: #85878e; color-scheme: light;   /* rolagem e controles nativos no tom do tema (ver "Rolagem do painel") */
   /* séries dos gráficos (26A.3b): cada métrica tem sua cor fixa; situação usa success/warning/danger */
   --ad-c-revenue: #2f6fed; --ad-c-orders: #7c4dcc; --ad-c-profit: #12915a; --ad-c-ticket: #d9731a;
   --ad-c-conv: #0e8fa3; --ad-c-site: #2f6fed; --ad-c-ml: #e0a800;
@@ -79,6 +80,7 @@ body { background: var(--background); color: var(--foreground); }
     --ad-danger: #f3979e;  --ad-danger-bg: #3a1c1f;
     --ad-neutral: #c9c8c3; --ad-neutral-bg: #2a2b2f;
     --ad-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -16px rgb(0 0 0 / 0.6);
+    --ad-scroll-thumb: #6a6c73; color-scheme: dark;
     --ad-c-revenue: #6f9bff; --ad-c-orders: #b193f0; --ad-c-profit: #4fd08f; --ad-c-ticket: #f5a05a;
     --ad-c-conv: #4cc6d8; --ad-c-site: #6f9bff; --ad-c-ml: #f2cc4a;
     /* a escala slate NÃO inverte no escuro (as telas usam `dark:*-slate-*` pressupondo a ordem normal);
@@ -88,6 +90,18 @@ body { background: var(--background); color: var(--foreground); }
 }
 .adm :focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
 .adm .ad-rgb-line { height: 2px; background: var(--ad-rgb); }
+
+/* Rolagem do painel: `color-scheme` deixa os controles nativos (barra, alça do textarea, lista do select, calendário) no tom
+   do tema — sem ele, o escuro mostrava barras BRANCAS. Barras finas na cor do tema, NUNCA escondidas; polegar ≥ 3:1 sobre
+   base/raised/subtle nos dois temas (`--ad-scroll-thumb`, nos blocos `.adm`). A barra da PÁGINA é do <html>, fora do `.adm`:
+   o `:root:has(.adm)` repete os mesmos valores, em regra separada (navegador sem `:has` descarta só ela).
+   Chrome/Edge/Firefox usam `scrollbar-*`; o `::-webkit-scrollbar` é o reserva do Safari/WebKit antigo. */
+.adm, .adm * { scrollbar-width: thin; scrollbar-color: var(--ad-scroll-thumb) transparent; }
+:root:has(.adm) { color-scheme: light; scrollbar-width: thin; scrollbar-color: #85878e transparent; }
+@media (prefers-color-scheme: dark) { :root:has(.adm) { color-scheme: dark; scrollbar-color: #6a6c73 transparent; } }
+.adm ::-webkit-scrollbar { width: 10px; height: 10px; }
+.adm ::-webkit-scrollbar-track, .adm ::-webkit-scrollbar-corner { background: transparent; }
+.adm ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: var(--ad-scroll-thumb) padding-box; }
 
 /* Prévia UI/UX — tabela do painel no celular (< md): cartão compacto.
    Linha 1: título (+ situação à direita) · depois linhas discretas (`meta`) · depois os valores em grade de 2 colunas
