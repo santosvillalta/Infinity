@@ -132,7 +132,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
           </button>
           {marca(false, "topo")}
         </div>
-        <div aria-hidden="true" className="ad-rgb-line opacity-70" />
+        <div aria-hidden="true" className="adm-linha-rgb opacity-70" />
       </div>
 
       <div className="flex">
