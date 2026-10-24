@@ -101,7 +101,7 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
 - **Corpo do PR:** o `gh pr create --body` não aplica o modelo do GitHub sozinho; o corpo escrito à mão segue o mesmo roteiro de
   `.github/pull_request_template.md` (o porquê, o tipo, o que o `CLAUDE.md` exige em dinheiro/acesso/dado pessoal, reserva de R-xx e travas do merge).
 - **PR que mexe em `Dockerfile`, compose ou script de deploy/backup:** vale o checklist de deploy da skill `infinity-secure-change` §3.1 e §4 —
-  smoke da imagem (`scripts/ci/docker-image-smoke.sh`, log em `docs/evidence/<item>/`) e ensaio do script com entrada vazia e malformada —
+  smoke da imagem (`scripts/ci/docker-image-smoke.sh`, log em `docs/evidence/<item>/`) para imagem, ensaio do script com entrada vazia e malformada para script de deploy/backup, os dois se o compose mexer na imagem —
   porque o CI não sobe o estágio `tools` (V-58, V-59).
 - **Revisão independente e modelos** (decisão do dono, 10/10/2026): quem revisa nunca é o autor; a revisão lê o PR pelo SHA e
   vira comentário no PR. Modelo por tipo de trabalho: **Opus 5.5** no trabalho normal (código, documentos, revisão de PR);

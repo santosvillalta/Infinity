@@ -18,7 +18,8 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
-import { fromDecimal } from "@/lib/money";
+import { fromDecimal, toDecimal } from "@/lib/money";
+import { parseCsv } from "@/lib/csv";
 
 export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
 
@@ -158,6 +159,11 @@ export async function applyMercadoLivreSales(user: SessionUser, importId: string
   const created: string[] = []; const duplicated: string[] = []; const withErrors: string[] = []; let itemsCreated = 0;
 
   await db.$transaction(async (tx) => {
+    // R-144 (4): dois "Aplicar" ao mesmo tempo — o 2º espera aqui e vê "aplicada" (antes caía no índice único, com erro de banco)
+    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${imp.id}::uuid FOR UPDATE`;
+    const now = await tx.import.findUniqueOrThrow({ where: { id: imp.id }, select: { status: true } });
+    if (now.status === "applied") throw new ConflictError("Esta importação já foi aplicada.", "status");
+    if (now.status !== "validated") throw new ConflictError("Gere e valide a prévia antes de aplicar.", "status");
     for (const [externalOrderId, entry] of byOrder) {
       if (entry.blocked) { withErrors.push(externalOrderId); continue; }
       if (existentes.has(externalOrderId)) { duplicated.push(externalOrderId); continue; }
@@ -201,9 +207,13 @@ export async function rollbackImport(user: SessionUser, importId: string) {
   requirePermission(user, "integrations.write");
   const imp = await db.import.findUnique({ where: { id: importId } });
   if (!imp) throw new NotFoundError("Importação");
+  // a importação de produtos (catalog-import.service) tem desfazer próprio, que compensa preço/custo/estoque: nunca este
+  if (imp.kind !== "ml_sales") throw new ValidationError("Importação de outro tipo: desfaça na tela dela.", "kind");
   if (imp.status !== "applied") throw new ConflictError("Só importações aplicadas podem ser revertidas.", "status");
   const orders = await db.channelOrder.findMany({ where: { importId }, select: { id: true, externalOrderId: true } });
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;   // clique duplo: o 2º vê "revertida"
+    if ((await tx.import.findUniqueOrThrow({ where: { id: importId }, select: { status: true } })).status !== "applied") throw new ConflictError("Só importações aplicadas podem ser revertidas.", "status");
     await tx.channelOrderItem.deleteMany({ where: { channelOrderId: { in: orders.map((o) => o.id) } } });
     await tx.channelOrder.deleteMany({ where: { importId } });
     await tx.import.update({ where: { id: importId }, data: { status: "rolled_back", rolledBackAt: new Date() } });
@@ -216,7 +226,7 @@ export async function rollbackImport(user: SessionUser, importId: string) {
 export async function getImportReport(user: SessionUser, importId: string) {
   requirePermission(user, "integrations.write");
   const imp = await db.import.findUnique({ where: { id: importId }, include: { rows: { orderBy: { rowNumber: "asc" } }, channelOrders: { select: { externalOrderId: true, orderedAt: true, grossCents: true, _count: { select: { items: true } } } } } });
-  if (!imp) throw new NotFoundError("Importação");
+  if (!imp || imp.kind !== "ml_sales") throw new NotFoundError("Importação");
   const summary = imp.summary as { counts?: PreviewResult["counts"]; created?: unknown; skipped?: unknown } | null;
   return {
     id: imp.id, kind: imp.kind, fileName: imp.fileName, status: imp.status, createdAt: imp.createdAt, appliedAt: imp.appliedAt, rolledBackAt: imp.rolledBackAt,
@@ -228,25 +238,31 @@ export async function getImportReport(user: SessionUser, importId: string) {
 
 export async function listImports(user: SessionUser, take = 30) {
   requirePermission(user, "integrations.write");
-  const rows = await db.import.findMany({ orderBy: { createdAt: "desc" }, take, include: { _count: { select: { rows: true, channelOrders: true } } } });
+  const rows = await db.import.findMany({ where: { kind: "ml_sales" }, orderBy: { createdAt: "desc" }, take, include: { _count: { select: { rows: true, channelOrders: true } } } });
   return rows.map((i) => ({ id: i.id, kind: i.kind, fileName: i.fileName, status: i.status, createdAt: i.createdAt, appliedAt: i.appliedAt,
     rows: i._count.rows, orders: i._count.channelOrders, counts: (i.summary as { counts?: PreviewResult["counts"] } | null)?.counts ?? null }));
 }
 
-/** Lê linhas de um CSV simples (cabeçalho: date,line,sku,qty,unitPrice,fee,shipping[,tax]). Não adivinha colunas. */
+/** R-144: valor em reais do CSV pela regra estrita de `fromDecimal` ("1.234" é ambíguo → NaN → a linha sai com erro na prévia). */
+const csvMoney = (s: string) => { try { return toDecimal(fromDecimal(s)); } catch { return Number.NaN; } };
+
+/**
+ * Lê linhas de um CSV simples (cabeçalho: date,line,sku,qty,unitPrice,fee,shipping[,tax]; separador `;` ou `,`). Não adivinha
+ * colunas. Leitura RFC 4180 de `src/lib/csv.ts` (R-144: quebra de linha entre aspas e vírgula decimal com separador `;`).
+ */
 export function parseSalesCsv(content: string): SalesRow[] {
-  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) throw new ValidationError("Arquivo vazio ou sem linhas de dados.", "file");
-  const header = lines[0].split(/[;,]/).map((h) => h.trim());
+  let parsed;
+  try { parsed = parseCsv(content); } catch (e) { if (e instanceof ValidationError && /vazio/.test(e.message)) throw new ValidationError("Arquivo vazio ou sem linhas de dados.", "file"); throw e; }
+  const { header, records } = parsed;
+  if (records.length === 0) throw new ValidationError("Arquivo vazio ou sem linhas de dados.", "file");
   const required = ["date", "line", "sku", "qty", "unitPrice", "fee", "shipping"];
   const missing = required.filter((c) => !header.includes(c));
   if (missing.length) throw new ValidationError(`Colunas ausentes no arquivo: ${missing.join(", ")}.`, "file");
-  return lines.slice(1).map((l) => {
-    const cells = l.split(/[;,](?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"|"$/g, ""));
+  return records.map(({ cells }) => {
     const row: Record<string, string> = {};
     header.forEach((h, i) => { row[h] = cells[i] ?? ""; });
-    return { date: row.date, line: row.line, sku: row.sku, qty: Number(row.qty), unitPrice: Number(String(row.unitPrice).replace(",", ".")),
-      fee: Number(String(row.fee || "0").replace(",", ".")), shipping: Number(String(row.shipping || "0").replace(",", ".")),
-      tax: row.tax ? Number(String(row.tax).replace(",", ".")) : 0 } as SalesRow;
+    return { date: row.date, line: row.line, sku: row.sku, qty: Number(row.qty), unitPrice: csvMoney(row.unitPrice),
+      fee: csvMoney(row.fee || "0"), shipping: csvMoney(row.shipping || "0"),
+      tax: row.tax ? csvMoney(row.tax) : 0 } as SalesRow;
   });
 }

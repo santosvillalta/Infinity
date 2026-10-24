@@ -1,0 +1,25 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN  v2.1.9 <repo>
+stdout | tests/db/imports.test.ts
+stderr | tests/db/imports.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+ ✓ tests/db/imports.test.ts (13 tests) 43839ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > prévia não persiste nada do domínio: só a execução e as linhas ficam registradas 600ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > agrupa -A/-B no mesmo pedido e preserva a referência da linha; 11 linhas viram 9 pedidos 1445ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > reimportação do mesmo arquivo não duplica pedidos e é relatada como duplicidade 821ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > custo é o vigente na data da venda e NULL quando não existe — nunca recalculado nem zerado 437ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > SKU sem alias ou com alias pendente vira NEEDS_REVIEW e bloqueia só o pedido afetado 429ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > relatório traz contagens, pedidos criados, duplicados e linhas com problema 393ms
+   ✓ Etapa 18 — importação de vendas do Mercado Livre > rollback remove os pedidos daquela execução e é auditado 570ms
+stdout | tests/db/r144-sales-import-csv.test.ts
+stderr | tests/db/r144-sales-import-csv.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+ ✓ tests/db/r144-sales-import-csv.test.ts (4 tests) 34332ms
+   ✓ R-144 — CSV da importação de vendas > (4) dois "Aplicar" ao mesmo tempo: um aplica, o outro responde "já foi aplicada" (nunca erro de banco) 2166ms
+   ✓ R-144 — CSV da importação de vendas > o desfazer e o relatório das vendas recusam importação de outro tipo; a lista das vendas mostra só vendas 671ms
+stdout | src/lib/__tests__/money.test.ts
+ ✓ src/lib/__tests__/money.test.ts (8 tests) 66ms
+ Test Files  3 passed (3)
+      Tests  25 passed (25)
+   Start at  03:00:00
+   Duration  94.73s (transform 5.88s, setup 264ms, collect 11.82s, tests 78.24s, environment 1ms, prepare 1.74s)

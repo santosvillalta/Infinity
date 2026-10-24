@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromDecimal, toDecimal, sum, multiply, percentOf, marginRatio, formatBRL } from "../money";
+import { fromDecimal, toDecimal, sum, multiply, percentOf, marginRatio, formatBRL, InvalidMoneyError } from "../money";
 
 describe("money — centavos inteiros", () => {
   it("converte decimais e strings pt-BR/en sem erro de float", () => {
@@ -34,5 +34,24 @@ describe("money — parse de strings", () => {
   it("aceita prefixo R$ e formato pt-BR com vírgula", () => {
     expect(fromDecimal("R$ 1.679,00")).toBe(167900);
     expect(fromDecimal("49,75")).toBe(4975);
+  });
+
+  // R-144: "1.234" (mil duzentos e trinta e quatro, para quem digita em pt-BR) virava R$ 1,23 sem aviso
+  it("R-144: recusa o valor ambíguo ou com mais de 2 casas, com erro de validação (nunca grava outro valor)", () => {
+    for (const v of ["1.234", "1,234", "12.345", "0.125", "1.2345", "1.234,567", "12.34,56", "1.23.456,00", "1.234.567"])
+      expect(() => fromDecimal(v), v).toThrow(InvalidMoneyError);
+    expect(() => fromDecimal("abc")).toThrow(InvalidMoneyError);
+    expect(() => fromDecimal("")).toThrow(InvalidMoneyError);
+    expect(() => fromDecimal("1.234")).toThrow(/vírgula/);
+  });
+  it("R-144: continua aceitando os formatos sem dúvida", () => {
+    expect(fromDecimal("1234")).toBe(123400);
+    expect(fromDecimal("1234,5")).toBe(123450);
+    expect(fromDecimal("1.234,00")).toBe(123400);
+    expect(fromDecimal("1.234.567,89")).toBe(123456789);
+    expect(fromDecimal("12.5")).toBe(1250);
+    expect(fromDecimal("-0,99")).toBe(-99);
+    expect(fromDecimal(" R$ 89,90 ")).toBe(8990);
+    expect(fromDecimal(1.234)).toBe(123);   // número já é número: quem converte texto é o chamador
   });
 });

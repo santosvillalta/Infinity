@@ -107,9 +107,11 @@ Lições do deploy (V-58 a V-62). O CI e a revisão do código não enxergam est
       abortou). Prefira `toContain` com mensagem curta, ou limpe o log, e rode o grep de credenciais do `export.sh` em
       `docs/evidence` antes do commit.
 - [ ] Regex nova com quantificador sobre grupo de alternativas que se sobrepõem tem teste de entrada longa com tempo limite (V-52).
-- [ ] **Checklist de deploy** — vale para todo PR que mexa em `Dockerfile`, compose, script de deploy/backup ou biblioteca do sistema: log do
-      smoke da imagem (`scripts/ci/docker-image-smoke.sh`) em `docs/evidence/<item>/`, script ensaiado com entrada vazia e malformada, e a §3.1
-      percorrida (V-58, V-59).
+- [ ] **Checklist de deploy** — vale para todo PR que mexa em `Dockerfile`, compose, script de deploy/backup ou biblioteca do sistema; a prova
+      depende do tipo de mudança (e a §3.1 é percorrida em todos — V-58, V-59):
+      · **imagem** (`Dockerfile`, biblioteca do sistema): log do smoke da imagem (`scripts/ci/docker-image-smoke.sh`) em `docs/evidence/<item>/`;
+      · **script de deploy/backup**: ensaio com entrada vazia e com entrada malformada, de um jeito em que a falha da trava não mude nada em produção;
+      · **compose**: os dois, se a mudança também mexer na imagem.
 - [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
 - [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.
 - [ ] Depois do push, peça a revisão independente: `infinity-reviewer` sempre, e `infinity-financial-review` quando tocar
