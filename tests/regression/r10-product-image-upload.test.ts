@@ -10,13 +10,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   puts: [] as { key: string; body: Buffer; contentType: string }[],
   added: [] as { productId: string; url: string }[],
+  permissions: ["products.write"] as string[],
 }));
 const PID = "00000000-0000-4000-8000-0000000010a1";
-const admin = { id: "00000000-0000-4000-8000-0000000010a2", email: "a@x", name: "a", roles: ["admin"], permissions: ["products.write"] };
+const user = () => ({ id: "00000000-0000-4000-8000-0000000010a2", email: "a@x", name: "a", roles: ["x"], permissions: h.permissions });
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` }); } }));
-vi.mock("@/lib/auth", () => ({ currentUser: async () => admin }));
+vi.mock("@/lib/auth", () => ({ currentUser: async () => user() }));
 // o envio não consulta o banco (roda sem DATABASE_URL); `Prisma` é importado por módulos vizinhos no carregamento
 vi.mock("@/lib/db", async () => ({ db: {}, Prisma: (await import("@/generated/prisma/client")).Prisma }));
 vi.mock("@/modules/products/products.service", () => ({
@@ -31,7 +32,8 @@ const { uploadImageAction } = await import("@/app/(admin)/admin/produtos/actions
 
 /** roda a action e devolve a URL do redirect (toda ação do painel termina em redirect) */
 const redirectOf = async (p: Promise<unknown>) => { try { await p; return ""; } catch (e) { return decodeURIComponent((String((e as { digest?: string }).digest ?? "").split(";")[2] ?? "").replace(/\+/g, " ")); } };
-const enviar = (...files: File[]) => { const fd = new FormData(); fd.set("$id", PID); for (const f of files) fd.append("file", f); return redirectOf(uploadImageAction(fd)); };
+const enviarPara = (pid: string, ...files: File[]) => { const fd = new FormData(); fd.set("$id", pid); for (const f of files) fd.append("file", f); return redirectOf(uploadImageAction(fd)); };
+const enviar = (...files: File[]) => enviarPara(PID, ...files);
 
 const seg = (marker: number, payload: Buffer) => { const b = Buffer.alloc(4); b[0] = 0xff; b[1] = marker; b.writeUInt16BE(payload.length + 2, 2); return Buffer.concat([b, payload]); };
 /** JPEG mínimo com APP1 EXIF trazendo coordenadas GPS e um comentário (COM). */
@@ -42,7 +44,7 @@ const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const chunk = (type: string, data: Buffer) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); return Buffer.concat([l, Buffer.from(type, "latin1"), data, Buffer.alloc(4)]); };
 const png = () => Buffer.concat([PNG_SIG, chunk("IHDR", Buffer.alloc(13)), chunk("IDAT", Buffer.from([1, 2])), chunk("IEND", Buffer.alloc(0))]);
 
-beforeEach(() => { h.puts.length = 0; h.added.length = 0; });
+beforeEach(() => { h.puts.length = 0; h.added.length = 0; h.permissions = ["products.write"]; });
 
 describe("R-10 — foto de produto: o tipo vem do conteúdo, não do navegador", () => {
   it("HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado", async () => {
@@ -92,5 +94,29 @@ describe("R-10 — foto de produto: o tipo vem do conteúdo, não do navegador",
     const grande = Buffer.concat([jpegComGps(), Buffer.alloc(5 * 1024 * 1024)]);
     expect(await enviar(new File([grande], "grande.jpg", { type: "image/jpeg" }))).toContain("mais de 5 MB");
     expect(h.puts).toHaveLength(0);
+  });
+});
+
+describe("R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido", () => {
+  it("sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado", async () => {
+    h.permissions = ["orders.read"];
+    const url = await enviar(new File([png()], "boa.png", { type: "image/png" }));
+    expect(url).toContain("erro=Permissão necessária: products.write");
+    expect(h.puts).toHaveLength(0);
+  });
+  it("`$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado", async () => {
+    for (const pid of ["../../outra-pasta", "x/y", ""]) expect(await enviarPara(pid, new File([png()], "boa.png", { type: "image/png" }))).toContain("erro=");
+    expect(h.puts).toHaveLength(0);
+  });
+});
+
+describe("R-10 (revisão independente) — JPEG com dados depois do fim da imagem", () => {
+  it("2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS", async () => {
+    const emendado = Buffer.concat([jpegComGps(), jpegComGps(), Buffer.from("\0\0\0\x18ftypmp42 GPS do video", "latin1")]);
+    await enviar(new File([emendado], "celular.jpg", { type: "image/jpeg" }));
+    expect(h.puts).toHaveLength(1);
+    const gravado = h.puts[0].body.toString("latin1");
+    expect(gravado.includes("GPS")).toBe(false);
+    expect(gravado.includes("ftyp")).toBe(false);
   });
 });

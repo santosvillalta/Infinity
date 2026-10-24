@@ -24,6 +24,7 @@ Os anexos de clientes (manutenção, pós-venda, atendimento) já passavam por `
 
 `uploadImageAction` passa a usar a **mesma** `sanitizeImage` (nada de regra nova nem segunda fonte de verdade):
 
+- `products.write` e o `$id` (UUID) conferidos antes de tudo (acrescentado depois da revisão independente, achado 2);
 - tamanho conferido primeiro (5 MB por foto, `MAX_IMAGE_BYTES`, como antes);
 - cada arquivo passa por `sanitizeImage`: tipo pela assinatura (JPEG/PNG/WebP), estrutura percorrida (truncado ou malformado é
   recusado), EXIF/XMP/IPTC/comentários/textos removidos;
@@ -49,7 +50,9 @@ Os anexos de clientes (manutenção, pós-venda, atendimento) já passavam por `
 | Foto com GPS no EXIF | gravada sem EXIF/GPS/comentário |
 | Clique duplo / reenvio | igual a antes: cada envio grava as fotos de novo (fotos duplicadas, sem efeito em dinheiro, estoque ou acesso; removíveis na aba Fotos) |
 | Armazenamento fora do ar no meio do lote | igual a antes: fotos já gravadas ficam registradas; a que falhou devolve "Erro inesperado" e não é registrada |
-| Outra pessoa | sem mudança: exige sessão do painel e `products.write` |
+| Outra pessoa | sessão do painel e `products.write` conferidas **antes** de ler ou gravar qualquer arquivo (antes desta mudança a permissão só era conferida depois de o arquivo estar gravado — achado 2 da revisão) |
+| `$id` forjado (`../`, outro prefixo) | recusado: precisa ser um UUID |
+| JPEG com dados depois do `EOI` (2ª imagem, Motion Photo) | gravado só até o `EOI` (achado 1 da revisão) |
 | Foto de mais de 1 MB | **não chega à ação** — ver a próxima seção |
 
 ## Limite de 1 MB das Server Actions (conferido)
@@ -84,8 +87,11 @@ não feito aqui).
 
 ## Análise de impacto
 
-- **Código:** só `uploadImageAction` e a remoção de `ALLOWED_IMAGE_TYPES` (sem outro uso no `src`). Nenhuma migration, nenhum
-  dado alterado, nenhuma mudança de tela.
+- **Código:** `uploadImageAction`, a remoção de `ALLOWED_IMAGE_TYPES` (sem outro uso no `src`) e, depois da revisão (§"Revisão
+  independente"), o corte no `EOI` em `sanitizeImage`. Nenhuma migration, nenhum dado alterado, nenhuma mudança de tela.
+- **Anexos de clientes** (manutenção, pós-venda, atendimento) usam a mesma `sanitizeImage`: passam a perder também o que vem
+  depois do `EOI` e a recusar JPEG **sem** `EOI` (truncado). Uma foto de celular cortada no meio do envio passa a ser recusada com a
+  mensagem de "imagem inválida" em vez de gravada pela metade — lado seguro; as fixtures das suítes desses anexos terminam em `EOI`.
 - **Dinheiro, pedido, estoque, acesso:** não tocados.
 - **Dados pessoais:** passam a sair (EXIF/GPS) das fotos **novas** de produto.
 - **Desempenho:** `sanitizeImage` percorre o arquivo uma vez (≤ 5 MB, hoje na prática ≤ 1 MB); desprezível.
@@ -102,15 +108,36 @@ comportamento anterior. As fotos gravadas pela versão nova continuam válidas n
 - **Fotos já publicadas** antes da correção podem ter EXIF/GPS. Antes da abertura ao público, conferir as fotos existentes (a
   loja está no ar fechada) e reenviar as que tiverem GPS; um script de reprocessamento em lote é possível, mas mexe em arquivos
   de produção e fica para decisão da coordenação.
-- `sanitizeImage` guarda os dados do JPEG a partir do `SOS` até o fim do arquivo (inclui bytes depois do `EOI`). Um "poliglota"
-  (JPEG válido + HTML no fim) passa, mas é servido como `image/jpeg` com `nosniff` — limitação já existente nos anexos de
-  cliente, não introduzida aqui; anotada para a revisão.
+- JPEG: os segmentos APP2–APP11, APP14, APP15 (inclui ICC e o índice MPF) continuam; no WebP, chunks desconhecidos continuam.
+  ICC não costuma ter dado pessoal; o MPF passa a apontar para imagens que já não estão no arquivo (os leitores ignoram).
+- No S3/R2 os arquivos são servidos sem `nosniff` (a rota local tem). Com o Content-Type sempre `image/*` e do tipo detectado, um
+  arquivo montado para enganar não vira página; reforço opcional, fora deste PR.
+
+## Revisão independente (antes do push)
+
+Revisão por agente separado do autor, seguindo `infinity-reviewer` + `infinity-security-review`, sobre `5e73a7d8`: veredito
+"correção obrigatória antes de avançar". Achados e destino:
+
+1. **Alta — dados depois do `EOI` ficavam** (`image-sanitize.ts`): ao achar o `SOS`, a função copiava o arquivo até o fim. Fotos de
+   celular trazem depois do `EOI` imagens secundárias (MPF, gain map), o vídeo do Motion Photo e trailers do fabricante, que podem
+   ter EXIF/GPS próprios — e a foto de produto é pública. **Corrigido:** os dados comprimidos são percorridos (`FF00` e `RST0–7`
+   fazem parte deles; o JPEG progressivo tem vários `SOS`) e o arquivo termina no `EOI`; sem `EOI` é recusado. Testes novos em
+   `image-sanitize.test.ts` e na regressão do R-10 (falham antes: `before-revisao.log`).
+2. **Média, já existia — o arquivo era gravado antes da permissão**: `runAdminAction` só confere a sessão; `products.write` era
+   conferida dentro de `P.addImage`, **depois** de o arquivo estar no ar. Uma sessão sem a permissão (ex.: financeiro) chamando a
+   ação direto deixava fotos públicas sem dono, sem limite; e o `$id` virava prefixo da chave sem validação. **Corrigido:**
+   `requirePermission(u, "products.write")` e `$id` validado como UUID no início da ação, antes de ler qualquer arquivo. Testes
+   novos (falham antes).
+3. **Baixa — metadados em outros segmentos** e 4. **baixa — S3 sem `nosniff`**: registrados acima em "Resíduo".
 
 ## Testes
 
 - `tests/regression/r10-product-image-upload.test.ts` — chama a Server Action como o Next chama (só `next/*`, a sessão, o banco,
   o service de produtos e o armazenamento substituídos): HTML renomeado para `.jpg` recusado; lote com um falso recusado
   inteiro; foto com GPS gravada sem EXIF/GPS/comentário; PNG declarado como JPEG gravado como `.png`/`image/png`; tipo vazio
-  aceito pelo conteúdo; acima de 5 MB recusado.
-- Provas: `docs/evidence/r10-foto-produto/before.log` (5 de 6 falham no código antigo pelo motivo certo; o de 5 MB é controle)
-  e `after.log`.
+  aceito pelo conteúdo; acima de 5 MB recusado; sessão sem `products.write` e `$id` inválido recusados sem gravar; JPEG com 2ª
+  imagem e vídeo emendados depois do `EOI` gravado sem eles.
+- `src/modules/quotes/__tests__/image-sanitize.test.ts` — JPEG sem `EOI` recusado; o que vem depois do `EOI` sai; dados com `FF00`,
+  `RST` e vários `SOS` (progressivo) ficam inteiros.
+- Provas: `docs/evidence/r10-foto-produto/before.log` (5 de 6 falham no código antigo pelo motivo certo; o de 5 MB é controle),
+  `before-revisao.log` (os 5 testes dos achados 1 e 2 falham sobre `5e73a7d8`; o do progressivo é guarda) e `after.log` (15/15).

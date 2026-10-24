@@ -37,5 +37,19 @@ describe("fotos — tipo pelo conteúdo e remoção de metadados", () => {
   });
   it("JPEG truncado/malformado é recusado", () => {
     expect(() => sanitizeImage(jpegWithExif().subarray(0, 12))).toThrow(InvalidImageError);
+    expect(() => sanitizeImage(jpegWithExif().subarray(0, -2))).toThrow(InvalidImageError);   // sem EOI
+  });
+  it("JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)", () => {
+    const emendado = Buffer.concat([jpegWithExif(), jpegWithExif(), Buffer.from("\0\0\0\x18ftypmp42 video com GPS", "latin1")]);
+    const out = sanitizeImage(emendado);
+    const s = out.data.toString("latin1");
+    expect(s).not.toContain("GPS"); expect(s).not.toContain("Exif"); expect(s).not.toContain("ftyp");
+    expect(out.data.subarray(-2).equals(Buffer.from([0xff, 0xd9]))).toBe(true);
+  });
+  it("JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros", () => {
+    const scan = Buffer.from([0x10, 0xff, 0x00, 0x20, 0xff, 0xd0, 0x30]);
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xda, Buffer.from([1, 2, 3])), scan, seg(0xc4, Buffer.from([9, 9])),
+      seg(0xda, Buffer.from([4, 5, 6])), scan, Buffer.from([0xff, 0xd9])]);
+    expect(sanitizeImage(jpg).data.equals(jpg)).toBe(true);
   });
 });
