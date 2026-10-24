@@ -1,0 +1,9 @@
+== Lote L5 — DEPOIS do código: o teste novo passa, e os que já liam estas telas continuam passando (stats-notice, seo.service, link-style)
+== Declarado: depois do commit dos testes, 1 ajuste no teste novo, sem afrouxar — o bloco 'Ficou com alguma dúvida?' inteiro sai da
+==   página de Contato (antes o teste esperava só o link 'Outros contatos' condicionado); continua exigindo o link fora do Contato.
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (38 tests) 206ms
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 13ms
+ ✓ src/components/store/__tests__/l5-institucionais.test.ts (8 tests) 4ms
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 6ms
+ Test Files  4 passed (4)
+      Tests  68 passed (68)
