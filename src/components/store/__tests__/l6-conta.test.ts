@@ -18,6 +18,18 @@ describe("abas da conta no celular", () => {
     expect(nav).toMatch(/mask-image/);
     expect(nav).toMatch(/lg:\[mask-image:none\]/);
   });
+  it("revisão do #125: a fileira é 'relative' — o offsetLeft da aba é medido a partir dela (e não de outro ancestral)", () => {
+    expect(nav).toMatch(/<nav ref=\{faixa\}[^>]*className="relative /);
+  });
+});
+
+describe("revisão do #125: botão desativado não reage ao mouse", () => {
+  const css = read("src/app/globals.css");
+  it("não sobe e não acende a linha RGB quando está desativado", () => {
+    expect(css).toMatch(/\.store \.st-btn:not\(:disabled\):hover \{ transform: translateY\(-1px\)/);
+    expect(css).toMatch(/\.store \.st-btn-primary:not\(:disabled\):hover::after \{ transform: scaleX\(1\); \}/);
+    expect(css).not.toMatch(/\.store \.st-btn:hover \{ transform/);
+  });
 });
 
 describe("botões de envio da conta", () => {
