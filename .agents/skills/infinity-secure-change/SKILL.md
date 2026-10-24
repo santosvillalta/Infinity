@@ -41,6 +41,9 @@ mesmo PR.
 | A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação. A lista do que travar veio de uma leitura ANTERIOR à trava? (releia sob a trava e recuse se mudou) | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
 | Um texto diz o que o sistema faz com dado pessoal ("apagado", "trancado", "este fornecedor não recebe dado", política de privacidade, Manual)? Cada frase foi conferida **no código**, e não na memória: quem ainda abre o pedido, o que a auditoria grava (e-mail completo), quem recebe o quê. Todo fornecedor que recebe dado pessoal (pagamento, frete, e-mail, IA) está na política? | `R-08_LGPD_DIREITOS_DO_TITULAR.md` (§2.1 e §2.4), revisão do #89 |
 | Todo export, relatório ou "baixar meus dados" foi testado com o titular mais **fraco**, o visitante (só comprou ou pediu orçamento, sem conta), e não só com conta comprovada? O visitante recebe só o que a tela dele já mostra, nada que outra pessoa digitou com o mesmo e-mail (nome, telefone, CPF/CNPJ)? A auditoria é gravada **antes** do arquivo? | `R-08_LGPD_DIREITOS_DO_TITULAR.md`, `R-104_CONTA_NAO_HERDA_DADOS.md`, revisão do #94 |
+| Algo **identifica uma pessoa** (conta, titular, export, anonimização, "Minha conta", vínculo de conversa ou orçamento) por e-mail com `contains`, `LIKE`/`ILIKE` ou o `mode: "insensitive"` do Prisma? O `insensitive` vira `ILIKE`, e o `_` e o `%` de um e-mail são **curingas**: `a_b@…` casa `axb@…` (o #99 anonimizaria o orçamento e entregaria a conversa de **outra** pessoa). Para identificar: igualdade exata sobre o e-mail já normalizado (minúsculas) ou sobre o HMAC; busca por trecho só em busca de tela da equipe. Teste com e-mail com `_` e `%` e procure o mesmo padrão em **todo o `src`**, não só no diff | `R-08_LGPD_DIREITOS_DO_TITULAR.md` (M-1), revisão do #99 (V-55) |
+| Uma tela de **cliente** reaproveita service ou arquivo feito para o **painel/técnico** (export com CPF completo, anotações e mensagens internas, histórico)? Ela herda o nível de acesso do admin: o arquivo da conta é o que a conta mostra mais um código no e-mail, e o completo só pelo procedimento manual. Toda tela que recebe um e-mail digitado (troca de e-mail, cadastro, "esqueci a senha") responde **igual** para e-mail livre e ocupado: texto, máscara e tempo | `R-08_LGPD_DIREITOS_DO_TITULAR.md` §15.8, revisão do #103 (V-56) |
+| Um job (limpeza, retenção, backup, lembrete) roda no **contêiner certo**? Confira volumes e permissões de onde ele roda (o worker **não** monta a pasta `private`): se não alcança o arquivo, ele **recusa** apagar a linha do banco, porque apagar só a linha deixa a foto no disco e no backup (LGPD). A data de corte fiscal ou de retenção vem de um **evento imutável** (pago em, enviado em, entregue em), nunca de `updated_at`, que o rastreio e a conciliação reescrevem a cada hora (pedido segurado para sempre ou liberado cedo) | `R-08_L4_GUARDA_E_REGISTRO.md` (MÉDIA-B), revisão do #102 (V-57) |
 
 ## 3. Banco e migrations
 
@@ -52,6 +55,31 @@ mesmo PR.
   `docs/evidence/`. Exceção para migration trivial só se for escrita e justificada no documento do item.
 - Nunca rode seed destrutivo, reset ou atualização de dependências sem confirmação. Nunca use dados comerciais reais.
 - Ao trocar de branch com schema diferente, rode `prisma generate`. No banco de teste, rode `prisma migrate deploy`.
+
+## 3.1 Imagem, script de produção, CDN e navegador do cliente
+
+Lições do deploy (V-58 a V-62). O CI e a revisão do código não enxergam estas camadas; a prova precisa ser feita onde o problema nasce.
+
+- **O CI sobe CADA imagem e estágio que vai para produção, não só o app** (V-58, R-141). Mudança em `Dockerfile`, compose ou
+  biblioteca do sistema (openssl/libssl, curl, `postgresql-client`) exige provar o estágio afetado (`tools`: worker, backup, seed,
+  prontidão) abrindo o Prisma e consultando o banco **dentro dele**. Estágio sem teste falha calado, porque o job não roda, enquanto o
+  site parece saudável. Depois do deploy, confira o `job.ok` do worker e a prontidão, não só o `/api/health`.
+- **Trava em shell falha FECHADA** (V-59, #104). Entrada vazia ou ilegível = recusa, nunca "passou". Booleano não se concatena em
+  comando de shell (virou a string `'true'` e a lista de migrations aplicadas veio vazia): grave o marcador por extenso, compare
+  texto exato e recuse se a lista não for entendida. Todo script que mexe em produção é ensaiado com a entrada **vazia** e com a
+  **malformada** antes de valer, de um jeito em que a falha da trava não mude nada em produção (banco `_test` ou parada antes do
+  dump, do checkout e do build). No ensaio do #104 a trava deixou passar e o script chegou a fazer checkout do commit antigo.
+- **Mudança de infraestrutura só vale com monitor externo ativo** (V-60). O `/api/health` tem monitor de fora com aviso ao dono
+  (`docs/07-lancamento/IMPLANTACAO_SERVIDOR.md`, monitor externo do `/api/health`). O provedor desligou o servidor duas vezes e
+  ninguém soube por 1h30.
+- **Nada no CDN reescreve o HTML** (V-61). No Cloudflare, *Email Address Obfuscation*, *Rocket Loader*, *Auto Minify* e qualquer
+  reescrita de HTML ficam **desligados** desde a criação da zona. A loja é React/Next: o HTML reescrito deixa de bater com o que o
+  React espera e a hidratação refaz a árvore sem linhas (a lista de `/admin/orcamentos` aparecia e sumia). Depois de cada mudança no
+  CDN, abra uma tela com e-mail visível.
+- **Nome de classe, id e atributo não podem parecer anúncio** (V-62). Bloqueadores (AdBlock/uBlock, listas EasyList) escondem o
+  elemento pelo nome, sem erro algum; o painel do dono perdeu a lista de orçamentos. Em elemento novo de produto, carrinho,
+  checkout, promoção ou tabela do painel, evite palavras de anúncio no nome (`ad`, `ads`, `banner`, `sponsor`, `promo`…) e teste com
+  AdBlock ligado. A bateria final inclui o navegador com extensões (ver `docs/07-lancamento/LAUNCH_READINESS.md`, "Checagem de produção").
 
 ## 4. Antes do push
 
@@ -73,6 +101,8 @@ mesmo PR.
       abortou). Prefira `toContain` com mensagem curta, ou limpe o log, e rode o grep de credenciais do `export.sh` em
       `docs/evidence` antes do commit.
 - [ ] Regex nova com quantificador sobre grupo de alternativas que se sobrepõem tem teste de entrada longa com tempo limite (V-52).
+- [ ] Mexeu em `Dockerfile`, compose, script de deploy/backup ou biblioteca do sistema: provou o estágio ou script afetado (não só o
+      app), o script com entrada vazia e malformada, e percorreu a §3.1 (V-58, V-59).
 - [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
 - [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.
 - [ ] Depois do push, peça a revisão independente: `infinity-reviewer` sempre, e `infinity-financial-review` quando tocar
