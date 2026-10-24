@@ -39,7 +39,9 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
    daquele momento: refazê-las se algo relevante entrar depois.
 10. **Produção interna** (Fase 1 do [`PRODUCTION_ROLLOUT_PLAN.md`](../07-lancamento/PRODUCTION_ROLLOUT_PLAN.md)).
 11. **Beta controlado** (Fase 2).
-12. **Lançamento** (Fase 3).
+12. **Lançamento** (Fase 3). **Condição de infraestrutura:** *Authenticated Origin Pulls* com certificado próprio da zona no
+    Cloudflare + nginx exigindo o certificado do cliente, antes de tirar a senha de porta
+    ([`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md) §10).
 
 ## Dever de casa do dono (só ele pode fazer)
 - **Mercado Pago:** criar as contas de TESTE (vendedor e comprador) para o teste local e, depois, a homologação com credenciais

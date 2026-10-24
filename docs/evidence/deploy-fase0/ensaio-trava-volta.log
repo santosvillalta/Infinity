@@ -1,0 +1,29 @@
+# Ensaio da trava de volta do infinity-atualizar no servidor de produção (fase 0) — 23/10/2026
+# Servidor: VPS de produção (IP omitido). Banco com todas as migrations da main 3f9a721. Sem cliente nem pedido.
+
+## 1) Commit 10b0e91 — a trava FALHOU (achado do próprio ensaio)
+# O SQL concatenava um boolean ('… || (finished_at is not null)'), que o Postgres escreve 'true'/'false'; o script procurava
+# '|t'/'|f' → a lista de migrations aplicadas saía VAZIA e a trava não via nada faltando.
+# Efeito real: `infinity-atualizar c8bef9a1` passou da trava, gravou o dump (de-3f9a721-para-c8bef9a-…), fez checkout de
+# c8bef9a e começou o build. O ensaio foi interrompido à mão durante o build: o migrate e o `up` NÃO rodaram; os contêineres
+# seguiram nas imagens anteriores (criados 2 h antes); o código do servidor voltou a 3f9a721 e as imagens foram reconstruídas
+# de 3f9a721 (conferido: a imagem de ferramentas tem a migration 20261028210000). Nenhum dado mudou.
+
+## 2) Commit 79c55b1 — corrigido: marcador por extenso ('|OK'/'|FALHOU') e recusa se a lista não for entendida
+$ sha256 do comando instalado × atualizar.sh do commit 79c55b1
+2c2a626f55abe567e6242e67b3b44e3cf6da5ea344f621e90f74ebeb0bf2f9cf  infinity-atualizar (instalado)
+2c2a626f55abe567e6242e67b3b44e3cf6da5ea344f621e90f74ebeb0bf2f9cf  79c55b1:scripts/deploy/atualizar.sh
+
+$ infinity-atualizar c8bef9a1    # commit anterior ao #101 (sem a migration 20261028210000)
+atual: 3f9a721  →  novo: c8bef9a
+RECUSADO: o banco tem migrations que c8bef9a não conhece. Voltar só o código pode expor dados ou agir errado.
+Voltar = código E banco, na ordem inversa, com revisão (§9 do roteiro). Scripts, do mais novo para o mais antigo:
+  docs/rollback/20261028210000_google_login_code.down.sql
+[código de saída: 3]
+
+$ infinity-atualizar --sem-backup c8bef9a1    # atalho removido
+opção desconhecida: --sem-backup — nada mudou
+[código de saída: 2]
+
+$ depois: commit do código no servidor
+3f9a721 
