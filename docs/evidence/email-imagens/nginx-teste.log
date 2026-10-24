@@ -1,0 +1,13 @@
+# Imagens dos e-mails fora da senha de porta — prova do bloco do 05-proxy.sh, 2026-10-24T02:57:56-03:00
+# Contêiner nginx:1.27 descartável com o site GERADO pelo próprio 05-proxy.sh (domínio exemplo.test, certificado de teste,
+# app falso que responde com a URI recebida). Senha de porta vazia = tudo fora da exceção dá 401.
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+/email/infinity-mark.png   GET 200 app recebeu /email/infinity-mark.png
+/email/x.png?y=1           GET 200 app recebeu /email/x.png
+/email/sub/x.png           GET 401 <html><head><title>401 Authorization Required</title></hea
+/email/../admin            GET 401 <html><head><title>401 Authorization Required</title></hea
+/email/%2e%2e/admin        GET 401 <html><head><title>401 Authorization Required</title></hea
+/email/x.php               GET 401 <html><head><title>401 Authorization Required</title></hea
+/admin                     GET 401 <html><head><title>401 Authorization Required</title></hea
+/                          GET 401 <html><head><title>401 Authorization Required</title></hea
+/email/infinity-mark.png   POST 403

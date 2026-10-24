@@ -222,6 +222,13 @@ proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago 
   barrar o Mercado Pago, **desligar o Bot Fight Mode** (Segurança → Bots) durante a homologação e anotar a data para religar;
 - conferir no painel do Mercado Pago (notificações) que a entrega chega com 200.
 
+**Imagens dos e-mails fora da senha de porta (fase 0, desde 24/10/2026):** o logo dos e-mails (`/email/infinity-mark.png`) é
+buscado pelo proxy de imagens do Gmail/Outlook, que não tem a senha de porta — com ela, o e-mail chegava com "?" no lugar do
+logo. O `05-proxy.sh` libera **só** `GET`/`HEAD` de arquivo de imagem direto em `/email/` (`^/email/[A-Za-z0-9._-]+\.(png|jpg|…)$`,
+sem subpasta), com limite de requisições e URI fixa no proxy; tudo o mais continua fechado. Nada sensível mora em `/email/`
+(só a marca da loja, pública de todo jeito). Conferência: `curl -I https://<domínio>/email/infinity-mark.png` → 200 e
+`curl -I https://<domínio>/` → 401. Ao abrir a loja (fase 3) o bloco continua valendo, sem efeito.
+
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |
 |---|---|
