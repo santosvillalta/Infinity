@@ -1,0 +1,48 @@
+"use client";
+import { useActionState, useState } from "react";
+import type { ActionState } from "@/lib/admin-action";
+import { PANEL_TYPE_SUGGESTIONS, PORTFOLIO_KIND_LABEL, PORTFOLIO_KINDS, portfolioLimits, type PortfolioKindCode } from "@config/portfolio";
+import { Button, Feedback, Field, Input, Textarea } from "./ui";
+import { cn } from "./ui/cn";
+
+type Values = { panelType: string; kind: PortfolioKindCode; problem: string; solution: string };
+const MAX = portfolioLimits.text;
+
+/** "Sobre o serviço" da tela Trabalhos (criar e editar). Contadores de caracteres; o servidor valida de novo e guarda a versão (duas abas). */
+export function PortfolioCaseForm({ action, initial, id, version }: {
+  action: (s: ActionState, fd: FormData) => Promise<ActionState>; initial?: Values; id?: string; version?: number;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const [v, setV] = useState<Values>(initial ?? { panelType: "", kind: "repair", problem: "", solution: "" });
+  const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
+  const err = (f: string) => (state.field === f ? state.error : undefined);
+  return (<form action={formAction} className="grid gap-4">
+    {id && <input type="hidden" name="$id" value={id} />}
+    {version != null && <input type="hidden" name="version" value={version} />}
+    {state.error && !state.field && <Feedback kind="error">{state.error}</Feedback>}
+    {state.ok && <Feedback kind="success">Texto salvo.</Feedback>}
+    <div className="grid gap-4 md:grid-cols-2">
+      <Field label="Tipo de painel" htmlFor="pc-type" error={err("panelType")} hint="Ex.: Painel de fachada P10, Totem outdoor, Painel indoor P3.">
+        <Input id="pc-type" name="panelType" value={v.panelType} onChange={set("panelType")} maxLength={MAX.panelType} list="pc-type-list" required autoComplete="off" />
+        <datalist id="pc-type-list">{PANEL_TYPE_SUGGESTIONS.map((s) => <option key={s} value={s} />)}</datalist>
+      </Field>
+      <fieldset className="grid gap-1">
+        <legend className="mb-1 text-sm font-medium">Modalidade</legend>
+        <div className="grid grid-cols-2 gap-2">{PORTFOLIO_KINDS.map((k) => (
+          <label key={k} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center text-sm font-medium",
+            v.kind === k ? "border-2 border-ad-ink bg-ad-subtle" : "border-ad-line-strong")}>
+            <input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV((o) => ({ ...o, kind: k }))} className="sr-only" />{PORTFOLIO_KIND_LABEL[k]}
+          </label>))}</div>
+        {err("kind") && <p className="text-xs text-ad-danger">{err("kind")}</p>}
+      </fieldset>
+    </div>
+    <Field label="Problema encontrado" htmlFor="pc-problem" error={err("problem")} hint={`${v.problem.length} de ${MAX.problem}`}>
+      <Textarea id="pc-problem" name="problem" rows={3} className="min-h-24" value={v.problem} onChange={set("problem")} maxLength={MAX.problem} required />
+    </Field>
+    <Field label="Solução aplicada" htmlFor="pc-solution" error={err("solution")} hint={`${v.solution.length} de ${MAX.solution}`}>
+      <Textarea id="pc-solution" name="solution" rows={4} className="min-h-28" value={v.solution} onChange={set("solution")} maxLength={MAX.solution} required />
+    </Field>
+    <p className="text-xs text-ad-muted">Não escreva nome, cidade ou contato do cliente: este texto vai para a loja quando o trabalho for publicado.</p>
+    <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : id ? "Salvar texto" : "Criar e enviar fotos"}</Button></div>
+  </form>);
+}

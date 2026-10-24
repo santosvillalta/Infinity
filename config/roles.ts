@@ -12,6 +12,9 @@ export const permissions = [
   "support.read", "support.reply", "support.manage",
   // LGPD, PR-L4 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3): registro dos pedidos do titular — só o Administrador (D-8: o dono atende)
   "privacy.manage",
+  // Trabalhos (portfólio: fotos e vídeos de antes e depois que vão para a loja) — só o Administrador (D-1,
+  // docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3). Não dá acesso a cliente, pedido, estoque nem dinheiro.
+  "portfolio.write",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

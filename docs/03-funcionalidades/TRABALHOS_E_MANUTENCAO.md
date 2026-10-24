@@ -16,7 +16,7 @@
 |---|---|
 | **A — Trabalhos** | Tela nova no painel `/admin/trabalhos`: o dono cadastra cada serviço feito (tipo de painel, modalidade, problema, solução, fotos e vídeos curtos de **antes** e **depois**, ordem) e **publica** ou **tira do ar**. Os publicados aparecem sozinhos em `/manutencao` e na seção "Trabalhos de manutenção" do início. |
 | **B — /manutencao nova** | Página persuasiva e só com verdades: herói com prova curta, sintomas, para quem é, como funciona (relatório e garantia), duas modalidades (reparo avulso × **preventiva mensal**, destacada), antes e depois, formulário guiado (o atual), perguntas frequentes e chamada final. SEO com `Service` e `FAQPage`. |
-| **Dados** | 2 tabelas novas (`portfolio_cases`, `portfolio_media`), 3 enums, 1 permissão nova (`portfolio.write`, só Administrador). Migration `20261029090000_portfolio` + `docs/rollback/20261029090000_portfolio.down.sql`. |
+| **Dados** | 2 tabelas novas (`portfolio_cases`, `portfolio_media`), 1 permissão nova (`portfolio.write`, só Administrador). Migration `20261029090000_portfolio` + `docs/rollback/20261029090000_portfolio.down.sql`. |
 | **Arquivos** | Ficam no armazenamento **privado** que já existe (`PrivateFileStorage`, volume `private`, que já entra no backup R-04). A loja só lê por uma rota que confere "publicado" a cada pedido: tirar do ar some na hora; rascunho nunca fica na internet. |
 | **PRs** | **PR 1**: dados + service + upload + painel (sem mudar a loja). **PR 2**: loja (cards, página de cada trabalho, `/manutencao` nova, SEO). Cada um com testes, autorrevisão Opus, capturas antes/depois (computador e celular, claro e escuro), sem merge. |
 
@@ -48,47 +48,10 @@ Migration `prisma/migrations/20261029090000_portfolio/migration.sql` — data **
 todo PR aberto (nenhum PR aberto em 24/10 tem migration), fora da faixa `20261023`–`20261027` reservada à Infinity AI. **Aditiva**:
 nenhuma tabela existente muda.
 
-```prisma
-enum PortfolioStatus  { draft published }          // @@map("portfolio_status")
-enum PortfolioKind    { repair preventive }        // reparo avulso × manutenção preventiva  @@map("portfolio_kind")
-enum PortfolioPhase   { before after }             // @@map("portfolio_phase")
-
-model PortfolioCase {                              // @@map("portfolio_cases")
-  id           String          @id @default(uuid()) @db.Uuid
-  slug         String          @unique             // gerado do tipo de painel + problema + sufixo curto; não muda ao editar
-  panelType    String          @map("panel_type")  // ex.: "Painel outdoor P10" — até 80
-  kind         PortfolioKind   @default(repair)
-  problem      String                              // até 300
-  solution     String                              // até 600
-  status       PortfolioStatus @default(draft)
-  sortOrder    Int             @default(0) @map("sort_order")
-  publishedAt  DateTime?       @map("published_at") @db.Timestamptz
-  version      Int             @default(1)         // trava otimista: duas abas editando
-  createdById  String?         @map("created_by") @db.Uuid
-  updatedById  String?         @map("updated_by") @db.Uuid
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
-  media        PortfolioMedia[]
-  @@index([status, sortOrder])
-}
-
-model PortfolioMedia {                             // @@map("portfolio_media")
-  id           String         @id @default(uuid()) @db.Uuid
-  caseId       String         @map("case_id") @db.Uuid      // FK ON DELETE RESTRICT (ver abaixo)
-  phase        PortfolioPhase
-  contentType  String         @map("content_type")          // image/jpeg | image/png | image/webp | video/mp4
-  storageKey   String         @unique @map("storage_key")   // portfolio/<caseId>/<uuid>.<ext> — gerada no servidor
-  posterKey    String?        @unique @map("poster_key")    // só vídeo: imagem de capa (JPEG limpo)
-  bytes        Int
-  width        Int
-  height       Int
-  durationMs   Int?           @map("duration_ms")           // só vídeo
-  alt          String                                        // descrição para leitor de tela (até 160)
-  sortOrder    Int            @default(0) @map("sort_order")
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  @@index([caseId, phase, sortOrder])
-}
-```
+Modelos `PortfolioCase` e `PortfolioMedia` em `prisma/schema.prisma` (fonte de verdade; resumo em
+`docs/02-arquitetura/03-MODELO-DADOS.md` §7). Situação, modalidade e fase são **texto com CHECK** (padrão das migrations recentes, como a
+`20261028220000_privacy_retention`), não enum do Postgres: a volta não precisa apagar tipos. `posterBytes` guarda o tamanho da capa (entra
+no teto de espaço). `created_by`/`updated_by` sem chave estrangeira, como o `actor_id` da auditoria.
 
 Regras no banco (2ª barreira; a 1ª é o service), em `CHECK`s da própria migration:
 
@@ -130,18 +93,7 @@ Em `config/roles.ts`, `portfolio.write` entra em `permissions` (o Administrador 
 `docs/rollback/20261029090000_portfolio.down.sql` (escrito no PR 1 e **ensaiado** num banco `_test` descartável, log em
 `docs/evidence/trabalhos/rollback.log`):
 
-```sql
-BEGIN;
-DELETE FROM "role_permissions" WHERE "permission_id" IN (SELECT "id" FROM "permissions" WHERE "code" = 'portfolio.write');
-DELETE FROM "permissions" WHERE "code" = 'portfolio.write';
-DROP TABLE IF EXISTS "portfolio_media";
-DROP TABLE IF EXISTS "portfolio_cases";
-DROP TYPE IF EXISTS "portfolio_phase";
-DROP TYPE IF EXISTS "portfolio_kind";
-DROP TYPE IF EXISTS "portfolio_status";
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261029090000_portfolio';
-COMMIT;
-```
+O arquivo apaga a permissão, as duas tabelas e o registro da migration, numa transação; não apaga arquivo do disco.
 
 Ensaio exigido: banco `_test` novo → `migrate deploy` → cadastra 1 trabalho com 2 mídias → `down.sql` → `migrate deploy` de novo
 (volta limpa) → `prisma migrate diff` sem diferença.
@@ -226,7 +178,7 @@ navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arq
   `Cache-Control: public, max-age=3600` (1 hora — não o "1 ano, imutável" das fotos de produto, para "tirar do ar" valer logo
   também no Cloudflare).
 - **Vídeo com `Range` (resposta 206):** o Safari do iPhone só toca vídeo se o servidor entregar pedaços. A rota lê só o pedaço pedido
-  (porta privada ganha `size(key)` e `readRange(key, início, fim)` no adapter local, testados), nunca o arquivo inteiro na memória.
+  (porta privada ganha `size(key)` e `readRange(key, início, fim)` OPCIONAIS — os armazenamentos falsos dos testes caem no `get()` inteiro —, no adapter local), nunca o arquivo inteiro na memória.
 - Painel: rota irmã `/admin/trabalhos/midia/[id]` (com `portfolio.write`, sem conferir "publicado", `no-store`) para ver o rascunho.
 - CSP da loja (`config/security-headers.ts`): acrescentar `media-src 'self'` explícito (hoje já vale pelo `default-src`; fica escrito
   e testado). `img-src` não muda.
@@ -365,7 +317,7 @@ Sem oficina, sem endereço, sem "certificado", sem número de clientes, sem nota
 
 | PR | Conteúdo | Testes primeiro | Revisão |
 |---|---|---|---|
-| **1 — dados + service + painel** | migration + `down.sql` ensaiado; `config/portfolio.ts`; `src/modules/portfolio/` (`portfolio.service.ts`, `portfolio.public-repo.ts` só com a leitura, `media-validate.ts`, `mp4-inspect.ts`, `image-size.ts`); `readRange`/`size` na porta privada; rotas de envio e de leitura do painel; telas `/admin/trabalhos`; menu, papéis, ações, auditoria. **A loja não muda.** | unitários (assinaturas, MP4, tamanhos), banco (`tests/db/portfolio.test.ts`: RBAC, publicar, duas abas, falha de arquivo, tetos), rota (CSRF, tamanho, Range). Prova antes/depois em `docs/evidence/trabalhos/` | `infinity-reviewer` + `infinity-security-review` (upload, painel e permissões) + visual |
+| **1 — dados + service + painel** | migration + `down.sql` ensaiado; `config/portfolio.ts`; `src/modules/portfolio/` (`portfolio.service.ts`, `media-validate.ts`, `mp4-inspect.ts`, `image-size.ts`); `readRange`/`size` na porta privada; rotas de envio e de leitura do painel; telas `/admin/trabalhos`; menu, papéis, ações, auditoria. **A loja não muda.** | unitários (assinaturas, MP4, tamanhos), banco (`tests/db/portfolio.test.ts`: RBAC, publicar, duas abas, falha de arquivo, tetos), rota (CSRF, tamanho, Range). Prova antes/depois em `docs/evidence/trabalhos/` | `infinity-reviewer` + `infinity-security-review` (upload, painel e permissões) + visual |
 | **2 — loja** | `PortfolioCard` com mídia real; seção do início e de `/manutencao` lendo o public-repo (sai o `REAL_CASES = []`); rota pública de mídia; página do trabalho; `/manutencao` nova; `media-src` na CSP; JSON-LD; sitemap | unitários (composição, JSON-LD, FAQ única), rota pública (só publicado, nosniff, Range), E2E curto (página abre, `#solicitar` funciona, vídeo com `playsinline`) | `infinity-reviewer` + `infinity-security-review` (cabeçalhos) + visual |
 
 Carga no PC do dono: um build por vez, nada rodando entre capturas, banco de teste desligado no fim, um push por PR. Risco residual
@@ -423,3 +375,38 @@ prazo de emergência ("depende da distância, do problema e da disponibilidade")
 contrato" e "prioridade no atendimento". "Não inclui: peças (orçadas à parte), danos por raio, chuva forte, batida ou vandalismo."
 Garantia: 90 dias conforme a lei. Na Fase 2 os pacotes ficam numa lista única em `config/` (texto da página, mensagem do WhatsApp e
 `hasOfferCatalog` do JSON-LD saem dela; sem preço no JSON-LD).
+
+## 9. PR 1 — dados, serviço, envio seguro e tela no painel (a loja não muda)
+
+O dono aprovou as prévias ("prévia sim", 24/10). Este PR entrega o §2 a §5.2; a loja (§5.3 a §5.6) é o PR 2.
+
+| Peça | Onde |
+|---|---|
+| Tabelas, permissão, CHECKs, rollback | `prisma/migrations/20261029090000_portfolio/`, `docs/rollback/20261029090000_portfolio.down.sql` |
+| Limites e textos fixos | `config/portfolio.ts` (os CHECKs da migration repetem os tetos) |
+| Validação pura | `src/modules/portfolio/media-validate.ts` (foto: `sanitizeImage`; vídeo: `mp4-inspect.ts`; tamanho: `image-size.ts`) |
+| Serviço | `src/modules/portfolio/portfolio.service.ts` (permissão, travas, tetos, auditoria, nada órfão) |
+| Envio (1 arquivo por vez) | `src/lib/portfolio-upload-route.ts` + `src/app/(admin)/admin/trabalhos/[id]/midia/route.ts` |
+| Leitura no painel (Range, `nosniff`, sandbox, `no-store`) | `src/lib/media-range.ts` + `src/app/(admin)/admin/trabalhos/midia/[mediaId]/route.ts` |
+| Telas | `src/app/(admin)/admin/trabalhos/` (lista, cadastrar, editar) e `src/components/admin/portfolio-*.tsx` |
+| Menu, rota, ações e painel de impacto | `config/admin-menu.ts`, `config/admin-actions.ts` (`portfolio.*`), `config/admin-action-impact.ts`, `src/components/admin/shell.tsx` |
+
+**Diferenças em relação ao desenho**, todas para menos risco ou menos código: situação/modalidade/fase em texto com CHECK (§2); a leitura
+pública (`portfolio.public-repo.ts`) e a prévia do card da loja dentro do cadastro ficam no PR 2, junto com o card novo; `size`/`readRange`
+opcionais na porta privada.
+
+**Provas** (`docs/evidence/trabalhos/`): `before.log` (os testes novos falhando antes do código), `after.log` (40 testes: MP4 caixa por
+caixa — GPS e som zerados, HEVC, fragmentado, truncado, sobra no fim, duração; foto sem EXIF e com tamanho; SVG/HTML/GIF/PDF/EXE recusados;
+Range 206/416; serviço com permissão, duas abas, clique duplo, concorrência, disco que falha ao apagar, tetos; rota com CSRF, tamanho e
+permissão antes de ler o corpo), `rollback.log` (ensaio: aplica, cadastra, as travas do banco recusam, volta, aplica de novo e o schema
+fica idêntico). No navegador (servidor de dev com banco `_test`): escolher uma foto, enviar, aparecer em "Depois" e publicar com a
+confirmação — funcionou de ponta a ponta.
+
+**Limites conhecidos (honestos)**:
+- **Vídeo de verdade não foi tocado neste PC**: não há codificador H.264 aqui (sem `ffmpeg`; o Chromium do Playwright não grava H.264). A
+  verificação usa MP4 montado caixa por caixa nos testes. Antes do PR 2 ir ao ar, fazer um envio com um vídeo curto gravado no celular do
+  dono (no servidor de homologação ou aqui, se ele mandar o arquivo) e conferir que toca no iPhone e no Android.
+- O som deixa de tocar, mas os bytes continuam no arquivo (§4.3). Processo que morre entre gravar o arquivo e a linha deixa um arquivo
+  órfão no disco (raro; script de listar órfãos fica fora, §7).
+- Capturas para o "sim": `capturas/arq10-pr1/` da coordenação (computador e celular, claro e escuro). As fotos são desenhos com o selo
+  EXEMPLO, gravados só no banco `_test`.

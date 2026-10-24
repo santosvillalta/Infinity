@@ -52,6 +52,8 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Dados da empresa", href: "/admin/empresa", permission: "settings.write", description: "Razão social, CNPJ, endereço e contatos", stage: 23 },
     { label: "Políticas", href: "/admin/politicas", permission: "settings.write", description: "Privacidade, trocas, envio e garantia", stage: 23 },
     { label: "Integrações", href: "/admin/integracoes", permission: "integrations.write", description: "Situação das conexões externas", stage: 20 },
+    // Trabalhos (portfólio): docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md — só o Administrador (D-1)
+    { label: "Trabalhos", href: "/admin/trabalhos", permission: "portfolio.write", description: "Serviços feitos: fotos e vídeos de antes e depois", stage: 28 },
   ] },
   { group: "Equipe e segurança", items: [
     { label: "Usuários e acessos", href: "/admin/usuarios", permission: "users.write", description: "Quem entra no painel e o que pode fazer", stage: 23 },
@@ -105,6 +107,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/clientes", permission: "customers.read" },
   { href: "/admin/empresa", permission: "settings.write" },
   { href: "/admin/politicas", permission: "settings.write" },
+  { href: "/admin/trabalhos", permission: "portfolio.write" },
   { href: "/admin/usuarios", permission: "users.write" },
 ];
 

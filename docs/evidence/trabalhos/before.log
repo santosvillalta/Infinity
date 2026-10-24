@@ -1,0 +1,25 @@
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/portfolio-upload-route.test.ts:4:31
+      2| import { afterAll, beforeAll, describe, expect, it } from "vitest";
+      3| import { db, truncateAll } from "./setup";
+      4| import { roles } from "@config/roles";
+       |                               ^
+      5| import { portfolioLimits } from "@config/portfolio";
+      6| import type { SessionUser } from "@/modules/auth/rbac";
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+ FAIL  tests/db/portfolio.test.ts [ tests/db/portfolio.test.ts ]
+Error: Cannot find module '@config/portfolio' imported from '<repo>/tests/db/portfolio.test.ts'.
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/portfolio.test.ts:4:31
+      3|  * concorrência, falha do disco (nunca apagar a linha e deixar o arqui…
+      4|  */
+      5| import { afterAll, afterEach, beforeAll, beforeEach, describe, expect,…
+       |                      ^
+      6| import { db, truncateAll } from "./setup";
+      7| import { roles } from "@config/roles";
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+ Test Files  5 failed (5)
+      Tests  no tests
+   Start at  12:04:24
+   Duration  6.86s (transform 601ms, setup 121ms, collect 0ms, tests 0ms, environment 1ms, prepare 1.41s)

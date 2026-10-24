@@ -14,4 +14,10 @@ export interface PrivateFileStorage {
    * outro erro (permissão, arquivo preso pelo antivírus) — quem apaga dado de titular nunca trata erro como "apagado".
    */
   remove(key: string): Promise<"deleted" | "absent">;
+  /**
+   * Vídeo dos Trabalhos (resposta 206 do `Range`): tamanho e leitura de um PEDAÇO, sem carregar o arquivo inteiro. Opcionais — quem não
+   * tiver (os armazenamentos falsos dos testes) cai no `get()` inteiro e recorta (`src/modules/portfolio/portfolio.service.ts`).
+   */
+  size?(key: string): Promise<number | null>;
+  readRange?(key: string, start: number, end: number): Promise<Buffer>;
 }

@@ -1,0 +1,291 @@
+/**
+ * TRABALHOS (portfólio de manutenção) — painel. Desenho, cenários de falha e rollback: docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md.
+ *  - `portfolio.write` checada AQUI em toda função (a tela e o middleware são a 2ª barreira); só o Administrador tem (D-1);
+ *  - arquivos no armazenamento PRIVADO, chave gerada no servidor (`portfolio/<trabalho>/<uuid>.<ext>`); a tela nunca vê a chave;
+ *  - gravar: arquivo primeiro, linha depois, sob trava; se o banco recusar, o arquivo sai na hora (nada órfão);
+ *  - apagar: arquivo primeiro (`remove` diz o que houve e LANÇA em erro), linha depois — nunca a linha sem o arquivo (V-57);
+ *  - duas abas: `version` (trava otimista); clique duplo em publicar/tirar do ar: idempotente sob FOR UPDATE;
+ *  - publicar exige antes + depois + a confirmação de que a foto não mostra cliente nem oficina (D-3).
+ * A leitura PÚBLICA (só publicados) fica em `portfolio.public-repo.ts`.
+ */
+import { randomInt, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { slugify } from "@/lib/slug";
+import type { RangeSource } from "@/lib/media-range";
+import { audit } from "@/modules/audit/audit.service";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { getPrivateFileStorage } from "@/modules/storage/storage.service";
+import { PORTFOLIO_KINDS, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits as L, type PortfolioPhaseCode } from "@config/portfolio";
+import type { PortfolioUpload } from "./media-validate";
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+const PERM = "portfolio.write" as const;
+const LABEL: Record<string, string> = { panelType: "Tipo de painel", kind: "Modalidade", problem: "Problema encontrado", solution: "Solução aplicada", alt: "Descrição", version: "Versão" };
+const text = (max: number) => z.string().trim().min(1, "preencha este campo.").max(max, `use até ${max} caracteres.`);
+const caseSchema = z.object({
+  panelType: text(L.text.panelType), kind: z.enum(PORTFOLIO_KINDS, { message: "escolha Reparo avulso ou Manutenção preventiva." }),
+  problem: text(L.text.problem), solution: text(L.text.solution),
+});
+const uuid = z.string().uuid();
+
+/** Zod → mensagem com o nome do campo em português (a tela mostra ao dono). */
+function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+  const r = schema.safeParse(input);
+  if (r.success) return r.data;
+  const i = r.error.issues[0]; const field = String(i?.path?.[0] ?? "");
+  throw new ValidationError(`${LABEL[field] ?? "Campo"}: ${i?.message ?? "valor inválido."}`, field);
+}
+const id = (raw: unknown, what: string) => { if (!uuid.safeParse(raw).success) throw new NotFoundError(what); return raw as string; };
+const lockCase = async (tx: Tx, caseId: string) =>
+  (await tx.$queryRaw<{ id: string; status: string; panel_type: string }[]>`SELECT id, status, panel_type FROM portfolio_cases WHERE id = ${caseId}::uuid FOR UPDATE`)[0];
+/** uma fila só para a ORDEM dos trabalhos e para o teto de espaço (envios são raros; nada de corrida entre dois cadastros) */
+const lockQueue = (tx: Tx, name: "order" | "media") => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`portfolio.${name}`}))`;
+
+function newSlug(panelType: string, problem: string) {
+  const base = slugify(`${panelType} ${problem}`).slice(0, 60).replace(/-+$/, "") || "trabalho";
+  const abc = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return `${base}-${Array.from({ length: 6 }, () => abc[randomInt(abc.length)]).join("")}`;
+}
+
+// ---------------------------------------------------------------- leitura do painel
+export type AdminCaseRow = Awaited<ReturnType<typeof listCasesForAdmin>>[number];
+export async function listCasesForAdmin(user: SessionUser, filter: "all" | "published" | "draft") {
+  requirePermission(user, PERM);
+  const rows = await db.portfolioCase.findMany({
+    where: filter === "all" ? {} : { status: filter }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, slug: true, panelType: true, kind: true, problem: true, status: true, sortOrder: true, updatedAt: true,
+      media: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, phase: true, contentType: true } } },
+  });
+  return rows.map(({ media, ...c }) => {
+    const first = (p: PortfolioPhaseCode) => { const m = media.find((x) => x.phase === p); return m ? { id: m.id, video: m.contentType === "video/mp4" } : null; };
+    return { ...c, photos: media.filter((m) => m.contentType !== "video/mp4").length, videos: media.filter((m) => m.contentType === "video/mp4").length,
+      cover: { before: first("before"), after: first("after") } };
+  });
+}
+
+export async function getCaseForAdmin(user: SessionUser, caseId: string) {
+  requirePermission(user, PERM);
+  const c = await db.portfolioCase.findUnique({ where: { id: id(caseId, "Trabalho") },
+    select: { id: true, slug: true, panelType: true, kind: true, problem: true, solution: true, status: true, sortOrder: true, publishedAt: true, version: true, updatedAt: true,
+      media: { select: { id: true, phase: true, contentType: true, bytes: true, posterBytes: true, width: true, height: true, durationMs: true, alt: true, sortOrder: true, createdAt: true } } } });
+  if (!c) throw new NotFoundError("Trabalho");
+  const media = [...c.media].sort((a, b) => PORTFOLIO_PHASES.indexOf(a.phase as PortfolioPhaseCode) - PORTFOLIO_PHASES.indexOf(b.phase as PortfolioPhaseCode)
+    || a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime());
+  return { ...c, media };
+}
+
+/** Espaço usado (fotos, vídeos e capas) × teto (D-6) — a tela mostra ao dono. */
+export async function portfolioUsage(user: SessionUser) {
+  requirePermission(user, PERM);
+  const s = await db.portfolioMedia.aggregate({ _sum: { bytes: true, posterBytes: true } });
+  return { usedBytes: (s._sum.bytes ?? 0) + (s._sum.posterBytes ?? 0), maxBytes: L.totalMaxBytes };
+}
+
+// ---------------------------------------------------------------- texto, ordem, publicação
+export async function createCase(user: SessionUser, input: unknown) {
+  requirePermission(user, PERM);
+  const data = parse(caseSchema, input);
+  return db.$transaction(async (tx) => {
+    await lockQueue(tx, "order");
+    const last = await tx.portfolioCase.aggregate({ _max: { sortOrder: true } });
+    const row = await tx.portfolioCase.create({ data: { ...data, slug: newSlug(data.panelType, data.problem), sortOrder: (last._max.sortOrder ?? -1) + 1, createdById: user.id, updatedById: user.id },
+      select: { id: true, slug: true } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.create", entityType: "portfolio_case", entityId: row.id, after: data }, tx);
+    return row;
+  });
+}
+
+export async function updateCase(user: SessionUser, caseId: string, input: unknown) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  const { version, ...data } = parse(caseSchema.extend({ version: z.coerce.number().int().min(1) }), input);
+  return db.$transaction(async (tx) => {
+    const before = await tx.portfolioCase.findUnique({ where: { id: cid }, select: { panelType: true, kind: true, problem: true, solution: true, version: true } });
+    if (!before) throw new NotFoundError("Trabalho");
+    const r = await tx.portfolioCase.updateMany({ where: { id: cid, version }, data: { ...data, version: { increment: 1 }, updatedById: user.id } });
+    if (r.count === 0) throw new ConflictError("Este trabalho foi alterado em outra aba ou por outra pessoa. Recarregue a página para ver a versão atual.");
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.update", entityType: "portfolio_case", entityId: cid, before, after: data }, tx);
+    return { version: version + 1 };
+  });
+}
+
+export async function publishCase(user: SessionUser, caseId: string, opts: { confirmPrivacy: boolean }) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  if (opts.confirmPrivacy !== true) throw new ValidationError("Confirme que as fotos e os vídeos não mostram rosto, placa de carro, endereço nem dado do cliente (ou que o cliente autorizou) e não mostram a oficina.", "confirmPrivacy");
+  return db.$transaction(async (tx) => {
+    const c = await lockCase(tx, cid);
+    if (!c) throw new NotFoundError("Trabalho");
+    if (c.status === "published") return { changed: false };                // clique duplo / outra aba: já está publicado
+    const counts = await tx.portfolioMedia.groupBy({ by: ["phase"], where: { caseId: cid }, _count: { _all: true } });
+    const has = (p: PortfolioPhaseCode) => counts.some((x) => x.phase === p && x._count._all > 0);
+    const missing = PORTFOLIO_PHASES.filter((p) => !has(p)).map((p) => PORTFOLIO_PHASE_LABEL[p].toLowerCase());
+    if (missing.length) throw new ValidationError(`Para publicar, falta foto ou vídeo de ${missing.join(" e de ")}.`, "media");
+    await tx.portfolioCase.update({ where: { id: cid }, data: { status: "published", publishedAt: new Date(), version: { increment: 1 }, updatedById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.publish", entityType: "portfolio_case", entityId: cid, after: { confirmedNoClientData: true } }, tx);
+    return { changed: true };
+  });
+}
+
+export async function unpublishCase(user: SessionUser, caseId: string) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  return db.$transaction(async (tx) => {
+    const c = await lockCase(tx, cid);
+    if (!c) throw new NotFoundError("Trabalho");
+    if (c.status !== "published") return { changed: false };
+    await tx.portfolioCase.update({ where: { id: cid }, data: { status: "draft", publishedAt: null, version: { increment: 1 }, updatedById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.unpublish", entityType: "portfolio_case", entityId: cid }, tx);
+    return { changed: true };
+  });
+}
+
+export async function moveCase(user: SessionUser, caseId: string, direction: "up" | "down") {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  await db.$transaction(async (tx) => {
+    await lockQueue(tx, "order");
+    const all = await tx.portfolioCase.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: { id: true, sortOrder: true } });
+    const i = all.findIndex((c) => c.id === cid);
+    if (i < 0) throw new NotFoundError("Trabalho");
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= all.length) return;                                    // já está na ponta
+    [all[i], all[j]] = [all[j], all[i]];
+    for (const [n, c] of all.entries()) if (c.sortOrder !== n) await tx.portfolioCase.update({ where: { id: c.id }, data: { sortOrder: n } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.reorder", entityType: "portfolio_case", entityId: cid, after: { direction, position: j + 1 } }, tx);
+  });
+}
+
+/** Exclui o trabalho: arquivos primeiro (erro de disco = nada sai do banco), depois mídias e trabalho, na mesma trava. Irreversível. */
+export async function deleteCase(user: SessionUser, caseId: string) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  const storage = getPrivateFileStorage();
+  await db.$transaction(async (tx) => {
+    const c = await lockCase(tx, cid);
+    if (!c) throw new NotFoundError("Trabalho");
+    const media = await tx.portfolioMedia.findMany({ where: { caseId: cid }, select: { storageKey: true, posterKey: true } });
+    for (const m of media) for (const k of [m.storageKey, m.posterKey]) if (k) await storage.remove(k);
+    await tx.portfolioMedia.deleteMany({ where: { caseId: cid } });
+    await tx.portfolioCase.delete({ where: { id: cid } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.delete", entityType: "portfolio_case", entityId: cid,
+      before: { panelType: c.panel_type, status: c.status, media: media.length } }, tx);
+  }, { timeout: 60_000 });
+}
+
+// ---------------------------------------------------------------- fotos e vídeos
+const phaseSchema = z.enum(PORTFOLIO_PHASES, { message: "escolha Antes ou Depois." });
+const altSchema = z.object({ alt: text(L.text.alt) });
+
+export async function addMedia(user: SessionUser, caseId: string, input: { phase: unknown; file: PortfolioUpload; alt?: unknown }) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho");
+  const phase = parse(z.object({ phase: phaseSchema }), { phase: input.phase }).phase;
+  const typedAlt = typeof input.alt === "string" && input.alt.trim() ? parse(altSchema, { alt: input.alt }).alt : null;
+  const f = input.file; const isVideo = f.kind === "video";
+  const storage = getPrivateFileStorage();
+  const key = `portfolio/${cid}/${randomUUID()}.${f.ext}`;
+  const posterKey = isVideo ? `portfolio/${cid}/${randomUUID()}.${f.poster.ext}` : null;
+  const stored: string[] = [];
+  try {
+    await storage.put(key, f.data); stored.push(key);
+    if (isVideo && posterKey) { await storage.put(posterKey, f.poster.data); stored.push(posterKey); }
+    return await db.$transaction(async (tx) => {
+      await lockQueue(tx, "media");
+      const c = await lockCase(tx, cid);
+      if (!c) throw new NotFoundError("Trabalho");
+      const same = await tx.portfolioMedia.count({ where: { caseId: cid, contentType: isVideo ? "video/mp4" : { not: "video/mp4" } } });
+      const max = isVideo ? L.maxVideosPerCase : L.maxPhotosPerCase;
+      if (same >= max) throw new ValidationError(`Cada trabalho aceita até ${max} ${isVideo ? "vídeos" : "fotos"}.`, "file");
+      const size = f.data.length + (isVideo ? f.poster.data.length : 0);
+      const used = await tx.portfolioMedia.aggregate({ _sum: { bytes: true, posterBytes: true } });
+      if ((used._sum.bytes ?? 0) + (used._sum.posterBytes ?? 0) + size > L.totalMaxBytes)
+        throw new ValidationError(`O espaço para os trabalhos acabou (${Math.round(L.totalMaxBytes / 1024 / 1024)} MB). Apague fotos ou vídeos antigos.`, "file");
+      const last = await tx.portfolioMedia.aggregate({ where: { caseId: cid, phase }, _max: { sortOrder: true } });
+      const row = await tx.portfolioMedia.create({ data: {
+        caseId: cid, phase, contentType: f.contentType, storageKey: key, posterKey, bytes: f.data.length, posterBytes: isVideo ? f.poster.data.length : null,
+        width: f.width, height: f.height, durationMs: isVideo ? f.durationMs : null, sortOrder: (last._max.sortOrder ?? -1) + 1,
+        alt: typedAlt ?? `${PORTFOLIO_PHASE_LABEL[phase]} — ${c.panel_type}`.slice(0, L.text.alt),
+      }, select: { id: true } });
+      await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.add", entityType: "portfolio_media", entityId: row.id,
+        after: { caseId: cid, phase, contentType: f.contentType, bytes: size, ...(isVideo ? { durationMs: f.durationMs } : {}) } }, tx);
+      return row;
+    });
+  } catch (e) {
+    for (const k of stored) await storage.delete(k).catch(() => undefined);   // nada órfão
+    throw e;
+  }
+}
+
+async function lockMedia(tx: Tx, mediaId: string) {
+  const m = await tx.portfolioMedia.findUnique({ where: { id: mediaId }, select: { id: true, caseId: true, phase: true, storageKey: true, posterKey: true, alt: true } });
+  if (!m) throw new NotFoundError("Foto ou vídeo");
+  const c = await lockCase(tx, m.caseId);
+  if (!c) throw new NotFoundError("Trabalho");
+  return { m, c };
+}
+
+/** Remove a foto/vídeo (e a capa): arquivo primeiro, linha depois. Publicado não fica sem antes ou sem depois. Irreversível. */
+export async function removeMedia(user: SessionUser, mediaId: string) {
+  requirePermission(user, PERM);
+  const mid = id(mediaId, "Foto ou vídeo");
+  const storage = getPrivateFileStorage();
+  await db.$transaction(async (tx) => {
+    const { m, c } = await lockMedia(tx, mid);
+    if (c.status === "published" && (await tx.portfolioMedia.count({ where: { caseId: m.caseId, phase: m.phase } })) <= 1)
+      throw new ValidationError(`Esta é a última foto ou vídeo de “${PORTFOLIO_PHASE_LABEL[m.phase as PortfolioPhaseCode]}” de um trabalho publicado. Tire do ar antes, ou envie outra primeiro.`, "media");
+    for (const k of [m.storageKey, m.posterKey]) if (k) await storage.remove(k);
+    await tx.portfolioMedia.delete({ where: { id: mid } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.remove", entityType: "portfolio_media", entityId: mid, before: { caseId: m.caseId, phase: m.phase } }, tx);
+  });
+}
+
+export async function updateMedia(user: SessionUser, mediaId: string, input: unknown) {
+  requirePermission(user, PERM);
+  const mid = id(mediaId, "Foto ou vídeo");
+  const { alt } = parse(altSchema, input);
+  await db.$transaction(async (tx) => {
+    const { m } = await lockMedia(tx, mid);
+    await tx.portfolioMedia.update({ where: { id: mid }, data: { alt } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.update", entityType: "portfolio_media", entityId: mid, before: { alt: m.alt }, after: { alt } }, tx);
+  });
+}
+
+export async function moveMedia(user: SessionUser, mediaId: string, direction: "up" | "down") {
+  requirePermission(user, PERM);
+  const mid = id(mediaId, "Foto ou vídeo");
+  await db.$transaction(async (tx) => {
+    const { m } = await lockMedia(tx, mid);
+    const all = await tx.portfolioMedia.findMany({ where: { caseId: m.caseId, phase: m.phase }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: { id: true, sortOrder: true } });
+    const i = all.findIndex((x) => x.id === mid); const j = direction === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= all.length) return;
+    [all[i], all[j]] = [all[j], all[i]];
+    for (const [n, x] of all.entries()) if (x.sortOrder !== n) await tx.portfolioMedia.update({ where: { id: x.id }, data: { sortOrder: n } });
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.reorder", entityType: "portfolio_media", entityId: mid, after: { direction, position: j + 1 } }, tx);
+  });
+}
+
+// ---------------------------------------------------------------- arquivo (rotas do painel e da loja)
+/** Leitura em pedaços (Range) pelo armazenamento privado; sem `size/readRange` no adapter, lê inteiro e recorta. */
+export async function mediaSource(key: string): Promise<RangeSource | null> {
+  const s = getPrivateFileStorage();
+  if (s.size && s.readRange) {
+    const size = await s.size(key);
+    return size === null ? null : { size, read: (a, b) => s.readRange!(key, a, b) };
+  }
+  const all = await s.get(key);
+  return all ? { size: all.length, read: async (a, b) => all.subarray(a, b + 1) } : null;
+}
+
+/** Painel: qualquer trabalho (rascunho também). O tipo vem do banco, nunca da extensão. */
+export async function readMediaForAdmin(user: SessionUser, mediaId: string, variant: "file" | "poster") {
+  requirePermission(user, PERM);
+  const m = await db.portfolioMedia.findUnique({ where: { id: id(mediaId, "Foto ou vídeo") }, select: { storageKey: true, posterKey: true, contentType: true } });
+  if (!m || (variant === "poster" && !m.posterKey)) throw new NotFoundError("Foto ou vídeo");
+  const key = variant === "poster" ? m.posterKey! : m.storageKey;
+  return { key, contentType: variant === "poster" ? posterType(key) : m.contentType, source: () => mediaSource(key) };
+}
+/** a capa é sempre foto validada; o tipo sai da extensão que o PRÓPRIO servidor escolheu ao gravar */
+export const posterType = (key: string) => (key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");
