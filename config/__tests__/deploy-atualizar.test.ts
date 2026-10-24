@@ -29,8 +29,9 @@ case "$args" in
     if [ -n "\${FAKE_MIG_DEPOIS:-}" ] && [ "$(wc -l < "$FAKE_DIR/psql.count")" -ge 2 ]; then printf '%s' "$FAKE_MIG_DEPOIS"; else printf '%s' "$FAKE_MIG"; fi
     exit 0;;
   *"logs --no-log-prefix --since"*worker*) printf '%s\n' "\${FAKE_WORKER_LOG-{\\"event\\":\\"job.ok\\",\\"job\\":\\"expire-reservations\\"}}"; exit 0;;
-  *"ops:readiness"*) printf '%s\n' "\${FAKE_READY-✔ READY   Conexão com o banco — ok
-Resultado: BLOCKED FOR PRODUCTION}"; exit 0;;
+  *"ops:readiness"*) echo "$args" > "$FAKE_DIR/readiness.args"; printf '%s\n' "\${FAKE_READY-✔ READY   Conexão com o banco — ok
+Resultado: BLOCKED FOR PRODUCTION
+{\\"status\\":\\"BLOCKED\\",\\"checks\\":[{\\"id\\":\\"DATABASE_CONNECTION\\",\\"status\\":\\"READY\\"},{\\"id\\":\\"FISCAL\\",\\"status\\":\\"BLOCKED\\"}]}}"; exit 1;;
   *" build"*) [ -n "\${FAKE_BUILD_SLEEP:-}" ] && sleep "$FAKE_BUILD_SLEEP"; exit "\${FAKE_BUILD_RC:-0}";;
   *"run --rm migrate"*) exit "\${FAKE_MIGRATE_RC:-0}";;
   *"up -d"*) exit "\${FAKE_UP_RC:-0}";;
@@ -344,6 +345,29 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
     expect(r.code, r.out).toBe(1);
     expect(log()).toMatch(/FALHOU na etapa prontidao/);
     expect(incompleto()).toBe(true);
+  });
+
+  it("V-58: prontidão lida pelo --json (não pelo texto)", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK" });
+    expect(r.code, r.out).toBe(0);
+    expect(readFileSync(path.join(dir, "readiness.args"), "utf8")).toContain("ops:readiness --json");
+  });
+
+  it("V-58: READY no texto mas DATABASE_CONNECTION BLOCKED no JSON (o catch empilha outro) ⇒ falha", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_READY: [
+      "✔ READY   Conexão com o banco — ok", "✖ BLOCKED Conexão com o banco — não foi possível conectar",
+      '{"status":"BLOCKED","checks":[{"id":"DATABASE_CONNECTION","status":"READY"},{"id":"DATABASE_CONNECTION","status":"BLOCKED"}]}'].join("\n") });
+    expect(r.code, r.out).toBe(1);
+    expect(log()).toMatch(/FALHOU na etapa prontidao/);
+  });
+
+  it("V-58: prontidão sem a linha JSON (texto só) ⇒ falha fechada", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_READY: "✔ READY   Conexão com o banco — ok\nResultado: BLOCKED FOR PRODUCTION" });
+    expect(r.code, r.out).toBe(1);
+    expect(log()).toMatch(/FALHOU na etapa prontidao/);
   });
 
   it("sucesso ⇒ registra em-producao e apaga a marca de incompleto", () => {

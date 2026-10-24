@@ -170,7 +170,7 @@ done
 ETAPA="worker"
 echo -n "esperando o worker (job.ok)"
 WOK=""
-for i in $(seq 1 "${WORKER_TENTATIVAS:-24}"); do
+for i in $(seq 1 "${WORKER_TENTATIVAS:-36}"); do
   WLOG="$("${DC[@]}" logs --no-log-prefix --since "$SUBIU_EM" worker 2>&1 || true)"
   if grep -qE 'PrismaClientInitializationError|Query Engine|"event":"fatal"' <<<"$WLOG"; then
     echo " FALHOU (erro de inicialização)"; grep -E 'PrismaClientInitializationError|Query Engine|"event":"fatal"' <<<"$WLOG" | head -3 | cut -c1-200
@@ -185,11 +185,15 @@ if grep -q '"event":"job.error"' <<<"$WLOG"; then
   grep '"event":"job.error"' <<<"$WLOG" | head -3 | cut -c1-200
 fi
 
-# a prontidão pela imagem de ferramentas tem de CONECTAR no banco (o resultado geral pode seguir BLOQUEADO pela configuração)
+# a prontidão pela imagem de ferramentas tem de CONECTAR no banco (o resultado geral pode seguir BLOQUEADO pela configuração).
+# Lida pelo `--json` (não pelo texto): o check DATABASE_CONNECTION tem de aparecer como READY e NENHUM DATABASE_CONNECTION pode vir
+# BLOCKED (se a consulta falha depois, o catch acrescenta outro com o mesmo id). Sem a linha JSON = falha fechada.
 ETAPA="prontidao"
-PRONTA="$("${DC[@]}" run --rm -T migrate pnpm ops:readiness 2>&1 || true)"
-if ! grep -qE 'READY +Conexão com o banco' <<<"$PRONTA"; then
-  echo "prontidão sem conexão com o banco:"; grep -E 'Conexão com o banco|Query Engine|falhou' <<<"$PRONTA" | head -3 | cut -c1-200
+PRONTA="$("${DC[@]}" run --rm -T migrate pnpm ops:readiness --json 2>&1 || true)"
+JSONL="$(grep -E '^\{"status":' <<<"$PRONTA" | tail -1 || true)"
+if [ -z "$JSONL" ] || ! grep -q '"id":"DATABASE_CONNECTION","status":"READY"' <<<"$JSONL" \
+  || grep -qE '"id":"DATABASE_CONNECTION","status":"(BLOCKED|WARNING)"' <<<"$JSONL"; then
+  echo "prontidão sem conexão confirmada com o banco:"; grep -E 'Conexão com o banco|Query Engine|falhou' <<<"$PRONTA" | head -3 | cut -c1-200
   trap - ERR; falhou; exit 1
 fi
 echo "prontidão: conecta no banco ($(grep -oE 'Resultado: .*' <<<"$PRONTA" | head -1))"

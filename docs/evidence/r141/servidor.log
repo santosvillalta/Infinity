@@ -1,0 +1,25 @@
+# R-141 — estado do servidor de produção depois da correção (sem segredo; IP omitido), coletado em 2026-10-24T00:24:37-03:00
+commit em produção: 47a76cf (em-producao: 47a76cf)
+último deploy: 2026-10-23T23:56:54-03:00 3f9a7215dd46 -> 47a76cf4b9c4 ok
+grep -c PRISMA_QUERY_ENGINE_LIBRARY .env.production = 0
+contêineres: app-backup-1=Up 19 minutes app-app-1=Up 19 minutes (healthy) app-worker-1=Up 19 minutes app-db-1=Up 19 minutes (healthy) 
+job.ok por job (última hora, worker):
+     10 job.ok checkout-pro
+      1 job.ok expire-quotes
+     20 job.ok expire-reservations
+      1 job.ok observe-attention
+     20 job.ok payment-reminders
+      4 job.ok poll-payments
+      1 job.ok privacy-deletions
+      1 job.ok privacy-retention
+      1 job.ok purge-access-code-failures
+      1 job.ok purge-analytics
+     10 job.ok reconcile-refunds
+      4 job.ok retry-notifications
+     20 job.ok security-alerts
+      1 job.ok sync-tracking
+erros de motor do Prisma no worker/backup/app (última hora): 0 / 0 / 0
+prontidão:
+✔ READY   Conexão com o banco — ok
+✔ READY   Migrations aplicadas — 48 aplicada(s)
+Resultado: BLOCKED FOR PRODUCTION
