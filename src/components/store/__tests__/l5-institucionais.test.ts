@@ -19,7 +19,7 @@ describe("institucionais", () => {
   it("bloco 'Ficou com alguma dúvida?': WhatsApp só com número configurado; 'Outros contatos' fora da página de Contato", () => {
     expect(src).toMatch(/Ficou com alguma dúvida\?/);
     expect(src).toMatch(/contact\.whatsappUrl && <a href=\{contact\.whatsappUrl\}/);
-    expect(src).toMatch(/slug !== "contato" && <Link href="\/institucional\/contato"/);
+    expect(src).toMatch(/slug !== "contato" && <aside[\s\S]*?<Link href="\/institucional\/contato"/);    // o bloco inteiro sai da própria página de Contato
   });
   it("os textos de conteúdo continuam iguais (o aviso 'em elaboração' é do dono)", () => {
     expect(src).toContain("Este conteúdo está em elaboração. Para dúvidas sobre {page.title.toLowerCase()}, fale conosco pelos canais de contato.");

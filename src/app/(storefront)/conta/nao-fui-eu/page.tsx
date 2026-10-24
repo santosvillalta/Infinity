@@ -2,6 +2,7 @@ import Link from "next/link";
 import { revertInfo } from "@/modules/privacy/email-change.service";
 import { Card } from "@/components/store/account/auth-forms";
 import { PrivacyLinkForm } from "@/components/store/account/privacy-link-form";
+import { ExpiredLinkNotice } from "@/components/store/account/expired-link-notice";
 
 export const dynamic = "force-dynamic";
 // o token do link não vai para outro site pelo Referer
@@ -25,7 +26,7 @@ export default async function RevertEmailPage({ searchParams }: { searchParams: 
             <li>se alguém pediu a exclusão da conta, o pedido é cancelado — também quando não der para desfazer a troca sozinho.</li>
           </ul>
         </PrivacyLinkForm>
-      </> : <p className="text-sm text-st-muted">Este link não vale mais (já foi usado ou passou do prazo de 7 dias). Se você não reconhece a troca, fale com o nosso <Link href="/institucional/contato" className="ui-link">atendimento</Link>.</p>}
+      </> : <ExpiredLinkNotice><p>Este link não vale mais (já foi usado ou passou do prazo de 7 dias). Se você não reconhece a troca, fale com o nosso <Link href="/institucional/contato" className="ui-link">atendimento</Link>.</p></ExpiredLinkNotice>}
     </Card></div>
   </div>);
 }
