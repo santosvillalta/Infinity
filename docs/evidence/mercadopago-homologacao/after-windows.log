@@ -1,0 +1,15 @@
+# DEPOIS (Git Bash do Windows) — casos com terminal pulados (sem script), 2026-10-24T09:11:46-03:00
+ ✓ config/__tests__/deploy-pagamento.test.ts (26 tests | 15 skipped) 13075ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 781ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor 6694ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda 1355ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda 1105ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda 1657ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda 850ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda 334ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 32684ms
+   ✓ docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC 8563ms
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 24087ms
+ ✓ config/__tests__/r112-email-publico.test.ts (3 tests) 7ms
+ Test Files  3 passed (3)
+      Tests  23 passed | 15 skipped (38)

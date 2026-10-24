@@ -1,0 +1,75 @@
+# ANTES — config/__tests__/deploy-pagamento.test.ts sobre a main e92c969 (sem pagamento.sh e com o bloco do webhook comentado), 2026-10-24T08:55:28-03:00
+# Git Bash do Windows: os casos com terminal (script) são pulados aqui
+   × 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > o bloco do webhook está LIGADO (não comentado): só POST, sem senha, URI fixa, corpo pequeno, com limite 38ms
+     → bloco do webhook ausente ou comentado no 05-proxy.sh: expected -1 to be greater than -1
+   × 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > nenhuma outra porta aberta: `auth_basic off` só em robots.txt, /api/health, /email/*.png e o webhook 54ms
+     → expected 3 to be 4 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 158ms
+: expected 127 to be 2 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor 124ms
+: expected 127 to be +0 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda 129ms
+: expected 127 to be 1 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda 117ms
+: expected 127 to be 1 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda 98ms
+: expected 127 to be 1 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda 113ms
+: expected 127 to be 1 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda 119ms
+: expected 127 to be 1 // Object.is equality
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda 115ms
+: expected 127 to be 2 // Object.is equality
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  config/__tests__/deploy-pagamento.test.ts > 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > o bloco do webhook está LIGADO (não comentado): só POST, sem senha, URI fixa, corpo pequeno, com limite
+AssertionError: bloco do webhook ausente ou comentado no 05-proxy.sh: expected -1 to be greater than -1
+ FAIL  config/__tests__/deploy-pagamento.test.ts > 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > nenhuma outra porta aberta: `auth_basic off` só em robots.txt, /api/health, /email/*.png e o webhook
+AssertionError: expected 3 to be 4 // Object.is equality
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda
+AssertionError: bash: <repo>/scripts/deploy\pagamento.sh: No such file or directory
+: expected 127 to be 2 // Object.is equality
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor
+AssertionError: bash: <repo>/scripts/deploy\pagamento.sh: No such file or directory
+: expected 127 to be +0 // Object.is equality
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda
+AssertionError: bash: <repo>/scripts/deploy\pagamento.sh: No such file or directory
+: expected 127 to be 1 // Object.is equality
+ FAIL  config/__tests__/deploy-pagamento.test.ts > pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda
+AssertionError: bash: <repo>/scripts/deploy\pagamento.sh: No such file or directory
+: expected 127 to be 2 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  10 failed | 15 skipped (25)
+
+# ANTES (Linux) — mesmo contêiner do after-linux.log, com o 05-proxy.sh da main e92c969 e sem pagamento.sh, 2026-10-24T09:02:45-03:00
+   × 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > o bloco do webhook está LIGADO (não comentado): só POST, sem senha, URI fixa, corpo pequeno, com limite 18ms
+   × 05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta > nenhuma outra porta aberta: `auth_basic off` só em robots.txt, /api/health, /email/*.png e o webhook 6ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 10ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor 9ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda 10ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda 7ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda 10ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda 7ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda 8ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda 9ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao com HOMOLOGAR ⇒ liga as três chaves, preserva o resto, registra sem segredo e reinicia app/worker/backup 2029ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > palavra errada (sim, homologar minúsculo, vazio) ⇒ nada muda 2031ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (token vazio) ⇒ nada muda, nem pergunta a palavra 2041ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (segredo do webhook vazio) ⇒ nada muda, nem pergunta a palavra 2036ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada vazia) ⇒ nada muda, nem pergunta a palavra 2022ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada não numérica) ⇒ nada muda, nem pergunta a palavra 2031ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (já em produção) ⇒ nada muda, nem pergunta a palavra 2042ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (homologação já registrada) ⇒ nada muda, nem pergunta a palavra 2036ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (APP_ENV estranho) ⇒ nada muda, nem pergunta a palavra 2043ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer 2034ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > loja não volta depois do reinício ⇒ código 1 e manda desligar 2039ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com DESLIGAR ⇒ só CHECKOUT_PRO_ENABLED='false'; token, conta e ambiente ficam (acompanha o que está em andamento) 2032ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com a palavra errada ⇒ nada muda 2029ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com atualização incompleta ⇒ grava, NÃO reinicia e avisa que só vale no reinício 2025ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já desligado ⇒ nada muda, sem reinício 2028ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 25 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  25 failed (25)
+# Nota: o teste 'o texto do site não tem crase nem $(' foi acrescentado depois desta rodada; a falha dele na main está na geração do nginx-teste.log ('z: command not found').

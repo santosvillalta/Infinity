@@ -1,0 +1,15 @@
+# DEPOIS (Linux) — contêiner node:22-bookworm-slim descartável, usuário sem root, util-linux script/flock de verdade, vitest 2.1.9, 2026-10-24T09:11:46-03:00
+ ✓ config/__tests__/deploy-pagamento.test.ts (26 tests) 21336ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao com HOMOLOGAR ⇒ liga as três chaves, preserva o resto, registra sem segredo e reinicia app/worker/backup 370ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > palavra errada (sim, homologar minúsculo, vazio) ⇒ nada muda 845ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (token vazio) ⇒ nada muda, nem pergunta a palavra 2045ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (segredo do webhook vazio) ⇒ nada muda, nem pergunta a palavra 2052ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada vazia) ⇒ nada muda, nem pergunta a palavra 2045ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada não numérica) ⇒ nada muda, nem pergunta a palavra 2025ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (já em produção) ⇒ nada muda, nem pergunta a palavra 2029ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (homologação já registrada) ⇒ nada muda, nem pergunta a palavra 2027ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (APP_ENV estranho) ⇒ nada muda, nem pergunta a palavra 2169ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer 2030ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já desligado ⇒ nada muda, sem reinício 2039ms
+ Test Files  1 passed (1)
+      Tests  26 passed (26)

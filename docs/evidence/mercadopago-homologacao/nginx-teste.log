@@ -1,0 +1,58 @@
+# Webhook do Mercado Pago fora da senha de porta — prova do bloco do 05-proxy.sh, 2026-10-24T09:05:35-03:00
+# Contêiner nginx:1.27 descartável com o site GERADO pelo próprio 05-proxy.sh (domínio exemplo.test, certificado de teste,
+# app falso na porta 3000 que responde com método, URI recebida, tamanho do corpo e se chegou Authorization; curl --path-as-is).
+# Senha de porta vazia = tudo fora das exceções dá 401. O 2º POST de cada bloco manda senha (-u): o app NÃO recebe Authorization.
+# //api e /./ são normalizados pelo nginx para o caminho exato (merge_slashes) e o proxy usa a URI FIXA — nada além do webhook.
+# Gerar o site da main imprimia 'z: command not found' e '$: command not found': crases do comentário do #112 executadas no heredoc.
+
+## ANTES (05-proxy.sh da main e92c969: bloco do webhook comentado)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+/api/webhooks/mercadopago?data.id=123&type=payment   POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago?data.id=123&type=payment   POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago                            POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago?data.id=123&type=payment   GET  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago                            HEAD 401
+/api/webhooks/mercadopago                            PUT  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago/                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago/../../admin                POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago%2f..%2f..%2fadmin          POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago%0a                         POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago;x=1                        POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopagox                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/API/webhooks/mercadopago                            POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+//api/webhooks/mercadopago                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/./mercadopago                          POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/outro                                  POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/admin                                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/admin                                               GET  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/                                                    GET  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/health                                          GET  app recebeu GET /api/health corpo=0 auth=nao [200]
+/email/infinity-mark.png                             GET  app recebeu GET /email/infinity-mark.png corpo=0 auth=nao [200]
+/api/webhooks/mercadopago?data.id=1&type=payment     POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+60 POSTs seguidos no webhook: 0 recusados pelo limite (503)
+
+## DEPOIS (este PR)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+/api/webhooks/mercadopago?data.id=123&type=payment   POST app recebeu POST /api/webhooks/mercadopago?data.id=123&type=payment corpo=48 auth=nao [200
+/api/webhooks/mercadopago?data.id=123&type=payment   POST app recebeu POST /api/webhooks/mercadopago?data.id=123&type=payment corpo=48 auth=nao [200
+/api/webhooks/mercadopago                            POST app recebeu POST /api/webhooks/mercadopago corpo=48 auth=nao [200]
+/api/webhooks/mercadopago?data.id=123&type=payment   GET  <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></ce
+/api/webhooks/mercadopago                            HEAD 403
+/api/webhooks/mercadopago                            PUT  <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></ce
+/api/webhooks/mercadopago/                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago/../../admin                POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago%2f..%2f..%2fadmin          POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago%0a                         POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopago;x=1                        POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/webhooks/mercadopagox                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/API/webhooks/mercadopago                            POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+//api/webhooks/mercadopago                           POST app recebeu POST /api/webhooks/mercadopago corpo=48 auth=nao [200]
+/api/webhooks/./mercadopago                          POST app recebeu POST /api/webhooks/mercadopago corpo=48 auth=nao [200]
+/api/webhooks/outro                                  POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/admin                                           POST <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/admin                                               GET  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/                                                    GET  <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Autho
+/api/health                                          GET  app recebeu GET /api/health corpo=0 auth=nao [200]
+/email/infinity-mark.png                             GET  app recebeu GET /email/infinity-mark.png corpo=0 auth=nao [200]
+/api/webhooks/mercadopago?data.id=1&type=payment     POST <html><head><title>413 Request Entity Too Large</title></head><body><center><h1>413 Req
+60 POSTs seguidos no webhook: 11 recusados pelo limite (503)
