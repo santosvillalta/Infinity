@@ -1,0 +1,24 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/regression/r10-product-image-upload.test.ts
+
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto com GPS no EXIF → gravada SEM o EXIF, o GPS e o comentário
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png)
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > acima de 5 MB → recusado pelo tamanho, nada gravado
+stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
+
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  11:40:46
+   Duration  6.27s (transform 1.71s, setup 75ms, collect 4.84s, tests 32ms, environment 1ms, prepare 510ms)
+
