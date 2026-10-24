@@ -17,7 +17,7 @@ import {
 } from "@config/maintenance-page";
 
 export const generateMetadata = () => pageMetadata({
-  title: "Manutenção de painéis de LED — diagnóstico em horas e relatório técnico", path: "/manutencao", index: true,
+  title: "Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega", path: "/manutencao", index: true,
   description: "Manutenção de painel de LED para qualquer negócio: diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e manutenção preventiva.",
 });
 
@@ -75,7 +75,7 @@ export default async function MaintenancePage() {
         {hero
           ? <Link href={`/manutencao/trabalhos/${hero.slug}`} className="group block" aria-label={`Ver o trabalho: ${hero.panelType}`}>
               <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-[1.25rem] bg-st-line shadow-[var(--st-shadow)]">
-                <PortfolioSide id="hero-antes" media={hero.before} label="Antes" diagnostic /><PortfolioSide id="hero-depois" media={hero.after} label="Depois" diagnostic={false} />
+                <PortfolioSide id="hero-antes" media={hero.before} label="Antes" diagnostic eager /><PortfolioSide id="hero-depois" media={hero.after} label="Depois" diagnostic={false} eager />
               </div>
               <p className="mt-3 text-sm text-st-muted">{hero.panelType} — <span className="st-link">ver o trabalho</span></p>
             </Link>
@@ -91,7 +91,7 @@ export default async function MaintenancePage() {
           <SymptomArt kind={s.art} className="w-[36%] shrink-0 bg-[#0c0d10] sm:aspect-[2/1] sm:w-full" />
           <div className="flex flex-1 flex-col gap-1.5 p-4 sm:p-5">
             <h3 className="font-semibold">{s.title}</h3><p className="text-sm leading-relaxed text-st-muted">{s.text}</p>
-            <a href="#solicitar" className="mt-auto inline-flex min-h-10 items-center gap-1.5 pt-2 text-sm font-semibold">É isso? Descrever o problema<ArrowRight className="st-shift h-4 w-4 shrink-0" aria-hidden /></a>
+            <a href="#solicitar" className="ui-link mt-auto inline-flex min-h-10 items-center gap-1.5 pt-2 text-sm font-semibold">É isso? Descrever o problema<ArrowRight className="st-shift h-4 w-4 shrink-0" aria-hidden /></a>
           </div>
         </li>))}
       </ul>
@@ -138,7 +138,7 @@ export default async function MaintenancePage() {
           <span className="self-start rounded-full bg-[#2a2d35] px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] text-[#dcdcd6]">Para não ficar com o painel apagado</span>
           <h3 className="text-xl font-semibold tracking-tight">Manutenção preventiva</h3>
           <p className="leading-relaxed text-[var(--st-band-muted)]">Revisões programadas para encontrar o problema antes que ele apareça na tela.{pk.plans.length > 0 ? ` ${pk.plans.length === 1 ? "Um pacote" : `${pk.plans.length} pacotes`}, com preço sob consulta.` : " Fale com a Infinity para montar o plano do seu painel."}</p>
-          <ul className="grid gap-2.5 text-[0.95rem]">{[...freqs.map((t) => [CalendarDays, t] as const), [FileText, "Relatório técnico assinado, com fotos"] as const].map(([Icon, t]) =>
+          <ul className="grid gap-2.5 text-[0.95rem]">{[...freqs.map((t) => [CalendarDays, t] as const), [FileText, "Relatório técnico assinado"] as const].map(([Icon, t]) =>
             <li key={t} className="flex gap-2.5"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}</ul>
           {pk.plans.length > 0 ? <a href="#pacotes" className="st-btn st-btn-light mt-auto self-start">Ver os pacotes<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
             : whatsapp && <Ext href={whatsapp} className="st-btn st-btn-light mt-auto self-start"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</Ext>}
@@ -214,7 +214,7 @@ export default async function MaintenancePage() {
       <div className="st-band flex flex-col gap-6 rounded-[1.5rem] px-6 py-8 sm:px-10 sm:py-12 md:flex-row md:items-center md:justify-between">
         <div><h2 id="final-titulo" className="text-balance text-2xl font-semibold tracking-tight">Seu painel está com defeito ou você quer evitar que fique?</h2>
           <p className="mt-2 text-[var(--st-band-muted)]">Fale com a Infinity: a resposta vem em minutos ou poucas horas.</p>
-          <Link href="/orcamento?acompanhar=1" className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--st-band-muted)]"><Search className="h-4 w-4" aria-hidden />Já enviou? <span className="font-medium text-[var(--st-band-ink)] underline underline-offset-4">Acompanhar solicitação</span></Link></div>
+          <p className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--st-band-muted)]"><Search className="h-4 w-4" aria-hidden />Já enviou? <Link href="/orcamento?acompanhar=1" className="ui-link font-medium">Acompanhar solicitação</Link></p></div>
         <div className="flex flex-col gap-3 sm:flex-row md:shrink-0">
           <a href="#solicitar" className="st-btn st-btn-light">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
           {whatsapp ? <Ext href={whatsapp} className="st-btn st-btn-outline-light"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</Ext>

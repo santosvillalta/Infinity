@@ -54,3 +54,19 @@ describe("o que o dono edita nos pacotes chega à página e ao JSON-LD sem contr
     expect(j.hasOfferCatalog.itemListElement.map((o) => o.itemOffered.name)).toEqual(["Reparo avulso", "Manutenção preventiva — Básico"]);
   });
 });
+
+describe("as verdades do dono valem também no TEXTO das páginas (revisão do #129)", () => {
+  it("página de Manutenção, página do trabalho e textos fixos: sem promessa que o dono não confirmou", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = ["src/app/(storefront)/manutencao/page.tsx", "src/app/(storefront)/manutencao/trabalhos/[slug]/page.tsx", "config/maintenance-page.ts", "config/maintenance-plans.ts"]
+      .map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/className=("[^"]*"|\{`[^`]*`\})/g, "")).join("\n");   // só o texto que vai para a tela (sem comentários nem classes de estilo)
+    expect(src).not.toMatch(/7 dias|certificad|gr[aá]tis|gratuit|m[áa]xim[ao]|com fotos|mais escolhido|\d+ ?%|no local.*reparo avulso/i);
+    expect(src).toMatch(/depois que o painel chega/);
+    expect(src).toMatch(/conforme a lei/);
+  });
+  it("o título de SEO diz que o diagnóstico conta depois que o painel chega (D-10)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const title = /title: "([^"]+)"/.exec(readFileSync("src/app/(storefront)/manutencao/page.tsx", "utf8"))?.[1] ?? "";
+    expect(title).toMatch(/depois que o painel chega/);
+  });
+});

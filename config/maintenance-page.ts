@@ -53,7 +53,7 @@ export function maintenanceFaq(plans: Pick<MaintenancePlansDoc, "plans" | "ways"
   const names = plans.plans.map((p) => p.name);
   const freqs = [...new Set(plans.plans.map((p) => p.frequency.toLowerCase()))];
   const preventive = names.length
-    ? `${names.length === 1 ? "É o pacote" : `São ${names.length} pacotes —`} ${and(names)}${names.length === 1 ? "" : " —"}, com ${or(freqs)}${plans.ways.length ? `, ${or(plans.ways.map((w) => w.title.toLowerCase()))}` : ""}, e relatório técnico assinado com fotos. O preço é sob consulta: peça a proposta pelo WhatsApp.`
+    ? `${names.length === 1 ? "É o pacote" : `São ${names.length} pacotes —`} ${and(names)}${names.length === 1 ? "" : " —"}, com ${or(freqs)}${plans.ways.length ? `, ${or(plans.ways.map((w) => w.title.toLowerCase()))}` : ""}, e relatório técnico assinado. O preço é sob consulta: peça a proposta pelo WhatsApp.`
     : "É um acompanhamento programado do seu painel. Fale com a Infinity pelo WhatsApp para montar o plano.";
   return [
     { q: "Vocês atendem a minha cidade?", a: "Sim. A Infinity atende todas as cidades, conforme a disponibilidade da agenda. Conte onde está o painel quando pedir o orçamento." },

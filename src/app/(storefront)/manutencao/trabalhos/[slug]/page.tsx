@@ -40,7 +40,7 @@ function Media({ m }: { m: PublicMedia }) {
 export default async function PortfolioCasePage({ params }: Props) {
   const c = await getPublishedCase((await params).slug);
   if (!c) notFound();
-  const [contact, others] = await Promise.all([storeContact(), listPublishedCases()]);
+  const [contact, others] = await Promise.all([storeContact(), listPublishedCases(4)]);   // 3 outros + este, no máximo
   const more = others.filter((o) => o.id !== c.id).slice(0, 3).map(portfolioCaseView);
   const path = `/manutencao/trabalhos/${c.slug}`;
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>

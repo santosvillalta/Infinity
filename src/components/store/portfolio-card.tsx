@@ -7,11 +7,12 @@ import type { PortfolioCase, PortfolioMediaView } from "./home-content";
 const KIND = { repair: "Reparo", preventive: "Preventiva" } as const;
 
 /** Um lado do card: a foto (ou a capa do vídeo, com ▶ e a duração). Sem foto, ou se ela não carregar: a ilustração (marcada no card). */
-export function PortfolioSide({ id, media, label, diagnostic }: { id: string; media: PortfolioMediaView | null | undefined; label: string; diagnostic: boolean }) {
+export function PortfolioSide({ id, media, label, diagnostic, eager = false }: { id: string; media: PortfolioMediaView | null | undefined; label: string; diagnostic: boolean;
+  /** foto do topo da página (herói): carrega já, com prioridade — as outras esperam a rolagem */ eager?: boolean }) {
   const art = <LedPanelArt id={id} compact diagnostic={diagnostic} label={false} className="st-zoom h-full w-full" />;
   const src = media ? (media.video ? media.poster : media.src) : null;
   return (<div className="relative aspect-[4/3] bg-st-soft dark:bg-[#2c2f36]">
-    {src ? <SafeImg src={src} alt={media!.alt} width={media!.width} height={media!.height} loading="lazy" decoding="async" className="st-zoom h-full w-full object-cover" fallback={art} /> : art}
+    {src ? <SafeImg src={src} alt={media!.alt} width={media!.width} height={media!.height} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" className="st-zoom h-full w-full object-cover" fallback={art} /> : art}
     {media?.video && <span aria-hidden className="absolute inset-0 m-auto grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#111]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>}
     {media?.video && media.durationMs && <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[0.7rem] font-semibold text-white">{Math.round(media.durationMs / 1000)} s</span>}
     <span className="absolute bottom-2 left-2 rounded-full bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium">{label}</span>
