@@ -52,6 +52,7 @@
 | | [`R-135_KIT_RESERVA_PECAS.md`](03-funcionalidades/R-135_KIT_RESERVA_PECAS.md) | R-135: orçamento com kit de estoque pelos componentes converte em pedido e reserva as peças; trava das peças | vivo |
 | | [`UIUX_FINANCEIRO_CUSTOS.md`](03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md) | Financeiro e Custos no visual do painel (sem regra de dinheiro nova; soma do frete cobrado; leitura de Custos em serviço): impacto, falhas e rollback | referência |
 | | [`UIUX_FRETE_MAIS_FACIL.md`](03-funcionalidades/UIUX_FRETE_MAIS_FACIL.md) | página de Frete na ordem em que as coisas acontecem (origem, Melhor Envio, tabela própria, teste), com exemplos e textos simples; nenhuma regra de frete muda: impacto, falhas e rollback | referência |
+| | [`TRABALHOS_E_MANUTENCAO.md`](03-funcionalidades/TRABALHOS_E_MANUTENCAO.md) | tela "Trabalhos" (portfólio com fotos e vídeos de antes e depois) e `/manutencao` nova: modelo de dados, upload seguro, telas, rollback e decisões do dono | vivo |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
