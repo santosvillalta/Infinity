@@ -99,9 +99,9 @@ describe("M-2 — a diferença do frete não conclui nada com custo de frete des
     expect(b.kind).toBe("incompleto"); expect(b.sentence).not.toMatch(/cobrado = pago/);
   });
   it("o texto da pendência diz quantos pedidos faltam; sem pendência não aparece", () => {
-    expect(shippingPendingText(9, 27)).toBe("9 de 27 pedido(s) sem custo de frete registrado");
+    expect(shippingPendingText(9, 27)).toBe("9 de 27 pedidos sem custo de frete registrado");
     expect(shippingPendingText(0, 27)).toBeNull();
-    expect(shippingPendingText(1, 1)).toBe("1 de 1 pedido(s) sem custo de frete registrado");
+    expect(shippingPendingText(1, 1)).toBe("1 de 1 pedido sem custo de frete registrado");
   });
 });
 
@@ -171,10 +171,10 @@ describe("2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número 
 
 describe("2ª rodada — N-2 / P-4(b): a pendência ao lado do lucro e do frete pago", () => {
   it("lucro e margem: 'pode ser menor' — o custo de frete ausente conta R$ 0 e o lucro real é igual ou menor", () => {
-    expect(shippingPendingNote(9, 27, "lucro")).toBe("pode ser menor: 9 de 27 pedido(s) da loja própria sem custo de frete registrado");
+    expect(shippingPendingNote(9, 27, "lucro")).toBe("pode ser menor: 9 de 27 pedidos da loja própria sem custo de frete registrado");
   });
   it("frete pago: 'pode ser maior' — o custo real é igual ou maior que o registrado", () => {
-    expect(shippingPendingNote(9, 27, "frete")).toBe("pode ser maior: 9 de 27 pedido(s) da loja própria sem custo de frete registrado");
+    expect(shippingPendingNote(9, 27, "frete")).toBe("pode ser maior: 9 de 27 pedidos da loja própria sem custo de frete registrado");
   });
   it("sem pendência, nenhuma nota", () => {
     expect(shippingPendingNote(0, 27, "lucro")).toBeNull();

@@ -1,4 +1,5 @@
 import { FolderTree, Tag } from "lucide-react";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { listCategories } from "@/modules/categories/categories.service";
 import { Section, Alert, Button, Input, Select, FieldLabel, StatCard, Badge, ButtonLink, PageHeader, EmptyState } from "@/components/admin/ui";
@@ -32,8 +33,8 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
             <p className="mt-0.5 text-xs text-ad-muted"><span className="font-mono">/{c.slug}</span> · ordem {c.sortOrder}{c.parent ? ` · dentro de ${c.parent.name}` : ""}</p>
           </div>
           <p className="flex flex-wrap gap-1.5 text-xs">
-            <Badge tone={c._count.products ? "info" : "warning"}>{c._count.products ? `${c._count.products} produto(s)` : "sem produtos"}</Badge>
-            {c._count.children > 0 && <Badge>{c._count.children} subcategoria(s)</Badge>}</p>
+            <Badge tone={c._count.products ? "info" : "warning"}>{c._count.products ? plural(c._count.products, "produto", "produtos") : "sem produtos"}</Badge>
+            {c._count.children > 0 && <Badge>{plural(c._count.children, "subcategoria", "subcategorias")}</Badge>}</p>
         </div>
         {canWrite && <div className="mt-1 flex flex-wrap items-start gap-x-2">
           <details className="group open:w-full">
@@ -66,7 +67,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
       actions={<ButtonLink href="/admin/marcas" variant="secondary" size="sm">Ver marcas</ButtonLink>} />
     {erro && <Alert kind="error">{erro}</Alert>}
     <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard accent="var(--ad-c-revenue)" label="Categorias" value={cats.length} hint={`${roots.length} principal(is)`} />
+      <StatCard accent="var(--ad-c-revenue)" label="Categorias" value={cats.length} hint={plural(roots.length, "principal", "principais")} />
       <StatCard accent="var(--ad-success)" label="Visíveis na loja" value={active} />
       <StatCard accent="var(--ad-muted)" label="Ocultas" value={cats.length - active} hint="não aparecem na navegação" />
       <StatCard accent="var(--ad-warning)" label="Sem produtos" value={empty} hint={empty ? "vazias na loja" : "todas com produtos"} tone={empty ? "warning" : undefined} />

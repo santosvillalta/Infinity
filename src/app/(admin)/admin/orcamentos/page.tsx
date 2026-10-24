@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { listQuotes, quoteCounters } from "@/modules/quotes/quotes.service";
 import { formatBRL } from "@/lib/money";
@@ -48,7 +49,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               <TD label="Nº"><Link href={`/admin/orcamentos/${it.id}`} className="ui-link">#{it.number}</Link>
                 <span className="block text-xs text-ad-muted">{day(it.createdAt)}</span></TD>
               <TD label="Cliente"><span className="block font-medium">{it.name}</span>{it.company && <span className="block text-xs text-ad-muted">{it.company}</span>}<span className="block break-all text-xs text-ad-muted">{it.email}</span></TD>
-              <TD label="Itens"><span className="inline-flex flex-wrap items-center gap-1.5">{it.kind === "maintenance" ? <Badge tone="info">manutenção</Badge> : <span className="tabular-nums">{it.itemCount} item(ns)</span>}
+              <TD label="Itens"><span className="inline-flex flex-wrap items-center gap-1.5">{it.kind === "maintenance" ? <Badge tone="info">manutenção</Badge> : <span className="tabular-nums">{plural(it.itemCount, "item", "itens")}</span>}
                 {it.pendingItems > 0 && <Badge tone="warning">{`${it.pendingItems} sem preço`}</Badge>}</span></TD>
               <TD label="Total"><span className="font-semibold tabular-nums">{it.totalCents != null ? formatBRL(it.totalCents) : "—"}</span></TD>
               <TD label="Validade">{it.validUntil ? <span className={soon != null && soon < 0 ? "text-ad-danger" : soon != null && soon < 2 * 86_400_000 ? "text-ad-warning" : undefined}>

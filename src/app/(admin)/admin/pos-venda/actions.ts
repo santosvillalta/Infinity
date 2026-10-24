@@ -1,5 +1,6 @@
 "use server";
 import { runAdminAction } from "@/lib/admin-action";
+import { plural } from "@/lib/pt-format";
 import { requireStepUp } from "@/modules/auth/step-up";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal, formatBRL } from "@/lib/money";
@@ -164,7 +165,7 @@ export async function refreshTrackingAction(fd: FormData) {
   let msg = "";
   const r = await runAdminAction(async (u) => {
     const out = await refreshTrackingAsAdmin(u, { kind: s(fd, "kind") === "return" ? "return" : "shipment", id: String(fd.get("id") ?? "") });
-    msg = out.status === "synced" ? (out.added ? `Rastreio atualizado: ${out.added} novo(s) evento(s).` : "Rastreio atualizado: nenhum evento novo.")
+    msg = out.status === "synced" ? (out.added ? `Rastreio atualizado: ${plural(out.added, "evento novo", "eventos novos")}.` : "Rastreio atualizado: nenhum evento novo.")
       : out.status === "cooldown" ? "Rastreio atualizado há pouco — aguarde alguns minutos." : out.status === "failed" ? "Não foi possível atualizar o rastreio agora (ver resumo abaixo)." : "Sem rastreio automático para este envio.";
   });
   const to = s(fd, "back"); // retorno só para rota do PRÓPRIO painel (sem redirecionamento aberto)

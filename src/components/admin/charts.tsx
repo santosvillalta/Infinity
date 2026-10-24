@@ -7,6 +7,7 @@
  * A série anterior é tracejada (a diferença não depende só de cor).
  */
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 
 export type ChartPoint = { key: string; label: string; value: number | null; prev?: number | null; href?: string; hint?: string };
 
@@ -35,7 +36,7 @@ export function TrendChart({ points, format, title, prevLabel = "Período anteri
   const cmp = (p: ChartPoint) => (p.value == null || p.prev == null ? "" : p.value > p.prev ? " · acima do anterior" : p.value < p.prev ? " · abaixo do anterior" : "");
   const anyCmp = points.some((p) => p.value != null && p.prev != null && p.value !== p.prev);
   return (<figure className="min-w-0">
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${points.length} ponto(s)`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${plural(points.length, "ponto", "pontos")}`}>
       <defs><linearGradient id={gid} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.28} /><stop offset="100%" stopColor={color} stopOpacity={0.02} /></linearGradient></defs>
       {[0, 0.5, 1].map((t) => { const v = min + (max - min) * t; return <g key={t}><line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--ad-line)" strokeWidth={1} />
         <text x={PAD.l - 6} y={y(v) + 4} textAnchor="end" fontSize={10} fill="var(--ad-muted)">{format(v)}</text></g>; })}
@@ -68,7 +69,7 @@ export function BarChart({ points, format, title, color = "var(--ad-c-orders)" }
   const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - v / max);
   const avg = points.reduce((s, p) => s + (p.value ?? 0), 0) / points.length;
   return (<figure className="min-w-0">
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${points.length} barra(s)`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${plural(points.length, "barra", "barras")}`}>
       {[0, 0.5, 1].map((t) => <g key={t}><line x1={PAD.l} x2={W - PAD.r} y1={y(max * t)} y2={y(max * t)} stroke="var(--ad-line)" /><text x={PAD.l - 6} y={y(max * t) + 4} textAnchor="end" fontSize={10} fill="var(--ad-muted)">{format(max * t)}</text></g>)}
       {points.map((p, i) => { const v = p.value ?? 0; const best = v > 0 && v === top;
         const bar = <rect x={PAD.l + i * bw + bw * 0.15} y={y(v)} width={Math.max(1, bw * 0.7)} height={Math.max(0, H - PAD.b - y(v))} rx={3} fill={color} opacity={best ? 1 : v >= avg ? 0.75 : 0.45}><title>{`${p.label}: ${format(v)}${best ? " · maior do período" : v < avg ? " · abaixo da média" : ""}`}</title></rect>;
@@ -117,7 +118,7 @@ export function FunnelChart({ steps }: { steps: { key: string; label: string; se
   const tone = (s: (typeof steps)[number]) => (s.rateFromPrevious == null || s.lowSample ? null : s.rateFromPrevious >= 0.5 ? "success" : s.rateFromPrevious >= 0.2 ? "warning" : "danger");
   const word = { success: "boa passagem", warning: "atenção", danger: "perda forte" } as const;
   return (<div><ol className="grid gap-2" aria-label="Funil de compra">{steps.map((s) => { const t = tone(s); return (<li key={s.key} className="text-sm">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-2"><span>{s.label}</span><span className="tabular-nums"><b>{s.sessions}</b> sessão(ões){s.rateFromPrevious != null && <span className={t ? TONE_TEXT[t] : "text-ad-muted"}> · {(s.rateFromPrevious * 100).toFixed(0)}% da etapa anterior{s.lowSample ? " (amostra pequena)" : t ? ` — ${word[t]}` : ""}</span>}</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2"><span>{s.label}</span><span className="tabular-nums"><b>{s.sessions}</b> {s.sessions === 1 ? "sessão" : "sessões"}{s.rateFromPrevious != null && <span className={t ? TONE_TEXT[t] : "text-ad-muted"}> · {(s.rateFromPrevious * 100).toFixed(0)}% da etapa anterior{s.lowSample ? " (amostra pequena)" : t ? ` — ${word[t]}` : ""}</span>}</span></div>
     <div className="mt-1 h-2.5 rounded-full bg-ad-subtle"><div className="h-2.5 rounded-full" style={{ width: `${Math.max(1, (s.sessions / max) * 100)}%`, background: t ? `var(--ad-${t})` : "var(--ad-c-conv)" }} /></div>
   </li>); })}</ol>
     <p className="mt-2 text-xs text-ad-muted">Cor da barra = passagem da etapa anterior: verde ≥ 50%, amarelo 20–49%, vermelho &lt; 20%.</p></div>);

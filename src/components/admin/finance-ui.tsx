@@ -1,4 +1,4 @@
 import { formatBRL } from "@/lib/money";
 
-export const pct = (r: number | null) => (r == null ? "—" : `${(r * 100).toFixed(1)}%`);
+export { pct } from "@/lib/pt-format";   // L4: formatador único (antes "62.2%", com ponto)
 export const money = (c: number | null) => (c == null ? "—" : formatBRL(c));

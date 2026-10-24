@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { toCivilDate } from "@/lib/dates";
 import { requirePermission } from "@/modules/auth/rbac";
@@ -89,14 +90,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </form>
     </div>
 
-    {kpis.missingCostLines > 0 && <Feedback kind="warning">{kpis.missingCostLines} venda(s) do período sem custo gravado: custo, lucro e margem ficam <b>desconhecidos</b> (nunca zero). O custo de uma venda é gravado na hora da venda: informar o custo agora vale para as próximas vendas, não para as já feitas. Kit vendido grava a soma do custo das peças; vendas de kit feitas antes disso continuam sem custo.{" "}
+    {kpis.missingCostLines > 0 && <Feedback kind="warning">{plural(kpis.missingCostLines, "venda", "vendas")} do período sem custo gravado: custo, lucro e margem ficam <b>desconhecidos</b> (nunca zero). O custo de uma venda é gravado na hora da venda: informar o custo agora vale para as próximas vendas, não para as já feitas. Kit vendido grava a soma do custo das peças; vendas de kit feitas antes disso continuam sem custo.{" "}
       <Link href="/admin/custos?situacao=sem-custo" className="font-medium underline">Ver produtos sem custo</Link></Feedback>}
 
     {/* ===== resumo, com a comparação ao período anterior de mesma duração ===== */}
     <section aria-labelledby="fin-resumo">
       <h2 id="fin-resumo" className="sr-only">Resumo do período</h2>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-        <div className="col-span-2 xl:col-span-1"><StatCard accent="var(--ad-c-revenue)" label="Faturamento" value={money(kpis.revenueCents)} hint={<><Delta cur={kpis.revenueCents} prev={kPrev.revenueCents} /><span className="mt-1 block">{kpis.itemsCount} item(ns) vendido(s){kpis.shippingChargedCents > 0 ? " · inclui o frete cobrado" : ""}</span></>} /></div>
+        <div className="col-span-2 xl:col-span-1"><StatCard accent="var(--ad-c-revenue)" label="Faturamento" value={money(kpis.revenueCents)} hint={<><Delta cur={kpis.revenueCents} prev={kPrev.revenueCents} /><span className="mt-1 block">{plural(kpis.itemsCount, "item vendido", "itens vendidos")}{kpis.shippingChargedCents > 0 ? " · inclui o frete cobrado" : ""}</span></>} /></div>
         <StatCard accent="var(--ad-c-orders)" label="Pedidos" value={String(kpis.ordersCount)} hint={<Delta cur={kpis.ordersCount} prev={kPrev.ordersCount} />} />
         <StatCard accent="var(--ad-c-ticket)" label="Ticket médio" value={money(kpis.avgTicketCents)} hint={<><Delta cur={kpis.avgTicketCents} prev={kPrev.avgTicketCents} /><span className="mt-1 block">faturamento ÷ pedidos</span></>} />
         <StatCard accent="var(--ad-c-profit)" tone={b.loss ? "danger" : undefined} label={kpis.profitEstimated ? "Lucro líquido (estimado)" : "Lucro líquido"} value={kpis.profitCents == null ? "Desconhecido" : money(kpis.profitCents)}
@@ -132,7 +133,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     {/* ===== faturamento no tempo ===== */}
     <Section landmark title={granularity === "week" ? "Faturamento por semana (segunda a domingo)" : "Faturamento por dia"} description="Dia sem venda aparece como zero. A tabela completa fica logo abaixo do gráfico.">
-      {omitidos > 0 && <p className="mb-2 text-xs text-ad-muted">O gráfico mostra só os {pontos.length} {granularity === "week" ? "semana(s)" : "dia(s)"} mais recentes; {omitidos} ficaram de fora. A tabela abaixo é completa.</p>}
+      {omitidos > 0 && <p className="mb-2 text-xs text-ad-muted">O gráfico mostra só {granularity === "week" ? `as ${plural(pontos.length, "semana", "semanas")}` : `os ${plural(pontos.length, "dia", "dias")}`} mais recentes; {omitidos} ficaram de fora. A tabela abaixo é completa.</p>}
       <BarChart title="Faturamento" points={pontos} format={reais} color="var(--ad-c-revenue)" />
       <div className="mt-4">
         <DataTable caption={granularity === "week" ? "Resultado por semana" : "Resultado por dia"}>
@@ -152,7 +153,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <Section landmark title="Frete da loja própria" description="O que o cliente pagou de frete × o que a loja pagou para enviar. O frete cobrado entra no faturamento; aqui ele aparece ao lado do que a loja gastou.">
         {freteCobrado && saldo ? (<>
           <dl>
-          <Linha rotulo="Frete cobrado do cliente" valor={money(freteCobrado.chargedCents)} nota={`${freteCobrado.ordersCount} pedido(s)`} />
+          <Linha rotulo="Frete cobrado do cliente" valor={money(freteCobrado.chargedCents)} nota={plural(freteCobrado.ordersCount, "pedido", "pedidos")} />
           <Linha rotulo="Frete pago pela loja" valor={money(fretePagoSite)} nota={pendencia ? <span className="text-ad-warning">só com o custo registrado · {pendencia}</span> : "custo registrado em “Salvar expedição”"} />
           <Linha rotulo="Resultado do frete" valor={money(saldo.shownCents)} nota={saldo.sentence} className={TOM_SALDO[saldo.kind]} />
           </dl>
@@ -178,7 +179,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     {/* ===== produtos ===== */}
     <div className="grid gap-x-6 2xl:grid-cols-2">
       <Section landmark title="Mais vendidos" description="Por faturamento dos itens no período (sem o frete, que é do pedido).">
-        <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${p.itemsCount} item(ns) · ${p.ordersCount} pedido(s)`, href: `/admin/produtos/${p.productId}` }))}
+        <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${plural(p.itemsCount, "item", "itens")} · ${plural(p.ordersCount, "pedido", "pedidos")}`, href: `/admin/produtos/${p.productId}` }))}
           format={money} empty="Sem vendas no período." />
       </Section>
       <Section landmark title="Margem por produto" description="Lucro ÷ faturamento dos itens de cada produto no período (o frete fica no resultado do pedido).">

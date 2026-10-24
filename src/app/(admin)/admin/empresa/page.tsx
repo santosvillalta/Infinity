@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { plural } from "@/lib/pt-format";
 import { getCompany, getOwnerNoticeSettings } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -19,7 +20,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
   return (<div>
     <PageHeader title="Dados da empresa" description="Aparecem no rodapé, na página de contato e nos dados estruturados da loja. Campo vazio fica pendente — nada é preenchido automaticamente." />
     <PageFeedback sp={sp} />
-    <Section title="Identificação e contato" actions={pendentes ? <Badge tone="warning">{pendentes} pendente(s)</Badge> : <Badge tone="success">Completo</Badge>}>
+    <Section title="Identificação e contato" actions={pendentes ? <Badge tone="warning">{plural(pendentes, "pendente", "pendentes")}</Badge> : <Badge tone="success">Completo</Badge>}>
       <form action={saveCompanyAction} className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2"><ImpactPanel action="store.company" compact /></div>
         {fields.map((f) => (

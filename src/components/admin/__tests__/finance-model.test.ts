@@ -64,9 +64,9 @@ describe("pacote financeiro: de onde vem o faturamento e o lucro estimado", () =
   });
   it("lucro estimado: diz as duas contagens; sem nenhuma, nada (o lucro é exato)", () => {
     expect(estimatedProfitNote(0, 27, 0)).toBeNull();
-    expect(estimatedProfitNote(9, 27, 0)).toBe("estimado: 9 de 27 pedido(s) da loja própria sem custo de frete registrado (o lucro pode ser menor)");
-    expect(estimatedProfitNote(0, 27, 1)).toBe("estimado: 1 pedido(s) com estorno sem resultado confirmado (nada foi abatido deles)");
-    expect(estimatedProfitNote(2, 5, 1)).toMatch(/^estimado: 2 de 5 .* · 1 pedido\(s\) com estorno/);
+    expect(estimatedProfitNote(9, 27, 0)).toBe("estimado: 9 de 27 pedidos da loja própria sem custo de frete registrado (o lucro pode ser menor)");
+    expect(estimatedProfitNote(0, 27, 1)).toBe("estimado: 1 pedido com estorno sem resultado confirmado (nada foi abatido deles)");
+    expect(estimatedProfitNote(2, 5, 1)).toMatch(/^estimado: 2 de 5 .* · 1 pedido com estorno/);
   });
 });
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
@@ -38,7 +39,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <Card className="p-4 text-sm"><p className="text-xs text-slate-500">Composição</p>
         <p>Faturamento {money(c.revenueCents)}</p><p>Custo dos produtos {c.costCents === null ? "indisponível" : money(c.costCents)}</p>
         <p>Taxas {money(c.feesCents)} · Frete pago {money(c.shippingCostCents)} · Imposto {money(c.taxCents)}</p>
-        {c.missingCostLines > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">! {c.missingCostLines} linha(s) sem custo: lucro e margem ficam indisponíveis. <Link href="/admin/custos" className="ui-link">Cadastrar custos</Link></p>}
+        {c.missingCostLines > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">! {plural(c.missingCostLines, "linha", "linhas")} sem custo: lucro e margem ficam indisponíveis. <Link href="/admin/custos" className="ui-link">Cadastrar custos</Link></p>}
       </Card>
     </div>
 

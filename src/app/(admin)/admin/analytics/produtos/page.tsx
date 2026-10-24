@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { num, plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { db } from "@/lib/db";
@@ -22,7 +23,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const [r, categories] = await Promise.all([compareProducts(user, f), db.category.findMany({ where: { deletedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })]);
   return (<div>
     <PageHeader title="Comparar produtos" breadcrumbs={[{ label: "Funil de compra", href: `/admin/analytics${qs(f)}` }, { label: "Comparar produtos" }]}
-      description={`${r.range.label} · ${r.total} produto(s) com atividade. Taxas ao lado do volume; com menos de ${MIN_SAMPLE} sessões a taxa é só um indício.`} />
+      description={`${r.range.label} · ${plural(r.total, "produto", "produtos")} com atividade. Taxas ao lado do volume; com menos de ${MIN_SAMPLE} sessões a taxa é só um indício.`} />
     {erro && <Feedback kind="error">{erro}</Feedback>}
     <PeriodFilter base="/admin/analytics/produtos" f={f} />
     <AnalyticsExtraFilters base="/admin/analytics/produtos" f={f} categories={categories} keep={{ periodo: f.periodo, de: f.de, ate: f.ate, ordem: f.ordem, canal: f.canal === "all" ? undefined : f.canal }} />
@@ -44,7 +45,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           <TD label="Vendidos"><Link className="ui-link" href={`/admin/indicadores/itens${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{p.unitsSold}</Link></TD>
           <TD label="Receita"><Link className="ui-link" href={`/admin/indicadores/faturamento${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{formatBRL(p.revenueCents)}</Link></TD>
           {canCost && <TD label="Lucro">{p.profitCents == null ? <span className="text-xs text-slate-500">indisponível</span> : formatBRL(p.profitCents)}</TD>}
-          <TD label="Estoque">{p.available}{p.daysOfCover != null && <span className="block text-xs text-slate-500">≈ {p.daysOfCover} dia(s) no ritmo atual</span>}</TD>
+          <TD label="Estoque">{num(p.available)}{p.daysOfCover != null && <span className="block text-xs text-slate-500">≈ {plural(p.daysOfCover, "dia", "dias")} no ritmo atual</span>}</TD>
         </TR>))}</TBody>
       </DataTable>
       {r.rows.length === 0 && <EmptyState title="Nenhum produto com atividade no período" description="Visualizações passam a ser registradas quando a loja recebe visitas." />}
