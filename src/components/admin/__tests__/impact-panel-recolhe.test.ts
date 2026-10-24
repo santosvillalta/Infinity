@@ -18,10 +18,12 @@ beforeAll(async () => { const m = await import("../impact-panel"); ImpactPanel =
 const html = (action: string, props: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(ImpactPanel, { action: action as AdminActionKey, ...props }));
 const fechado = (h: string) => /<details/.test(h);
 
-/** A lista, POR NOME (snapshot): mudar exige mudar este teste e justificar no PR. */
+/** A lista, POR NOME (snapshot): mudar exige mudar este teste e justificar no PR. Re-revisão do #124 (6385194301): saíram
+ *  support.status (reabrir soma reabertura, grava mensagem de sistema e zera o "aguardando desde") e calendar.event/promotion.unschedule
+ *  (a tela usa OpsAction, que é sempre aberto). */
 const PERMITIDOS = [
-  "brand.change", "calendar.event", "offer.add", "offer.toggle", "product.archive", "product.unpublish", "promotion.draft",
-  "promotion.unschedule", "quote.edit_accepted", "quote.start", "search.alias", "support.deescalate", "support.escalate", "support.status",
+  "brand.change", "offer.add", "offer.toggle", "product.archive", "product.unpublish", "promotion.draft",
+  "quote.edit_accepted", "quote.start", "search.alias", "support.deescalate", "support.escalate",
 ];
 
 describe("painel de impacto: lista de permitidos a recolher", () => {
@@ -43,8 +45,21 @@ describe("painel de impacto: lista de permitidos a recolher", () => {
   });
   it("as ações que a revisão apontou continuam ABERTAS (dinheiro no catálogo, e-mail, prazo, estoque, sem nada a desfazer)", () => {
     for (const k of ["quote.edit", "quote.edit_sent", "shipping.origin", "promotion.pause", "product.category", "category.change", "bundle.change",
-      "order.shipment_save", "payment.verify", "refund.verify", "exception.verify", "tracking.refresh", "privacy.request_create", "product.publish", "store.company"])
+      "order.shipment_save", "payment.verify", "refund.verify", "exception.verify", "tracking.refresh", "privacy.request_create", "product.publish", "store.company",
+      "support.status", "calendar.event", "promotion.unschedule"])
       expect(fechado(html(k)), k).toBe(false);
+  });
+  it("falha fechado: se o catálogo mudar uma permitida (dinheiro, risco, código, reversibilidade), ela volta a vir aberta", () => {
+    const a = ADMIN_ACTIONS["product.unpublish" as AdminActionKey] as Record<string, unknown>;
+    const original = { ...a };
+    try {
+      expect(fechado(html("product.unpublish"))).toBe(true);
+      for (const [campo, valor] of [["money", "O frete muda nos próximos pedidos."], ["risk", "cuidado"], ["stepUp", true], ["reversibility", "reversible_until"], ["cls", "financial"]] as const) {
+        Object.assign(a, original, { [campo]: valor });
+        expect(fechado(html("product.unpublish")), campo).toBe(false);
+      }
+    } finally { for (const k of Object.keys(a)) if (!(k in original)) delete a[k]; Object.assign(a, original); }
+    expect(fechado(html("product.unpublish"))).toBe(true);
   });
   it("fechada: uma linha com os selos e 'Ver o que muda e como desfazer' (alvo de 44 px); o texto continua na página", () => {
     const h = html("product.unpublish");

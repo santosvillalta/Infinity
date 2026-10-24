@@ -20,15 +20,24 @@ Para ação que se desfaz com um clique, isso mais polui do que ajuda.
 origem do frete, pausar promoção, categoria, kit, expedição). Também recolhia ações "sem nada a desfazer" com efeito externo: verificar
 pagamento ou estorno (e-mail), atualizar rastreio (começa o prazo do arrependimento), pedido de privacidade.
 
-Agora vale uma **LISTA DE PERMITIDOS, por nome** (`IMPACT_COLLAPSIBLE` em `impact-panel.tsx`; o teste guarda a lista). São 14 ações:
-- rascunho e desagendamento de promoção;
-- lembrete do calendário;
+Agora vale uma **LISTA DE PERMITIDOS, por nome** (`IMPACT_COLLAPSIBLE` em `impact-panel.tsx`; o teste guarda a lista). São 11 ações:
+- rascunho de promoção;
 - tirar produto da loja e arquivar;
 - adicionar e ligar/desligar opção de venda;
 - nome de marca;
 - editar orçamento já aceito (fica travado) e pôr em análise;
-- prioridade e situação da conversa;
+- elevar e remover a elevação da prioridade da conversa;
 - sinônimo da busca.
+
+**Re-revisão do #124 (6385194301), duas MÉDIAS:**
+- **MÉDIA-1 (corrigida):** `support.status` **saiu da lista**. Reabrir a conversa soma o contador de reaberturas e grava uma mensagem de
+  sistema que o cliente pode ver; "aguardando a equipe" zera o "aguardando desde". É efeito externo, então fica aberta (testado).
+- **MÉDIA-2 (decisão consciente, fica):** `product.unpublish`, `product.archive` e `offer.toggle` mudam o que o cliente vê na loja, mas
+  são reversíveis por completo e não mexem com dinheiro, e-mail, estoque nem prazo. Recolher aqui é escolha do lote, para limpar a lista
+  de Produtos; o texto inteiro continua a um toque.
+- **Baixas:** `calendar.event` e `promotion.unschedule` saíram da lista, porque a tela delas usa o OpsAction (sempre aberto) e nunca
+  recolhiam. Há também um teste com o **catálogo alterado**: mudar dinheiro, risco, código, reversibilidade ou classe de uma permitida faz
+  ela voltar a vir aberta.
 
 Cada uma tem, no catálogo, as cinco condições abaixo:
 - reversibilidade **`reversible`**;
