@@ -98,16 +98,21 @@ export async function createCase(user: SessionUser, input: unknown) {
   });
 }
 
+/** Texto de trabalho PUBLICADO vai à loja na hora: pede a mesma confirmação de publicar (D-3; revisão do #128). */
 export async function updateCase(user: SessionUser, caseId: string, input: unknown) {
   requirePermission(user, PERM);
   const cid = id(caseId, "Trabalho");
+  const confirmPrivacy = typeof input === "object" && input !== null && (input as { confirmPrivacy?: unknown }).confirmPrivacy === true;
   const { version, ...data } = parse(caseSchema.extend({ version: z.coerce.number().int().min(1) }), input);
   return db.$transaction(async (tx) => {
-    const before = await tx.portfolioCase.findUnique({ where: { id: cid }, select: { panelType: true, kind: true, problem: true, solution: true, version: true } });
+    const before = await tx.portfolioCase.findUnique({ where: { id: cid }, select: { panelType: true, kind: true, problem: true, solution: true, version: true, status: true } });
     if (!before) throw new NotFoundError("Trabalho");
+    if (before.status === "published" && !confirmPrivacy)
+      throw new ValidationError("Este trabalho está publicado: o texto muda na loja na hora. Marque a confirmação de que ele não traz nome, cidade, contato nem outro dado do cliente.", "confirmPrivacy");
     const r = await tx.portfolioCase.updateMany({ where: { id: cid, version }, data: { ...data, version: { increment: 1 }, updatedById: user.id } });
     if (r.count === 0) throw new ConflictError("Este trabalho foi alterado em outra aba ou por outra pessoa. Recarregue a página para ver a versão atual.");
-    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.update", entityType: "portfolio_case", entityId: cid, before, after: data }, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.update", entityType: "portfolio_case", entityId: cid, before,
+      after: { ...data, ...(before.status === "published" ? { confirmedNoClientData: true } : {}) } }, tx);
     return { version: version + 1 };
   });
 }
@@ -247,7 +252,11 @@ async function lockMedia(tx: Tx, mediaId: string) {
   return { m, c };
 }
 
-/** Remove a foto/vídeo (e a capa): arquivo primeiro, linha depois. Publicado não fica sem antes ou sem depois. Irreversível. */
+/**
+ * Remove a foto/vídeo (e a capa). Irreversível. Publicado não fica sem antes ou sem depois. Ordem (revisão do #128): a LINHA sai primeiro e
+ * os arquivos depois, na MESMA transação — se o disco falhar, a transação volta e a linha também (nada some do banco com o arquivo vivo).
+ * Capa antes do vídeo: se o vídeo falhar depois da capa sair, o pior caso é um vídeo sem capa, nunca uma linha sem vídeo.
+ */
 export async function removeMedia(user: SessionUser, mediaId: string) {
   requirePermission(user, PERM);
   const mid = id(mediaId, "Foto ou vídeo");
@@ -256,8 +265,8 @@ export async function removeMedia(user: SessionUser, mediaId: string) {
     const { m, c } = await lockMedia(tx, mid);
     if (c.status === "published" && (await tx.portfolioMedia.count({ where: { caseId: m.caseId, phase: m.phase } })) <= 1)
       throw new ValidationError(`Esta é a última foto ou vídeo de “${PORTFOLIO_PHASE_LABEL[m.phase as PortfolioPhaseCode]}” de um trabalho publicado. Tire do ar antes, ou envie outra primeiro.`, "media");
-    for (const k of [m.storageKey, m.posterKey]) if (k) await storage.remove(k);
     await tx.portfolioMedia.delete({ where: { id: mid } });
+    for (const k of [m.posterKey, m.storageKey]) if (k) await storage.remove(k);
     await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.remove", entityType: "portfolio_media", entityId: mid, before: { caseId: m.caseId, phase: m.phase } }, tx);
   });
 }

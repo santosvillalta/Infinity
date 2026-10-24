@@ -184,6 +184,30 @@ describe("mídias e publicação", () => {
     expect(await db.auditLog.count({ where: { action: "portfolio.case.delete", entityId: id } })).toBe(1);
   });
 
+  it("texto de trabalho PUBLICADO: editar pede a confirmação de LGPD (revisão do #128)", async () => {
+    const { id } = await createCase(admin, text);
+    await addMedia(admin, id, { phase: "before", file: photo() }); await addMedia(admin, id, { phase: "after", file: photo() });
+    await publishCase(admin, id, { confirmPrivacy: true });
+    const v = (await getCaseForAdmin(admin, id)).version;
+    await expect(updateCase(admin, id, { ...text, problem: "Novo.", version: v })).rejects.toThrow(/está publicado/);
+    await updateCase(admin, id, { ...text, problem: "Novo.", version: v, confirmPrivacy: true });
+    expect((await getCaseForAdmin(admin, id)).problem).toBe("Novo.");
+  });
+
+  it("remover: se o disco falhar, a linha VOLTA (nunca some do banco com o arquivo vivo); a capa sai antes do vídeo", async () => {
+    const { id } = await createCase(admin, text);
+    const v = await addMedia(admin, id, { phase: "before", file: video() });
+    const row = await db.portfolioMedia.findUniqueOrThrow({ where: { id: v.id } });
+    const { s, log } = recording({ failRemoveAfter: 1 }); setPrivateFileStorageForTests(s);
+    await expect(removeMedia(admin, v.id)).rejects.toThrow(/EPERM/);
+    expect(log.removed).toEqual([row.posterKey]);                                 // a capa saiu; o vídeo não
+    expect(await db.portfolioMedia.count({ where: { id: v.id } })).toBe(1);
+    expect(await getPrivateFileStorage().get(row.storageKey)).not.toBeNull();
+    setPrivateFileStorageForTests(null);
+    await removeMedia(admin, v.id);                                              // repetir termina ("absent" para a capa)
+    expect(await db.portfolioMedia.count({ where: { id: v.id } })).toBe(0);
+  });
+
   it("envio em trabalho PUBLICADO vai à loja na hora: exige a confirmação (D-3) e ela fica na auditoria", async () => {
     const { id } = await createCase(admin, text);
     await addMedia(admin, id, { phase: "before", file: photo() }); await addMedia(admin, id, { phase: "after", file: photo() });

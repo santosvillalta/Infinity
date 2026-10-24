@@ -26,7 +26,7 @@ export async function createCaseAction(_: ActionState, fd: FormData): Promise<Ac
 
 export async function updateCaseAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = String(fd.get("$id"));
-  const r = await runAdminAction(async (u) => { await updateCase(u, id, formToObject(fd)); });
+  const r = await runAdminAction(async (u) => { await updateCase(u, id, formToObject(fd, ["confirmPrivacy"])); });
   if (r.error) return r;
   refresh(id);
   return { ok: true };

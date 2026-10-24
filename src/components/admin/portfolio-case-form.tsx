@@ -9,8 +9,9 @@ type Values = { panelType: string; kind: PortfolioKindCode; problem: string; sol
 const MAX = portfolioLimits.text;
 
 /** "Sobre o serviço" da tela Trabalhos (criar e editar). Contadores de caracteres; o servidor valida de novo e guarda a versão (duas abas). */
-export function PortfolioCaseForm({ action, initial, id, version }: {
+export function PortfolioCaseForm({ action, initial, id, version, published = false }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; initial?: Values; id?: string; version?: number;
+  /** trabalho já na loja: o texto muda lá na hora, então pede a confirmação de LGPD (revisão do #128) */ published?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [v, setV] = useState<Values>(initial ?? { panelType: "", kind: "repair", problem: "", solution: "" });
@@ -43,6 +44,11 @@ export function PortfolioCaseForm({ action, initial, id, version }: {
       <Textarea id="pc-solution" name="solution" rows={4} className="min-h-28" value={v.solution} onChange={set("solution")} maxLength={MAX.solution} required />
     </Field>
     <p className="text-xs text-ad-muted">Não escreva nome, cidade ou contato do cliente: este texto vai para a loja quando o trabalho for publicado.</p>
+    {published && <label className="flex items-start gap-3 rounded-xl border border-ad-line-strong p-3 text-sm leading-relaxed">
+      <input type="checkbox" name="confirmPrivacy" required className="mt-1 h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />
+      <span><strong>Este trabalho está publicado:</strong> o texto muda na loja na hora. Conferi: não traz nome, cidade, contato nem outro dado do cliente.</span>
+    </label>}
+    {err("confirmPrivacy") && <p className="text-xs text-ad-danger">{err("confirmPrivacy")}</p>}
     <div><Button type="submit" disabled={pending}>{pending ? "Salvando…" : id ? "Salvar texto" : "Criar e enviar fotos"}</Button></div>
   </form>);
 }
