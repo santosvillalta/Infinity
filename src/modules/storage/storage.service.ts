@@ -28,5 +28,5 @@ export function setPrivateFileStorageForTests(s: PrivateFileStorage | null) {
   privateInstance = s;
 }
 
-export const ALLOWED_IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+/** Foto de produto: o tipo e a extensão vêm do conteúdo (`sanitizeImage`, R-10), não de uma lista de tipos declarados. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

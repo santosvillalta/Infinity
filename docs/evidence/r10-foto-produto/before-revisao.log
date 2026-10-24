@@ -1,0 +1,115 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/regression/r10-product-image-upload.test.ts
+
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto com GPS no EXIF → gravada SEM o EXIF, o GPS e o comentário
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png)
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > acima de 5 MB → recusado pelo tamanho, nada gravado
+ × tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado
+   → expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro=Permissão necessária: products.w…'
+ × tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > `$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado
+   → expected '/outra-pasta?aba=fotos&msg=Foto(s) en…' to contain 'erro='
+ × tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — JPEG com dados depois do fim da imagem > 2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS
+   → expected true to be false // Object.is equality
+stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
+
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+   → expected function to throw an error, but it didn't
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
+   → expected 'ÿØÿà\u0000\tJFIF\u0000\u0001\u0001ÿÚ\…' not to contain 'GPS'
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+AssertionError: expected function to throw an error, but it didn't
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:40:65
+     38|   it("JPEG truncado/malformado é recusado", () => {
+     39|     expect(() => sanitizeImage(jpegWithExif().subarray(0, 12))).toThro…
+     40|     expect(() => sanitizeImage(jpegWithExif().subarray(0, -2))).toThro…
+       |                                                                 ^
+     41|   });
+     42|   it("JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motio…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
+AssertionError: expected 'ÿØÿà\u0000\tJFIF\u0000\u0001\u0001ÿÚ\…' not to contain 'GPS'
+
+Expected: "GPS"
+Received: "ÿØÿà	JFIFÿÚ"3ÿÙÿØÿà	JFIFÿáExifGPS-23.55,-46.63ÿþcomentario secretoÿÚ"3ÿÙftypmp42 video com GPS"
+
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:46:19
+     44|     const out = sanitizeImage(emendado);
+     45|     const s = out.data.toString("latin1");
+     46|     expect(s).not.toContain("GPS"); expect(s).not.toContain("Exif"); e…
+       |                   ^
+     47|     expect(out.data.subarray(-2).equals(Buffer.from([0xff, 0xd9]))).to…
+     48|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado
+AssertionError: expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro=Permissão necessária: products.w…'
+
+Expected: "erro=Permissão necessária: products.write"
+Received: "/admin/produtos/00000000-0000-4000-8000-0000000010a1?aba=fotos&msg=Foto(s) enviada(s)."
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:104:17
+    102|     h.permissions = ["orders.read"];
+    103|     const url = await enviar(new File([png()], "boa.png", { type: "ima…
+    104|     expect(url).toContain("erro=Permissão necessária: products.write");
+       |                 ^
+    105|     expect(h.puts).toHaveLength(0);
+    106|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > `$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado
+AssertionError: expected '/outra-pasta?aba=fotos&msg=Foto(s) en…' to contain 'erro='
+
+Expected: "erro="
+Received: "/outra-pasta?aba=fotos&msg=Foto(s) enviada(s)."
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:108:140
+    106|   });
+    107|   it("`$id` que não é um id de produto (prefixo de caminho) → recusa e…
+    108|     for (const pid of ["../../outra-pasta", "x/y", ""]) expect(await e…
+       |                                                                                                                                            ^
+    109|     expect(h.puts).toHaveLength(0);
+    110|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — JPEG com dados depois do fim da imagem > 2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:119:37
+    117|     expect(h.puts).toHaveLength(1);
+    118|     const gravado = h.puts[0].body.toString("latin1");
+    119|     expect(gravado.includes("GPS")).toBe(false);
+       |                                     ^
+    120|     expect(gravado.includes("ftyp")).toBe(false);
+    121|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  2 failed (2)
+      Tests  5 failed | 10 passed (15)
+   Start at  11:49:22
+   Duration  7.15s (transform 1.92s, setup 66ms, collect 5.18s, tests 115ms, environment 1ms, prepare 699ms)
+
