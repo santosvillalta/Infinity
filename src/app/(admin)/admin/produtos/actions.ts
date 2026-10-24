@@ -11,6 +11,8 @@ import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { getFileStorage, MAX_IMAGE_BYTES } from "@/modules/storage/storage.service";
 import { InvalidImageError, sanitizeImage, type SanitizedImage } from "@/modules/quotes/image-sanitize";
+import { requirePermission } from "@/modules/auth/rbac";
+import { uuid } from "@/modules/products/products.schema";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
 
@@ -155,6 +157,8 @@ export async function removeAliasAction(fd: FormData) {
 export async function uploadImageAction(fd: FormData) {
   const id = String(fd.get("$id"));
   const r = await runAdminAction(async (u) => {
+    requirePermission(u, "products.write");                           // antes de gravar: `P.addImage` só confere DEPOIS do arquivo no ar
+    if (!uuid.safeParse(id).success) return { error: "Produto não encontrado." };   // o id vira prefixo da chave no armazenamento
     const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length === 0) return { error: "Selecione ao menos uma foto." };
     for (const file of files) if (file.size > MAX_IMAGE_BYTES) return { error: `“${file.name}” tem mais de 5 MB.` };

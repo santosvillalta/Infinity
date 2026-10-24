@@ -30,7 +30,14 @@ function stripJpeg(b: Buffer): Buffer {
     const len = b.readUInt16BE(i + 2);
     if (len < 2 || i + 2 + len > b.length) throw new InvalidImageError();
     const seg = b.subarray(i, i + 2 + len);
-    if (marker === 0xda) { out.push(b.subarray(i)); return Buffer.concat(out); }   // SOS: dados da imagem até o fim
+    if (marker === 0xda) {
+      // SOS: cabeçalho + dados comprimidos até o próximo marcador (FF00 e RST0–7 fazem parte dos dados; o progressivo tem
+      // vários SOS). Corta no EOI: o que vem depois (2ª imagem com EXIF/GPS, Motion Photo, trailer do fabricante) sai (R-10).
+      const start = i; i += 2 + len;
+      while (i < b.length && !(b[i] === 0xff && i + 1 < b.length && b[i + 1] !== 0x00 && !(b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7))) i += 1;
+      out.push(b.subarray(start, i));
+      continue;
+    }
     const drop = marker === 0xe1 || marker === 0xec || marker === 0xed || marker === 0xfe;
     if (!drop) out.push(seg);
     i += 2 + len;

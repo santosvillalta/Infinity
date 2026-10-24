@@ -10,15 +10,20 @@ stdout | tests/regression/r10-product-image-upload.test.ts
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png)
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > acima de 5 MB → recusado pelo tamanho, nada gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > `$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — JPEG com dados depois do fim da imagem > 2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS
 stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
 
  ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
  ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
  ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
  ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros
 
  Test Files  2 passed (2)
-      Tests  10 passed (10)
-   Start at  11:40:46
-   Duration  6.27s (transform 1.71s, setup 75ms, collect 4.84s, tests 32ms, environment 1ms, prepare 510ms)
+      Tests  15 passed (15)
+   Start at  11:50:08
+   Duration  6.69s (transform 1.95s, setup 105ms, collect 5.10s, tests 40ms, environment 1ms, prepare 764ms)
 
