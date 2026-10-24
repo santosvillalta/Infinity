@@ -438,7 +438,7 @@ Segue as prévias aprovadas ("prévia sim", 24/10) e o §5.3–§5.6. **Entra ju
 |---|---|
 | Leitura pública (só publicado; endereço da rota pública, nunca chave) | `src/modules/portfolio/portfolio.public-repo.ts` (+ `portfolio-files.ts`, compartilhado com o painel) |
 | Arquivo público (tipo do banco, `nosniff`, sandbox, Range em fluxo, `public, max-age=3600`) | `src/app/(storefront)/manutencao/trabalhos/midia/[id]/route.ts` |
-| Textos da página (fonte única: página, mensagens do WhatsApp e JSON-LD) | `config/maintenance-page.ts` |
+| Textos da página (fonte única: página, mensagens do WhatsApp e JSON-LD) | `config/maintenance-page.ts`; os **pacotes** vêm do que o dono salva no painel (§11, `maintenance-plans.public-repo.ts`), e a resposta da preventiva nas perguntas sai deles (nunca contradiz a edição) |
 | Página nova | `src/app/(storefront)/manutencao/page.tsx` (+ `components/store/symptom-art.tsx`) |
 | Card e vídeo | `components/store/portfolio-card.tsx` (fotos reais; ilustração só sem foto), `components/store/portfolio-video.tsx` (sem som, toca ao tocar, "Pausar" à vista) |
 | Página do trabalho | `src/app/(storefront)/manutencao/trabalhos/[slug]/page.tsx` (404 se não publicado; trilha e JSON-LD de breadcrumb) |

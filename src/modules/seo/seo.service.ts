@@ -12,7 +12,7 @@ import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
-import { PREVENTIVE_PLANS } from "@config/maintenance-page";
+import type { MaintenancePlan } from "@config/maintenance-plans";
 import { sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
 
@@ -295,16 +295,16 @@ export async function organizationJsonLd(): Promise<Json> {
 
 /**
  * Página /manutencao (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6): `Service` com quem presta, Brasil (todas as cidades,
- * conforme a agenda — D-2b), o reparo avulso e os 3 pacotes da preventiva. SEM preço (sob consulta) e só com o que o dono confirmou.
+ * conforme a agenda — D-2b), o reparo avulso e os pacotes ATIVOS da preventiva (os que o dono salvou no painel, §11). SEM preço (sob consulta) e só com o que o dono confirmou.
  */
-export function maintenanceServiceJsonLd(storeName: string): Json {
+export function maintenanceServiceJsonLd(storeName: string, plans: readonly MaintenancePlan[]): Json {
   const offer = (name: string, description: string) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name, description } });
   return {
     "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
     url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
     hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
       offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),
-      ...PREVENTIVE_PLANS.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${p.items.map((i) => i.text).join("; ")}. ${p.for}`)),
+      ...plans.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${[p.frequency, ...p.items].join("; ")}. ${p.audience}`)),
     ] },
   };
 }

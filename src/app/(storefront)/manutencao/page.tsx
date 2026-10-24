@@ -4,6 +4,7 @@ import { ArrowRight, Award, CalendarDays, Check, Clock, FileText, Globe, Message
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
+import { getPublicMaintenancePlans } from "@/modules/maintenance-plans/maintenance-plans.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { PortfolioCard, PortfolioSide } from "@/components/store/portfolio-card";
@@ -12,8 +13,7 @@ import { MaintenanceWizard } from "@/components/store/maintenance/maintenance-wi
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 import {
-  MAINTENANCE_FAQ, MAINTENANCE_PROOF, MAINTENANCE_SEGMENTS, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_WHATSAPP, planMessage,
-  PREVENTIVE_EXCLUDES, PREVENTIVE_INCLUDES, PREVENTIVE_PLANS, PREVENTIVE_WAYS, WARRANTY_TEXT,
+  maintenanceFaq, MAINTENANCE_PROOF, MAINTENANCE_SEGMENTS, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
 } from "@config/maintenance-page";
 
 export const generateMetadata = () => pageMetadata({
@@ -42,13 +42,16 @@ function Ext({ href, className, children }: { href: string; className: string; c
  * O fluxo de pedir avaliação continua o mesmo (`MaintenanceWizard`, `#solicitar`), assim como o WhatsApp e o "Acompanhar solicitação".
  */
 export default async function MaintenancePage() {
-  const [contact, published] = await Promise.all([storeContact(), listPublishedCases()]);
+  const [contact, published, pk] = await Promise.all([storeContact(), listPublishedCases(), getPublicMaintenancePlans()]);
+  const faq = maintenanceFaq(pk);
+  const freqs = [...new Set(pk.plans.map((p) => p.frequency))];
+  const WAY_ICON = [Wrench, Truck, Check];
   const cases = pickSection(published.map(portfolioCaseView), DEMO_CASES, DEMO_ENABLED);
   const hero = published.find((c) => c.before && c.after) ?? null;
   const whatsapp = wa(contact.whatsappUrl, MAINTENANCE_WHATSAPP);
 
   return (<div data-layout="full">
-    <JsonLd data={[maintenanceServiceJsonLd(contact.name), faqJsonLd(MAINTENANCE_FAQ)]} />
+    <JsonLd data={[maintenanceServiceJsonLd(contact.name, pk.plans), faqJsonLd(faq)]} />
 
     {/* ===== 1. Herói: prova curta ===== */}
     <section className="border-b border-st-line bg-st-surface">
@@ -134,48 +137,50 @@ export default async function MaintenancePage() {
           <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--st-r),var(--st-g)_50%,var(--st-b))]" />
           <span className="self-start rounded-full bg-[#2a2d35] px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] text-[#dcdcd6]">Para não ficar com o painel apagado</span>
           <h3 className="text-xl font-semibold tracking-tight">Manutenção preventiva</h3>
-          <p className="leading-relaxed text-[var(--st-band-muted)]">Revisões programadas para encontrar o problema antes que ele apareça na tela. Três pacotes, com visita no local ou envio do painel.</p>
-          <ul className="grid gap-2.5 text-[0.95rem]">{[[CalendarDays, "Revisão todo mês ou a cada 3 meses"], [FileText, "Relatório técnico assinado, com fotos"], [ShieldCheck, "Condições especiais em reparos para quem tem contrato"]].map(([I, t]) => {
-            const Icon = I as LucideIcon; return <li key={t as string} className="flex gap-2.5"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t as string}</li>; })}</ul>
-          <a href="#pacotes" className="st-btn st-btn-light mt-auto self-start">Ver os pacotes<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
+          <p className="leading-relaxed text-[var(--st-band-muted)]">Revisões programadas para encontrar o problema antes que ele apareça na tela.{pk.plans.length > 0 ? ` ${pk.plans.length === 1 ? "Um pacote" : `${pk.plans.length} pacotes`}, com preço sob consulta.` : " Fale com a Infinity para montar o plano do seu painel."}</p>
+          <ul className="grid gap-2.5 text-[0.95rem]">{[...freqs.map((t) => [CalendarDays, t] as const), [FileText, "Relatório técnico assinado, com fotos"] as const].map(([Icon, t]) =>
+            <li key={t} className="flex gap-2.5"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}</ul>
+          {pk.plans.length > 0 ? <a href="#pacotes" className="st-btn st-btn-light mt-auto self-start">Ver os pacotes<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
+            : whatsapp && <Ext href={whatsapp} className="st-btn st-btn-light mt-auto self-start"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</Ext>}
         </article>
       </div>
     </section>
 
     {/* ===== 6. Pacotes da preventiva (preço sob consulta) ===== */}
-    <section id="pacotes" aria-labelledby="pacotes-titulo" className={`${CONTAINER} scroll-mt-24 py-14 md:py-20`}>
+    {pk.plans.length > 0 ? <section id="pacotes" aria-labelledby="pacotes-titulo" className={`${CONTAINER} scroll-mt-24 py-14 md:py-20`}>
       <Head id="pacotes-titulo" eyebrow="Manutenção preventiva" title="Escolha o pacote do seu painel" text="Preço sob consulta: peça a proposta e receba o valor para o seu painel." />
       <ul className="mb-6 grid gap-3 md:grid-cols-2" aria-label="Formas de atendimento">
-        {PREVENTIVE_WAYS.map((w) => { const I = ICON[w.icon]; return (<li key={w.title} className="flex items-start gap-3 rounded-2xl border border-st-line bg-st-surface p-4">
+        {pk.ways.map((w, i) => { const I = WAY_ICON[i] ?? Check; return (<li key={w.title} className="flex items-start gap-3 rounded-2xl border border-st-line bg-st-surface p-4">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-st-soft"><I className="h-5 w-5" aria-hidden /></span>
           <span><span className="block font-semibold">{w.title}</span><span className="block text-sm leading-relaxed text-st-muted">{w.text}</span></span></li>); })}
       </ul>
       <ul className="grid gap-4 lg:grid-cols-3">
-        {PREVENTIVE_PLANS.map((p) => { const href = wa(contact.whatsappUrl, planMessage(p.name)); return (
-          <li key={p.code} className={`relative flex flex-col gap-3.5 rounded-[1.4rem] bg-st-surface p-6 sm:p-7 ${p.recommended ? "mt-3 border-2 border-st-ink shadow-[var(--st-shadow)] lg:mt-0" : "border border-st-line"}`}>
-            {p.recommended && <span className="absolute -top-3 left-6 rounded-full bg-st-ink px-3 py-1 text-xs font-bold tracking-[0.04em] text-st-bg">Recomendado</span>}
+        {pk.plans.map((p) => { const href = wa(contact.whatsappUrl, planMessage(p.name)); const flag = !!p.badge; return (
+          <li key={p.id} className={`relative flex flex-col gap-3.5 rounded-[1.4rem] bg-st-surface p-6 sm:p-7 ${flag ? "mt-3 border-2 border-st-ink shadow-[var(--st-shadow)] lg:mt-0" : "border border-st-line"}`}>
+            {flag && <span className="absolute -top-3 left-6 rounded-full bg-st-ink px-3 py-1 text-xs font-bold tracking-[0.04em] text-st-bg">{p.badge}</span>}
             <h3 className="text-[1.35rem] font-semibold tracking-tight">{p.name}</h3>
-            <p className="text-[0.93rem] leading-relaxed text-st-muted">{p.for}</p>
+            <p className="text-[0.93rem] leading-relaxed text-st-muted">{p.audience}</p>
             <p className="border-y border-st-line py-2.5 font-semibold">Preço sob consulta<span className="block text-[0.8rem] font-normal text-st-muted">valor combinado na proposta</span></p>
             <ul className="grid gap-2.5 text-[0.95rem]">
-              {p.items.map((it) => { const I = ICON[it.icon]; return <li key={it.text} className="flex gap-2.5"><I className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{it.text}</li>; })}
+              <li className="flex gap-2.5"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{p.frequency}</li>
+              {p.items.map((t, n) => <li key={n} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}
               <li className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />Tudo o que todos os pacotes incluem</li>
             </ul>
-            {href ? <Ext href={href} className={`st-btn mt-auto w-full ${p.recommended ? "st-btn-primary" : "st-btn-secondary"}`}><MessageCircle className="h-4 w-4" aria-hidden />Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Ext>
-              : <Link href="/institucional/contato" className={`st-btn mt-auto w-full ${p.recommended ? "st-btn-primary" : "st-btn-secondary"}`}>Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Link>}
+            {href ? <Ext href={href} className={`st-btn mt-auto w-full ${flag ? "st-btn-primary" : "st-btn-secondary"}`}><MessageCircle className="h-4 w-4" aria-hidden />Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Ext>
+              : <Link href="/institucional/contato" className={`st-btn mt-auto w-full ${flag ? "st-btn-primary" : "st-btn-secondary"}`}>Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Link>}
             <p className="text-center text-[0.8rem] text-st-muted">ou pelo <Link href="/orcamento" className="ui-link">formulário de orçamento</Link></p>
           </li>); })}
       </ul>
       <div className="mt-5 grid gap-5 rounded-[1.4rem] border border-st-line bg-st-surface p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr]">
         <div><h3 className="text-lg font-semibold">Todos os pacotes incluem</h3>
-          <ul className="mt-3.5 grid gap-2.5 text-[0.95rem] sm:grid-cols-2">{PREVENTIVE_INCLUDES.map((t) =>
+          <ul className="mt-3.5 grid gap-2.5 text-[0.95rem] sm:grid-cols-2">{pk.includes.map((t) =>
             <li key={t} className="flex gap-2.5 leading-snug"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}</ul></div>
         <div className="grid content-start gap-3 text-sm leading-relaxed">
           <p className="rounded-xl bg-st-soft p-4"><strong className="block">Garantia</strong>{WARRANTY_TEXT}</p>
-          <p className="rounded-xl bg-st-soft p-4"><strong className="block">Não inclui</strong>{PREVENTIVE_EXCLUDES}</p>
+          <p className="rounded-xl bg-st-soft p-4"><strong className="block">Não inclui</strong>{pk.excludes}</p>
         </div>
       </div>
-    </section>
+    </section> : null}
 
     {/* ===== 7. Antes e depois (Trabalhos publicados no painel) ===== */}
     {cases && <section id="trabalhos" aria-labelledby="casos-titulo" className={`${CONTAINER} scroll-mt-24 pb-14 md:pb-20`}>
@@ -195,7 +200,7 @@ export default async function MaintenancePage() {
     <section aria-labelledby="faq-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>
       <Head id="faq-titulo" title="Perguntas frequentes" />
       <div className="grid max-w-3xl gap-2.5">
-        {MAINTENANCE_FAQ.map((f) => (<details key={f.q} className="group rounded-2xl border border-st-line bg-st-surface">
+        {faq.map((f) => (<details key={f.q} className="group rounded-2xl border border-st-line bg-st-surface">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 font-semibold [&::-webkit-details-marker]:hidden">
             {f.q}<span aria-hidden className="text-xl font-normal text-st-muted group-open:hidden">+</span><span aria-hidden className="hidden text-xl font-normal text-st-muted group-open:inline">–</span>
           </summary>
