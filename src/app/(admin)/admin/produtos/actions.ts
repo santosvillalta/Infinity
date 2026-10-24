@@ -165,7 +165,7 @@ export async function uploadImageAction(fd: FormData) {
     const images: SanitizedImage[] = [];
     for (const file of files) {
       try { images.push(sanitizeImage(Buffer.from(await file.arrayBuffer()))); }
-      catch (e) { if (e instanceof InvalidImageError) return { error: `“${file.name}” não é uma imagem JPG, PNG ou WebP válida.` }; throw e; }
+      catch (e) { if (e instanceof InvalidImageError) return { error: `“${file.name}”: ${e.message}` }; throw e; }
     }
     for (const img of images) {
       const { url } = await getFileStorage().put(`products/${id}/${crypto.randomUUID()}.${img.ext}`, img.data, img.type);

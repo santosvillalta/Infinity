@@ -2,12 +2,46 @@
  * Fotos enviadas por clientes (24A.4) — puro, sem dependência.
  *  - tipo detectado pelo CONTEÚDO (assinatura), nunca pela extensão ou pelo tipo declarado pelo navegador;
  *  - a estrutura inteira é percorrida: arquivo truncado/malformado é recusado;
- *  - metadados removidos: EXIF (inclui GPS), XMP, IPTC/Photoshop, comentários e textos embutidos.
+ *  - metadados removidos: EXIF (inclui GPS), XMP, IPTC/Photoshop, comentários e textos embutidos — do EXIF fica SÓ a orientação;
+ *  - dimensões conferidas: de 1 a `MAX_IMAGE_SIDE` px por lado (sem imagem vazia nem "bomba" de pixels para quem a decodificar).
  * O que não é JPEG/PNG/WebP válido (SVG, HTML, PDF, executável renomeado…) é recusado.
  */
 export type SanitizedImage = { type: "image/jpeg" | "image/png" | "image/webp"; ext: "jpg" | "png" | "webp"; data: Buffer };
 
 export class InvalidImageError extends Error { constructor(msg = "Arquivo não é uma imagem válida (use JPG, PNG ou WebP).") { super(msg); this.name = "InvalidImageError"; } }
+
+/** Lado máximo aceito, em pixels (revisão do #126). Foto de celular comum: até ~8000 px. */
+export const MAX_IMAGE_SIDE = 12000;
+function checkSize(w: number, h: number) {
+  if (!(w >= 1 && h >= 1 && w <= MAX_IMAGE_SIDE && h <= MAX_IMAGE_SIDE)) throw new InvalidImageError(`Imagem com dimensões inválidas (de 1 a ${MAX_IMAGE_SIDE} px por lado).`);
+}
+
+/**
+ * Do APP1 EXIF fica SÓ a orientação (tag 0x0112 do IFD0, 2–8): sem ela a foto de celular em pé aparece deitada. Devolve um APP1
+ * mínimo novo (TIFF Intel com 1 entrada), nunca bytes do original; EXIF ilegível ou Orientation 1/ausente/inválida → null.
+ */
+function orientationOnly(payload: Buffer): Buffer | null {
+  try {
+    if (payload.toString("latin1", 0, 6) !== "Exif\0\0") return null;
+    const t = payload.subarray(6); const order = t.toString("latin1", 0, 2);
+    if (order !== "II" && order !== "MM") return null;
+    const le = order === "II";
+    const u16 = (o: number) => (le ? t.readUInt16LE(o) : t.readUInt16BE(o)); const u32 = (o: number) => (le ? t.readUInt32LE(o) : t.readUInt32BE(o));
+    if (u16(2) !== 42) return null;
+    const ifd = u32(4); const n = u16(ifd);
+    for (let k = 0; k < n; k++) {
+      const e = ifd + 2 + k * 12;
+      if (u16(e) !== 0x0112) continue;
+      const v = u16(e + 2) === 3 && u32(e + 4) === 1 ? u16(e + 8) : 0;
+      if (v < 2 || v > 8) return null;
+      const tiff = Buffer.from([0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, v, 0, 0, 0, 0, 0, 0, 0]);
+      const body = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+      const head = Buffer.from([0xff, 0xe1, 0, 0]); head.writeUInt16BE(body.length + 2, 2);
+      return Buffer.concat([head, body]);
+    }
+    return null;
+  } catch { return null; }                                                       // EXIF malformado: a foto segue, sem EXIF
+}
 
 export function detectImageType(b: Buffer): SanitizedImage["type"] | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
@@ -16,10 +50,13 @@ export function detectImageType(b: Buffer): SanitizedImage["type"] | null {
   return null;
 }
 
-/** JPEG: copia segmentos, descartando APP1 (EXIF/XMP), APP12, APP13 (IPTC) e COM; o resto (APP0, ICC, tabelas, imagem) fica. */
+/**
+ * JPEG: copia segmentos, descartando APP1 (EXIF/XMP — do EXIF fica só a orientação, no mesmo lugar), APP12, APP13 (IPTC) e COM;
+ * o resto (APP0, ICC, tabelas, imagem) fica. Todo SOF tem as dimensões conferidas.
+ */
 function stripJpeg(b: Buffer): Buffer {
   const out: Buffer[] = [b.subarray(0, 2)];
-  let i = 2;
+  let i = 2; let oriented = false;
   while (i < b.length) {
     if (b[i] !== 0xff) throw new InvalidImageError();
     const marker = b[i + 1];
@@ -38,6 +75,11 @@ function stripJpeg(b: Buffer): Buffer {
       out.push(b.subarray(start, i));
       continue;
     }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (len < 7) throw new InvalidImageError();
+      checkSize(b.readUInt16BE(i + 7), b.readUInt16BE(i + 5));                    // SOFn: precisão, altura, largura
+    }
+    if (marker === 0xe1 && !oriented) { const o = orientationOnly(seg.subarray(4)); if (o) { out.push(o); oriented = true; } }
     const drop = marker === 0xe1 || marker === 0xec || marker === 0xed || marker === 0xfe;
     if (!drop) out.push(seg);
     i += 2 + len;
@@ -45,13 +87,15 @@ function stripJpeg(b: Buffer): Buffer {
   throw new InvalidImageError();
 }
 
-/** PNG: percorre chunks (tamanho conferido), descarta tEXt/zTXt/iTXt/eXIf/tIME; exige IEND. */
+/** PNG: percorre chunks (tamanho conferido), descarta tEXt/zTXt/iTXt/eXIf/tIME; exige IHDR primeiro (dimensões conferidas) e IEND. */
 function stripPng(b: Buffer): Buffer {
   const out: Buffer[] = [b.subarray(0, 8)];
   let i = 8; let ended = false;
   while (i + 12 <= b.length) {
     const len = b.readUInt32BE(i); const type = b.toString("latin1", i + 4, i + 8);
     if (!/^[A-Za-z]{4}$/.test(type) || i + 12 + len > b.length) throw new InvalidImageError();
+    if ((i === 8) !== (type === "IHDR")) throw new InvalidImageError();
+    if (type === "IHDR") { if (len !== 13) throw new InvalidImageError(); checkSize(b.readUInt32BE(i + 8), b.readUInt32BE(i + 12)); }
     const chunk = b.subarray(i, i + 12 + len);
     if (!["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(type)) out.push(chunk);
     i += 12 + len;
@@ -61,7 +105,7 @@ function stripPng(b: Buffer): Buffer {
   return Buffer.concat(out);
 }
 
-/** WebP (RIFF): descarta chunks EXIF/XMP, zera as flags correspondentes do VP8X e recalcula o tamanho. */
+/** WebP (RIFF): descarta chunks EXIF/XMP, zera as flags correspondentes do VP8X e recalcula o tamanho; VP8X/VP8/VP8L com dimensões conferidas. */
 function stripWebp(b: Buffer): Buffer {
   const riffSize = b.readUInt32LE(4);
   if (riffSize + 8 > b.length || riffSize < 4) throw new InvalidImageError();
@@ -72,6 +116,10 @@ function stripWebp(b: Buffer): Buffer {
     if (i + 8 + len > b.length) throw new InvalidImageError();
     let chunk = b.subarray(i, i + 8 + padded > b.length ? i + 8 + len : i + 8 + padded);
     if (id === "VP8 " || id === "VP8L" || id === "ANIM") hasImage = true;
+    const d = i + 8;                                                             // início dos dados do chunk
+    if (id === "VP8X") checkSize(b.readUIntLE(d + 4, 3) + 1, b.readUIntLE(d + 7, 3) + 1);
+    if (id === "VP8 ") checkSize(b.readUInt16LE(d + 6) & 0x3fff, b.readUInt16LE(d + 8) & 0x3fff);
+    if (id === "VP8L") { const bits = b.readUInt32LE(d + 1); checkSize((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1); }
     if (id === "VP8X") { chunk = Buffer.from(chunk); chunk[8] &= ~(0x08 | 0x04); }  // flags EXIF (bit 3) e XMP (bit 2)
     if (id !== "EXIF" && id !== "XMP ") chunks.push(chunk);
     i += 8 + padded;

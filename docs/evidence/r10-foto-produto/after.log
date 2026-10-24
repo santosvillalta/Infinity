@@ -2,6 +2,23 @@ The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troub
 
  RUN  v2.1.9 <repo>
 
+stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
+
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=8 e GPS → sai com Orientation=8, sem GPS, texto nem nome
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=3 e GPS → sai com Orientation=3, sem GPS, texto nem nome
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > Orientation=1 (normal), valor fora de 1–8 ou EXIF ilegível → nenhum EXIF na saída, a foto continua aceita
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: 1×1 e 12000×12000 aceitos; 0×0, 0×10 e 12001×1 recusados
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: o 1º chunk precisa ser o IHDR
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > JPEG: SOF 4000×3000 aceito; altura 0, largura 0 ou 13000 recusados
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > WebP: VP8L 100×100 aceito; VP8L 12001 e VP8X 20000 recusados
 stdout | tests/regression/r10-product-image-upload.test.ts
 
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado
@@ -13,17 +30,16 @@ stdout | tests/regression/r10-product-image-upload.test.ts
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > `$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado
  ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — JPEG com dados depois do fim da imagem > 2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS
-stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão do #126) — dimensões > PNG de 13000 px de largura → recusado com o motivo (até 12000 px por lado), nada gravado
+stdout | src/modules/support/__tests__/attachment-validate.test.ts
 
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
- ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros
+ ✓ src/modules/support/__tests__/attachment-validate.test.ts > anexos do atendimento — validação > tipo pelo CONTEÚDO; extensão/tipo declarado só confirmam
+ ✓ src/modules/support/__tests__/attachment-validate.test.ts > anexos do atendimento — validação > imagem sai sem EXIF
+ ✓ src/modules/support/__tests__/attachment-validate.test.ts > anexos do atendimento — validação > PDF: recusa conteúdo ativo e arquivo truncado
+ ✓ src/modules/support/__tests__/attachment-validate.test.ts > anexos do atendimento — validação > nome só para exibir: sem caminho, sem marcação, sem bidi, curto, extensão do tipo real
 
- Test Files  2 passed (2)
-      Tests  15 passed (15)
-   Start at  11:50:08
-   Duration  6.69s (transform 1.95s, setup 105ms, collect 5.10s, tests 40ms, environment 1ms, prepare 764ms)
+ Test Files  3 passed (3)
+      Tests  29 passed (29)
+   Start at  12:09:58
+   Duration  7.92s (transform 1.99s, setup 69ms, collect 5.95s, tests 80ms, environment 1ms, prepare 742ms)
 
