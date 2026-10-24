@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { listOrders, orderCounters } from "@/modules/orders/orders.service";
 import { orderItemPreviews } from "@/modules/orders/order-thumbs";
@@ -32,20 +33,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
-    <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
+    <PageHeader title="Pedidos" description={`${plural(total, "pedido", "pedidos")} no período selecionado.`} />
     {dataInvalida && <Feedback kind="warning">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
     {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
     {sp.estorno === "sem_confirmacao"
       ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : semConfirmacao > 0 && <Feedback kind="warning">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className="ui-link" href="/admin/pedidos?estorno=sem_confirmacao">Ver pedidos</Link></Feedback>}
+      : semConfirmacao > 0 && <Feedback kind="warning">{plural(semConfirmacao, "estorno", "estornos")} com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className="ui-link" href="/admin/pedidos?estorno=sem_confirmacao">Ver pedidos</Link></Feedback>}
     {/* R-37: dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo) */}
     {sp.pagamento === "excecao"
       ? <Feedback kind="error">Mostrando só pedidos com pagamento que exige ação (recebido sem estoque, em pedido cancelado ou sem vínculo). Abra cada um e resolva. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : excecoes > 0 && <Feedback kind="error">{excecoes} pagamento(s) recebido(s) que exigem ação — não prepare nem envie esses pedidos sem resolver. <Link className="ui-link" href="/admin/pedidos?pagamento=excecao">Abrir pedidos que exigem ação</Link></Feedback>}
+      : excecoes > 0 && <Feedback kind="error">{plural(excecoes, "pagamento recebido que exige", "pagamentos recebidos que exigem")} ação — não prepare nem envie esses pedidos sem resolver. <Link className="ui-link" href="/admin/pedidos?pagamento=excecao">Abrir pedidos que exigem ação</Link></Feedback>}
     {/* R-37: cobrança possivelmente criada no Mercado Pago sem a resposta ter chegado */}
     {sp.pagamento === "sem_confirmacao"
       ? <Feedback kind="warning">Mostrando só pedidos com cobrança de resultado não confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : cobrancasSemConfirmacao > 0 && <Feedback kind="warning">{cobrancasSemConfirmacao} cobrança(s) com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className="ui-link" href="/admin/pedidos?pagamento=sem_confirmacao">Ver pedidos</Link></Feedback>}
+      : cobrancasSemConfirmacao > 0 && <Feedback kind="warning">{plural(cobrancasSemConfirmacao, "cobrança", "cobranças")} com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className="ui-link" href="/admin/pedidos?pagamento=sem_confirmacao">Ver pedidos</Link></Feedback>}
     <FilterTabs current={sp.status}
       items={[{ label: "Todos", href: "/admin/pedidos" },
         ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />

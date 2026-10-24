@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { plural } from "@/lib/pt-format";
 import { Button } from "./ui";
 
 const TIPOS = ["image/jpeg", "image/png", "image/webp"];
@@ -37,12 +38,12 @@ export function ImageDropzone({ action, productId }: { action: (fd: FormData) =>
           escolha no computador
           <input ref={input} type="file" name="file" accept={TIPOS.join(",")} multiple className="sr-only" onChange={(e) => aceitar(e.target.files)} />
         </label>
-        {nomes.length > 0 && <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{nomes.length} foto(s) pronta(s): {nomes.join(", ")}</p>}
+        {nomes.length > 0 && <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{plural(nomes.length, "foto pronta", "fotos prontas")}: {nomes.join(", ")}</p>}
       </div>
       {erro && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erro}</p>}
       <label className="block text-sm"><span className="font-medium">Descrição da foto (opcional)</span>
         <input name="alt" className="mt-1 h-9 w-full rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950" placeholder="Ex.: pixel P3.9 visto de frente" /></label>
-      <Button type="submit" disabled={nomes.length === 0}>Enviar foto(s)</Button>
+      <Button type="submit" disabled={nomes.length === 0}>{nomes.length === 1 ? "Enviar foto" : "Enviar fotos"}</Button>
     </form>
   );
 }

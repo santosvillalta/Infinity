@@ -161,7 +161,7 @@ export async function uploadImageAction(fd: FormData) {
       await P.addImage(u, id, { url, alt: String(fd.get("alt") ?? "") || null });
     }
   });
-  back(id, "fotos", r, "Foto(s) enviada(s).");
+  back(id, "fotos", r, "Envio de fotos concluído.");
 }
 async function imageBelongs(imageId: string, productId: string) {
   return (await db.productImage.findUnique({ where: { id: imageId }, select: { productId: true } }))?.productId === productId;

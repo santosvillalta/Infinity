@@ -4,6 +4,7 @@
  * frete, dias sem venda como zero e a situação de cada produto em Custos. Funções puras (testadas em __tests__/finance-model).
  */
 import { civilDayBounds, toCivilDate, weekStart } from "@/lib/dates";
+import { plural } from "@/lib/pt-format";
 import type { CostRow } from "@/modules/costs/cost-overview.service";
 
 // ------------------------------------------------------------------ para onde vai o faturamento
@@ -58,11 +59,11 @@ export function shippingBalance(chargedCents: number, paidCents: number, ordersW
 }
 /** Nota ao lado do lucro/margem ("pode ser menor") e do frete pago ("pode ser maior"): o custo de frete ausente conta R$ 0 na view. Sem pendência, null. */
 export function shippingPendingNote(pending: number, total: number, efeito: "lucro" | "frete"): string | null {
-  return pending > 0 ? `pode ser ${efeito === "lucro" ? "menor" : "maior"}: ${pending} de ${total} pedido(s) da loja própria sem custo de frete registrado` : null;
+  return pending > 0 ? `pode ser ${efeito === "lucro" ? "menor" : "maior"}: ${pending} de ${plural(total, "pedido", "pedidos")} da loja própria sem custo de frete registrado` : null;
 }
-/** "9 de 27 pedido(s) sem custo de frete registrado"; sem pendência, null. */
+/** "9 de 27 pedidos sem custo de frete registrado"; sem pendência, null. */
 export function shippingPendingText(pending: number, total: number): string | null {
-  return pending > 0 ? `${pending} de ${total} pedido(s) sem custo de frete registrado` : null;
+  return pending > 0 ? `${pending} de ${plural(total, "pedido", "pedidos")} sem custo de frete registrado` : null;
 }
 
 /**
@@ -72,8 +73,8 @@ export function shippingPendingText(pending: number, total: number): string | nu
  */
 export function estimatedProfitNote(withoutShippingCost: number, siteOrders: number, refundPending: number): string | null {
   const parts = [
-    withoutShippingCost > 0 ? `${withoutShippingCost} de ${siteOrders} pedido(s) da loja própria sem custo de frete registrado (o lucro pode ser menor)` : null,
-    refundPending > 0 ? `${refundPending} pedido(s) com estorno sem resultado confirmado (nada foi abatido deles)` : null,
+    withoutShippingCost > 0 ? `${withoutShippingCost} de ${plural(siteOrders, "pedido", "pedidos")} da loja própria sem custo de frete registrado (o lucro pode ser menor)` : null,
+    refundPending > 0 ? `${plural(refundPending, "pedido", "pedidos")} com estorno sem resultado confirmado (nada foi abatido deles)` : null,
   ].filter((x): x is string => !!x);
   return parts.length ? `estimado: ${parts.join(" · ")}` : null;
 }

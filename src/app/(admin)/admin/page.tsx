@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { ArrowRight, CheckCircle2, AlertTriangle, TrendingDown, Info, Truck, ReceiptText, RotateCcw, MessagesSquare, FileText, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -126,13 +127,13 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {k && <Filters f={f} categories={bo.categories ?? []} products={products} />}
 
       {k && <section aria-label="Situação geral" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiLink accent="var(--ad-c-revenue)" href={d("faturamento")} label="Faturamento" value={money(k.current.revenueCents)} hint={`${k.current.items} item(ns) vendidos`}><Delta cur={k.current.revenueCents} prev={k.previous.revenueCents} /></KpiLink>
+        <KpiLink accent="var(--ad-c-revenue)" href={d("faturamento")} label="Faturamento" value={money(k.current.revenueCents)} hint={plural(k.current.items, "item vendido", "itens vendidos")}><Delta cur={k.current.revenueCents} prev={k.previous.revenueCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-orders)" href={d("pedidos")} label="Pedidos" value={String(k.current.orders)} hint="Pedidos distintos (todos os canais do filtro)"><Delta cur={k.current.orders} prev={k.previous.orders} /></KpiLink>
         <KpiLink accent="var(--ad-c-ticket)" href={d("ticket")} label="Ticket médio" value={money(k.current.ticketCents)} hint="Faturamento ÷ pedidos"><Delta cur={k.current.ticketCents} prev={k.previous.ticketCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-profit)" href={d("lucro")} label="Lucro" value={money(k.current.profitCents)}
-          hint={k.current.profitCents === null ? `Indisponível: ${k.current.missingCostLines} venda(s) sem custo cadastrado` : `Margem ${pct(k.current.marginRatio)}`}>
+          hint={k.current.profitCents === null ? `Indisponível: ${plural(k.current.missingCostLines, "venda", "vendas")} sem custo cadastrado` : `Margem ${pct(k.current.marginRatio)}`}>
           <Delta cur={k.current.profitCents} prev={k.previous.profitCents} /></KpiLink>
-        <KpiLink accent="var(--ad-c-conv)" href={`/admin/analytics${qs(f)}`} label="Conversão do site" value={convCur == null ? "—" : pct(convCur)} hint={c?.funnel ? `${c.funnel.steps[0].sessions} sessão(ões) com visita${c.funnel.lowSample ? " · amostra pequena" : ""}` : "Só loja própria"} />
+        <KpiLink accent="var(--ad-c-conv)" href={`/admin/analytics${qs(f)}`} label="Conversão do site" value={convCur == null ? "—" : pct(convCur)} hint={c?.funnel ? `${plural(c.funnel.steps[0].sessions, "sessão", "sessões")} com visita${c.funnel.lowSample ? " · amostra pequena" : ""}` : "Só loja própria"} />
       </section>}
 
       {c && <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -147,8 +148,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             <p className="mt-2 text-xs text-ad-muted">Shopee: sem canal de venda configurado.</p>
           </Section>
           {bo.promos && <Section landmark title="Promoções" description="No período" className="mt-0" actions={<ButtonLink href="/admin/promocoes" size="sm" variant="ghost">Central</ButtonLink>}>
-            <p className="text-sm"><b className="tabular-nums">{bo.promos.active}</b> ativa(s) agora</p>
-            <p className="mt-1 text-sm">Vendas com promoção: <b className="tabular-nums">{bo.promos.summary.units}</b> un. · {bo.promos.summary.orders} pedido(s){bo.promos.summary.revenueCents != null && <> · {money(bo.promos.summary.revenueCents)}</>}</p>
+            <p className="text-sm"><b className="tabular-nums">{bo.promos.active}</b> {bo.promos.active === 1 ? "ativa" : "ativas"} agora</p>
+            <p className="mt-1 text-sm">Vendas com promoção: <b className="tabular-nums">{bo.promos.summary.units}</b> un. · {plural(bo.promos.summary.orders, "pedido", "pedidos")}{bo.promos.summary.revenueCents != null && <> · {money(bo.promos.summary.revenueCents)}</>}</p>
             {bo.promos.summary.discountCents != null && bo.promos.summary.discountCents > 0 && <p className="mt-1 text-xs text-ad-muted">Desconto concedido: {money(bo.promos.summary.discountCents)}</p>}
           </Section>}
         </div>
@@ -178,7 +179,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       </div>}
 
       {bo.stock && <Section landmark title="Estoque parado" description="Publicados, com estoque e sem venda há 60 dias" actions={<ButtonLink href="/admin/estoque" size="sm" variant="ghost">Estoque</ButtonLink>}>
-        {bo.stock.stale.length === 0 ? <p className="text-sm text-ad-muted">Nenhum produto parado. {bo.stock.outOfStock > 0 && `${bo.stock.outOfStock} produto(s) publicado(s) sem estoque.`}</p>
+        {bo.stock.stale.length === 0 ? <p className="text-sm text-ad-muted">Nenhum produto parado. {bo.stock.outOfStock > 0 && `${plural(bo.stock.outOfStock, "produto publicado", "produtos publicados")} sem estoque.`}</p>
           : <RankBars format={(v) => `${v} un.`} items={bo.stock.stale.map((s) => ({ key: s.id, label: s.name, value: s.available, href: `/admin/produtos/${s.id}?aba=estoque`, tone: "warning" as const, sub: "parado há mais de 60 dias" }))} />}
         {bo.stock.staleCount > bo.stock.stale.length && <p className="mt-2 text-xs text-ad-muted">E mais {bo.stock.staleCount - bo.stock.stale.length}.</p>}
       </Section>}
@@ -194,7 +195,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {att && (att.counts.total > 0 ? <Section landmark title="Precisa da sua atenção" description="Prioridade calculada pelos números; nada é alterado sozinho."
         actions={<ButtonLink href="/admin/atencao" variant="secondary" size="sm">Ver Centro de Atenção</ButtonLink>}>
         <p className="mb-3 flex flex-wrap gap-4 text-sm">
-          <Link className="ui-link" href="/admin/atencao?prioridade=alta"><b>{att.altaAtivos}</b> item(ns) de alta prioridade</Link>
+          <Link className="ui-link" href="/admin/atencao?prioridade=alta"><b>{att.altaAtivos}</b> {att.altaAtivos === 1 ? "item" : "itens"} de alta prioridade</Link>
           <Link className="ui-link" href="/admin/atencao?estado=em_analise"><b>{att.emAnalise}</b> em análise</Link>
         </p>
         <ul className="divide-y divide-ad-line text-sm">{att.top.map((i) => (

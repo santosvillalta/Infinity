@@ -19,8 +19,8 @@ const TELAS = [
   "src/components/store/account/photo-upload.tsx", "src/components/store/maintenance/maintenance-wizard.tsx",
 ];
 /** Palavra de TEXTO (minúscula, depois de espaço, ">", aspas ou crase) colada a "(s)", "(es)", "(ns)", "(ões)" ou "(is)" — o plural de
- *  sistema antigo. Chamada de código (`civilDayBounds(s)`, `{count(s)}`) não conta. */
-const VELHO = /(?<=[\s>"'`])[a-zà-ú]+\((s|es|ns|ões|is)\)/;
+ *  sistema antigo. Chamada de código (`civilDayBounds(s)`, `{count(s)}`, ` tone(s);`) não conta. */
+const VELHO = /(?<=[\s>"'`])[a-zà-ú]+\((s|es|ns|ões|is)\)(?![;,]| =>)/;
 
 describe("plurais em bom português nas telas do lote L4", () => {
   for (const f of TELAS) it(f, () => {
