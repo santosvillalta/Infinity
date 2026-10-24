@@ -1,0 +1,140 @@
+# SEO técnico — a loja pronta para o Google
+
+Código: `src/modules/seo/` (`seo.service.ts`, `seo.public-repo.ts`), `src/app/robots.ts`, `src/app/sitemap.ts`. Testes:
+`src/modules/seo/__tests__/seo.service.test.ts` (sem banco) e `tests/db/seo.test.ts` (com banco).
+
+## 1. Regra de ouro: loja FECHADA continua fechada
+
+Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso **não mudou**. O app ganhou uma 2ª trava:
+
+| Situação | `<meta robots>` de toda página | `/robots.txt` |
+|---|---|---|
+| `SEARCH_INDEXING` ausente ou `off` (**padrão**) | `noindex, nofollow` | `Disallow: /` (sem sitemap anunciado) |
+| domínio provisório (`localhost`) | `noindex, nofollow` | `Disallow: /` |
+| domínio real em https **e** `SEARCH_INDEXING=on` | só as páginas públicas pedem `index` | libera o catálogo, bloqueia o resto |
+
+- Antes desta mudança, o app só fechava com domínio provisório; com o domínio real ele já liberava (quem segurava era só o nginx).
+  E o `robots` de cada página **sobrescrevia** o `noindex` do layout, então produto/categoria saíam `index` mesmo "fechados".
+  Agora tudo passa por `robotsMeta()`, que obedece à chave.
+- O layout raiz nasce `noindex`. Página nova ou esquecida **nunca** vira indexável: precisa pedir `robotsMeta(true)` de propósito.
+- Qualquer valor diferente de `on` (inclusive `ON`, `true`, vazio) mantém fechado — sem derrubar o app. Para abrir também é preciso `NEXT_PUBLIC_SITE_URL` em **https** com domínio real (IP, `http://` ou `localhost` ficam fechados).
+
+**Impacto e rollback deste PR.** Só muda o que vai no `<head>`, o `robots.txt` e o `sitemap.xml`; nada de dinheiro, estoque, pedido, acesso ou dado pessoal, e nenhuma mudança de tela ou de banco (sem migration). Risco principal = abrir sem querer: por isso o padrão é fechado, a chave só aceita o valor exato `on`, e há testes para "domínio real sem a chave", "localhost com a chave" e "valor estranho". Rollback do PR: reverter o commit (volta ao comportamento anterior, em que só o nginx segura a loja) ou, sem reverter, manter `SEARCH_INDEXING` ausente/`off`.
+
+**Risco residual conhecido (baixo):** com a loja fechada o `/sitemap.xml` continua respondendo (atrás da senha da porta) com o catálogo; ele não é anunciado no `robots.txt` e todas as páginas são `noindex`. Se um dia a senha da porta sair antes da abertura, o sitemap seria o único rastro público — por isso o roteiro da §3 liga a chave **antes** de tirar a porta.
+
+## 2. O que a loja entrega ao Google (quando aberta)
+
+- **Título e descrição únicos** por página: início, catálogo, categorias, produtos, institucionais, manutenção, orçamento. Produto
+  sem descrição no cadastro ganha uma frase montada só com fatos estáveis do cadastro (nome, marca, categoria) — nunca adjetivo
+  inventado e **nunca preço** (o Google guarda o trecho por semanas; o preço vai só no JSON-LD, que ele atualiza). Categoria sem descrição: "Nome: produtos para painéis de LED na loja".
+- **Canonical** em páginas públicas; listagem com filtro/busca/paginação aponta para a versão limpa e fica `noindex, follow`.
+  Sem canonical global no layout (antes todas as páginas sem canonical próprio apontavam para a Home).
+- **Open Graph e Twitter** em todas as páginas públicas; imagem principal do produto quando houver (`summary_large_image`).
+- `lang="pt-BR"`, um `h1` por página, `alt` nas fotos de produto (o do cadastro; sem ele, o nome do produto). Conferido à mão nas páginas da loja; não há teste automático para isso.
+- **JSON-LD**: `Product` (preço, moeda e disponibilidade em faixa — nunca a quantidade; marca/GTIN só se cadastrados; sem
+  avaliações), `BreadcrumbList` (Início › Produtos › Categoria › Produto), `WebSite` e
+  `Organization` — ou `LocalBusiness` quando houver endereço **e** cidade. Campo vazio ou `[CONFIGURAR_…]` **não é emitido**.
+- **Sitemap** (`/sitemap.xml`): início, catálogo, manutenção, categorias com produto publicado, produtos ativos e páginas
+  institucionais **que já têm texto real**. `lastModified` só onde a data é conhecida (produto, categoria, texto da política).
+  Nunca: painel, conta, carrinho, checkout, pedido, orçamento, busca, dev, api.
+- **robots.txt** (aberto): bloqueia `/admin`, `/api`, conta e login, carrinho, checkout, pedidos, `/orcamento`, `/buscar`, `/dev` e
+  qualquer URL com `?`. Imagens (`/uploads`) e `/_next` ficam liberados.
+- Páginas institucionais **sem texto real** (hoje: todas, menos "Contato") mostram "em elaboração" ao cliente → ficam `noindex` e
+  fora do sitemap até o texto ser preenchido no painel. "Sobre" e "Termos" ainda não têm onde guardar o texto.
+
+## 3. Roteiro de abertura ao Google (junto com a fase 3, `IMPLANTACAO_SERVIDOR.md` §10 e o gate G-SEO de `LAUNCH_READINESS.md`)
+
+Só depois de tudo pronto para abrir ao público (senha da porta removida, mTLS, Mercado Pago homologado, textos legais publicados):
+
+1. No `.env.production` do servidor: `SEARCH_INDEXING=on` (o domínio real já está em `NEXT_PUBLIC_SITE_URL`).
+2. Recriar só o app: `infinity-compose up -d --no-build --force-recreate app`. Não precisa de novo build.
+3. Remover o bloco "FASE 0" do nginx (`X-Robots-Tag` e `/robots.txt` fixo) e rodar `05-proxy.sh`.
+4. Conferir: `curl -s https://DOMINIO/robots.txt` mostra `Allow: /` e o `Sitemap:`; `curl -s https://DOMINIO/` tem `<meta name="robots" content="index, follow">`; `/carrinho` tem `noindex`; o cabeçalho `x-robots-tag` **não** aparece.
+5. No Google Search Console: verificar o domínio (registro DNS no Cloudflare), enviar `https://DOMINIO/sitemap.xml`, pedir a inspeção da Home.
+6. **Voltar atrás** (rollback): `SEARCH_INDEXING=off` e recriar o app. As páginas voltam `noindex` na hora; o que o Google já guardou some conforme ele recrawleia (acelerar: "Remoções" no Search Console).
+
+## 4. Ganchos para os dados do dono (nada inventado)
+
+O que existe lê de **Empresa** (`store.name`, `store.legal_name`, `store.cnpj`, `store.address`, `store.email`, `store.whatsapp_number`).
+Estas configurações opcionais já são lidas, mas **ainda não têm campo na tela Empresa** (mexer na tela é mudança visual → fica para
+um PR à parte, com o "sim" do dono). Até lá, vazias, não aparecem em lugar nenhum:
+
+| Chave | O que é | Vira no Google |
+|---|---|---|
+| `seo.locality`, `seo.region`, `seo.postal_code` | cidade, UF, CEP | `address` (e `LocalBusiness` se houver endereço) |
+| `seo.areas_served` | cidades atendidas (**uma por linha**; vírgula faz parte do nome: "Campinas, SP" é uma cidade) | `areaServed` |
+| `seo.same_as` | links oficiais https (Instagram, Google Meu Negócio…) | `sameAs` |
+| `seo.logo_url` | logo (caminho `/…` do site ou link https) | `logo` |
+| `policies.*_html` | texto das políticas | página institucional entra no índice e no sitemap |
+
+**Atenção quando estas chaves ganharem tela:** `seo.same_as` com um perfil falso seria golpe em nome da Infinity. Ao criar o campo, tratar como dado sensível da Empresa (alerta ao dono por e-mail e reautenticação, como `store.cnpj`/`store.address` em `config/security-alerts.ts`). Hoje as chaves nem existem no banco (`updateSetting` recusa chave sem linha), então nada pode ser gravado.
+
+## 5. O que o dono ainda precisa responder
+
+1. **Cidade** (e estado) da empresa; o endereço da loja pode ser mostrado ao público? Atende **presencialmente** ou só online?
+2. **Cidades/regiões atendidas** (manutenção no local? envio para todo o Brasil?).
+3. **Tipos de painel** que a Infinity atende (indoor, outdoor, P2.5, P3.9, P4… ; marcas de painel).
+4. **Serviços** oferecidos (manutenção, instalação, reposição de módulo, orçamento de projeto…) e o que **não** faz.
+5. **Peças** que quer destacar para quem busca no Google (nomes como o cliente digita: "módulo P3.91", "fonte 5V 40A"…).
+6. **Contato**: WhatsApp, e-mail e telefone oficiais e o horário de atendimento.
+7. **Diferenciais** reais (prazo, garantia, suporte técnico, tempo de mercado) — só os que podem ser comprovados.
+8. **Concorrentes** que o dono admira ou quer superar (para pensar em palavras-chave e conteúdo).
+9. **Links oficiais**: Instagram, Facebook, YouTube, Google Meu Negócio, Mercado Livre (vão em `sameAs`).
+10. **Fotos**: logo em boa resolução, fotos reais de trabalhos/instalações e dos produtos (com `alt` descritivo), e uma imagem para
+    compartilhar no WhatsApp/redes (1200×630).
+11. **Textos legais**: privacidade, trocas, envio, garantia, termos e "Sobre a empresa" (hoje "em elaboração" — sem eles essas páginas
+    não entram no Google).
+
+## 6. Passo a passo do dono, DEPOIS da abertura
+
+Todos os serviços abaixo são grátis. Faça na ordem; o técnico ajuda nos passos de DNS.
+
+**A. Google Search Console** (diz ao Google que o site existe e mostra o que ele achou)
+1. Entre em search.google.com/search-console com a conta Google da empresa → *Adicionar propriedade* → **Domínio** → digite `infinityled.com.br`.
+2. O Google mostra um texto `google-site-verification=…`. No Cloudflare: *DNS → Registros → Adicionar registro* → tipo **TXT**, nome `@`, conteúdo = o texto copiado → Salvar. Volte ao Search Console e clique **Verificar** (pode levar alguns minutos).
+3. Menu *Sitemaps* → digite `sitemap.xml` → Enviar. Deve ficar "Sucesso".
+4. Menu *Inspeção de URL* → cole `https://infinityled.com.br/` → *Solicitar indexação*. Repita para `/c` e `/manutencao`.
+5. Volte depois de 1–2 semanas em *Páginas*: as indexadas aparecem em verde; as que não, com o motivo.
+
+**B. Bing Webmaster Tools** (Bing e o buscador do Windows/Copilot): em bing.com/webmasters → *Importar do Google Search Console* (1 clique) → confirmar o sitemap.
+
+**C. Perfil da Empresa no Google (Google Meu Negócio)** — é o que faz a loja aparecer no mapa e em "perto de mim":
+1. business.google.com → *Adicionar empresa*. Nome exatamente como na loja; categoria principal sugerida: *Loja de componentes eletrônicos* ou *Serviço de reparo de eletrônicos* (o dono escolhe).
+2. Se atende em endereço fixo: informe o endereço. Se vai até o cliente: marque *"Atendo clientes no local do cliente"* e liste as **cidades atendidas**. Se não quiser mostrar o endereço, dá para esconder.
+3. Telefone/WhatsApp, horário, site (`https://infinityled.com.br`), fotos reais (fachada, bancada, trabalhos), serviços com descrição.
+4. Verificação: o Google manda um código por vídeo/ligação/correio. Sem verificar, o perfil não aparece.
+5. Peça avaliações a cada cliente satisfeito (link curto do perfil). Responda todas.
+
+**D. Hábitos que fazem diferença** (15 min por semana): cadastrar produto com **nome claro, foto real e descrição** (a descrição vira o texto do Google); nunca apagar produto vendido — desativar; **não mudar o endereço (slug) de um produto/categoria já publicado** (hoje a loja não faz redirecionamento automático; ver §7).
+
+## 7. Conteúdo de busca local — lista priorizada (depende das respostas da §5)
+
+Ordem do que mais traz cliente para menos esforço. Os textos só entram no site depois que o dono confirmar os fatos (cidade, serviços, prazos):
+
+1. **Página de cada serviço**: "conserto/manutenção de painel de LED em *<cidade>*", "troca de módulo de LED", "reposição de pixel/lâmpada", "fonte e placa receptora". Uma página por serviço, com sintomas que o cliente descreve ("painel com linhas apagadas", "cores erradas"), o que a loja faz, prazo e como pedir avaliação (`/manutencao` já é a base).
+2. **Texto de cada categoria** (campo *Descrição* da categoria no painel): 2–3 parágrafos reais — para que serve, como escolher (P2.5, P3.9, indoor/outdoor), compatibilidade. Já sai no site e vira o `description` do Google.
+3. **Descrição de cada produto** (campos *Descrição curta/SEO* no painel): modelo, pitch, ambiente, compatibilidade; as pessoas buscam pelo código ("MRV208", "P3.91").
+4. **Páginas por cidade atendida**, só onde a loja realmente atende: "manutenção de painel de LED em *<cidade>*", com prazo e como é feito o atendimento.
+5. **Perguntas frequentes reais** (as que chegam no WhatsApp): "quanto custa consertar um painel de LED?", "como saber qual módulo comprar?".
+6. **Casos reais / portfólio** com fotos (hoje não existe fonte no sistema; precisa de PR próprio) e **textos legais** (§5 item 11).
+7. **Links e menções**: perfil em diretórios do setor, Instagram/YouTube com link para o site, Mercado Livre apontando para a loja.
+
+## 8. Desempenho (Core Web Vitals) — o que foi verificado
+
+Sem mudar a aparência, só o que se pode afirmar do código:
+- Fontes: a loja usa as **fontes do sistema** (nenhum arquivo de fonte para baixar) → não atrasa a primeira imagem/texto.
+- Imagem principal do produto: `fetchPriority="high"` e `decoding="async"`; demais fotos da galeria e dos cards: `loading="lazy"`. Cards e galeria têm a proporção da foto reservada (`aspect-[4/3]`): sem pulo de layout enquanto a foto carrega.
+- **Fica para depois (de propósito):** trocar `<img>` por `next/image` (redimensionamento/WebP) mexe no carregamento das fotos e precisa de medição real com a loja aberta e fotos reais (Lighthouse/PageSpeed no celular); a ferramenta é `pagespeed.web.dev` com a URL de produção. Fotos enviadas no painel devem ter no máximo ~1600 px de largura e ficar abaixo de 300 KB.
+
+## 9. Mudança de endereço (slug) e redirecionamento 301
+
+Hoje o painel permite mudar o *slug* de um produto, mas **não existe tabela de endereços antigos nem redirecionamento 301**: o endereço antigo passaria a dar 404 e o Google perderia a página. Como resolver bem exige uma tabela nova no banco (migration, com análise de impacto e revisão), **ficou fora deste PR** e vira tarefa própria: guardar o slug anterior de produtos e categorias e responder `301` para o endereço novo. Enquanto isso: **não mudar slug de produto/categoria já publicado**.
+
+## 10. Fora deste PR (de propósito)
+
+- Campos novos na tela **Empresa** para os ganchos da §4 e "texto Sobre/Termos" no painel (mudança visual).
+- Redirecionamento 301 de slug antigo (§9) e `next/image` (§8).
+- Imagem padrão de compartilhamento (não existe arquivo de marca no repositório; não foi inventada).
+- `Review`/`AggregateRating` (não há avaliações reais), `FAQ`, conteúdo editorial/blog e páginas por cidade (dependem das respostas da §5).
+- Lighthouse e o *Rich Results Test* (só com a loja aberta e acessível ao Google).

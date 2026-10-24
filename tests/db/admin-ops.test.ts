@@ -355,7 +355,7 @@ describe("23B — regressão: texto de pendência e HTML nunca chegam ao cliente
     const pub = (await getPublicProductPage(prod.slug))!;
     expect(pub.descriptionHtml).toBeNull();
     expect(pub.technicalHtml).toBeNull();
-    const saida = JSON.stringify([pub, await productMetadata(pub as never, null), productJsonLd(pub as never, null, null)]);
+    const saida = JSON.stringify([pub, await productMetadata(pub as never), productJsonLd(pub as never, null, null)]);
     expect(saida).not.toMatch(/\[CONFIGURAR|\[CONFIRMAR/);
   });
 

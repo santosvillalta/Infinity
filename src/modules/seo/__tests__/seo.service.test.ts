@@ -1,0 +1,287 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+
+/** SEO técnico — sem banco: env, configurações e leituras públicas são simulados. */
+const h = vi.hoisted(() => ({
+  env: { NEXT_PUBLIC_SITE_URL: "https://infinityled.com.br", SEARCH_INDEXING: "on" } as { NEXT_PUBLIC_SITE_URL: string; SEARCH_INDEXING: string },
+  settings: {} as Record<string, string>,
+  contact: { name: "Infinity Technology", whatsappDigits: null, whatsappUrl: null, email: null, legalName: null, cnpj: null, address: null } as Record<string, string | null>,
+  products: [] as { slug: string; updatedAt: Date }[],
+  categories: [] as { slug: string; updatedAt: Date }[],
+}));
+vi.mock("@config/env", () => ({ env: h.env }));
+vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
+vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
+vi.mock("../seo.public-repo", () => ({
+  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories,
+  settingsUpdatedAt: async (keys: string[]) => new Map(keys.filter((k) => k in h.settings).map((k) => [k, new Date("2026-10-01T00:00:00Z")])),
+}));
+
+import * as Seo from "../seo.service";
+
+const product = (over: Partial<Seo.PublicProductForSeo> = {}): Seo.PublicProductForSeo => ({
+  name: "Pixel LED P3.9", slug: "pixel-p39", sku: "PIX-1", seoTitle: null, seoDescription: null, seoKeywords: null, canonicalUrl: null,
+  shortDescription: null, descriptionHtml: null, updatedAt: new Date("2026-10-02T00:00:00Z"), brand: null, category: null, images: [], offers: [], ...over,
+});
+
+beforeEach(() => {
+  h.env.NEXT_PUBLIC_SITE_URL = "https://infinityled.com.br"; h.env.SEARCH_INDEXING = "on";
+  h.settings = {}; h.contact = { name: "Infinity Technology", whatsappDigits: null, whatsappUrl: null, email: null, legalName: null, cnpj: null, address: null };
+  h.products = []; h.categories = [];
+});
+
+describe("porta de abertura aos buscadores", () => {
+  it("fechada por padrão: domínio real SEM SEARCH_INDEXING=on continua noindex, nofollow e robots bloqueia tudo", () => {
+    h.env.SEARCH_INDEXING = "off";
+    expect(Seo.searchIndexingOpen()).toBe(false);
+    expect(Seo.robotsMeta(true)).toEqual({ index: false, follow: false });
+    expect(Seo.buildRobots()).toEqual({ rules: [{ userAgent: "*", disallow: "/" }], sitemap: undefined, host: undefined });
+  });
+  it("domínio provisório (localhost) fecha mesmo com SEARCH_INDEXING=on", () => {
+    h.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+    expect(Seo.searchIndexingOpen()).toBe(false);
+    expect(Seo.robotsMeta(true)).toEqual({ index: false, follow: false });
+    expect(Seo.buildRobots().rules).toEqual([{ userAgent: "*", disallow: "/" }]);
+  });
+  it("exige https: endereço http (IP, nome interno) nunca abre", () => {
+    h.env.NEXT_PUBLIC_SITE_URL = "http://app:3000";
+    expect(Seo.searchIndexingOpen()).toBe(false);
+    h.env.NEXT_PUBLIC_SITE_URL = "http://203.0.113.9";
+    expect(Seo.robotsMeta(true)).toEqual({ index: false, follow: false });
+  });
+  it("valor desconhecido na chave nunca abre", () => {
+    h.env.SEARCH_INDEXING = "ON ";
+    expect(Seo.searchIndexingOpen()).toBe(false);
+  });
+  it("aberta: página indexável sai index/follow; página só-noindex continua noindex", () => {
+    expect(Seo.robotsMeta(true)).toEqual({ index: true, follow: true });
+    expect(Seo.robotsMeta(false)).toEqual({ index: false, follow: true });
+  });
+  it("fechada: TODAS as metadata de página saem noindex (o robots da página não sobrescreve a porta)", async () => {
+    h.env.SEARCH_INDEXING = "off";
+    const metas = [
+      await Seo.productMetadata(product()),
+      await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null }),
+      await Seo.pageMetadata({ title: "Início", path: "/", index: true }),
+      await Seo.institutionalMetadata("contato"),
+      Seo.filteredListingMetadata("/c", false),
+    ];
+    for (const m of metas) expect(m.robots).toEqual({ index: false, follow: false });
+  });
+  it("layout raiz nasce noindex: página que esquecer de optar nunca é indexável, e não há canonical global", () => {
+    const src = readFileSync("src/app/layout.tsx", "utf8");
+    expect(src).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
+    expect(src).not.toMatch(/alternates/);
+    expect(src).toMatch(/lang="pt-BR"/);
+  });
+});
+
+/** Todo page.tsx/layout.tsx/route de src/app, caminho relativo com "/" */
+function appFiles(dir = "src/app"): string[] {
+  return readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? appFiles(p) : [relative("src/app", p).split(sep).join("/")]; });
+}
+
+describe("só as páginas públicas previstas podem ser indexadas", () => {
+  const BUILDERS = /(pageMetadata|productMetadata|categoryMetadata|institutionalMetadata|filteredListingMetadata|robotsMeta)/;
+  it("exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz", () => {
+    const optIn = appFiles().filter((f) => /(^|[/])page[.]tsx$/.test(f) && BUILDERS.test(readFileSync(join("src/app", f), "utf8"))).sort();
+    expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx", "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx"]);
+  });
+  it("nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada)", () => {
+    for (const f of appFiles().filter((x) => /[.]tsx?$/.test(x))) expect(readFileSync(join("src/app", f), "utf8"), f).not.toMatch(/robots:[ ]*[{][^}]*index:[ ]*true/);
+  });
+  it("páginas privadas e transacionais declaram noindex explícito (defesa em profundidade)", () => {
+    for (const f of ["carrinho", "checkout", "buscar", "orcamento", "entrar", "criar-conta", "minha-conta", "meus-pedidos", "esqueci-minha-senha", "redefinir-senha", "confirmar-email"]) {
+      const p = join("src/app/(storefront)", f, "page.tsx");
+      expect(readFileSync(p, "utf8"), f).toMatch(/robots:[ ]*[{][ ]*index:[ ]*false/);
+    }
+  });
+  it("robots.ts e sitemap.ts leem do serviço (e rodam sob demanda: a chave vale sem novo build)", () => {
+    expect(readFileSync("src/app/robots.ts", "utf8")).toMatch(/force-dynamic/);
+    expect(readFileSync("src/app/sitemap.ts", "utf8")).toMatch(/force-dynamic/);
+  });
+});
+
+describe("robots.txt aberto", () => {
+  it("bloqueia admin, api, conta, carrinho, checkout, pedido, busca, dev e parâmetros; libera catálogo, produto e imagens", () => {
+    const r = Seo.buildRobots();
+    const rule = r.rules[0] as { allow?: string; disallow: string[] };
+    for (const p of ["/admin", "/api", "/carrinho", "/checkout", "/pedido", "/meus-pedidos", "/minha-conta", "/entrar", "/criar-conta", "/buscar", "/dev", "/*?*"]) expect(rule.disallow).toContain(p);
+    for (const p of ["/c", "/p", "/institucional", "/uploads", "/manutencao", "/_next"]) expect(rule.disallow.some((d) => d === p || d === `${p}/`)).toBe(false);
+    expect(r.sitemap).toBe("https://infinityled.com.br/sitemap.xml");
+  });
+});
+
+describe("metadata de página", () => {
+  it("título, descrição, canonical, Open Graph e Twitter; campo sem dado é omitido", async () => {
+    const m = await Seo.pageMetadata({ title: "Manutenção de painéis de LED", path: "/manutencao", index: true, description: "  Conte o que <b>está</b> acontecendo.  " });
+    expect(m.title).toBe("Manutenção de painéis de LED");
+    expect(m.description).toBe("Conte o que está acontecendo.");
+    expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
+    expect(m.openGraph).toMatchObject({ type: "website", locale: "pt_BR", siteName: "Infinity Technology", title: "Manutenção de painéis de LED | Infinity Technology", url: "https://infinityled.com.br/manutencao" });
+    expect(m.twitter).toMatchObject({ card: "summary" });
+    const sem = await Seo.pageMetadata({ title: "X", path: "/x", index: true });
+    expect(sem).not.toHaveProperty("description");
+    expect((sem.openGraph as object)).not.toHaveProperty("images");
+  });
+  it("título absoluto ignora o modelo e a imagem vira summary_large_image com URL absoluta", async () => {
+    const m = await Seo.pageMetadata({ title: "Infinity | Peças", absoluteTitle: true, path: "/", index: true, images: [{ url: "/uploads/a.jpg", alt: "A" }] });
+    expect(m.title).toEqual({ absolute: "Infinity | Peças" });
+    expect((m.openGraph as { title: string }).title).toBe("Infinity | Peças");
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/uploads/a.jpg"] });
+  });
+  it("descrição passa de 160 caracteres → cortada", async () => {
+    const m = await Seo.pageMetadata({ title: "X", path: "/x", index: true, description: "a".repeat(400) });
+    expect((m.description as string).length).toBe(160);
+  });
+  it("listagem filtrada: canonical na versão limpa e fora do índice", async () => {
+    const m = await Seo.pageMetadata({ title: "Catálogo", path: "/c", index: false });
+    expect(m.alternates?.canonical).toBe("https://infinityled.com.br/c");
+    expect(m.robots).toEqual({ index: false, follow: true });
+  });
+  it("página privada pede sem canonical", async () => {
+    const m = await Seo.pageMetadata({ title: "Carrinho", path: "/carrinho", index: false, canonical: false });
+    expect(m).not.toHaveProperty("alternates");
+  });
+});
+
+describe("metadata de produto e categoria", () => {
+  it("sem descrição cadastrada, monta uma frase só com fatos estáveis do cadastro (nome, marca, categoria) — preço NUNCA entra", async () => {
+    const m = await Seo.productMetadata(product({ brand: { name: "DH" }, category: { name: "Pixels", slug: "pixels", parent: null } }));
+    expect(m.description).toBe("Pixel LED P3.9, marca DH · categoria Pixels. Peças para painéis de LED na Infinity Technology.");
+  });
+  it("sem marca, categoria nem preço: só o nome (nada inventado)", async () => {
+    const m = await Seo.productMetadata(product());
+    expect(m.description).toBe("Pixel LED P3.9. Peças para painéis de LED na Infinity Technology.");
+    expect(m.description).not.toMatch(/marca|categoria/);
+  });
+  it("descrição do cadastro tem prioridade; imagem principal vira OG com alt", async () => {
+    const m = await Seo.productMetadata(product({ seoDescription: "Descrição própria.", images: [{ url: "/uploads/p.jpg", alt: null, isPrimary: true }] }));
+    expect(m.description).toBe("Descrição própria.");
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/uploads/p.jpg", alt: "Pixel LED P3.9" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image" });
+  });
+  it("categoria sem descrição ganha frase com o nome real", async () => {
+    const m = await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null });
+    expect(m.description).toBe("Fontes: produtos para painéis de LED na Infinity Technology.");
+    expect(m.alternates?.canonical).toBe("https://infinityled.com.br/c/fontes");
+  });
+});
+
+describe("JSON-LD", () => {
+  it("Organization sem nenhum dado: só nome e URL", async () => {
+    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" });
+  });
+  it("placeholders [CONFIGURAR_…] e valores vazios não saem", async () => {
+    h.settings = { "seo.locality": "[CONFIGURAR_CIDADE]", "seo.same_as": "[CONFIGURAR_LINKS]", "seo.areas_served": "  ", "seo.logo_url": "" };
+    const o = await Seo.organizationJsonLd();
+    for (const k of ["address", "areaServed", "sameAs", "logo"]) expect(o).not.toHaveProperty(k);
+    expect(o["@type"]).toBe("Organization");
+  });
+  it("com endereço e cidade vira LocalBusiness; cidades atendidas e links oficiais saem limpos", async () => {
+    h.contact = { ...h.contact, address: "Rua A, 10", legalName: "Fulano MEI", cnpj: "11.222.333/0001-81", email: "oi@infinityled.com.br", whatsappDigits: "11912345678" };
+    h.settings = {
+      "seo.locality": "Campinas", "seo.region": "SP", "seo.postal_code": "13000-000", "seo.logo_url": "/logo.png",
+      "seo.areas_served": "Campinas, SP\nJundiaí\nSão Paulo\nJundiaí", "seo.same_as": "https://instagram.com/infinity\nhttp://inseguro.com\njavascript:alert(1)\nnão é link",
+    };
+    const o = await Seo.organizationJsonLd();
+    expect(o).toMatchObject({
+      "@type": "LocalBusiness", legalName: "Fulano MEI", taxID: "11.222.333/0001-81", email: "oi@infinityled.com.br", telephone: "+5511912345678",
+      address: { "@type": "PostalAddress", streetAddress: "Rua A, 10", addressLocality: "Campinas", addressRegion: "SP", postalCode: "13000-000", addressCountry: "BR" },
+      areaServed: ["Campinas, SP", "Jundiaí", "São Paulo"], sameAs: ["https://instagram.com/infinity"], logo: "https://infinityled.com.br/logo.png",
+    });
+  });
+  it("só cidade, sem endereço de rua, continua Organization (nunca inventa loja física)", async () => {
+    h.settings = { "seo.locality": "Campinas" };
+    const o = await Seo.organizationJsonLd();
+    expect(o["@type"]).toBe("Organization");
+    expect(o.address).toEqual({ "@type": "PostalAddress", addressLocality: "Campinas", addressCountry: "BR" });
+  });
+  it("WebSite: nome e idioma, sem caixa de busca (recurso aposentado pelo Google)", () => {
+    const w = Seo.websiteJsonLd("Infinity Technology");
+    expect(w).toMatchObject({ "@type": "WebSite", inLanguage: "pt-BR" });
+    expect(w).not.toHaveProperty("potentialAction");
+  });
+  it("telefone: WhatsApp sem o país ganha +55; com o país não duplica; logo só https ou caminho do site", async () => {
+    h.contact = { ...h.contact, whatsappDigits: "11912345678" };
+    expect((await Seo.organizationJsonLd()).telephone).toBe("+5511912345678");
+    h.contact = { ...h.contact, whatsappDigits: "5511912345678" };
+    expect((await Seo.organizationJsonLd()).telephone).toBe("+5511912345678");
+    for (const ruim of ["http://x.com/l.png", "javascript:alert(1)", "//evil.com/l.png", "logo"]) {
+      h.settings = { "seo.logo_url": ruim };
+      expect(await Seo.organizationJsonLd(), ruim).not.toHaveProperty("logo");
+    }
+    h.settings = { "seo.logo_url": "https://cdn.exemplo.com/l.png" };
+    expect((await Seo.organizationJsonLd()).logo).toBe("https://cdn.exemplo.com/l.png");
+  });
+  it("Product: preço, moeda, disponibilidade e marca vêm do cadastro; sem preço não há oferta; sob consulta não declara disponibilidade", () => {
+    const p = product({ brand: { name: "DH" }, images: [{ url: "/uploads/p.jpg", alt: null, isPrimary: true }] });
+    const ld = Seo.productJsonLd(p, { priceCents: 4975, availability: "in_stock" }, null) as Record<string, unknown>;
+    expect(ld).toMatchObject({ "@type": "Product", brand: { "@type": "Brand", name: "DH" }, image: ["https://infinityled.com.br/uploads/p.jpg"], offers: { price: "49.75", priceCurrency: "BRL", availability: "https://schema.org/InStock" } });
+    expect(Seo.productJsonLd(p, null, null)).not.toHaveProperty("offers");
+    expect(Seo.productJsonLd(p, { priceCents: 0, availability: "quote_only" }, null)).not.toHaveProperty("offers");
+  });
+  it("BreadcrumbList numera a partir de 1 com URLs absolutas", () => {
+    const b = Seo.breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }]) as { itemListElement: { position: number; item: string }[] };
+    expect(b.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, "https://infinityled.com.br/"], [2, "https://infinityled.com.br/c"]]);
+  });
+});
+
+describe("páginas institucionais", () => {
+  it("com texto real é indexável; placeholder, vazio e páginas sem fonte de texto não são", async () => {
+    expect(await Seo.institutionalIndexable("contato")).toBe(true);
+    expect(await Seo.institutionalIndexable("privacidade")).toBe(false);
+    h.settings = { "policies.privacy_html": "[CONFIGURAR_POLITICA]", "policies.returns_html": "   " };
+    expect(await Seo.institutionalIndexable("privacidade")).toBe(false);
+    expect(await Seo.institutionalIndexable("trocas")).toBe(false);
+    h.settings = { "policies.privacy_html": "Texto real da política." };
+    expect(await Seo.institutionalIndexable("privacidade")).toBe(true);
+    expect(await Seo.institutionalIndexable("sobre")).toBe(false);
+    expect(await Seo.institutionalIndexable("termos")).toBe(false);
+    expect(await Seo.institutionalIndexable("nao-existe")).toBe(false);
+  });
+  it("metadata: título e descrição próprios; sem texto → noindex; slug inexistente → noindex", async () => {
+    const sem = await Seo.institutionalMetadata("privacidade");
+    expect(sem.robots).toEqual({ index: false, follow: true });
+    expect(sem.title).toBe("Política de privacidade");
+    h.settings = { "policies.privacy_html": "Texto real." };
+    expect((await Seo.institutionalMetadata("privacidade")).robots).toEqual({ index: true, follow: true });
+    expect((await Seo.institutionalMetadata("xyz")).robots).toEqual({ index: false, follow: false });
+    const descricoes = Object.values(Seo.INSTITUTIONAL_PAGES).map((p) => p.description);
+    expect(new Set(descricoes).size).toBe(descricoes.length);   // nenhuma descrição repetida
+  });
+});
+
+describe("sitemap", () => {
+  it("só páginas públicas e indexáveis; nunca áreas privadas; sem parâmetros; datas só quando conhecidas", async () => {
+    h.products = [{ slug: "a", updatedAt: new Date("2026-10-02T00:00:00Z") }, { slug: "b", updatedAt: new Date("2026-10-05T00:00:00Z") }];
+    h.categories = [{ slug: "pixels", updatedAt: new Date("2026-10-03T00:00:00Z") }];
+    h.settings = { "policies.privacy_html": "Texto real." };
+    const map = await Seo.buildSitemap();
+    const urls = map.map((e) => e.url);
+    expect(urls).toEqual([
+      "https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao", "https://infinityled.com.br/c/pixels",
+      "https://infinityled.com.br/p/a", "https://infinityled.com.br/p/b", "https://infinityled.com.br/institucional/contato", "https://infinityled.com.br/institucional/privacidade",
+    ]);
+    for (const privada of Seo.PRIVATE_PATHS) expect(urls.some((u) => u.startsWith(`https://infinityled.com.br${privada}`))).toBe(false);
+    expect(urls.every((u) => !u.includes("?"))).toBe(true);
+    const by = (u: string) => map.find((e) => e.url === u)!;
+    expect(by("https://infinityled.com.br/").lastModified).toEqual(new Date("2026-10-05T00:00:00Z"));
+    expect(by("https://infinityled.com.br/p/a").lastModified).toEqual(new Date("2026-10-02T00:00:00Z"));
+    expect(by("https://infinityled.com.br/c/pixels").lastModified).toEqual(new Date("2026-10-03T00:00:00Z"));
+    expect(by("https://infinityled.com.br/institucional/privacidade").lastModified).toEqual(new Date("2026-10-01T00:00:00Z"));
+    expect(by("https://infinityled.com.br/institucional/contato")).not.toHaveProperty("lastModified");   // desconhecida → omitida
+    expect(by("https://infinityled.com.br/manutencao")).not.toHaveProperty("lastModified");
+  });
+  it("catálogo vazio: Home e catálogo sem data inventada", () => {
+    const map = Seo.composeSitemap({ products: [], categories: [], institutional: [] });
+    expect(map.map((e) => e.url)).toEqual(["https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao"]);
+    expect(map[0]).not.toHaveProperty("lastModified");
+  });
+  it("institucionais com placeholder ficam fora", async () => {
+    const urls = (await Seo.buildSitemap()).map((e) => e.url);
+    expect(urls).toContain("https://infinityled.com.br/institucional/contato");
+    expect(urls.some((u) => /privacidade|trocas|envio|garantia|sobre|termos/.test(u))).toBe(false);
+  });
+});

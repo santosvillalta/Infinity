@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props) {
   const p = await getPublicProductPage(slug);
   // produto inexistente, draft, inactive ou archived: nada indexável
   if (!p) return { title: "Produto não encontrado", robots: { index: false, follow: false } };
-  return productMetadata(p as unknown as PublicProductForSeo, bestPrice(p.offers));
+  return productMetadata(p as unknown as PublicProductForSeo);
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -28,7 +28,7 @@ export default async function ProductPage({ params }: Props) {
   if (!view || !seo) notFound();
   const best = bestPrice(view.offers);
   const defaultOffer = view.offers.find((o) => o.isDefault) ?? view.offers[0];
-  const crumbs = [{ name: "Produtos", path: "/c" }, ...(view.category ? [{ name: view.category.name, path: `/c/${view.category.slug}` }] : []), { name: view.name, path: `/p/${view.slug}` }];
+  const crumbs = [{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, ...(view.category ? [{ name: view.category.name, path: `/c/${view.category.slug}` }] : []), { name: view.name, path: `/p/${view.slug}` }];
   return (<>
     <TrackEvent type="product_view" productId={seo.id} offerId={defaultOffer?.id} />
     <JsonLd data={[

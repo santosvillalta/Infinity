@@ -9,12 +9,16 @@ import { TileGrid } from "@/components/store/product-tile";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { homeCategoryView, pickSection, tileFromCard, type PortfolioCase } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED, DEMO_PRODUCTS } from "@/components/store/home-demo";
-import { absoluteUrl } from "@/modules/seo/seo.service";
+import { pageMetadata } from "@/modules/seo/seo.service";
 
 /** Preço, estoque e disponibilidade mudam: nada de HTML estático servindo preço velho. */
 export const revalidate = 60;
 
-export const metadata = { description: "Pixels, módulos, placas receptoras e componentes para painéis de LED, com orientação técnica e manutenção de painéis.", alternates: { canonical: absoluteUrl("/") } };
+export async function generateMetadata() {
+  const { name } = await storeContact();
+  return pageMetadata({ title: `${name} | Peças e manutenção para painéis de LED`, absoluteTitle: true, path: "/", index: true,
+    description: "Pixels, módulos, placas receptoras e componentes para painéis de LED, com orientação técnica e manutenção de painéis." });
+}
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 const MAINTENANCE_HREF = MAINTENANCE_START_HREF;
