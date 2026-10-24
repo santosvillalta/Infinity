@@ -1,0 +1,6 @@
+# V-58 (2ª revisão do #107) — casos novos da prontidão por --json contra o atualizar.sh do head 4a69e36 (ANTES), 2026-10-24T00:25:07-03:00
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão lida pelo --json (não pelo texto)
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: READY no texto mas DATABASE_CONNECTION BLOCKED no JSON (o catch empilha outro) ⇒ falha
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem a linha JSON (texto só) ⇒ falha fechada
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 35 skipped (38)

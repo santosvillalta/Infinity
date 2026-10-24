@@ -162,7 +162,10 @@ usuário e banco simples; qualquer outra coisa **recusa**) e é **esse** usuári
 banco recusa com código 3) → `pg_dump` em `/opt/infinity/backups/de-<commit em produção>-para-<commit novo>-<data>.dump`
 (700/600; gravado como `.parcial` e só renomeado se o `pg_dump` terminar) **+ `….dump.migrations`**, a lista das migrations do
 banco naquele momento → marca **`ALERTA-deploy-incompleto`** → checkout → build → migrations → subida → espera
-`/api/health` → grava `/opt/infinity/em-producao` e apaga a marca. Falha em qualquer etapa (inclusive Ctrl+C) vai para
+`/api/health` → **o worker roda** (ao menos um `job.ok` depois da subida e nenhum erro de inicialização — motor do Prisma,
+banco, `fatal`; um `job.error` comum, como provedor fora, só gera AVISO) → **a prontidão conecta no banco** pela imagem de
+ferramentas (V-58: "site saudável com o worker parado" não passa calado; falha = etapa `worker`/`prontidao` no `deploys.log`,
+marca mantida) → grava `/opt/infinity/em-producao` e apaga a marca. Falha em qualquer etapa (inclusive Ctrl+C) vai para
 `/opt/infinity/deploys.log` com a **etapa**, e a mensagem diz se a loja já subiu com o código novo ou não. Enquanto a marca
 existir, o servidor está "armado" (código no commit novo): o `infinity-segredo` não reinicia a loja, e o "commit em produção" do
 próximo dump continua sendo o último que subiu. **Não há atalho sem backup**: a 1ª instalação foi feita à mão (§7). Os caminhos
@@ -200,6 +203,14 @@ nesta ordem de preferência:
   isso o prazo curto. Para voltar mais que 7 dias, o backup é o R-04.
 
 ## 10. Abrir ao público (fase 3 — não fazer antes)
+**Configurações do Cloudflare que quebram o Next.js (manter DESLIGADAS):** o Cloudflare só pode repassar o HTML, nunca
+reescrevê-lo — o React compara o HTML com o payload do servidor e, se não bater, refaz a tela.
+- **Ofuscação de endereço de e-mail** (Scrape Shield; vem LIGADA no plano Free): troca todo e-mail visível por
+  `/cdn-cgi/l/email-protection`. Em 24/10/2026 fez a linha de `/admin/orcamentos` (que mostra o e-mail do cliente) aparecer e
+  sumir logo depois; dados e consulta estavam certos. Desligada pelo dono na zona toda.
+- **Rocket Loader** (Velocidade → Otimização): reescreve os `<script>` e quebra a hidratação.
+- Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
+
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
 Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do
 Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *Origin Rules*, falar com o app sem passar pelo
@@ -225,7 +236,7 @@ proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago 
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |
 |---|---|
-| **Prisma sem motor no estágio `tools`** (worker, backup, seed, prontidão): o `deps` gera o cliente sem openssl (motor 1.1.x) e o `tools` tem libssl3 (motor 3.0.x esperado) | **contorno só no servidor** (`PRISMA_QUERY_ENGINE_LIBRARY` no `.env.production` aponta para o mesmo motor 1.1.x que o app usa; todos os jobs `job.ok` depois). Correção no `Dockerfile` (openssl antes do `prisma generate`) em PR próprio, com revisão; ao entrar, apagar a linha do contorno e rodar o `infinity-atualizar` na MESMA sessão, nessa ordem ([`R-141_PRISMA_MOTOR_IMAGEM.md`](R-141_PRISMA_MOTOR_IMAGEM.md)) |
+| ~~**Prisma sem motor no estágio `tools`**~~ **resolvido** (#105; aplicado no servidor em 23/10/2026 na `main` `47a76cf`, contorno removido, 14 jobs `job.ok`; o `infinity-atualizar` agora confere o worker — V-58). Histórico: (worker, backup, seed, prontidão): o `deps` gerava o cliente sem openssl (motor 1.1.x) e o `tools` tinha libssl3 (motor 3.0.x esperado) | era **contorno só no servidor** (`PRISMA_QUERY_ENGINE_LIBRARY` no `.env.production` aponta para o mesmo motor 1.1.x que o app usa; todos os jobs `job.ok` depois). Correção no `Dockerfile` (openssl antes do `prisma generate`) em PR próprio, com revisão; ao entrar, apagar a linha do contorno e rodar o `infinity-atualizar` na MESMA sessão, nessa ordem ([`R-141_PRISMA_MOTOR_IMAGEM.md`](R-141_PRISMA_MOTOR_IMAGEM.md)) |
 | Chave SSH do PC do dono sem frase-senha (o agente a usa sem interação) | quem usar o Windows logado do dono entra no servidor; PC com senha e bloqueado; §8 item 1 (chave nova só do dono, apagar a do agente) — **decisão do dono** |
 | `sudo` sem senha + grupo `docker` para `infinity` | quem tem a chave lê todos os segredos (§8); `sudo` com senha e giro dos segredos depois — **decisão do dono** |
 | Outro cliente do Cloudflare pode apontar o domínio dele para este IP | nginx recusa host desconhecido, mas Host/SNI trocado por *Origin Rules* passa; fase 0: senha de porta; **condição da fase 3**: *Authenticated Origin Pulls* por zona (§10) |
