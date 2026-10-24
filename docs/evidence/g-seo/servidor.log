@@ -1,0 +1,12 @@
+# Gate G-SEO na produção (main e92c969, SEARCH_INDEXING ausente do .env = off), 24/10/2026 ~08:47
+# A senha de porta é só do dono: a conferência do app foi feita NO servidor, direto em 127.0.0.1:3000 com Host do domínio
+# (o nginx só acrescenta a senha de porta e o X-Robots-Tag); de fora, o que o Cloudflare/nginx servem sem senha.
+App — /robots.txt:   User-Agent: * / Disallow: /   (sem linha Sitemap)
+App — /sitemap.xml:  200, <urlset> vazio
+App — home:          <meta name="robots" content="noindex, nofollow"/>
+App — produto (/p/pixel-led-p3-9-outdoor): 404 — todos os produtos de produção estão em RASCUNHO; a página 404 traz
+                     <meta name="robots" content="noindex"/> e "noindex, nofollow"
+De fora — /robots.txt (servido pelo nginx): User-agent: * / Disallow: /
+De fora — cabeçalho:  x-robots-tag: noindex, nofollow
+grep -c ^SEARCH_INDEXING .env.production = 0
+Pendente: repetir com um produto PUBLICADO quando houver (a página de produto real com noindex).
