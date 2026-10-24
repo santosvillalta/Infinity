@@ -42,3 +42,7 @@
  ✓ tests/db/catalog-import.test.ts (37 tests) 118124ms
  ✓ src/lib/__tests__/csv.test.ts (11 tests) 46ms
       Tests  48 passed (48)
+# depois da correção R1–R4
+ ✓ tests/db/catalog-import.test.ts (41 tests) 306053ms
+ ✓ src/lib/__tests__/csv.test.ts (11 tests) 23ms
+      Tests  52 passed (52)

@@ -37,3 +37,14 @@
      → expected '' to match /gtin: valores diferentes/
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
       Tests  2 failed | 35 skipped (37)
+# re-revisão do #115 (R1–R4) — contra fb371cb4, antes da correção
+   × planilha de produtos — desfazer e ida e volta > R1: a mesma planilha muda o custo de uma PEÇA e o preço de um KIT com essa peça — aplica (não trava) 13945ms
+     → O custo de TPL-KIT mudou desde a prévia. Nada foi aplicado: envie a planilha de novo para gerar uma prévia nova.
+   × planilha de produtos — desfazer e ida e volta > R2: SKU '123' com mais de um candidato ('0123' e '00123') — erro lista TODOS, sem sugerir um só 4784ms
+     → expected 'sku: o Excel tirou os zeros do começo…' to match /00123/
+   × planilha de produtos — desfazer e ida e volta > R3: GTIN-8 que o Excel salvou sem o zero (01234565 → 1234565) não muda; 7 dígitos sem par é erro citando o Excel 17629ms
+     → expected [ Array(1) ] to deeply equal []
+   × planilha de produtos — desfazer e ida e volta > R4: preço CRIADO pela planilha num rascunho que o dono publicou depois — o desfazer não o desativa e avisa 6164ms
+     → expected '' to match /TPL-A: .*preço.*publicado/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 37 skipped (41)

@@ -159,8 +159,8 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     // notação do Excel: decidida no serviço (bate com o código atual = não mexe; senão erro) — M2 da revisão do #115
     if (EXCEL_SCIENTIFIC.test(gtinRaw)) gtinExcel = gtinRaw;
     else if (/e\+?\d/i.test(gtinRaw) || /[.,]/.test(gtinRaw)) fail("gtin", "o Excel converteu o código de barras em número. Formate a coluna como Texto e digite de novo.");
-    // tamanho exato (8, 12, 13 ou 14) conferido no serviço, depois de reconhecer o zero que o Excel tira do começo (N1)
-    else if (!/^\d{8,14}$/.test(gtinRaw)) fail("gtin", "o código de barras tem 8, 12, 13 ou 14 dígitos.");
+    // tamanho exato (8, 12, 13 ou 14) conferido no serviço, depois de reconhecer o zero que o Excel tira do começo (N1; R3: GTIN-8 → 6–7)
+    else if (!/^\d{6,14}$/.test(gtinRaw)) fail("gtin", "o código de barras tem 8, 12, 13 ou 14 dígitos.");
     else gtin = gtinRaw;
   }
   const modeRaw = get("forma_de_venda").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

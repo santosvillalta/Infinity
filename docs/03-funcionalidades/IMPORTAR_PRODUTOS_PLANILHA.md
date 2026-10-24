@@ -401,3 +401,12 @@ de 8/12/13/14 = erro. **N3** GTIN do Excel numa linha e GTIN digitado em outra d
 **N2** os logs de prova entram no PR (`git add -f`; `after-review2.log`). **N4** (sugestão, não feita): aumento grande de estoque
 (> 30%) não pede o "Conferi" — só a queda, que é o erro provável (contar em pacotes); a busca do SKU sem zeros não usa índice
 (aceitável com o catálogo atual).
+
+**Re-revisão do delta (head `fb371cb`)** — CORREÇÃO OBRIGATÓRIA por um item, corrigido com teste antes/depois:
+**R1** (MÉDIA, nascido do conserto do B3): planilha que muda o custo de uma peça E o preço de um kit com essa peça travava sempre
+(o "Aplicar" já tinha gravado o custo novo da peça quando conferia o kit). Agora o custo visto na prévia é conferido para TODAS as
+linhas ANTES de gravar qualquer uma. **R2** SKU sem zeros com mais de um candidato (`0123`, `00123`): o erro lista todos e não
+sugere nenhum. **R3** GTIN-8 com zero na frente (`01234565` → `1234565`): mesma regra do N1. **R4** preço criado pela planilha num
+rascunho que o dono publicou depois: o desfazer não o desativa (avisa). **Residuais:** R5 (contagem do painel cuja transação ficou
+aberta da prévia até o "Aplicar" — teórico, R-144); na prévia, o aviso de margem de um kit usa o custo ATUAL das peças, não o custo
+novo que vem na mesma planilha (só aviso; nenhum valor gravado depende disso).

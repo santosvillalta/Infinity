@@ -67,7 +67,9 @@ type BigItem = { text: string; cost?: true };
 type CatalogSummary = { version: 1; counts: CatalogCounts; plans: SkuPlan[]; bigItems: (BigItem | string)[]; applied?: AppliedOp[]; rollback?: { done: string[]; skipped: string[] } };
 type AppliedOp = { sku: string; productId: string; createdProduct: boolean; createdOfferIds: string[]; fields: SkuPlan["patch"];
   prices: { channelPriceId: string; before: number | null; after: number; created: boolean }[]; cost: { before: number | null; after: number; costId: string } | null;
-  stock: { movementId: string; delta: number } | null };
+  stock: { movementId: string; delta: number } | null;
+  /** situação do produto na hora do "Aplicar" (R4: preço criado num rascunho que o dono publicou depois não é desativado) */
+  statusAtApply?: ProductStatus };
 
 /** id vindo do formulário: texto que não é uuid nunca chega ao SQL (vira "não encontrada", não erro de banco). */
 const assertImportId = (id: string) => { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new NotFoundError("Importação"); };
@@ -174,8 +176,9 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
     const p = bySku.get(key) ?? null;
     // M2 da revisão do #115: código só com números que o Excel salvou sem os zeros do começo ("00123" → "123") nunca vira produto novo
     if (!p && /^\d+$/.test(key)) {
-      const zeros = (await db.product.findMany({ where: { sku: { endsWith: key } }, select: { sku: true } })).find((x) => new RegExp(`^0+${key}$`).test(x.sku));
-      if (zeros) { finishWithErrors(rows, views, [`sku: o Excel tirou os zeros do começo do código — o produto ${zeros.sku} já existe. Corrija para ${zeros.sku} (formate a coluna sku como Texto no Excel).`]); continue; }
+      // R2: TODOS os candidatos, sem sugerir um só (com "0123" e "00123", sugerir o 1º podia mandar o preço para o produto errado)
+      const zeros = (await db.product.findMany({ where: { sku: { endsWith: key } }, select: { sku: true }, orderBy: { sku: "asc" } })).filter((x) => new RegExp(`^0+${key}$`).test(x.sku)).map((x) => x.sku);
+      if (zeros.length) { finishWithErrors(rows, views, [`sku: o Excel pode ter tirado os zeros do começo deste código — já existe ${zeros.length === 1 ? "o produto" : "os produtos"} ${zeros.join(", ")}. Confira qual é o certo e escreva o código completo (formate a coluna sku como Texto no Excel).`]); continue; }
     }
     // N3: GTIN do Excel numa linha e GTIN digitado em outra do mesmo produto = valores diferentes (nunca "não mexe" e troca ao mesmo tempo)
     if (merged.gtin && merged.gtinExcel) { skuErrors.push(`gtin: valores diferentes nas linhas ${rows.map((r) => r.line).join(", ")} do mesmo produto.`); delete merged.gtinExcel; }
@@ -404,6 +407,13 @@ export async function applyCatalogImport(user: SessionUser, importId: string, op
     if (summary.plans.some((p) => p.cost)) requirePermission(user, "costs.write");
     if (summary.plans.some((p) => p.stock)) requirePermission(user, "inventory.write");
     await lockProductRows(tx, summary.plans.flatMap((p) => (p.productId ? [p.productId] : [])));
+    // B3 + R1 da re-revisão do #115: o custo visto na prévia é conferido para TODAS as linhas ANTES de gravar qualquer uma — senão a
+    // própria planilha (custo novo de uma peça) "muda" o custo do kit que usa a peça e a aplicação trava para sempre
+    for (const plan of summary.plans) {
+      if (plan.costSeen === undefined || !plan.productId) continue;
+      const p = await tx.product.findUniqueOrThrow({ where: { id: plan.productId }, select: { id: true, kind: true } });
+      if (!same(p.kind === "bundle" ? await bundleCostAt(p.id, new Date(), tx) : await costAt(p.id, new Date(), tx), plan.costSeen)) throw stale(plan.sku, "O custo");
+    }
     const site = await tx.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
     const applied: AppliedOp[] = [];
     for (const plan of summary.plans) applied.push(await applyPlan(tx, user, plan, { id: site.id, code: "site" }, imp.id, imp.fileName));
@@ -424,12 +434,11 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
     if (await tx.product.findUnique({ where: { slug: plan.create.slug }, select: { id: true } })) throw stale(plan.sku, "O endereço do produto");
     if (plan.create.input.gtin && (await tx.product.findUnique({ where: { gtin: plan.create.input.gtin }, select: { id: true } }))) throw stale(plan.sku, "O código de barras");
     const created = await createProductTx(tx, user, plan.create.input, plan.create.slug, { offers: plan.create.offers, importId });
-    op.productId = created.id; op.createdProduct = true;
+    op.productId = created.id; op.createdProduct = true; op.statusAtApply = ProductStatus.draft;
   } else {
     const p = await tx.product.findUnique({ where: { id: plan.productId! } });
     if (!p || p.deletedAt) throw stale(plan.sku, "O produto");
-    liveStatus = p.status;
-    if (plan.costSeen !== undefined && !same(p.kind === "bundle" ? await bundleCostAt(p.id, new Date(), tx) : await costAt(p.id, new Date(), tx), plan.costSeen)) throw stale(plan.sku, "O custo");
+    liveStatus = p.status; op.statusAtApply = p.status;
     const current = p as unknown as Record<string, unknown>;
     if (plan.patch && Object.keys(plan.patch).length) {
       for (const [k, ch] of Object.entries(plan.patch)) if (!same(current[k], ch!.before)) throw stale(plan.sku, FIELD_LABEL[k as DbField]);
@@ -542,6 +551,11 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
         const cp = await tx.channelPrice.findUnique({ where: { id: pr.channelPriceId }, include: { offer: true, tiers: true } });
         if (cp && keptOffers.has(cp.offerId ?? "")) continue;   // a opção ficou (aviso acima)
         if (!cp || !cp.offer || cp.regularPriceCents !== pr.after) { skipped.push(`${op.sku}: preço mudou depois da planilha.`); continue; }
+        // R4: preço que a planilha CRIOU num rascunho que o dono publicou depois — desativá-lo tiraria o produto de venda: fica
+        if (pr.created && op.statusAtApply === ProductStatus.draft && prod.status !== ProductStatus.draft) {
+          skipped.push(`${op.sku}: o preço da opção de ${cp.offer.packQty} foi criado pela planilha e o produto foi publicado depois — ficou como está.`);
+          continue;
+        }
         const regular = pr.created ? pr.after : pr.before!;
         const data = { regularPriceCents: regular, promoPriceCents: cp.promoPriceCents, promoStartsAt: cp.promoStartsAt, promoEndsAt: cp.promoEndsAt,
           wholesalePriceCents: cp.wholesalePriceCents, wholesaleMinQty: cp.wholesaleMinQty, isActive: pr.created ? false : cp.isActive, needsReview: false };

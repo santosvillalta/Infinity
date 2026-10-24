@@ -439,6 +439,48 @@ describe("planilha de produtos — desfazer e ida e volta", () => {
     expect((await rowOf(p.importId, "TPL-A")).errors.join(" ")).toMatch(/gtin: valores diferentes/);
   });
 
+  // ---------------- re-revisão do #115 (R1–R4)
+  it("R1: a mesma planilha muda o custo de uma PEÇA e o preço de um KIT com essa peça — aplica (não trava)", async () => {
+    const kit = await createProduct(admin, { sku: "TPL-KIT", name: "Kit de teste", kind: "bundle" });
+    await db.bundleItem.create({ data: { bundleProductId: kit.id, componentProductId: pA, quantity: 2 } });
+    const off = await db.productOffer.create({ data: { productId: kit.id, label: "Unidade", packQty: 1, isDefault: true } });
+    await setChannelPrice(admin, { channelCode: "site", offerId: off.id, regularPriceCents: 500 });
+    const p = await preview([{ sku: "TPL-A", custo_por_peca: "0,60" }, { sku: "TPL-KIT", preco_site: "5,50" }]);
+    const r = await C.applyCatalogImport(admin, p.importId);
+    expect(r).toMatchObject({ prices: 1, costs: 1 });
+    expect(await costAt(pA)).toBe(60);
+    expect(await priceOf("TPL-KIT", 1)).toBe(550);
+  });
+
+  it("R2: SKU '123' com mais de um candidato ('0123' e '00123') — erro lista TODOS, sem sugerir um só", async () => {
+    await createProduct(admin, { sku: "0123", name: "Produto zero um", kind: "simple" });
+    await createProduct(admin, { sku: "00123", name: "Produto zero dois", kind: "simple" });
+    const p = await preview([{ sku: "123", preco_site: "10,00" }]);
+    const e = (await rowOf(p.importId, "123")).errors.join(" ");
+    expect(e).toMatch(/0123/);
+    expect(e).toMatch(/00123/);
+    expect(e).not.toMatch(/Corrija para/);
+  });
+
+  it("R3: GTIN-8 que o Excel salvou sem o zero (01234565 → 1234565) não muda; 7 dígitos sem par é erro citando o Excel", async () => {
+    await db.product.update({ where: { id: pA }, data: { gtin: "01234565" } });
+    const p = await preview([{ sku: "TPL-A", gtin: "1234565", preco_site: "90,00" }, { sku: "TPL-NOVO", nome: "Produto novo de teste", gtin: "7654321" }]);
+    const a = await rowOf(p.importId, "TPL-A");
+    expect(a.errors).toEqual([]);
+    expect(a.warnings.join(" ")).toMatch(/zero.*não mexe/);
+    expect((await rowOf(p.importId, "TPL-NOVO")).errors.join(" ")).toMatch(/Excel/);
+  });
+
+  it("R4: preço CRIADO pela planilha num rascunho que o dono publicou depois — o desfazer não o desativa e avisa", async () => {
+    const off500 = await db.productOffer.create({ data: { productId: pA, label: "500 unidades", packQty: 500 } });
+    const p = await preview([{ sku: "TPL-A", qtd_por_pacote: "500", preco_site: "350,00" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    await db.product.update({ where: { id: pA }, data: { status: "active" } });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-A: .*preço.*publicado/);
+    expect(await db.channelPrice.findFirstOrThrow({ where: { offerId: off500.id } })).toMatchObject({ regularPriceCents: 35000, isActive: true });
+  });
+
   it("M2: código (sku) só com números que perdeu os zeros no Excel ('123' para '00123') é ERRO, nunca produto novo por engano", async () => {
     await createProduct(admin, { sku: "00123", name: "Produto de teste com zeros", kind: "simple" });
     const p = await preview([{ sku: "123", preco_site: "10,00" }]);
