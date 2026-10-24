@@ -86,13 +86,24 @@ export async function createProduct(user: Actor, raw: unknown) {
   if (await skuExists(input.sku)) throw new ConflictError(`SKU ${input.sku} já existe`, "sku");
   const slug = input.slug ?? slugify(input.name);
   if (await slugExists(slug)) throw new ConflictError(`Slug ${slug} já existe`, "slug");
-  return db.$transaction(async (tx) => {
-    const created = await tx.product.create({ data: { ...input, slug, status: ProductStatus.draft } });
-    // toda peça simples nasce com a oferta "Unidade" (pack 1) para poder receber preço
-    if (created.kind === "simple") await tx.productOffer.create({ data: { productId: created.id, label: "Unidade", packQty: 1, isDefault: true } });
-    await audit({ ...actorCtx(user), action: "product.created", entityType: "product", entityId: created.id, after: { sku: created.sku, name: created.name } }, tx);
-    return created;
-  });
+  return db.$transaction((tx) => createProductTx(tx, user, input, slug));
+}
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+/**
+ * Miolo de `createProduct` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): produto SEMPRE
+ * em rascunho, com auditoria. Sem `offers`, a peça simples nasce com a oferta "Unidade" (pack 1); a planilha passa as opções que
+ * vieram nas linhas. Quem chama já validou o `input` (zod), a permissão e a unicidade de SKU e slug.
+ */
+export async function createProductTx(tx: Tx, user: Actor, input: ProductInput, slug: string, opts: { offers?: { label: string; packQty: number; isDefault: boolean }[]; importId?: string } = {}) {
+  const created = await tx.product.create({ data: { ...input, slug, status: ProductStatus.draft } });
+  // toda peça simples nasce com a oferta "Unidade" (pack 1) para poder receber preço
+  const offers = opts.offers ?? (created.kind === "simple" ? [{ label: "Unidade", packQty: 1, isDefault: true }] : []);
+  for (const o of offers) await tx.productOffer.create({ data: { productId: created.id, label: o.label, packQty: o.packQty, isDefault: o.isDefault } });
+  await audit({ ...actorCtx(user), action: "product.created", entityType: "product", entityId: created.id,
+    after: { sku: created.sku, name: created.name, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  return created;
 }
 
 export async function updateProduct(user: Actor, id: string, raw: unknown) {
@@ -108,17 +119,23 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
       seoTitle: patch.seoTitle, seoDescription: patch.seoDescription, brandName });
     if (found.length) throw onStoreError(found, "status");
   }
+  return db.$transaction((tx) => updateProductTx(tx, user, id, patch, before as unknown as Record<string, unknown>));
+}
+
+/**
+ * Miolo de `updateProduct` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): grava o patch e
+ * audita só o que mudou. Quem chama já validou o patch (zod), a permissão e a regra do texto provisório em produto na loja.
+ */
+export async function updateProductTx(tx: Tx, user: Actor, id: string, patch: ProductUpdate, before: Record<string, unknown>, opts: { importId?: string } = {}) {
   const data: Prisma.ProductUpdateInput = { ...patch, category: undefined, brand: undefined } as Prisma.ProductUpdateInput;
   if ("categoryId" in patch) data.category = patch.categoryId ? { connect: { id: patch.categoryId } } : { disconnect: true };
   if ("brandId" in patch) data.brand = patch.brandId ? { connect: { id: patch.brandId } } : { disconnect: true };
   delete (data as Record<string, unknown>).categoryId; delete (data as Record<string, unknown>).brandId;
-  return db.$transaction(async (tx) => {
-    const updated = await tx.product.update({ where: { id }, data });
-    const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => (before as Record<string, unknown>)[k] !== v));
-    await audit({ ...actorCtx(user), action: "product.updated", entityType: "product", entityId: id,
-      before: Object.fromEntries(Object.keys(changed).map((k) => [k, (before as Record<string, unknown>)[k]])), after: changed }, tx);
-    return updated;
-  });
+  const updated = await tx.product.update({ where: { id }, data });
+  const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => before[k] !== v));
+  await audit({ ...actorCtx(user), action: "product.updated", entityType: "product", entityId: id,
+    before: Object.fromEntries(Object.keys(changed).map((k) => [k, before[k]])), after: { ...changed, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  return updated;
 }
 
 export type ChecklistItem = { key: string; label: string; ok: boolean; required: boolean; hint: string; tab: "informacoes" | "venda" | "estoque" | "fotos" | "medidas" | "seo" };
@@ -180,11 +197,15 @@ export async function setProductStatus(user: Actor, id: string, status: ProductS
     const provisorio = checklist.find((i) => i.key === "placeholder" && !i.ok);
     if (falta) throw new ValidationError(`Este produto ainda não pode aparecer na loja porque falta: ${falta}.${provisorio ? ` ${provisorio.hint}` : ""} Não é possível ativar.`, "status");
   }
-  return db.$transaction(async (tx) => {
-    const updated = await tx.product.update({ where: { id }, data: { status } });
-    await audit({ ...actorCtx(user), action: "product.status.changed", entityType: "product", entityId: id, before: { status: before.status }, after: { status } }, tx);
-    return updated;
-  });
+  return db.$transaction((tx) => setProductStatusTx(tx, user, id, before.status, status));
+}
+
+/** Miolo de `setProductStatus` (o painel e o desfazer da planilha, que só ARQUIVA): quem chama já conferiu o checklist quando ativa. */
+export async function setProductStatusTx(tx: Tx, user: Actor, id: string, from: ProductStatus, status: ProductStatus, opts: { importId?: string } = {}) {
+  const updated = await tx.product.update({ where: { id }, data: { status } });
+  await audit({ ...actorCtx(user), action: "product.status.changed", entityType: "product", entityId: id, before: { status: from },
+    after: { status, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  return updated;
 }
 
 /** Produto com histórico (pedidos) nunca é apagado: vira archived (regra 11/FK RESTRICT). */
@@ -198,12 +219,15 @@ export async function addOffer(user: Actor, productId: string, raw: unknown) {
   const dup = await db.productOffer.findUnique({ where: { productId_packQty: { productId, packQty: input.packQty } } });
   if (dup) throw new ConflictError(`Já existe oferta com ${input.packQty} unidade(s)`, "packQty");
   if (input.isActive) await assertOfferLabelOnStore(productId, input.label);
-  return db.$transaction(async (tx) => {
-    if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
-    const o = await tx.productOffer.create({ data: { ...input, productId } });
-    await audit({ ...actorCtx(user), action: "product.offer.added", entityType: "product", entityId: productId, after: input }, tx);
-    return o;
-  });
+  return db.$transaction((tx) => addOfferTx(tx, user, productId, input));
+}
+
+/** Miolo de `addOffer` (o painel e a planilha): quem chama já validou a oferta, a duplicidade do pack e o rótulo em produto na loja. */
+export async function addOfferTx(tx: Tx, user: Actor, productId: string, input: OfferInput, opts: { importId?: string } = {}) {
+  if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
+  const o = await tx.productOffer.create({ data: { ...input, productId } });
+  await audit({ ...actorCtx(user), action: "product.offer.added", entityType: "product", entityId: productId, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  return o;
 }
 
 export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
@@ -213,12 +237,15 @@ export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
   if (!before) throw new NotFoundError("Oferta");
   // só o que muda (rótulo novo ou reativação): rótulo antigo não trava outras edições, como em updateProduct
   if ((input.label !== undefined || input.isActive === true) && (input.isActive ?? before.isActive)) await assertOfferLabelOnStore(before.productId, input.label ?? before.label);
-  return db.$transaction(async (tx) => {
-    if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
-    const o = await tx.productOffer.update({ where: { id: offerId }, data: input });
-    await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: input }, tx);
-    return o;
-  });
+  return db.$transaction((tx) => updateOfferTx(tx, user, before, input));
+}
+
+/** Miolo de `updateOffer` (o painel e o desfazer da planilha, que só DESATIVA a opção que criou). */
+export async function updateOfferTx(tx: Tx, user: Actor, before: { id: string; productId: string }, input: Partial<OfferInput>, opts: { importId?: string } = {}) {
+  if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
+  const o = await tx.productOffer.update({ where: { id: before.id }, data: input });
+  await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  return o;
 }
 
 export async function addAlias(user: Actor, productId: string, raw: unknown) {

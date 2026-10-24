@@ -1,0 +1,15 @@
+Error: Cannot find module '@/modules/imports/catalog-import.service' imported from '<repo>
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/catalog-import.test.ts:10:31
+      8| import { runSeed } from "../../prisma/seed/seed";
+      9| import { roles } from "@config/roles";
+     10| import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
+       |                               ^
+     11| import { createProduct, setProductStatus, addImage } from "@/modules/p…
+     12| import { setChannelPrice } from "@/modules/pricing/pricing.service";
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  03:25:30
+   Duration  8.79s (transform 2.31s, setup 59ms, collect 0ms, tests 0ms, environment 0ms, prepare 455ms)

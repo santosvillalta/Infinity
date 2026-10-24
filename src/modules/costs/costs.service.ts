@@ -6,7 +6,8 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 
 /** Leitor do banco: o cliente global ou a transação de quem chama (a venda lê o custo DENTRO da própria transação). */
-type Reader = Db | Parameters<Parameters<Db["$transaction"]>[0]>[0];
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+type Reader = Db | Tx;
 
 export const costInputSchema = z.object({
   productId: z.string().uuid(),
@@ -46,15 +47,23 @@ export async function setProductCost(user: SessionUser, raw: unknown) {
   if (!p || p.deletedAt) throw new NotFoundError("Produto");
   if (p.kind === "bundle") throw new ValidationError("Custo de kit é derivado dos componentes (bundle_calc) — informe o custo das peças", "productId");
   const validFrom = input.validFrom ?? new Date();
-  return db.$transaction(async (tx) => {
-    const current = await tx.productCost.findFirst({ where: { productId: input.productId, validTo: null }, orderBy: { validFrom: "desc" } });
-    if (current && current.validFrom > validFrom) throw new ValidationError("Nova vigência não pode ser anterior à vigência atual — o histórico não é reescrito", "validFrom");
-    if (current) await tx.productCost.update({ where: { id: current.id }, data: { validTo: validFrom } });
-    const c = await tx.productCost.create({ data: { productId: input.productId, unitCostCents: input.unitCostCents, validFrom, source: "manual", note: input.note, createdById: user.id } });
-    await audit({ actorType: "user", actorId: user.id, action: "product.cost.set", entityType: "product", entityId: input.productId,
-      before: current ? { unitCostCents: current.unitCostCents, validFrom: current.validFrom } : null, after: { unitCostCents: c.unitCostCents, validFrom, note: input.note } }, tx);
-    return c;
-  });
+  return db.$transaction((tx) => setProductCostTx(tx, user, { productId: input.productId, unitCostCents: input.unitCostCents, validFrom, note: input.note }));
+}
+
+/**
+ * Miolo de `setProductCost` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): fecha a vigência
+ * atual e cria a nova, com auditoria. Quem chama já conferiu a permissão, o produto (não é kit) e o valor.
+ */
+export async function setProductCostTx(tx: Tx, user: SessionUser, input: { productId: string; unitCostCents: number; validFrom: Date; note?: string; source?: "manual" | "spreadsheet"; importId?: string }) {
+  const { productId, unitCostCents, validFrom, note } = input;
+  const current = await tx.productCost.findFirst({ where: { productId, validTo: null }, orderBy: { validFrom: "desc" } });
+  if (current && current.validFrom > validFrom) throw new ValidationError("Nova vigência não pode ser anterior à vigência atual — o histórico não é reescrito", "validFrom");
+  if (current) await tx.productCost.update({ where: { id: current.id }, data: { validTo: validFrom } });
+  const c = await tx.productCost.create({ data: { productId, unitCostCents, validFrom, source: input.source ?? "manual", note, createdById: user.id, importId: input.importId ?? null } });
+  await audit({ actorType: "user", actorId: user.id, action: "product.cost.set", entityType: "product", entityId: productId,
+    before: current ? { unitCostCents: current.unitCostCents, validFrom: current.validFrom } : null,
+    after: { unitCostCents: c.unitCostCents, validFrom, note, ...(input.importId ? { importId: input.importId } : {}) } }, tx);
+  return c;
 }
 
 export async function listCosts(user: SessionUser, productId: string) {
