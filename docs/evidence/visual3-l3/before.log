@@ -1,0 +1,22 @@
+== Lote L3 — ANTES do código (main e92c969): o teste novo falha pelo motivo certo (telas antigas; funções de rótulo ainda não existem)
+== vitest run src/components/admin/__tests__/l3-painel-quebrado.test.ts
+   × Custos: o campo 'Novo custo' aparece inteiro > a coluna tem largura mínima e o campo de valor também (não vira um quadradinho com 'R:') 10ms
+   × Importação > lista: tabela do painel (vira cartão no celular), situação em selo e âmbar do tema 1ms
+   × Importação > detalhe: tabelas do painel, situação da linha em selo, plurais certos e 'Desfazer' com cara de perigo 1ms
+   × importProblemText: troca só os códigos, nunca a informação > pending_confirmation, ambiguous e (NEEDS_REVIEW) viram texto simples 1ms
+   × importProblemText: troca só os códigos, nunca a informação > o resto do texto passa igual; vazio continua vazio 0ms
+   × Integrações: 'Outras integrações' vira cartão no celular > usa a tabela do painel, situação em selo e âmbar do tema 1ms
+   × Pedido: histórico em português > a tela usa orderHistoryLabel e a observação interna tem nome e altura de 3 linhas 1ms
+   × Pedido: histórico em português > códigos de significado claro viram frase 1ms
+   × Pedido: histórico em português > código sem tradução segura continua aparecendo como código (nada de frase inventada — R-101) 1ms
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<TD label="Novo custo" m="wide" class…/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<DataTable/
+AssertionError: expected 'import { notFound } from "next/naviga…' to match /<DataTable/
+TypeError: importProblemText is not a function
+TypeError: importProblemText is not a function
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<DataTable/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /orderHistoryLabel\(h\.action\)/
+TypeError: orderHistoryLabel is not a function
+TypeError: orderHistoryLabel is not a function
+ Test Files  1 failed (1)
+      Tests  9 failed (9)

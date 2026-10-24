@@ -42,6 +42,7 @@
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
+| | [`UIUX_L3_PAINEL_QUEBRADO.md`](03-funcionalidades/UIUX_L3_PAINEL_QUEBRADO.md) | lote L3 da auditoria de design: Custos, Importação, Integrações e histórico do pedido sem cara de quebrado (só apresentação): impacto, falhas e rollback | referência |
 | | [`UIUX_MENU_E_LINKS.md`](03-funcionalidades/UIUX_MENU_E_LINKS.md) | menu do painel em 8 grupos (mesmas rotas e permissões) e estilo único de link, com foco visível e contraste AA calculado: impacto, falhas e rollback | referência |
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
