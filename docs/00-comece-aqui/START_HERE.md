@@ -48,7 +48,7 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
   (`truncateAll`, `reset.sh`, `playwright.config.ts`) RECUSAM qualquer outro nome — não enfraqueça essa trava.
 - Migrations: `pnpm db:migrate` (= `prisma migrate deploy`, o mesmo da produção) · `pnpm db:migrate:status` · seed: `pnpm db:seed`.
 - Migrations são ADITIVAS; nunca edite uma migration já aplicada. Rollback = script manual por migration
-  (ex.: [`../rollback`](../rollback)) + rollback do código.
+  (ex.: [`../rollback`](../rollback); as anteriores a `20261006` e as do SEC-01 ficam em `scripts/dev/rollback-*.sql`) + rollback do código.
 
 ## 6. Comandos do dia a dia
 | Comando | Uso |

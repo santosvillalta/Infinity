@@ -96,9 +96,10 @@ Cada regra vale só quando o diff toca o assunto. Uma regra por lição.
   internas, sem 2º fator). E toda tela que recebe um e-mail digitado responde igual para livre e ocupado. Ver `infinity-secure-change` §2.
 - **Job e data de negócio** (V-57, #102): confira em que contêiner o job roda (volumes, permissões); sem alcançar o arquivo, ele
   recusa apagar a linha. `updated_at` nunca é data fiscal ou de retenção. Ver `infinity-secure-change` §2.
-- **Imagem, script de produção, CDN e navegador** (V-58 a V-62): Dockerfile ou estágio sem prova no CI; trava em shell que passa com
-  entrada vazia ou com booleano concatenado; recurso do CDN que reescreve HTML; nome de classe ou atributo que bloqueador de anúncio
-  esconde. Ver `infinity-secure-change` §3.1.
+- **Imagem, script de produção, CDN e navegador** (V-58 a V-62): Dockerfile ou estágio sem prova; trava em shell que passa com entrada
+  vazia ou com booleano concatenado; recurso do CDN que reescreve HTML; nome de classe ou atributo que bloqueador de anúncio esconde.
+  Para o Dockerfile, a prova aceita é o **log do `scripts/ci/docker-image-smoke.sh`** em `docs/evidence/<item>/` (manual enquanto o CI não
+  tiver Docker); "o CI passou" não prova, porque o CI não sobe o estágio `tools`. Ver `infinity-secure-change` §3.1.
 - **Teste que estoura o prazo sob carga** (V-54, #94/#96/#106): confirme que é carga (repetição com a fila calma passa), que o ajuste
   é `test.slow()` só no teste pesado, com justificativa, e que a asserção de segurança continua inteira. Falha com o PC calmo não é lentidão.
 

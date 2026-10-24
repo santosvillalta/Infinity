@@ -120,8 +120,8 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 
 ## Checagem de produção (CDN, monitor e navegadores)
 Itens que a revisão do código não pega; conferir **no ar**, com data e responsável, antes de abrir ao público (lições V-60, V-61 e V-62):
-- [ ] **Monitor externo do `/api/health`** ativo e avisando o dono (passo a passo em [`IMPLANTACAO_SERVIDOR.md`](IMPLANTACAO_SERVIDOR.md), monitor externo). Em 23/10/2026 o servidor foi desligado duas vezes pelo provedor e ninguém soube por 1h30. Se o desligamento se repetir, avaliar troca de provedor ou plano.
-- [ ] **Cloudflare não reescreve HTML:** *Email Address Obfuscation*, *Rocket Loader*, *Auto Minify* e qualquer reescrita de HTML desligados. A reescrita quebra a hidratação do React e some com linhas da tela (a lista de `/admin/orcamentos`, 24/10/2026). Depois de **cada** mudança no CDN, abra uma tela com e-mail visível (orçamentos, pedidos).
+- [ ] **Monitor externo do `/api/health`** ativo e avisando o dono (passo a passo em [`IMPLANTACAO_SERVIDOR.md`](IMPLANTACAO_SERVIDOR.md), monitor externo). Em 23/10/2026 o servidor foi desligado duas vezes pelo provedor e ninguém foi avisado durante 2h17 (das 15:30 às 17:47). Se o desligamento se repetir, avaliar troca de provedor ou plano.
+- [ ] **Cloudflare não reescreve HTML:** *Email Address Obfuscation*, *Rocket Loader*, *Auto Minify* (HTML/JS/CSS, onde ainda existir), *Mirage*, *Server-side Excludes*, a injeção automática do *Web Analytics* e do *Zaraz* e qualquer regra ou Worker que reescreva HTML desligados. A reescrita quebra a hidratação do React e some com linhas da tela (a lista de `/admin/orcamentos`, 24/10/2026). Depois de **cada** mudança no CDN, abra uma tela com e-mail visível (orçamentos, pedidos).
 - [ ] **Bateria com extensões comuns:** loja (produto, carrinho, checkout, promoção) e painel abertos com AdBlock/uBlock ligado, com gerenciador de senhas e com tradutor automático; nada some nem quebra. Faz parte da bateria final.
 
 ## Backup / restore plan
