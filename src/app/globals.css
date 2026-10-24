@@ -278,8 +278,9 @@ body { background: var(--background); color: var(--foreground); }
   }
   .store .st-product:hover .st-shift, .store .st-product:focus-visible .st-shift { transform: translateX(3px); }
   .store .st-link:hover, .store a:hover > .st-link { background-size: 100% 2px; }
-  .store .st-btn:hover { transform: translateY(-1px); box-shadow: var(--st-shadow); }
-  .store .st-btn-primary:hover::after { transform: scaleX(1); }
+  /* revisão do #125: botão desativado não sobe nem acende a linha RGB */
+  .store .st-btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: var(--st-shadow); }
+  .store .st-btn-primary:not(:disabled):hover::after { transform: scaleX(1); }
   .store .st-btn-secondary:hover { border-color: var(--st-ink); }
   .store .st-btn:hover .st-shift, .store .st-card:hover .st-shift { transform: translateX(3px); }
   .store .st-icon-btn:hover { background: var(--st-soft); }

@@ -23,8 +23,11 @@
    - o estado **desativado** fica **claramente desativado**: fundo suave, texto apagado e cursor de proibido, no lugar do "preto
      transparente";
    - vale para todos os botões de envio da conta. Enquanto envia, o botão continua mostrando a rodinha.
-3. **`privacy-forms.tsx`:** "Quero excluir minha conta" e "Excluir minha conta em 7 dias" usam `danger`. Os textos, os passos (código e
+3. **`privacy-forms.tsx` (o botão continua no cartão "Excluir minha conta" que já existe; não há uma "zona de risco" separada — a cor de perigo é o que muda):** "Quero excluir minha conta" e "Excluir minha conta em 7 dias" usam `danger`. Os textos, os passos (código e
    palavra de confirmação) e os ids dos formulários **não mudam**.
+
+**Revisão do #125:** a fileira de abas ganhou `relative` (o `offsetLeft` da aba é medido a partir dela), e o botão desativado não sobe
+nem acende a linha RGB ao passar o mouse (`:not(:disabled)` no `globals.css`).
 
 ## 3. Impacto
 - **Loja (conta):** as abas em todas as páginas da conta e os botões de envio das telas de conta, entrar e criar conta. Painel: nenhum.

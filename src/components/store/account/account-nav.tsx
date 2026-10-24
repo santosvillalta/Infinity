@@ -30,7 +30,7 @@ export function AccountNav({ supportUnread = 0 }: { supportUnread?: number }) {
     if (!el || !ativo || el.scrollWidth <= el.clientWidth) return;                    // computador: coluna, nada a rolar
     el.scrollTo({ left: Math.max(0, ativo.offsetLeft - (el.clientWidth - ativo.offsetWidth) / 2) });
   }, [pathname]);
-  return (<nav ref={faixa} aria-label="Minha conta" className="-mx-4 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-2rem),transparent)] lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]">
+  return (<nav ref={faixa} aria-label="Minha conta" className="relative -mx-4 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-2rem),transparent)] lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]">
     <ul className="flex gap-2 lg:flex-col lg:gap-1">
       {ITEMS.map(({ href, label, Icon, match }) => {
         // na própria LISTA o global já está "visto" (o servidor grava nesta visita; o layout pode ter contado antes)
