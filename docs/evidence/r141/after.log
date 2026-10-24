@@ -1,0 +1,25 @@
+# R-141 — smoke real das imagens DEPOIS da correção, Docker Desktop no PC do dono, 2026-10-23T20:01:36-03:00
+$ bash scripts/ci/docker-image-smoke.sh
+== build (tools e app)
+== Postgres 16 descartável
+== tools: migrations
+== tools: uma rodada dos jobs (worker)
+{"at":"2026-10-23T23:12:36.147Z","component":"jobs","event":"job.ok","job":"expire-reservations","ms":148,"result":0}
+{"at":"2026-10-23T23:12:36.168Z","component":"jobs","event":"job.ok","job":"poll-payments","ms":19,"result":{"checked":0,"changed":0,"reconciled":0,"creations":{"checked":0,"created":0,"failed":0,"pending":0,"skipped":0,
+{"at":"2026-10-23T23:12:36.176Z","component":"jobs","event":"job.ok","job":"expire-quotes","ms":7,"result":0}
+{"at":"2026-10-23T23:12:36.185Z","component":"jobs","event":"job.ok","job":"purge-analytics","ms":8,"result":0}
+{"at":"2026-10-23T23:12:36.272Z","component":"jobs","event":"job.ok","job":"observe-attention","ms":86,"result":{"observed":0}}
+{"at":"2026-10-23T23:12:36.280Z","component":"jobs","event":"job.ok","job":"sync-tracking","ms":7,"result":{"synced":0,"failed":0,"skipped":0}}
+{"at":"2026-10-23T23:12:36.289Z","component":"jobs","event":"job.ok","job":"retry-notifications","ms":7,"result":{"sent":0,"failed":0,"skipped":0}}
+{"at":"2026-10-23T23:12:36.308Z","component":"jobs","event":"job.ok","job":"reconcile-refunds","ms":18,"result":{"checked":0,"succeeded":0,"failed":0,"pending":0,"skipped":0,"errors":0,"effectsRepaired":0,"effectsErrors"
+{"at":"2026-10-23T23:12:36.321Z","component":"jobs","event":"job.ok","job":"checkout-pro","ms":12,"result":{"elapsed":0,"preferences":{"attached":0,"unknown":0,"skipped":0,"errors":0},"discovery":{"sessions":0,"linked":0
+{"at":"2026-10-23T23:12:36.330Z","component":"jobs","event":"job.ok","job":"purge-access-code-failures","ms":8,"result":{"deleted":0,"signupMarksCleared":0}}
+{"at":"2026-10-23T23:12:36.338Z","component":"jobs","event":"job.ok","job":"payment-reminders","ms":7,"result":{"candidates":0,"sent":0,"failed":0,"errors":0,"skipped":{}}}
+{"at":"2026-10-23T23:12:36.377Z","component":"jobs","event":"job.ok","job":"security-alerts","ms":38,"result":{"enqueued":0,"reason":"no_destination"}}
+{"at":"2026-10-23T23:12:36.396Z","component":"jobs","event":"job.ok","job":"privacy-deletions","ms":18,"result":{"exclusoes":{"done":0,"blocked":0,"aborted":0},"trocasDeEmail":{"apagados":0,"vencidos":0,"contestadas":0}}
+== tools: prontidão (espera-se BLOCKED pela configuração; o que importa é conectar no banco)
+✔ READY   Conexão com o banco — ok
+Resultado: BLOCKED FOR PRODUCTION
+== app: /api/health
+== OK: tools (migrations, jobs, prontidão) e app (/api/health) com o motor do Prisma certo
+exit=0

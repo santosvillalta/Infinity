@@ -1,0 +1,8 @@
+# R-141 — teste estático ANTES da correção (main c09d504), 2026-10-23T12:40:42-03:00
+$ pnpm exec vitest run config/__tests__/r141-dockerfile-openssl.test.ts
+   × R-141 — openssl nas imagens antes do prisma generate > o estágio base instala o openssl antes de qualquer pnpm install / prisma generate 46ms
+     → o estágio base precisa de RUN apt-get install … openssl: expected false to be true // Object.is equality
+   × R-141 — openssl nas imagens antes do prisma generate > o estágio app (imagem própria) também instala o openssl 2ms
+     → o estágio app precisa de RUN apt-get install … openssl: expected false to be true // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 1 passed (3)

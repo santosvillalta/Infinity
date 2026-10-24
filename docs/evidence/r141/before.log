@@ -1,0 +1,8 @@
+# R-141 — smoke real das imagens ANTES da correção (main c09d504), Docker Desktop no PC do dono, 23/10/2026
+$ bash scripts/ci/docker-image-smoke.sh
+== build (tools e app)
+== Postgres 16 descartável
+== tools: migrations
+== tools: uma rodada dos jobs (worker)
+FALHOU: worker sem motor do Prisma
+exit=1

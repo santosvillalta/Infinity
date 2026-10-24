@@ -9,6 +9,10 @@ FROM node:${NODE_VERSION}-bookworm-slim AS base
 # COREPACK_HOME fora do $HOME do root: o pnpm preparado aqui precisa ser usável pelo usuário sem privilégio do estágio
 # `tools` (worker e migrations rodam `pnpm …` como `app`; antes: EACCES ao tentar baixar o pnpm de novo em /home/app)
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1 COREPACK_HOME=/opt/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# R-141: o Prisma escolhe o motor pela versão do OpenSSL que acha no sistema. Sem openssl aqui, o `prisma generate` (deps/build)
+# gera o motor 1.1.x e o estágio `tools` (que ganha a libssl3 com o postgresql-client) procura o 3.0.x → worker, backup, seed e
+# prontidão sem motor. Com o openssl ANTES do 1º `pnpm install`, a geração e a execução detectam o mesmo 3.0.x.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 # corepack 0.29.x (embutido no Node 22.12.0) não conhece as chaves de assinatura atuais do npm ("Cannot find matching
 # keyid") e o pnpm não instala; 0.31.0 conhece. Versão FIXA, verificação de assinatura mantida.
 RUN npm install -g corepack@0.31.0 && corepack enable && corepack prepare pnpm@9.15.9 --activate && chmod -R a+rX /opt/corepack
@@ -39,6 +43,8 @@ RUN export DATABASE_URL=postgresql://build:build@127.0.0.1:1/none && pnpm prisma
 FROM node:${NODE_VERSION}-bookworm-slim AS app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads PRIVATE_UPLOAD_DIR=/data/private
 WORKDIR /app
+# R-141: a imagem do app é nova (não herda do base): o mesmo openssl, para o Prisma detectar o 3.0.x gerado no build
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r app && useradd -r -g app app && mkdir -p /data/uploads /data/private && chown -R app:app /data && chmod 700 /data/private
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
