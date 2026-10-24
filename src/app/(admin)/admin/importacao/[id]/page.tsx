@@ -3,12 +3,16 @@ import { requireCurrentUser } from "@/lib/auth";
 import { getImportReport } from "@/modules/imports/imports.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
-import { Section, Alert, btn, btnGhost } from "@/components/admin/ui";
+import { Section, Alert, btn, buttonVariants, DataTable, THead, TH, TBody, TR, TD, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { importProblemText, importRowStatusLabels, importStatusLabels, labelFor } from "@config/labels";
 import { applyAction, rollbackAction } from "../actions";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export const dynamic = "force-dynamic";
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** L3: "Desfazer esta importação" é irreversível — cara de ação de perigo (a ação e o painel de impacto não mudam). */
+const btnDanger = buttonVariants({ variant: "danger", size: "sm" });
 
 export default async function ImportDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const user = await requireCurrentUser();
@@ -19,11 +23,11 @@ export default async function ImportDetailPage({ params, searchParams }: { param
 
   return (<div>
     <PageHeader title={rel.fileName} breadcrumbs={[{ label: "Importação", href: "/admin/importacao" }, { label: rel.fileName }]} />
-    <p className="mb-3 text-sm opacity-70">{rel.status === "validated" ? "Prévia pronta — nada foi gravado ainda." : rel.status === "applied" ? `Aplicada em ${rel.appliedAt?.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : rel.status === "rolled_back" ? "Revertida" : rel.status}</p>
+    <p className="mb-3 text-sm opacity-70">{rel.status === "validated" ? "Prévia pronta — nada foi gravado ainda." : rel.status === "applied" ? `Aplicada em ${rel.appliedAt?.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : rel.status === "rolled_back" ? "Revertida" : labelFor(importStatusLabels, rel.status).label}</p>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Concluído.</Alert>}
 
     {c && <Section title="Resumo">
-      <div className="grid gap-2 text-sm md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
         <div>Linhas: <b>{c.rows}</b></div><div>Sem problema: <b>{c.ok}</b></div>
         <div>Avisos: <b>{c.warnings}</b></div><div>Erros: <b>{c.errors}</b></div>
         <div>Pedidos novos: <b>{c.ordersNew}</b></div><div>Já importados: <b>{c.ordersDuplicated}</b></div>
@@ -35,26 +39,35 @@ export default async function ImportDetailPage({ params, searchParams }: { param
     {rel.status === "validated" && <Section title="Confirmar importação">
       <form action={applyAction} className="grid gap-2"><input type="hidden" name="importId" value={rel.id} />
         <ImpactPanel action="import.apply" />
-        <button className={btn}>Importar {c?.ordersNew ?? 0} pedido(s)</button></form>
+        <button className={btn}>Importar {plural(c?.ordersNew ?? 0, "pedido", "pedidos")}</button></form>
       <p className="mt-2 text-xs opacity-60">Pedidos já existentes são ignorados. Nada é alterado no Mercado Livre.</p>
     </Section>}
 
+    {/* L3: tabelas do painel (colunas espaçadas; cartão no celular) */}
     {rel.status === "applied" && <Section title="Pedidos importados">
-      <table className="w-full text-sm"><tbody>{rel.orders.map((o) => (<tr key={o.externalOrderId} className="border-b border-black/5">
-        <td className="py-1 font-mono text-xs">{o.externalOrderId}</td><td className="text-xs">{o.orderedAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
-        <td>{o.items} item(ns)</td><td className="text-right">{formatBRL(o.grossCents)}</td></tr>))}
-        {rel.orders.length === 0 && <tr><td className="py-2 opacity-60">Nenhum pedido novo (todos já existiam).</td></tr>}</tbody></table>
+      {rel.orders.length === 0 ? <EmptyState title="Nenhum pedido novo (todos já existiam)." /> : (
+      <DataTable caption="Pedidos importados">
+        <THead><TH>Pedido no Mercado Livre</TH><TH>Data</TH><TH>Itens</TH><TH className="text-right">Valor</TH></THead>
+        <TBody>{rel.orders.map((o) => (<TR key={o.externalOrderId}>
+          <TD m="title" className="font-mono text-xs">{o.externalOrderId}</TD>
+          <TD m="meta" className="text-xs">{o.orderedAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</TD>
+          <TD label="Itens">{plural(o.items, "item", "itens")}</TD>
+          <TD label="Valor" className="text-right tabular-nums">{formatBRL(o.grossCents)}</TD></TR>))}</TBody>
+      </DataTable>)}
       <form action={rollbackAction} className="mt-3 grid gap-2"><input type="hidden" name="importId" value={rel.id} />
         <ImpactPanel action="import.rollback" />
-        <button className={btnGhost}>Desfazer esta importação</button></form>
+        <button className={btnDanger}>Desfazer esta importação</button></form>
     </Section>}
 
     {problemas.length > 0 && <Section title="Linhas que precisam de revisão">
-      <table className="w-full text-sm"><thead><tr className="text-left opacity-70"><th>Linha</th><th>Situação</th><th>Problema</th><th>O que fazer</th></tr></thead><tbody>
-        {problemas.map((r) => (<tr key={r.rowNumber} className="border-t border-black/5">
-          <td className="py-1">{r.rowNumber}</td><td>{r.status === "error" ? "erro" : "aviso"}</td>
-          <td>{r.problem}{r.aliasUsed && <span className="block text-xs opacity-60">alias: {r.aliasUsed}</span>}</td><td className="text-xs">{r.suggestion}</td></tr>))}
-      </tbody></table>
+      <DataTable caption="Linhas que precisam de revisão">
+        <THead><TH>Linha</TH><TH>Situação</TH><TH>Problema</TH><TH>O que fazer</TH></THead>
+        <TBody>{problemas.map((r) => (<TR key={r.rowNumber}>
+          <TD m="title" className="tabular-nums">Linha {r.rowNumber}</TD>
+          <TD m="badge"><StatusBadge value={r.status} dict={importRowStatusLabels} /></TD>
+          <TD label="Problema" m="wide">{importProblemText(r.problem)}{r.aliasUsed && <span className="mt-0.5 block break-all text-xs text-ad-muted">Identificador na planilha: {r.aliasUsed}</span>}</TD>
+          <TD label="O que fazer" m="wide" className="text-xs">{r.suggestion}</TD></TR>))}</TBody>
+      </DataTable>
     </Section>}
   </div>);
 }

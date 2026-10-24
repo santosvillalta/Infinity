@@ -10,6 +10,7 @@ import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
+import { cn } from "@/components/admin/ui/cn";
 import { orderNextStep } from "@/modules/orders/next-step";
 import { NextStepAction } from "@/components/admin/next-step-action";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
@@ -23,7 +24,7 @@ import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
-import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor, orderHistoryLabel } from "@config/labels";
 import { randomUUID } from "node:crypto";
 import { listObservedProviderRefunds, listRefunds, refundSummary } from "@/modules/payments/refunds.service";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
@@ -227,12 +228,13 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     <StaffConversationPanel user={user} entity={{ kind: "order", id: o.id }} />
 
     <Section title="Observação interna (não vai para o cliente)">
-      {canWrite ? <form action={noteAction}><H /><textarea name="note" rows={3} defaultValue={o.notesInternal ?? ""} className={input} /><button className={`${btnGhost} mt-2`}>Salvar</button></form> : <p className="text-sm">{o.notesInternal ?? "—"}</p>}
+      {canWrite ? <form action={noteAction}><H /><textarea name="note" rows={3} aria-label="Observação interna" defaultValue={o.notesInternal ?? ""} className={cn(input, "h-auto py-2 sm:h-auto")} /><button className={`${btnGhost} mt-2`}>Salvar</button></form> : <p className="text-sm">{o.notesInternal ?? "—"}</p>}
       {o.notesCustomer && <p className="mt-3 text-sm"><b>Observação do cliente:</b> {o.notesCustomer}</p>}
     </Section>
 
     <Section title="Histórico">
-      <ul className="space-y-1 text-xs">{o.history.map((h) => (<li key={h.id} className="opacity-80">{h.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} — {h.action}</li>))}</ul>
+      {/* L3: frase em português (orderHistoryLabel); código sem tradução segura continua como código */}
+      <ul className="space-y-1.5 text-sm">{o.history.map((h) => (<li key={h.id} className="flex flex-wrap gap-x-2"><span className="tabular-nums text-xs text-ad-muted">{h.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span><span>{orderHistoryLabel(h.action)}</span></li>))}</ul>
     </Section>
   </div>);
 }
