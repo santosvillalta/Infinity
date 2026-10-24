@@ -60,7 +60,7 @@ export default async function PortfolioListPage({ searchParams }: { searchParams
           action={all.length === 0 ? <ButtonLink href="/admin/trabalhos/novo" variant="primary">Cadastrar trabalho</ButtonLink> : undefined} />
       : <Card className="p-0 md:p-4">
           <DataTable caption="Trabalhos, na ordem em que aparecem na loja">
-            <THead><TH>Antes | Depois</TH><TH>Trabalho</TH><TH>Modalidade</TH><TH>Situação</TH><TH>Ordem</TH><TH className="text-right">Ações</TH></THead>
+            <THead><TH>Antes | Depois</TH><TH>Trabalho</TH><TH>Modalidade</TH><TH>Situação</TH>{sp.ver ? null : <TH>Ordem</TH>}<TH className="text-right">Ações</TH></THead>
             <TBody>{rows.map((c, i) => (
               <TR key={c.id}>
                 <TD m="wide"><Link href={`/admin/trabalhos/${c.id}`} aria-label={`Editar ${c.panelType}`}><PortfolioThumbs cover={c.cover} /></Link></TD>
@@ -69,7 +69,7 @@ export default async function PortfolioListPage({ searchParams }: { searchParams
                   <span className="block text-xs text-ad-muted">{count(c.photos, "foto", "fotos")}{c.videos ? `, ${count(c.videos, "vídeo", "vídeos")}` : ""}</span></TD>
                 <TD label="Modalidade">{PORTFOLIO_KIND_SHORT[c.kind as PortfolioKindCode]}</TD>
                 <TD m="badge">{c.status === "published" ? <Badge tone="success">Publicado</Badge> : <Badge>Rascunho</Badge>}</TD>
-                <TD label="Ordem na loja">{order(c, i)}</TD>
+                {sp.ver ? null : <TD label="Ordem na loja">{order(c, i)}</TD>}
                 <TD m="wide" className="md:text-right">
                   <div className="flex flex-wrap gap-2 md:justify-end">
                     <ButtonLink href={`/admin/trabalhos/${c.id}`} variant="secondary" size="sm" className="min-h-11 flex-1 md:min-h-9 md:flex-none">Editar</ButtonLink>
@@ -82,6 +82,6 @@ export default async function PortfolioListPage({ searchParams }: { searchParams
             </TBody>
           </DataTable>
         </Card>}
-    {rows.length > 0 && <p className="mt-3 text-xs text-ad-muted">A ordem da lista é a ordem em que aparecem na loja.</p>}
+    {rows.length > 0 && <p className="mt-3 text-xs text-ad-muted">{sp.ver ? "Para mudar a ordem da loja, use a aba Todos." : "A ordem da lista é a ordem em que aparecem na loja."}</p>}
   </div>);
 }

@@ -29,7 +29,7 @@ export function PortfolioCaseForm({ action, initial, id, version }: {
       <fieldset className="grid gap-1">
         <legend className="mb-1 text-sm font-medium">Modalidade</legend>
         <div className="grid grid-cols-2 gap-2">{PORTFOLIO_KINDS.map((k) => (
-          <label key={k} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center text-sm font-medium",
+          <label key={k} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ad-focus has-[:focus-visible]:ring-offset-2",
             v.kind === k ? "border-2 border-ad-ink bg-ad-subtle" : "border-ad-line-strong")}>
             <input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV((o) => ({ ...o, kind: k }))} className="sr-only" />{PORTFOLIO_KIND_LABEL[k]}
           </label>))}</div>

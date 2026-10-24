@@ -7,7 +7,8 @@ import { createCase, deleteCase, moveCase, moveMedia, publishCase, removeMedia, 
 
 /**
  * Tela Trabalhos (portfólio) — docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3 e §5. `portfolio.write` é checada no SERVIÇO; aqui só
- * se monta a entrada e a volta. O envio de foto/vídeo NÃO passa por aqui (Server Action limita o corpo a 1 MB): é a rota `[id]/midia`.
+ * se monta a entrada e a volta. O envio de foto/vídeo NÃO passa por aqui (Server Action limita o corpo a 1 MB): é a rota `/api/painel/trabalhos/[id]/midia`
+ * (fora do middleware do `/admin`, que corta o corpo em 10 MB).
  * Sem reautenticação: nada de dinheiro, acesso ou dado de cliente; o pior caso (foto errada publicada) volta em um clique.
  */
 const LIST = "/admin/trabalhos";

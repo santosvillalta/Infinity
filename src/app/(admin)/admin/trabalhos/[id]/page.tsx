@@ -23,7 +23,7 @@ const HINT: Record<PortfolioPhaseCode, string> = { before: "O painel com o defei
 
 /**
  * TRABALHOS — editar um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.2): texto, fotos e vídeos de antes e de depois
- * (envio pela rota `[id]/midia`, um arquivo por vez), descrição para leitor de tela, ordem por botões, publicar com a confirmação (D-3),
+ * (envio pela rota `/api/painel/trabalhos/[id]/midia`, um arquivo por vez), descrição para leitor de tela, ordem por botões, publicar com a confirmação (D-3),
  * tirar do ar e excluir. Tudo checado no serviço (`portfolio.write`).
  */
 export default async function PortfolioCasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; erro?: string }> }) {
@@ -79,7 +79,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
                   {(["up", "down"] as const).map((d) => (
                     <form key={d} action={moveMediaAction}>
                       <input type="hidden" name="$id" value={c.id} /><input type="hidden" name="mediaId" value={m.id} /><input type="hidden" name="dir" value={d} />
-                      <Button type="submit" variant="secondary" className="w-11 p-0" disabled={d === "up" ? i === 0 : i === list.length - 1} aria-label={d === "up" ? "Subir" : "Descer"}>
+                      <Button type="submit" variant="secondary" className="w-11 p-0" disabled={d === "up" ? i === 0 : i === list.length - 1} aria-label={`${d === "up" ? "Subir" : "Descer"}: ${m.alt}`}>
                         {d === "up" ? <ArrowUp className="h-4 w-4" aria-hidden /> : <ArrowDown className="h-4 w-4" aria-hidden />}
                       </Button>
                     </form>))}
@@ -91,7 +91,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
               </div>
             </li>);
           })}</ol>}
-          <PortfolioUploader caseId={c.id} phase={p} label={PORTFOLIO_PHASE_LABEL[p]} />
+          <PortfolioUploader caseId={c.id} phase={p} label={PORTFOLIO_PHASE_LABEL[p]} published={published} />
           {n === 1 && byPhase("before").length + byPhase("after").length > 0 && <div className="mt-3"><ImpactPanel action="portfolio.media_remove" compact /></div>}
         </Card>))}
 

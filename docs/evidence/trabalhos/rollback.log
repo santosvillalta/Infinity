@@ -14,7 +14,7 @@ INSERT 0 1
 INSERT 0 1
 INSERT 0 1
 INSERT 0 2
- trabalhos | midias | permissao_admin 
+ trabalhos | midias | permissao_admin
 -----------+--------+-----------------
          1 |      2 |               1
 (1 row)

@@ -4,9 +4,10 @@
  *  - a estrutura inteira é percorrida caixa por caixa: tamanho incoerente, arquivo truncado ou sobra no fim = recusado;
  *  - só `ftyp` de marca conhecida, um `moov`, ao menos um `mdat`; fragmentado (`moof`/`mvex`) recusado;
  *  - vídeo só H.264 (`avc1`/`avc3`); HEVC recusado com a dica do "Mais compatível"; duração pelo `mvhd`;
- *  - SEM localização e SEM som: metadados (`udta`, `meta`, `uuid`/XMP, caixas desconhecidas) e as trilhas que não são de vídeo
- *    viram `free` do MESMO tamanho, zeradas. Nada muda de posição, então os ponteiros do vídeo continuam certos.
- *    Limite honesto: os bytes do som continuam no `mdat`, só que sem trilha que os toque (apagar exigiria reconverter).
+ *  - SEM localização, SEM som e SEM data: metadados (`udta`, `meta`, `uuid`/XMP, caixas desconhecidas) e as trilhas que não são de vídeo
+ *    viram `free` do MESMO tamanho, zeradas; os BYTES dessas trilhas no `mdat` (som, telemetria/GPS de câmera de ação) também são zerados,
+ *    pelas tabelas de amostras (`stsz` + `stsc` + `stco`/`co64`); data e hora da gravação (`mvhd`, `tkhd`, `mdhd`) zeradas; caixas
+ *    livres (`free`/`skip`/`wide`) zeradas. Nada muda de posição, então os ponteiros do vídeo continuam certos (revisão do PR 1, achado 4).
  */
 export class InvalidVideoError extends Error {
   constructor(msg = "Este arquivo não é um vídeo MP4 válido.") { super(msg); this.name = "InvalidVideoError"; }
@@ -22,6 +23,7 @@ const KEEP_TOP = new Set(["ftyp", "moov", "mdat", "free", "skip", "wide"]);
 /** Teto de caixas por nível: arquivo de verdade tem poucas; milhares = arquivo montado para cansar o servidor. */
 const MAX_BOXES = 10_000;
 const HEVC = new Set(["hvc1", "hev1", "dvh1", "dvhe"]);
+const MAX_SIDE = 20_000;
 export const HEVC_MESSAGE = "Este vídeo está em HEVC (H.265), que nem todo celular abre. Grave em \"Mais compatível\" ou mande o vídeo para você mesmo no WhatsApp e salve de novo.";
 
 function boxes(b: Buffer, start: number, end: number): Box[] {
@@ -47,6 +49,37 @@ const find = (list: Box[], type: string) => list.find((x) => x.type === type);
 /** troca a caixa por `free` do mesmo tamanho e zera o conteúdo (nada muda de posição) */
 function neutralize(b: Buffer, box: Box) { b.write("free", box.start + 4, "latin1"); b.fill(0, box.start + box.header, box.end); }
 function need(b: Box, bytes: number) { if (b.start + b.header + bytes > b.end) throw new InvalidVideoError(); }
+/** zera criação e modificação de uma caixa "full" com datas (mvhd, tkhd, mdhd): v0 = 2 × 4 bytes, v1 = 2 × 8 bytes, logo depois da versão */
+function zeroTimes(b: Buffer, box: Box) { const p = box.start + box.header; const n = b[p] === 1 ? 16 : 8; need(box, 4 + n); b.fill(0, p + 4, p + 4 + n); }
+
+/**
+ * Zera os BYTES das amostras de uma trilha (som, GPS…) no mdat, pelas tabelas. Cada trecho tem de cair inteiro dentro de um `mdat`
+ * (senão a tabela é forjada: recusa — nunca zera cabeçalho nem vídeo). Tabelas ausentes = trilha sem dados a zerar.
+ */
+function zeroSamples(b: Buffer, stbl: Box | undefined, mdats: Box[]) {
+  if (!stbl) return;
+  const t = kids(b, stbl);
+  if (find(t, "stz2")) throw new InvalidVideoError();                            // tabela compacta: não usada por celular; recusa
+  const stsz = find(t, "stsz"); const stsc = find(t, "stsc"); const stco = find(t, "stco") ?? find(t, "co64");
+  if (!stsz || !stsc || !stco) return;
+  need(stsz, 12); const zp = stsz.start + stsz.header; const fixed = b.readUInt32BE(zp + 4); const count = b.readUInt32BE(zp + 8);
+  if (!fixed) need(stsz, 12 + count * 4);
+  need(stsc, 8); const cp = stsc.start + stsc.header; const runs = b.readUInt32BE(cp + 4); need(stsc, 8 + runs * 12);
+  const wide = stco.type === "co64"; need(stco, 8); const op = stco.start + stco.header; const chunks = b.readUInt32BE(op + 4); need(stco, 8 + chunks * (wide ? 8 : 4));
+  let sample = 0;
+  for (let ch = 1, run = 0; ch <= chunks && sample < count; ch++) {
+    while (run + 1 < runs && b.readUInt32BE(cp + 8 + (run + 1) * 12) <= ch) run++;
+    const per = runs ? b.readUInt32BE(cp + 8 + run * 12 + 4) : 0;
+    const start = wide ? Number(b.readBigUInt64BE(op + 8 + (ch - 1) * 8)) : b.readUInt32BE(op + 8 + (ch - 1) * 4);
+    // tamanho fixo: conta direto (sem laço por amostra — `count` não tem tabela que o limite: um arquivo forjado com bilhões travaria)
+    const take = Math.min(per, count - sample); let len = 0;
+    if (fixed) { len = fixed * take; sample += take; }
+    else for (let k = 0; k < take; k++, sample++) len += b.readUInt32BE(zp + 12 + sample * 4);
+    if (!len) continue;
+    if (!mdats.some((m) => start >= m.start + m.header && start + len <= m.end)) throw new InvalidVideoError();
+    b.fill(0, start, start + len);
+  }
+}
 
 function trackInfo(b: Buffer, trak: Box) {
   const children = kids(b, trak);
@@ -55,12 +88,17 @@ function trackInfo(b: Buffer, trak: Box) {
   const hdlr = find(mdiaKids, "hdlr"); if (!hdlr) throw new InvalidVideoError();
   need(hdlr, 12);
   const handler = b.toString("latin1", hdlr.start + hdlr.header + 8, hdlr.start + hdlr.header + 12);
-  if (handler !== "vide") return { handler, children, format: "", width: 0, height: 0 };
-  const minf = find(mdiaKids, "minf"); const stbl = minf && find(kids(b, minf), "stbl"); const stsd = stbl && find(kids(b, stbl), "stsd");
+  const minf = find(mdiaKids, "minf"); const stbl = minf && find(kids(b, minf), "stbl") || undefined;
+  if (handler !== "vide") return { handler, children, mdiaKids, stbl, format: "", width: 0, height: 0 };
+  const stsd = stbl && find(kids(b, stbl), "stsd");
   if (!stsd) throw new InvalidVideoError();
   need(stsd, 16);
   const entry = stsd.start + stsd.header + 8;
-  const format = b.toString("latin1", entry + 4, entry + 8);
+  // TODAS as entradas de codec (revisão do PR 1, achado 7): uma 2ª entrada HEVC não passa escondida atrás da 1ª
+  const entries = kids(b, stsd, 8);
+  if (entries.length !== b.readUInt32BE(stsd.start + stsd.header + 4)) throw new InvalidVideoError();
+  const odd = entries.find((e) => e.type !== entries[0].type);
+  const format = odd && HEVC.has(odd.type) ? odd.type : odd ? "mixed" : entries[0].type;
   // tamanho de exibição: tkhd (16.16), girado pela matriz (vídeo em pé do celular); sem ele, o da amostra
   let width = 0; let height = 0;
   const tkhd = find(children, "tkhd");
@@ -72,7 +110,7 @@ function trackInfo(b: Buffer, trak: Box) {
     }
   }
   if ((!width || !height) && entry + 36 <= stsd.end) { width = b.readUInt16BE(entry + 32); height = b.readUInt16BE(entry + 34); }
-  return { handler, children, format, width, height };
+  return { handler, children, mdiaKids, stbl, format, width, height };
 }
 
 export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): InspectedVideo {
@@ -84,7 +122,11 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
   if (top.some((t) => t.type === "moof" || t.type === "mfra")) throw new InvalidVideoError("Vídeo em partes (fragmentado) não é aceito. Envie o vídeo como foi gravado.");
   const moovs = top.filter((t) => t.type === "moov");
   if (moovs.length !== 1 || !top.some((t) => t.type === "mdat")) throw new InvalidVideoError();
-  for (const t of top) if (!KEEP_TOP.has(t.type)) neutralize(out, t);
+  for (const t of top) {
+    if (!KEEP_TOP.has(t.type)) neutralize(out, t);
+    else if (t.type === "free" || t.type === "skip" || t.type === "wide") out.fill(0, t.start + t.header, t.end);   // achado 8: nada escondido
+  }
+  const mdats = top.filter((t) => t.type === "mdat");
 
   const moov = moovs[0]; const inMoov = kids(out, moov);
   if (find(inMoov, "mvex")) throw new InvalidVideoError("Vídeo em partes (fragmentado) não é aceito. Envie o vídeo como foi gravado.");
@@ -95,6 +137,8 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
   const duration = v1 ? Number(out.readBigUInt64BE(p + 24)) : out.readUInt32BE(p + 16);
   if (!timescale || !duration || duration === 0xffffffff) throw new InvalidVideoError();
   const durationMs = Math.round((duration * 1000) / timescale);
+  if (durationMs < 1) throw new InvalidVideoError();                             // achado 6: o banco recusaria (erro genérico)
+  zeroTimes(out, mvhd);
   if (durationMs > opts.maxMs) throw new InvalidVideoError(`O vídeo pode ter até ${Math.round(opts.maxMs / 1000)} s. Corte o vídeo e envie de novo.`);
 
   let video: { codec: "avc1" | "avc3"; width: number; height: number } | null = null;
@@ -102,11 +146,12 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
     if (k.type === "mvhd" || k.type === "iods") continue;
     if (k.type !== "trak") { neutralize(out, k); continue; }                 // udta, meta, uuid e o que mais vier
     const t = trackInfo(out, k);
-    if (t.handler !== "vide") { neutralize(out, k); continue; }              // som, legenda, timecode, metadados: fora
+    if (t.handler !== "vide") { zeroSamples(out, t.stbl, mdats); neutralize(out, k); continue; }   // som, GPS, legenda, timecode: fora, com os bytes
     if (HEVC.has(t.format)) throw new InvalidVideoError(HEVC_MESSAGE);
     if (t.format !== "avc1" && t.format !== "avc3") throw new InvalidVideoError("Só vídeo em H.264 (MP4) é aceito.");
     for (const c of t.children) if (c.type === "udta" || c.type === "meta" || c.type === "uuid") neutralize(out, c);
-    if (!t.width || !t.height) throw new InvalidVideoError();
+    for (const c of [find(t.children, "tkhd"), find(t.mdiaKids, "mdhd")]) if (c) zeroTimes(out, c);
+    if (!t.width || !t.height || t.width > MAX_SIDE || t.height > MAX_SIDE) throw new InvalidVideoError();
     video ??= { codec: t.format, width: t.width, height: t.height };
   }
   if (!video) throw new InvalidVideoError("O arquivo não tem imagem de vídeo.");

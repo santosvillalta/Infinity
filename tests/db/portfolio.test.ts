@@ -25,7 +25,7 @@ const photo = () => validatePortfolioFile({ bytes: jpeg(), name: "foto.jpg" });
 const video = () => validatePortfolioFile({ bytes: phoneVideo(), name: "v.mp4", poster: jpeg(640, 360) });
 
 /** armazenamento que registra o que foi gravado e apagado (o de verdade embaixo) e pode falhar ao apagar */
-function recording(opts: { failRemove?: boolean } = {}) {
+function recording(opts: { failRemove?: boolean; failRemoveAfter?: number } = {}) {
   const real = getPrivateFileStorage();
   const log = { put: [] as string[], removed: [] as string[] };
   const s: PrivateFileStorage = {
@@ -33,7 +33,10 @@ function recording(opts: { failRemove?: boolean } = {}) {
     async put(k, b) { log.put.push(k); await real.put(k, b); },
     get: (k) => real.get(k),
     async delete(k) { log.removed.push(k); await real.delete(k); },
-    async remove(k) { if (opts.failRemove) throw new Error("EPERM (antivírus)"); log.removed.push(k); return real.remove(k); },
+    async remove(k) {
+      if (opts.failRemove || (opts.failRemoveAfter !== undefined && log.removed.length >= opts.failRemoveAfter)) throw new Error("EPERM (antivírus)");
+      log.removed.push(k); return real.remove(k);
+    },
   };
   return { s, log };
 }
@@ -179,6 +182,38 @@ describe("mídias e publicação", () => {
     expect(await db.portfolioCase.count({ where: { id } })).toBe(0);
     for (const k of keys) expect(await getPrivateFileStorage().get(k)).toBeNull();
     expect(await db.auditLog.count({ where: { action: "portfolio.case.delete", entityId: id } })).toBe(1);
+  });
+
+  it("envio em trabalho PUBLICADO vai à loja na hora: exige a confirmação (D-3) e ela fica na auditoria", async () => {
+    const { id } = await createCase(admin, text);
+    await addMedia(admin, id, { phase: "before", file: photo() }); await addMedia(admin, id, { phase: "after", file: photo() });
+    await publishCase(admin, id, { confirmPrivacy: true });
+    const { s, log } = recording(); setPrivateFileStorageForTests(s);
+    await expect(addMedia(admin, id, { phase: "after", file: photo() })).rejects.toThrow(/está publicado/);
+    expect(log.removed).toEqual(log.put);                                       // o arquivo gravado saiu
+    setPrivateFileStorageForTests(null);
+    const ok = await addMedia(admin, id, { phase: "after", file: photo(), confirmPrivacy: true });
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "portfolio.media.add", entityId: ok.id } });
+    expect(a.after).toMatchObject({ confirmedNoClientData: true });
+  });
+
+  it("excluir publicado com falha no 2º arquivo: já saiu do ar, as linhas ficam e repetir termina o serviço", async () => {
+    const { id } = await createCase(admin, text);
+    await addMedia(admin, id, { phase: "before", file: photo() }); await addMedia(admin, id, { phase: "after", file: video() });
+    await publishCase(admin, id, { confirmPrivacy: true });
+    setPrivateFileStorageForTests(recording({ failRemoveAfter: 1 }).s);
+    await expect(deleteCase(admin, id)).rejects.toThrow(/EPERM/);
+    expect(await getCaseForAdmin(admin, id)).toMatchObject({ status: "draft", publishedAt: null });
+    expect(await db.portfolioMedia.count({ where: { caseId: id } })).toBe(2);
+    setPrivateFileStorageForTests(null);
+    await deleteCase(admin, id);                                                // "absent" para o que já tinha saído
+    expect(await db.portfolioCase.count({ where: { id } })).toBe(0);
+  });
+
+  it("id com letras maiúsculas funciona (nunca erro de armazenamento)", async () => {
+    const { id } = await createCase(admin, text);
+    await expect(getCaseForAdmin(admin, id.toUpperCase())).resolves.toMatchObject({ id });
+    await expect(addMedia(admin, id.toUpperCase(), { phase: "before", file: photo() })).resolves.toBeTruthy();
   });
 
   it("ordem dos trabalhos e das mídias por botões ↑ ↓; texto alternativo editável", async () => {
