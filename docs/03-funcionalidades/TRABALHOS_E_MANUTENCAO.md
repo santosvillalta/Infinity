@@ -429,3 +429,31 @@ confirmação — funcionou de ponta a ponta.
 
 Ideia nova para `infinity-security-review` (roteiro "upload malicioso"): rota de upload sob o matcher do middleware Node — o Next guarda até
 `middlewareClientMaxBodySize` na memória e corta o corpo. Vai para a coordenação (vigilância).
+
+## 11. Pacotes de manutenção editáveis no painel (pedido do dono, 24/10)
+
+"Deixa essa parte dos pacotes de manutenção de uma forma que dê para mim mudar os itens e o que vai ter." Tela **Loja e empresa ›
+Pacotes de manutenção** (`/admin/pacotes`).
+
+- **O que o dono muda:** cada pacote (nome, para quem é, frequência da revisão, itens a mais — acrescentar, tirar, reordenar —, selo
+  opcional como "Recomendado", mostrar ou não na loja, ordem por ↑ ↓) e os textos comuns ("Todos os pacotes incluem", "Não inclui", as
+  formas de atendimento). **Sem campo de preço:** continua "sob consulta".
+- **Onde fica:** um documento JSON na configuração `maintenance.plans` (tabela `settings` — **sem migration**). Enquanto o dono não
+  salva, valem os padrões de `config/maintenance-plans.ts` (a prévia aprovada); **nada é gravado por seed**. Salvo estragado (não
+  deveria acontecer) também volta aos padrões: a página nunca quebra.
+- **Segurança:** `settings.write` (só o Administrador) no serviço; salvar pede o **código do aplicativo** (`store.maintenance_plans`,
+  `stepUp`: é texto que vira compromisso na loja — com sessão roubada, "pague por Pix na chave X" seria golpe em nome da loja, mesmo motivo
+  da política, P-11 do #69); auditoria com o antes e o depois; **texto puro** (recusa `<`, `>` e caracteres de controle; a página ainda
+  escapa tudo); limites de tamanho e quantidade; objeto estrito (campo de preço ou extra = recusado); duas abas: quem salva manda a versão
+  que abriu, e versão velha é recusada sem sobrescrever.
+- **Leitura da loja:** `maintenance-plans.public-repo.ts` (só pacotes ativos, na ordem); a página, as mensagens do WhatsApp e o JSON-LD
+  saem dele (PR 2).
+- **Peças:** `config/maintenance-plans.ts`, `src/modules/maintenance-plans/` (`maintenance-plans.model.ts` puro e testado,
+  `maintenance-plans.service.ts`, `maintenance-plans.public-repo.ts`), `src/app/(admin)/admin/pacotes/`,
+  `src/components/admin/maintenance-plans-form.tsx`, `config/admin-actions.ts`, `config/admin-action-impact.ts`, menu.
+- **Rollback:** `git revert` do commit; se o dono já salvou, a linha `maintenance.plans` fica na tabela sem uso (pode ser apagada com
+  `DELETE FROM settings WHERE key = 'maintenance.plans'` depois do revert; a auditoria guarda o conteúdo).
+- **Testes:** `src/modules/maintenance-plans/__tests__/maintenance-plans.model.test.ts` (8, sem banco: padrões, limpeza, HTML recusado,
+  limites, sem preço, ids, leitura com padrão) e `tests/db/maintenance-plans.test.ts` (permissão, padrões sem linha no banco, salvar +
+  auditoria, só ativos na loja, duas abas, HTML recusado sem gravar) — este roda no CI (a coordenação pediu para não rodar suíte com
+  banco no PC durante a fila cheia de 24/10).
