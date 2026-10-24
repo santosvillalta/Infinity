@@ -318,9 +318,22 @@ body { background: var(--background); color: var(--foreground); }
    (produto: `purchase-panel`; carrinho: `sticky-total-bar`), o botão flutuante do WhatsApp (`whatsapp-fab`) sobe
    para não ficar escondido atrás dela. */
 @media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
-/* LGPD parte 1 (R-08 §12): a faixa de estatística (.st-stats) fica acima do botão de WhatsApp e, nas páginas com a barra fixa de compra,
-   acima dela também (o WhatsApp sobe para 5.75rem; a faixa sobe para 9rem). Fora do @layer, como a regra acima, para vencer `bottom-20`/`sm:bottom-4`. */
-@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-stats { bottom: calc(9rem + env(safe-area-inset-bottom)); } }
+/* LGPD parte 1 (R-08 §12) + lote L1 (docs/03-funcionalidades/UIUX_L1_BOTOES_FLUTUANTES.md): no celular, de baixo para cima — barra fixa de
+   compra (produto), faixa de estatística (.st-stats), botão do WhatsApp (.st-wa) — e nenhum cobre o outro. A faixa informa a própria
+   altura em `--st-stats-h` (stats-notice.tsx; sem JavaScript vale a reserva de 9rem). Fora do @layer, para vencer `bottom-0`/`bottom-5`. */
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-stats { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 639.98px) {
+  .store:has(.st-stats) .st-wa { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
+  .store:has(.st-buybar):has(.st-stats) .st-wa { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
+}
+/* com o menu do celular aberto a faixa sai da frente das categorias (volta ao fechar; a escolha não muda) */
+.store:has(#menu-loja) .st-stats { display: none; }
+/* no celular, o fim do rodapé sobe acima do WhatsApp e da faixa (os últimos links não ficam atrás deles); o espaço fica no conteúdo, antes
+   da linha RGB. No computador o botão é pequeno e a faixa é um cartão no canto: o rodapé fica como antes (revisão do #119). */
+@media (max-width: 639.98px) {
+  .store:has(.st-wa) .st-footer > :first-child { padding-bottom: 5.5rem; }
+  .store:has(.st-stats) .st-footer > :first-child { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
+}
 
 /* Link de TEXTO — UM estilo só, no painel e na loja (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §3).
    Sublinhado SEMPRE visível (a cor sozinha não distingue o link: WCAG 1.4.1; sublinhado só no hover deixa o toque sem pista),

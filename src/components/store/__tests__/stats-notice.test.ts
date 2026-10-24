@@ -22,8 +22,9 @@ describe("faixa de estatística (StatsNotice)", () => {
     expect((src.match(/min-h-11/g) ?? []).length).toBeGreaterThanOrEqual(2);          // os dois botões (o link está dentro da frase: exceção de alvo do WCAG 2.5.8)
     expect(src).toMatch(/\/institucional\/privacidade/);
   });
-  it("não cobre o botão de WhatsApp no celular (fica acima dele) e não ocupa a tela toda", () => {
-    expect(src).toMatch(/bottom-20 sm:bottom-4/);
+  it("não cobre o botão de WhatsApp no celular e não ocupa a tela toda (lote L1: faixa colada no rodapé; o WhatsApp sobe acima dela — botoes-flutuantes.test.ts)", () => {
+    expect(src).toMatch(/inset-x-0 bottom-0/);
+    expect(src).toMatch(/sm:bottom-4/);
     expect(src).toMatch(/sm:max-w-md/);
   });
 });

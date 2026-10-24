@@ -1,0 +1,10 @@
+== Lote L1 — DEPOIS do código: os mesmos testes passam (mais o link-style.test.ts, que também lê o globals.css)
+== Declarado: depois do commit dos testes, ajustei o teste novo botoes-flutuantes.test.ts em 2 pontos, sem afrouxar:
+==   (1) a classe st-footer fica no FIM do className do rodapé (o stats-notice.test.ts procura '<footer className="mt-16');
+==   (2) o espaço extra vai no 1º filho do rodapé (antes da linha RGB), então a regra procurada passou a ser '.st-footer > :first-child'.
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 33ms
+ ✓ src/components/store/__tests__/botoes-flutuantes.test.ts (9 tests) 11ms
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 14ms
+ ✓ src/components/store/__tests__/whatsapp-fab.test.ts (2 tests) 3ms
+ Test Files  4 passed (4)
+      Tests  33 passed (33)

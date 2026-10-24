@@ -1,0 +1,7 @@
+== Lote L1 — revisão do #119: depois da correção os testes passam (35/35 em 4 suítes); tsc exit 0, eslint exit 0
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 20ms
+ ✓ src/components/store/__tests__/botoes-flutuantes.test.ts (10 tests) 19ms
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 48ms
+ ✓ src/components/store/__tests__/whatsapp-fab.test.ts (3 tests) 10ms
+ Test Files  4 passed (4)
+      Tests  35 passed (35)
