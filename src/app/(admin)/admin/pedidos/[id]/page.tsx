@@ -233,8 +233,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     </Section>
 
     <Section title="Histórico">
-      {/* L3: frase em português (orderHistoryLabel); código sem tradução segura continua como código */}
-      <ul className="space-y-1.5 text-sm">{o.history.map((h) => (<li key={h.id} className="flex flex-wrap gap-x-2"><span className="tabular-nums text-xs text-ad-muted">{h.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span><span>{orderHistoryLabel(h.action)}</span></li>))}</ul>
+      {/* L3: frase em português (orderHistoryLabel); código sem tradução segura continua como código — e quebra em qualquer ponto (sem rolagem lateral) */}
+      <ul className="space-y-1.5 text-sm">{o.history.map((h) => (<li key={h.id} className="flex flex-wrap gap-x-2"><span className="tabular-nums text-xs text-ad-muted">{h.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span><span className="min-w-0 [overflow-wrap:anywhere]">{orderHistoryLabel(h.action)}</span></li>))}</ul>
     </Section>
   </div>);
 }

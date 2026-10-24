@@ -1,0 +1,7 @@
+== Lote L3 — depois: <span className="min-w-0 [overflow-wrap:anywhere]"> no Histórico; 32/32 (l3-painel-quebrado, next-step-page, link-style); eslint 0;
+==   tsc: 0 erro no código (os únicos vêm de .next/types de outro build). Prova na mesma tela do build 150e879 (estilo injetado): scrollWidth 398 → 390.
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 25ms
+ ✓ src/components/admin/__tests__/l3-painel-quebrado.test.ts (10 tests) 8ms
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts (6 tests) 777ms
+ Test Files  3 passed (3)
+      Tests  32 passed (32)
