@@ -39,7 +39,7 @@ export function ButtonLink({ className, variant, size, ...props }: React.Compone
 export const inputClass = "h-11 w-full rounded-lg border border-ad-line-strong bg-ad-raised px-3 text-sm text-ad-ink placeholder:text-ad-muted/80 focus-visible:border-ad-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ad-focus/40 disabled:opacity-60 sm:h-9";
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) { return <input {...props} className={cn(inputClass, props.className)} />; }
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) { return <select {...props} className={cn(inputClass, props.className)} />; }
-export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) { return <textarea {...props} className={cn(inputClass, "h-auto py-2", props.className)} />; }
+export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) { return <textarea {...props} className={cn(inputClass, "h-auto py-2 sm:h-auto", props.className)} />; }
 
 /** Campo com rótulo associado (o `htmlFor` sai do id, ou o controle fica dentro do label). */
 export function Field({ label, hint, error, htmlFor, children, className }: { label: string; hint?: string; error?: string; htmlFor?: string; children: React.ReactNode; className?: string }) {

@@ -1,0 +1,8 @@
+ ✓ src/lib/__tests__/money.test.ts (8 tests) 336ms
+   ✓ money — centavos inteiros > formata em BRL 324ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  02:54:35
+   Duration  8.78s (transform 900ms, setup 122ms, collect 1.13s, tests 336ms, environment 1ms, prepare 2.73s)
+

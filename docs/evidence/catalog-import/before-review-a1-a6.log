@@ -1,0 +1,14 @@
+   × planilha de produtos — aplicar > produto publicado entre a prévia e o 'Aplicar': a opção nova entra DESATIVADA mesmo assim (A5) 4479ms
+     → expected { …(12) } to match object { isActive: false }
+   × planilha de produtos — aplicar > papel Estoque: baixa (com custo, que ele vê) e reenvia sem mexer = sem erro; só MUDAR o custo é recusado (A3) 4347ms
+     → expected 8 to be +0 // Object.is equality
+   × planilha de produtos — aplicar > quem não vê custo não lê o custo nos avisos da prévia (A6) 3763ms
+     → expected 'Unidade: preço R$ 1,00 ABAIXO do cust…' not to match /custo|margem/i
+   × planilha de produtos — desfazer e ida e volta > desfazer NÃO desfaz a contagem de estoque se houve outra contagem depois (A1) 4893ms
+     → expected '' to match /TPL-A: estoque.*contado de novo/
+   × planilha de produtos — desfazer e ida e volta > desfazer NÃO devolve texto provisório a produto que está na loja (A4) 4081ms
+     → expected '' to match /TPL-B: nome.*na loja/
+   × R-144 — CSV da importação de vendas > autorrevisão (A2): separador `,` com "12,50" sem aspas é recusado — nunca preço 12 e tarifa 50 13ms
+     → expected [Function] to throw an error
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  6 failed | 21 skipped (27)

@@ -1,0 +1,4 @@
+   × CSV — leitura > linha com MAIS células que o cabeçalho é recusada (vírgula decimal sem aspas); com menos, as que faltam ficam vazias 20ms
+     → expected [Function] to throw an error
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 10 passed (11)
