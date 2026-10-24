@@ -87,6 +87,8 @@ falhou() {
     checkout) echo "O código pode ter ficado no commit anterior ou no novo (confira: git -C $APP log -1); a loja segue na imagem anterior. Veja o §9.";;
     build) echo "O código ficou em ${NOVO:0:7}, mas a loja segue na imagem anterior (nada subiu). Veja o §9 antes de tentar de novo.";;
     migrate) echo "Migrations do commit ${NOVO:0:7} podem ter sido aplicadas em parte; a loja segue na imagem anterior. NÃO volte o código sem o §9 (o banco pode já estar no schema novo).";;
+    worker) echo "O SITE subiu com ${NOVO:0:7} e responde, mas o WORKER não rodou os jobs (pagamentos, estornos, e-mails e alertas ficam parados). Veja 'infinity-compose logs worker' e o §9; não deixe assim.";;
+    prontidao) echo "O site e o worker subiram com ${NOVO:0:7}, mas a prontidão não conectou no banco pela imagem de ferramentas. Veja 'infinity-prontidao' e o §9.";;
     *) echo "A loja pode JÁ ter subido com ${NOVO:0:7} sem responder; o banco JÁ está no schema de ${NOVO:0:7}. Voltar exige o §9 (a trava recusa se o banco tiver migration nova).";;
   esac
 }
@@ -150,18 +152,49 @@ ETAPA="build"
 ETAPA="migrate"
 "${DC[@]}" run --rm migrate
 ETAPA="subida"
+SUBIU_EM="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${DC[@]}" up -d --no-build app worker backup
 ETAPA="health"
 echo -n "esperando /api/health"
+HEALTH=""
 for i in $(seq 1 30); do
-  if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
-    echo " OK"; trap - ERR
-    { echo "$(date -Iseconds) ${ATUAL:0:12} -> ${NOVO:0:12} ok" >> "$LOGD" && echo "$NOVO" > "$EM_PRODUCAO" && rm -f "$INCOMPLETO"; } \
-      || { echo "AVISO: a loja SUBIU com ${NOVO:0:7}, mas não consegui gravar o deploys.log/em-producao — escreva ${NOVO} em $EM_PRODUCAO e apague $INCOMPLETO"; exit 1; }
-    exit 0
-  fi
+  if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health >/dev/null 2>&1; then HEALTH=1; echo " OK"; break; fi
   sleep "${HEALTH_INTERVALO:-2}"; echo -n "."
 done
-echo " FALHOU (sem /api/health)"
-trap - ERR; falhou
-exit 1
+[ -n "$HEALTH" ] || { echo " FALHOU (sem /api/health)"; trap - ERR; falhou; exit 1; }
+
+# V-58: site saudável NÃO basta — o worker (pagamentos, estornos, e-mails, alertas) tem de rodar. Espera ao menos um `job.ok`
+# depois da subida (o worker roda todos os jobs ao iniciar). Falha FECHADA (marca fica, log registra) se nenhum job.ok chegar ou
+# se aparecer erro de INICIALIZAÇÃO (motor do Prisma, banco, `fatal`) — o caso R-141. Um `job.error` comum (ex.: provedor fora)
+# não é falha da atualização: aparece como AVISO, e a loja segue (o job tenta de novo no próximo ciclo).
+ETAPA="worker"
+echo -n "esperando o worker (job.ok)"
+WOK=""
+for i in $(seq 1 "${WORKER_TENTATIVAS:-24}"); do
+  WLOG="$("${DC[@]}" logs --no-log-prefix --since "$SUBIU_EM" worker 2>&1 || true)"
+  if grep -qE 'PrismaClientInitializationError|Query Engine|"event":"fatal"' <<<"$WLOG"; then
+    echo " FALHOU (erro de inicialização)"; grep -E 'PrismaClientInitializationError|Query Engine|"event":"fatal"' <<<"$WLOG" | head -3 | cut -c1-200
+    trap - ERR; falhou; exit 1
+  fi
+  if grep -q '"event":"job.ok"' <<<"$WLOG"; then WOK=1; echo " OK ($(grep -c '"event":"job.ok"' <<<"$WLOG") job.ok)"; break; fi
+  sleep "${WORKER_INTERVALO:-5}"; echo -n "."
+done
+[ -n "$WOK" ] || { echo " FALHOU (nenhum job.ok depois da subida)"; trap - ERR; falhou; exit 1; }
+if grep -q '"event":"job.error"' <<<"$WLOG"; then
+  echo "AVISO: o worker rodou, mas houve job.error (veja 'infinity-compose logs worker'):"
+  grep '"event":"job.error"' <<<"$WLOG" | head -3 | cut -c1-200
+fi
+
+# a prontidão pela imagem de ferramentas tem de CONECTAR no banco (o resultado geral pode seguir BLOQUEADO pela configuração)
+ETAPA="prontidao"
+PRONTA="$("${DC[@]}" run --rm -T migrate pnpm ops:readiness 2>&1 || true)"
+if ! grep -qE 'READY +Conexão com o banco' <<<"$PRONTA"; then
+  echo "prontidão sem conexão com o banco:"; grep -E 'Conexão com o banco|Query Engine|falhou' <<<"$PRONTA" | head -3 | cut -c1-200
+  trap - ERR; falhou; exit 1
+fi
+echo "prontidão: conecta no banco ($(grep -oE 'Resultado: .*' <<<"$PRONTA" | head -1))"
+
+trap - ERR
+{ echo "$(date -Iseconds) ${ATUAL:0:12} -> ${NOVO:0:12} ok" >> "$LOGD" && echo "$NOVO" > "$EM_PRODUCAO" && rm -f "$INCOMPLETO"; } \
+  || { echo "AVISO: a loja SUBIU com ${NOVO:0:7}, mas não consegui gravar o deploys.log/em-producao — escreva ${NOVO} em $EM_PRODUCAO e apague $INCOMPLETO"; exit 1; }
+exit 0
