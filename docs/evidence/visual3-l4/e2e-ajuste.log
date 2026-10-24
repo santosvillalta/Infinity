@@ -1,0 +1,26 @@
+== Lote L4 — E2E do CI no 9b7ae1f falhou em r37.spec.ts:62 e fluxos-criticos.spec.ts:271: os testes procuravam os plurais ANTIGOS
+==   ('cobrança(s) com resultado…', botão 'Enviar foto(s)', 'Foto(s) enviada(s).'). Mesma causa em stage25.spec.ts:111, stage26c3.spec.ts:62 e r37.spec.ts:125.
+== Ajuste (declarado; NÃO afrouxa): texto exato onde a quantidade é certa (1 foto); onde não é, exige número + plural correto (\d+ cobranças?).
+== Rodado localmente: build de produção do código 9b7ae1f + banco infinity_store_test recriado pelo reset.sh; specs r37, stage26c3,
+==   fluxos-criticos 23B (describe inteiro) e stage25 'fotos'.
+== código 9b7ae1fd · reset (13:27:47)
+== start (13:30:32) PIDs antes []
+== playwright (13:31:06)
+  ok 1 tests\e2e\fluxos-criticos.spec.ts:271:7 › 23B — autonomia do administrador › rascunho → publicado só pela interface: checklist, preço, medidas, estoque e foto (36.3s)
+  ok 2 tests\e2e\fluxos-criticos.spec.ts:328:7 › 23B — autonomia do administrador › frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis (10.1s)
+  ok 3 tests\e2e\fluxos-criticos.spec.ts:377:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja (7.7s)
+  ok 4 tests\e2e\fluxos-criticos.spec.ts:394:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso (37.8s)
+  ok 5 tests\e2e\fluxos-criticos.spec.ts:485:7 › 23B — autonomia do administrador › produto no celular: abas e formulários sem estouro horizontal (10.3s)
+  ok 6 tests\e2e\r37.spec.ts:45:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Estamos confirmando seu pagamento' — nunca 'pague de novo', recusado ou erro interno (desktop e celular) (7.1s)
+  ok 7 tests\e2e\r37.spec.ts:62:7 › R-37 — cobrança com resultado não confirmado › painel: 'Resultado ainda não confirmado', sem cancelar, indicador na lista; atendimento só vê (12.9s)
+  ok 8 tests\e2e\r37.spec.ts:84:7 › R-37 — cobrança com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta e liga a MESMA cobrança; o cliente passa a ver o Pix dela (12.4s)
+  ok 9 tests\e2e\r37.spec.ts:104:7 › R-37 — cobrança com resultado não confirmado › exceções: pago SEM estoque bloqueia a expedição e pede ação; pago em pedido CANCELADO fica visível; cliente sem promessa de envio (42.5s)
+  ok 10 tests\e2e\r37.spec.ts:165:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Verificar agora' consulta e converge sem gerar outra cobrança (11.3s)
+  ok 11 tests\e2e\stage25.spec.ts:103:7 › Etapa 25 — cliente › fotos: cliente anexa na PRÓPRIA devolução; outra conta não vê pedido, etiqueta nem foto (IDOR) (19.3s)
+  ok 12 tests\e2e\stage26c3.spec.ts:37:7 › 26C.3 — estorno com resultado não confirmado › resposta perdida: 'resultado ainda não confirmado', valor reservado, sem estorno duplicado, indicador no painel (27.3s)
+  ok 13 tests\e2e\stage26c3.spec.ts:76:7 › 26C.3 — estorno com resultado não confirmado › cliente vê 'em processamento' — nunca 'concluído' — enquanto não há confirmação (9.7s)
+  ok 14 tests\e2e\stage26c3.spec.ts:89:7 › 26C.3 — estorno com resultado não confirmado › Atendimento não executa nem verifica estorno (a ação não aparece) (5.6s)
+  ok 15 tests\e2e\stage26c3.spec.ts:100:7 › 26C.3 — estorno com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta: sem prova de identidade continua reservado, sem novo estorno (15.9s)
+  15 passed (4.9m)
+== fim (13:36:19) status=0
+== depois PIDs []

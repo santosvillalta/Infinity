@@ -308,8 +308,8 @@ test.describe.serial("23B — autonomia do administrador", () => {
     // Fotos: envio real pelo storage
     await page.getByRole("navigation", { name: "Seções do produto" }).getByRole("link", { name: "Fotos" }).click();
     await page.locator('input[type="file"][name="file"]').setInputFiles({ name: "pcb.png", mimeType: "image/png", buffer: PNG });
-    await page.getByRole("button", { name: "Enviar foto(s)" }).click();
-    await expect(page.getByText("Foto(s) enviada(s).")).toBeVisible();
+    await page.getByRole("button", { name: "Enviar foto", exact: true }).click();   // L4: 1 arquivo → "Enviar foto"
+    await expect(page.getByText("Envio de fotos concluído.")).toBeVisible();          // L4: mensagem sem "(s)"
     await expect(page.getByText("Principal", { exact: true })).toBeVisible();
 
     // tudo resolvido: publicar e conferir na loja
