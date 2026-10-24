@@ -29,6 +29,17 @@ caça (`ad-`, `ads-`, `adv-`, `advert-`, `banner-`, `sponsor-`, `promo-`…), e 
 Antes: falha listando os 28 usos ([`before.log`](../evidence/v62/before.log)); depois: passa ([`after.log`](../evidence/v62/after.log)).
 Capturas para o "sim" do dono (com a regra do AdBlock simulada): antes a lista some; depois aparece, no computador e no celular.
 
+## Limites (revisão do #111) e como repetir
+- A guarda (`v62-adblock-seletores.test.ts`) barra classe/id que **começa** com os prefixos caçados (`ad-`, `banner-`…), que **é**
+  o termo puro (`ad`, `ads`, `banner`, `promo`, `sponsored`, `advertisement`…) ou que **termina** nele (`top-ad`,
+  `footer-banner`…), e atributos `data-ad-*`. Ela lê `className`/`id` literais, as strings de `cn(...)` e os seletores do CSS: uma
+  classe montada por variável ou vinda de fora (texto do banco, HTML de política) escapa — a varredura abaixo cobre o resultado.
+- A varredura usou **só a EasyList**, só as regras **genéricas**, só o **HTML do servidor**. Ficaram fora: uBlock filters,
+  AdGuard, EasyPrivacy, regras de domínio e conteúdo montado no navegador. Na **bateria final**, testar com as extensões de verdade
+  (AdBlock e uBlock Origin) no Chrome.
+- Repetir antes de abrir ao público e depois de mudança grande de layout: `scripts/dev/easylist-varredura.mjs` (instruções no
+  cabeçalho; cópia local com os dados do E2E, nunca produção).
+
 ## Impacto e rollback
 Só nomes de classe em 4 arquivos (`globals.css`, `ui/index.tsx`, `shell.tsx`, `login-shell.tsx`); nenhum dado, regra, rota ou
 texto muda. Rollback: reverter o PR (volta a sumir com bloqueador). Risco residual: a EasyList muda com o tempo — o teste barra os
