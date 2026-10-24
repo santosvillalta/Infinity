@@ -1,0 +1,6 @@
+# V-62 — guarda dos nomes que o AdBlock esconde, DEPOIS da correção, 2026-10-24T02:13:49-03:00
+ ✓ config/__tests__/v62-adblock-seletores.test.ts (2 tests)
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…)
+      Tests  2 passed (2)
+# varredura estática de src/ contra as 12.036 regras simples da EasyList:
+simples: 12036 complexos: 557

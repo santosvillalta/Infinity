@@ -1,0 +1,31 @@
+# V-62 — guarda dos nomes que o AdBlock esconde, ANTES da correção (main 47a76cf), 2026-10-24T02:06:25-03:00
+   × V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…)
+     → troque estes nomes (bloqueadores de anúncio escondem o elemento):
+src/app/globals.css: ad-rgb-line
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-table
+src/app/globals.css: ad-td-value
+src/app/globals.css: ad-table
+src/components/admin/login-shell.tsx: ad-rgb-line
+src/components/admin/shell.tsx: ad-rgb-line
+src/components/admin/ui/index.tsx: ad-table
+src/components/admin/ui/index.tsx: ad-table
+src/components/admin/ui/index.tsx: ad-td-value: expected [ …(28) ] to deeply equal []
