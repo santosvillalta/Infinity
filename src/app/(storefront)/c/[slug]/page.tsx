@@ -25,7 +25,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) notFound();
   const { state, result } = await loadCatalog(await searchParams, slug);
   return (<>
-    <JsonLd data={breadcrumbJsonLd([{ name: "Produtos", path: "/c" }, { name: category.name, path: `/c/${slug}` }])} />
+    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, { name: category.name, path: `/c/${slug}` }])} />
     <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} />
   </>);
 }

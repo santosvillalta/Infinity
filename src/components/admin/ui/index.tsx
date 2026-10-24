@@ -182,12 +182,14 @@ export function LoadingRows({ rows = 5 }: { rows?: number }) {
 /**
  * Tabela do painel. No desktop é `<table>`; abaixo de `md` cada linha vira um cartão COMPACTO (prévia UI/UX):
  * a 1ª coluna é o título do cartão e as demais formam uma grade de 2 colunas com o rótulo (`data-label`) em cima
- * do valor — metade da altura do formato "rótulo: valor" em linha. Ações ocupam a largura toda. CSS em globals.css (`.ad-table`).
+ * do valor — metade da altura do formato "rótulo: valor" em linha. Ações ocupam a largura toda. CSS em globals.css (`.adm-tabela`).
+ * V-62: classe ou id nunca começa com os prefixos que a EasyList caça (anúncio, banner, promoção — ver o teste
+ * `config/__tests__/v62-adblock-seletores.test.ts`): o nome antigo desta tabela fazia a lista sumir com o AdBlock ligado.
  */
 export function DataTable({ children, caption }: { children: React.ReactNode; caption?: string }) {
   return (
     <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <table className="ad-table w-full border-collapse text-sm max-md:block">
+      <table className="adm-tabela w-full border-collapse text-sm max-md:block">
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
@@ -209,7 +211,7 @@ export type MobileRole = "title" | "badge" | "meta" | "wide" | "hide";
 export function TD({ children, label, className, m }: { children?: React.ReactNode; label?: string; className?: string; m?: MobileRole }) {
   return (
     <td data-label={label} data-m={m} className={cn("py-3 pr-3", className)}>
-      <span className="ad-td-value">{children}</span>
+      <span className="adm-td-valor">{children}</span>
     </td>
   );
 }

@@ -28,8 +28,9 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | `src/app/(admin)/admin` | painel | telas administrativas |
 | `src/app/api` | webhooks, cotação, busca, sitemap | endpoints HTTP |
 | `src/jobs/` | tarefas assíncronas (fila em Postgres) | webhooks, e-mails, expiração de reservas |
-| `scripts/import/` | importadores (custos, vendas ML, CSV) | migração de dados |
-| `docs/` | 00 reconciliação · 01 análise · 02 arquitetura · 06 princípios de UX · 03 modelo de dados · 04 plano · 05 pendências · guias operacionais | sempre que uma decisão mudar |
+| `src/modules/imports/` | importação de vendas do Mercado Livre e CSV (`imports.service`; telas em `/admin/importacao`) | migração de dados |
+| `scripts/` | `ci/` e `ci-runner/` (CI), `deploy/` (servidor de produção), `dev/`, `e2e/` (fixtures do E2E, só `_test`), `local/` (demonstração), `ops/` (prontidão, backup, privacidade, auditoria) | operação e desenvolvimento |
+| `docs/` | `00-comece-aqui` · `01-negocio-e-dados` · `02-arquitetura` · `03-funcionalidades` · `04-pagamentos` · `05-seguranca` · `06-riscos-e-bugs` · `07-lancamento` · `08-historico` · `rollback` · `evidence` (índice: `docs/README.md`) | sempre que uma decisão mudar |
 
 ## 4. Conceitos centrais (não confundir)
 
@@ -70,7 +71,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | Adicionar canal de venda | `integrations/marketplace/<nome>/` implementando `SalesChannel`; linha em `sales_channels` |
 | Alterar regra de preço | `modules/pricing/pricing.service.ts` (`resolveUnitPrice`) + `config/pricing.ts` (precedência/estratégia) + testes |
 | Alterar status de pedido permitidos | `config/order-status.ts` (máquina de estados) |
-| Importar dados | `scripts/import/*` → grava em `imports`/`import_rows` → aplicar só após validação |
+| Importar dados | `/admin/importacao` (`src/modules/imports`) → grava em `imports`/`import_rows` → aplicar só após validação |
 | Trocar texto de política/WhatsApp/CEP | painel → Configurações (`settings`), não no código |
 
 ## 7. Comandos
@@ -79,7 +80,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 pnpm install            pnpm dev               pnpm build            pnpm typecheck
 pnpm test               pnpm test:watch        pnpm lint             pnpm test:e2e (Etapa 21)
 docker compose up -d    (Postgres 16 local — Etapa 3)
-pnpm db:migrate / db:seed / db:studio / import:* — a partir das Etapas 4, 5 e 18
+pnpm db:migrate / db:seed / db:studio   (lista completa dos comandos: docs/00-comece-aqui/START_HERE.md §6)
 ```
 Ambiente: Node 22, pnpm 9. `node_modules` exige filesystem com symlink (pnpm).
 
@@ -588,6 +589,7 @@ Pendente naquele momento (fechado depois — ver 11w): demais itens da especific
 - **Limitações:** Resend real não exercitado; WhatsApp só como canal de contato já existente (nenhum envio); rate limits em memória; marcador de leitura da EQUIPE é um só para a equipe toda; indicador da navegação da conta só atualiza em carga completa (layout persiste na navegação); retenção/anonimização sem política (NEEDS_REVIEW); PDF comprimido pode esconder conteúdo ativo (sem antivírus); anexos ficam no volume privado — o backup do banco não os inclui.
 
 ## 12. Histórico
+> Esta lista parou em 29/09/2026. Desde então o histórico vive em [`docs/00-comece-aqui/CURRENT_STATE.md`](docs/00-comece-aqui/CURRENT_STATE.md) ("CONCLUÍDO"), nos documentos de cada item em `docs/` e nos PRs do GitHub.
 - 29/09/2026 — **R-37 concluído na branch `claude/hardening-payment-creation`** (WIP `5ff14e9` revisado + commit de conclusão; PR para o `main`, sem merge): criação de cobrança com resultado ambíguo (tentativa persistida, `unknown`, conciliação por referência), hold da reserva com teto de 60 min, liquidação atômica da aprovação, exceções `payment_exceptions` (pago sem estoque / em pedido cancelado / cobrança sem vínculo) com bloqueio de expedição, recusa ≠ cancelamento do pedido, rollback fail-closed. Migrations 23 (`20261007120000`, `20261008120000`). Novo risco R-40. Fechamento definitivo = CI real do PR.
 - 29/09/2026 — **PR #2 mergeado** (`main` = `a1992f7`): 26C.3 no `main` com CI real verde (run 36517492741). Pacote de continuidade: `docs/00-comece-aqui/START_HERE.md` (índice), `docs/00-comece-aqui/CURRENT_STATE.md`, `docs/00-comece-aqui/NEXT_STEPS.md` (ordem aprovada: R-37 → R-38 → homologação MP → STAGE 27 NF-e → backup → produção…). NF-e registrada como CORE obrigatório (R-39, gate G-FISCAL).
 - 29/09/2026 — **26C.3 (Mercado Pago: estorno ambíguo + timeout + conciliação)**: estorno com resposta perdida vira `unknown` (valor reservado no teto e no trigger; nunca "falhou"); timeout explícito nas chamadas ao MP; falhas classificadas; conciliação só-consulta (botão "Verificar situação no Mercado Pago", job `reconcile-refunds`, webhook); migration aditiva `20261006120000_refund_reconciliation` (rollback manual provado). R-03 resolvido na arquitetura, R-12 resolvido para o MP; R-06 (homologação real) continua aberto; novos R-37/R-38. Detalhes: `docs/08-historico/HANDOFF_26C.md` §26C.3.

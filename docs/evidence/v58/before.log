@@ -1,0 +1,7 @@
+# V-58 — casos novos do teste com docker falso contra o atualizar.sh da main 47a76cf (ANTES), 2026-10-24T00:11:07-03:00
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: site saudável mas worker sem job.ok ⇒ falha na etapa worker, marca fica, em-producao não muda
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: erro de inicialização do Prisma no worker (o caso R-141) ⇒ falha mesmo com algum job.ok
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: job.error comum (provedor fora) com job.ok ⇒ conclui com AVISO
+   × atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem conexão com o banco ⇒ falha na etapa prontidao
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 31 skipped (35)

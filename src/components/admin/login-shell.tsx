@@ -12,7 +12,7 @@ export function LoginShell({ title, subtitle, children }: { title: string; subti
           <span className="leading-tight"><span className="block text-base font-semibold">{storeDefaults.name}</span><span className="block text-xs text-ad-muted">Painel da loja</span></span>
         </div>
         <div className="overflow-hidden rounded-2xl border border-ad-line bg-ad-raised shadow-[var(--ad-shadow)]">
-          <div aria-hidden="true" className="ad-rgb-line opacity-80" />
+          <div aria-hidden="true" className="adm-linha-rgb opacity-80" />
           <div className="p-6">
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             <p className="mb-5 mt-1 text-sm text-ad-muted">{subtitle}</p>

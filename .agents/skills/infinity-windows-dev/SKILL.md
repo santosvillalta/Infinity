@@ -66,6 +66,10 @@ START_HERE).
 - Tela com mais de um formulário protegido (código do 2FA em Empresa): cada E2E mira o **seu** formulário (`#id`), não um
   `getByLabel` do código, que acha dois campos. O E2E só roda no CI (~45 min): quem acrescenta um campo de código numa tela já
   testada procura o `getByLabel` do código nos specs **antes** do push (V-47). Não afrouxe o teste de segurança para ele passar.
+- **E2E de segurança pesado** (várias rodadas de argon2 e cadastro de 2FA, como "23B usuários") passou em 9,6 s e estourou 60 s com o PC
+  carregado: dois runners em E2E ao mesmo tempo, mais sessões com banco (V-54). Falso vermelho por carga: espere a fila acalmar e repita a
+  rodada; se falhar com o PC calmo, **não é lentidão**: investigue. Não afrouxe a asserção nem aumente o prazo global; `test.slow()` só no
+  teste pesado, com a justificativa no código (#106). Com sessão pesada aberta, evite deixar os dois runners em E2E ao mesmo tempo.
 - Capturas:
   - no celular, capture só a área visível (a página inteira deixa barras fixas no meio da imagem);
   - use o mesmo `AUTH_SECRET` no preparo e no servidor quando o dado depender de HMAC;
