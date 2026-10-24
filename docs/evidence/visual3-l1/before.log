@@ -1,0 +1,24 @@
+== Lote L1 — ANTES do código (main e92c969): testes novos e alterados falham pelo motivo certo
+== vitest run botoes-flutuantes.test.ts whatsapp-fab.test.ts stats-notice.test.ts
+   × botão do WhatsApp > é redondo, só com o ícone de balão, e mantém o nome acessível 'Falar no WhatsApp' (leitor de tela e toque de 56 px) 14ms
+   × botão do WhatsApp > o verde novo tem contraste: ícone branco ≥ 4,5:1 e o botão ≥ 3:1 contra o fundo da loja nos dois temas 1ms
+   × faixa de estatística no celular > vira faixa colada no rodapé (largura toda); no computador continua o cartão do canto esquerdo 1ms
+   × faixa de estatística no celular > informa a própria altura (--st-stats-h) para o WhatsApp e o rodapé ficarem acima dela, e limpa ao sumir 1ms
+   × empilhamento no celular (globals.css) > com a faixa aberta, o WhatsApp sobe acima dela (usa a altura informada) 1ms
+   × empilhamento no celular (globals.css) > com a barra de compra: a faixa fica logo acima da barra e o WhatsApp acima das duas 1ms
+   × empilhamento no celular (globals.css) > a faixa some enquanto o menu do celular está aberto (não cobre as categorias) 1ms
+   × empilhamento no celular (globals.css) > o rodapé ganha espaço embaixo para os últimos links não ficarem atrás do WhatsApp nem da faixa 2ms
+   × faixa de estatística (StatsNotice) > não cobre o botão de WhatsApp no celular e não ocupa a tela toda (lote L1: faixa colada no rodapé; o WhatsApp sobe acima dela — botoes-flutuantes.test.ts) 9ms
+   × WhatsApp flutuante > lote L1: fica fora também do carrinho e do checkout (cobria 'Continuar para o checkout' no celular) 9ms
+AssertionError: expected '"use client";\nimport { usePathname }…' to match /<MessageCircle\b[^>]*aria-hidden/
+AssertionError: cor do botão como hex: expected null not to be null
+AssertionError: expected '"use client";\nimport Link from "next…' to match /\binset-x-0 bottom-0\b/
+AssertionError: expected '"use client";\nimport Link from "next…' to match /ResizeObserver/
+AssertionError: expected '@import "tailwindcss";\n:root { --bac…' to match /\.store:has\(\.st-stats\) \.st-wa \{ …/
+AssertionError: expected '@import "tailwindcss";\n:root { --bac…' to match /\.store:has\(\.st-buybar\) \.st-stats…/
+AssertionError: expected '@import "tailwindcss";\n:root { --bac…' to match /\.store:has\(#menu-loja\) \.st-stats …/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<footer className="st-footer /
+AssertionError: expected '"use client";\r\nimport Link from "ne…' to match /inset-x-0 bottom-0/
+AssertionError: expected false to be true // Object.is equality
+ Test Files  3 failed (3)
+      Tests  10 failed | 7 passed (17)
