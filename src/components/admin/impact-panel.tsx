@@ -8,8 +8,9 @@ import { Badge } from "./ui";
  * lista, o painel vem ABERTO. O teste `impact-panel-recolhe.test.ts` guarda esta lista por nome.
  */
 export const IMPACT_COLLAPSIBLE: ReadonlySet<AdminActionKey> = new Set<AdminActionKey>([
-  "promotion.draft", "promotion.unschedule", "calendar.event", "product.unpublish", "product.archive", "offer.add", "offer.toggle",
-  "brand.change", "quote.edit_accepted", "quote.start", "support.status", "support.escalate", "support.deescalate", "search.alias",
+  // re-revisão do #124: sem support.status (efeito externo) nem calendar.event/promotion.unschedule (tela com OpsAction)
+  "promotion.draft", "product.unpublish", "product.archive", "offer.add", "offer.toggle",
+  "brand.change", "quote.edit_accepted", "quote.start", "support.escalate", "support.deescalate", "search.alias",
 ]);
 /** Falha FECHADO: mesmo na lista, só recolhe se o catálogo AINDA disser reversível por completo, não financeira, sem risco, sem código
  *  do autenticador e "Nenhum" no financeiro. Se alguém mudar a ação no catálogo, o painel volta a abrir sozinho. */
