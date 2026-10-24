@@ -1,0 +1,69 @@
+# V-62 — varredura dos seletores GENÉRICOS de esconder elemento da EasyList (lista que o AdBlock usa), 24/10/2026
+# Fonte: easylist.to/easylist/easylist.txt baixada nesta data; 13.634 regras "##seletor" sem domínio (valem em qualquer site).
+# Método: cópia local (next dev, banco _test com as fixtures do E2E + 1 orçamento de manutenção como o de produção), admin de
+# teste logado; o HTML de cada tela é lido e cada seletor testado com querySelectorAll. Antes da correção (main 47a76cf):
+/admin → nenhum
+/admin/pedidos → .ad-table x1
+/admin/pedidos/<id> → nenhum
+/admin/orcamentos → .ad-table x1
+/admin/orcamentos/<id> → nenhum
+/admin/promocoes → nenhum
+/admin/promocoes/nova → nenhum
+/admin/produtos → .ad-table x1
+/admin/precos → .ad-table x1
+/admin/estoque → .ad-table x1
+/admin/operacao → nenhum
+/admin/atendimento → nenhum
+/admin/pos-venda → .ad-table x1
+/admin/financeiro → .ad-table x2
+/admin/atencao → nenhum
+/admin/analytics → nenhum
+/admin/analytics/produtos → .ad-table x1
+/admin/insights → nenhum
+/admin/busca → .ad-table x2
+/admin/categorias → nenhum
+/admin/marcas → nenhum
+/admin/custos → .ad-table x1
+/admin/canais → .ad-table x1
+/admin/frete → .ad-table x1
+/admin/importacao → nenhum
+/admin/integracoes → nenhum
+/admin/empresa → nenhum
+/admin/politicas → nenhum
+/admin/usuarios → nenhum
+/admin/seguranca → nenhum
+/admin/privacidade → nenhum
+/admin/status → .ad-table x2
+/ → nenhum
+/c/paineis-led → nenhum
+/p/pixel-led-p3-9-outdoor → nenhum
+/carrinho → nenhum
+/checkout → nenhum
+/buscar?q=led → nenhum
+/manutencao → nenhum
+/orcamento → nenhum
+/entrar → nenhum
+/criar-conta → nenhum
+/meus-pedidos → nenhum
+/institucional/sobre → nenhum
+/institucional/trocas → nenhum
+/institucional/privacidade → nenhum
+# Conclusão: o ÚNICO seletor que casa é `.ad-table` (tabela do painel, DataTable) — esconde a lista em 14 telas do painel.
+# A loja não tem nenhum. Varredura estática de src/ contra as 12.036 regras simples (".classe"/"#id"): só `ad-table`.
+
+# DEPOIS da correção (adm-tabela), mesmas 13.634 regras, as 13 telas que casavam antes:
+/admin/pedidos → nenhum (tabelas adm-tabela: 1)
+/admin/orcamentos → nenhum (tabelas adm-tabela: 1)
+/admin/produtos → nenhum (tabelas adm-tabela: 1)
+/admin/precos → nenhum (tabelas adm-tabela: 1)
+/admin/estoque → nenhum (tabelas adm-tabela: 1)
+/admin/pos-venda → nenhum (tabelas adm-tabela: 1)
+/admin/financeiro → nenhum (tabelas adm-tabela: 2)
+/admin/analytics/produtos → nenhum (tabelas adm-tabela: 1)
+/admin/busca → nenhum (tabelas adm-tabela: 2)
+/admin/custos → nenhum (tabelas adm-tabela: 1)
+/admin/canais → nenhum (tabelas adm-tabela: 1)
+/admin/frete → nenhum (tabelas adm-tabela: 1)
+/admin/status → nenhum (tabelas adm-tabela: 2)
+# Visual: com a regra do AdBlock simulada (`.ad-table{display:none!important}`), a lista some ANTES e aparece DEPOIS
+# (capturas para o dono na pasta da coordenação). Sem bloqueador, o visual é o mesmo de antes (as regras de CSS não mudaram).

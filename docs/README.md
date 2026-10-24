@@ -31,6 +31,7 @@
 | **Funcionalidades** | [`admin-produtos.md`](03-funcionalidades/admin-produtos.md) · [`admin-precos.md`](03-funcionalidades/admin-precos.md) · [`admin-estoque.md`](03-funcionalidades/admin-estoque.md) · [`auth-admin.md`](03-funcionalidades/auth-admin.md) | painel: catálogo, preços, estoque, acesso | referência |
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
+| | [`V-62_BLOQUEADOR_DE_ANUNCIOS.md`](03-funcionalidades/V-62_BLOQUEADOR_DE_ANUNCIOS.md) | listas do painel sumindo com AdBlock (classe `.ad-table` na EasyList): nomes trocados, varredura das telas e teste-guarda | referência |
 | | [`TEXTO_PROVISORIO_PUBLICACAO.md`](03-funcionalidades/TEXTO_PROVISORIO_PUBLICACAO.md) | texto provisório ([CONFIRMAR_…]) bloqueia a publicação: regra, produto legado, impacto e rollback | referência |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
