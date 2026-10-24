@@ -17,6 +17,14 @@ subir quando o PR #30 entrar); **R-07** (e-mail real), **R-08** (LGPD), **R-23**
 As contagens desta página (Vitest e bloqueantes) são da auditoria de 28/09 (a linha Jobs já foi atualizada); as atuais estão no CI (run 136, `a401ea6`:
 typecheck, lint, Vitest, build e E2E verdes). Antes do lançamento, a bateria final é refeita depois do PR #29 e da IA.
 
+**Atualização 24/10/2026 (`main` após o #106):** veredito mantido, **NÃO PRONTO PARA PRODUÇÃO**. Entraram desde 10/10: 2FA do painel e plano de
+emergência (R-02), alertas de segurança por e-mail ao dono (R-23, parcial), backup cifrado fora do PC (R-04; falta a operação), nota fiscal à
+mão com declaração registrada pelo comando (R-39 HIGH), LGPD L1 a L4 (R-08) e o roteiro de implantação. Existe um servidor de produção em
+**fase 0**, fechado por senha de porta, sem indexação e com o pagamento desligado ([`IMPLANTACAO_SERVIDOR.md`](IMPLANTACAO_SERVIDOR.md)). Continuam
+impedindo: R-06 (pagamento nunca homologado), R-07 (e-mail real), R-09 (dados legais), o monitor externo do `/api/health` (G-OBSERVABILITY), a
+declaração fiscal, a configuração de produção (`ops:readiness` BLOCKED) e a "Checagem de produção" abaixo. As contagens de teste desta página são
+antigas; as atuais estão no CI.
+
 O núcleo transacional está bem construído e testado (Vitest 988/988; CI Linux do GitHub Actions verde de ponta a ponta
 desde 26C.2, incluindo E2E autocontido — último: run 36517492741). O que impede: **a declaração da nota fiscal emitida à mão (R-39)** — decisão do dono em 15/10/2026: nota à mão, sob
 pedido e sempre para comprador CNPJ; a NF-e automática (STAGE 27) virou pós-lançamento; configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —

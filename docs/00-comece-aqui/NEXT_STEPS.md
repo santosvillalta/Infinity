@@ -1,8 +1,8 @@
-# NEXT STEPS — o que falta (16/10/2026)
+# NEXT STEPS — o que falta (24/10/2026)
 
 > [Índice da documentação](../README.md) › **Comece aqui**
 
-> Ordem aprovada pelo dono do projeto, atualizada em 16/10/2026 (a anterior, de 29/09, está no histórico do Git). Cada item é um
+> Ordem aprovada pelo dono do projeto, atualizada em 24/10/2026 (a anterior, de 29/09, está no histórico do Git). Cada item é um
 > bloco próprio: auditoria sem editar → plano → implementação → testes → CI verde → PR → merge pelas travas do
 > [`START_HERE.md`](START_HERE.md) §10. Mudança de ordem só com aprovação explícita.
 > Estado de partida: [`CURRENT_STATE.md`](CURRENT_STATE.md) (inclui a "Fila de PRs abertos"). Riscos citados:
@@ -11,22 +11,25 @@
 ## O que já está feito (resumo)
 R-37 e R-38 (cobrança e estorno com resultado ambíguo), Checkout Pro como única forma de pagamento (#9), R-71 (cookie de pedido),
 trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), bloqueios de produção na prontidão (#33), pedido sem conta,
-"Entrar com o Google" (#58, chave desligada), painel de impacto (#59), lembrete de pagamento (#61). Lista completa: "CONCLUÍDO" em
-[`CURRENT_STATE.md`](CURRENT_STATE.md).
+painel de impacto (#59), lembrete de pagamento (#61). Entraram de 16 a 24/10: e-mails com a identidade da loja, aviso de venda e
+alertas de segurança ao dono (#68, #64, #70); "Falar com o cliente" (#62, #79); 2FA no painel e plano de emergência (#69, #72); nota
+fiscal à mão com declaração registrada pelo comando (#88, #98); Financeiro e Custos, pacote financeiro e kit com reserva das peças
+(#63, #77, #78); backup cifrado fora do PC (#81); CI em partes paralelas (#84); Manual do dono (#75, #86); LGPD L1 a L4 (#94, #99,
+#103, #102); "Entrar com o Google" pronto para ligar (#58, #100, #101); implantação do servidor de produção em fase 0, fechada ao
+público (#104, #105). Lista completa: "CONCLUÍDO" em [`CURRENT_STATE.md`](CURRENT_STATE.md).
 
 ## ORDEM ATUAL APROVADA
-1. **Fechar a fila de PRs abertos** (a lista e o que é cada um estão em [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos" e nos PRs abertos do GitHub; a Infinity AI segue estacionada). Cada PR entra pelas travas do
-   `START_HERE.md` §10: CI verde no último commit, revisão independente sem BLOQUEANTE ou ALTA, "sim" visual do dono quando há tela.
-   Detalhe de cada um e do que falta: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos". Quem faz os merges é a
-   coordenação (um `RISK_REGISTER.md` por vez); o #68 (layout dos e-mails) entra antes do #62 e do #64.
-2. **"Falar com o cliente", parte 2** — depois da parte 1 (#62, que tem correções obrigatórias M-1 a M-3 pendentes).
-3. **E-mails:** identidade única (#68) → aviso de venda e de orçamento ao dono (#64) → alertas de segurança por e-mail (#70, R-23)
-   → botão **"Ver pedido"** nos e-mails de pedido (o dono disse sim; PR próprio, depois dos alertas; respeita o acesso por código).
-4. **Segurança do painel** (o dono aprovou o plano em 15/10): 2FA e reautenticação (B1, #69, R-02), plano de emergência e comandos
-   (B3, #72) e alertas (B2, #70). Depois, se der antes de abrir ao público: **backup cifrado fora do servidor com restore provado
-   (R-04)** e **LGPD (R-08)**; revisão do threat model (R-28).
-5. **Nota fiscal — decisão do dono de 15/10** (seção própria abaixo): lançar com a nota emitida à mão; a trava fiscal da
-   prontidão e o R-39 já foram ajustados (#67, integrado). Falta o dono declarar a decisão na prontidão e acompanhar o limite do MEI.
+1. **Fechar a fila de PRs abertos** (a lista e o que é cada um estão em [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos" e nos PRs
+   abertos do GitHub; a Infinity AI segue estacionada). Cada PR entra pelas travas do `START_HERE.md` §10: CI verde no SHA exato, revisão
+   independente sem BLOQUEANTE ou ALTA, "sim" visual do dono quando há tela. Quem faz os merges é a coordenação.
+2. **Fase 0 no servidor** (roteiro em [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md) §12): trocar a senha inicial do
+   administrador, **monitor externo do `/api/health`** (o VPS caiu duas vezes em 23/10 sem ninguém saber), dados da Empresa e políticas,
+   Resend com domínio verificado (SPF/DKIM/DMARC), backup fora do servidor (R-04) e as decisões A, B e C do fim da instalação.
+3. **Segurança do painel e das contas:** o código do 2FA, da reautenticação e do plano de emergência já está na `main` (#69, #72, #70);
+   falta o dono ligar e usar na produção e proteger com 2FA as contas fora do site. Depois: revisão do threat model (R-28).
+4. **LGPD (R-08):** publicar a política e ligar a limpeza por prazo (seção própria abaixo).
+5. **Nota fiscal — decisão do dono de 15/10** (seção própria abaixo): lançar com a nota emitida à mão; a trava fiscal da prontidão e o
+   R-39 já foram ajustados (#67, #88). Falta o dono declarar a decisão na prontidão (`pnpm ops:fiscal-declare`) e acompanhar o limite do MEI.
 6. **Homologação real do Mercado Pago (R-06)** — o Checkout Pro é a única forma de pagamento. Antes, o dono roda o teste local com
    as contas de TESTE ([`RODAR_LOCAL.md`](RODAR_LOCAL.md)); a homologação real precisa de domínio público com HTTPS. Pix, cartão,
    webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova dos contratos K1/K6
@@ -46,7 +49,8 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 ## Dever de casa do dono (só ele pode fazer)
 - **Mercado Pago:** criar as contas de TESTE (vendedor e comprador) para o teste local e, depois, a homologação com credenciais
   reais. Nunca colar token em conversa: ele vai só no `.env` do servidor.
-- **Domínio, hospedagem e Resend:** registrar o domínio, contratar a hospedagem e configurar o e-mail real (SPF, DKIM e DMARC).
+- **Domínio, hospedagem e Resend:** o domínio (`infinityled.com.br`) e a hospedagem (Hostinger VPS, com Cloudflare na frente) já existem
+  desde 23/10; falta configurar o e-mail real (Resend com SPF, DKIM e DMARC) e o monitor externo do `/api/health`.
 - **Painel → Empresa:** preencher o **WhatsApp** e o **e-mail de contato**, o e-mail para avisos de venda e o e-mail dos alertas de
   segurança. Sem WhatsApp, os e-mails e a loja saem sem o número.
 - **Dados reais dos produtos:** preço, estoque, fotos, peso e medidas (o sistema nunca inventa dado comercial para preencher
@@ -75,11 +79,11 @@ Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FI
 ## LGPD (R-08) — data-limite da política de privacidade
 O texto da política ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), PR #93) promete **prazos de guarda**
 (conversas 2 anos, orçamento não fechado 12 meses, comprador sem conta 6 meses, pedido/nota até o fim do 5º ano) e, desde a publicação, a loja responde
-a qualquer pedido de dados em até 15 dias. A limpeza por prazo (**PR-L4**) e o comando de anonimizar (**PR-L2**; o de exportar é o PR-L1) ainda **não
-existem**, e **não há forma segura de apagar à mão** (R-08 §12.3). **Data-limite: PR-L2 e PR-L4 no ar até a data de publicação da política + 5 meses**
-(o primeiro prazo vence 6 meses depois; 1 mês de folga). Quem publicar a política anota a data aqui, na linha abaixo; sem a data anotada, não se publica.
-**Alternativa:** só publicar a política quando o PR-L1 e o PR-L2 estiverem no ar. Enquanto o PR-L1/L2 não existirem, a seção 7 da política só promete
-analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia ficam em "Para acrescentar depois" do mesmo arquivo).
+a qualquer pedido de dados em até 15 dias. **Estado em 24/10/2026:** já estão na `main` o exportar (PR-L1, #94), o anonimizar (PR-L2, #99), a tela
+"Seus dados e privacidade" com exclusão com carência de 7 dias (PR-L3, #103) e a limpeza por prazo (PR-L4, #102, que nasce em ensaio). **Data-limite:
+ligar a limpeza (`PRIVACY_RETENTION=on`) até a data de publicação da política + 5 meses** (o primeiro prazo vence 6 meses depois; 1 mês de folga).
+Quem publicar a política anota a data na linha abaixo; sem a data anotada, não se publica. Antes de publicar, a coordenação confere a seção "Para
+acrescentar depois" do arquivo da política contra o código (as frases de apagar e de mandar cópia só entram se o código as cumpre).
 - Data de publicação da política: **ainda não publicada** → data-limite do PR-L2 e do PR-L4: **a definir na publicação (+ 5 meses)**.
 - **PR-L4** (limpeza por prazo, #102; [`R-08_L4_GUARDA_E_REGISTRO.md`](../05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md) §8 e §10): o job nasce em **ensaio**
   (`PRIVACY_RETENTION`, só conta); conferido o `pnpm ops:privacy-retention --ensaio`, ligar `PRIVACY_RETENTION=on` **antes** da data-limite acima.

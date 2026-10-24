@@ -66,9 +66,11 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
 E2E em detalhe (arquitetura, mapa spec → fixture, artefatos, troubleshooting): [`HANDOFF_26C.md`](../08-historico/HANDOFF_26C.md) §26C.2 "CI ARCHITECTURE".
 
 ## 7. CI
-`.github/workflows/ci.yml`, em todo PR e push no `main`: install (lockfile) → Postgres efêmero → migrations → typecheck →
-lint → Vitest → build → E2E → artefatos só se o E2E falhar. Least privilege, segredos efêmeros, nenhuma credencial real.
-Um PR só entra com o CI VERDE no último commit.
+`.github/workflows/ci.yml`, em todo PR e push no `main`, em três partes que rodam ao mesmo tempo e uma que as junta:
+`verify-static` (install pelo lockfile, typecheck, lint, Vitest sem banco), `verify-db` (Postgres efêmero, migrations, Vitest com banco
+`_test`), `verify-e2e` (build de produção e E2E: suítes `main`, `endereco` e `checkout-pro`; artefatos só se falhar) e `verify` (exige as
+três verdes). Least privilege, segredos efêmeros, nenhuma credencial real. Um PR só entra com o CI VERDE no SHA exato do merge.
+Onde roda (GitHub ou runners do PC do dono) e como: [`CI_LOCAL.md`](CI_LOCAL.md).
 
 ## 8. Mapa dos documentos
 O índice completo, por categoria e com a fonte de verdade de cada assunto, é [`docs/README.md`](../README.md) — fonte única;
@@ -104,7 +106,7 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (arquivo só da coordenação); um PR nunca renumera IDs da `main` nem de outro
   trilho. No [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) o PR acrescenta só a sua linha — o resumo por severidade
   é gerado (`pnpm risk:summary`), não contado à mão.
-- Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (lista em
+- Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (a última da `main` está em `prisma/migrations/`; os PRs abertos, no GitHub; resumo em
   [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
   existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback. **No merge:** se a `main` já
   tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge

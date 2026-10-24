@@ -28,8 +28,9 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | `src/app/(admin)/admin` | painel | telas administrativas |
 | `src/app/api` | webhooks, cotação, busca, sitemap | endpoints HTTP |
 | `src/jobs/` | tarefas assíncronas (fila em Postgres) | webhooks, e-mails, expiração de reservas |
-| `scripts/import/` | importadores (custos, vendas ML, CSV) | migração de dados |
-| `docs/` | 00 reconciliação · 01 análise · 02 arquitetura · 06 princípios de UX · 03 modelo de dados · 04 plano · 05 pendências · guias operacionais | sempre que uma decisão mudar |
+| `src/modules/imports/` | importação de vendas do Mercado Livre e CSV (`imports.service`; telas em `/admin/importacao`) | migração de dados |
+| `scripts/` | `ci/` e `ci-runner/` (CI), `deploy/` (servidor de produção), `dev/`, `e2e/` (fixtures do E2E, só `_test`), `local/` (demonstração), `ops/` (prontidão, backup, privacidade, auditoria) | operação e desenvolvimento |
+| `docs/` | `00-comece-aqui` · `01-negocio-e-dados` · `02-arquitetura` · `03-funcionalidades` · `04-pagamentos` · `05-seguranca` · `06-riscos-e-bugs` · `07-lancamento` · `08-historico` · `rollback` · `evidence` (índice: `docs/README.md`) | sempre que uma decisão mudar |
 
 ## 4. Conceitos centrais (não confundir)
 
@@ -70,7 +71,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | Adicionar canal de venda | `integrations/marketplace/<nome>/` implementando `SalesChannel`; linha em `sales_channels` |
 | Alterar regra de preço | `modules/pricing/pricing.service.ts` (`resolveUnitPrice`) + `config/pricing.ts` (precedência/estratégia) + testes |
 | Alterar status de pedido permitidos | `config/order-status.ts` (máquina de estados) |
-| Importar dados | `scripts/import/*` → grava em `imports`/`import_rows` → aplicar só após validação |
+| Importar dados | `/admin/importacao` (`src/modules/imports`) → grava em `imports`/`import_rows` → aplicar só após validação |
 | Trocar texto de política/WhatsApp/CEP | painel → Configurações (`settings`), não no código |
 
 ## 7. Comandos
@@ -79,7 +80,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 pnpm install            pnpm dev               pnpm build            pnpm typecheck
 pnpm test               pnpm test:watch        pnpm lint             pnpm test:e2e (Etapa 21)
 docker compose up -d    (Postgres 16 local — Etapa 3)
-pnpm db:migrate / db:seed / db:studio / import:* — a partir das Etapas 4, 5 e 18
+pnpm db:migrate / db:seed / db:studio   (lista completa dos comandos: docs/00-comece-aqui/START_HERE.md §6)
 ```
 Ambiente: Node 22, pnpm 9. `node_modules` exige filesystem com symlink (pnpm).
 
