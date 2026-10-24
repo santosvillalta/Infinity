@@ -209,6 +209,10 @@ reescrevê-lo — o React compara o HTML com o payload do servidor e, se não ba
   `/cdn-cgi/l/email-protection`. Em 24/10/2026 fez a linha de `/admin/orcamentos` (que mostra o e-mail do cliente) aparecer e
   sumir logo depois; dados e consulta estavam certos. Desligada pelo dono na zona toda.
 - **Rocket Loader** (Velocidade → Otimização): reescreve os `<script>` e quebra a hidratação.
+- **Outros recursos que mexem no HTML ou nos scripts** (lista não exaustiva; na dúvida, ficam desligados e testados): *Auto Minify*
+  (HTML/JS/CSS, onde ainda existir no plano), *Mirage*, *Server-side Excludes* (Scrape Shield), a injeção automática do *Web Analytics* e do
+  *Zaraz*, e qualquer regra de transformação ou Worker que reescreva HTML. Depois de **cada** mudança no Cloudflare, abra uma tela com e-mail
+  visível (V-61; skill `infinity-secure-change` §3.1 e "Checagem de produção" do `LAUNCH_READINESS.md`).
 - Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
 
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
