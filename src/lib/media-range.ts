@@ -1,9 +1,10 @@
 /**
- * Resposta de foto/vídeo com `Range` (resposta 206) — o Safari do iPhone só toca vídeo assim. Lê SÓ o pedaço pedido (nunca o vídeo
- * inteiro na memória a cada pedaço). Cabeçalhos de proteção sempre: tipo vindo do banco (nunca da extensão), `nosniff`, `inline`, CSP em
+ * Resposta de foto/vídeo com `Range` (resposta 206) — o Safari do iPhone só toca vídeo assim. Sai EM FLUXO, 1 MB por vez: nem o arquivo
+ * inteiro nem a faixa inteira ficam na memória (revisão do PR 1, achado 12 — na rota pública, `bytes=0-` repetido viraria ataque). Cabeçalhos de proteção sempre: tipo vindo do banco (nunca da extensão), `nosniff`, `inline`, CSP em
  * sandbox. Quem chama decide o cache (painel: `private, no-store`; loja: público curto, para "tirar do ar" valer logo).
  */
 export type RangeSource = { size: number; read: (start: number, end: number) => Promise<Buffer> };
+const CHUNK = 1024 * 1024;
 
 /** Uma faixa só (`bytes=a-b`, `a-`, `-n`). Várias faixas ou formato estranho → null (entrega o arquivo inteiro). */
 export function parseRange(header: string | null, size: number): { start: number; end: number } | "unsatisfiable" | null {
@@ -24,7 +25,17 @@ export async function mediaFileResponse(src: RangeSource, opts: { contentType: s
   const r = parseRange(opts.range ?? null, src.size);
   if (r === "unsatisfiable") return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${src.size}` } });
   const { start, end } = r ?? { start: 0, end: src.size - 1 };
-  const body = src.size === 0 ? Buffer.alloc(0) : await src.read(start, end);
-  return new Response(new Uint8Array(body), { status: r ? 206 : 200,
-    headers: { ...headers, "Content-Length": String(body.length), ...(r ? { "Content-Range": `bytes ${start}-${end}/${src.size}` } : {}) } });
+  let at = start;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(c) {
+      if (at > end) { c.close(); return; }
+      const to = Math.min(end, at + CHUNK - 1);
+      const part = await src.read(at, to);
+      if (!part.length) { c.close(); return; }                                // arquivo encolheu: termina sem inventar bytes
+      at += part.length; c.enqueue(new Uint8Array(part));
+    },
+  });
+  const length = src.size === 0 ? 0 : end - start + 1;
+  return new Response(src.size === 0 ? null : body, { status: r ? 206 : 200,
+    headers: { ...headers, "Content-Length": String(length), ...(r ? { "Content-Range": `bytes ${start}-${end}/${src.size}` } : {}) } });
 }

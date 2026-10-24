@@ -1,5 +1,6 @@
 /**
- * ENVIO de foto/vídeo da tela Trabalhos (`POST /admin/trabalhos/[id]/midia`). Rota própria porque Server Actions limitam o corpo a 1 MB.
+ * ENVIO de foto/vídeo da tela Trabalhos (`POST /api/painel/trabalhos/[id]/midia` — fora do middleware do `/admin`, que corta o corpo em
+ * 10 MB). Rota própria porque Server Actions limitam o corpo a 1 MB.
  * Um arquivo por envio (o celular perde só aquele se a rede cair). Defesas, nesta ordem, ANTES de ler o corpo: mesma origem (CSRF) →
  * tamanho declarado (sem ele, recusa) → permissão → limite por pessoa. Depois: tamanho real de cada parte → tipo pelo CONTEÚDO, limpeza
  * (`validatePortfolioFile`) → serviço (trava, tetos, nada órfão). Desenho: docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §4.1.
@@ -35,7 +36,7 @@ export async function handlePortfolioUpload(req: Request, user: SessionUser, cas
   try {
     const upload = validatePortfolioFile({ bytes: Buffer.from(await file.arrayBuffer()), name: file.name, declaredType: file.type,
       poster: isFile(poster) && poster.size ? Buffer.from(await poster.arrayBuffer()) : null });
-    const r = await addMedia(user, caseId, { phase: form.get("phase"), file: upload, alt: form.get("alt") });
+    const r = await addMedia(user, caseId, { phase: form.get("phase"), file: upload, alt: form.get("alt"), confirmPrivacy: form.get("confirmPrivacy") === "on" });
     return json(200, { ok: true, id: r.id });
   } catch (e) {
     if (e instanceof NotFoundError) return json(404, { error: e.message });

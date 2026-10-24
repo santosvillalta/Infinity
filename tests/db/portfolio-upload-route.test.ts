@@ -16,7 +16,7 @@ let caseId = "";
 
 function req(fd: FormData | null, opts: { origin?: string | null; length?: string | null; type?: string } = {}) {
   const body = fd ?? new FormData();
-  const r = new Request(`http://${HOST}/admin/trabalhos/${caseId}/midia`, { method: "POST", body });
+  const r = new Request(`http://${HOST}/api/painel/trabalhos/${caseId}/midia`, { method: "POST", body });
   const h = new Headers(r.headers);
   h.set("host", HOST);
   if (opts.origin !== null) h.set("origin", opts.origin ?? `http://${HOST}`);
@@ -37,7 +37,7 @@ afterAll(async () => {
   await truncateAll(); await db.$disconnect();
 });
 
-describe("POST /admin/trabalhos/[id]/midia", () => {
+describe("POST /api/painel/trabalhos/[id]/midia", () => {
   it("outra origem (CSRF) → 403, sem ler nada", async () => {
     const r = await handlePortfolioUpload(req(form({ phase: "before", file: blob(jpeg(), "image/jpeg") }), { origin: "https://ataque.example" }), admin, caseId);
     expect(r.status).toBe(403);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidVideoError, inspectAndCleanMp4 } from "../mp4-inspect";
-import { box, ftyp, GPS, mdat, mvhd, phoneVideo, trak } from "./mp4-fixture";
+import { box, ftyp, GPS, mdat, mvhd, phoneVideo, stsd, tkhd, hdlr, trak, videoWithAudioBytes } from "./mp4-fixture";
 
 const MAX = 60_000;
 const types = (b: Buffer) => { const out: string[] = []; let i = 0; while (i + 8 <= b.length) { out.push(b.toString("latin1", i + 4, i + 8)); i += b.readUInt32BE(i); } return out; };
@@ -69,6 +69,55 @@ describe("vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa", () => {
     const r = inspectAndCleanMp4(input, { maxMs: MAX });
     expect(r.data.toString("latin1")).not.toContain("segredo");
     expect(types(r.data)).toEqual(["ftyp", "moov", "free", "mdat"]);
+  });
+
+  it("os BYTES do som (e de qualquer trilha que não é vídeo, como GPS de câmera de ação) são zerados; os do vídeo ficam", () => {
+    const input = videoWithAudioBytes();
+    expect(input.toString("latin1")).toContain("AUDIOAUDIO");
+    const r = inspectAndCleanMp4(input, { maxMs: MAX });
+    const out = r.data.toString("latin1");
+    expect(out).not.toContain("AUDIO");
+    expect(out).toContain("VIDEOVIDEOVIDEOV");
+    expect(r.data.length).toBe(input.length);
+  });
+
+  it("data e hora da gravação (mvhd, tkhd, mdhd) zeradas", () => {
+    const input = videoWithAudioBytes();
+    const at = input.indexOf("mvhd", 0, "latin1") + 4;
+    expect(input.readUInt32BE(at + 4)).toBe(0x7fffffff);
+    const r = inspectAndCleanMp4(input, { maxMs: MAX });
+    expect(r.data.readUInt32BE(at + 4)).toBe(0);
+    expect(r.data.readUInt32BE(at + 8)).toBe(0);
+  });
+
+  it("toda entrada de codec é conferida (uma 2ª entrada HEVC não passa) e duração que arredonda para 0 é recusada", () => {
+    const twoEntries = Buffer.concat([ftyp(), box("moov", mvhd(1000, 5000), box("trak", tkhd(10, 10), box("mdia", hdlr("vide"), box("minf", box("stbl", stsd("avc1", "hvc1")))))), mdat()]);
+    expect(() => inspectAndCleanMp4(twoEntries, { maxMs: MAX })).toThrow(/HEVC/);
+    const tiny = Buffer.concat([ftyp(), box("moov", mvhd(90000, 1), trak("vide", "avc1", 10, 10)), mdat()]);
+    expect(() => inspectAndCleanMp4(tiny, { maxMs: MAX })).toThrow(InvalidVideoError);
+    const huge = Buffer.concat([ftyp(), box("moov", mvhd(1000, 5000), trak("vide", "avc1", 30_000, 10)), mdat()]);
+    expect(() => inspectAndCleanMp4(huge, { maxMs: MAX })).toThrow(InvalidVideoError);
+  });
+
+  it("caixas livres (free/skip/wide) não carregam nada: o conteúdo é zerado", () => {
+    const input = Buffer.concat([ftyp(), box("free", Buffer.from("recado escondido", "latin1")), box("moov", mvhd(1000, 3000), trak("vide", "avc1", 32, 32)), mdat()]);
+    expect(inspectAndCleanMp4(input, { maxMs: MAX }).data.toString("latin1")).not.toContain("recado");
+  });
+
+  it("tabela de amostras apontando para fora do mdat = recusado (não zera o vídeo nem o cabeçalho)", () => {
+    const input = videoWithAudioBytes();
+    const bad = Buffer.from(input); const co = bad.lastIndexOf("stco", undefined, "latin1");
+    bad.writeUInt32BE(10, co + 12);                                             // o pedaço do som "começa" dentro do ftyp
+    expect(() => inspectAndCleanMp4(bad, { maxMs: MAX })).toThrow(InvalidVideoError);
+  });
+
+  it("tabela forjada com bilhões de amostras de tamanho fixo não trava o servidor", () => {
+    const evil = Buffer.from(videoWithAudioBytes()); const sz = evil.lastIndexOf("stsz", undefined, "latin1");
+    evil.writeUInt32BE(1, sz + 8); evil.writeUInt32BE(0xffffffff, sz + 12);     // tamanho fixo 1 byte, 4 bilhões de amostras
+    const sc = evil.lastIndexOf("stsc", undefined, "latin1"); evil.writeUInt32BE(0xffffffff, sc + 16);
+    const t0 = Date.now();
+    expect(() => inspectAndCleanMp4(evil, { maxMs: MAX })).toThrow(InvalidVideoError);   // o trecho sai do mdat: recusado, na hora
+    expect(Date.now() - t0).toBeLessThan(1000);
   });
 
   it("entrada enorme e maliciosa não trava (laço de caixas termina)", () => {

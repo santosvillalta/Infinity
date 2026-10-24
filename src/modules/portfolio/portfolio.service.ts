@@ -37,7 +37,8 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const i = r.error.issues[0]; const field = String(i?.path?.[0] ?? "");
   throw new ValidationError(`${LABEL[field] ?? "Campo"}: ${i?.message ?? "valor inválido."}`, field);
 }
-const id = (raw: unknown, what: string) => { if (!uuid.safeParse(raw).success) throw new NotFoundError(what); return raw as string; };
+/** UUID em minúsculas (a chave do arquivo só aceita minúsculas — revisão do PR 1, achado 11); qualquer outra coisa = não encontrado. */
+const id = (raw: unknown, what: string) => { const v = typeof raw === "string" ? raw.toLowerCase() : raw; if (!uuid.safeParse(v).success) throw new NotFoundError(what); return v as string; };
 const lockCase = async (tx: Tx, caseId: string) =>
   (await tx.$queryRaw<{ id: string; status: string; panel_type: string }[]>`SELECT id, status, panel_type FROM portfolio_cases WHERE id = ${caseId}::uuid FOR UPDATE`)[0];
 /** uma fila só para a ORDEM dos trabalhos e para o teto de espaço (envios são raros; nada de corrida entre dois cadastros) */
@@ -158,20 +159,35 @@ export async function moveCase(user: SessionUser, caseId: string, direction: "up
   });
 }
 
-/** Exclui o trabalho: arquivos primeiro (erro de disco = nada sai do banco), depois mídias e trabalho, na mesma trava. Irreversível. */
+/**
+ * Exclui o trabalho (irreversível), em 3 passos (revisão do PR 1, achado 3):
+ *  1) tira do AR e grava — a loja para de mostrar ANTES de qualquer arquivo sumir;
+ *  2) apaga os arquivos (`remove` diz "deleted"/"absent" e LANÇA em erro de disco: o trabalho fica como rascunho e repetir é seguro);
+ *  3) na trava, apaga o que ainda houver (inclusive arquivo que chegou no meio) e as linhas. Nunca a linha sem antes o arquivo (V-57).
+ */
 export async function deleteCase(user: SessionUser, caseId: string) {
   requirePermission(user, PERM);
   const cid = id(caseId, "Trabalho");
   const storage = getPrivateFileStorage();
-  await db.$transaction(async (tx) => {
+  const keys = (m: { storageKey: string; posterKey: string | null }[]) => m.flatMap((x) => [x.storageKey, x.posterKey].filter((k): k is string => !!k));
+  const first = await db.$transaction(async (tx) => {
     const c = await lockCase(tx, cid);
     if (!c) throw new NotFoundError("Trabalho");
-    const media = await tx.portfolioMedia.findMany({ where: { caseId: cid }, select: { storageKey: true, posterKey: true } });
-    for (const m of media) for (const k of [m.storageKey, m.posterKey]) if (k) await storage.remove(k);
+    if (c.status === "published") {
+      await tx.portfolioCase.update({ where: { id: cid }, data: { status: "draft", publishedAt: null, version: { increment: 1 }, updatedById: user.id } });
+      await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.unpublish", entityType: "portfolio_case", entityId: cid, after: { reason: "exclusão" } }, tx);
+    }
+    return { c, media: await tx.portfolioMedia.findMany({ where: { caseId: cid }, select: { storageKey: true, posterKey: true } }) };
+  });
+  for (const k of keys(first.media)) await storage.remove(k);
+  await db.$transaction(async (tx) => {
+    if (!(await lockCase(tx, cid))) return;                                   // outra aba já excluiu
+    const late = await tx.portfolioMedia.findMany({ where: { caseId: cid }, select: { storageKey: true, posterKey: true } });
+    for (const k of keys(late)) await storage.remove(k);                      // "absent" para o que já saiu no passo 2
     await tx.portfolioMedia.deleteMany({ where: { caseId: cid } });
     await tx.portfolioCase.delete({ where: { id: cid } });
     await audit({ actorType: "user", actorId: user.id, action: "portfolio.case.delete", entityType: "portfolio_case", entityId: cid,
-      before: { panelType: c.panel_type, status: c.status, media: media.length } }, tx);
+      before: { panelType: first.c.panel_type, status: first.c.status, media: late.length } }, tx);
   }, { timeout: 60_000 });
 }
 
@@ -179,7 +195,8 @@ export async function deleteCase(user: SessionUser, caseId: string) {
 const phaseSchema = z.enum(PORTFOLIO_PHASES, { message: "escolha Antes ou Depois." });
 const altSchema = z.object({ alt: text(L.text.alt) });
 
-export async function addMedia(user: SessionUser, caseId: string, input: { phase: unknown; file: PortfolioUpload; alt?: unknown }) {
+/** Envio. Em trabalho PUBLICADO a foto vai à loja na hora: exige a mesma confirmação de publicar (D-3; revisão do PR 1, achado 2). */
+export async function addMedia(user: SessionUser, caseId: string, input: { phase: unknown; file: PortfolioUpload; alt?: unknown; confirmPrivacy?: boolean }) {
   requirePermission(user, PERM);
   const cid = id(caseId, "Trabalho");
   const phase = parse(z.object({ phase: phaseSchema }), { phase: input.phase }).phase;
@@ -196,6 +213,9 @@ export async function addMedia(user: SessionUser, caseId: string, input: { phase
       await lockQueue(tx, "media");
       const c = await lockCase(tx, cid);
       if (!c) throw new NotFoundError("Trabalho");
+      const live = c.status === "published";
+      if (live && input.confirmPrivacy !== true)
+        throw new ValidationError("Este trabalho está publicado: o arquivo vai para a loja na hora. Marque a confirmação de que ele não mostra rosto, placa de carro, endereço nem dado do cliente (ou que o cliente autorizou) e não mostra a oficina.", "confirmPrivacy");
       const same = await tx.portfolioMedia.count({ where: { caseId: cid, contentType: isVideo ? "video/mp4" : { not: "video/mp4" } } });
       const max = isVideo ? L.maxVideosPerCase : L.maxPhotosPerCase;
       if (same >= max) throw new ValidationError(`Cada trabalho aceita até ${max} ${isVideo ? "vídeos" : "fotos"}.`, "file");
@@ -210,7 +230,7 @@ export async function addMedia(user: SessionUser, caseId: string, input: { phase
         alt: typedAlt ?? `${PORTFOLIO_PHASE_LABEL[phase]} — ${c.panel_type}`.slice(0, L.text.alt),
       }, select: { id: true } });
       await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.add", entityType: "portfolio_media", entityId: row.id,
-        after: { caseId: cid, phase, contentType: f.contentType, bytes: size, ...(isVideo ? { durationMs: f.durationMs } : {}) } }, tx);
+        after: { caseId: cid, phase, contentType: f.contentType, bytes: size, ...(isVideo ? { durationMs: f.durationMs } : {}), ...(live ? { confirmedNoClientData: true } : {}) } }, tx);
       return row;
     });
   } catch (e) {

@@ -1,0 +1,9 @@
+# Revisão do PR 1 (achados 4, 6, 7, 8): testes de vídeo ANTES da correção. Os de banco (achados 2, 3, 11) foram escritos junto com a correção — por isso passam aqui.
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > os BYTES do som (e de qualquer trilha que não é vídeo, como GPS de câmera de ação) são zerados; os do vídeo ficam
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > data e hora da gravação (mvhd, tkhd, mdhd) zeradas
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > toda entrada de codec é conferida (uma 2ª entrada HEVC não passa) e duração que arredonda para 0 é recusada
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > caixas livres (free/skip/wide) não carregam nada: o conteúdo é zerado
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tabela de amostras apontando para fora do mdat = recusado (não zera o vídeo nem o cabeçalho)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 1 passed (2)
+      Tests  5 failed | 25 passed (30)

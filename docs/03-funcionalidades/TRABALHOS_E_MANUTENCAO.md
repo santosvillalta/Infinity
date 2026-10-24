@@ -121,7 +121,7 @@ Ensaio exigido: banco `_test` novo → `migrate deploy` → cadastra 1 trabalho 
 ### 4.1 Caminho do arquivo
 
 ```
-navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arquivo por envio)
+navegador do painel ──► POST /api/painel/trabalhos/[id]/midia  (fora do middleware do /admin; 1 arquivo por envio)
    foto: compressPhoto (≤1600 px, JPEG)        1. sessão + portfolio.write (service)     5. tipo pelo CONTEÚDO (assinatura)
    vídeo: capa tirada do 1º segundo (canvas)   2. mesma origem (CSRF)                    6. foto: sanitizeImage (sem EXIF/GPS)
                                                3. Content-Length declarado ≤ teto        7. vídeo: verificação MP4/H.264 (§4.3)
@@ -131,7 +131,7 @@ navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arq
 ```
 
 - **Um arquivo por envio** (barra de progresso por arquivo; no celular, se a rede cair, só aquele arquivo se perde). Corpo máximo
-  21 MB (abaixo dos 30 MB do nginx); o teto é conferido no `Content-Length` declarado (sem ele, recusa) e de novo no tamanho do
+  24 MB (vídeo + capa + folga do multipart; abaixo dos 30 MB do nginx); o teto é conferido no `Content-Length` declarado (sem ele, recusa) e de novo no tamanho do
   arquivo lido.
 - **Chave sempre gerada no servidor:** `portfolio/<caseId>/<uuid>.<ext>` com a extensão do tipo **detectado**. O nome original do
   arquivo nunca é usado (nem para exibir).
@@ -154,10 +154,10 @@ navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arq
 - Verificação pura em TypeScript (sem dependência nova), caixa por caixa do MP4: `ftyp` no início com marca conhecida; `moov` com
   `mvhd` (duração ≤ 60 s), ao menos 1 trilha de vídeo `avc1`/`avc3`; tamanhos de caixa coerentes com o arquivo (truncado = recusado);
   vídeo fragmentado (`moof`/`mvex`) recusado.
-- **Sem localização e sem som:** as caixas de metadados (`udta`, `meta`, `uuid`/XMP — é onde o celular grava o GPS) e as trilhas
-  de áudio viram caixas `free` **do mesmo tamanho, zeradas**, no próprio arquivo. Como nada muda de posição, o vídeo continua
-  válido. Limite honesto: os bytes do som continuam no arquivo, só que sem trilha que os toque; apagar de verdade exigiria reconverter
-  (`ffmpeg`), que fica fora (§7).
+- **Sem localização, sem som e sem data:** as caixas de metadados (`udta`, `meta`, `uuid`/XMP — é onde o celular grava o GPS) e as
+  trilhas que não são de vídeo (som, telemetria com GPS de câmera de ação) viram caixas `free` **do mesmo tamanho, zeradas**; os
+  **bytes** dessas trilhas no `mdat` também são zerados, pelas tabelas de amostras (`stsz` + `stsc` + `stco`/`co64`); data e hora
+  da gravação (`mvhd`, `tkhd`, `mdhd`) zeradas. Como nada muda de posição, o vídeo continua válido (revisão do PR 1, achado 4).
 - **Capa (poster):** o navegador do painel tira a imagem do 1º segundo (canvas → JPEG) e manda junto; o servidor a trata como foto
   (`sanitizeImage`). Se o navegador não conseguir, o painel pede uma foto para capa.
 
@@ -190,7 +190,7 @@ navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arq
 - **Tetos** (`config/portfolio.ts`): por trabalho, até 10 fotos e 4 vídeos; total de todos os trabalhos **1 GB** (D-6). Passou →
   "O espaço para trabalhos acabou. Apague vídeos antigos ou fale com o suporte." Com fotos de ~0,5 MB e 2 vídeos de 15 MB, 1 GB ≈ 30
   trabalhos.
-- **VPS KVM 2:** conferir `df -h` no servidor antes do merge do PR 1 (anotado na evidência). O backup diário já recusa rodar sem
+- **VPS KVM 2:** conferir `df -h` no servidor antes do merge do PR 1 (tarefa da coordenação, que tem o acesso ao servidor; o resultado vai para a evidência). O backup diário já recusa rodar sem
   espaço livre (banco + arquivos × 2).
 - **Backup R-04:** o volume `private` já vai todo dia. Cada 1 GB de trabalhos vira até ~34 GB no destino (14 diárias + 8 semanais +
   12 mensais). Conferir o espaço do destino (Google Drive ou S3) antes de subir muitos vídeos.
@@ -212,7 +212,7 @@ navegador do painel ──► POST /admin/trabalhos/[id]/midia  (route.ts; 1 arq
 | Resposta perdida / clique duplo no envio | duas mídias iguais no rascunho (o dono remove uma); nada vai para a loja sem publicar | banco |
 | Banco falha depois de gravar o arquivo | o arquivo é apagado na hora | banco (armazenamento falso) |
 | Processo morre entre gravar o arquivo e a linha | arquivo órfão no disco (sem linha, não aparece em lugar nenhum); conta no teto só pela linha. Script de listar órfãos fica fora (§7) | documentado |
-| Apagar arquivo falha (permissão, disco) ao excluir | nada é apagado no banco; o painel avisa e o trabalho continua | banco (armazenamento que falha) |
+| Apagar arquivo falha (permissão, disco) ao excluir | o trabalho já saiu do ar (passo 1); as linhas ficam; o painel avisa e repetir termina o serviço | banco (falha no 1º e no 2º arquivo) |
 | Duas abas editando | a segunda recebe "alterado em outra aba" | banco |
 | Tirar do ar | rota pública 404 na mesma hora; cache de até 1 h no Cloudflare para quem já tinha o link | rota |
 | Disco/teto cheio | recusa clara, nada gravado | banco |
@@ -325,7 +325,7 @@ que a revisão pedir para registrar: peço o número à coordenação com o SHA 
 
 ## 7. O que fica fora (agora)
 
-- Converter vídeo no servidor (`ffmpeg`), apagar de verdade os bytes do som, mover o `moov` para o começo ("faststart").
+- Converter vídeo no servidor (`ffmpeg`), mover o `moov` para o começo ("faststart").
 - Vídeo/foto no S3/R2 ou Cloudflare Stream (adapter privado de objeto); CDN de imagem com tamanhos diferentes.
 - Arrastar para ordenar; editar/recortar foto no painel; marca d'água.
 - Comparação com "deslizar" antes/depois; galeria em tela cheia.
@@ -386,7 +386,7 @@ O dono aprovou as prévias ("prévia sim", 24/10). Este PR entrega o §2 a §5.2
 | Limites e textos fixos | `config/portfolio.ts` (os CHECKs da migration repetem os tetos) |
 | Validação pura | `src/modules/portfolio/media-validate.ts` (foto: `sanitizeImage`; vídeo: `mp4-inspect.ts`; tamanho: `image-size.ts`) |
 | Serviço | `src/modules/portfolio/portfolio.service.ts` (permissão, travas, tetos, auditoria, nada órfão) |
-| Envio (1 arquivo por vez) | `src/lib/portfolio-upload-route.ts` + `src/app/(admin)/admin/trabalhos/[id]/midia/route.ts` |
+| Envio (1 arquivo por vez) | `src/lib/portfolio-upload-route.ts` + `src/app/api/painel/trabalhos/[id]/midia/route.ts` |
 | Leitura no painel (Range, `nosniff`, sandbox, `no-store`) | `src/lib/media-range.ts` + `src/app/(admin)/admin/trabalhos/midia/[mediaId]/route.ts` |
 | Telas | `src/app/(admin)/admin/trabalhos/` (lista, cadastrar, editar) e `src/components/admin/portfolio-*.tsx` |
 | Menu, rota, ações e painel de impacto | `config/admin-menu.ts`, `config/admin-actions.ts` (`portfolio.*`), `config/admin-action-impact.ts`, `src/components/admin/shell.tsx` |
@@ -406,7 +406,26 @@ confirmação — funcionou de ponta a ponta.
 - **Vídeo de verdade não foi tocado neste PC**: não há codificador H.264 aqui (sem `ffmpeg`; o Chromium do Playwright não grava H.264). A
   verificação usa MP4 montado caixa por caixa nos testes. Antes do PR 2 ir ao ar, fazer um envio com um vídeo curto gravado no celular do
   dono (no servidor de homologação ou aqui, se ele mandar o arquivo) e conferir que toca no iPhone e no Android.
-- O som deixa de tocar, mas os bytes continuam no arquivo (§4.3). Processo que morre entre gravar o arquivo e a linha deixa um arquivo
-  órfão no disco (raro; script de listar órfãos fica fora, §7).
+- Processo que morre entre gravar o arquivo e a linha deixa um arquivo órfão no disco (raro; script de listar órfãos fica fora, §7).
+- `removeMedia` apaga o arquivo e depois a linha na mesma transação: se o banco falhar depois do arquivo sair, a linha fica sem arquivo
+  (a loja dá 404 para aquela foto) e repetir "Remover" termina o serviço. Impacto pequeno; aceito.
 - Capturas para o "sim": `capturas/arq10-pr1/` da coordenação (computador e celular, claro e escuro). As fotos são desenhos com o selo
   EXEMPLO, gravados só no banco `_test`.
+
+### 9.1 Autorrevisão (Opus, só leitura, sobre `6d74c73`) e correções
+
+| Achado | Severidade | Correção |
+|---|---|---|
+| 1. O middleware do `/admin` (runtime Node) copia o corpo de todo POST com teto de 10 MB (`middlewareClientMaxBodySize`): vídeo de 10–20 MB chegava cortado, e o corpo era lido antes de qualquer checagem | ALTA | rota de envio movida para `/api/painel/trabalhos/[id]/midia` (fora do matcher); `currentUser()` confere a mesma sessão do servidor. Prova com vídeo de 15 MB pelo servidor real: `docs/evidence/trabalhos/review-servidor-real.log` |
+| 2. Envio em trabalho publicado ia à loja sem a confirmação de privacidade (D-3) | MÉDIA | o serviço exige `confirmPrivacy` quando publicado (auditado); a tela mostra a caixa antes de liberar o envio |
+| 3. Excluir com falha no meio deixava o trabalho publicado com mídia quebrada | MÉDIA | excluir agora tira do ar e grava ANTES de apagar arquivos; repetir termina o serviço |
+| 4. Bytes do som/telemetria e data da gravação ficavam no MP4 | MÉDIA | amostras das trilhas desativadas zeradas pelas tabelas; datas de `mvhd`/`tkhd`/`mdhd` zeradas; tabela que aponta para fora do `mdat` é recusada |
+| 5. Sem saída quando o navegador não gera a capa (risco no iPhone) | MÉDIA | "Escolher foto de capa" no item; captura da capa com `play()` + pausa (Safari). O teste real achou e corrigiu um bug (o campo era limpo antes de ler a foto) |
+| 6–8, 11, 12, 14 | BAIXA | duração ≥ 1 ms e lado ≤ 20000 no inspetor; todas as entradas de codec conferidas; `free`/`skip`/`wide` zeradas; UUID em maiúsculas; resposta de mídia em fluxo de 1 MB (sem o arquivo inteiro na memória); foco visível no rádio, região `aria-live` sempre presente, ↑ ↓ com o nome do item |
+| 10 | BAIXA | com filtro, a lista esconde a ordem ("use a aba Todos") |
+| 13 | BAIXA | `stepUpExempt` escrito em publicar e excluir (mesma classe de "Publicar produto") |
+| 9 | BAIXA | os textos do painel falam da loja: **PR 1 e PR 2 entram juntos** (pedido na descrição dos PRs) |
+| 15 | BAIXA | doc: corpo máximo 24 MB; `df -h` do servidor é tarefa da coordenação antes do merge |
+
+Ideia nova para `infinity-security-review` (roteiro "upload malicioso"): rota de upload sob o matcher do middleware Node — o Next guarda até
+`middlewareClientMaxBodySize` na memória e corta o corpo. Vai para a coordenação (vigilância).
