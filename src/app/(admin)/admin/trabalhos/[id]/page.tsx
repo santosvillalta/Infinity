@@ -65,7 +65,8 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
           <h2 id={`t-${p}`} className="flex items-center gap-2 text-base font-semibold"><Step n={n + 2} />{PORTFOLIO_PHASE_LABEL[p]}</h2>
           <p className="mt-1 text-sm text-ad-muted">{HINT[p]} Fotos JPG, PNG ou WebP; vídeos MP4 de até {secs(portfolioLimits.videoMaxMs)} e {size(portfolioLimits.videoMaxBytes)}.
             A localização das fotos e o som dos vídeos são retirados.</p>
-          {n === 0 && <div className="mt-3"><Feedback kind="warning">Enquadre só o painel. Não mostre a oficina, rostos, placas de carro nem o nome do cliente sem autorização.</Feedback></div>}
+          {n === 0 && <div className="mt-3"><Feedback kind="warning">Enquadre só o painel. Não mostre a oficina, rostos, placas de carro nem o nome do cliente sem autorização.
+            Cortou o vídeo no celular? Salve como <strong>vídeo novo</strong> antes de enviar: alguns celulares só escondem o trecho cortado, e ele continua no arquivo.</Feedback></div>}
           {byPhase(p).length > 0 && <ol className="mt-4 grid gap-2.5">{byPhase(p).map((m, i, list) => {
             const video = m.contentType === "video/mp4";
             return (<li key={m.id} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 rounded-xl border border-ad-line p-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]">

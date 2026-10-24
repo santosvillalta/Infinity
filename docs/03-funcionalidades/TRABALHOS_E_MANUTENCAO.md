@@ -441,6 +441,15 @@ confirmação — funcionou de ponta a ponta.
 
 Os testes de banco novos rodam no CI (PC do dono com a fila cheia em 24/10).
 
+**Re-revisão do #128 (`8027b34`): M-2 aprovada; MÉDIA nova e baixas corrigidas.**
+
+| Achado | Correção |
+|---|---|
+| MÉDIA: MP4 hostil de ~0,5 MB com ~130 mil pedaços estourava a pilha (a rota dava 500) e 5.000 `mdat` + 100 mil pedaços paravam a loja por segundos | tetos: 16 `mdat`, 20 mil pedaços, 50 mil amostras (um vídeo de 60 s de celular fica muito abaixo); laço em vez de *spread*; varredura única do `mdat`; acima do teto = 400 "vídeo inválido", na hora (testes com tempo-limite; prova `review128b-before.log`: o código anterior quebrava com erro interno) |
+| Baixa: trilha com duração 0 ou tabela de tempos (`stts`) que não bate com a de quadros | recusadas |
+| Baixa: na remoção com falha, a linha podia voltar apontando para uma capa já apagada | ordem nova: linha → arquivo principal (falhou = volta tudo) → capa com 3 tentativas; se a capa ainda falhar, a linha sai de vez e a capa fica anotada na auditoria (`portfolio.media.file_pending`) para limpeza; nunca linha sem arquivo |
+| Baixa: corte feito só pela lista de edição (`elst`) mantém os quadros cortados no arquivo | limite conhecido (o servidor não reconverte); a tela de envio pede ao dono para salvar o corte como **vídeo novo** antes de enviar |
+
 Ideia nova para `infinity-security-review` (roteiro "upload malicioso"): rota de upload sob o matcher do middleware Node — o Next guarda até
 `middlewareClientMaxBodySize` na memória e corta o corpo. Vai para a coordenação (vigilância).
 

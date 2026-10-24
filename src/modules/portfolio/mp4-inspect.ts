@@ -22,6 +22,13 @@ const BRANDS = new Set(["isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", 
 const KEEP_TOP = new Set(["ftyp", "moov", "mdat", "free", "skip", "wide"]);
 /** Teto de caixas por nível: arquivo de verdade tem poucas; milhares = arquivo montado para cansar o servidor. */
 const MAX_BOXES = 10_000;
+/**
+ * Tetos contra arquivo montado para cansar o servidor (revisão 2 do #128): poucas caixas mdat e pedaços/amostras proporcionais a um vídeo
+ * de 60 s (celular: ~1 pedaço por quadro, 30–60 quadros por segundo, mais o som). Acima disso = "vídeo inválido", na hora.
+ */
+const MAX_MDATS = 16;
+const MAX_CHUNKS = 20_000;
+const MAX_SAMPLES = 50_000;
 const HEVC = new Set(["hvc1", "hev1", "dvh1", "dvhe"]);
 const MAX_SIDE = 20_000;
 export const HEVC_MESSAGE = "Este vídeo está em HEVC (H.265), que nem todo celular abre. Grave em \"Mais compatível\" ou mande o vídeo para você mesmo no WhatsApp e salve de novo.";
@@ -56,16 +63,30 @@ function zeroTimes(b: Buffer, box: Box) { const p = box.start + box.header; cons
  * Trechos [início, fim) das amostras de uma trilha no arquivo, pelas tabelas (`stsz` + `stsc` + `stco`/`co64`). Cada trecho tem de cair
  * inteiro dentro de um `mdat` (senão a tabela é forjada: recusa). Sem tabelas = `null` (não dá para saber onde estão os quadros).
  */
-function sampleRanges(b: Buffer, stbl: Box | undefined, mdats: Box[]): [number, number][] | null {
+function sampleRanges(b: Buffer, stbl: Box | undefined, mdats: Box[], checkTiming = false): [number, number][] | null {
   if (!stbl) return null;
   const t = kids(b, stbl);
+  if (checkTiming) {                                                             // trilha de vídeo: a tabela de tempos tem de bater com a de quadros
+    const stts = find(t, "stts"); const stsz0 = find(t, "stsz");
+    if (stts && stsz0) {
+      need(stts, 8); const tp = stts.start + stts.header; const n = b.readUInt32BE(tp + 4);
+      if (n > MAX_SAMPLES) throw new InvalidVideoError();
+      need(stts, 8 + n * 8); let total = 0;
+      for (let i = 0; i < n; i++) total += b.readUInt32BE(tp + 8 + i * 8);
+      need(stsz0, 12);
+      if (total !== b.readUInt32BE(stsz0.start + stsz0.header + 8)) throw new InvalidVideoError();
+    }
+  }
   if (find(t, "stz2")) throw new InvalidVideoError();                            // tabela compacta: não usada por celular; recusa
   const stsz = find(t, "stsz"); const stsc = find(t, "stsc"); const stco = find(t, "stco") ?? find(t, "co64");
   if (!stsz || !stsc || !stco) return null;
   need(stsz, 12); const zp = stsz.start + stsz.header; const fixed = b.readUInt32BE(zp + 4); const count = b.readUInt32BE(zp + 8);
+  if (count > MAX_SAMPLES) throw new InvalidVideoError();
   if (!fixed) need(stsz, 12 + count * 4);
   need(stsc, 8); const cp = stsc.start + stsc.header; const runs = b.readUInt32BE(cp + 4); need(stsc, 8 + runs * 12);
-  const wide = stco.type === "co64"; need(stco, 8); const op = stco.start + stco.header; const chunks = b.readUInt32BE(op + 4); need(stco, 8 + chunks * (wide ? 8 : 4));
+  const wide = stco.type === "co64"; need(stco, 8); const op = stco.start + stco.header; const chunks = b.readUInt32BE(op + 4);
+  if (chunks > MAX_CHUNKS || runs > MAX_CHUNKS) throw new InvalidVideoError();
+  need(stco, 8 + chunks * (wide ? 8 : 4));
   const out: [number, number][] = [];
   let sample = 0;
   for (let ch = 1, run = 0; ch <= chunks && sample < count; ch++) {
@@ -83,12 +104,15 @@ function sampleRanges(b: Buffer, stbl: Box | undefined, mdats: Box[]): [number, 
   return out;
 }
 
-/** Zera no mdat TUDO o que não é quadro das trilhas de vídeo mantidas (som, GPS, pedaço cortado sem reconverter, sobras). */
+/** Zera no mdat TUDO o que não é quadro das trilhas de vídeo mantidas (som, GPS, pedaço cortado sem reconverter, sobras). Uma varredura só. */
 function keepOnly(b: Buffer, mdats: Box[], keep: [number, number][]) {
-  const sorted = [...keep].sort((x, y) => x[0] - y[0]);
-  for (const m of mdats) {
+  keep.sort((x, y) => x[0] - y[0]);
+  const ms = [...mdats].sort((x, y) => x.start - y.start);
+  let k = 0;
+  for (const m of ms) {
     let at = m.start + m.header;
-    for (const [s, e] of sorted) { if (e <= at || s >= m.end) continue; if (s > at) b.fill(0, at, s); at = Math.max(at, e); }
+    while (k < keep.length && keep[k][1] <= at) k++;
+    for (let j = k; j < keep.length && keep[j][0] < m.end; j++) { const [s0, e0] = keep[j]; if (s0 > at) b.fill(0, at, s0); if (e0 > at) at = e0; }
     if (at < m.end) b.fill(0, at, m.end);
   }
 }
@@ -126,7 +150,7 @@ function trackInfo(b: Buffer, trak: Box) {
   const mdhd = find(mdiaKids, "mdhd"); if (!mdhd) throw new InvalidVideoError();
   const mp = mdhd.start + mdhd.header; const m1 = b[mp] === 1; need(mdhd, m1 ? 32 : 20);
   const ts = b.readUInt32BE(mp + (m1 ? 20 : 12)); const du = m1 ? Number(b.readBigUInt64BE(mp + 24)) : b.readUInt32BE(mp + 16);
-  if (!ts || du === 0xffffffff) throw new InvalidVideoError();
+  if (!ts || !du || du === 0xffffffff) throw new InvalidVideoError();       // duração 0 também (revisão 2 do #128)
   return { handler, children, mdiaKids, stbl, format, width, height, trackMs: Math.round((du * 1000) / ts) };
 }
 
@@ -144,6 +168,7 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
     else if (t.type === "free" || t.type === "skip" || t.type === "wide") out.fill(0, t.start + t.header, t.end);   // achado 8: nada escondido
   }
   const mdats = top.filter((t) => t.type === "mdat");
+  if (mdats.length > MAX_MDATS) throw new InvalidVideoError();
 
   const moov = moovs[0]; const inMoov = kids(out, moov);
   if (find(inMoov, "mvex")) throw new InvalidVideoError("Vídeo em partes (fragmentado) não é aceito. Envie o vídeo como foi gravado.");
@@ -171,9 +196,10 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
     for (const c of [find(t.children, "tkhd"), find(t.mdiaKids, "mdhd")]) if (c) zeroTimes(out, c);
     if (!t.width || !t.height || t.width > MAX_SIDE || t.height > MAX_SIDE) throw new InvalidVideoError();
     if (t.trackMs > opts.maxMs) throw new InvalidVideoError(`O vídeo pode ter até ${Math.round(opts.maxMs / 1000)} s. Corte o vídeo e envie de novo.`);
-    const ranges = sampleRanges(out, t.stbl, mdats);
+    const ranges = sampleRanges(out, t.stbl, mdats, true);
     if (!ranges) throw new InvalidVideoError();
-    keep.push(...ranges);
+    if (keep.length + ranges.length > MAX_CHUNKS) throw new InvalidVideoError();
+    for (const r of ranges) keep.push(r);                                      // laço, não spread: muitos itens estouram a pilha
     video ??= { codec: t.format, width: t.width, height: t.height };
   }
   if (!video) throw new InvalidVideoError("O arquivo não tem imagem de vídeo.");

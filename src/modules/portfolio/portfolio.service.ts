@@ -253,22 +253,31 @@ async function lockMedia(tx: Tx, mediaId: string) {
 }
 
 /**
- * Remove a foto/vídeo (e a capa). Irreversível. Publicado não fica sem antes ou sem depois. Ordem (revisão do #128): a LINHA sai primeiro e
- * os arquivos depois, na MESMA transação — se o disco falhar, a transação volta e a linha também (nada some do banco com o arquivo vivo).
- * Capa antes do vídeo: se o vídeo falhar depois da capa sair, o pior caso é um vídeo sem capa, nunca uma linha sem vídeo.
+ * Remove a foto/vídeo (e a capa). Irreversível. Publicado não fica sem antes ou sem depois. Ordem (revisões do #128): na MESMA transação,
+ * a linha sai, depois o arquivo PRINCIPAL (vídeo/foto) — se ele falhar, a transação volta e nada mudou. Depois do principal, a capa:
+ * até 3 tentativas; se mesmo assim falhar, a linha sai de vez (nunca uma linha apontando para um arquivo apagado) e a capa que ficou no
+ * disco vai para a auditoria (`portfolio.media.file_pending`, com a chave) para a limpeza manual, e o painel avisa.
  */
 export async function removeMedia(user: SessionUser, mediaId: string) {
   requirePermission(user, PERM);
   const mid = id(mediaId, "Foto ou vídeo");
   const storage = getPrivateFileStorage();
+  let pending: string | null = null;
   await db.$transaction(async (tx) => {
     const { m, c } = await lockMedia(tx, mid);
     if (c.status === "published" && (await tx.portfolioMedia.count({ where: { caseId: m.caseId, phase: m.phase } })) <= 1)
       throw new ValidationError(`Esta é a última foto ou vídeo de “${PORTFOLIO_PHASE_LABEL[m.phase as PortfolioPhaseCode]}” de um trabalho publicado. Tire do ar antes, ou envie outra primeiro.`, "media");
     await tx.portfolioMedia.delete({ where: { id: mid } });
-    for (const k of [m.posterKey, m.storageKey]) if (k) await storage.remove(k);
+    await storage.remove(m.storageKey);                                          // falhou aqui = volta tudo
+    if (m.posterKey) {
+      let ok = false;
+      for (let i = 0; i < 3 && !ok; i++) ok = await storage.remove(m.posterKey).then(() => true, () => false);
+      if (!ok) pending = m.posterKey;
+    }
     await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.remove", entityType: "portfolio_media", entityId: mid, before: { caseId: m.caseId, phase: m.phase } }, tx);
+    if (pending) await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.file_pending", entityType: "portfolio_media", entityId: mid, after: { key: pending } }, tx);
   });
+  if (pending) throw new ValidationError("O arquivo foi removido, mas a capa do vídeo não pôde ser apagada do servidor agora. Ela ficou anotada para limpeza; avise o suporte.", "media");
 }
 
 export async function updateMedia(user: SessionUser, mediaId: string, input: unknown) {

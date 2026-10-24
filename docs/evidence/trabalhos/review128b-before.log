@@ -1,0 +1,13 @@
+# Revisão 2 do #128 (MÉDIA: vídeo hostil) — testes novos contra o código ANTERIOR (8027b34)
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (MÉDIA): 130 mil pedaços num arquivo de ~0,5 MB → recusado na hora (nunca estoura a pilha nem trava)
+     → expected error to be instance of InvalidVideoError
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > muitas caixas mdat → recusado na hora
+     → expected function to throw an error, but it didn't
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo com duração 0, ou tabela de tempos que não bate com a de quadros → recusado
+     → expected function to throw an error, but it didn't
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (MÉDIA): 130 mil pedaços num arquivo de ~0,5 MB → recusado na hora (nunca estoura a pilha nem trava)
+ FAIL  src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > muitas caixas mdat → recusado na hora
+    159|   it("muitas caixas mdat → recusado na hora", () => {
+ FAIL  src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo com duração 0, ou tabela de tempos que não bate com a de quadros → recusado
+      Tests  3 failed | 18 passed (21)
