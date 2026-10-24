@@ -21,7 +21,8 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 
 **Impacto e rollback deste PR.** Só muda o que vai no `<head>`, o `robots.txt` e o `sitemap.xml`; nada de dinheiro, estoque, pedido, acesso ou dado pessoal, e nenhuma mudança de tela ou de banco (sem migration). Risco principal = abrir sem querer: por isso o padrão é fechado, a chave só aceita o valor exato `on`, e há testes para "domínio real sem a chave", "localhost com a chave" e "valor estranho". Rollback do PR: reverter o commit (volta ao comportamento anterior, em que só o nginx segura a loja) ou, sem reverter, manter `SEARCH_INDEXING` ausente/`off`.
 
-**Risco residual conhecido (baixo):** com a loja fechada o `/sitemap.xml` continua respondendo (atrás da senha da porta) com o catálogo; ele não é anunciado no `robots.txt` e todas as páginas são `noindex`. Se um dia a senha da porta sair antes da abertura, o sitemap seria o único rastro público — por isso o roteiro da §3 liga a chave **antes** de tirar a porta.
+- **Sitemap fechado = vazio.** Com a chave `off` (ou domínio provisório/http) `/sitemap.xml` responde um `<urlset>` sem nenhuma URL; o catálogo só aparece quando a loja abre.
+- **Primeiro deploy (conferência obrigatória):** com a senha da porta, abrir `/robots.txt` (deve ter só `Disallow: /`), `/sitemap.xml` (vazio) e olhar o código-fonte da Home (`<meta name="robots" content="noindex, nofollow">`). Se algo sair aberto, a trava não está valendo.
 
 ## 2. O que a loja entrega ao Google (quando aberta)
 
@@ -35,6 +36,7 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 - **JSON-LD**: `Product` (preço, moeda e disponibilidade em faixa — nunca a quantidade; marca/GTIN só se cadastrados; sem
   avaliações), `BreadcrumbList` (Início › Produtos › Categoria › Produto), `WebSite` e
   `Organization` — ou `LocalBusiness` quando houver endereço **e** cidade. Campo vazio ou `[CONFIGURAR_…]` **não é emitido**.
+- **Canonical seguro:** o `canonicalUrl` digitado no cadastro do produto só vale se for **https e do mesmo endereço da loja**; qualquer outro (outro site, http, lixo) cai no canonical padrão `/p/slug`. URLs de foto que já são absolutas (S3/CDN) passam inteiras.
 - **Sitemap** (`/sitemap.xml`): início, catálogo, manutenção, categorias com produto publicado, produtos ativos e páginas
   institucionais **que já têm texto real**. `lastModified` só onde a data é conhecida (produto, categoria, texto da política).
   Nunca: painel, conta, carrinho, checkout, pedido, orçamento, busca, dev, api.

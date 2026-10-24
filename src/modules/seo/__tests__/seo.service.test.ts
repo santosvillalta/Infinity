@@ -284,4 +284,47 @@ describe("sitemap", () => {
     expect(urls).toContain("https://infinityled.com.br/institucional/contato");
     expect(urls.some((u) => /privacidade|trocas|envio|garantia|sobre|termos/.test(u))).toBe(false);
   });
+  it("loja FECHADA: o sitemap responde vazio (chave off, localhost ou http), mesmo com catálogo publicado", async () => {
+    h.products = [{ slug: "a", updatedAt: new Date("2026-10-02T00:00:00Z") }];
+    h.categories = [{ slug: "pixels", updatedAt: new Date("2026-10-03T00:00:00Z") }];
+    expect((await Seo.buildSitemap()).length).toBeGreaterThan(0);   // controle: aberta tem conteúdo
+    h.env.SEARCH_INDEXING = "off";
+    expect(await Seo.buildSitemap()).toEqual([]);
+    h.env.SEARCH_INDEXING = "on"; h.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+    expect(await Seo.buildSitemap()).toEqual([]);
+    h.env.NEXT_PUBLIC_SITE_URL = "http://infinityled.com.br";
+    expect(await Seo.buildSitemap()).toEqual([]);
+  });
+});
+
+describe("URLs absolutas e canonical do produto", () => {
+  it("absoluteUrl não prefixa URL que já é absoluta (foto no S3/CDN)", () => {
+    expect(Seo.absoluteUrl("https://s3.exemplo.com/bucket/p.jpg")).toBe("https://s3.exemplo.com/bucket/p.jpg");
+    expect(Seo.absoluteUrl("HTTP://cdn.exemplo.com/p.jpg")).toBe("HTTP://cdn.exemplo.com/p.jpg");
+    expect(Seo.absoluteUrl("/uploads/p.jpg")).toBe("https://infinityled.com.br/uploads/p.jpg");
+    expect(Seo.absoluteUrl("uploads/p.jpg")).toBe("https://infinityled.com.br/uploads/p.jpg");
+  });
+  it("imagem do produto no S3 sai inteira em og:image, twitter e JSON-LD", async () => {
+    const p = product({ images: [{ url: "https://s3.exemplo.com/bucket/p.jpg", alt: "Foto", isPrimary: true }] });
+    const m = await Seo.productMetadata(p);
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://s3.exemplo.com/bucket/p.jpg" }] });
+    expect(m.twitter).toMatchObject({ images: ["https://s3.exemplo.com/bucket/p.jpg"] });
+    expect(Seo.productJsonLd(p, null, null).image).toEqual(["https://s3.exemplo.com/bucket/p.jpg"]);
+  });
+  it("canonicalUrl do cadastro só vale se for https e do mesmo host da loja; senão cai no canonical padrão", async () => {
+    const padrao = "https://infinityled.com.br/p/pixel-p39";
+    const tenta = async (canonicalUrl: string | null) => {
+      const p = product({ canonicalUrl });
+      const m = await Seo.productMetadata(p);
+      expect(m.alternates?.canonical, String(canonicalUrl)).toBe(Seo.productCanonical(p));
+      expect((m.openGraph as { url: string }).url).toBe(Seo.productCanonical(p));
+      expect(Seo.productJsonLd(p, null, null).url).toBe(Seo.productCanonical(p));
+      return Seo.productCanonical(p);
+    };
+    expect(await tenta(null)).toBe(padrao);
+    expect(await tenta("https://infinityled.com.br/p/outro-endereco")).toBe("https://infinityled.com.br/p/outro-endereco");
+    for (const ruim of ["https://concorrente.com/p/x", "http://infinityled.com.br/p/x", "https://infinityled.com.br.evil.com/p/x", "javascript:alert(1)", "não é url", "//evil.com/p/x"]) {
+      expect(await tenta(ruim), ruim).toBe(padrao);
+    }
+  });
 });

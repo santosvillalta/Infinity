@@ -655,5 +655,7 @@ test("SEO com domínio provisório: robots bloqueia tudo e páginas privadas sã
   }
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const privada of ["/admin", "/carrinho", "/checkout", "/meus-pedidos", "/orcamento"]) expect(sitemap).not.toContain(privada);
-  expect(sitemap).toContain(PRODUTO);
+  // loja fechada: sitemap vazio (nem o catálogo vaza para quem tem o endereço)
+  expect(sitemap).not.toContain(PRODUTO);
+  expect(sitemap).not.toContain("<url>");
 });

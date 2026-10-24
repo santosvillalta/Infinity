@@ -42,9 +42,24 @@ export function robotsMeta(index: boolean, follow = true): NonNullable<Metadata[
   return { index, follow };
 }
 
+/** Caminho do site → URL absoluta. Quem já é absoluto (foto no S3/CDN) passa como está: nunca vira `https://dominio/https://…`. */
 export function absoluteUrl(path: string) {
+  if (/^https?:[/][/]/i.test(path)) return path;
   const { base } = siteUrl();
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * Canonical do produto: o `canonicalUrl` do cadastro só vale se for https e do MESMO endereço (host) da loja. Qualquer outro
+ * (outro domínio, http, lixo) cai no canonical padrão — um canonical apontando para fora tiraria a página do índice.
+ */
+export function productCanonical(p: { slug: string; canonicalUrl: string | null }) {
+  const own = absoluteUrl(productPath(p.slug));
+  if (!p.canonicalUrl) return own;
+  try {
+    const u = new URL(p.canonicalUrl);
+    return u.protocol === "https:" && u.host === new URL(siteUrl().base).host ? p.canonicalUrl : own;
+  } catch { return own; }
 }
 
 export const productPath = (slug: string) => `/p/${slug}`;
@@ -112,7 +127,7 @@ export async function productMetadata(p: PublicProductForSeo): Promise<Metadata>
   const { name: storeName } = await storeContact();
   const title = p.seoTitle ?? p.name;
   const description = productDescription(p, storeName);
-  const canonical = p.canonicalUrl ?? absoluteUrl(productPath(p.slug));
+  const canonical = productCanonical(p);
   const image = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   const images = image ? [{ url: absoluteUrl(image.url), alt: image.alt ?? p.name }] : undefined;
   return {
@@ -199,7 +214,7 @@ const AVAILABILITY: Record<OfferSeo["availability"], string | null> = {
  */
 export function productJsonLd(p: PublicProductForSeo, offer: OfferSeo | null, gtin: string | null): Json {
   const image = p.images.map((i) => absoluteUrl(i.url));
-  const url = p.canonicalUrl ?? absoluteUrl(productPath(p.slug));
+  const url = productCanonical(p);
   const availability = offer ? AVAILABILITY[offer.availability] : null;
   return compact({
     "@context": "https://schema.org", "@type": "Product",
@@ -311,6 +326,8 @@ export function composeSitemap({ products, categories, institutional }: SitemapI
 
 /** Somente conteúdo público e indexável: home, catálogo, categorias ativas com produto, produtos ativos e institucionais COM texto. */
 export async function buildSitemap(): Promise<SitemapEntry[]> {
+  // loja fechada: o sitemap fica VAZIO (nada de catálogo nem URL provisória para quem já tem o endereço); a porta abre com a chave
+  if (!searchIndexingOpen()) return [];
   const [products, categories] = await Promise.all([sitemapProducts(), sitemapCategories()]);
   const slugs = Object.keys(INSTITUTIONAL_PAGES);
   const indexable = (await Promise.all(slugs.map(async (s) => ((await institutionalIndexable(s)) ? s : null)))).filter((s): s is string => s !== null);
