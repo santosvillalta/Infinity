@@ -95,6 +95,13 @@ export const envSchema = z.object({
    */
   QUOTE_PUBLIC_ACCESS: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["open", "closed"]).default("open")),
   /**
+   * Abertura da loja aos buscadores (docs/03-funcionalidades/SEO.md). `off` (padrão) = a loja inteira sai com `noindex` e o
+   * `robots.txt` bloqueia tudo, MESMO com domínio real: é a porta de segurança enquanto a loja está fechada. A abertura
+   * (fase 3, IMPLANTACAO_SERVIDOR §10) liga com `on`; páginas privadas continuam `noindex` e fora do sitemap.
+   */
+  // qualquer valor que não seja exatamente "on" ou "off" (erro de digitação, "ON", "true") vale `off`: nunca derruba o app, nunca abre a loja
+  SEARCH_INDEXING: z.enum(["on", "off"]).catch("off").default("off"),
+  /**
    * "Entrar com o Google" na conta do cliente (docs/05-seguranca/LOGIN_GOOGLE.md). DESLIGADO por padrão: com `off`, ou sem
    * as credenciais, o botão não aparece e as rotas respondem 404 (é o rollback). Credenciais do dono, só no .env do servidor.
    */

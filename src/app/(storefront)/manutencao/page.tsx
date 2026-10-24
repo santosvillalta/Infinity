@@ -1,18 +1,17 @@
 import Link from "next/link";
 import { ArrowRight, MessageCircle, Search, Wrench } from "lucide-react";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { absoluteUrl } from "@/modules/seo/seo.service";
+import { pageMetadata } from "@/modules/seo/seo.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { MaintenanceWizard } from "@/components/store/maintenance/maintenance-wizard";
 import { pickSection, type PortfolioCase } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 
-export const metadata = {
-  title: "Manutenção de painéis de LED",
+export const generateMetadata = () => pageMetadata({
+  title: "Manutenção de painéis de LED", path: "/manutencao", index: true,
   description: "Conte o que está acontecendo com seu painel de LED, envie fotos e solicite uma avaliação da Infinity — sem precisar saber o nome técnico do defeito.",
-  alternates: { canonical: absoluteUrl("/manutencao") },
-};
+});
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 /** Casos reais: ainda não existe fonte no sistema (mesma regra da Home). */

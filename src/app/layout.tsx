@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { storeDefaults } from "@config/store";
-import { absoluteUrl, siteUrl } from "@/modules/seo/seo.service";
+import { siteUrl } from "@/modules/seo/seo.service";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl().base),
   title: { default: storeDefaults.name, template: `%s | ${storeDefaults.name}` },
   description: "Peças, componentes e manutenção para painéis de LED.",
-  alternates: { canonical: absoluteUrl("/") },
-  // Sem domínio real configurado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A6) nada é indexado: evita indexar um endereço provisório.
-  robots: siteUrl().isPlaceholder ? { index: false, follow: false } : { index: true, follow: true },
+  // PADRÃO = fechado: toda página nasce `noindex` e só as públicas pedem indexação (`robotsMeta(true)` em seo.service, que também
+  // respeita a chave SEARCH_INDEXING). Página nova ou esquecida nunca vira indexável. Sem canonical aqui: um canonical global
+  // apontaria para a Home todas as páginas que não definem o próprio.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -21,7 +21,8 @@ export const PUBLIC_PRODUCT_KEYS = Object.keys(PUBLIC_PRODUCT_SELECT).sort();
 /** Colunas que jamais podem aparecer em uma resposta pública (regra 2 / item 19). */
 export const FORBIDDEN_PUBLIC_KEYS = ["costs", "unitCostCents", "stockOnHandCached", "stockReservedCached", "stockMin", "aliases", "listings", "channelPrices", "needsReview", "dataCompleteness", "deletedAt", "status"] as const;
 
-const publicWhere = { status: "active" as const, deletedAt: null };
+/** Regra de publicação: única — a loja, o sitemap (`seo.public-repo`) e a busca usam esta. */
+export const publicWhere = { status: "active" as const, deletedAt: null };
 
 export async function findPublicProductBySlug(slug: string) {
   return db.product.findFirst({ where: { slug, ...publicWhere }, select: PUBLIC_PRODUCT_SELECT });
