@@ -98,6 +98,11 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   merge; BLOCKER DE PRODUÇÃO só com o bloqueio já aplicado no código/readiness e registrado no `RISK_REGISTER.md` —
   senão, consultar o dono. Fora dessa trava, merge continua sendo decisão do dono.
 - Depois do merge, a próxima etapa começa numa branch NOVA a partir do `origin/main` atualizado.
+- **Corpo do PR:** o `gh pr create --body` não aplica o modelo do GitHub sozinho; o corpo escrito à mão segue o mesmo roteiro de
+  `.github/pull_request_template.md` (o porquê, o tipo, o que o `CLAUDE.md` exige em dinheiro/acesso/dado pessoal, reserva de R-xx e travas do merge).
+- **PR que mexe em `Dockerfile`, compose ou script de deploy/backup:** vale o checklist de deploy da skill `infinity-secure-change` §3.1 e §4 —
+  smoke da imagem (`scripts/ci/docker-image-smoke.sh`, log em `docs/evidence/<item>/`) e ensaio do script com entrada vazia e malformada —
+  porque o CI não sobe o estágio `tools` (V-58, V-59).
 - **Revisão independente e modelos** (decisão do dono, 10/10/2026): quem revisa nunca é o autor; a revisão lê o PR pelo SHA e
   vira comentário no PR. Modelo por tipo de trabalho: **Opus 5.5** no trabalho normal (código, documentos, revisão de PR);
   **Sonnet 5.5** em conferências simples (delta pequeno, só texto ou só incorporação da `main`); **Fable 5.1** só na revisão
