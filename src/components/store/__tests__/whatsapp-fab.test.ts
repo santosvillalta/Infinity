@@ -9,4 +9,8 @@ describe("WhatsApp flutuante", () => {
   it("lote L1: fica fora também do carrinho e do checkout (cobria 'Continuar para o checkout' no celular)", () => {
     for (const p of ["/carrinho", "/checkout"]) expect(fabHiddenOn(p)).toBe(true);
   });
+  it("revisão do #119: fica fora da página de Contato (o cartão já tem o WhatsApp); as outras institucionais continuam", () => {
+    expect(fabHiddenOn("/institucional/contato")).toBe(true);
+    for (const p of ["/institucional/trocas", "/institucional/privacidade", "/institucional"]) expect(fabHiddenOn(p)).toBe(false);
+  });
 });

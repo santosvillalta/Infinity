@@ -65,10 +65,17 @@ describe("empilhamento no celular (globals.css)", () => {
     expect(css).toMatch(/\.store:has\(#menu-loja\) \.st-stats \{ display: none; \}/);
     expect(read("src/components/store/site-header.tsx")).toMatch(/id="menu-loja"/);
   });
-  it("o rodapé ganha espaço embaixo para os últimos links não ficarem atrás do WhatsApp nem da faixa", () => {
+  it("o rodapé ganha espaço embaixo, SÓ NO CELULAR, para os últimos links não ficarem atrás do WhatsApp nem da faixa", () => {
     expect(layout).toMatch(/<footer className="mt-16[^"]*\bst-footer"/);              // classe no FIM: stats-notice.test.ts procura `<footer className="mt-16`
-    // o espaço vai no conteúdo do rodapé (1º filho), antes da linha RGB do fim
-    expect(css).toMatch(/\.store:has\(\.st-wa\) \.st-footer > :first-child \{ padding-bottom: [0-9.]+rem; \}/);
-    expect(css).toMatch(/\.store:has\(\.st-stats\) \.st-footer > :first-child \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}/);
+    // o espaço vai no conteúdo do rodapé (1º filho), antes da linha RGB do fim; revisão do #119 (MÉDIA): dentro do bloco do celular
+    expect(css).toMatch(/@media \(max-width: 639\.98px\) \{\n  \.store:has\(\.st-wa\) \.st-footer > :first-child \{ padding-bottom: [0-9.]+rem; \}\n  \.store:has\(\.st-stats\) \.st-footer > :first-child \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}\n\}/);
+    expect(css.match(/\.st-footer > :first-child/g)).toHaveLength(2);                 // nenhuma cópia fora do bloco do celular
+  });
+});
+
+describe("revisão do #119 (baixas)", () => {
+  it("a faixa no celular tem texto de pelo menos 14 px (text-sm)", () => {
+    expect(faixa).toMatch(/bottom-0 [^"]*\btext-sm\b/);
+    expect(faixa).not.toMatch(/text-\[0\.8125rem\]/);
   });
 });
