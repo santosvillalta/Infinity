@@ -66,8 +66,9 @@ describe("empilhamento no celular (globals.css)", () => {
     expect(read("src/components/store/site-header.tsx")).toMatch(/id="menu-loja"/);
   });
   it("o rodapé ganha espaço embaixo para os últimos links não ficarem atrás do WhatsApp nem da faixa", () => {
-    expect(layout).toMatch(/<footer className="st-footer /);
-    expect(css).toMatch(/\.store:has\(\.st-wa\) \.st-footer \{ padding-bottom: [0-9.]+rem; \}/);
-    expect(css).toMatch(/\.store:has\(\.st-stats\) \.st-footer \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}/);
+    expect(layout).toMatch(/<footer className="mt-16[^"]*\bst-footer"/);              // classe no FIM: stats-notice.test.ts procura `<footer className="mt-16`
+    // o espaço vai no conteúdo do rodapé (1º filho), antes da linha RGB do fim
+    expect(css).toMatch(/\.store:has\(\.st-wa\) \.st-footer > :first-child \{ padding-bottom: [0-9.]+rem; \}/);
+    expect(css).toMatch(/\.store:has\(\.st-stats\) \.st-footer > :first-child \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}/);
   });
 });
