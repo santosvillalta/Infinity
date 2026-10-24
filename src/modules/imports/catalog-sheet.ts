@@ -6,7 +6,7 @@
  *  - texto que começa com `=`, `+`, `-`, `@` é recusado (o apóstrofo que a exportação põe é tirado — `stripFormulaGuard`).
  */
 import { fromDecimal } from "@/lib/money";
-import { stripFormulaGuard } from "@/lib/csv";
+import { looksLikeFormula, stripFormulaGuard } from "@/lib/csv";
 import { hasControlChars } from "@/lib/text";
 import { skuSchema } from "@/modules/products/products.schema";
 
@@ -28,7 +28,7 @@ export const CATALOG_COLUMNS: { key: ColumnKey; help: string; example: string; i
   { key: "altura_cm", help: "Altura em centímetros (aceita 1 casa: 3,5).", example: "3" },
   { key: "largura_cm", help: "Largura em centímetros.", example: "10" },
   { key: "comprimento_cm", help: "Comprimento em centímetros.", example: "15" },
-  { key: "gtin", help: "Código de barras (8 a 14 dígitos). Formate a coluna como Texto no Excel.", example: "" },
+  { key: "gtin", help: "Código de barras (8, 12, 13 ou 14 dígitos). Para digitar um novo, formate a coluna como Texto no Excel.", example: "" },
   { key: "resumo", help: "Resumo do produto (texto simples).", example: "" },
   { key: "garantia", help: "Texto da garantia.", example: "" },
   { key: "prazo_dias", help: "Dias para despachar.", example: "" },
@@ -45,12 +45,14 @@ export const SALE_MODE_CELL: Record<SaleModeValue, string> = { direct: "direta",
 
 /** Campos do PRODUTO (iguais em todas as linhas do mesmo SKU). Chave = nome no banco (`products`). */
 export type ProductFields = {
-  name?: string; categoryName?: string; brandName?: string; gtin?: string; shortDescription?: string; warrantyText?: string;
+  name?: string; categoryName?: string; brandName?: string; gtin?: string;
+  /** o código de barras como o Excel o salvou ("7,89123E+12"): só serve para conferir com o atual (M2) */ gtinExcel?: string;
+  shortDescription?: string; warrantyText?: string;
   leadTimeDays?: number; stockMin?: number; saleMode?: SaleModeValue; weightGrams?: number; heightMm?: number; widthMm?: number; lengthMm?: number;
   costCents?: number; counted?: number;
 };
 export const PRODUCT_FIELD_COLUMN: Record<keyof ProductFields, ColumnKey> = {
-  name: "nome", categoryName: "categoria", brandName: "marca", gtin: "gtin", shortDescription: "resumo", warrantyText: "garantia", leadTimeDays: "prazo_dias",
+  name: "nome", categoryName: "categoria", brandName: "marca", gtin: "gtin", gtinExcel: "gtin", shortDescription: "resumo", warrantyText: "garantia", leadTimeDays: "prazo_dias",
   stockMin: "estoque_minimo", saleMode: "forma_de_venda", weightGrams: "peso_g", heightMm: "altura_cm", widthMm: "largura_cm", lengthMm: "comprimento_cm",
   costCents: "custo_por_peca", counted: "estoque_contado",
 };
@@ -81,8 +83,27 @@ export function readHeader(header: string[]): Map<ColumnKey, number> {
 }
 export class SheetError extends Error { constructor(message: string) { super(message); this.name = "SheetError"; } }
 
-const FORMULA_START = /^[=+\-@\t\r]/;
-const PLAIN_NUMBER = /^-?\d+([.,]\d+)*$/;
+/** B4 da revisão do #115: tetos de bom senso (as colunas do banco são `Int`): valor absurdo é ERRO na prévia, nunca erro de banco. */
+export const MAX_MONEY_CENTS = 100_000_000;   // R$ 1.000.000,00
+export const MAX_INT = 1_000_000_000;
+
+/** "7,89123E+12": o jeito que o Excel mostra (e salva no CSV) um número de 13 dígitos — os últimos dígitos se perdem. */
+const EXCEL_SCIENTIFIC = /^(\d)(?:[.,](\d+))?e\+?(\d{1,2})$/i;
+
+/**
+ * M2 da revisão do #115: o código de barras `gtin` (BigInt, sem zeros à esquerda) cabe na notação do Excel `raw`? Só então a planilha
+ * "não mexe" nele; senão é erro (o Excel jogou fora os dígitos e não dá para saber qual era o código).
+ */
+export function excelGtinMatches(gtin: string, raw: string): boolean {
+  const m = EXCEL_SCIENTIFIC.exec(raw.trim());
+  if (!m || !/^\d+$/.test(gtin)) return false;
+  const digits = `${m[1]}${m[2] ?? ""}`; const exp = Number(m[3]);
+  const g = BigInt(gtin);
+  if (g.toString().length !== exp + 1 || digits.length > exp + 1) return false;
+  const unit = BigInt(10) ** BigInt(exp + 1 - digits.length);
+  const diff = g - BigInt(digits) * unit;
+  return (diff < BigInt(0) ? -diff : diff) * BigInt(2) <= unit;
+}
 
 /** Uma linha do CSV → valores tipados + erros por coluna. Nada aqui consulta o banco. */
 export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, line: number): SheetRow {
@@ -94,7 +115,7 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     const raw = get(k);
     if (!raw) return undefined;
     const s = stripFormulaGuard(raw);
-    if (s === raw && FORMULA_START.test(s) && !PLAIN_NUMBER.test(s)) return fail(k, "começa com =, +, - ou @ (o Excel trataria como fórmula). Tire o símbolo do início.");
+    if (s === raw && looksLikeFormula(s)) return fail(k, "começa com =, +, - ou @ (o Excel trataria como fórmula). Tire o símbolo do início.");
     if (hasControlChars(s.replace(/\r?\n/g, ""))) return fail(k, "tem caracteres de controle invisíveis.");
     if (s.length < min) return fail(k, `precisa ter pelo menos ${min} caracteres.`);
     if (s.length > max) return fail(k, `passa de ${max} caracteres.`);
@@ -106,6 +127,7 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     let c: number;
     try { c = fromDecimal(raw); } catch { return fail(k, `“${raw.slice(0, 20)}” não é um valor em reais sem dúvida. Use vírgula para os centavos (ex.: 1234,56).`); }
     if (c <= 0) return fail(k, "precisa ser maior que zero (para não mexer, deixe a célula vazia).");
+    if (c > MAX_MONEY_CENTS) return fail(k, "acima de R$ 1.000.000,00 — confira o valor.");
     return c;
   };
   const int = (k: ColumnKey, min: number) => {
@@ -113,7 +135,7 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     if (!raw) return undefined;
     if (!/^\d+$/.test(raw) && !/^\d{1,3}(\.\d{3})+$/.test(raw)) return fail(k, `“${raw.slice(0, 20)}” não é um número inteiro.`);
     const n = Number(raw.replace(/\./g, ""));
-    if (!Number.isSafeInteger(n) || n < min) return fail(k, `precisa ser um número inteiro a partir de ${min}.`);
+    if (!Number.isSafeInteger(n) || n < min || n > MAX_INT) return fail(k, `precisa ser um número inteiro de ${min} até ${MAX_INT}.`);
     return n;
   };
   const cm = (k: ColumnKey) => {
@@ -132,10 +154,13 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
   else sku = skuRaw;
 
   const gtinRaw = get("gtin");
-  let gtin: string | undefined;
+  let gtin: string | undefined; let gtinExcel: string | undefined;
   if (gtinRaw) {
-    if (/e\+?\d/i.test(gtinRaw) || /[.,]/.test(gtinRaw)) fail("gtin", "o Excel converteu o código de barras em número. Formate a coluna como Texto e digite de novo.");
-    else if (!/^\d{8,14}$/.test(gtinRaw)) fail("gtin", "precisa ter de 8 a 14 dígitos.");
+    // notação do Excel: decidida no serviço (bate com o código atual = não mexe; senão erro) — M2 da revisão do #115
+    if (EXCEL_SCIENTIFIC.test(gtinRaw)) gtinExcel = gtinRaw;
+    else if (/e\+?\d/i.test(gtinRaw) || /[.,]/.test(gtinRaw)) fail("gtin", "o Excel converteu o código de barras em número. Formate a coluna como Texto e digite de novo.");
+    // tamanho exato (8, 12, 13 ou 14) conferido no serviço, depois de reconhecer o zero que o Excel tira do começo (N1)
+    else if (!/^\d{8,14}$/.test(gtinRaw)) fail("gtin", "o código de barras tem 8, 12, 13 ou 14 dígitos.");
     else gtin = gtinRaw;
   }
   const modeRaw = get("forma_de_venda").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -143,7 +168,7 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     ?? fail("forma_de_venda", "use direta, orcamento ou ambas.");
 
   const product: ProductFields = {
-    name: text("nome", 3, 200), categoryName: text("categoria", 1, 100), brandName: text("marca", 1, 100), gtin,
+    name: text("nome", 3, 200), categoryName: text("categoria", 1, 100), brandName: text("marca", 1, 100), gtin, gtinExcel,
     shortDescription: text("resumo", 1, 5000), warrantyText: text("garantia", 1, 5000),
     leadTimeDays: int("prazo_dias", 1), stockMin: int("estoque_minimo", 0), saleMode,
     weightGrams: int("peso_g", 1), heightMm: cm("altura_cm"), widthMm: cm("largura_cm"), lengthMm: cm("comprimento_cm"),

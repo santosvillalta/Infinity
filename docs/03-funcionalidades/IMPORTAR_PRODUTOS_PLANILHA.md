@@ -59,9 +59,14 @@ Cuidados do CSV (o leitor trata todos, cada um com teste):
   atual `parseSalesCsv` **não** trata quebra de linha entre aspas — não é reaproveitado para isto (ver §13).
 - **Dinheiro:** aceita `49,90`, `49.90`, `1.234,56`, `R$ 1.234,56`. **Recusa o ambíguo** `1.234` (mil e duzentos? um real e 23?)
   — o `fromDecimal` de hoje lê `1.234` como **R$ 1,23** (ver §13), então a importação usa um leitor estrito próprio.
-- **Excel estraga números longos:** GTIN vira `7,89E+12` e SKU com zero à esquerda perde o zero. GTIN em notação científica é
-  **erro** na prévia ("o Excel converteu o código de barras; formate a coluna como Texto"); o modelo baixado já vem com GTIN
-  e SKU como texto.
+- **Excel estraga números longos** (CSV não tem "tipo de coluna": o arquivo baixado NÃO consegue forçar texto; `="…"` foi descartado
+  porque conflita com a proteção contra fórmula). O que a loja faz na volta (revisão do #115, M2):
+  - **GTIN** que o Excel salvou como `7,89123E+12`: se **bate** com o código de barras atual do produto (mesmo tamanho, diferença
+    menor que o último dígito mostrado), a loja **não mexe** nele e avisa; se não bate, ou é produto novo, é **ERRO** ("os últimos
+    dígitos se perderam; formate a coluna como Texto e digite de novo, ou deixe vazio").
+  - **SKU só com números** que perdeu os zeros (`00123` → `123`) e bate com um produto existente: **ERRO** explicando — nunca vira
+    produto novo por engano.
+  - A tela de envio diz isso em uma frase e ensina a formatar a coluna como Texto antes de digitar.
 
 ---
 
@@ -192,11 +197,11 @@ nunca é copiado — R12), apagar produto.
 
 | O que a importação fez | O que o desfazer faz |
 |---|---|
-| criou produto (rascunho) | **arquiva**, se ainda for rascunho; se já foi publicado, não mexe e lista no relatório (§14 item 2) |
-| criou opção de venda | desativa (opção com pedido nunca é apagada) |
+| criou produto (rascunho) | **arquiva**, se ainda for rascunho. Se já saiu do rascunho (publicado, arquivado…), **nada** desse produto é desfeito — nem preço, nem custo, nem estoque — e ele aparece em "não desfeito" (conferido ANTES de mexer; revisão do #115, M1) |
+| criou opção de venda | desativa (opção com pedido nunca é apagada). Se a opção está **ativa** num produto fora do rascunho (o dono ativou ou publicou), fica como está, com o preço, e aparece em "não desfeito" |
 | mudou preço | volta o preço anterior (motivo `import`; o histórico guarda as duas mudanças) |
 | mudou custo | cria **nova vigência** com o custo anterior, a partir de agora. Vendas feitas entre a aplicação e o desfazer **mantêm** o custo gravado nelas (é o custo que valia) |
-| contou estoque | movimento inverso (`reverseMovement`) com referência ao original |
+| contou estoque | movimento inverso (`reverseMovement`) com referência ao original — **menos** se houve outra contagem/ajuste do produto depois da prévia (a prateleira foi contada de novo), ou se o inverso deixaria o estoque negativo ou abaixo do reservado |
 | mudou campos do produto | volta os valores anteriores (guardados na prévia) |
 
 Se um valor foi **mudado de novo depois** da importação (por outra pessoa ou outra planilha), o desfazer **não passa por cima**:
@@ -368,3 +373,31 @@ Veredito da autorrevisão: CORREÇÃO OBRIGATÓRIA (A1–A5). Cada correção te
   de dezenas de itens, a aplicação leva poucos segundos. Se o catálogo crescer: aplicar em lotes ou `lock_timeout`.
 - **A8** — texto digitado começando com apóstrofo e `=` (`'=abc`) perde o apóstrofo e é gravado como `=abc`. A loja mostra texto
   escapado e a próxima exportação neutraliza de novo; o risco de fórmula é só no Excel de quem baixa, que já recebe neutralizado.
+
+## 16. Revisão independente do #115 (head `9a0421e`) — corrigido
+
+Veredito: CORREÇÃO OBRIGATÓRIA, escopo pequeno, sem ALTA. Testes que falhavam antes: `docs/evidence/catalog-import/before-review2.log`.
+
+| # | Achado | Correção |
+|---|---|---|
+| M1 | o desfazer tirava preço, estoque e custo de produto criado pela planilha e já publicado (o aviso só vinha no fim); desativava opção criada que o dono ativou | conferido ANTES de mexer: produto criado fora do rascunho = nada desfeito nele; opção ativa num produto fora do rascunho fica, com o preço (§7) |
+| M2 | ida e volta pelo Excel: GTIN `7,89E+12` dava erro em todo produto com código de barras; SKU `00123` → `123` virava produto novo | GTIN do Excel que bate com o atual = não mexe (aviso); SKU sem os zeros que bate com um existente = erro explicando; §2 e a tela corrigidos (o arquivo não força texto) |
+| B1 | a proteção do A1 comparava com a hora do movimento da planilha, que é a do INÍCIO da transação (`DEFAULT now()`): uma contagem do painel que esperou a trava ficava com hora anterior | a referência passa a ser a hora da PRÉVIA (antes dela, o "Aplicar" já recusaria por estoque mudado) |
+| B2 | "margem abaixo do mínimo" aparecia para quem não vê custo | itens de custo/margem marcados e ocultos; a tela diz quantos ficaram ocultos |
+| B3 | custo mudado no painel entre a prévia e o "Aplicar" (só o preço na planilha) deixava o preço entrar abaixo do custo sem o "Conferi" | o custo visto na prévia é conferido na aplicação; mudou = nada aplica |
+| B4 | valores absurdos (> R$ 1 milhão, > 1 bilhão) passavam na prévia e quebravam no banco | ERRO na prévia |
+| B6 | desfazer que devolveria um GTIN hoje de outro produto travava o desfazer inteiro | o campo não volta, aviso com o produto dono |
+| B7 | queda grande de estoque (contagem em pacotes no lugar de peças) não pedia o "Conferi" | queda > 30% entra nas mudanças grandes |
+| B8 | faltavam testes | desfazer depois de venda, depois de outra planilha, de produto publicado, contagem em paralelo ao "Aplicar" e contagem com hora anterior |
+| B9 | regra de fórmula duplicada | `looksLikeFormula` único em `src/lib/csv.ts` |
+
+**Fica aberto (registrado no R-144):** B5 — a mensagem "acima de 1 MB" só aparece até ~1 MiB; acima disso o Next recusa antes da
+action, com erro genérico (nada é gravado). O E2E prometido no §10 não entrou neste PR: o fluxo inteiro (baixar → prévia → aplicar
+com código → relatório) foi exercitado pela tela num servidor local com banco `_test` (capturas), e os serviços têm 35 testes de banco.
+
+**Reverificação Opus do delta** (APROVADO COM RISCO RESIDUAL DOCUMENTADO, com condições — cumpridas): **N1** GTIN de até 12 dígitos
+que o Excel salva sem o zero do começo (`012345678905` → `12345678905`) — igual ao atual sem os zeros = não mexe (aviso); tamanho fora
+de 8/12/13/14 = erro. **N3** GTIN do Excel numa linha e GTIN digitado em outra do mesmo produto = erro "valores diferentes".
+**N2** os logs de prova entram no PR (`git add -f`; `after-review2.log`). **N4** (sugestão, não feita): aumento grande de estoque
+(> 30%) não pede o "Conferi" — só a queda, que é o erro provável (contar em pacotes); a busca do SKU sem zeros não usa índice
+(aceitável com o catálogo atual).

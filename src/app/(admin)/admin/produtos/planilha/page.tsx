@@ -40,6 +40,7 @@ export default async function CatalogSheetPage({ searchParams }: { searchParams:
           <li><b>Preço</b> é do pacote inteiro; <b>custo</b> é de uma peça só.</li>
           <li>Código (<code>sku</code>) novo cria um produto novo, que entra como <b>rascunho</b> e não aparece na loja até você publicar.</li>
           <li>Estoque: preencha <code>estoque_contado</code> com a contagem real; a loja registra a diferença, com histórico.</li>
+          <li>Se o Excel mostrar o código de barras como <code>7,89E+12</code>, tudo bem: a loja reconhece e não mexe nele. Para <b>digitar</b> um código de barras, ou um código (<code>sku</code>) só com números, formate a coluna como <b>Texto</b> antes (botão direito → Formatar células → Texto).</li>
         </ul>
       </Section>
 

@@ -1,0 +1,39 @@
+   × planilha de produtos — aplicar > B3: custo mudado no painel entre a prévia e o 'Aplicar' (só o preço estava na planilha) → nada aplica; a prévia nova mostra o aviso certo 4581ms
+     → promise resolved "{ …(6) }" instead of rejecting
+   × planilha de produtos — aplicar > B4: valores absurdos (preço acima de R$ 1 milhão, contagem acima de 1 bilhão) são ERRO na prévia, não erro de banco 3116ms
+     → expected '' to match /acima de R\$/
+   × planilha de produtos — aplicar > B7: queda grande de estoque na contagem (> 30%) também pede a confirmação extra 3658ms
+     → expected +0 to be 1 // Object.is equality
+   × planilha de produtos — aplicar > B2: quem não vê custo não vê o item de margem na lista de mudanças grandes 4216ms
+     → expected '' to match /margem/
+   × planilha de produtos — desfazer e ida e volta > M1: produto criado pela planilha e PUBLICADO depois — o desfazer não mexe em nada dele (preço, estoque, custo) e avisa 3555ms
+     → expected 'TPL-NOVO: o produto novo já foi publi…' to match /TPL-NOVO: .*publicado.*nada foi desfe…/
+   × planilha de produtos — desfazer e ida e volta > M1: opção criada pela planilha (desativada) e ATIVADA depois pelo dono — o desfazer não a desativa nem tira o preço dela 6472ms
+     → expected '' to match /TPL-B: .*opção de 10.*ativada/
+   × planilha de produtos — desfazer e ida e volta > B1: contagem do painel cuja transação começou ANTES do 'Aplicar' (gravada com hora anterior) também impede o desfazer do estoque 3182ms
+     → expected '' to match /TPL-A: estoque.*contado de novo/
+   ✓ planilha de produtos — desfazer e ida e volta > B8: contagem do painel EM PARALELO ao 'Aplicar' — o estoque final é sempre a contagem do painel, com ou sem desfazer 3122ms
+   ✓ planilha de produtos — desfazer e ida e volta > B8: desfazer depois de VENDA que levou o estoque abaixo da diferença — estoque não é desfeito (nunca negativo) 3149ms
+   ✓ planilha de produtos — desfazer e ida e volta > B8: desfazer a 1ª planilha depois de uma 2ª que mexeu no mesmo produto — nada da 2ª é desfeito 3106ms
+   × planilha de produtos — desfazer e ida e volta > B6: desfazer que devolveria um código de barras hoje de OUTRO produto pula o campo (não trava o desfazer inteiro) 3894ms
+     → 
+   × planilha de produtos — desfazer e ida e volta > M2: código de barras que o Excel virou '7,89123E+12' — se bate com o atual, não mexe (aviso); se não bate ou é produto novo, ERRO explicando 3337ms
+     → expected [ Array(1) ] to deeply equal []
+   × planilha de produtos — desfazer e ida e volta > M2: código (sku) só com números que perdeu os zeros no Excel ('123' para '00123') é ERRO, nunca produto novo por engano 5816ms
+     → expected 'nome: obrigatório no produto novo. na…' to match /zeros.*00123/
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 3 passed | 22 skipped (35)
+# reexecução de B1 e B2 com os valores finais do teste, contra o código ANTERIOR (9a0421e)
+   × planilha de produtos — aplicar > B2: quem não vê custo não vê o item de margem na lista de mudanças grandes 6839ms
+     → expected 'TPL-B (Unidade): margem abaixo do mín…' not to match /custo|margem/
+   × planilha de produtos — desfazer e ida e volta > B1: contagem do painel cuja transação começou ANTES do 'Aplicar' (gravada com hora anterior) também impede o desfazer do estoque 2638ms
+     → expected '' to match /TPL-A: estoque.*contado de novo/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 33 skipped (35)
+# reverificação Opus (N1, N3) — antes da correção
+   × planilha de produtos — desfazer e ida e volta > N1: GTIN que o Excel salvou SEM o zero do começo (012345678905 → 12345678905) não muda o código; tamanho fora de 8/12/13/14 é erro 8735ms
+     → expected '' to match /zero.*não mexe/
+   × planilha de produtos — desfazer e ida e volta > N3: o mesmo produto com o GTIN do Excel numa linha e um GTIN digitado em outra é ERRO (nunca 'não mexe' e troca ao mesmo tempo) 6301ms
+     → expected '' to match /gtin: valores diferentes/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 35 skipped (37)

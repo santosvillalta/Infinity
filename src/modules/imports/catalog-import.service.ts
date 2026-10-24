@@ -21,7 +21,7 @@ import { productInputSchema, productUpdateSchema, type ProductInput, type Produc
 import { getMinMarginPercent, getSetting, getTaxRatePercent } from "@/modules/settings/settings.service";
 import { ProductStatus } from "@/generated/prisma/enums";
 import {
-  CATALOG_COLUMNS, EXAMPLE_SKU, PRODUCT_FIELD_COLUMN, SALE_MODE_CELL, SheetError, cmCell, intCell, moneyCell, offerLabel, parseSheetRow, readHeader,
+  CATALOG_COLUMNS, EXAMPLE_SKU, PRODUCT_FIELD_COLUMN, excelGtinMatches, SALE_MODE_CELL, SheetError, cmCell, intCell, moneyCell, offerLabel, parseSheetRow, readHeader,
   type ColumnKey, type ProductFields, type SheetRow,
 } from "./catalog-sheet";
 
@@ -55,12 +55,16 @@ export type SkuPlan = {
   prices: PriceOp[];
   cost?: { before: number | null; after: number };
   stock?: { beforeOnHand: number; counted: number };
+  /** custo por peça visto na prévia quando só o preço muda (B3): mudou até o "Aplicar" → nada aplica */
+  costSeen?: number | null;
 };
 type RowView = { sku: string; packQty: number | null; kind: "novo" | "muda" | "igual" | "erro"; changes: Change[]; errors: string[]; warnings: string[];
   /** avisos que mostram custo ou margem: só para quem tem `costs.read` */ costWarnings: string[]; big: boolean };
 export type CatalogCounts = { rows: number; products: number; newProducts: number; changedProducts: number; unchanged: number; errorRows: number; warningRows: number;
   prices: number; costs: number; stock: number; big: number };
-type CatalogSummary = { version: 1; counts: CatalogCounts; plans: SkuPlan[]; bigItems: string[]; applied?: AppliedOp[]; rollback?: { done: string[]; skipped: string[] } };
+/** item da lista "mudanças grandes"; `cost` = mostra custo ou margem (só para quem tem `costs.read` — B2 da revisão do #115) */
+type BigItem = { text: string; cost?: true };
+type CatalogSummary = { version: 1; counts: CatalogCounts; plans: SkuPlan[]; bigItems: (BigItem | string)[]; applied?: AppliedOp[]; rollback?: { done: string[]; skipped: string[] } };
 type AppliedOp = { sku: string; productId: string; createdProduct: boolean; createdOfferIds: string[]; fields: SkuPlan["patch"];
   prices: { channelPriceId: string; before: number | null; after: number; created: boolean }[]; cost: { before: number | null; after: number; costId: string } | null;
   stock: { movementId: string; delta: number } | null };
@@ -149,7 +153,7 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
 
   const views = new Map<SheetRow, RowView>();
   const plans: SkuPlan[] = [];
-  const bigItems: string[] = [];
+  const bigItems: BigItem[] = [];
   const counts: CatalogCounts = { rows: sheet.length, products: 0, newProducts: 0, changedProducts: 0, unchanged: 0, errorRows: 0, warningRows: 0, prices: 0, costs: 0, stock: 0, big: 0 };
 
   for (const [key, rows] of groups) {
@@ -168,6 +172,25 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
       else if (vals.length === 1) (merged as Record<string, unknown>)[f] = JSON.parse(vals[0]);
     }
     const p = bySku.get(key) ?? null;
+    // M2 da revisão do #115: código só com números que o Excel salvou sem os zeros do começo ("00123" → "123") nunca vira produto novo
+    if (!p && /^\d+$/.test(key)) {
+      const zeros = (await db.product.findMany({ where: { sku: { endsWith: key } }, select: { sku: true } })).find((x) => new RegExp(`^0+${key}$`).test(x.sku));
+      if (zeros) { finishWithErrors(rows, views, [`sku: o Excel tirou os zeros do começo do código — o produto ${zeros.sku} já existe. Corrija para ${zeros.sku} (formate a coluna sku como Texto no Excel).`]); continue; }
+    }
+    // N3: GTIN do Excel numa linha e GTIN digitado em outra do mesmo produto = valores diferentes (nunca "não mexe" e troca ao mesmo tempo)
+    if (merged.gtin && merged.gtinExcel) { skuErrors.push(`gtin: valores diferentes nas linhas ${rows.map((r) => r.line).join(", ")} do mesmo produto.`); delete merged.gtinExcel; }
+    // N1: o Excel tira o zero do começo de GTIN com até 12 dígitos (012345678905 → 12345678905) — igual ao atual sem os zeros = não mexe
+    if (merged.gtin && p?.gtin && merged.gtin !== p.gtin && p.gtin.endsWith(merged.gtin) && /^0+$/.test(p.gtin.slice(0, p.gtin.length - merged.gtin.length))) {
+      views.get(first)!.warnings.push(`gtin: o Excel tirou o zero do começo do código de barras (${merged.gtin}); é o mesmo de hoje, então a loja não mexe nele.`);
+      delete merged.gtin;
+    }
+    if (merged.gtin && ![8, 12, 13, 14].includes(merged.gtin.length)) skuErrors.push("gtin: o código de barras tem 8, 12, 13 ou 14 dígitos. Se o Excel tirou zeros do começo, formate a coluna gtin como Texto e digite de novo.");
+    // M2: código de barras que o Excel mostrou como "7,89123E+12" — bate com o atual = não mexe; senão o código se perdeu (erro)
+    if (merged.gtinExcel) {
+      if (p?.gtin && excelGtinMatches(p.gtin, merged.gtinExcel)) views.get(first)!.warnings.push(`gtin: o Excel mostrou o código de barras como número (${merged.gtinExcel}); é o mesmo de hoje, então a loja não mexe nele.`);
+      else skuErrors.push(`gtin: o Excel converteu o código de barras em número (${merged.gtinExcel}) e os últimos dígitos se perderam. Formate a coluna gtin como Texto e digite o código de novo (ou deixe vazio para não mexer).`);
+      delete merged.gtinExcel;
+    }
     // qtd_por_pacote vazia: produto novo ou sem opção = 1; produto com UMA opção = essa; com várias, o preço precisa dizer de qual (nunca cria opção por engano)
     const defaultPack = !p || p.offers.length === 0 ? 1 : p.offers.length === 1 ? p.offers[0].packQty : null;
     const packs = rows.map((r) => r.packQty ?? (r.priceCents !== undefined ? defaultPack : null));
@@ -252,7 +275,7 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
         plan.cost = { before: currentCost, after: merged.costCents };
         const big = isBig(currentCost, merged.costCents);
         v0.changes.push({ label: "Custo por peça", before: currentCost == null ? null : formatBRL(currentCost), after: `${formatBRL(merged.costCents)}${currentCost ? ` (${pct(currentCost, merged.costCents) > 0 ? "+" : ""}${pct(currentCost, merged.costCents)}%)` : ""}`, big, cost: true });
-        if (big) { v0.big = true; bigItems.push(`${key}: custo por peça ${formatBRL(currentCost!)} → ${formatBRL(merged.costCents)}`); }
+        if (big) { v0.big = true; bigItems.push({ text: `${key}: custo por peça ${formatBRL(currentCost!)} → ${formatBRL(merged.costCents)}`, cost: true }); }
       }
     }
     // ---------------- estoque como CONTAGEM (D4): movimento com a diferença; nunca sobrescreve o saldo
@@ -263,7 +286,10 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
       else if (merged.counted !== s.onHand && !canStock) skuErrors.push("estoque_contado: você não tem permissão para alterar estoque.");
       else if (merged.counted !== s.onHand) {
         plan.stock = { beforeOnHand: s.onHand, counted: merged.counted };
-        v0.changes.push({ label: "Estoque (contagem)", before: String(s.onHand), after: `${merged.counted} (${merged.counted - s.onHand > 0 ? "+" : ""}${merged.counted - s.onHand})` });
+        // B7 da revisão do #115: queda grande (contou em pacotes em vez de peças?) também pede o "Conferi"
+        const drop = s.onHand > 0 && (s.onHand - merged.counted) / s.onHand > BIG_CHANGE_RATIO;
+        v0.changes.push({ label: "Estoque (contagem)", before: String(s.onHand), after: `${merged.counted} (${merged.counted - s.onHand > 0 ? "+" : ""}${merged.counted - s.onHand})`, big: drop });
+        if (drop) { v0.big = true; bigItems.push({ text: `${key}: estoque ${s.onHand} → ${merged.counted} (queda de mais de 30%). Confira se a contagem é em PEÇAS.` }); }
       }
     }
     if (p && first.info.estoque_atual !== undefined && plan.stock === undefined && merged.counted === undefined) {
@@ -297,7 +323,7 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
         plan.prices.push({ packQty: pack, offerId: offer?.id ?? null, channelPriceId: cp?.id ?? null, newOffer, before, after });
         const big = isBig(before, after);
         view.changes.push({ label: `Preço (${offer?.label ?? offerLabel(pack)})`, before: before == null ? null : formatBRL(before), after: `${formatBRL(after)}${before ? ` (${pct(before, after) > 0 ? "+" : ""}${pct(before, after)}%)` : ""}`, big });
-        if (big) { view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): preço ${formatBRL(before!)} → ${formatBRL(after)}`); }
+        if (big) { view.big = true; bigItems.push({ text: `${key} (${offerLabel(pack)}): preço ${formatBRL(before!)} → ${formatBRL(after)}` }); }
       }
     });
     // abaixo do custo e margem abaixo do mínimo: em toda opção cujo preço OU custo muda (S-7)
@@ -311,14 +337,16 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
         const costPack = costPiece * pack;
         const margin = (price - costPack - percentOf(price, taxRate) - feeOf(price)) / price;
         // avisos com custo/margem ficam à parte: só quem vê custo os lê (autorrevisão A6)
-        if (price < costPack) { view.costWarnings.push(`${offerLabel(pack)}: preço ${formatBRL(price)} ABAIXO do custo (${formatBRL(costPack)}). Confira se o custo é de UMA peça.`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): preço abaixo do custo`); }
-        else if (margin * 100 < minMargin) { view.costWarnings.push(`${offerLabel(pack)}: margem estimada ${(margin * 100).toFixed(1).replace(".", ",")}% abaixo do mínimo (${minMargin}%).`); view.big = true; bigItems.push(`${key} (${offerLabel(pack)}): margem abaixo do mínimo`); }
+        if (price < costPack) { view.costWarnings.push(`${offerLabel(pack)}: preço ${formatBRL(price)} ABAIXO do custo (${formatBRL(costPack)}). Confira se o custo é de UMA peça.`); view.big = true; bigItems.push({ text: `${key} (${offerLabel(pack)}): preço abaixo do custo`, cost: true }); }
+        else if (margin * 100 < minMargin) { view.costWarnings.push(`${offerLabel(pack)}: margem estimada ${(margin * 100).toFixed(1).replace(".", ",")}% abaixo do mínimo (${minMargin}%).`); view.big = true; bigItems.push({ text: `${key} (${offerLabel(pack)}): margem abaixo do mínimo`, cost: true }); }
       }
     }
 
     if (skuErrors.length || rows.some((r) => views.get(r)!.errors.length)) { finishWithErrors(rows, views, skuErrors); continue; }
     const hasWork = !!(plan.create || plan.patch || plan.prices.length || plan.cost || plan.stock);
     for (const r of rows) { const v = views.get(r)!; v.kind = plan.create ? "novo" : v.changes.length ? "muda" : "igual"; }
+    // B3 da revisão do #115: o aviso "abaixo do custo" usou o custo de agora — a aplicação confere que ele não mudou
+    if (plan.prices.length && !plan.cost && p) plan.costSeen = currentCost;
     if (hasWork) {
       plans.push(plan);
       if (!plan.create) counts.changedProducts += 1;
@@ -401,6 +429,7 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
     const p = await tx.product.findUnique({ where: { id: plan.productId! } });
     if (!p || p.deletedAt) throw stale(plan.sku, "O produto");
     liveStatus = p.status;
+    if (plan.costSeen !== undefined && !same(p.kind === "bundle" ? await bundleCostAt(p.id, new Date(), tx) : await costAt(p.id, new Date(), tx), plan.costSeen)) throw stale(plan.sku, "O custo");
     const current = p as unknown as Record<string, unknown>;
     if (plan.patch && Object.keys(plan.patch).length) {
       for (const [k, ch] of Object.entries(plan.patch)) if (!same(current[k], ch!.before)) throw stale(plan.sku, FIELD_LABEL[k as DbField]);
@@ -471,12 +500,30 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
     const note = `Desfeito: planilha ${imp.fileName}`.slice(0, 500);
     const done: string[] = []; const skipped: string[] = [];
     for (const op of [...applied].reverse()) {
+      // M1 da revisão do #115: tudo é conferido ANTES de mexer. Produto criado pela planilha que já saiu do rascunho (publicado,
+      // arquivado…) não é tocado: tirar preço, estoque ou custo de um produto que o dono publicou passaria por cima do que ele fez
+      const prod = await tx.product.findUniqueOrThrow({ where: { id: op.productId }, select: { status: true } });
+      if (op.createdProduct && prod.status !== ProductStatus.draft) {
+        skipped.push(`${op.sku}: o produto novo já foi publicado ou mudou de situação — nada foi desfeito nele (preço, custo e estoque ficam como estão); arquive na tela do produto, se quiser.`);
+        continue;
+      }
+      // opção criada pela planilha que hoje está ATIVA num produto fora do rascunho (o dono ativou, ou publicou o produto): fica, com o preço
+      const keptOffers = new Set<string>();
+      for (const offerId of op.createdOfferIds) {
+        const o = await tx.productOffer.findUnique({ where: { id: offerId }, select: { id: true, isActive: true, packQty: true } });
+        if (o?.isActive && prod.status !== ProductStatus.draft) {
+          keptOffers.add(o.id);
+          skipped.push(`${op.sku}: a opção de ${o.packQty} criada pela planilha foi ativada (ou o produto publicado) e está na loja — ficou como está, com o preço.`);
+        }
+      }
       if (op.stock) {
         const s = await getStock(op.productId, tx);
         const after = s.onHand - op.stock.delta;
         const mv = await tx.inventoryMovement.findUniqueOrThrow({ where: { id: op.stock.movementId } });
         // autorrevisão (A1): contagem ou ajuste DEPOIS da planilha é a verdade da prateleira — desfazer a diferença antiga inventaria peças
-        const recount = await tx.inventoryMovement.findFirst({ where: { productId: op.productId, createdAt: { gt: mv.createdAt }, type: { in: ["inventory_count", "adjustment"] } }, select: { id: true } });
+        // B1 da revisão do #115: a hora gravada no movimento é a do INÍCIO da transação (DEFAULT now()); uma contagem do painel que esperou a
+        // trava da planilha fica com hora anterior ao movimento dela — por isso a referência é a PRÉVIA (antes dela, o "Aplicar" já recusaria)
+        const recount = await tx.inventoryMovement.findFirst({ where: { productId: op.productId, id: { not: mv.id }, createdAt: { gte: imp.createdAt }, type: { in: ["inventory_count", "adjustment"] } }, select: { id: true } });
         if (recount) skipped.push(`${op.sku}: estoque contado de novo depois da planilha — confira na tela de Estoque.`);
         else if (after < 0 || after < s.reserved) skipped.push(`${op.sku}: estoque já usado por pedidos — ajuste na tela de Estoque.`);
         else { await reverseMovementTx(tx, user, mv, note); done.push(`${op.sku}: estoque`); }
@@ -493,6 +540,7 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
       }
       for (const pr of [...op.prices].reverse()) {
         const cp = await tx.channelPrice.findUnique({ where: { id: pr.channelPriceId }, include: { offer: true, tiers: true } });
+        if (cp && keptOffers.has(cp.offerId ?? "")) continue;   // a opção ficou (aviso acima)
         if (!cp || !cp.offer || cp.regularPriceCents !== pr.after) { skipped.push(`${op.sku}: preço mudou depois da planilha.`); continue; }
         const regular = pr.created ? pr.after : pr.before!;
         const data = { regularPriceCents: regular, promoPriceCents: cp.promoPriceCents, promoStartsAt: cp.promoStartsAt, promoEndsAt: cp.promoEndsAt,
@@ -504,7 +552,7 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
       }
       for (const offerId of op.createdOfferIds) {
         const o = await tx.productOffer.findUnique({ where: { id: offerId } });
-        if (o?.isActive) await updateOfferTx(tx, user, o, { isActive: false }, { importId });
+        if (o?.isActive && !keptOffers.has(o.id)) await updateOfferTx(tx, user, o, { isActive: false }, { importId });
       }
       if (op.fields) {
         const p = await tx.product.findUniqueOrThrow({ where: { id: op.productId } });
@@ -518,18 +566,17 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
           if (k === "brandId" && v) return visiblePlaceholders({ brandName: (await tx.brand.findUnique({ where: { id: String(v) }, select: { name: true } }))?.name }).length > 0;
           return ["name", "shortDescription", "warrantyText"].includes(k) && visiblePlaceholders({ [k]: v as string }).length > 0;
         };
+        let gtinOwner: { sku: string } | null = null;
         for (const [k, ch] of Object.entries(op.fields)) {
           if (!same(current[k], ch!.after)) skipped.push(`${op.sku}: ${FIELD_LABEL[k as DbField].toLowerCase()} mudou depois da planilha.`);
+          else if (k === "gtin" && ch!.before && (gtinOwner = await tx.product.findFirst({ where: { gtin: String(ch!.before), id: { not: p.id } }, select: { sku: true } })))
+            skipped.push(`${op.sku}: código de barras não voltou — hoje ele é do produto ${gtinOwner.sku}.`);
           else if (await unsafeOnStore(k, ch!.before)) skipped.push(`${op.sku}: ${FIELD_LABEL[k as DbField].toLowerCase()} não voltou — o produto está na loja e ficaria com texto provisório ou sem dado obrigatório.`);
           else back[k] = ch!.before;
         }
         if (Object.keys(back).length) { await updateProductTx(tx, user, p.id, back as ProductUpdate, current, { importId }); done.push(`${op.sku}: dados do produto`); }
       }
-      if (op.createdProduct) {
-        const p = await tx.product.findUniqueOrThrow({ where: { id: op.productId }, select: { status: true } });
-        if (p.status === ProductStatus.draft) { await setProductStatusTx(tx, user, op.productId, p.status, ProductStatus.archived, { importId }); done.push(`${op.sku}: produto novo arquivado`); }
-        else skipped.push(`${op.sku}: o produto novo já foi publicado ou mudou de situação — arquive na tela do produto, se quiser.`);
-      }
+      if (op.createdProduct) { await setProductStatusTx(tx, user, op.productId, prod.status, ProductStatus.archived, { importId }); done.push(`${op.sku}: produto novo arquivado`); }   // ainda rascunho (conferido acima)
     }
     await tx.import.update({ where: { id: importId }, data: { status: "rolled_back", rolledBackAt: new Date(), summary: { ...summary, rollback: { done, skipped } } as never } });
     await audit({ actorType: "user", actorId: user.id, action: "import.rolled_back", entityType: "import", entityId: importId, after: { kind: "products_csv", done: done.length, skipped: skipped.length } }, tx);
@@ -546,10 +593,11 @@ export async function getCatalogImportReport(user: SessionUser, importId: string
   if (!imp || imp.kind !== "products_csv") throw new NotFoundError("Importação");
   const canCost = user.permissions.includes("costs.read");
   const summary = imp.summary as unknown as CatalogSummary | null;
+  const big = (summary?.bigItems ?? []).map((b) => (typeof b === "string" ? { text: b, cost: /custo|margem/.test(b) || undefined } : b));
   const expired = imp.status === "validated" && Date.now() - imp.createdAt.getTime() > PREVIEW_MAX_AGE_MS;
   return {
     id: imp.id, fileName: imp.fileName, status: imp.status, createdAt: imp.createdAt, appliedAt: imp.appliedAt, rolledBackAt: imp.rolledBackAt, expired,
-    counts: summary?.counts ?? null, bigItems: canCost ? summary?.bigItems ?? [] : (summary?.bigItems ?? []).filter((b) => !/custo/.test(b)),
+    counts: summary?.counts ?? null, bigItems: big.filter((b) => canCost || !b.cost).map((b) => b.text), hiddenBig: canCost ? 0 : big.filter((b) => b.cost).length,
     applied: (summary?.applied ?? []).map((a) => ({ sku: a.sku, productId: a.productId, createdProduct: a.createdProduct })), rollback: summary?.rollback ?? null,
     rows: imp.rows.map((r) => { const v = r.payload as unknown as RowView;
       return { line: r.rowNumber, status: r.status, sku: v.sku, packQty: v.packQty, kind: v.kind, errors: v.errors, warnings: canCost ? [...v.warnings, ...(v.costWarnings ?? [])] : v.warnings, big: v.big,

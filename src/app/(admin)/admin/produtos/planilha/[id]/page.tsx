@@ -56,7 +56,8 @@ export default async function CatalogSheetReportPage({ params, searchParams }: {
           {c!.errorRows > 0 && <p className="rounded-lg border border-ad-warning/30 bg-ad-warning-bg px-3 py-2 text-sm text-ad-warning">{c!.errorRows} linha(s) com erro ficam de fora (o produto inteiro). Corrija na planilha e envie de novo depois.</p>}
           {c!.big > 0 && <div className="rounded-lg border border-ad-danger/30 bg-ad-danger-bg/40 p-3 text-sm">
             <p className="font-medium text-ad-danger">Mudanças grandes — confira antes:</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5">{rel.bigItems.map((b, i) => <li key={i}>{b}</li>)}</ul>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">{rel.bigItems.map((b, i) => <li key={i}>{b}</li>)}
+              {rel.hiddenBig > 0 && <li>{rel.hiddenBig} envolve(m) custo ou margem — visível só para quem vê custos.</li>}</ul>
             <label className="mt-2 flex min-h-10 items-center gap-2 font-medium"><input type="checkbox" name="confirmBig" required className="h-5 w-5" />{conferi(c!.big)}</label>
           </div>}
           <StepUpField stepUp={su} id="su-planilha" />

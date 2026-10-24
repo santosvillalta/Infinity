@@ -68,9 +68,12 @@ export function parseCsv(text: string, limits: CsvLimits = CSV_LIMITS): { header
 const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?\d+([.,]\d+)*$/;
 
+/** Texto que o Excel executaria como fórmula (começa com `=`, `+`, `-`, `@`, tab ou retorno e não é número puro). */
+export const looksLikeFormula = (s: string) => FORMULA_START.test(s) && !PLAIN_NUMBER.test(s);
+
 /** Célula de texto que o Excel executaria como fórmula ganha um apóstrofo na frente. Número puro ("-5", "1.234,56") fica igual. */
 export function neutralizeFormula(s: string): string {
-  return FORMULA_START.test(s) && !PLAIN_NUMBER.test(s) ? `'${s}` : s;
+  return looksLikeFormula(s) ? `'${s}` : s;
 }
 
 /** Na volta: o apóstrofo que a exportação pôs na frente de `=`, `+`, `-`, `@` sai (o texto original volta). */

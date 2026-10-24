@@ -233,6 +233,35 @@ describe("planilha de produtos — aplicar", () => {
     await expect(C.applyCatalogImport(admin, p2.importId)).rejects.toThrow(/24 horas/);
   });
 
+  it("B3: custo mudado no painel entre a prévia e o 'Aplicar' (só o preço estava na planilha) → nada aplica; a prévia nova mostra o aviso certo", async () => {
+    const p = await preview([{ sku: "TPL-B", preco_site: "10,50" }]);
+    await setProductCost(admin, { productId: pB, unitCostCents: 1200 });   // agora o novo preço fica ABAIXO do custo
+    await expect(C.applyCatalogImport(admin, p.importId)).rejects.toThrow(/custo.*mudou desde a prévia/i);
+    expect(await priceOf("TPL-B", 1)).toBe(1000);
+  });
+
+  it("B4: valores absurdos (preço acima de R$ 1 milhão, contagem acima de 1 bilhão) são ERRO na prévia, não erro de banco", async () => {
+    const p = await preview([{ sku: "TPL-A", preco_site: "30.000.000,00" }, { sku: "TPL-B", estoque_contado: "3000000000" }]);
+    expect((await rowOf(p.importId, "TPL-A")).errors.join(" ")).toMatch(/acima de R\$/);
+    expect((await rowOf(p.importId, "TPL-B")).errors.join(" ")).toMatch(/até 1000000000/);
+  });
+
+  it("B7: queda grande de estoque na contagem (> 30%) também pede a confirmação extra", async () => {
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "10" }]);
+    expect(p.counts.big).toBe(1);
+    expect((await rowOf(p.importId, "TPL-A")).big).toBe(true);
+  });
+
+  it("B2: quem não vê custo não vê o item de margem na lista de mudanças grandes", async () => {
+    const semCusto: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000c5a05", roles: [], permissions: ["products.read", "products.write"] };
+    await setProductCost(admin, { productId: pB, unitCostCents: 900 });
+    const p = await preview([{ sku: "TPL-B", preco_site: "9,50" }], semCusto);   // custo 9,00 → margem 5% < mínimo 10%
+    expect((await C.getCatalogImportReport(admin, p.importId)).bigItems.join(" ")).toMatch(/margem/);
+    const rep = await C.getCatalogImportReport(semCusto, p.importId);
+    expect(rep.bigItems.join(" ")).not.toMatch(/custo|margem/);
+    expect(rep.hiddenBig).toBe(1);
+  });
+
   it("chave de desligar: catalog_import.enabled = false recusa a prévia", async () => {
     await db.setting.create({ data: { key: "catalog_import.enabled", value: false, type: "boolean", group: "catalog", label: "Importação por planilha" } });
     await expect(preview([{ sku: "TPL-A", preco_site: "90,00" }])).rejects.toThrow(/desligada/);
@@ -272,7 +301,7 @@ describe("planilha de produtos — desfazer e ida e volta", () => {
 
   // autorrevisão Opus (A1): uma contagem do painel DEPOIS da planilha é a verdade da prateleira — o desfazer não pode somar a diferença antiga
   it("desfazer NÃO desfaz a contagem de estoque se houve outra contagem depois (A1)", async () => {
-    const p = await preview([{ sku: "TPL-A", estoque_contado: "600" }]);
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "700" }]);
     await C.applyCatalogImport(admin, p.importId);
     await recordInventoryCount(admin, { productId: pA, counted: 550, note: "contagem do painel" });
     const r = await C.rollbackCatalogImport(admin, p.importId);
@@ -289,6 +318,85 @@ describe("planilha de produtos — desfazer e ida e volta", () => {
     expect((await db.product.findUniqueOrThrow({ where: { id: pB } })).name).toBe("Produto B definitivo");
   });
 
+  // ---------------- revisão independente do #115 (M1, M2, B1–B8)
+  it("M1: produto criado pela planilha e PUBLICADO depois — o desfazer não mexe em nada dele (preço, estoque, custo) e avisa", async () => {
+    const p = await preview([{ sku: "TPL-NOVO", nome: "Produto novo de teste", preco_site: "39,90", custo_por_peca: "0,18", estoque_contado: "5000" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    const novo = await db.product.findUniqueOrThrow({ where: { sku: "TPL-NOVO" } });
+    await db.product.update({ where: { id: novo.id }, data: { status: "active" } });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-NOVO: .*publicado.*nada foi desfeito/);
+    expect(r.done.filter((d) => d.startsWith("TPL-NOVO"))).toEqual([]);
+    expect(await db.channelPrice.findFirstOrThrow({ where: { productId: novo.id } })).toMatchObject({ regularPriceCents: 3990, isActive: true });
+    expect((await getStock(novo.id)).onHand).toBe(5000);
+    expect(await costAt(novo.id)).toBe(18);
+    expect((await db.product.findUniqueOrThrow({ where: { id: novo.id } })).status).toBe("active");
+  });
+
+  it("M1: opção criada pela planilha (desativada) e ATIVADA depois pelo dono — o desfazer não a desativa nem tira o preço dela", async () => {
+    const p = await preview([{ sku: "TPL-B", qtd_por_pacote: "10", preco_site: "95,00" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    const off = await db.productOffer.findFirstOrThrow({ where: { productId: pB, packQty: 10 } });
+    await db.productOffer.update({ where: { id: off.id }, data: { isActive: true } });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-B: .*opção de 10.*ativada/);
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: off.id } })).isActive).toBe(true);
+    expect(await db.channelPrice.findFirstOrThrow({ where: { offerId: off.id } })).toMatchObject({ regularPriceCents: 9500, isActive: true });
+  });
+
+  it("B1: contagem do painel cuja transação começou ANTES do 'Aplicar' (gravada com hora anterior) também impede o desfazer do estoque", async () => {
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "700" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    const mv = await db.inventoryMovement.findFirstOrThrow({ where: { importId: p.importId } });
+    // created_at do Postgres = início da transação: a contagem que esperou a trava fica com hora ANTERIOR ao movimento da planilha
+    const prev = (await db.import.findUniqueOrThrow({ where: { id: p.importId } })).createdAt;
+    const between = new Date((prev.getTime() + mv.createdAt.getTime()) / 2);   // depois da prévia, ANTES do movimento da planilha
+    expect(between.getTime()).toBeLessThan(mv.createdAt.getTime());
+    await db.inventoryMovement.create({ data: { productId: pA, type: "inventory_count", quantity: -50, note: "contagem concorrente", createdAt: between } });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-A: estoque.*contado de novo/);
+    expect((await getStock(pA)).onHand).toBe(650);
+  });
+
+  it("B8: contagem do painel EM PARALELO ao 'Aplicar' — o estoque final é sempre a contagem do painel, com ou sem desfazer", async () => {
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "700" }]);
+    const [ap] = await Promise.allSettled([C.applyCatalogImport(admin, p.importId), recordInventoryCount(admin, { productId: pA, counted: 550, note: "painel" })]);
+    if (ap.status === "fulfilled") await C.rollbackCatalogImport(admin, p.importId);
+    else expect(String(ap.reason?.message)).toMatch(/mudou desde a prévia/);
+    expect((await getStock(pA)).onHand).toBe(550);
+  });
+
+  it("B8: desfazer depois de VENDA que levou o estoque abaixo da diferença — estoque não é desfeito (nunca negativo)", async () => {
+    const p = await preview([{ sku: "TPL-A", estoque_contado: "1500" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    await recordMovement(admin, { productId: pA, type: "out", quantity: 1200, note: "venda de teste" });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-A: estoque já usado por pedidos/);
+    expect((await getStock(pA)).onHand).toBe(300);
+  });
+
+  it("B8: desfazer a 1ª planilha depois de uma 2ª que mexeu no mesmo produto — nada da 2ª é desfeito", async () => {
+    const p1 = await preview([{ sku: "TPL-A", preco_site: "90,00", estoque_contado: "900" }]);
+    await C.applyCatalogImport(admin, p1.importId);
+    const p2 = await preview([{ sku: "TPL-A", preco_site: "95,00", estoque_contado: "950" }]);
+    await C.applyCatalogImport(admin, p2.importId);
+    const r = await C.rollbackCatalogImport(admin, p1.importId);
+    expect(r.skipped.join(" ")).toMatch(/preço mudou depois/);
+    expect(r.skipped.join(" ")).toMatch(/contado de novo/);
+    expect(await priceOf("TPL-A", 100)).toBe(9500);
+    expect((await getStock(pA)).onHand).toBe(950);
+  });
+
+  it("B6: desfazer que devolveria um código de barras hoje de OUTRO produto pula o campo (não trava o desfazer inteiro)", async () => {
+    await db.product.update({ where: { id: pA }, data: { gtin: "7891234567895" } });
+    const p = await preview([{ sku: "TPL-A", gtin: "7891234567888", preco_site: "90,00" }]);
+    await C.applyCatalogImport(admin, p.importId);
+    await db.product.update({ where: { id: pB }, data: { gtin: "7891234567895" } });
+    const r = await C.rollbackCatalogImport(admin, p.importId);
+    expect(r.skipped.join(" ")).toMatch(/TPL-A: código de barras.*TPL-B/);
+    expect(await priceOf("TPL-A", 100)).toBe(8000);
+  });
+
   it("ida e volta: baixar e reenviar sem mexer = tudo igual, nada a aplicar; nome que começa com '=' sai neutralizado e volta igual", async () => {
     await db.product.update({ where: { id: pA }, data: { name: "=SOMA(1;2) teste" } });
     const out = await C.exportCatalogCsv(admin);
@@ -299,6 +407,44 @@ describe("planilha de produtos — desfazer e ida e volta", () => {
     const modelo = await C.exportCatalogCsv(admin, { blank: true });
     const pm = await C.previewCatalogImport(admin, modelo.fileName, bytes(modelo.content));
     expect(pm.counts.errorRows).toBe(1);   // a linha de exemplo volta como erro
+  });
+
+  it("M2: código de barras que o Excel virou '7,89123E+12' — se bate com o atual, não mexe (aviso); se não bate ou é produto novo, ERRO explicando", async () => {
+    await db.product.update({ where: { id: pA }, data: { gtin: "7891234567895" } });
+    await db.product.update({ where: { id: pB }, data: { gtin: "7891234560002" } });
+    const p = await preview([{ sku: "TPL-A", gtin: "7,89123E+12", preco_site: "90,00" }, { sku: "TPL-B", gtin: "7,89124E+12" },
+      { sku: "TPL-NOVO", nome: "Produto novo de teste", gtin: "7,8E+12" }]);
+    const a = await rowOf(p.importId, "TPL-A");
+    expect(a.errors).toEqual([]);
+    expect(a.warnings.join(" ")).toMatch(/Excel.*não mexe/);
+    expect(a.changes.map((c) => c.label)).toEqual(["Preço (100 unidades)"]);
+    expect((await rowOf(p.importId, "TPL-B")).errors.join(" ")).toMatch(/Excel converteu/);
+    expect((await rowOf(p.importId, "TPL-NOVO")).errors.join(" ")).toMatch(/Excel converteu/);
+  });
+
+  it("N1: GTIN que o Excel salvou SEM o zero do começo (012345678905 → 12345678905) não muda o código; tamanho fora de 8/12/13/14 é erro", async () => {
+    await db.product.update({ where: { id: pA }, data: { gtin: "012345678905" } });
+    const p = await preview([{ sku: "TPL-A", gtin: "12345678905", preco_site: "90,00" }, { sku: "TPL-NOVO", nome: "Produto novo de teste", gtin: "1234567890" }]);
+    const a = await rowOf(p.importId, "TPL-A");
+    expect(a.errors).toEqual([]);
+    expect(a.warnings.join(" ")).toMatch(/zero.*não mexe/);
+    expect(a.changes.map((c) => c.label)).toEqual(["Preço (100 unidades)"]);
+    expect((await rowOf(p.importId, "TPL-NOVO")).errors.join(" ")).toMatch(/8, 12, 13 ou 14 dígitos/);
+  });
+
+  it("N3: o mesmo produto com o GTIN do Excel numa linha e um GTIN digitado em outra é ERRO (nunca 'não mexe' e troca ao mesmo tempo)", async () => {
+    await db.product.update({ where: { id: pA }, data: { gtin: "7891234567895" } });
+    await db.productOffer.create({ data: { productId: pA, label: "500 unidades", packQty: 500 } });
+    const p = await preview([{ sku: "TPL-A", qtd_por_pacote: "100", gtin: "7,89123E+12" }, { sku: "TPL-A", qtd_por_pacote: "500", gtin: "7891234567888" }]);
+    expect((await rowOf(p.importId, "TPL-A")).errors.join(" ")).toMatch(/gtin: valores diferentes/);
+  });
+
+  it("M2: código (sku) só com números que perdeu os zeros no Excel ('123' para '00123') é ERRO, nunca produto novo por engano", async () => {
+    await createProduct(admin, { sku: "00123", name: "Produto de teste com zeros", kind: "simple" });
+    const p = await preview([{ sku: "123", preco_site: "10,00" }]);
+    const r = await rowOf(p.importId, "123");
+    expect(r.errors.join(" ")).toMatch(/zeros.*00123/);
+    expect(p.counts.newProducts).toBe(0);
   });
 
   it("CSV salvo pelo Excel em português (Windows-1252, ';', vírgula decimal) é lido com acento", async () => {
