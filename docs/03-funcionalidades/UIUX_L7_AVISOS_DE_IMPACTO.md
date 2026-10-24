@@ -15,26 +15,49 @@ O painel de impacto (`src/components/admin/impact-panel.tsx`) aparece **aberto e
 Para ação que se desfaz com um clique, isso mais polui do que ajuda.
 
 ## 2. O que muda (só apresentação; o texto e a fonte única `config/admin-actions.ts` não mudam)
-**Regra de quando a caixa vem fechada.** Ela vira **uma linha**, com os selos e o botão "**Ver o que muda e como desfazer**" (`<details>`
-nativo: abre ao tocar e no teclado, sem depender de hover), **só quando as três condições valem:**
-- a ação **não é financeira** (`cls !== "financial"`);
-- **se desfaz por completo** (`reversible`) ou não tem o que desfazer (`none`);
-- não é irreversível.
+**Regra de quando a caixa vem fechada.** Refeita na revisão do #124 (6384804506, 2 ALTAS): a 1ª versão usava uma fórmula
+(`cls !== "financial"` e reversibilidade `reversible`/`none`). Ela recolhia ações que o catálogo marca com efeito em dinheiro (orçamento,
+origem do frete, pausar promoção, categoria, kit, expedição). Também recolhia ações "sem nada a desfazer" com efeito externo: verificar
+pagamento ou estorno (e-mail), atualizar rastreio (começa o prazo do arrependimento), pedido de privacidade.
 
-Isso vale, por exemplo, para publicar ou tirar produto, itens e condições do orçamento, origem do frete, dados da empresa, categorias
-e rascunho de promoção (cerca de metade das 103 ações).
+Agora vale uma **LISTA DE PERMITIDOS, por nome** (`IMPACT_COLLAPSIBLE` em `impact-panel.tsx`; o teste guarda a lista). São 14 ações:
+- rascunho e desagendamento de promoção;
+- lembrete do calendário;
+- tirar produto da loja e arquivar;
+- adicionar e ligar/desligar opção de venda;
+- nome de marca;
+- editar orçamento já aceito (fica travado) e pôr em análise;
+- prioridade e situação da conversa;
+- sinônimo da busca.
 
-**Continuam abertas, como hoje:**
-- **toda ação financeira**, por exemplo preço, custo, estorno, publicar promoção. Mantém a decisão do #59 de que dinheiro tem painel completo;
-- **toda irreversível**;
-- as que se desfazem **só até um evento** (`reversible_until`) e as **compensáveis** (`compensable`).
+Cada uma tem, no catálogo, as cinco condições abaixo:
+- reversibilidade **`reversible`**;
+- não é financeira;
+- **sem** `risk`;
+- **sem** código do autenticador;
+- "No financeiro" começando por **"Nenhum"**.
+
+O código **confere de novo** essas condições na hora de mostrar. Se o catálogo mudar e uma delas falhar, a caixa volta a abrir
+(**falha fechado**). Qualquer ação fora da lista vem **aberta**. Quando é permitida, a caixa vira **uma linha**: os selos e o botão "**Ver o
+que muda e como desfazer**" (`<details>` nativo: abre ao tocar e no teclado, sem hover, alvo de 44 px).
+
+**Continua aberto como hoje todo o resto**, entre eles:
+- dinheiro;
+- irreversível;
+- "até um evento" e compensável;
+- e-mail ao cliente, prazo legal, estoque, acesso, dados da loja;
+- publicar produto.
 
 **Nunca ficam escondidos:**
-- o aviso de **risco** (`risk`, em âmbar);
+- o aviso de **risco** (`risk`);
+- a linha da **"Confirmação"** (código do autenticador);
 - o conteúdo extra que a tela passa (`extra`).
 
-A linha da "Confirmação" (código do autenticador) vai junto para dentro do "Ver o que muda": o próprio campo do código continua à
-vista, com o rótulo dele.
+**OpsAction** (bloco que se abre com "Entendi o que vai mudar"): o painel é passado com `sempreAberto`. Assim a pessoa só marca "Entendi"
+com o impacto à vista.
+
+**Catálogo:** a revisão sugeriu marcar `order.shipment_save` como "não totalmente reversível" se o texto confirmasse. Com a lista de
+permitidos ele já fica aberto, então o catálogo **não** foi mexido neste PR. Isso também evita conflito com o #115, que mexe no mesmo arquivo.
 
 **Leitor de tela:** o grupo continua nomeado ("O que acontece: …"). O texto inteiro continua na página, e o resumo é anunciado
 como botão que abre.
