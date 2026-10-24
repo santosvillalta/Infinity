@@ -29,7 +29,8 @@ DC=(docker compose --env-file .env.production -f docker-compose.prod.yml)
 ACAO="${1:-}"
 case "$ACAO" in estado|homologacao|desligar) ;; *) echo "uso: infinity-pagamento estado | homologacao | desligar"; exit 2;; esac
 [ "$#" -eq 1 ] || { echo "uso: infinity-pagamento estado | homologacao | desligar"; exit 2; }
-[ -r "$ARQ" ] || { echo "não achei $ARQ"; exit 1; }
+NADA="nada mudou"; [ "$ACAO" = "desligar" ] && NADA="nada mudou: o pagamento CONTINUA LIGADO — rode de novo daqui a pouco ou chame o técnico"
+[ -r "$ARQ" ] || { echo "não achei $ARQ — $NADA"; exit 1; }
 
 # Lê NOME de um arquivo: exatamente UMA linha, no formato NOME='valor' que o 06-env.sh escreve. O leitor do compose também
 # aceita `NOME: valor`, `export NOME=…` e `NOME` sozinho, e vale a ÚLTIMA repetida: qualquer uma dessas ⇒ recusa (não dá para
@@ -39,7 +40,7 @@ ler() {
   linhas="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${n}([[:space:]]*[=:]|[[:space:]]*$)" "$f" || true)"
   qtd="$(printf '%s' "$linhas" | grep -c '' || true)"
   if [ "$qtd" != 1 ] || ! [[ "$linhas" =~ ^${n}=\'([^\']*)\'$ ]]; then
-    echo "a linha $n do .env.production não está no formato esperado ($n='...', uma vez só) — nada mudou; chame o técnico"; exit 1
+    echo "a linha $n do .env.production não está no formato esperado ($n='...', uma vez só) — $NADA; chame o técnico"; exit 1
   fi
   V="${BASH_REMATCH[1]}"
 }
@@ -52,18 +53,26 @@ modo() { # on amb appenv direta
   else echo "MISTURADO (CHECKOUT_PRO_ENABLED=$1, MP_EXPECTED_ENVIRONMENT=$2, APP_ENV=$3) — chame o técnico"; fi
 }
 
-mostrar() {
-  local on amb appenv hom direta rodando
-  ler CHECKOUT_PRO_ENABLED; on="$V"; ler MP_EXPECTED_ENVIRONMENT; amb="$V"; ler APP_ENV; appenv="$V"
-  ler MP_HOMOLOGATED_AT; hom="$V"; ler PAYMENT_DIRECT_CHARGE_ENABLED; direta="$V"
-  echo "No arquivo: $(modo "$on" "$amb" "$appenv" "$direta")"
-  # o que vale é a loja RODANDO (o arquivo só vale depois do reinício): lê as 4 chaves sem segredo do contêiner do app
+# Compara o arquivo com a loja RODANDO (o arquivo só vale depois do reinício): lê as 4 chaves sem segredo do contêiner do app.
+# IGUAL=1 só quando bate; RODANDO_MSG diz o que foi visto.
+conferir_rodando() {
+  local on amb appenv direta rodando r1 r2 r3 r4
+  ler CHECKOUT_PRO_ENABLED; on="$V"; ler MP_EXPECTED_ENVIRONMENT; amb="$V"; ler APP_ENV; appenv="$V"; ler PAYMENT_DIRECT_CHARGE_ENABLED; direta="$V"
+  ARQ_MSG="$(modo "$on" "$amb" "$appenv" "$direta")"; IGUAL=""
   if rodando="$(cd "$APP" && "${DC[@]}" exec -T app printenv CHECKOUT_PRO_ENABLED MP_EXPECTED_ENVIRONMENT APP_ENV PAYMENT_DIRECT_CHARGE_ENABLED 2>/dev/null)" \
      && [ "$(printf '%s\n' "$rodando" | grep -c '')" = 4 ]; then
-    local r1 r2 r3 r4; { read -r r1; read -r r2; read -r r3; read -r r4; } <<<"$rodando"
-    if [ "$r1|$r2|$r3|$r4" = "$on|$amb|$appenv|$direta" ]; then echo "Na loja rodando: igual ao arquivo"
-    else echo "ATENÇÃO — na loja RODANDO: $(modo "$r1" "$r2" "$r3" "$r4"). O arquivo só vale depois do reinício: chame o técnico"; fi
-  else echo "ATENÇÃO — não consegui ler a loja rodando (ela está no ar?): chame o técnico"; fi
+    { read -r r1; read -r r2; read -r r3; read -r r4; } <<<"$rodando"
+    if [ "$r1|$r2|$r3|$r4" = "$on|$amb|$appenv|$direta" ]; then IGUAL=1; RODANDO_MSG="Na loja rodando: igual ao arquivo"
+    else RODANDO_MSG="ATENÇÃO — na loja RODANDO: $(modo "$r1" "$r2" "$r3" "$r4"). O arquivo só vale depois do reinício: chame o técnico"; fi
+  else RODANDO_MSG="ATENÇÃO — não consegui ler a loja rodando (ela está no ar?): chame o técnico"; fi
+}
+
+mostrar() {
+  local hom
+  ler MP_HOMOLOGATED_AT; hom="$V"
+  conferir_rodando
+  echo "No arquivo: $ARQ_MSG"
+  echo "$RODANDO_MSG"
   for n in MP_ACCESS_TOKEN MP_PUBLIC_KEY MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID; do ler "$n"; echo "  $n: $(tem "$V")"; done
   echo "  MP_HOMOLOGATED_AT: ${hom:-VAZIO}"
   [ -e "$ALERTA_HOM" ] && echo "  ALERTA-pagamento-homologacao: presente (some no desligar)"
@@ -112,10 +121,9 @@ PALAVRA="${PALAVRA%$'\r'}"
 [ "$PALAVRA" = "$PALAVRA_CERTA" ] || { echo "palavra diferente de $PALAVRA_CERTA — nada mudou"; exit 1; }
 
 # uma operação por vez: a mesma trava do infinity-atualizar e do reinício do infinity-segredo (o reinício também dispara o migrate)
-SEGUE="nada mudou"; [ "$ACAO" = "desligar" ] && SEGUE="nada mudou: o pagamento CONTINUA LIGADO — rode de novo daqui a pouco ou chame o técnico"
-{ [ -e "$LOCK" ] && [ -w "$LOCK" ]; } || { [ ! -e "$LOCK" ] && [ -w "$BASE" ]; } || { echo "sem permissão na trava $LOCK — $SEGUE"; exit 1; }
+{ [ -e "$LOCK" ] && [ -w "$LOCK" ]; } || { [ ! -e "$LOCK" ] && [ -w "$BASE" ]; } || { echo "sem permissão na trava $LOCK — $NADA"; exit 1; }
 exec 9>>"$LOCK"
-flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $SEGUE"; exit 1; }
+flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $NADA"; exit 1; }
 # de novo, já com a trava: uma atualização pode ter falhado enquanto a palavra era digitada
 if [ "$ACAO" = "homologacao" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
 
@@ -156,6 +164,10 @@ if [ -z "$ok" ]; then
   else echo "a loja não respondeu depois do reinício (ela está fora do ar, então ninguém paga por ela) — chame o técnico"; fi
   exit 1
 fi
-[ "$ACAO" = "desligar" ] && rm -f "$ALERTA_HOM"
 echo "loja reiniciada."
+if [ "$ACAO" = "desligar" ]; then
+  # o ALERTA só some quando a loja RODANDO confirma o desligamento
+  conferir_rodando
+  if [ -n "$IGUAL" ]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento pode CONTINUAR LIGADO na loja rodando — chame o técnico"; exit 1; fi
+fi
 mostrar

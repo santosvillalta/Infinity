@@ -33,7 +33,7 @@ const BASE_ENV: Record<string, string> = {
 const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/docker.calls"
 case "$*" in
-  *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; cp "$APP_DIR/.env.production" "$FAKE_DIR/rodando"; exit 0;;
+  *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; [ -n "$FAKE_UP_SEM_EFEITO" ] || cp "$APP_DIR/.env.production" "$FAKE_DIR/rodando"; exit 0;;
   *"exec -T app printenv"*) [ -z "$FAKE_EXEC_RC" ] || exit "$FAKE_EXEC_RC"
     for n in CHECKOUT_PRO_ENABLED MP_EXPECTED_ENVIRONMENT APP_ENV PAYMENT_DIRECT_CHARGE_ENABLED; do
       sed -n "s/^$n='\(.*\)'$/\1/p" "$FAKE_DIR/rodando"; done; exit 0;;
@@ -318,6 +318,25 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(registro()).toMatch(/desligar/);
       expect(r.out).toContain("No arquivo: DESLIGADO");
       expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+    });
+
+    it("desligar com linha fora do formato ⇒ recusa e diz que o pagamento CONTINUA LIGADO", () => {
+      ligado();
+      writeFileSync(path.join(app, ".env.production"), `${envFile()}APP_ENV: 'outro'\n`);
+      const antes = envFile();
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("o pagamento CONTINUA LIGADO");
+      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+    });
+
+    it("desligar: reinício 'deu certo' mas a loja rodando não mudou ⇒ código 1, ALERTA fica, avisa", () => {
+      ligado();
+      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_UP_SEM_EFEITO: "1" });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("ATENÇÃO — na loja RODANDO: HOMOLOGAÇÃO");
+      expect(r.out).toContain("pode CONTINUAR LIGADO");
+      expect(alertaHom()).toBe(true);
     });
 
     it("desligar também apaga a cobrança direta ligada à mão", () => {
