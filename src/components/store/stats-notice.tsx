@@ -28,7 +28,7 @@ export function StatsNotice() {
   if (hidden) return null;
   return (
     <section ref={box} role="region" aria-label="Aviso de estatística da loja"
-      className="st-stats fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-st-line bg-st-surface px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-[0.8125rem] leading-snug shadow-[0_-10px_28px_-14px_rgb(0_0_0/0.35)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-md sm:rounded-xl sm:border sm:p-3 sm:text-sm sm:leading-normal sm:shadow-lg">
+      className="st-stats fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-st-line bg-st-surface px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-sm leading-snug shadow-[0_-10px_28px_-14px_rgb(0_0_0/0.35)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-md sm:rounded-xl sm:border sm:p-3 sm:text-sm sm:leading-normal sm:shadow-lg">
       <p className="text-st-ink">
         Usamos estatísticas simples da navegação, <strong className="font-semibold">sem o seu nome</strong>, para melhorar a loja. Você pode recusar.{" "}
         <Link href="/institucional/privacidade" className="ui-link">Política de privacidade</Link>

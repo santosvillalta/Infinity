@@ -8,7 +8,7 @@ import { MessageCircle } from "lucide-react";
  * na entrada, na ajuda do fluxo e na confirmação. Lote L1 (docs/03-funcionalidades/UIUX_L1_BOTOES_FLUTUANTES.md): fica fora também
  * do carrinho e do checkout, onde cobria "Continuar para o checkout" no celular (a ajuda continua na própria página).
  */
-const HIDDEN_ON = ["/orcamento", "/manutencao", "/carrinho", "/checkout"];
+const HIDDEN_ON = ["/orcamento", "/manutencao", "/carrinho", "/checkout", "/institucional/contato"];   // Contato: o cartão já tem o WhatsApp (revisão do #119)
 export const fabHiddenOn = (path: string | null) => !!path && HIDDEN_ON.some((p) => path === p || path.startsWith(`${p}/`));
 
 export function WhatsAppFab({ href }: { href: string }) {

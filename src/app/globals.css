@@ -314,9 +314,12 @@ body { background: var(--background); color: var(--foreground); }
 }
 /* com o menu do celular aberto a faixa sai da frente das categorias (volta ao fechar; a escolha não muda) */
 .store:has(#menu-loja) .st-stats { display: none; }
-/* o fim do rodapé sobe acima do WhatsApp e da faixa (os últimos links não ficam atrás deles); o espaço fica no conteúdo, antes da linha RGB */
-.store:has(.st-wa) .st-footer > :first-child { padding-bottom: 5.5rem; }
-.store:has(.st-stats) .st-footer > :first-child { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
+/* no celular, o fim do rodapé sobe acima do WhatsApp e da faixa (os últimos links não ficam atrás deles); o espaço fica no conteúdo, antes
+   da linha RGB. No computador o botão é pequeno e a faixa é um cartão no canto: o rodapé fica como antes (revisão do #119). */
+@media (max-width: 639.98px) {
+  .store:has(.st-wa) .st-footer > :first-child { padding-bottom: 5.5rem; }
+  .store:has(.st-stats) .st-footer > :first-child { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
+}
 
 /* Link de TEXTO — UM estilo só, no painel e na loja (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §3).
    Sublinhado SEMPRE visível (a cor sozinha não distingue o link: WCAG 1.4.1; sublinhado só no hover deixa o toque sem pista),
