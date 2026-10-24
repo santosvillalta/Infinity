@@ -237,6 +237,26 @@ proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago 
   barrar o Mercado Pago, **desligar o Bot Fight Mode** (Segurança → Bots) durante a homologação e anotar a data para religar;
 - conferir no painel do Mercado Pago (notificações) que a entrega chega com 200.
 
+**Imagens dos e-mails fora da senha de porta (fase 0, desde 24/10/2026):** o logo dos e-mails (`/email/infinity-mark.png`) é
+buscado pelo proxy de imagens do Gmail/Outlook, que não tem a senha de porta — com ela, o e-mail chegava com "?" no lugar do
+logo. O `05-proxy.sh` libera **só** `GET`/`HEAD` de **PNG** direto em `/email/` (`^/email/[A-Za-z0-9._-]+\.png\z`, sem
+subpasta; `\z` e não `$`, que no PCRE aceitaria um `%0a` no fim), com limite de requisições e URI fixa no proxy; tudo o mais
+continua fechado. Em `public/email/` só pode haver PNG de verdade (teste `config/__tests__/r112-email-publico.test.ts`) — hoje, só
+a marca da loja, pública de todo jeito. Prova (casos `%0a`, `//`, `;`, dupla codificação, `/EMAIL/`, HEAD, POST):
+[`docs/evidence/email-imagens/nginx-teste.log`](../evidence/email-imagens/nginx-teste.log). Ao abrir a loja (fase 3) o bloco
+continua valendo, sem efeito.
+
+**No dia de aplicar no servidor** (depois do merge, com o OK escrito do dono):
+1. reinstalar os comandos da `main` (§8) e rodar `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>` (volta os arquivos se o
+   `nginx -t` recusar);
+2. conferir: `curl -I https://<domínio>/email/infinity-mark.png` → 200 e `curl -I https://<domínio>/` → 401;
+3. **limpar o cache do Cloudflare** dessa URL (Caching → Configuração → Limpar cache → URL personalizada), senão a borda segue
+   servindo o 401 guardado;
+4. mandar um e-mail de teste para uma conta **Gmail** e uma **Outlook** e conferir o logo;
+5. se o logo ainda não vier, ver em Segurança → Eventos se o **Bot Fight Mode** barrou o proxy de imagens; no plano Free ele não
+   pode ser pulado por regra (ver acima) — a saída é uma regra *Skip* das regras gerenciadas/Browser Integrity Check **só para
+   `/email/*`** e, se for o Bot Fight Mode, decidir com o dono desligá-lo.
+
 ## 11. Riscos residuais e pendências técnicas
 | Item | Estado |
 |---|---|

@@ -648,9 +648,14 @@ test.describe.serial("23C.2 — analytics, funil e canais", () => {
 test("SEO com domínio provisório: robots bloqueia tudo e páginas privadas são noindex", async ({ page, request }) => {
   const robots = await (await request.get("/robots.txt")).text();
   expect(robots).toContain("Disallow: /");
-  await page.goto("/carrinho");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  // loja FECHADA: as páginas públicas também saem noindex (antes, produto/categoria saíam `index` e furavam a porta)
+  for (const rota of ["/carrinho", "/", "/c", PRODUTO, "/manutencao", "/institucional/contato"]) {
+    await page.goto(rota);
+    await expect(page.locator('meta[name="robots"]'), rota).toHaveAttribute("content", /noindex/);
+  }
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const privada of ["/admin", "/carrinho", "/checkout", "/meus-pedidos", "/orcamento"]) expect(sitemap).not.toContain(privada);
-  expect(sitemap).toContain(PRODUTO);
+  // loja fechada: sitemap vazio (nem o catálogo vaza para quem tem o endereço)
+  expect(sitemap).not.toContain(PRODUTO);
+  expect(sitemap).not.toContain("<url>");
 });

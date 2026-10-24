@@ -48,7 +48,7 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
   (`truncateAll`, `reset.sh`, `playwright.config.ts`) RECUSAM qualquer outro nome — não enfraqueça essa trava.
 - Migrations: `pnpm db:migrate` (= `prisma migrate deploy`, o mesmo da produção) · `pnpm db:migrate:status` · seed: `pnpm db:seed`.
 - Migrations são ADITIVAS; nunca edite uma migration já aplicada. Rollback = script manual por migration
-  (ex.: [`../rollback`](../rollback)) + rollback do código.
+  (ex.: [`../rollback`](../rollback); as de `20260930` a `20261005` e as do SEC-01/01B ficam em `scripts/dev/rollback-*.sql`; as 14 de `20260917` a `20260929` não têm script de rollback) + rollback do código.
 
 ## 6. Comandos do dia a dia
 | Comando | Uso |
@@ -57,7 +57,7 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
 | `pnpm build` · `pnpm start` | build e servidor de produção |
 | `pnpm typecheck` · `pnpm lint` | portões rápidos |
 | `pnpm test` | Vitest completo (precisa do banco `_test`) |
-| `pnpm test:e2e` | E2E completo, como no CI (suítes `main` + `endereco`, banco e fixtures recriados por suíte) |
+| `pnpm test:e2e` | E2E completo, como no CI (suítes `main`, `endereco` e `checkout-pro`, banco e fixtures recriados por suíte) |
 | `pnpm test:e2e:smoke` | E2E rápido (jornadas críticas) |
 | `pnpm e2e:prepare` | só recria o banco de E2E com todas as fixtures |
 | `pnpm jobs:run` / `pnpm jobs:once` | worker de jobs |
@@ -66,9 +66,11 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
 E2E em detalhe (arquitetura, mapa spec → fixture, artefatos, troubleshooting): [`HANDOFF_26C.md`](../08-historico/HANDOFF_26C.md) §26C.2 "CI ARCHITECTURE".
 
 ## 7. CI
-`.github/workflows/ci.yml`, em todo PR e push no `main`: install (lockfile) → Postgres efêmero → migrations → typecheck →
-lint → Vitest → build → E2E → artefatos só se o E2E falhar. Least privilege, segredos efêmeros, nenhuma credencial real.
-Um PR só entra com o CI VERDE no último commit.
+`.github/workflows/ci.yml`, em todo PR e push no `main`, em três partes que rodam ao mesmo tempo e uma que as junta:
+`verify-static` (install pelo lockfile, typecheck, lint, Vitest sem banco), `verify-db` (Postgres efêmero, migrations, Vitest com banco
+`_test`), `verify-e2e` (build de produção e E2E: suítes `main`, `endereco` e `checkout-pro`; artefatos só se falhar) e `verify` (exige as
+três verdes). Least privilege, segredos efêmeros, nenhuma credencial real. Um PR só entra com o CI VERDE no SHA exato do merge.
+Onde roda (GitHub ou runners do PC do dono) e como: [`CI_LOCAL.md`](CI_LOCAL.md).
 
 ## 8. Mapa dos documentos
 O índice completo, por categoria e com a fonte de verdade de cada assunto, é [`docs/README.md`](../README.md) — fonte única;
@@ -96,6 +98,11 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   merge; BLOCKER DE PRODUÇÃO só com o bloqueio já aplicado no código/readiness e registrado no `RISK_REGISTER.md` —
   senão, consultar o dono. Fora dessa trava, merge continua sendo decisão do dono.
 - Depois do merge, a próxima etapa começa numa branch NOVA a partir do `origin/main` atualizado.
+- **Corpo do PR:** o `gh pr create --body` não aplica o modelo do GitHub sozinho; o corpo escrito à mão segue o mesmo roteiro de
+  `.github/pull_request_template.md` (o porquê, o tipo, o que o `CLAUDE.md` exige em dinheiro/acesso/dado pessoal, reserva de R-xx e travas do merge).
+- **PR que mexe em `Dockerfile`, compose ou script de deploy/backup:** vale o checklist de deploy da skill `infinity-secure-change` §3.1 e §4 —
+  smoke da imagem (`scripts/ci/docker-image-smoke.sh`, log em `docs/evidence/<item>/`) e ensaio do script com entrada vazia e malformada —
+  porque o CI não sobe o estágio `tools` (V-58, V-59).
 - **Revisão independente e modelos** (decisão do dono, 10/10/2026): quem revisa nunca é o autor; a revisão lê o PR pelo SHA e
   vira comentário no PR. Modelo por tipo de trabalho: **Opus 5.5** no trabalho normal (código, documentos, revisão de PR);
   **Sonnet 5.5** em conferências simples (delta pequeno, só texto ou só incorporação da `main`); **Fable 5.1** só na revisão
@@ -104,7 +111,7 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (arquivo só da coordenação); um PR nunca renumera IDs da `main` nem de outro
   trilho. No [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) o PR acrescenta só a sua linha — o resumo por severidade
   é gerado (`pnpm risk:summary`), não contado à mão.
-- Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (lista em
+- Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (a última da `main` está em `prisma/migrations/`; os PRs abertos, no GitHub; resumo em
   [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
   existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback. **No merge:** se a `main` já
   tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge

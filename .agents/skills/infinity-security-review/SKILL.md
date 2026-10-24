@@ -127,7 +127,7 @@ Para cada camada tocada: o que conferir, onde, o teste e os R-xx abertos.
 Para a mudança revisada, percorra os roteiros que se aplicam e descreva o passo a passo do atacante e onde ele para:
 
 - **Tomar o painel** (força bruta, IP forjado, sessão roubada, redefinição de senha).
-- **Enumerar clientes** (cadastro, login, "esqueci a senha", consulta de pedido/orçamento, códigos).
+- **Enumerar clientes** (cadastro, login, "esqueci a senha", troca de e-mail, consulta de pedido/orçamento, códigos). A tela que recebe um e-mail digitado responde igual para livre e ocupado (V-56).
 - **Forjar o link** de pedido, orçamento ou conversa (cookie/token sem assinatura, reaproveitamento, outro e-mail).
 - **Webhook falso ou replay** (sem assinatura, assinatura velha, mesmo evento duas vezes, evento fora de ordem).
 - **Upload malicioso** (tipo trocado, arquivo enorme, nome com caminho, conteúdo ativo servido como página).
@@ -136,11 +136,11 @@ Para a mudança revisada, percorra os roteiros que se aplicam e descreva o passo
 - **IDOR**: ver/alterar pedido, conta, conversa, pós-venda ou anexo de outra pessoa trocando o id.
 - **Escalada de papel** no painel (ação de administrador chamada por papel menor, direto na server action).
 - **Abuso de ferramentas da equipe** ("Liberar códigos", reenvio de e-mail, conversa com cliente) para atingir terceiros.
-- **Vazamento de dado pessoal** em log, e-mail, mensagem de erro, evidência de teste, captura ou analytics.
+- **Vazamento de dado pessoal** em log, e-mail, mensagem de erro, evidência de teste, captura ou analytics. Inclui o "baixar meus dados" da conta que reaproveita o arquivo do técnico (CPF completo, notas internas, sem 2º fator — V-56) e a busca por e-mail com `ILIKE`/`mode: "insensitive"` que entrega dado de outra pessoa, porque `_` e `%` são curingas (V-55).
 - **Derrubar o site**: enxurrada de requisições, de pedidos de código, de e-mails, de uploads grandes ou de buscas
   caras; fila de jobs entupida.
 - **Apagar ou sequestrar dados**: o que um papel do painel ou o servidor consegue apagar; se o backup sobrevive e se a
-  restauração já foi testada.
+  restauração já foi testada. Job de limpeza que roda onde não alcança o arquivo, apagando só a linha (V-57), e corte de data feito com `updated_at`.
 
 ## 5. Quando usar
 
@@ -150,7 +150,9 @@ Para a mudança revisada, percorra os roteiros que se aplicam e descreva o passo
 - **Revisão de segurança completa antes do lançamento**, com o **Fable 5.1**, junto da bateria final: todas as linhas
   da §2, todas as camadas da §3 e todos os roteiros da §4.
 - **Checagem de produção**, quando houver domínio e hospedagem (cabeçalhos reais, HTTPS, IP confiável, segredos,
-  backup restaurável, alertas chegando, SPF/DKIM/DMARC do domínio de e-mail).
+  backup restaurável, alertas chegando, SPF/DKIM/DMARC do domínio de e-mail; CDN sem reescrita de HTML, monitor externo do
+  `/api/health` ativo, loja e painel abertos com AdBlock — `infinity-secure-change` §3.1 e a "Checagem de produção" de
+  `docs/07-lancamento/LAUNCH_READINESS.md`).
 - Depois, **a cada 3 meses** ou em mudança grande de acesso, pagamento ou infraestrutura.
 
 ## 6. Saída

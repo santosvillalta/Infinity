@@ -1,16 +1,25 @@
 /**
- * SEO — Etapa 19.
+ * SEO — Etapa 19 (+ SEO técnico, docs/03-funcionalidades/SEO.md).
  * Só lê dados públicos (catálogo público e o contato da loja em `settings/store-contact`): nada de custo, margem, estoque
  * numérico, taxas ou dados de cliente entra em title, description, Open Graph ou JSON-LD.
  * Campo ausente é OMITIDO — nunca preenchido com valor inventado.
+ *
+ * PORTA DE ABERTURA: `searchIndexingOpen()` é a única chave que libera os buscadores. Fechada (padrão), TODA página sai com
+ * `noindex, nofollow` e o robots.txt bloqueia tudo — mesmo com domínio real. As páginas só pedem indexação por `robotsMeta(true)`;
+ * o layout raiz é `noindex` por padrão, então página esquecida nunca vira indexável.
  */
 import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
+import { isRealText } from "@/lib/text";
+import { sitemapCategories, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
-export const PRIVATE_PATHS = ["/admin", "/api", "/carrinho", "/checkout", "/pedido", "/meus-pedidos", "/buscar", "/orcamento"] as const;
+export const PRIVATE_PATHS = [
+  "/admin", "/api", "/carrinho", "/checkout", "/pedido", "/meus-pedidos", "/buscar", "/orcamento",
+  "/minha-conta", "/conta", "/entrar", "/criar-conta", "/esqueci-minha-senha", "/redefinir-senha", "/confirmar-email", "/dev",
+] as const;
 
 /** Domínio ainda é placeholder? (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A6) Sem domínio real não emitimos canonical absoluto errado. */
 export function siteUrl() {
@@ -18,19 +27,77 @@ export function siteUrl() {
   return { base: raw, isPlaceholder: /localhost|127\.0\.0\.1/.test(raw) };
 }
 
+/** Loja aberta aos buscadores? Exige DOMÍNIO REAL em **https** e `SEARCH_INDEXING=on`. Qualquer outro caso = fechada. */
+export function searchIndexingOpen() {
+  const { base, isPlaceholder } = siteUrl();
+  return !isPlaceholder && base.startsWith("https://") && env.SEARCH_INDEXING === "on";
+}
+
+/**
+ * Meta `robots` de uma página. `index` = a página PODE ser indexada quando a loja abrir; com a loja fechada vira sempre
+ * `noindex, nofollow`. `follow` só vale para página indexável (listagem filtrada: `index:false, follow:true` quando aberta).
+ */
+export function robotsMeta(index: boolean, follow = true): NonNullable<Metadata["robots"]> {
+  if (!searchIndexingOpen()) return { index: false, follow: false };
+  return { index, follow };
+}
+
+/** Caminho do site → URL absoluta. Quem já é absoluto (foto no S3/CDN) passa como está: nunca vira `https://dominio/https://…`. */
 export function absoluteUrl(path: string) {
+  if (/^https?:[/][/]/i.test(path)) return path;
   const { base } = siteUrl();
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * Canonical do produto: o `canonicalUrl` do cadastro só vale se for https e do MESMO endereço (host) da loja. Qualquer outro
+ * (outro domínio, http, lixo) cai no canonical padrão — um canonical apontando para fora tiraria a página do índice.
+ */
+export function productCanonical(p: { slug: string; canonicalUrl: string | null }) {
+  const own = absoluteUrl(productPath(p.slug));
+  if (!p.canonicalUrl) return own;
+  try {
+    const u = new URL(p.canonicalUrl);
+    return u.protocol === "https:" && u.host === new URL(siteUrl().base).host ? p.canonicalUrl : own;
+  } catch { return own; }
 }
 
 export const productPath = (slug: string) => `/p/${slug}`;
 export const categoryPath = (slug: string) => `/c/${slug}`;
 
-/** Título curto e honesto: usa o que existe no catálogo, sem adjetivo inventado. */
-function clamp(text: string | null | undefined, max: number) {
+/** Texto curto e honesto: sem HTML, sem espaços repetidos, cortado no limite do buscador. */
+export function clamp(text: string | null | undefined, max: number) {
   const t = (text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   if (!t) return null;
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
+// ------------------------------------------------------------------ metadata
+type PageMetaInput = {
+  /** título da página (o layout raiz acrescenta " | Nome da loja"); `absolute` ignora o modelo */
+  title: string; absoluteTitle?: boolean; description?: string | null; path: string;
+  /** PODE ser indexada quando a loja abrir. OBRIGATÓRIO de propósito: não há padrão que indexe sem querer. */
+  index: boolean; follow?: boolean;
+  /** emite o canonical (padrão sim). Página privada/transacional passa `false`. */
+  canonical?: boolean;
+  images?: { url: string; alt?: string }[];
+};
+
+/** Metadata completa de uma página pública: título, descrição, canonical, Open Graph e Twitter. Campo ausente é omitido. */
+export async function pageMetadata(i: PageMetaInput): Promise<Metadata> {
+  const { name: storeName } = await storeContact();
+  const url = absoluteUrl(i.path);
+  const description = clamp(i.description, 160);
+  const ogTitle = i.absoluteTitle ? i.title : `${i.title} | ${storeName}`;
+  const images = i.images?.length ? i.images.map((m) => ({ url: absoluteUrl(m.url), ...(m.alt ? { alt: m.alt } : {}) })) : undefined;
+  return {
+    title: i.absoluteTitle ? { absolute: i.title } : i.title,
+    ...(description ? { description } : {}),
+    ...(i.canonical !== false ? { alternates: { canonical: url } } : {}),
+    openGraph: { type: "website", url, title: ogTitle, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), ...(images ? { images } : {}) },
+    twitter: { card: images ? "summary_large_image" : "summary", title: ogTitle, ...(description ? { description } : {}), ...(images ? { images: images.map((m) => m.url) } : {}) },
+    robots: robotsMeta(i.index, i.follow ?? true),
+  };
 }
 
 export type PublicProductForSeo = {
@@ -42,12 +109,25 @@ export type PublicProductForSeo = {
   offers: { id: string; label: string; packQty: number; minQty: number }[];
 };
 
-/** Metadata da página de produto. Description sai do catálogo; se não houver, o campo é omitido. */
-export async function productMetadata(p: PublicProductForSeo, price: { unitPriceCents: number } | null): Promise<Metadata> {
+/**
+ * Descrição do produto: a do cadastro; sem ela, uma frase montada SÓ com fatos estáveis do cadastro (nome, marca, categoria).
+ * Preço NÃO entra: o Google guarda o trecho por semanas e um preço velho publicado obriga a loja (CDC art. 30); o preço
+ * vai só no `Offer` do JSON-LD.
+ */
+function productDescription(p: PublicProductForSeo, storeName: string) {
+  const own = clamp(p.seoDescription ?? p.shortDescription ?? p.descriptionHtml, 160);
+  if (own) return own;
+  const parts = [p.brand ? `${p.name}, marca ${p.brand.name}` : p.name];
+  if (p.category) parts.push(`categoria ${p.category.name}`);
+  return clamp(`${parts.join(" · ")}. Peças para painéis de LED na ${storeName}.`, 160);
+}
+
+/** Metadata da página de produto. */
+export async function productMetadata(p: PublicProductForSeo): Promise<Metadata> {
   const { name: storeName } = await storeContact();
   const title = p.seoTitle ?? p.name;
-  const description = clamp(p.seoDescription ?? p.shortDescription ?? p.descriptionHtml, 160);
-  const canonical = p.canonicalUrl ?? absoluteUrl(productPath(p.slug));
+  const description = productDescription(p, storeName);
+  const canonical = productCanonical(p);
   const image = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   const images = image ? [{ url: absoluteUrl(image.url), alt: image.alt ?? p.name }] : undefined;
   return {
@@ -57,28 +137,58 @@ export async function productMetadata(p: PublicProductForSeo, price: { unitPrice
     alternates: { canonical },
     openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), ...(images ? { images } : {}) },
     twitter: { card: images ? "summary_large_image" : "summary", title, ...(description ? { description } : {}), ...(images ? { images: images.map((i) => i.url) } : {}) },
-    robots: { index: true, follow: true },
-    other: price ? {} : {},
+    robots: robotsMeta(true),
   };
 }
 
 export async function categoryMetadata(c: { name: string; slug: string; description: string | null; seoTitle: string | null; seoDescription: string | null }): Promise<Metadata> {
   const { name: storeName } = await storeContact();
   const title = c.seoTitle ?? c.name;
-  const description = clamp(c.seoDescription ?? c.description, 160);
+  const description = clamp(c.seoDescription ?? c.description, 160) ?? clamp(`${c.name}: produtos para painéis de LED na ${storeName}.`, 160);
   const canonical = absoluteUrl(categoryPath(c.slug));
   return {
     title, ...(description ? { description } : {}),
     alternates: { canonical },
     openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}) },
     twitter: { card: "summary", title, ...(description ? { description } : {}) },
-    robots: { index: true, follow: true },
+    robots: robotsMeta(true),
   };
 }
 
 /** Páginas com filtro/paginação: canônica aponta para a versão limpa e as variações não são indexadas. */
 export function filteredListingMetadata(basePath: string, hasFilters: boolean): Metadata {
-  return { alternates: { canonical: absoluteUrl(basePath) }, robots: hasFilters ? { index: false, follow: true } : { index: true, follow: true } };
+  return { alternates: { canonical: absoluteUrl(basePath) }, robots: robotsMeta(!hasFilters) };
+}
+
+// ------------------------------------------------------------------ páginas institucionais
+/**
+ * Páginas institucionais. `settingKey` = onde o texto é editado no painel. Página SEM texto real (placeholder) mostra "em
+ * elaboração" ao cliente: fica `noindex` e fora do sitemap até o texto existir. `always` = conteúdo próprio da página.
+ * `sobre` e `termos` ainda não têm fonte de texto no sistema → só entram quando tiverem (gancho: preencher `settingKey`).
+ */
+export const INSTITUTIONAL_PAGES: Record<string, { title: string; description: string; settingKey?: string; always?: boolean }> = {
+  sobre: { title: "Sobre a empresa", description: "Quem é a empresa por trás da loja, o que ela faz com painéis de LED e como falar com a equipe." },
+  contato: { title: "Contato", description: "Como falar com a equipe: atendimento ao cliente, manutenção de painéis de LED e orçamentos de produtos.", always: true },
+  privacidade: { title: "Política de privacidade", description: "Como a loja trata os seus dados pessoais e como você pede acesso, correção ou exclusão.", settingKey: "policies.privacy_html" },
+  trocas: { title: "Trocas e devoluções", description: "Regras para trocar ou devolver um produto comprado na loja.", settingKey: "policies.returns_html" },
+  envio: { title: "Política de envio", description: "Como a loja envia os pedidos, prazos e cuidados com a entrega.", settingKey: "policies.shipping_html" },
+  garantia: { title: "Garantia", description: "Garantia dos produtos e dos serviços da loja.", settingKey: "policies.warranty_html" },
+  termos: { title: "Termos de uso", description: "Condições de uso da loja virtual." },
+};
+
+/** Texto real já cadastrado? (placeholder `[CONFIGURAR_…]` e vazio não contam). */
+export async function institutionalIndexable(slug: string): Promise<boolean> {
+  const page = INSTITUTIONAL_PAGES[slug];
+  if (!page) return false;
+  if (page.always) return true;
+  if (!page.settingKey) return false;
+  return isRealText(await getSetting<string>(page.settingKey, ""));
+}
+
+export async function institutionalMetadata(slug: string): Promise<Metadata> {
+  const page = INSTITUTIONAL_PAGES[slug];
+  if (!page) return { title: "Página não encontrada", robots: { index: false, follow: false } };
+  return pageMetadata({ title: page.title, description: page.description, path: `/institucional/${slug}`, index: await institutionalIndexable(slug) });
 }
 
 // ------------------------------------------------------------------ JSON-LD
@@ -104,7 +214,7 @@ const AVAILABILITY: Record<OfferSeo["availability"], string | null> = {
  */
 export function productJsonLd(p: PublicProductForSeo, offer: OfferSeo | null, gtin: string | null): Json {
   const image = p.images.map((i) => absoluteUrl(i.url));
-  const url = p.canonicalUrl ?? absoluteUrl(productPath(p.slug));
+  const url = productCanonical(p);
   const availability = offer ? AVAILABILITY[offer.availability] : null;
   return compact({
     "@context": "https://schema.org", "@type": "Product",
@@ -125,53 +235,109 @@ export function breadcrumbJsonLd(items: { name: string; path: string }[]): Json 
     itemListElement: items.map((i, n) => ({ "@type": "ListItem", position: n + 1, name: i.name, item: absoluteUrl(i.path) })) };
 }
 
-/** Organization/WebSite: só com os dados que existem em settings (razão social, CNPJ, contato). */
-export async function organizationJsonLd(): Promise<Json> {
-  const contact = await storeContact();
-  const [legalName, cnpj, address] = await Promise.all([
-    getSetting<string>("store.legal_name", ""), getSetting<string>("store.cnpj", ""), getSetting<string>("store.address", ""),
-  ]);
-  const real = (v: string) => (v && !v.startsWith("[CONFIGURAR") ? v : null);
+/**
+ * Dados da empresa para o schema. Cada campo vazio/placeholder fica `null` e SOME do JSON-LD.
+ * Ganchos (configurações opcionais; sem tela no painel ainda — ver SEO.md): `seo.locality` (cidade), `seo.region` (UF),
+ * `seo.postal_code`, `seo.areas_served` (cidades atendidas, uma por linha ou separadas por vírgula), `seo.same_as` (links
+ * oficiais https, um por linha) e `seo.logo_url`.
+ */
+export type OrganizationData = {
+  name: string; legalName: string | null; cnpj: string | null; address: string | null; email: string | null; whatsappDigits: string | null;
+  locality: string | null; region: string | null; postalCode: string | null; areasServed: string[]; sameAs: string[]; logoUrl: string | null;
+};
+
+/** Uma entrada por linha (ou `;`). Vírgula NÃO separa: "Campinas, SP" é uma cidade com estado, não duas regiões. Sem repetidos. */
+const lines = (v: string) => [...new Set(v.split(/[\n;]+/).map((x) => x.trim()).filter(Boolean))];
+
+/** WhatsApp salvo como o dono digita ("11 91234-5678", sem o país): mesma regra do link `wa.me` em `store-contact`. */
+const e164Br = (digits: string) => (digits.length <= 11 ? `55${digits}` : digits);
+
+/** Logo: caminho do próprio site ("/logo.png") ou link https. Qualquer outra coisa (http, javascript:, texto) não sai. */
+function logoUrl(v: string | null) {
+  if (!v) return null;
+  if (v.startsWith("/") && !v.startsWith("//")) return absoluteUrl(v);
+  try { return new URL(v).protocol === "https:" ? v : null; } catch { return null; }
+}
+/** Só link https de verdade entra em `sameAs` (nada de javascript:, http ou texto solto). */
+function httpsLinks(v: string) {
+  return lines(v).filter((u) => { try { const x = new URL(u); return x.protocol === "https:" && !!x.hostname; } catch { return false; } });
+}
+
+export function organizationFromData(d: OrganizationData): Json {
+  const address = d.address || d.locality || d.region || d.postalCode
+    ? compact({ "@type": "PostalAddress", streetAddress: d.address, addressLocality: d.locality, addressRegion: d.region, postalCode: d.postalCode, addressCountry: "BR" })
+    : null;
+  // "LocalBusiness" só com endereço físico E cidade informados; sem isso é uma Organization (loja virtual) — nada inventado
+  const local = !!(d.address && d.locality);
   return compact({
-    "@context": "https://schema.org", "@type": "Organization",
-    name: contact.name, url: absoluteUrl("/"),
-    ...(real(legalName) ? { legalName: real(legalName) } : {}),
-    ...(real(cnpj) ? { taxID: real(cnpj) } : {}),
-    ...(real(address) ? { address: real(address) } : {}),
-    ...(contact.email ? { email: contact.email } : {}),
-    ...(contact.whatsappDigits ? { telephone: `+${contact.whatsappDigits}` } : {}),
+    "@context": "https://schema.org", "@type": local ? "LocalBusiness" : "Organization",
+    name: d.name, url: absoluteUrl("/"),
+    legalName: d.legalName, taxID: d.cnpj, address, email: d.email,
+    telephone: d.whatsappDigits ? `+${e164Br(d.whatsappDigits)}` : null,
+    logo: logoUrl(d.logoUrl),
+    areaServed: d.areasServed, sameAs: d.sameAs,
   });
 }
 
+/** Organization/LocalBusiness: só com os dados que existem em settings (razão social, CNPJ, contato, cidade, links). */
+export async function organizationJsonLd(): Promise<Json> {
+  const contact = await storeContact();
+  const [locality, region, postalCode, areas, sameAs, logo] = await Promise.all(
+    ["seo.locality", "seo.region", "seo.postal_code", "seo.areas_served", "seo.same_as", "seo.logo_url"].map((k) => getSetting<string>(k, "")));
+  const real = (v: unknown) => (isRealText(v) ? v.trim() : null);
+  return organizationFromData({
+    name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: contact.address, email: contact.email, whatsappDigits: contact.whatsappDigits,
+    locality: real(locality), region: real(region), postalCode: real(postalCode),
+    areasServed: isRealText(areas) ? lines(areas) : [], sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : [], logoUrl: real(logo),
+  });
+}
+
+/** WebSite (nome e idioma). Sem SearchAction: o Google aposentou a caixa de busca nos resultados e `/buscar` é noindex/bloqueada. */
 export function websiteJsonLd(storeName: string): Json {
-  return compact({ "@context": "https://schema.org", "@type": "WebSite", name: storeName, url: absoluteUrl("/"), inLanguage: "pt-BR" });
+  return compact({
+    "@context": "https://schema.org", "@type": "WebSite", name: storeName, url: absoluteUrl("/"), inLanguage: "pt-BR",
+  });
 }
 
 // ------------------------------------------------------------------ sitemap
 export type SitemapEntry = { url: string; lastModified?: Date; changeFrequency?: "daily" | "weekly" | "monthly"; priority?: number };
 
-/** Somente conteúdo público e indexável: home, catálogo, categorias ativas com produto, produtos ativos e institucionais. */
-export async function buildSitemap(): Promise<SitemapEntry[]> {
-  const { db } = await import("@/lib/db");
-  const [products, categories] = await Promise.all([
-    db.product.findMany({ where: { status: "active", deletedAt: null }, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: "desc" } }),
-    db.category.findMany({ where: { isActive: true, deletedAt: null, products: { some: { status: "active", deletedAt: null } } }, select: { slug: true } }),
-  ]);
-  const institucional = ["sobre", "contato", "privacidade", "trocas", "envio", "garantia", "termos"];
+type SitemapInput = {
+  products: { slug: string; updatedAt: Date }[];
+  categories: { slug: string; updatedAt: Date }[];
+  /** páginas institucionais com texto real + a data da última edição do texto (quando conhecida) */
+  institutional: { slug: string; updatedAt?: Date }[];
+};
+
+const newest = (dates: Date[]) => (dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : undefined);
+
+/** Monta o sitemap: SÓ páginas públicas e indexáveis. Data de modificação só quando é conhecida (nunca "agora"). */
+export function composeSitemap({ products, categories, institutional }: SitemapInput): SitemapEntry[] {
+  const catalogUpdated = newest(products.map((p) => p.updatedAt));
   return [
-    { url: absoluteUrl("/"), changeFrequency: "daily", priority: 1 },
-    { url: absoluteUrl("/c"), changeFrequency: "daily", priority: 0.8 },
+    { url: absoluteUrl("/"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 1 },
+    { url: absoluteUrl("/c"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/manutencao"), changeFrequency: "monthly", priority: 0.7 },   // 24A.4 — página pública de manutenção
-    ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), changeFrequency: "weekly" as const, priority: 0.7 })),
+    ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products.map((p) => ({ url: absoluteUrl(productPath(p.slug)), lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.9 })),
-    ...institucional.map((s) => ({ url: absoluteUrl(`/institucional/${s}`), changeFrequency: "monthly" as const, priority: 0.3 })),
+    ...institutional.map((i) => ({ url: absoluteUrl(`/institucional/${i.slug}`), ...(i.updatedAt ? { lastModified: i.updatedAt } : {}), changeFrequency: "monthly" as const, priority: 0.3 })),
   ];
 }
 
-/** Regras do robots.txt. Sem domínio real configurado, bloqueamos tudo para não indexar um preview. */
+/** Somente conteúdo público e indexável: home, catálogo, categorias ativas com produto, produtos ativos e institucionais COM texto. */
+export async function buildSitemap(): Promise<SitemapEntry[]> {
+  // loja fechada: o sitemap fica VAZIO (nada de catálogo nem URL provisória para quem já tem o endereço); a porta abre com a chave
+  if (!searchIndexingOpen()) return [];
+  const [products, categories] = await Promise.all([sitemapProducts(), sitemapCategories()]);
+  const slugs = Object.keys(INSTITUTIONAL_PAGES);
+  const indexable = (await Promise.all(slugs.map(async (s) => ((await institutionalIndexable(s)) ? s : null)))).filter((s): s is string => s !== null);
+  const dates = await settingsUpdatedAt(indexable.flatMap((s) => INSTITUTIONAL_PAGES[s].settingKey ?? []));
+  return composeSitemap({ products, categories, institutional: indexable.map((slug) => ({ slug, updatedAt: dates.get(INSTITUTIONAL_PAGES[slug].settingKey ?? "") })) });
+}
+
+/** Regras do robots.txt. Loja fechada (domínio provisório OU SEARCH_INDEXING≠on): bloqueia tudo e não anuncia sitemap. */
 export function buildRobots() {
-  const { isPlaceholder } = siteUrl();
-  if (isPlaceholder) return { rules: [{ userAgent: "*", disallow: "/" }], sitemap: undefined, host: undefined };
+  if (!searchIndexingOpen()) return { rules: [{ userAgent: "*", disallow: "/" }], sitemap: undefined, host: undefined };
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: [...PRIVATE_PATHS.map((p) => `${p}/`), ...PRIVATE_PATHS, "/*?*"] }],
     sitemap: absoluteUrl("/sitemap.xml"),

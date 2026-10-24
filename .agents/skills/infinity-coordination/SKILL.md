@@ -65,6 +65,9 @@ Detalhes em `docs/00-comece-aqui/CI_LOCAL.md`.
 - O GitHub não roda `pull_request` em PR com conflito. Push sem CI quase sempre é PR DIRTY.
 - PR empilhado em branch anterior ao #39 cai na máquina paga e falha por "billing". Troque a base ou incorpore a main.
 - Peça às sessões: um push por rodada, e só as suítes afetadas localmente.
+- Teste de segurança pesado que estoura o prazo sob carga (E2E "23B usuários": 9,6 s → 60 s com os dois runners em E2E e sessões com
+  banco ao mesmo tempo, V-54): repita quando a fila acalmar; falhou com o PC calmo = investigar, não é lentidão. O merge pede verde no
+  SHA exato, e o ajuste aceito é `test.slow()` só no teste pesado e justificado, nunca prazo global maior nem asserção afrouxada.
 
 ## 4. Conflitos
 
