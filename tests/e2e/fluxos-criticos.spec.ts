@@ -178,7 +178,7 @@ test.describe.serial("painel administrativo", () => {
     await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Gerar prévia" }).click();
     await expect(page.getByText(/Prévia pronta — nada foi gravado ainda/)).toBeVisible();
-    await expect(page.getByText(/NEEDS_REVIEW/).first()).toBeVisible();
+    await expect(page.getByText(/Nenhum alias cadastrado para este identificador/).first()).toBeVisible();   // L3: a tela mostra a frase, sem o código (NEEDS_REVIEW)
     await page.getByRole("button", { name: /Importar 2 pedido/ }).click();
     await expect(page.getByText("9100000000001")).toBeVisible();
     await expect(page.getByText("9100000000002")).toBeVisible();

@@ -100,3 +100,37 @@ export function labelFor(dict: Record<string, LabelDef>, value: string | null | 
   if (!value) return { label: "—", tone: "neutral" };
   return dict[value] ?? { label: value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), tone: "neutral" };
 }
+
+/**
+ * Lote L3 (docs/03-funcionalidades/UIUX_L3_PAINEL_QUEBRADO.md): frase do Histórico do pedido no painel a partir do código gravado na
+ * auditoria. Só traduz o que tem significado claro; o resto continua aparecendo como CÓDIGO (nunca uma frase que diga mais do que o
+ * registro diz — R-101).
+ */
+const HISTORY_EXACT: Record<string, string> = {
+  "order.placed": "Pedido criado", "order.note.updated": "Observação interna alterada",
+  "shipment.created": "Envio registrado", "shipment.tracking.status": "Rastreio atualizado",
+  "refund.requested": "Estorno solicitado", "refund.succeeded": "Estorno concluído", "refund.unknown": "Estorno sem resultado confirmado",
+  "email.failed": "Falha ao enviar e-mail",
+};
+const HISTORY_EMAIL: Record<string, string> = {
+  order_placed: "pedido recebido", payment_approved: "pagamento aprovado", payment_reminder: "lembrete de pagamento", order_shipped: "pedido enviado",
+  order_delivered: "pedido entregue", order_cancelled: "pedido cancelado", order_refunded: "pedido estornado",
+};
+export function orderHistoryLabel(action: string): string {
+  if (HISTORY_EXACT[action]) return HISTORY_EXACT[action];
+  const status = action.match(/^order\.status\.([a-z_]+)$/);
+  if (status && orderStatusLabels[status[1]]) return `Situação: ${orderStatusLabels[status[1]].label}`;
+  const email = action.match(/^email\.sent\.([a-z_]+)$/);
+  if (email) return HISTORY_EMAIL[email[1]] ? `E-mail enviado ao cliente: ${HISTORY_EMAIL[email[1]]}` : "E-mail enviado ao cliente";
+  return action;
+}
+
+/**
+ * Lote L3: texto do problema de uma linha da importação, como o serviço gravou, só com os códigos internos trocados na TELA
+ * (`"pending_confirmation"`, `"ambiguous"`, a marca `(NEEDS_REVIEW)` — a linha já está em "precisam de revisão"). O banco não muda.
+ */
+export function importProblemText(problem: string | null | undefined): string {
+  if (!problem) return "";
+  return problem.replace(/"pending_confirmation"/g, "aguardando sua confirmação").replace(/"ambiguous"/g, "ambíguo")
+    .replace(/\s*\(NEEDS_REVIEW\)/g, "").replace(/\.\.$/, ".").trim();
+}
