@@ -1,0 +1,7 @@
+== Lote L3 — PR de integração #130: r37.spec.ts:104 (admin, pedido pago em pedido CANCELADO, 390 px) com rolagem lateral
+== Medido no build do 150e879: scrollWidth=398 > 390; o elemento é o <span> do Histórico com o código sem tradução
+==   'payment.exception.acknowledged.paid_on_cancelled_order' (uma palavra só, 365 px em text-sm). Teste novo falha no 07f15ec pelo motivo certo.
+   × Pedido: histórico em português > PR de integração #130: o código sem tradução (ex.: payment.exception.acknowledged.paid_on_cancelled_order) quebra em qualquer ponto — sem rolagem lateral no celular 9ms
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<span className="min-w-0 \[overf…/span>
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)

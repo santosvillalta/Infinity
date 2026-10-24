@@ -68,6 +68,9 @@ describe("Pedido: histórico em português", () => {
     expect(src).toMatch(/<textarea name="note"[^>]*aria-label="Observação interna"/);
     expect(src).toMatch(/<textarea name="note"[^>]*sm:h-auto/);
   });
+  it("PR de integração #130: o código sem tradução (ex.: payment.exception.acknowledged.paid_on_cancelled_order) quebra em qualquer ponto — sem rolagem lateral no celular", () => {
+    expect(src).toMatch(/<span className="min-w-0 \[overflow-wrap:anywhere\]">\{orderHistoryLabel\(h\.action\)\}<\/span>/);
+  });
   it("códigos de significado claro viram frase", () => {
     expect(orderHistoryLabel("order.placed")).toBe("Pedido criado");
     expect(orderHistoryLabel("order.status.delivered")).toBe("Situação: Entregue");
