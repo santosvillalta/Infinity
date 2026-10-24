@@ -61,3 +61,12 @@ describe("pacotes da manutenção: o que a loja lê", () => {
     expect(resolveMaintenancePlans(d)).toEqual({ doc: { ...d }, isDefault: false });
   });
 });
+
+describe("pacotes padrão: só o que o dono confirmou (revisão do #129)", () => {
+  it("sem superlativo nem promessa não confirmada", () => {
+    const all = JSON.stringify(DEFAULT_MAINTENANCE_PLANS);
+    expect(all).not.toMatch(/m[áa]xim|com fotos|mais escolhido/i);
+    expect(all).toContain("Relatório técnico assinado");
+    expect(all).toContain("Prioridade no atendimento");
+  });
+});
