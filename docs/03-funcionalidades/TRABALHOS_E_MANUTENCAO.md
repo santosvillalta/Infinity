@@ -409,3 +409,17 @@ fala de atendimento no local nem de diagnóstico grátis ou pago.
 
 Antes de qualquer código, o dono quer ver o visual: prévias estáticas (sem banco e sem build) na pasta `capturas/arq10-previas` da
 coordenação, com LEIA-ME. A Fase 2 só começa depois do "sim" visual.
+
+### 8.2 Pacotes da preventiva (dono, 24/10 ~17h20, pela coordenação)
+
+Três pacotes, **preço sob consulta**, botão "Pedir proposta" (WhatsApp com a mensagem do pacote, ou o formulário de contato):
+**Essencial** (revisão a cada 3 meses; painel interno pequeno, como igreja ou loja), **Profissional** (todo mês + recalibração de cor +
+prioridade; fachada e outdoor; selo "Recomendado" — "mais escolhido" só com prova) e **Total** (todo mês + prioridade máxima + mão de
+obra de pequenos reparos inclusa, peças à parte; locadora, casa de show e quem não pode parar). Todos incluem: teste de exibição
+completo, troca de LEDs/módulos com defeito pequeno quando possível, medição das fontes, cabos e placa de recepção, limpeza dos módulos
+e da ventilação, vedação/oxidação no painel externo, cópia da configuração do controlador e relatório técnico assinado com fotos.
+Atendimento: visita no local **ou** o cliente manda o painel (a Infinity busca, frete por conta do cliente). Sem % de desconto e sem
+prazo de emergência ("depende da distância, do problema e da disponibilidade"): "condições especiais em reparos para quem tem
+contrato" e "prioridade no atendimento". "Não inclui: peças (orçadas à parte), danos por raio, chuva forte, batida ou vandalismo."
+Garantia: 90 dias conforme a lei. Na Fase 2 os pacotes ficam numa lista única em `config/` (texto da página, mensagem do WhatsApp e
+`hasOfferCatalog` do JSON-LD saem dela; sem preço no JSON-LD).
