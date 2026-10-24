@@ -42,7 +42,7 @@ const jpegComGps = () => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buf
   seg(0xda, Buffer.from([1, 2, 3])), Buffer.from([0x11, 0x22, 0x33]), Buffer.from([0xff, 0xd9])]);
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const chunk = (type: string, data: Buffer) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); return Buffer.concat([l, Buffer.from(type, "latin1"), data, Buffer.alloc(4)]); };
-const png = () => Buffer.concat([PNG_SIG, chunk("IHDR", Buffer.alloc(13)), chunk("IDAT", Buffer.from([1, 2])), chunk("IEND", Buffer.alloc(0))]);
+const png = () => Buffer.concat([PNG_SIG, chunk("IHDR", Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), chunk("IDAT", Buffer.from([1, 2])), chunk("IEND", Buffer.alloc(0))]);
 
 beforeEach(() => { h.puts.length = 0; h.added.length = 0; h.permissions = ["products.write"]; });
 
@@ -118,5 +118,16 @@ describe("R-10 (revisão independente) — JPEG com dados depois do fim da image
     const gravado = h.puts[0].body.toString("latin1");
     expect(gravado.includes("GPS")).toBe(false);
     expect(gravado.includes("ftyp")).toBe(false);
+  });
+});
+
+describe("R-10 (revisão do #126) — dimensões", () => {
+  it("PNG de 13000 px de largura → recusado com o motivo (até 12000 px por lado), nada gravado", async () => {
+    const ih = Buffer.from([0, 0, 0x32, 0xc8, 0, 0, 0, 1, 8, 2, 0, 0, 0]);   // 13000 × 1
+    const grande = Buffer.concat([PNG_SIG, chunk("IHDR", ih), chunk("IDAT", Buffer.from([1, 2])), chunk("IEND", Buffer.alloc(0))]);
+    const url = await enviar(new File([grande], "panorama.png", { type: "image/png" }));
+    expect(url).toContain("erro=“panorama.png”");
+    expect(url).toContain("12000 px");
+    expect(h.puts).toHaveLength(0);
   });
 });

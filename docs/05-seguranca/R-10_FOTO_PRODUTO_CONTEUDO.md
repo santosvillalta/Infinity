@@ -130,6 +130,28 @@ Revisão por agente separado do autor, seguindo `infinity-reviewer` + `infinity-
    novos (falham antes).
 3. **Baixa — metadados em outros segmentos** e 4. **baixa — S3 sem `nosniff`**: registrados acima em "Resíduo".
 
+## Ressalvas da revisão do #126 (coordenação, sobre `a0100e21`)
+
+Veredito "aprovado com ressalvas" ([comentário no PR](https://github.com/santosvillalta/Infinity/pull/126#issuecomment-6385759731)).
+
+- **MÉDIA — a orientação se perdia.** Descartar o APP1 inteiro levava junto a tag EXIF *Orientation*: a foto de celular tirada em
+  pé aparecia deitada na loja (o dono vai cadastrar produtos com fotos de celular). **Corrigido:** do 1º APP1 EXIF lê-se só a
+  tag 0x0112 do IFD0 (Intel ou Motorola, valor 2–8) e grava-se no lugar dele um APP1 **novo e mínimo** (36 bytes: TIFF Intel com
+  uma entrada) — nenhum byte do EXIF original é copiado, então GPS, data, aparelho, nome e miniatura continuam saindo.
+  Orientation 1 (normal), ausente, inválida ou EXIF ilegível → nenhum EXIF (a foto segue aceita). Testes: Orientation 6/8/3 em
+  II e MM continua igual e o GPS, o texto e o nome somem.
+- **Baixa — dimensões.** Recusa de 0 px e de mais de `MAX_IMAGE_SIDE` = 12000 px por lado (imagem vazia ou "bomba" de pixels para
+  o `next/image`, que decodifica a foto): PNG pelo IHDR (que passa a ser exigido como 1º chunk, como manda o formato), JPEG por
+  **todo** SOF presente e WebP pelo VP8X, VP8 e VP8L. A mensagem diz o motivo ("de 1 a 12000 px por lado"); a ação do painel passa
+  a mostrar a mensagem da `InvalidImageError` depois do nome do arquivo. Foto de celular comum fica bem abaixo (≈ 4000–8000 px); o
+  modo de 200 MP (≈ 16000 px) seria recusado, mas já passa dos 5 MB.
+  - **Limitação aceita:** JPEG **sem** SOF não é recusado (as fixtures das suítes com banco não têm SOF e não dá para rodá-las
+    aqui sem banco). Sem SOF não há imagem para um decodificador abrir, então não há bomba; fica registrado.
+- **Poliglotas em APPn e chunks desconhecidos do WebP:** só registrados (ver "Resíduo"), como pedido.
+- Provas: `before-ressalva.log` (9 testes novos falham sobre `a0100e21`: a orientação some, as dimensões passam) e `after.log`
+  (29/29, incluindo `attachment-validate`). Depois do `before-ressalva.log` só a folga de tamanho de um teste mudou (de 100 para
+  80 bytes; o EXIF de teste tem 130 e o mínimo, 36) — a falha registrada é anterior a essa linha ("expected null to be 6").
+
 ## Testes
 
 - `tests/regression/r10-product-image-upload.test.ts` — chama a Server Action como o Next chama (só `next/*`, a sessão, o banco,
