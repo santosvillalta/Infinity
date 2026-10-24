@@ -40,6 +40,7 @@
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
 | | [`UIUX_RECOMENDACOES.md`](03-funcionalidades/UIUX_RECOMENDACOES.md) | recomendações da revisão de interface (lista de produtos, conta, Visão geral, packs, datas): impacto, falhas e rollback | referência |
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |
+| | [`UIUX_L7_AVISOS_DE_IMPACTO.md`](03-funcionalidades/UIUX_L7_AVISOS_DE_IMPACTO.md) | lote L7 da auditoria de design: aviso de impacto vira uma linha que abre nas ações não financeiras e reversíveis (dinheiro e irreversível continuam abertos): impacto, falhas e rollback | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
 | | [`UIUX_MENU_E_LINKS.md`](03-funcionalidades/UIUX_MENU_E_LINKS.md) | menu do painel em 8 grupos (mesmas rotas e permissões) e estilo único de link, com foco visível e contraste AA calculado: impacto, falhas e rollback | referência |
