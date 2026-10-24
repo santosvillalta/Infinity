@@ -394,6 +394,11 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ busca da loja (search-aliases.service)
   "search.alias": { label: "Termo de busca da loja", cls: "safe_reversible", reversibility: "reversible", undo: "Desative o termo; o histórico fica e a busca volta a funcionar como antes.",
     customer: "A busca da loja passa a entender o termo (ou deixa de entender, ao desativar).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
+  // ------------------------------------------------------------------ pacotes da manutenção (maintenance-plans.service — TRABALHOS_E_MANUTENCAO.md §11)
+  "store.maintenance_plans": { stepUp: true, label: "Salvar os pacotes de manutenção", cls: "sensitive", reversibility: "reversible",
+    undo: "Edite e salve de novo; a versão anterior fica na auditoria.",
+    customer: "Os pacotes, o que cada um inclui e os textos comuns mudam na página de Manutenção na hora — é compromisso com o cliente. O preço continua sob consulta.",
+    operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // ------------------------------------------------------------------ Trabalhos / portfólio (portfolio.service — docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3)
   "portfolio.publish": { stepUpExempt: "Mesma classe de “Publicar produto”: vai ao ar só foto e texto de apresentação, sem dinheiro, pedido, cliente ou acesso; a auditoria guarda quem publicou e “Tirar do ar” desfaz na hora.",
     label: "Publicar trabalho na loja", cls: "safe_reversible", reversibility: "reversible",

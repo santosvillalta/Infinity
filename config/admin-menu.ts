@@ -54,6 +54,8 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Integrações", href: "/admin/integracoes", permission: "integrations.write", description: "Situação das conexões externas", stage: 20 },
     // Trabalhos (portfólio): docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md — só o Administrador (D-1)
     { label: "Trabalhos", href: "/admin/trabalhos", permission: "portfolio.write", description: "Serviços feitos: fotos e vídeos de antes e depois", stage: 28 },
+    // pedido do dono (24/10): mudar os pacotes da preventiva e o que cada um inclui (TRABALHOS_E_MANUTENCAO.md §11)
+    { label: "Pacotes de manutenção", href: "/admin/pacotes", permission: "settings.write", description: "Pacotes da preventiva: nomes, itens e textos da página", stage: 28 },
   ] },
   { group: "Equipe e segurança", items: [
     { label: "Usuários e acessos", href: "/admin/usuarios", permission: "users.write", description: "Quem entra no painel e o que pode fazer", stage: 23 },
@@ -108,6 +110,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/empresa", permission: "settings.write" },
   { href: "/admin/politicas", permission: "settings.write" },
   { href: "/admin/trabalhos", permission: "portfolio.write" },
+  { href: "/admin/pacotes", permission: "settings.write" },
   { href: "/admin/usuarios", permission: "users.write" },
 ];
 

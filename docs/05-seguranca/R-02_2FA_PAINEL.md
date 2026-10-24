@@ -43,6 +43,7 @@ aplicativo" e um teste estático exige que toda server action ligada a essas cha
 | Preço em massa | `promotion.publish`, `promotion.update_live`, `promotion.resume` (a promoção muda o preço de muitos produtos de uma vez; não existe outro editor em massa) | `promocoes/savePromotionAction` (inteira, inclusive rascunho — lado seguro), `promocoes/resumePromotionAction` |
 | Dados da Empresa e WhatsApp | `store.company` (o WhatsApp é campo da Empresa) | `empresa/saveCompanyAction` (o aviso de venda do PR #64, `store.owner_notices`, entra quando o #64 for incorporado) |
 | Liberar códigos | `customer.unlock_codes` | `atendimento/codigos/unlockCodesAction` |
+| Pacotes da manutenção (24/10; texto que vira compromisso na loja, como a política) | `store.maintenance_plans` | `pacotes/saveMaintenancePlansAction` |
 | Usuários e papéis | `access.user_create`, `access.password_reset`, `access.roles`, `access.deactivate`, `access.reactivate`, `access.mfa_reset` (novo) | `usuarios/*` |
 | A própria segurança | `access.recovery_regenerate`, `access.mfa_change` (novos) | `seguranca/*` (trocar de celular e gerar novos códigos) |
 
