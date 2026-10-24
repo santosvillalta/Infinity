@@ -1,0 +1,16 @@
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > só as páginas públicas previstas podem ser indexadas > exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > só as páginas públicas previstas podem ser indexadas > nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada)
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > só as páginas públicas previstas podem ser indexadas > páginas privadas e transacionais declaram noindex explícito (defesa em profundidade)
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > só as páginas públicas previstas podem ser indexadas > robots.ts e sitemap.ts leem do serviço (e rodam sob demanda: a chave vale sem novo build)
+ ✓ tests/db/portfolio-public.test.ts > leitura pública dos Trabalhos > só os publicados, na ordem; capa de cada lado; contagens; nenhuma chave de arquivo
+ ✓ tests/db/portfolio-public.test.ts > leitura pública dos Trabalhos > página do trabalho: publicado sim; rascunho e slug inventado não
+ ✓ tests/db/portfolio-public.test.ts > leitura pública dos Trabalhos > arquivo: publicado responde com o tipo do banco, nosniff, sandbox e cache curto; rascunho e id inválido = 404
+ ✓ tests/db/portfolio-public.test.ts > leitura pública dos Trabalhos > tirar do ar: some da lista, da página e o arquivo deixa de ser servido na hora
+ ✓ src/components/store/__tests__/home-content.test.ts > Trabalhos publicados → card > leva à página do trabalho e conta o que existe além das duas capas
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts > JSON-LD da Manutenção > Service: tipo, quem presta, Brasil, as duas modalidades e os 3 pacotes — SEM preço
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts > JSON-LD da Manutenção > FAQPage sai da MESMA lista que desenha as perguntas; sem HTML nas respostas
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts > JSON-LD da Manutenção > as verdades do dono: 90 dias conforme a lei, diagnóstico depois da chegada; nada de 7 dias, certificado, diagnóstico grátis/pago
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts > JSON-LD da Manutenção > sitemap: a página de cada trabalho publicado entra, com a data
+ Test Files  4 passed (4)
+      Tests  56 passed (56)
+CSP (ops.test, headers):       Tests  1 passed | 16 skipped (17)

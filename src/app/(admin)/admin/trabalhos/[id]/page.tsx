@@ -11,6 +11,8 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { adminMediaUrl } from "@/components/admin/portfolio-media";
 import { PortfolioCaseForm } from "@/components/admin/portfolio-case-form";
 import { PortfolioUploader } from "@/components/admin/portfolio-uploader";
+import { PortfolioCard } from "@/components/store/portfolio-card";
+import { portfolioCaseView, type PortfolioMediaView } from "@/components/store/home-content";
 import { PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits, type PortfolioKindCode, type PortfolioPhaseCode } from "@config/portfolio";
 import { deleteCaseAction, moveMediaAction, publishCaseAction, removeMediaAction, unpublishCaseAction, updateCaseAction, updateMediaAction } from "../actions";
 
@@ -37,6 +39,12 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
   const published = c.status === "published";
   const ready = { text: true, before: byPhase("before").length > 0, after: byPhase("after").length > 0 };
   const canPublish = ready.before && ready.after;
+  // prévia do card da loja (o MESMO componente), com os arquivos pela rota do painel (rascunho também)
+  const view = (p: PortfolioPhaseCode): PortfolioMediaView | null => { const m = byPhase(p)[0]; if (!m) return null; const video = m.contentType === "video/mp4";
+    return { src: adminMediaUrl(m.id), poster: video ? adminMediaUrl(m.id, true) : null, video, alt: m.alt, width: m.width, height: m.height, durationMs: m.durationMs }; };
+  const preview = { ...portfolioCaseView({ id: c.id, slug: c.slug, panelType: c.panelType, problem: c.problem, solution: c.solution, kind: c.kind as PortfolioKindCode,
+    before: view("before"), after: view("after"), photos: c.media.filter((m) => m.contentType !== "video/mp4").length, videos: c.media.filter((m) => m.contentType === "video/mp4").length }),
+    ...(published ? {} : { href: null }) };
 
   return (<div>
     <BackLink href="/admin/trabalhos">Voltar para Trabalhos</BackLink>
@@ -44,6 +52,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
       meta={published ? <Badge tone="success">Publicado</Badge> : <Badge>Rascunho</Badge>}
       description={published ? "Este trabalho está na loja. O que você mudar aqui aparece lá na hora." : "Rascunho: nada aparece na loja até você publicar."} />
     <PageFeedback sp={sp} />
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
     <div className="grid max-w-4xl gap-4">
       <Card as="section" className="p-4 sm:p-6" aria-labelledby="t-sobre">
         <h2 id="t-sobre" className="mb-4 flex items-center gap-2 text-base font-semibold"><Step n={1} />Sobre o serviço</h2>
@@ -127,6 +136,14 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
           </form>
         </div>
       </Card>
+    </div>
+    <aside aria-labelledby="t-previa" className="xl:sticky xl:top-4">
+      <Card className="p-4">
+        <h2 id="t-previa" className="mb-3 text-sm font-medium text-ad-muted">Como vai aparecer na loja</h2>
+        <div className="store rounded-2xl bg-transparent">{/* o card da loja usa as cores da loja */}<PortfolioCard item={preview} /></div>
+        {!published && <p className="mt-3 text-xs text-ad-muted">Rascunho: só você vê. Na loja, o card leva à página do trabalho depois de publicar.</p>}
+      </Card>
+    </aside>
     </div>
   </div>);
 }

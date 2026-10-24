@@ -4,3 +4,4 @@ Error: Cannot find module '@config/maintenance-page' imported from '<repo>/src/m
 Error: Cannot find module '@/modules/portfolio/portfolio.public-repo' imported from '<repo>/tests/db/portfolio-public.test.ts'.
  Test Files  2 failed (2)
       Tests  no tests
+# PR 2: CSP media-src — teste ANTES da mudança: × Etapa 22 — headers de segurança > HTTPS: CSP… (media-src 'self' ausente)

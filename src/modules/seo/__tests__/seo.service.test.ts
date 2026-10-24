@@ -86,7 +86,8 @@ describe("só as páginas públicas previstas podem ser indexadas", () => {
   const BUILDERS = /(pageMetadata|productMetadata|categoryMetadata|institutionalMetadata|filteredListingMetadata|robotsMeta)/;
   it("exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz", () => {
     const optIn = appFiles().filter((f) => /(^|[/])page[.]tsx$/.test(f) && BUILDERS.test(readFileSync(join("src/app", f), "utf8"))).sort();
-    expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx", "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx"]);
+    expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx",
+      "(storefront)/manutencao/trabalhos/[slug]/page.tsx", /* página de cada Trabalho publicado (D-4, TRABALHOS_E_MANUTENCAO.md §5.4) */ "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx"]);
   });
   it("nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada)", () => {
     for (const f of appFiles().filter((x) => /[.]tsx?$/.test(x))) expect(readFileSync(join("src/app", f), "utf8"), f).not.toMatch(/robots:[ ]*[{][^}]*index:[ ]*true/);

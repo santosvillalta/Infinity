@@ -202,6 +202,7 @@ describe("Etapa 22 — headers de segurança", () => {
     expect(csp).toMatch(/script-src [^;]*https:\/\/sdk\.mercadopago\.com/);
     expect(csp).toMatch(/frame-src [^;]*mercadopago/);
     expect(csp).not.toContain("unsafe-eval");                       // só em desenvolvimento
+    expect(csp).toMatch(/(^|; )media-src 'self'(;|$)/);              // vídeos dos Trabalhos: só da própria rota (nunca de fora, nem do S3)
     const http = Object.fromEntries(buildSecurityHeaders({ siteUrl: "http://localhost:3000" }).map((h) => [h.key, h.value]));
     expect(http["Strict-Transport-Security"]).toBeUndefined();
     expect(http["Content-Security-Policy"]).not.toContain("upgrade-insecure-requests");

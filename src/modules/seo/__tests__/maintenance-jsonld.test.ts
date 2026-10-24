@@ -9,19 +9,22 @@ vi.mock("../seo.public-repo", () => ({ sitemapProducts: async () => [], sitemapC
 import { composeSitemap, faqJsonLd, maintenanceServiceJsonLd } from "../seo.service";
 import { MAINTENANCE_FAQ, PREVENTIVE_PLANS } from "@config/maintenance-page";
 
+type ServiceLd = Record<string, unknown> & { hasOfferCatalog: { itemListElement: { itemOffered: { name: string } }[] } };
+type FaqLd = { "@type": string; mainEntity: { name: string; acceptedAnswer: unknown }[] };
+
 describe("JSON-LD da Manutenção", () => {
   it("Service: tipo, quem presta, Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
-    const j = maintenanceServiceJsonLd("Infinity Technology") as Record<string, any>;
+    const j = maintenanceServiceJsonLd("Infinity Technology") as unknown as ServiceLd;
     expect(j).toMatchObject({ "@type": "Service", serviceType: "Manutenção de painéis de LED", url: "https://infinityled.com.br/manutencao",
       provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: { "@type": "Country", name: "Brasil" } });
-    const names = j.hasOfferCatalog.itemListElement.map((o: any) => o.itemOffered.name);
+    const names = j.hasOfferCatalog.itemListElement.map((o) => o.itemOffered.name);
     expect(names).toEqual(["Reparo avulso", ...PREVENTIVE_PLANS.map((p) => `Manutenção preventiva — ${p.name}`)]);
     expect(JSON.stringify(j)).not.toMatch(/price|"7 dias"|certificad|gr[aá]tis/i);
   });
   it("FAQPage sai da MESMA lista que desenha as perguntas; sem HTML nas respostas", () => {
-    const j = faqJsonLd(MAINTENANCE_FAQ) as Record<string, any>;
+    const j = faqJsonLd(MAINTENANCE_FAQ) as unknown as FaqLd;
     expect(j["@type"]).toBe("FAQPage");
-    expect(j.mainEntity.map((q: any) => q.name)).toEqual(MAINTENANCE_FAQ.map((f) => f.q));
+    expect(j.mainEntity.map((q) => q.name)).toEqual(MAINTENANCE_FAQ.map((f) => f.q));
     expect(j.mainEntity[0].acceptedAnswer).toEqual({ "@type": "Answer", text: MAINTENANCE_FAQ[0].a });
   });
   it("as verdades do dono: 90 dias conforme a lei, diagnóstico depois da chegada; nada de 7 dias, certificado, diagnóstico grátis/pago", () => {
