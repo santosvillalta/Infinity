@@ -89,6 +89,18 @@ Cada regra vale só quando o diff toca o assunto. Uma regra por lição.
 - **Regex nova com quantificador (`+`, `*`) sobre grupo de alternativas que se sobrepõem** (`(a|a)+`) precisa de teste de entrada
   longa com tempo limite: numa linha maliciosa o tempo cresce exponencialmente (V-52, #90). Prefira classe de caracteres.
 - **PRs que se cruzam** (V-46): confira as travas de UM contra os campos que o OUTRO deixa editar. Ver `infinity-coordination` §4.
+- **Identificar pessoa por e-mail** (V-55, #99): `contains`, `LIKE`/`ILIKE` ou `mode: "insensitive"` sobre e-mail em export, conta, anonimização
+  ou vínculo é achado, porque `_` e `%` são curingas e `a_b@` casa `axb@`. Exija igualdade exata sobre o e-mail normalizado e teste com
+  `_`; procure o padrão em todo o `src`, não só no diff.
+- **Tela de cliente que reaproveita service ou arquivo de admin** (V-56, #103): herda o nível de acesso do admin (CPF completo, notas
+  internas, sem 2º fator). E toda tela que recebe um e-mail digitado responde igual para livre e ocupado. Ver `infinity-secure-change` §2.
+- **Job e data de negócio** (V-57, #102): confira em que contêiner o job roda (volumes, permissões); sem alcançar o arquivo, ele
+  recusa apagar a linha. `updated_at` nunca é data fiscal ou de retenção. Ver `infinity-secure-change` §2.
+- **Imagem, script de produção, CDN e navegador** (V-58 a V-62): Dockerfile ou estágio sem prova no CI; trava em shell que passa com
+  entrada vazia ou com booleano concatenado; recurso do CDN que reescreve HTML; nome de classe ou atributo que bloqueador de anúncio
+  esconde. Ver `infinity-secure-change` §3.1.
+- **Teste que estoura o prazo sob carga** (V-54, #94/#96/#106): confirme que é carga (repetição com a fila calma passa), que o ajuste
+  é `test.slow()` só no teste pesado, com justificativa, e que a asserção de segurança continua inteira. Falha com o PC calmo não é lentidão.
 
 ## 5. Classificação dos achados
 
