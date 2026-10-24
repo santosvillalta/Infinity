@@ -88,8 +88,9 @@ server {
   }
 
   # imagens ESTÁTICAS dos e-mails (logo): o proxy de imagens do Gmail/Outlook não tem a senha de porta e mostraria "?".
-  # Só GET/HEAD, só nome de arquivo de imagem direto em /email/ (sem subpasta), URI fixa no proxy; o resto segue fechado.
-  location ~ ^/email/[A-Za-z0-9._-]+\.(png|jpg|jpeg|gif|webp|svg)$ {
+  # Só GET/HEAD, só PNG direto em /email/ (sem subpasta; os e-mails só usam PNG — teste r112 confere public/email/),
+  # URI fixa no proxy; o resto segue fechado. `\z` (não `$`): no PCRE o `$` aceita um "\n" no fim (/email/x.png%0a).
+  location ~ ^/email/[A-Za-z0-9._-]+\.png\z {
     auth_basic off;
     limit_except GET { deny all; }
     limit_req zone=infinity_geral burst=20 nodelay;

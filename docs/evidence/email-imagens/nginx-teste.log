@@ -1,13 +1,58 @@
-# Imagens dos e-mails fora da senha de porta — prova do bloco do 05-proxy.sh, 2026-10-24T02:57:56-03:00
+# Imagens dos e-mails fora da senha de porta — prova do bloco do 05-proxy.sh, 2026-10-24T03:14:39-03:00
 # Contêiner nginx:1.27 descartável com o site GERADO pelo próprio 05-proxy.sh (domínio exemplo.test, certificado de teste,
-# app falso que responde com a URI recebida). Senha de porta vazia = tudo fora da exceção dá 401.
+# app falso que responde com a URI recebida; curl --path-as-is). Senha de porta vazia = tudo fora da exceção dá 401.
+
+## ANTES (69c5f84: regex terminada em $, png|jpg|jpeg|gif|webp|svg) — o %0a passava e svg/jpg ficavam abertos
 nginx: configuration file /etc/nginx/nginx.conf test is successful
-/email/infinity-mark.png   GET 200 app recebeu /email/infinity-mark.png
-/email/x.png?y=1           GET 200 app recebeu /email/x.png
-/email/sub/x.png           GET 401 <html><head><title>401 Authorization Required</title></hea
-/email/../admin            GET 401 <html><head><title>401 Authorization Required</title></hea
-/email/%2e%2e/admin        GET 401 <html><head><title>401 Authorization Required</title></hea
-/email/x.php               GET 401 <html><head><title>401 Authorization Required</title></hea
-/admin                     GET 401 <html><head><title>401 Authorization Required</title></hea
-/                          GET 401 <html><head><title>401 Authorization Required</title></hea
-/email/infinity-mark.png   POST 403
+/email/infinity-mark.png       GET  200 app recebeu /email/infinity-mark.png
+/email/x.png?y=1               GET  200 app recebeu /email/x.png
+//email/infinity-mark.png      GET  200 app recebeu /email/infinity-mark.png
+/email//infinity-mark.png      GET  200 app recebeu /email/infinity-mark.png
+/email/x.png%0a                GET  000 app recebeu /email/x.png
+/email/x.png%0a/../../admin    GET  401 <html><head><title>401 Authorization Required</t
+/email/x.png;a=b               GET  401 <html><head><title>401 Authorization Required</t
+/email/sub/x.png               GET  401 <html><head><title>401 Authorization Required</t
+/email/../admin                GET  401 <html><head><title>401 Authorization Required</t
+/email/%2e%2e/admin            GET  401 <html><head><title>401 Authorization Required</t
+/email/%252e%252e/admin        GET  401 <html><head><title>401 Authorization Required</t
+/email/x.php                   GET  401 <html><head><title>401 Authorization Required</t
+/email/x.svg                   GET  200 app recebeu /email/x.svg
+/email/x.jpg                   GET  200 app recebeu /email/x.jpg
+/EMAIL/infinity-mark.png       GET  401 <html><head><title>401 Authorization Required</t
+/Email/x.png                   GET  401 <html><head><title>401 Authorization Required</t
+/admin                         GET  401 <html><head><title>401 Authorization Required</t
+/                              GET  401 <html><head><title>401 Authorization Required</t
+/email/infinity-mark.png       HEAD 200
+/email/infinity-mark.png       POST 403
+
+## DEPOIS (regex só .png, ancorada com \z)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+/email/infinity-mark.png       GET  200 app recebeu /email/infinity-mark.png
+/email/x.png?y=1               GET  200 app recebeu /email/x.png
+//email/infinity-mark.png      GET  200 app recebeu /email/infinity-mark.png
+/email//infinity-mark.png      GET  200 app recebeu /email/infinity-mark.png
+/email/x.png%0a                GET  401 <html><head><title>401 Authorization Required</t
+/email/x.png%0a/../../admin    GET  401 <html><head><title>401 Authorization Required</t
+/email/x.png;a=b               GET  401 <html><head><title>401 Authorization Required</t
+/email/sub/x.png               GET  401 <html><head><title>401 Authorization Required</t
+/email/../admin                GET  401 <html><head><title>401 Authorization Required</t
+/email/%2e%2e/admin            GET  401 <html><head><title>401 Authorization Required</t
+/email/%252e%252e/admin        GET  401 <html><head><title>401 Authorization Required</t
+/email/x.php                   GET  401 <html><head><title>401 Authorization Required</t
+/email/x.svg                   GET  401 <html><head><title>401 Authorization Required</t
+/email/x.jpg                   GET  401 <html><head><title>401 Authorization Required</t
+/EMAIL/infinity-mark.png       GET  401 <html><head><title>401 Authorization Required</t
+/Email/x.png                   GET  401 <html><head><title>401 Authorization Required</t
+/admin                         GET  401 <html><head><title>401 Authorization Required</t
+/                              GET  401 <html><head><title>401 Authorization Required</t
+/email/infinity-mark.png       HEAD 200
+/email/infinity-mark.png       POST 403
+
+## teste config/__tests__/r112-email-publico.test.ts
+antes (05-proxy.sh de 69c5f84):
+   × #112 — public/email/ só com PNG (fica fora da senha de porta) > a regra do nginx no 05-proxy.sh é a esperada (só .png, ancorada com \z)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 2 passed (3)
+depois:
+ ✓ config/__tests__/r112-email-publico.test.ts (3 tests)
+      Tests  3 passed (3)
