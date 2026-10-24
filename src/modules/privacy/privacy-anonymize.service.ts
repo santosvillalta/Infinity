@@ -9,6 +9,7 @@
  *  - nada de dado pessoal na auditoria nem no terminal: contagens, motivos com o número do pedido/conversa e a referência HMAC do e-mail.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
 import { db, Prisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { audit } from "@/modules/audit/audit.service";
@@ -16,6 +17,7 @@ import { auditEmailRef, couponSubjectHash } from "@/modules/customers/customer-a
 import { REMOVED_NAME, REMOVED_TEXT, isAnonymizedEmail, newAnonymizedEmail } from "@/lib/anonymized-email";
 import { maskEmail } from "@/modules/quotes/quote-notice";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
+import { privateRoot } from "@/integrations/storage/local/local-private-storage";
 import { ACTIVE_AFTER_SALES, afterSalesConfig } from "@config/after-sales";
 import { checkoutProConfig } from "@config/checkout-pro";
 
@@ -78,11 +80,14 @@ export async function resolveSubject(c: Client, rawEmail: string, lock: boolean)
 export type Subject = NonNullable<Awaited<ReturnType<typeof resolveSubject>>>;
 
 /** §14.3: os motivos de RECUSA (vazio = pode anonimizar). Na dúvida, recusa. */
-export async function anonymizationBlockers(c: Client, s: Subject, now: Date): Promise<string[]> {
+export async function anonymizationBlockers(c: Client, s: Subject, now: Date,
+  /** PR-L4 (MÉDIA-B da conferência do #102): pedido JÁ fora da guarda fiscal — as pré-condições de ENTREGA (arrependimento, pago e não entregue)
+   *  não seguram mais (um envio extraviado prenderia o dado para sempre); as de DINHEIRO continuam todas */
+  opts?: { fiscalExpired?: boolean }): Promise<string[]> {
   const out: string[] = [];
   const orderIds = s.orders.map((o) => o.id);
   const num = new Map(s.orders.map((o) => [o.id, `pedido #${o.number}`]));
-  for (const o of s.orders) {
+  if (!opts?.fiscalExpired) for (const o of s.orders) {
     const n = num.get(o.id)!;
     if (["paid", "preparing", "shipped"].includes(o.status)) out.push(`${n}: pago e ainda não entregue`);
     if (o.status === "delivered" && (!o.delivered_at || o.delivered_at.getTime() + WITHDRAWAL_MS > now.getTime()))
@@ -245,11 +250,19 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
     counts: { pedidos: orderIds.length, orcamentos: quoteIds.length, conversas: ownCases.length, posVendas, arquivos: fileKeys.length, auditoriasTrocadas, estatisticasApagadas } };
 }
 
+/** A pasta dos arquivos privados existe neste processo? (configuração inválida também conta como "não") */
+function privateFolderReachable(root?: string) {
+  try { return statSync(root ?? privateRoot()).isDirectory(); } catch { return false; }
+}
+
 /**
  * Apaga os arquivos (fora da transação). Devolve os que NÃO se confirmou apagados (nova tentativa: `pnpm ops:privacy-tombstones --exportar`).
  * A-M1 da revisão do #99: só "apagado" ou "não existe" contam; qualquer erro do armazenamento deixa o arquivo pendente.
  */
-export async function deleteSubjectFiles(keys: string[]) {
+export async function deleteSubjectFiles(keys: string[], o: { root?: string } = {}) {
+  // baixa da aprovação do #102 (PR-L4): sem a pasta privada NESTE processo (worker sem o volume, volume perdido), "não existe" viraria
+  // "apagado" — fica tudo pendente na lápide (a prontidão avisa; `ops:privacy-tombstones --exportar` tenta de novo)
+  if (keys.length && !privateFolderReachable(o.root)) return [...keys];
   const storage = getPrivateFileStorage();
   const left: string[] = [];
   for (const k of keys) { try { await storage.remove(k); } catch { left.push(k); } }

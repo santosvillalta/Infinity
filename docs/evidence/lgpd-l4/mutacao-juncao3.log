@@ -1,0 +1,5 @@
+# Ajuste da aprovação do #102 (0117d5e) — prova de mutação: cada peça desligada; depois de cada uma o arquivo volta ao original
+a recusa volta a sugerir o comando de anonimizar: pega (1 teste(s) falharam)
+o job não chama o reconciliador: pega (1 teste(s) falharam)
+'concluída' vira 'Atendido' sem conferir que a conta foi excluída: pega (1 teste(s) falharam)
+a exclusão pendente também fecha: pega (1 teste(s) falharam)

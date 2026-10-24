@@ -10,6 +10,8 @@ export const permissions = [
   // Etapa 26 — atendimento (COMUNICAÇÃO). Ler / responder e escrever nota interna / atribuir, priorizar, resolver e reabrir.
   // Não concedem estorno, estoque, expedição nem fiscal: essas ações seguem nas próprias permissões e telas.
   "support.read", "support.reply", "support.manage",
+  // LGPD, PR-L4 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3): registro dos pedidos do titular — só o Administrador (D-8: o dono atende)
+  "privacy.manage",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

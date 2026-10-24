@@ -25,7 +25,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { ArchiveWriter, ENTRY, safeEntryName } from "./archive";
 import { EncryptWriter, publicKeyId, publicKeyProblem } from "./crypto";
 import { libpqUrl } from "./db-url";
-import { backupObjectKey, planRetention, type RetentionPolicy } from "./retention";
+import { backupObjectKey, parseBackupKey, planRetention, type RetentionPolicy } from "./retention";
 import { makeTempDir, sweepTemp } from "./temp-guard";
 import type { BackupDestination } from "./ports/backup-destination";
 import type { DbDumper } from "./ports/db-dumper";
@@ -175,15 +175,24 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
           filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration,
           rows: Object.values(tables).reduce((s, n) => s + n, 0), proofHash: createHash("sha256").update(proof).digest("hex") } });
 
-      // 7) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado
+      // 7) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado. LGPD D-11 (R-08_L4 §4 e M-5 da revisão do #102):
+      // nos DOIS modos, o backup mais velho que ainda está no destino (o que o sistema VIU — V-42) vai para `backup.retention.observed`; sem
+      // conseguir listar ou apagar, `backup.retention.failed`. A prontidão (`BACKUP_RETENTION_MAX`) nunca trata "não observado" como pronto.
       let deleted = 0;
-      if (o.retention.mode === "app") {
-        try {
-          const plan = planRetention(await o.destination.list(o.prefix ?? "infinity/"), o.retention, now);
+      try {
+        const listed = await o.destination.list(o.prefix ?? "infinity/");
+        let kept = listed.map((x) => x.key);
+        if (o.retention.mode === "app") {
+          const plan = planRetention(listed, o.retention, now);
           for (const k of plan.delete) if (k !== objectKey) { await o.destination.delete(k); deleted++; }
-        } catch (e) {
-          await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, reason: shortReason(e) } }).catch(() => undefined);
+          kept = plan.keep;
         }
+        const dates = kept.map(parseBackupKey).filter((d): d is Date => !!d && d.getTime() <= now.getTime() + 3_600_000);
+        const oldestBackupAt = dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))).toISOString() : null;
+        await audit({ actorType: "system", action: "backup.retention.observed", entityType: "backup", entityId: objectKey,
+          after: { destination: o.destination.id, mode: o.retention.mode, oldestBackupAt, deleted } }).catch(() => undefined);
+      } catch (e) {
+        await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, mode: o.retention.mode, reason: shortReason(e) } }).catch(() => undefined);
       }
       return { status: "succeeded", objectKey, bytes: info.bytes, files: entries.length, deleted };
     } catch (e) {

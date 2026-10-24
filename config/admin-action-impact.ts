@@ -113,6 +113,9 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "usuarios/setRolesAction": ["access.roles"],
   "usuarios/setActiveAction": ["access.deactivate", "access.reactivate"],
   "atendimento/codigos/unlockCodesAction": ["customer.unlock_codes"],
+  // LGPD, PR-L4: registro dos pedidos do titular (só máscara do e-mail; código do celular de novo)
+  "privacidade/registerRequestAction": ["privacy.request_create"],
+  "privacidade/changeRequestStatusAction": ["privacy.request_status"],
   "usuarios/resetMfaAction": ["access.mfa_reset"],
   "usuarios/revokeAllSessionsAction": ["access.revoke_all_sessions"],
   // ---------------------------------------------------------------- a própria segurança (B1 — R-02)

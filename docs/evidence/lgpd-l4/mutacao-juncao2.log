@@ -1,0 +1,12 @@
+# Revisão da junção do #102 (fb7f810) — prova de mutação: cada correção desligada; depois de cada uma o arquivo volta ao original
+MÉDIA-1: o painel volta a mudar linha da Minha conta: pega (1 teste(s) falharam)
+MÉDIA-1: a tela volta a mostrar o formulário nas linhas da Minha conta: pega (1 teste(s) falharam)
+MÉDIA-2: cancelamento grava o registro DENTRO da transação: pega (2 teste(s) falharam)
+MÉDIA-2: 'não fui eu' grava o registro DENTRO da transação: pega (1 teste(s) falharam)
+baixa: 'não fui eu' não marca a Correção como desfeita: pega (1 teste(s) falharam)
+baixa: P2002 do registro volta a ser 'já pendente': pega (1 teste(s) falharam)
+baixa: a fila da equipe volta a mostrar as linhas da Minha conta: pega (1 teste(s) falharam)
+baixa: linha da Minha conta atrasada não volta à fila: pega (1 teste(s) falharam)
+baixa: rodada velha em produção com on volta a ser só ATENÇÃO: pega (1 teste(s) falharam)
+baixa: recusas 'chave' voltam a esconder a rodada: ESCAPOU na 1ª rodada (o teste só olhava o BLOQUEADO, que a recusa por chave também dava) → teste reforçado (o motivo tem de ser o worker parado) → pega (1 teste(s) falharam)
+baixa: on + último ensaio volta a ser 'pronta': pega (1 teste(s) falharam)

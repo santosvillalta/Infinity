@@ -1,0 +1,22 @@
+# Conferência do delta do #102 (a517427) — testes novos rodados ANTES das correções. Esperado: falham pelos motivos ALTA-1, MÉDIA-B, BAIXA-3 e BAIXA-4.
+   × ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta inexistente (worker sem o volume): recusa e não muda nada 1420ms
+     → expected 'ok' to be 'refused' // Object.is equality
+   × ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → recusa 97ms
+     → expected 'ok' to be 'refused' // Object.is equality
+   × ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > compose: o worker e o migrate de produção montam a pasta privada; o worker da demonstração também 7ms
+     → worker: volume: expected '    build: { context: ., target: tool…' to contain '"private:/data/private"'
+   × MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > BAIXA-3: a referência fiscal do pedido montado é exatamente a data escolhida (o teste não depende do ano real) 2ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > 09/01/2032: o `updated_at` reescrito pelo rastreio/conciliação não segura o pedido; o envio parado também sai 93ms
+     → expected 'Cliente Teste' to be 'Cliente removido' // Object.is equality
+   ✓ MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > mas dinheiro em dúvida continua segurando (estorno desconhecido) 609ms
+   × BAIXA-4 — o painel do 'Mudar a situação' mostra que o botão não apaga nem exporta > a tela usa o aviso completo (o compacto omite a linha do cliente) 3ms
+     → aviso compacto esconde a frase: expected true to be false // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta inexistente (worker sem o volume): recusa e não muda nada
+ FAIL  tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta vazia (outra pasta, volume errado): nenhum arquivo conhecido está nela → recusa
+ FAIL  tests/db/privacy-l4-review2.test.ts > ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > compose: o worker e o migrate de produção montam a pasta privada; o worker da demonstração também
+ FAIL  tests/db/privacy-l4-review2.test.ts > MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > BAIXA-3: a referência fiscal do pedido montado é exatamente a data escolhida (o teste não depende do ano real)
+ FAIL  tests/db/privacy-l4-review2.test.ts > MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > 09/01/2032: o `updated_at` reescrito pelo rastreio/conciliação não segura o pedido; o envio parado também sai
+ FAIL  tests/db/privacy-l4-review2.test.ts > BAIXA-4 — o painel do 'Mudar a situação' mostra que o botão não apaga nem exporta > a tela usa o aviso completo (o compacto omite a linha do cliente)
+      Tests  6 failed | 3 passed (9)

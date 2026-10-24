@@ -1,0 +1,13 @@
+# Junção do #102 com a main (c09d504) — prova de mutação: cada ligação desligada; depois de cada uma o arquivo volta ao original
+exclusão pedida sem o pedido no registro: pega (4 teste(s) falharam)
+cancelamento não fecha o pedido: pega (1 teste(s) falharam)
+execução não fecha o pedido como atendido: pega (1 teste(s) falharam)
+recusa não fecha o pedido: pega (1 teste(s) falharam)
+'não fui eu' não fecha o pedido: pega (1 teste(s) falharam)
+troca de e-mail sem o pedido de correção: pega (1 teste(s) falharam)
+cópia baixada sem o pedido: pega (1 teste(s) falharam)
+Google pelo retorno sem o IP: pega (1 teste(s) falharam)
+Google pelo código sem o IP: pega (1 teste(s) falharam)
+Prontidão sem o aviso de rodada velha: pega (1 teste(s) falharam)
+Prontidão com o texto antigo no ensaio: pega (1 teste(s) falharam)
+deleteSubjectFiles sem a guarda da pasta: pega (1 teste(s) falharam)

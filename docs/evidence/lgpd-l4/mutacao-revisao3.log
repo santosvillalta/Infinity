@@ -1,0 +1,13 @@
+# Conferência do delta do #102 (cd142b2) — prova de mutação: cada correção desligada; depois de cada uma o arquivo volta ao original
+item 2: pasta inalcançável volta a recusar a rodada INTEIRA (IP/e-mail parados): pega (3 teste(s) falharam)
+item 2: pasta inalcançável ignorada (categorias com arquivo rodam): pega (3 teste(s) falharam)
+item 2: recusa da pasta sem auditoria: pega (1 teste(s) falharam)
+item 2: rodada sem a marca `pasta` na auditoria: pega (3 teste(s) falharam)
+item 2: ensaio não confere a pasta: pega (1 teste(s) falharam)
+item 2: Prontidão ignora a pasta: pega (2 teste(s) falharam)
+item 2: Prontidão ignora as recusas: pega (1 teste(s) falharam)
+item 2: Prontidão só AVISA em produção com `on`: pega (3 teste(s) falharam)
+item 2: Prontidão conta a recusa por chave desligada: pega (1 teste(s) falharam)
+item 2: Prontidão sem a linha nova (runReadiness): pega (1 teste(s) falharam)
+item 1: documento do pedido com data real (privacy-retention): pega (1 teste(s) falharam)
+item 1: documento do pedido com data real em 2027 (privacy-l4-review; simula o relógio de 2027): pega (1 teste(s) falharam)

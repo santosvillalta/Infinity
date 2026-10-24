@@ -17,6 +17,9 @@ services:
   migrate:
     build: { context: ., target: tools }
     env_file: .env.production
+    # LGPD (ALTA-1 da conferência do #102): os comandos de privacidade rodados aqui (`ops:privacy-anonymize` …) apagam fotos e anexos — precisam da pasta
+    environment: { PRIVATE_UPLOAD_DIR: /data/private }
+    volumes: ["private:/data/private"]
     depends_on: { db: { condition: service_healthy } }
     command: ["pnpm", "db:migrate"]
     restart: "no"
@@ -38,6 +41,9 @@ services:
     restart: unless-stopped
     init: true
     env_file: .env.production
+    # LGPD PR-L4 (ALTA-1 da conferência do #102): a limpeza por prazo apaga fotos e anexos — sem a pasta, recusa rodar
+    environment: { PRIVATE_UPLOAD_DIR: /data/private }
+    volumes: ["private:/data/private"]
     depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }   # R-98: só depois das migrations
     command: ["pnpm", "jobs:run"]
     stop_grace_period: 60s

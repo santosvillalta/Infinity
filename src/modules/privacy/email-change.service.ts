@@ -18,7 +18,8 @@ import { audit } from "@/modules/audit/audit.service";
 import { auditEmailRef, consumeSessionCode, issueSessionCode, parseAccountEmail, resolveCustomerSession, sessionTokenHash } from "@/modules/customers/customer-auth.service";
 import { sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { sendPrivacyOwnerNotice } from "@/modules/notifications/owner-notices";
-import { notifyDeletionCancelled } from "./privacy-account.service";
+import { closeCancelledInRegistry, notifyDeletionCancelled } from "./privacy-account.service";
+import { markEmailChangeUndone, recordPrivacyRequest } from "./privacy-requests.service";
 import { maskEmail } from "@/modules/quotes/quote-notice";
 
 type Tx = Prisma.TransactionClient;
@@ -26,7 +27,8 @@ const X = privacyAccount.emailChange;
 const limiter = createRateLimiter(X.requestsPerWindow);
 /** M-3 da revisão do #103: o aviso "este e-mail já é usado" tem limite POR DESTINO (não vira canal de spam para um endereço de outra pessoa) */
 const takenNotices = createRateLimiter({ max: 3, windowMs: 24 * 3_600_000 });
-const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+// baixa da revisão da junção do #102: o número único do REGISTRO dos pedidos (sequência atrasada) não é "e-mail ocupado" — esse vira erro de verdade
+const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && e.meta?.modelName !== "PrivacyRequest";
 export function resetEmailChangeLimitsForTests(customerId: string) { limiter.reset(`troca-email:${customerId}`); }
 /** B-1: o código ao e-mail novo sai em segundo plano (como `pendingQuoteIssues` do orçamento); os testes esperam por ele aqui. */
 const pendingIssues = new Set<Promise<void>>();
@@ -157,6 +159,8 @@ export async function confirmEmailChange(sessionToken: unknown, raw: { currentCo
     await tx.customerEmailChange.update({ where: { id: p.id }, data: { status: "done", doneAt: now, oldEmail: old, revertTokenHash: revertHash(token), revertUntil } });
     await audit({ actorType: "customer", actorId: c.id, action: "customer.email_changed", entityType: "customer", entityId: c.id,
       after: { antigoRef: auditEmailRef("email_change", old), novoRef: auditEmailRef("email_change", next), ...moved, outrasSessoesEncerradas: revoked.count } }, tx);
+    // PR-L4 (registro dos pedidos): a correção pedida e atendida pela Minha conta — com o e-mail NOVO (o que identifica a conta agora)
+    await recordPrivacyRequest(tx, { kind: "correction", channel: "account", email: next, customerId: c.id, status: "done", detail: { corrigido: "e-mail", troca: p.id }, now });
     return true;
   }).catch(async (e) => {
     // B-B1: o índice único do e-mail (uma compra sem conta, um cadastro ou o Google criaram a linha no meio) → "indisponível", nunca 500
@@ -192,10 +196,13 @@ export async function revertEmailChange(token: unknown, now = new Date(),
   if (!ch || ch.status !== "done" || !ch.oldEmail || !ch.revertUntil || ch.revertUntil <= now) return { status: "invalid" };
   const old = ch.oldEmail; const neu = ch.newEmail; const cur = await db.customer.findUnique({ where: { id: ch.customerId }, select: { email: true } });
   let deletionCancelled = false;
+  let cancelledIds: string[] = [];
   // M-1: a exclusão pendente sai junto (o invasor pode tê-la pedido depois de trocar o e-mail para o dele) — no desfazer E na contestada
   const cancelDeletion = async (tx: Tx) => {
-    const cancelled = await tx.accountDeletionRequest.updateMany({ where: { customerId: ch.customerId, status: "pending" }, data: { status: "cancelled", cancelledVia: "link", finishedAt: now } });
+    const pending = await tx.accountDeletionRequest.findMany({ where: { customerId: ch.customerId, status: "pending" }, select: { id: true } });
+    const cancelled = await tx.accountDeletionRequest.updateMany({ where: { id: { in: pending.map((p) => p.id) }, status: "pending" }, data: { status: "cancelled", cancelledVia: "link", finishedAt: now } });
     deletionCancelled = cancelled.count > 0;
+    cancelledIds = pending.map((p) => p.id);   // o registro dos pedidos fecha DEPOIS do commit (MÉDIA-2 da revisão da junção)
     if (deletionCancelled) await audit({ actorType: "system", action: "privacy.deletion.cancelled", entityType: "customer", entityId: ch.customerId, after: { via: "nao_fui_eu", troca: ch.id } }, tx);
   };
   const contest = async (tx: Tx, motivo: string) => {
@@ -224,6 +231,13 @@ export async function revertEmailChange(token: unknown, now = new Date(),
     if (!isUniqueViolation(e)) throw e;
     return db.$transaction((tx) => contest(tx, "antigo_ocupado"));
   });
+  // MÉDIA-2 da revisão da junção (6370585259): o registro dos pedidos só DEPOIS do commit — uma falha dele nunca desfaz o "não fui eu"
+  if (r !== "invalid" && cancelledIds.length) await closeCancelledInRegistry(cancelledIds, "nao_fui_eu");
+  // baixa da mesma revisão: a "Correção" desta troca foi desfeita — deixa de ser "Atendido" e não guarda mais o e-mail de quem trocou
+  if (r === "reverted") {
+    try { await markEmailChangeUndone(db, ch.id, old, now); }
+    catch (e) { console.warn(`[privacidade] registro da troca ${ch.id.slice(0, 8)} não atualizado: ${(e as Error)?.name ?? "erro"}`); }
+  }
   if (r === "reverted") {
     void sendAccountSecurityEmail(old, { kind: "email_change_reverted" });
     if (deletionCancelled) await notifyDeletionCancelled(ch.customerId);

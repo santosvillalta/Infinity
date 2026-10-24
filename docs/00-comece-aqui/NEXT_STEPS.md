@@ -81,6 +81,18 @@ existem**, e **não há forma segura de apagar à mão** (R-08 §12.3). **Data-l
 **Alternativa:** só publicar a política quando o PR-L1 e o PR-L2 estiverem no ar. Enquanto o PR-L1/L2 não existirem, a seção 7 da política só promete
 analisar e responder em até 15 dias (as promessas de apagar e de mandar cópia ficam em "Para acrescentar depois" do mesmo arquivo).
 - Data de publicação da política: **ainda não publicada** → data-limite do PR-L2 e do PR-L4: **a definir na publicação (+ 5 meses)**.
+- **PR-L4** (limpeza por prazo, #102; [`R-08_L4_GUARDA_E_REGISTRO.md`](../05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md) §8 e §10): o job nasce em **ensaio**
+  (`PRIVACY_RETENTION`, só conta); conferido o `pnpm ops:privacy-retention --ensaio`, ligar `PRIVACY_RETENTION=on` **antes** da data-limite acima.
+  **Perguntas para o CONTADOR (decisão do dono depois):** (1) qual data conta como "a venda" para guardar o pedido e a nota até o fim do 5º ano — a do
+  pedido, a do pagamento, a da nota ou a do estorno? Até a resposta, o sistema usa a **mais tardia** de todas (lado seguro; M-1 da revisão do #102);
+  (2) fotos e texto de devolução com estorno: apagar em 2 anos (D-6) ou guardar 5 com o pedido? (3) orçamento que virou pedido: anonimizar junto com
+  o pedido no fim da guarda? Com o Google Drive como cofre, `BACKUP_KEEP_MONTHLY=11` (com 12 a prontidão bloqueia — a lixeira guarda ~30 dias).
+  - **Detector de sobrescrita no S3 (antes de adotar a regra 330/30; R-139 item 12):** no backup diário, comparar cada cópia com o `LastModified`
+    e a lista de versões (`ListBucketVersions`) e ALERTAR quando uma cópia antiga tiver versão mais nova que a data do nome — hoje nada avisa, e
+    com a regra 330/30 a cópia boa sobrescrita só fica recuperável por 30 dias.
+  - A conferência da pasta privada (amostra de anexos, documentos e etiquetas) passa com 1 arquivo achado em ~60 e só roda no início da rodada
+    (a exclusão de arquivo do titular — `deleteSubjectFiles`, usada pela exclusão de conta do PR-L3 — já não conta "não existe" como apagado
+    sem a pasta; R-08_L4 §13).
 - **Pendências do PR-L1** (`pnpm ops:privacy-export`; revisão do #94, baixas que não entraram; R-08 §13.7):
   - pedir o e-mail por pergunta no terminal, e não como opção: hoje ele vai para o histórico do shell e para a lista de processos;
   - guarda de quem chama `buildPrivacyExport` e `quotesForDataSubject` (eles devolvem tudo por e-mail, sem prova), como a do R-71,

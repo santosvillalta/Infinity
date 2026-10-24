@@ -16,7 +16,9 @@ import path from "node:path";
 import { verify } from "@node-rs/argon2";
 import { db } from "@/lib/db";
 import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
-import { backupOffsiteCheck, backupRestoreCheck } from "@/modules/backup/config";
+import { backupOffsiteCheck, backupRestoreCheck, backupRetentionMaxCheck } from "@/modules/backup/config";
+import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
+import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { declarerProblem } from "@/lib/declarations";
 import { FISCAL_DECISION_DATE, FISCAL_DECLARE_HOW, fiscalRecordProblem } from "@/modules/fiscal/manual-invoice-declaration";
 
@@ -428,16 +430,81 @@ export async function privacyTombstonesCheck(env: Env): Promise<Check> {
   return { ...base, status: "READY", detail: r!.total ? `${r!.total} lápide(s), todas na lista de fora` : "nenhuma exclusão até agora" };
 }
 
+/**
+ * LGPD D-12 (R-08_L4 §5): o dono decidiu guardar IP + hora do login de cliente, mas a política publicada promete avisar ANTES de começar —
+ * a chave fica desligada até o parágrafo novo ser publicado. Em produção, desligada = AVISO (lembrete), nunca bloqueio.
+ */
+export function customerLoginIpCheck(env: Env): Check {
+  const base = { id: "CUSTOMER_LOGIN_IP", area: "legal", label: "LGPD: IP do login de cliente (Marco Civil, D-12)", ref: "R-08 D-12" } as const;
+  if (customerLoginIpLogOn(env.CUSTOMER_LOGIN_IP_LOG ?? "")) return { ...base, status: "READY", detail: "ligado: IP + hora do login guardados por 6 meses (a limpeza automática apaga)" };
+  return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY",
+    detail: "desligado — publique na política o parágrafo \"Registro de acesso: guardamos o IP…\" e só DEPOIS ligue CUSTOMER_LOGIN_IP_LOG=on" };
+}
+
+/**
+ * LGPD, PR-L4 (M-3 da revisão do #102): a limpeza automática por prazo só apaga com `PRIVACY_RETENTION=on`. Padrão: ensaio (conta e audita). Em
+ * produção, enquanto não for `on`, AVISO: a política promete os prazos (o primeiro vence ~6 meses depois da publicação).
+ */
+export function privacyRetentionCheck(env: Env): Check {
+  const base = { id: "PRIVACY_RETENTION", area: "legal", label: "LGPD: limpeza automática por prazo", ref: "R-08 §4.7" } as const;
+  const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");   // `?? ""`: o ambiente PASSADO decide (nunca o do processo)
+  if (mode === "on") return { ...base, status: "READY", detail: "ligada: o job apaga ou anonimiza o que passou do prazo (lote a cada 6 h; só contagens na auditoria)" };
+  return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY",
+    detail: `${mode === "off" ? "desligada" : "em ENSAIO (só conta)"} — confira as contagens (pnpm ops:privacy-retention --ensaio) e ligue PRIVACY_RETENTION=on antes de o primeiro prazo da política vencer` };
+}
+
+/** o que a última recusa/rodada parcial quer dizer, para quem lê a Prontidão (o código vem da auditoria `privacy.retention.*`) */
+const RETENTION_PROBLEM: Record<string, string> = {
+  pasta: "a última rodada NÃO alcançou os arquivos privados (pasta do worker sem o volume, volume perdido ou banco restaurado sem a pasta) — orçamentos, conversas, pós-venda, comprador sem conta e documentos fiscais vencidos NÃO estão sendo limpos (o IP e o e-mail na auditoria seguem). Monte a pasta e rode `pnpm ops:privacy-retention --ensaio`",
+  /** baixa da aprovação do #102: o ensaio não limpa nada — o texto diz o que ficaria de fora na limpeza de verdade */
+  pastaEnsaio: "o último ensaio NÃO alcançou os arquivos privados (pasta do worker sem o volume, volume perdido ou banco restaurado sem a pasta) — na limpeza de verdade, orçamentos, conversas, pós-venda, comprador sem conta e documentos fiscais vencidos ficariam de fora (o IP e o e-mail na auditoria seguiriam). Monte a pasta antes de ligar PRIVACY_RETENTION=on",
+  relogio: "a última rodada foi RECUSADA: relógio do app e do banco desencontrados — nada foi limpo; acerte o relógio (NTP)",
+  restauracao: "a última rodada foi RECUSADA: banco restaurado sem reaplicar as lápides — rode `pnpm ops:privacy-reapply`",
+};
+/**
+ * Item 2 da conferência de cd142b2 (#102): a recusa da limpeza não pode ficar calada — a política promete os prazos. Lê a última rodada na
+ * auditoria (a do worker ou a do comando; ensaio também confere a pasta): recusada ou sem alcançar os arquivos privados → ATENÇÃO; em produção
+ * com a chave `on`, BLOQUEADO. A recusa por "chave desligada" é do comando pedido sem `on` (a linha `PRIVACY_RETENTION` já avisa) e não conta.
+ */
+/** 4 rodadas do job (a cada 6 h) sem registro = worker parado */
+const RETENTION_STALE_HOURS = 24;
+export async function privacyRetentionRunCheck(env: Env): Promise<Check> {
+  const base = { id: "PRIVACY_RETENTION_RUN", area: "legal", label: "LGPD: última rodada da limpeza automática", ref: "R-08 §4.7" } as const;
+  const mode = privacyRetentionMode(env.PRIVACY_RETENTION ?? "");
+  if (mode === "off") return { ...base, status: "READY", detail: "a limpeza está desligada (ver a linha da chave)" };
+  // baixa da revisão da junção: as recusas "chave" (comando pedido sem `on`) saem já na consulta — 20 delas seguidas não escondem mais nada
+  const last = await db.auditLog.findFirst({ where: { action: { in: ["privacy.retention.run", "privacy.retention.refused"] },
+    NOT: { action: "privacy.retention.refused", after: { path: ["reason"], equals: "chave" } } }, orderBy: { createdAt: "desc" },
+    select: { action: true, after: true, createdAt: true } });
+  if (!last) return { ...base, status: "READY", detail: "nenhuma rodada registrada ainda (o worker roda a cada 6 h)" };
+  const after = (last.after ?? {}) as { reason?: string; pasta?: boolean; dryRun?: boolean };
+  const code = last.action === "privacy.retention.refused" ? after.reason ?? "?" : after.pasta ? "pasta" : null;
+  const when = last.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const severe = isProductionRuntime(env) && mode === "on" ? "BLOCKED" : "WARNING";
+  // baixa da aprovação do #102: rodada velha = worker parado (o job roda a cada 6 h) — "ok" antigo não prova que a limpeza continua; em
+  // produção com `on`, BLOQUEADO (revisão da junção: a política promete os prazos)
+  const hours = Math.floor((Date.now() - last.createdAt.getTime()) / 3_600_000);
+  if (!code && hours > RETENTION_STALE_HOURS)
+    return { ...base, status: severe, detail: `a última rodada${after.dryRun ? " (ensaio)" : ""} foi há ${hours} h (${when}) — o job roda a cada 6 h: o worker está parado?` };
+  // revisão da junção: logo depois de trocar ensaio → `on`, o "ok" do ensaio não prova que a limpeza de VERDADE já rodou
+  if (!code && mode === "on" && after.dryRun)
+    return { ...base, status: "WARNING", detail: `a chave está ligada, mas a última rodada foi um ENSAIO (${when}) — a limpeza de verdade ainda não rodou (o job roda a cada 6 h)` };
+  if (!code) return { ...base, status: "READY", detail: `última rodada${after.dryRun ? " (ensaio)" : ""} em ${when}: ok` };
+  const text = code === "pasta" && after.dryRun ? RETENTION_PROBLEM.pastaEnsaio : RETENTION_PROBLEM[code];
+  return { ...base, status: severe,
+    detail: `${text ?? `a última rodada foi RECUSADA (${code})`} — ${after.dryRun ? "ensaio" : "rodada"} de ${when}` };
+}
+
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env), customerLoginIpCheck(env), privacyRetentionCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env));
     const google = await googleSignInPolicyCheck(env);
     if (google) checks.push(google);
   } catch {

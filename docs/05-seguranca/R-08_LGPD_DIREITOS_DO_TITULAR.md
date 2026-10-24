@@ -288,7 +288,7 @@ desconhecido.
 | **PR-L1** | `ops:privacy-export` (só leitura), com operador | `src/modules/privacy/` novo, script | não |
 | **PR-L2** (desenho e entrega: §14) | `ops:privacy-anonymize`; lápide (banco, arquivos e lista de fora); fechar os acessos do §4.2; pré-condições do §4.3; token aleatório e domínio recusado; marca do cupom; reaplicação nos **dois** restores; trava na prontidão | `customers`, `orders` (foto do e-mail), `order-access`, `customer-auth`, `quotes`, `support` (`staffTargetForEntity`), `notifications`, `coupons`, backup/restore, **migrations**: `privacy_tombstones` e a exceção estreita no trigger de `support_messages` | não |
 | **PR-L3** | Minha conta: "Seus dados e privacidade" (baixar dados, excluir com carência, trocar e-mail) | storefront, e-mails novos | **sim** |
-| **PR-L4** | Job de guarda (§4.7) + `privacy_requests` no painel + teto de retenção do backup (G-18) | jobs, painel, prontidão, migration | **sim** |
+| **PR-L4** (desenho e entrega: [`R-08_L4_GUARDA_E_REGISTRO.md`](R-08_L4_GUARDA_E_REGISTRO.md)) | Job de guarda (§4.7) + `privacy_requests` no painel + teto de retenção do backup (G-18); junto, o PR-L0b (G-16) e o IP do login de cliente desligado por padrão (D-12) | jobs, painel, prontidão, migration | **sim** |
 
 PR-L2 e PR-L4 mexem com **pedido, dinheiro e acesso**: passam por `infinity-reviewer`, `infinity-financial-review` e
 `infinity-security-review`, com ensaio do rollback das migrations num `_test`.

@@ -1,0 +1,108 @@
+# Conferência do delta do #102 — DEPOIS das correções: os testes novos, os do PR e as suítes que ele toca, uma por vez, num banco _test próprio
+=== tests/db/privacy-l4-review2.test.ts
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/privacy-l4-review.test.ts
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+=== tests/db/privacy-retention.test.ts
+   ✓ rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio) 901ms
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== tests/db/privacy-requests.test.ts
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+=== tests/db/privacy-anonymize.test.ts
+→ 421   await expect(db.customer.create(
+   ✓ PR-L2 — o comando (lista fechada, operador, palavra) > opção desconhecida, repetida, --x=y, solta, operador ou pedido com @, e-mail inválido ou anonimizado → recusa, nada muda 1466ms
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+=== tests/db/privacy-anonymize-review.test.ts
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+=== tests/db/privacy-anonymize-review2.test.ts
+   ✓ MÉDIA-1 — a pasta da reaplicação tem de ser a que CONTÉM private/ > private/ existe mas NENHUM dos arquivos da lápide está lá → ficam pendentes, marca ABERTA, saída com erro 573ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/privacy-anonymize-review3.test.ts
+→ 47 await db.supportMessage.deleteMany(
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== tests/db/privacy-anonymize-restore.test.ts
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+=== tests/db/privacy-export.test.ts
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== tests/db/backup-offsite.test.ts
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 2493ms
+   ✓ backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 5560ms
+   ✓ backup → restauração (banco e arquivos) > backup ADULTERADO (1 byte trocado) → recusa antes de mexer no banco ou na pasta 1552ms
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 2040ms
+   ✓ backup → restauração (banco e arquivos) > recusa restaurar por cima: o banco de produção, um banco com tabelas e uma pasta com conteúdo 830ms
+   ✓ falhas do backup > destino fora do ar → `backup.offsite.failed`, nada de retenção, temporários apagados 1711ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/backup-readiness.test.ts
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > o problema do R-04: só a data declarada (sem destino nem chave) NÃO basta → BLOQUEADO, dizendo o que falta 684ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 419ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 704ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 623ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+=== tests/db/backup-review.test.ts
+   ✓ backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1424ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 643ms
+   ✓ prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração 322ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: tudo amarrado à mesma chave → PRONTO 323ms
+   ✓ prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 588ms
+   ✓ prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 320ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== tests/db/backup-review2.test.ts
+   ✓ N-8 / N-11 — temporários do backup > erro no meio do pacote → a cifra é abortada e nenhuma pasta infinity-backup-* sobra 1060ms
+   ✓ 3ª conferência (§12) — N3-2 e N3-5 > N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave 370ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+=== tests/db/google-sign-in.test.ts
+→ 458   id = (await tx.customer.create(
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+=== tests/db/customer-account.test.ts
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 1469ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== tests/db/admin-ops.test.ts
+→ 317   const m = await tx.inventoryMovement.create(
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== tests/db/ops.test.ts
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 17ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 55149ms
+     → Command failed: bash scripts/ops/export.sh <pasta temporária>
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+    change(\"store.email\", \"dono.loja@gmail.com\", \"d.golpe@gmail.com\", 2), change(\"store.name\", \"Infinity Technology\", \"Infinity Technology — reembolso: fale no WhatsApp\", 4)])],   // máscara igual → \"MUDOU\"; nome da loja (M-1, M-5)
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== src/jobs/__tests__
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+=== src/modules/backup/__tests__
+   ✓ N-5 — cifra em fluxo com escritas simultâneas > várias escritas ao mesmo tempo (sem await entre elas) → decifra igual ao conteúdo na ordem, sem nonce repetido 959ms
+   ✓ B-3 — cabeçalho com bloco absurdo > chunk de 2 GiB no cabeçalho → recusa como cabeçalho inválido, sem alocar 1568ms
+ Test Files  6 passed (6)
+      Tests  49 passed (49)
+=== config/__tests__
+ Test Files  18 passed (18)
+      Tests  145 passed (145)
+=== src/components/admin/__tests__
+ Test Files  12 passed (12)
+      Tests  144 passed (144)
+=== src/lib/__tests__
+ Test Files  12 passed (12)
+      Tests  67 passed (67)
+
+Falhas só do Windows, conhecidas (skill infinity-windows-dev §3): os 2 de tests/db/ops.test.ts (regex \n × CRLF; export.sh sem zip).

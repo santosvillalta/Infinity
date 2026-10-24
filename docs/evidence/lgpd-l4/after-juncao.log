@@ -1,0 +1,22 @@
+# Junção do #102 com a main (c09d504) — DEPOIS: suítes de privacidade (L1–L4), conta (L3), login de cliente, Google (#101) e Prontidão — 48 arquivos. As 2 falhas são as conhecidas do Windows (ops.test.ts: CRLF em scripts/dev/alert-previews.ts; export.sh sem o zip); passam no CI em Linux.
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+     → Command failed: bash scripts/ops/export.sh 
+ Test Files  1 failed | 47 passed (48)
+      Tests  2 failed | 774 passed (776)
+
+## privacy-l4-join.test.ts (verbose)
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > pedir a exclusão abre um pedido 'Exclusão' pela Minha conta, em andamento, ligado à exclusão — sem o e-mail real
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > cancelar pela conta e pelo link fecha o pedido como 'Cancelado'
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > executada pelo job: o pedido vira 'Atendido' com `anonymizedAt` (o mesmo que o painel exige)
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > recusada pelo job (pré-condição que surgiu na carência): o pedido vira 'Recusado' com os motivos do sistema
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > 'não fui eu' que cancela uma exclusão pendente também cancela o pedido
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > troca de e-mail concluída: pedido 'Correção' atendido, pela Minha conta, com a máscara do e-mail NOVO
+ ✓ tests/db/privacy-l4-join.test.ts > registro dos pedidos × Minha conta (PR-L3) > cópia baixada pela Minha conta: pedido 'Cópia' atendido com `exportedAt`
+ ✓ tests/db/privacy-l4-join.test.ts > D-12 × #101: o IP do login pelo Google nos dois caminhos > Gmail (entra direto): o IP vai para o registro de login
+ ✓ tests/db/privacy-l4-join.test.ts > D-12 × #101: o IP do login pelo Google nos dois caminhos > fora do Gmail (com o código de 6 dígitos): o IP também vai
+ ✓ tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > rodada ok há mais de 24 h (worker parado): ATENÇÃO; recente: pronta
+ ✓ tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > ensaio sem a pasta: o texto diz o que 'ficaria de fora' na limpeza de verdade (não que 'não está sendo limpo')
+ ✓ tests/db/privacy-l4-join.test.ts > baixas da aprovação (6367868881) > deleteSubjectFiles sem a pasta privada: nada conta como apagado (tudo fica pendente na lápide)
+      Tests  12 passed (12)

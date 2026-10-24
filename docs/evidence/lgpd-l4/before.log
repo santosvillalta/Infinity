@@ -1,0 +1,857 @@
+# PR-L4 — testes novos rodados na main c8bef9a (ANTES do código). Esperado: falham porque o job, o registro, a máscara, o IP e o teto do backup não existem.
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/privacy-retention.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/privacy-retention.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/privacy-retention.test.ts > conversa e pós-venda encerrados (D-6: 2 anos)
+prisma:error 
+Invalid `db.supportCase.create()` invocation in
+<repo>\tests\db\privacy-retention.test.ts:61:34
+
+  58 }
+  59 
+  60 async function resolvedCase(customerId: string, resolvedDaysAgo: number) {
+→ 61   const c = await db.supportCase.create({
+         data: {
+           customerId: undefined,
+           category: "duvida",
+           subject: "Dúvida",
+           status: "resolved",
+           resolvedAt: new Date("2025-08-12T12:00:00.000Z"),
+           lastMessageAt: new Date("2025-08-12T12:00:00.000Z"),
+       +   customer: {
+       +     create: CustomerCreateWithoutSupportCasesInput | CustomerUncheckedCreateWithoutSupportCasesInput,
+       +     connectOrCreate: CustomerCreateOrConnectWithoutSupportCasesInput,
+       +     connect: CustomerWhereUniqueInput
+       +   }
+         }
+       })
+
+Argument `customer` is missing.
+
+stdout | tests/db/privacy-retention.test.ts > IPs e o e-mail antigo na auditoria (D-5, D-12, G-16)
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "customer_login_events" does not exist`
+
+stdout | tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda)
+prisma:error 
+Invalid `db.orderDocument.create()` invocation in
+<repo>\tests\db\privacy-retention.test.ts:239:28
+
+  236 for (const id of [o.orderId, blocked.orderId])
+  237   await db.$executeRaw`UPDATE orders SET placed_at = '2026-06-01T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z', notes_internal = 'nota interna', notes_customer = 'nota do cliente' WHERE id = ${id}::uuid`;
+  238 docKey = await putFile(`documents/${o.orderId}/${randomUUID()}.pdf`);
+→ 239 await db.orderDocument.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"order_documents\" violates check constraint \"order_documents_kind_check\"", severity: "ERROR", detail: Some("Failing row contains (7ea95467-0876-4a35-b3de-141b7818d19e, 97d622f7-9703-452f-971d-06928e1d1439, nf, Nota, null, documents/97d622f7-9703-452f-971d-06928e1d1439/6a2cb2b0-fc3c-4b8..., application/pdf, 13, manual, null, 2026-10-23 07:29:38.947+00)."), column: None, hint: None }), transient: false })
+
+stderr | tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ❯ tests/db/privacy-retention.test.ts (24 tests | 13 failed | 10 skipped) 5746ms
+   × o job está no worker, com trava própria > privacy-retention no JOBS, lockKey único, no máximo a cada 6 h 1727ms
+     → job privacy-retention registrado: expected undefined to be truthy
+   × comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > depois de 6 meses + folga, sem atividade e sem pedido pago: anonimizado com a lápide do L2 4ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > a cobrança desconhecida conta como ADIADA na auditoria da rodada (sem e-mail) 2ms
+     → expected undefined to be false // Object.is equality
+   × comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > rodar de novo não faz nada novo (idempotente) 2ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > ensaio (--ensaio): conta, mas não muda nenhuma linha nem arquivo 11ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio) 36ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > armazenamento com erro (≠ não existe): o item fica INTEIRO para a próxima rodada 1ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > queda depois do 1º item: ele fica feito; a rodada seguinte termina o resto 4ms
+     → expected [Function] to throw error including 'queda simulada' but got 'runRetention existe: expected \'undef…'
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > arquivo já apagado e queda antes do commit: a próxima rodada acha 'não existe' e termina 13ms
+     → runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > relógio do app e do banco desencontrados (> 5 min): recusa sem mudar nada 10ms
+     → runRetention is not a function
+   × rodada segura: ensaio, lote, queda, armazenamento, relógio > sem `now` injetado, o relógio do banco vale (o job de verdade não muda nada recente) 5ms
+     → runRetention is not a function
+   × trava: o comando e o worker nunca rodam juntos > com a trava do job segura, o comando pula a rodada 5ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × trava: o comando e o worker nunca rodam juntos > opções numa lista fechada 1ms
+     → cliMod.runPrivacyRetention is not a function
+stdout | tests/db/privacy-requests.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/privacy-requests.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa)
+prisma:error 
+Invalid `db.customer.update()` invocation in
+<repo>\tests\db\privacy-requests.test.ts:108:23
+
+  105 beforeAll(async () => {
+  106   const { recordPrivacyRequest } = await svc();
+  107   const cu = await customer(EMAIL);
+→ 108   await db.customer.update({
+          where: {
+            id: undefined,
+        ?   email?: String,
+        ?   AND?: CustomerWhereInput | CustomerWhereInput[],
+        ?   OR?: CustomerWhereInput[],
+        ?   NOT?: CustomerWhereInput | CustomerWhereInput[],
+        ?   passwordHash?: StringNullableFilter | String | Null,
+        ?   name?: StringFilter | String,
+        ?   phone?: StringNullableFilter | String | Null,
+        ?   document?: StringNullableFilter | String | Null,
+        ?   documentType?: EnumDocumentTypeNullableFilter | DocumentType | Null,
+        ?   companyName?: StringNullableFilter | String | Null,
+        ?   isGuest?: BoolFilter | Boolean,
+        ?   emailVerifiedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   passwordChangedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   pendingSignupHash?: StringNullableFilter | String | Null,
+        ?   pendingSignupUntil?: DateTimeNullableFilter | DateTime | Null,
+        ?   supportInboxSeenAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   createdAt?: DateTimeFilter | DateTime,
+        ?   updatedAt?: DateTimeFilter | DateTime,
+        ?   deletedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   addresses?: AddressListRelationFilter,
+        ?   consents?: ConsentListRelationFilter,
+        ?   carts?: CartListRelationFilter,
+        ?   orders?: OrderListRelationFilter,
+        ?   quotes?: QuoteListRelationFilter,
+        ?   couponRedemptions?: CouponRedemptionListRelationFilter,
+        ?   reservations?: StockReservationListRelationFilter,
+        ?   sessions?: CustomerSessionListRelationFilter,
+        ?   afterSales?: AfterSalesRequestListRelationFilter,
+        ?   returnCases?: ReturnCaseListRelationFilter,
+        ?   afterSalesFiles?: AfterSalesAttachmentListRelationFilter,
+        ?   supportCases?: SupportCaseListRelationFilter
+          },
+          data: {
+            name: "Titular L4",
+            emailVerifiedAt: new Date("2026-10-23T07:29:42.561Z")
+          }
+        })
+
+Argument `where` of type CustomerWhereUniqueInput needs at least one of `id` or `email` arguments. Available options are marked with ?.
+
+stdout | tests/db/privacy-requests.test.ts > D-12: IP + hora do login de cliente (desligado por padrão)
+prisma:error 
+Invalid `db.customer.update()` invocation in
+<repo>\tests\db\privacy-requests.test.ts:172:23
+
+  169 beforeAll(async () => {
+  170   const { hashPassword } = await import("@/lib/password").catch(() => ({ hashPassword: undefined as never }));
+  171   const cu = await customer(email);
+→ 172   await db.customer.update({
+          where: {
+            id: undefined,
+        ?   email?: String,
+        ?   AND?: CustomerWhereInput | CustomerWhereInput[],
+        ?   OR?: CustomerWhereInput[],
+        ?   NOT?: CustomerWhereInput | CustomerWhereInput[],
+        ?   passwordHash?: StringNullableFilter | String | Null,
+        ?   name?: StringFilter | String,
+        ?   phone?: StringNullableFilter | String | Null,
+        ?   document?: StringNullableFilter | String | Null,
+        ?   documentType?: EnumDocumentTypeNullableFilter | DocumentType | Null,
+        ?   companyName?: StringNullableFilter | String | Null,
+        ?   isGuest?: BoolFilter | Boolean,
+        ?   emailVerifiedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   passwordChangedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   pendingSignupHash?: StringNullableFilter | String | Null,
+        ?   pendingSignupUntil?: DateTimeNullableFilter | DateTime | Null,
+        ?   supportInboxSeenAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   createdAt?: DateTimeFilter | DateTime,
+        ?   updatedAt?: DateTimeFilter | DateTime,
+        ?   deletedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   addresses?: AddressListRelationFilter,
+        ?   consents?: ConsentListRelationFilter,
+        ?   carts?: CartListRelationFilter,
+        ?   orders?: OrderListRelationFilter,
+        ?   quotes?: QuoteListRelationFilter,
+        ?   couponRedemptions?: CouponRedemptionListRelationFilter,
+        ?   reservations?: StockReservationListRelationFilter,
+        ?   sessions?: CustomerSessionListRelationFilter,
+        ?   afterSales?: AfterSalesRequestListRelationFilter,
+        ?   returnCases?: ReturnCaseListRelationFilter,
+        ?   afterSalesFiles?: AfterSalesAttachmentListRelationFilter,
+        ?   supportCases?: SupportCaseListRelationFilter
+          },
+          data: {
+            emailVerifiedAt: new Date("2026-10-23T07:29:42.805Z"),
+            passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$TIc7VNwDo7M6iUYs7NBRUA$X07E619HlH6a6HimeBn7D1kIEXSjluZlcrGlHfIKy0s"
+          }
+        })
+
+Argument `where` of type CustomerWhereUniqueInput needs at least one of `id` or `email` arguments. Available options are marked with ?.
+
+ ❯ tests/db/privacy-requests.test.ts (21 tests | 13 failed | 8 skipped) 2240ms
+   × registro: só máscara e HMAC, nunca o e-mail; prazo de 15 dias > recordPrivacyRequest grava máscara, referência HMAC e prazo 9ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × painel: permissão privacy.manage (só admin), lista fechada, transições > o papel admin tem privacy.manage; atendimento, financeiro e estoque não 3ms
+     → expected [ 'products.read', …(19) ] to include 'privacy.manage'
+   × painel: permissão privacy.manage (só admin), lista fechada, transições > as duas ações pedem o código de novo e estão no painel de impacto 1ms
+     → privacy.request_create: expected undefined to be true // Object.is equality
+   × painel: permissão privacy.manage (só admin), lista fechada, transições > sem a permissão, registrar, mudar e listar são recusados 1ms
+     → registerRequestFromPanel is not a function
+   × painel: permissão privacy.manage (só admin), lista fechada, transições > entrada fora da lista ou e-mail anonimizado: recusado 2ms
+     → registerRequestFromPanel is not a function
+   × painel: permissão privacy.manage (só admin), lista fechada, transições > registrar, listar (atrasado), andar e fechar; fechado não reabre 1ms
+     → registerRequestFromPanel is not a function
+   × G-16 (PR-L0b): só o e-mail mascarado em after.to daqui para a frente > sendOrderEmail grava a máscara 221ms
+     → expected 'mascara-l4@exemplo.com' to be 'm***@exemplo.com' // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > modo app: mensal acima de 12 (11 no Google Drive, pela lixeira) bloqueia em produção; dentro do teto, pronto 84ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > modo provider (S3): sem a declaração do ciclo de vida, bloqueia; com data e nome, pronto 52ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > prova observada: o backup mais velho visto no destino com mais de 12 meses bloqueia 52ms
+     → expected undefined to be 'BLOCKED' // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > fora de produção, aviso em vez de bloqueio 53ms
+     → expected undefined to be 'WARNING' // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > backup.sh local recusa RETENTION_DAYS acima de 365 9ms
+     → trava dos 365 dias no backup.sh: expected false to be true // Object.is equality
+   × D-11: prontidão bloqueia backup acima de 12 meses > D-12 desligado em produção: aviso para ligar depois de publicar o parágrafo 46ms
+     → expected undefined to be 'WARNING' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > os comandos L1/L2 gravam no registro (e conferem o número antes de qualquer coisa)
+PrismaClientValidationError: 
+Invalid `db.customer.update()` invocation in
+<repo>\tests\db\privacy-requests.test.ts:108:23
+
+  105 beforeAll(async () => {
+  106   const { recordPrivacyRequest } = await svc();
+  107   const cu = await customer(EMAIL);
+→ 108   await db.customer.update({
+          where: {
+            id: undefined,
+        ?   email?: String,
+        ?   AND?: CustomerWhereInput | CustomerWhereInput[],
+        ?   OR?: CustomerWhereInput[],
+        ?   NOT?: CustomerWhereInput | CustomerWhereInput[],
+        ?   passwordHash?: StringNullableFilter | String | Null,
+        ?   name?: StringFilter | String,
+        ?   phone?: StringNullableFilter | String | Null,
+        ?   document?: StringNullableFilter | String | Null,
+        ?   documentType?: EnumDocumentTypeNullableFilter | DocumentType | Null,
+        ?   companyName?: StringNullableFilter | String | Null,
+        ?   isGuest?: BoolFilter | Boolean,
+        ?   emailVerifiedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   passwordChangedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   pendingSignupHash?: StringNullableFilter | String | Null,
+        ?   pendingSignupUntil?: DateTimeNullableFilter | DateTime | Null,
+        ?   supportInboxSeenAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   createdAt?: DateTimeFilter | DateTime,
+        ?   updatedAt?: DateTimeFilter | DateTime,
+        ?   deletedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   addresses?: AddressListRelationFilter,
+        ?   consents?: ConsentListRelationFilter,
+        ?   carts?: CartListRelationFilter,
+        ?   orders?: OrderListRelationFilter,
+        ?   quotes?: QuoteListRelationFilter,
+        ?   couponRedemptions?: CouponRedemptionListRelationFilter,
+        ?   reservations?: StockReservationListRelationFilter,
+        ?   sessions?: CustomerSessionListRelationFilter,
+        ?   afterSales?: AfterSalesRequestListRelationFilter,
+        ?   returnCases?: ReturnCaseListRelationFilter,
+        ?   afterSalesFiles?: AfterSalesAttachmentListRelationFilter,
+        ?   supportCases?: SupportCaseListRelationFilter
+          },
+          data: {
+            name: "Titular L4",
+            emailVerifiedAt: new Date("2026-10-23T07:29:42.561Z")
+          }
+        })
+
+Argument `where` of type CustomerWhereUniqueInput needs at least one of `id` or `email` arguments. Available options are marked with ?.
+ ❯ throwValidationException node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:45:9
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:202:7
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-requests.test.ts:108:5
+    106|     const { recordPrivacyRequest } = await svc();
+    107|     const cu = await customer(EMAIL);
+    108|     await db.customer.update({ where: { id: cu.id }, data: { name: "Ti…
+       |     ^
+    109|     num = (await recordPrivacyRequest!(db, { kind: "anonymize", channe…
+    110|     otherNum = (await recordPrivacyRequest!(db, { kind: "anonymize", c…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-12: IP + hora do login de cliente (desligado por padrão)
+PrismaClientValidationError: 
+Invalid `db.customer.update()` invocation in
+<repo>\tests\db\privacy-requests.test.ts:172:23
+
+  169 beforeAll(async () => {
+  170   const { hashPassword } = await import("@/lib/password").catch(() => ({ hashPassword: undefined as never }));
+  171   const cu = await customer(email);
+→ 172   await db.customer.update({
+          where: {
+            id: undefined,
+        ?   email?: String,
+        ?   AND?: CustomerWhereInput | CustomerWhereInput[],
+        ?   OR?: CustomerWhereInput[],
+        ?   NOT?: CustomerWhereInput | CustomerWhereInput[],
+        ?   passwordHash?: StringNullableFilter | String | Null,
+        ?   name?: StringFilter | String,
+        ?   phone?: StringNullableFilter | String | Null,
+        ?   document?: StringNullableFilter | String | Null,
+        ?   documentType?: EnumDocumentTypeNullableFilter | DocumentType | Null,
+        ?   companyName?: StringNullableFilter | String | Null,
+        ?   isGuest?: BoolFilter | Boolean,
+        ?   emailVerifiedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   passwordChangedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   pendingSignupHash?: StringNullableFilter | String | Null,
+        ?   pendingSignupUntil?: DateTimeNullableFilter | DateTime | Null,
+        ?   supportInboxSeenAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   createdAt?: DateTimeFilter | DateTime,
+        ?   updatedAt?: DateTimeFilter | DateTime,
+        ?   deletedAt?: DateTimeNullableFilter | DateTime | Null,
+        ?   addresses?: AddressListRelationFilter,
+        ?   consents?: ConsentListRelationFilter,
+        ?   carts?: CartListRelationFilter,
+        ?   orders?: OrderListRelationFilter,
+        ?   quotes?: QuoteListRelationFilter,
+        ?   couponRedemptions?: CouponRedemptionListRelationFilter,
+        ?   reservations?: StockReservationListRelationFilter,
+        ?   sessions?: CustomerSessionListRelationFilter,
+        ?   afterSales?: AfterSalesRequestListRelationFilter,
+        ?   returnCases?: ReturnCaseListRelationFilter,
+        ?   afterSalesFiles?: AfterSalesAttachmentListRelationFilter,
+        ?   supportCases?: SupportCaseListRelationFilter
+          },
+          data: {
+            emailVerifiedAt: new Date("2026-10-23T07:29:42.805Z"),
+            passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$TIc7VNwDo7M6iUYs7NBRUA$X07E619HlH6a6HimeBn7D1kIEXSjluZlcrGlHfIKy0s"
+          }
+        })
+
+Argument `where` of type CustomerWhereUniqueInput needs at least one of `id` or `email` arguments. Available options are marked with ?.
+ ❯ throwValidationException node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:45:9
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:202:7
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-requests.test.ts:172:5
+    170|     const { hashPassword } = await import("@/lib/password").catch(() =…
+    171|     const cu = await customer(email);
+    172|     await db.customer.update({ where: { id: cu.id }, data: { emailVeri…
+       |     ^
+    173|   });
+    174|   const events = () => db.$queryRaw<{ ip: string | null; method: strin…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > orçamento que não fechou (D-6: 12 meses depois de vencer)
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:150:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > conversa e pós-venda encerrados (D-6: 2 anos)
+PrismaClientValidationError: 
+Invalid `db.supportCase.create()` invocation in
+<repo>\tests\db\privacy-retention.test.ts:61:34
+
+  58 }
+  59 
+  60 async function resolvedCase(customerId: string, resolvedDaysAgo: number) {
+→ 61   const c = await db.supportCase.create({
+         data: {
+           customerId: undefined,
+           category: "duvida",
+           subject: "Dúvida",
+           status: "resolved",
+           resolvedAt: new Date("2025-08-12T12:00:00.000Z"),
+           lastMessageAt: new Date("2025-08-12T12:00:00.000Z"),
+       +   customer: {
+       +     create: CustomerCreateWithoutSupportCasesInput | CustomerUncheckedCreateWithoutSupportCasesInput,
+       +     connectOrCreate: CustomerCreateOrConnectWithoutSupportCasesInput,
+       +     connect: CustomerWhereUniqueInput
+       +   }
+         }
+       })
+
+Argument `customer` is missing.
+ ❯ throwValidationException node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:45:9
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:202:7
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ resolvedCase tests/db/privacy-retention.test.ts:61:13
+
+ ❯ tests/db/privacy-retention.test.ts:173:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > IPs e o e-mail antigo na auditoria (D-5, D-12, G-16)
+PrismaClientKnownRequestError: 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "customer_login_events" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-retention.test.ts:210:5
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda)
+PrismaClientUnknownRequestError: 
+Invalid `db.orderDocument.create()` invocation in
+<repo>\tests\db\privacy-retention.test.ts:239:28
+
+  236 for (const id of [o.orderId, blocked.orderId])
+  237   await db.$executeRaw`UPDATE orders SET placed_at = '2026-06-01T12:00:00Z', delivered_at = '2026-06-10T12:00:00Z', notes_internal = 'nota interna', notes_customer = 'nota do cliente' WHERE id = ${id}::uuid`;
+  238 docKey = await putFile(`documents/${o.orderId}/${randomUUID()}.pdf`);
+→ 239 await db.orderDocument.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"order_documents\" violates check constraint \"order_documents_kind_check\"", severity: "ERROR", detail: Some("Failing row contains (7ea95467-0876-4a35-b3de-141b7818d19e, 97d622f7-9703-452f-971d-06928e1d1439, nf, Nota, null, documents/97d622f7-9703-452f-971d-06928e1d1439/6a2cb2b0-fc3c-4b8..., application/pdf, 13, manual, null, 2026-10-23 07:29:38.947+00)."), column: None, hint: None }), transient: false })
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/privacy-retention.test.ts:239:5
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/32]⎯
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 26 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > registro: só máscara e HMAC, nunca o e-mail; prazo de 15 dias > recordPrivacyRequest grava máscara, referência HMAC e prazo
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/privacy-requests.test.ts:48:41
+     46|   it("recordPrivacyRequest grava máscara, referência HMAC e prazo", as…
+     47|     const { recordPrivacyRequest } = await svc();
+     48|     expect(typeof recordPrivacyRequest).toBe("function");
+       |                                         ^
+     49|     const received = new Date("2026-11-01T12:00:00Z");
+     50|     const r = await recordPrivacyRequest!(db, { kind: "access", channe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > o papel admin tem privacy.manage; atendimento, financeiro e estoque não
+AssertionError: expected [ 'products.read', …(19) ] to include 'privacy.manage'
+ ❯ tests/db/privacy-requests.test.ts:64:25
+     62| describe("painel: permissão privacy.manage (só admin), lista fechada, …
+     63|   it("o papel admin tem privacy.manage; atendimento, financeiro e esto…
+     64|     expect(roles.admin).toContain("privacy.manage");
+       |                         ^
+     65|     for (const r of ["atendimento", "financeiro", "estoque"] as const)…
+     66|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > as duas ações pedem o código de novo e estão no painel de impacto
+AssertionError: privacy.request_create: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:69:101
+     67|   it("as duas ações pedem o código de novo e estão no painel de impact…
+     68|     const A = ADMIN_ACTIONS as Record<string, { stepUp?: true; permiss…
+     69|     for (const k of ["privacy.request_create", "privacy.request_status…
+       |                                                                                                     ^
+     70|     expect(ACTION_IMPACT["privacidade/registerRequestAction"]).toEqual…
+     71|     expect(ACTION_IMPACT["privacidade/changeRequestStatusAction"]).toE…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > sem a permissão, registrar, mudar e listar são recusados
+TypeError: registerRequestFromPanel is not a function
+ ❯ tests/db/privacy-requests.test.ts:78:18
+     76|   it("sem a permissão, registrar, mudar e listar são recusados", async…
+     77|     const { registerRequestFromPanel, changeRequestStatusFromPanel, li…
+     78|     await expect(registerRequestFromPanel!(atendimento, { email: EMAIL…
+       |                  ^
+     79|     await expect(changeRequestStatusFromPanel!(atendimento, { id: "000…
+     80|     await expect(listPrivacyRequests!(atendimento, { filter: "all" }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > entrada fora da lista ou e-mail anonimizado: recusado
+TypeError: registerRequestFromPanel is not a function
+ ❯ tests/db/privacy-requests.test.ts:84:18
+     82|   it("entrada fora da lista ou e-mail anonimizado: recusado", async ()…
+     83|     const { registerRequestFromPanel } = await svc();
+     84|     await expect(registerRequestFromPanel!(admin, { email: EMAIL, kind…
+       |                  ^
+     85|     await expect(registerRequestFromPanel!(admin, { email: "nao-e-emai…
+     86|     await expect(registerRequestFromPanel!(admin, { email: "removido-0…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > painel: permissão privacy.manage (só admin), lista fechada, transições > registrar, listar (atrasado), andar e fechar; fechado não reabre
+TypeError: registerRequestFromPanel is not a function
+ ❯ tests/db/privacy-requests.test.ts:90:21
+     88|   it("registrar, listar (atrasado), andar e fechar; fechado não reabre…
+     89|     const { registerRequestFromPanel, changeRequestStatusFromPanel, li…
+     90|     const r = await registerRequestFromPanel!(admin, { email: "outro-l…
+       |                     ^
+     91|     const list = await listPrivacyRequests!(admin, { filter: "open" },…
+     92|     const mine = list.find((x) => x.id === r.id)!;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > G-16 (PR-L0b): só o e-mail mascarado em after.to daqui para a frente > sendOrderEmail grava a máscara
+AssertionError: expected 'mascara-l4@exemplo.com' to be 'm***@exemplo.com' // Object.is equality
+
+Expected: "m***@exemplo.com"
+Received: "mascara-l4@exemplo.com"
+
+ ❯ tests/db/privacy-requests.test.ts:163:44
+    161|     await sendOrderEmail(o.orderId, "order_placed");
+    162|     const a = await db.auditLog.findFirstOrThrow({ where: { action: "e…
+    163|     expect((a.after as { to: string }).to).toBe("m***@exemplo.com");
+       |                                            ^
+    164|   });
+    165| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > modo app: mensal acima de 12 (11 no Google Drive, pela lixeira) bloqueia em produção; dentro do teto, pronto
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:197:122
+    195|   const GD = { BACKUP_TARGET: "gdrive" };
+    196|   it("modo app: mensal acima de 12 (11 no Google Drive, pela lixeira) …
+    197|     expect((await check({ ...PROD, BACKUP_TARGET: "dir", BACKUP_RETENT…
+       |                                                                                                                          ^
+    198|     expect((await check({ ...PROD, ...GD, BACKUP_KEEP_MONTHLY: "12" })…
+    199|     expect((await check({ ...PROD, ...GD, BACKUP_KEEP_MONTHLY: "11" })…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > modo provider (S3): sem a declaração do ciclo de vida, bloqueia; com data e nome, pronto
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:203:69
+    201|   });
+    202|   it("modo provider (S3): sem a declaração do ciclo de vida, bloqueia;…
+    203|     expect((await check({ ...PROD, BACKUP_TARGET: "s3" }))?.status).to…
+       |                                                                     ^
+    204|     expect((await check({ ...PROD, BACKUP_TARGET: "s3", BACKUP_LIFECYC…
+    205|     expect((await check({ ...PROD, BACKUP_TARGET: "s3", BACKUP_LIFECYC…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > prova observada: o backup mais velho visto no destino com mais de 12 meses bloqueia
+AssertionError: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:209:82
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > fora de produção, aviso em vez de bloqueio
+AssertionError: expected undefined to be 'WARNING' // Object.is equality
+
+- Expected: 
+"WARNING"
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:214:138
+    212|   });
+    213|   it("fora de produção, aviso em vez de bloqueio", async () => {
+    214|     expect((await check({ NODE_ENV: "development", BACKUP_TARGET: "dir…
+       |                                                                                                                                          ^
+    215|   });
+    216|   it("backup.sh local recusa RETENTION_DAYS acima de 365", () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > backup.sh local recusa RETENTION_DAYS acima de 365
+AssertionError: trava dos 365 dias no backup.sh: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/privacy-requests.test.ts:218:87
+    216|   it("backup.sh local recusa RETENTION_DAYS acima de 365", () => {
+    217|     const sh = readFileSync(path.join("scripts", "ops", "backup.sh"), …
+    218|     expect(sh.includes('RETENTION_DAYS" -gt 365'), "trava dos 365 dias…
+       |                                                                                       ^
+    219|   });
+    220|   it("D-12 desligado em produção: aviso para ligar depois de publicar …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/32]⎯
+
+ FAIL  tests/db/privacy-requests.test.ts > D-11: prontidão bloqueia backup acima de 12 meses > D-12 desligado em produção: aviso para ligar depois de publicar o parágrafo
+AssertionError: expected undefined to be 'WARNING' // Object.is equality
+
+- Expected: 
+"WARNING"
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-requests.test.ts:222:23
+    220|   it("D-12 desligado em produção: aviso para ligar depois de publicar …
+    221|     const c = (await runReadiness({ ...PROD } as never)).checks.find((…
+    222|     expect(c?.status).toBe("WARNING");
+       |                       ^
+    223|     const on = (await runReadiness({ ...PROD, CUSTOMER_LOGIN_IP_LOG: "…
+    224|     expect(on?.status).toBe("READY");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > o job está no worker, com trava própria > privacy-retention no JOBS, lockKey único, no máximo a cada 6 h
+AssertionError: job privacy-retention registrado: expected undefined to be truthy
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-retention.test.ts:80:51
+     78|     const { JOBS } = await runner();
+     79|     const j = JOBS?.find((x) => x.name === "privacy-retention");
+     80|     expect(j, "job privacy-retention registrado").toBeTruthy();
+       |                                                   ^
+     81|     expect(new Set(JOBS!.map((x) => x.lockKey)).size).toBe(JOBS!.lengt…
+     82|     expect(j!.everySeconds).toBeLessThanOrEqual(21_600);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > depois de 6 meses + folga, sem atividade e sem pedido pago: anonimizado com a lápide do L2
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:110:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > a cobrança desconhecida conta como ADIADA na auditoria da rodada (sem e-mail)
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ tests/db/privacy-retention.test.ts:133:27
+    131|     const run1 = await db.auditLog.findFirst({ where: { action: "priva…
+    132|     const after = run1?.after as { counts?: Counts; dryRun?: boolean }…
+    133|     expect(after?.dryRun).toBe(false);
+       |                           ^
+    134|     expect(after?.counts?.guests?.deferred).toBeGreaterThanOrEqual(1);
+    135|     expect(JSON.stringify(after)).not.toMatch(/@exemplo\.com/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > rodar de novo não faz nada novo (idempotente)
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:138:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > ensaio (--ensaio): conta, mas não muda nenhuma linha nem arquivo
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:268:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio)
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:278:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > armazenamento com erro (≠ não existe): o item fica INTEIRO para a próxima rodada
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:283:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > queda depois do 1º item: ele fica feito; a rodada seguinte termina o resto
+AssertionError: expected [Function] to throw error including 'queda simulada' but got 'runRetention existe: expected \'undef…'
+
+Expected: "queda simulada"
+Received: "runRetention existe: expected 'undefined' to be 'function' // Object.is equality"
+
+ ❯ tests/db/privacy-retention.test.ts:290:5
+    288|   it("queda depois do 1º item: ele fica feito; a rodada seguinte termi…
+    289|     let n = 0;
+    290|     await expect(run({ afterItem: async (c) => { if (c === "quotes" &&…
+       |     ^
+    291|     expect(await db.quote.count({ where: { email: { endsWith: "@anonim…
+    292|     await run();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > arquivo já apagado e queda antes do commit: a próxima rodada acha 'não existe' e termina
+AssertionError: runRetention existe: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ run tests/db/privacy-retention.test.ts:33:54
+     31| async function run(o: RunOpts = {}) {
+     32|   const { runRetention } = await svc();
+     33|   expect(typeof runRetention, "runRetention existe").toBe("function");
+       |                                                      ^
+     34|   const now = o.now ?? NOW;
+     35|   return runRetention!({ dbNow: now, ...o, now });
+ ❯ tests/db/privacy-retention.test.ts:298:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > relógio do app e do banco desencontrados (> 5 min): recusa sem mudar nada
+TypeError: runRetention is not a function
+ ❯ tests/db/privacy-retention.test.ts:304:21
+    302|     const q = await quote("relogio@exemplo.com", "expired", 400);
+    303|     const { runRetention } = await svc();
+    304|     const r = await runRetention!({ now: NOW, dbNow: new Date(NOW.getT…
+       |                     ^
+    305|     expect(r.status).toBe("refused");
+    306|     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > sem `now` injetado, o relógio do banco vale (o job de verdade não muda nada recente)
+TypeError: runRetention is not a function
+ ❯ tests/db/privacy-retention.test.ts:312:21
+    310|     const q = await db.quote.create({ data: { name: "Hoje", email: "ho…
+    311|     const { runRetention } = await svc();
+    312|     const r = await runRetention!({});
+       |                     ^
+    313|     expect(r.status).toBe("ok");
+    314|     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > trava: o comando e o worker nunca rodam juntos > com a trava do job segura, o comando pula a rodada
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/privacy-retention.test.ts:323:47
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/32]⎯
+
+ FAIL  tests/db/privacy-retention.test.ts > trava: o comando e o worker nunca rodam juntos > opções numa lista fechada
+TypeError: cliMod.runPrivacyRetention is not a function
+ ❯ tests/db/privacy-retention.test.ts:337:25
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/32]⎯
+
+ Test Files  2 failed (2)
+      Tests  26 failed | 1 passed | 18 skipped (45)
+   Start at  04:29:29
+   Duration  13.92s (transform 1.51s, setup 75ms, collect 5.19s, tests 7.99s, environment 0ms, prepare 261ms)
+

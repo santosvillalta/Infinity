@@ -83,8 +83,8 @@ export async function finishGoogleSignIn(q: { code?: string | null; state?: stri
   if (!r.ok) return { ok: false, reason: r.error === "provider_unavailable" ? "provider" : "invalid" };
   if (!r.identity.emailVerified || !sameSecret(r.identity.nonce, saved.nonce)) return { ok: false, reason: "invalid" };
   let signed: Awaited<ReturnType<typeof signInWithVerifiedEmail>>;
-  // B-5 (auditoria de 23/10/2026): erro de banco (40P01, 2º P2002, banco fora) vira a recusa neutra, nunca um 500
-  try { signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google"); }
+  // B-5 (auditoria de 23/10/2026): erro de banco (40P01, 2º P2002, banco fora) vira a recusa neutra, nunca um 500. D-12: o IP vai junto
+  try { signed = await signInWithVerifiedEmail({ email: r.identity.email, name: r.identity.name }, "google", { ip: ctx.ip }); }
   catch (e) { console.warn(`[google] falha ao entrar: ${(e as Error)?.name ?? "erro"}`); return { ok: false, reason: "provider" }; }
   if (!signed.ok) return signed.reason === "code" ? { ok: false, reason: "code", ticket: signed.ticket, back: saved.back } : { ok: false, reason: "invalid" };
   return { ok: true, session: signed.session, back: saved.back, created: signed.created };

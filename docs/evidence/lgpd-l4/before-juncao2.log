@@ -1,0 +1,24 @@
+# Revisão da junção do #102 (fb7f810, comentário 6370585259) — testes novos rodados ANTES das correções. Esperado: falham MÉDIA-1 (painel muda linha da Minha conta), MÉDIA-2 (falha do registro desfaz o cancelamento e o 'não fui eu') e as baixas; o 'duas exclusões' já passa (o sistema já fechava a linha certa — fica como prova).
+ × tests/db/privacy-l4-join2.test.ts > MÉDIA-1 — o painel não muda à mão um pedido da Minha conta; o sistema fecha a linha certa > 'Cancelado', 'Recusado' ou 'Atendido' pelo painel numa linha da Minha conta: recusado, nada muda
+   → promise resolved "{ number: 1, status: 'cancelled' }" instead of rejecting
+ × tests/db/privacy-l4-join2.test.ts > MÉDIA-1 — o painel não muda à mão um pedido da Minha conta; o sistema fecha a linha certa > a tela não mostra o 'Mudar a situação' para as linhas da Minha conta
+   → expected 'import { requireCurrentUser } from "@…' to match /r\.channel !== "account"/
+ ✓ tests/db/privacy-l4-join2.test.ts > MÉDIA-1 — o painel não muda à mão um pedido da Minha conta; o sistema fecha a linha certa > duas exclusões da mesma conta (a 1ª cancelada, a 2ª executada): cada linha fecha com o SEU desfecho
+ × tests/db/privacy-l4-join2.test.ts > MÉDIA-2 — uma falha do registro nunca desfaz o cancelamento nem o 'não fui eu' > cancelar pela conta com o registro fora do ar: a exclusão é CANCELADA mesmo assim (o pedido fica em andamento, visível)
+ × tests/db/privacy-l4-join2.test.ts > MÉDIA-2 — uma falha do registro nunca desfaz o cancelamento nem o 'não fui eu' > cancelar pelo link com o registro fora do ar: cancelada
+ × tests/db/privacy-l4-join2.test.ts > MÉDIA-2 — uma falha do registro nunca desfaz o cancelamento nem o 'não fui eu' > 'não fui eu' com o registro fora do ar: o e-mail volta, as sessões caem e a exclusão do invasor é cancelada
+ × tests/db/privacy-l4-join2.test.ts > baixas da revisão da junção > 'não fui eu' desfaz a troca: a 'Correção' deixa de ser 'Atendido' e não guarda mais o e-mail do invasor
+   → expected { …(16) } to match object { status: 'cancelled', …(2) }
+ × tests/db/privacy-l4-join2.test.ts > baixas da revisão da junção > número do registro repetido (sequência atrasada): a exclusão NÃO responde 'já pendente' — dá erro e nada fica pendente
+   → promise resolved "{ ok: false, reason: 'pending' }" instead of rejecting
+ × tests/db/privacy-l4-join2.test.ts > baixas da revisão da junção > fila da equipe: a exclusão em andamento da Minha conta (o sistema resolve) fica fora de 'Em aberto' — na aba própria; atrasada, volta à fila
+   → expected [ …(4) ] to not include '8e12fbf4-9c94-4b9c-8664-a1c1b4dfd135'
+ × tests/db/privacy-l4-join2.test.ts > baixas da Prontidão > rodada de verdade velha em produção com `on`: BLOQUEADO (o worker parou e a política promete os prazos)
+   → expected 'WARNING' to be 'BLOCKED' // Object.is equality
+ × tests/db/privacy-l4-join2.test.ts > baixas da Prontidão > 25 recusas por 'chave' depois não escondem a rodada velha
+   → expected 'READY' to be 'BLOCKED' // Object.is equality
+ × tests/db/privacy-l4-join2.test.ts > baixas da Prontidão > chave ligada (`on`) mas a última rodada foi ENSAIO: ATENÇÃO (a limpeza de verdade ainda não rodou)
+   → expected 'READY' to be 'WARNING' // Object.is equality
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  11 failed | 1 passed (12)

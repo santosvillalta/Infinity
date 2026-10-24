@@ -15,6 +15,7 @@ import { isProductionRuntime } from "@/lib/runtime-env";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { executeAnonymization, previewAnonymization, recordRefusal } from "@/modules/privacy/privacy-anonymize.service";
 import { exportTombstones } from "@/modules/privacy/privacy-tombstones.service";
+import { findRequestForCommand, parseRequestRef, recordPrivacyRequest, requestLabel, updateRequestFromCommand } from "@/modules/privacy/privacy-requests.service";
 import { destinationFromEnv } from "@/modules/backup/setup";
 import { termSafe } from "@/modules/ops/security-audit";
 import { restoreLockConflict } from "@/modules/auth/admin-mfa.service";
@@ -100,9 +101,31 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
       return 1;
     }
   }
+  // PR-L4 (R-08_L4 §3): `--pedido LGPD-<n>` confere ANTES de qualquer coisa que o pedido existe, está aberto e é DESTE e-mail (HMAC igual);
+  // texto livre continua valendo (e vira uma linha nova no registro, sem o texto)
+  const ref = parseRequestRef(a.pedido);
+  let linked: { id: string; number: number } | null = null;
+  if (ref !== null) {
+    const f = await findRequestForCommand(db, { number: ref, email: a.email, kinds: ["anonymize"] });
+    if (!f.ok) { err(`Recusado: ${f.error}. Nada foi mudado.`); return 2; }
+    linked = f;
+  }
+  const register = async (status: "in_progress" | "done", detail: Record<string, unknown>, customerId: string | null) => {
+    try {
+      if (linked) {
+        // B-5 da revisão do #102: pedido fechado no painel enquanto o comando rodava não muda — e o terminal diz isso
+        if (!(await updateRequestFromCommand(db, linked.id, { status, detail, operator: a.operador }))) { out(`Registro: ${requestLabel(linked.number)} já estava fechado no painel — nada mudou nele; confira a situação na tela.`); return; }
+      } else linked = await recordPrivacyRequest(db, { kind: "anonymize", channel: "terminal", email: a.email, customerId, status, detail, operator: a.operador });
+      out(`Registro: ${requestLabel(linked.number)} — ${status === "done" ? "atendido" : "continua aberto (motivos anotados)"}.`);
+    } catch { err("ATENÇÃO: o registro de pedidos não foi atualizado — anote na tela Pedidos de privacidade."); }
+  };
   const now = deps.now ?? new Date();
   const pre = await previewAnonymization(a.email, now);
-  if (pre.status === "already") { out(`Já anonimizado (este e-mail) em ${pre.at.toISOString().slice(0, 10)} — nada a fazer.`); return 0; }
+  if (pre.status === "already") {
+    out(`Já anonimizado (este e-mail) em ${pre.at.toISOString().slice(0, 10)} — nada a fazer.`);
+    if (linked) await register("done", { alreadyAnonymizedAt: pre.at.toISOString() }, null);
+    return 0;
+  }
   if (pre.status === "not_found") {
     await recordRefusal({ operador: a.operador, pedido: a.pedido, email: a.email, customerId: null, reasons: ["nenhum cadastro, pedido ou orçamento com esse e-mail"] }).catch(() => undefined);
     err("Nenhum cadastro, pedido ou orçamento com esse e-mail. Nada foi mudado (a tentativa fica na auditoria, sem o e-mail).");
@@ -112,6 +135,7 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
     await recordRefusal({ operador: a.operador, pedido: a.pedido, email: a.email, customerId: pre.customerId, reasons: pre.reasons }).catch(() => undefined);
     err("Recusado — ainda não dá para anonimizar (R-08 §14.3). Nada foi mudado. Resolva e rode de novo:");
     for (const r of pre.reasons) err(`  - ${r}`);
+    if (linked) await register("in_progress", { lastRefusal: { at: now.toISOString(), motivos: pre.reasons.slice(0, 30) } }, pre.customerId);
     return 1;
   }
   out([
@@ -138,15 +162,21 @@ export async function runPrivacyAnonymize(argv: string[], io: Io = {}, deps: Dep
     if (isConcurrencyAbort(e)) { err("O banco derrubou esta tentativa por concorrência (outra operação no mesmo pedido ao mesmo tempo). Nada foi mudado: rode o comando de novo."); return 1; }
     throw e;
   }
-  if (r.status === "already") { out(`Já anonimizado (este e-mail) em ${r.at.toISOString().slice(0, 10)} — nada a fazer.`); return 0; }
+  if (r.status === "already") {
+    out(`Já anonimizado (este e-mail) em ${r.at.toISOString().slice(0, 10)} — nada a fazer.`);
+    if (linked) await register("done", { alreadyAnonymizedAt: r.at.toISOString() }, null);
+    return 0;
+  }
   if (r.status === "not_found") { err("Nada mais com esse e-mail (mudou enquanto você confirmava). Nada foi mudado."); return 1; }
   if (r.status === "refused") {
     err("Recusado na conferência final (algo mudou enquanto você confirmava). Nada foi mudado:");
     for (const x of r.reasons) err(`  - ${x}`);
+    if (linked) await register("in_progress", { lastRefusal: { at: now.toISOString(), motivos: r.reasons.slice(0, 30) } }, r.customerId);
     return 1;
   }
   if (r.status === "aborted") { err("Nada foi mudado (a conferência final recusou)."); return 1; }   // só com `guard` (PR-L3); o comando não usa
   const c = r.counts;
+  await register("done", { anonymizedAt: now.toISOString(), lapide: r.tombstoneId, contagens: c }, r.customerId);
   out(`Anonimizado. Pedidos com o e-mail trocado: ${c.pedidos} · orçamentos: ${c.orcamentos} · conversas: ${c.conversas} · pós-vendas: ${c.posVendas} · arquivos apagados: ${c.arquivos - r.filesPending} · auditorias com o destinatário trocado: ${c.auditoriasTrocadas} · registros de estatística apagados: ${c.estatisticasApagadas}.`);
   if (r.filesPending) err(`ATENÇÃO: ${r.filesPending} arquivo(s) não saíram do armazenamento agora. Rode \`pnpm ops:privacy-tombstones --exportar\` para tentar de novo (a prontidão avisa).`);
   try {

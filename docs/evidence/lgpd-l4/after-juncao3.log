@@ -1,0 +1,13 @@
+# Ajuste da aprovação do #102 (0117d5e) — DEPOIS: junção (join, join2, join3), conta L3 (3 arquivos) e ops. ops.test.ts rodado com SEED_ADMIN_PASSWORD do CI: só as 2 falhas conhecidas do Windows (CRLF; export.sh sem o zip).
+ ✓ tests/db/privacy-l4-join3.test.ts > a recusa do painel diz o que fazer de verdade > pedido da Minha conta: a mensagem NÃO manda anonimizar pelo comando e fala em conferir a exclusão
+ ✓ tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > fecha cada linha aberta com o desfecho da SUA exclusão; a pendente fica; uma 2ª rodada não muda nada
+ ✓ tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > exclusão 'concluída' mas a conta NÃO está excluída: não vira 'Atendido' (fica para a equipe ver)
+ ✓ tests/db/privacy-l4-join3.test.ts > reconciliador no job privacy-deletions > linha da Minha conta sem exclusão ligada (registro manual, cópia, correção): o reconciliador não toca
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 6 passed (7)
+      Tests  5 failed | 75 passed (80)
+## ops.test.ts com o ambiente do CI
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)

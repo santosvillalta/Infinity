@@ -14,6 +14,7 @@ import { run as reconcileRefunds } from "./reconcile-refunds";
 import { run as checkoutPro } from "./checkout-pro";
 import { run as paymentReminders } from "./payment-reminders";
 import { run as securityAlerts } from "./security-alerts";
+import { run as privacyRetention, PRIVACY_RETENTION_LOCK } from "./privacy-retention";
 import { run as privacyDeletions } from "./privacy-deletions";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
@@ -49,6 +50,9 @@ export const JOBS: JobDef[] = [
   // LGPD, PR-L3 (R-08 §15.4): exclusões pedidas pela conta, depois dos 7 dias (o serviço do PR-L2 reconfere tudo na hora); e o prazo do
   // "não fui eu" das trocas de e-mail. No máximo 10 exclusões por rodada
   { name: "privacy-deletions", lockKey: 22_031, everySeconds: 3600, run: privacyDeletions },
+  // LGPD, PR-L4: guarda e limpeza por prazo (D-3, D-5, D-6, D-12, G-16) — PRIVACY_RETENTION: padrão ENSAIO (só conta); `on` limpa. Teto de 90 s
+  // (o loop é sequencial: os jobs de dinheiro não esperam por minutos); nunca dinheiro em dúvida; só contagens no log
+  { name: "privacy-retention", lockKey: PRIVACY_RETENTION_LOCK, everySeconds: 21_600, run: privacyRetention },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

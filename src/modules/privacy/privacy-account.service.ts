@@ -17,6 +17,7 @@ import { consumeSessionCode, issueSessionCode, resolveCustomerSession } from "@/
 import { sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { sendPrivacyOwnerNotice } from "@/modules/notifications/owner-notices";
 import { buildPrivacyExport, privacyExportText, recordPrivacyExport } from "./privacy-export.service";
+import { recordPrivacyRequest, updateAccountDeletionRequest } from "./privacy-requests.service";
 import { anonymizationBlockers, executeAnonymization, resolveSubject } from "./privacy-anonymize.service";
 import { exportTombstones } from "./privacy-tombstones.service";
 import { destinationFromEnv } from "@/modules/backup/setup";
@@ -63,6 +64,9 @@ export async function downloadMyData(sessionToken: unknown, format: "txt" | "jso
   const a = built.arquivo;
   await recordPrivacyExport({ operador: privacyAccount.download.operator, email: c.email, customerId: c.id, encontrado: true,
     contagens: { pedidos: a.pedidos.length, orcamentos: a.orcamentos.length, conversas: a.conversas.length, enderecos: a.enderecos.length } });
+  // PR-L4 (registro dos pedidos): a cópia pedida e entregue pela Minha conta — também ANTES do arquivo (sem o registro, nada sai)
+  await recordPrivacyRequest(db, { kind: "export", channel: "account", email: c.email, customerId: c.id, status: "done",
+    detail: { exportedAt: now.toISOString(), formato: format, arquivo: "conta" }, now });
   void sendAccountSecurityEmail(c.email, { kind: "data_exported" });
   const stamp = now.toISOString().slice(0, 10);
   return format === "json"
@@ -130,8 +134,15 @@ export async function confirmDeletion(sessionToken: unknown, raw: { code?: unkno
     const r = await tx.accountDeletionRequest.create({ data: { customerId: c.id, requestedAt: clock!.at, executeAfter, cancelTokenHash: tokenHash(token) }, select: { id: true } });
     await audit({ actorType: "customer", actorId: c.id, action: "privacy.deletion.requested", entityType: "customer", entityId: c.id,
       after: { pedido: r.id, executarDepoisDe: executeAfter.toISOString() } }, tx);
+    // PR-L4 (registro dos pedidos): a exclusão pedida pela conta entra no registro, ligada a esta exclusão; o job (ou o cancelamento) a fecha
+    await recordPrivacyRequest(tx, { kind: "anonymize", channel: "account", email: c.email, customerId: c.id, status: "in_progress",
+      detail: { exclusao: r.id, executarDepoisDe: executeAfter.toISOString() }, receivedAt: clock!.at, now: clock!.at });
     return r;
-  }).catch((e) => { if ((e as { code?: string })?.code === "P2002") return null; throw e; });   // índice único parcial: a outra aba ganhou
+  }).catch((e) => {   // índice único parcial: a outra aba ganhou. O número único do REGISTRO (sequência atrasada) não é "já pendente": erro de verdade
+    const p = e as { code?: string; meta?: { modelName?: string } };
+    if (p?.code === "P2002" && p.meta?.modelName !== "PrivacyRequest") return null;
+    throw e;
+  });
   if (!created) return { ok: false, reason: "pending" };
   if (created === "recent_change") return { ok: false, reason: "recent_change" };
   void sendAccountSecurityEmail(c.email, { kind: "deletion_requested", date: dateBr(executeAfter), url: `${site()}${privacyAccount.paths.cancelDeletion}?t=${token}` });
@@ -146,8 +157,42 @@ async function cancelWhere(where: { id: string }, via: "conta" | "link", actor: 
     await audit({ actorType: actor.type, actorId: actor.type === "customer" ? actor.id : null, action: "privacy.deletion.cancelled", entityType: "customer", entityId: r.customerId, after: { pedido: where.id, via } }, tx);
     return r.customerId;
   });
+  // MÉDIA-2 da revisão da junção (6370585259): o registro só DEPOIS do commit — uma falha dele nunca desfaz o cancelamento (no Postgres,
+  // um erro dentro da transação a aborta inteira; um try/catch em volta não bastaria). Falhou: o pedido fica "em andamento" e volta à fila no prazo
+  if (customerId) await closeCancelledInRegistry([where.id], via);
   if (customerId) await notifyDeletionCancelled(customerId);
   return !!customerId;
+}
+
+/** PR-L4: fecha como "Cancelado" os pedidos do registro ligados às exclusões já canceladas (DEPOIS do commit; falha só avisa no log). */
+export async function closeCancelledInRegistry(deletionIds: string[], via: string) {
+  for (const id of deletionIds) {
+    try { await updateAccountDeletionRequest(db, id, { status: "cancelled", detail: { canceladoVia: via } }); }
+    catch (e) { console.warn(`[privacidade] registro do pedido da exclusão ${id.slice(0, 8)} não atualizado: ${(e as Error)?.name ?? "erro"}`); }
+  }
+}
+
+/**
+ * Reconciliador (aprovação 6371761655 do #102): o registro é gravado DEPOIS do commit — se falhou, a linha da Minha conta ficou "em
+ * andamento" com a exclusão já resolvida. Roda no job `privacy-deletions`: cada linha aberta ligada a uma exclusão (`detail.exclusao`) fecha
+ * com o desfecho DELA. "Concluída" só vira "Atendido" se a conta está de fato excluída; pendente e sem ligação não mudam.
+ */
+export async function reconcileAccountRegistry(now = new Date()) {
+  const out = { cancelados: 0, atendidos: 0, recusados: 0 };
+  const open = await db.$queryRaw<{ id: string; exclusao: string }[]>`SELECT id::text, detail->>'exclusao' AS exclusao FROM privacy_requests
+    WHERE channel = 'account' AND kind = 'anonymize' AND status IN ('open', 'in_progress') AND detail ? 'exclusao' ORDER BY number LIMIT 500`;
+  for (const r of open) {
+    const d = await db.accountDeletionRequest.findUnique({ where: { id: r.exclusao }, select: { id: true, status: true, cancelledVia: true, finishedAt: true, blockReasons: true,
+      customer: { select: { deletedAt: true } } } }).catch(() => null);   // id inválido no `detail` → não toca
+    if (!d || d.status === "pending") continue;
+    const at = (d.finishedAt ?? now).toISOString();
+    try {
+      if (d.status === "cancelled" && (await updateAccountDeletionRequest(db, d.id, { status: "cancelled", detail: { canceladoVia: d.cancelledVia ?? "?", reconciliado: true }, now }))) out.cancelados++;
+      else if (d.status === "done" && d.customer.deletedAt && (await updateAccountDeletionRequest(db, d.id, { status: "done", detail: { alreadyAnonymizedAt: at, reconciliado: true }, now }))) out.atendidos++;
+      else if (d.status === "blocked" && (await updateAccountDeletionRequest(db, d.id, { status: "refused", detail: { motivos: d.blockReasons.slice(0, 30), recusadoEm: at, reconciliado: true }, now }))) out.recusados++;
+    } catch (e) { console.warn(`[privacidade] reconciliação do pedido ${r.id.slice(0, 8)} falhou: ${(e as Error)?.name ?? "erro"}`); }
+  }
+  return out;
 }
 
 /** B-A3 da revisão do #103: todo cancelamento (conta, link, "não fui eu") avisa o e-mail da conta — uma sessão roubada não cancela em silêncio. */
@@ -210,10 +255,17 @@ export async function runDueDeletions(now = new Date(), t: { beforeGuard?: () =>
   return out;
 }
 
+/** PR-L4: fecha o pedido do registro ligado à exclusão. Falha aqui não desfaz nada: o pedido fica aberto e o painel mostra o prazo. */
+async function closeRegistry(deletionId: string, status: "done" | "refused", detail: Record<string, unknown>, now: Date) {
+  try { await updateAccountDeletionRequest(db, deletionId, { status, detail, now }); }
+  catch (e) { console.warn(`[privacidade] registro do pedido da exclusão ${deletionId.slice(0, 8)} não atualizado: ${(e as Error)?.name ?? "erro"}`); }
+}
+
 async function blockRequest(r: { id: string; customerId: string }, now: Date, reasons: string[], out: RunResult, email: string | null, notice: "deletion_blocked" | "deletion_held" = "deletion_blocked") {
   const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "blocked", finishedAt: now, blockReasons: reasons.slice(0, 30) } });
   if (!n.count) return;
   out.blocked++;
+  await closeRegistry(r.id, "refused", { motivos: reasons.slice(0, 30), recusadoEm: now.toISOString() }, now);
   await audit({ actorType: "system", action: "privacy.deletion.blocked", entityType: "customer", entityId: r.customerId, after: { pedido: r.id, motivos: reasons.slice(0, 30) } });
   if (email) void sendAccountSecurityEmail(email, { kind: "deletion_blocked" });
   void sendPrivacyOwnerNotice(notice);
@@ -223,7 +275,8 @@ async function blockRequest(r: { id: string; customerId: string }, now: Date, re
 async function runOne(r: { id: string; customerId: string }, now: Date, t: { beforeGuard?: () => Promise<void> }, out: RunResult): Promise<boolean> {
   const c = await db.customer.findUnique({ where: { id: r.customerId }, select: { email: true, deletedAt: true } });
   if (!c || c.deletedAt) {   // o dono anonimizou pelo comando (a lápide já concluiu a exclusão) ou a linha sumiu
-    await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
+    const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
+    if (n.count) await closeRegistry(r.id, "done", { alreadyAnonymizedAt: now.toISOString() }, now);
     return false;
   }
   await t.beforeGuard?.();
@@ -238,6 +291,7 @@ async function runOne(r: { id: string; customerId: string }, now: Date, t: { bef
     } });
   if (res.status === "done") {
     out.done++;
+    await closeRegistry(r.id, "done", { anonymizedAt: now.toISOString(), lapide: res.tombstoneId }, now);
     void sendAccountSecurityEmail(c.email, { kind: "deletion_done" });   // o endereço lido ANTES: depois do commit ele não existe mais
     return true;
   }
@@ -250,7 +304,9 @@ async function runOne(r: { id: string; customerId: string }, now: Date, t: { bef
   if (res.status === "aborted") { out.aborted++; return false; }
   // already / not_found — B-A1 da revisão do #103: só conclui se ESTE cadastro está de fato excluído; senão, bloqueia e avisa o dono
   const after = await db.customer.findUnique({ where: { id: r.customerId }, select: { deletedAt: true } });
-  if (!after || after.deletedAt) await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
-  else await blockRequest(r, now, ["o titular não foi encontrado pelo e-mail da conta na hora da exclusão"], out, c.email);
+  if (!after || after.deletedAt) {
+    const n = await db.accountDeletionRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "done", finishedAt: now } });
+    if (n.count) await closeRegistry(r.id, "done", { alreadyAnonymizedAt: now.toISOString() }, now);
+  } else await blockRequest(r, now, ["o titular não foi encontrado pelo e-mail da conta na hora da exclusão"], out, c.email);
   return false;
 }

@@ -17,8 +17,10 @@
  *    (confirmação ou redefinição por código). A 1ª comprovação é auditada (`customer.email_verified` + nº de pedidos).
  *  - nada de senha, hash, código, token ou e-mail em log, auditoria ou analytics.
  */
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
+import { normalizeIp } from "@/lib/client-ip";
 import { db, Prisma } from "@/lib/db";
 import { serverSecret } from "@/lib/access-grant";
 import { env } from "@config/env";
@@ -107,7 +109,7 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
  * próprio: um hash simples se confirmaria por lista de e-mails. Mora aqui porque o segredo só é usado nos módulos de permissão e
  * de código (guarda do R-71, `order-access-callers.test.ts`).
  */
-export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice" | "email_change", email: string) =>
+export const auditEmailRef = (purpose: "privacy_export" | "privacy_anonymize" | "fiscal_notice" | "privacy_request" | "email_change", email: string) =>
   createHmac("sha256", secret()).update(`audit_email_ref|${purpose}|${email.trim().toLowerCase()}`).digest("hex").slice(0, 16);
 /**
  * LGPD, PR-L2 (G-19, D-10): marca pseudônima do e-mail para o limite de cupom por cliente sobreviver à anonimização. HMAC inteiro
@@ -393,7 +395,7 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
   // R-99: quem entrou com a senha da conta apaga a senha de um cadastro alheio que estivesse valendo
   if (c.pendingSignupHash) await db.customer.update({ where: { id: c.id }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
-  const session = await createSession(db, c.id);
+  const session = await createSession(db, c.id, { ip, method: "password" });
   return { status: "ok", customerId: c.id, session };
 }
 
@@ -435,7 +437,7 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
     await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now, pendingSignupHash: null, pendingSignupUntil: null, ...(typed.success ? { name: typed.data } : {}), ...cleared } });
     await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
     await markVerified(tx, c.id, "confirmation");
-    return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
+    return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id, { ip: ctx.ip, method: "email_code" }) };
   });
 }
 
@@ -466,16 +468,17 @@ export type VerifiedSignIn =
  * (6361035142, item 1): vale também quando NÃO há linha — sem isso, quem tinha o endereço antes criava a conta (pré-cadastro com sessão de
  * 30 dias) e a resposta (código × entrada direta) dizia se o e-mail tinha cadastro. No Gmail, entra direto (com ou sem linha).
  */
-export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
-  return verifiedSignIn(i, via, false);
+// LGPD D-12 (B-2 da revisão do #102): o IP é OBRIGATÓRIO aqui — todo caminho que abre sessão pelo Google (o retorno e o código) passa o seu
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google", login: { ip: string | null }): Promise<VerifiedSignIn> {
+  return verifiedSignIn(i, via, false, login);
 }
 
 /**
  * A regra em si. `codeProven` = a confirmação com o código (`signInWithGoogleCode`), DEPOIS de consumi-lo — interna (baixa 4 da revisão
- * do #101): nenhum chamador de fora (outro provedor, script) consegue pular o código.
+ * do #101): nenhum chamador de fora (outro provedor, script) consegue pular o código. `login.ip`: D-12 (o IP vai para o registro de login).
  */
-async function verifiedSignIn(i: { email: string; name: string | null }, via: "google", codeProven: boolean): Promise<VerifiedSignIn> {
-  const o = { codeProven };
+async function verifiedSignIn(i: { email: string; name: string | null }, via: "google", codeProven: boolean, login: { ip: string | null }): Promise<VerifiedSignIn> {
+  const o = { codeProven, ip: login?.ip ?? null };
   const email = emailSchema.safeParse(i.email);
   if (!email.success) return { ok: false, reason: "invalid" };
   const typed = nameSchema.safeParse(i.name ?? "");
@@ -513,7 +516,7 @@ async function verifiedSignIn(i: { email: string; name: string | null }, via: "g
       await tx.customer.updateMany({ where: { id, pendingSignupHash: { not: null } }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
     }
     await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created, ...(o.codeProven ? { comCodigo: true } : {}) } }, tx);
-    return { ok: true, customerId: id, session: await createSession(tx, id), created };
+    return { ok: true, customerId: id, session: await createSession(tx, id, { ip: o.ip, method: via }), created };
   });
   let r: Awaited<ReturnType<typeof attempt>>;
   try { r = await attempt(); }
@@ -555,7 +558,7 @@ export async function signInWithGoogleCode(raw: unknown, ticket: { token?: unkno
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "login", code.data, { browser: sessionTokenHash(ticket.token as string) }));
   if (!used.ok) return { ok: false, reason: used.locked ? "locked" : "invalid" };
   const name = nameSchema.safeParse(ticket?.name);
-  const r = await verifiedSignIn({ email: email.data, name: name.success ? name.data : null }, "google", true);
+  const r = await verifiedSignIn({ email: email.data, name: name.success ? name.data : null }, "google", true, { ip: ctx.ip });
   return r.ok ? { ok: true, customerId: r.customerId, session: r.session, created: r.created } : { ok: false, reason: "invalid" };
 }
 
@@ -861,10 +864,23 @@ export async function revokeQuoteViewerSession(token: string | null | undefined)
 }
 
 // ---------------------------------------------------------------- sessão
-async function createSession(tx: Prisma.TransactionClient | typeof db, customerId: string): Promise<Session> {
+/**
+ * LGPD D-12 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §5): IP + hora do login de cliente, 6 meses, sob sigilo (nenhuma tela mostra; a
+ * limpeza do PR-L4 apaga), só com `CUSTOMER_LOGIN_IP_LOG=on` (`customerLoginIpLogOn`). O IP é só o da origem confiável (`ctx.ip` vem de
+ * `resolveClientIp`); sem política de IP, nulo.
+ */
+export type LoginMethod = "password" | "email_code" | "google";
+
+async function createSession(tx: Prisma.TransactionClient | typeof db, customerId: string, login: { ip: string | null; method: LoginMethod }): Promise<Session> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + C.session.ttlDays * 86_400_000);
-  await tx.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
+  const write = async (c: Prisma.TransactionClient) => {
+    await c.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
+    // na MESMA transação da sessão: com a chave ligada, sessão sem registro não existe
+    // B-1 da revisão do #102: só um IP de verdade — o balde `ip-indisponivel:<origem>` do limite (proxy sem o cabeçalho) e lixo viram NULO
+    if (customerLoginIpLogOn()) await c.customerLoginEvent.create({ data: { id: randomUUID(), customerId, ip: (login.ip && normalizeIp(login.ip)) || null, method: login.method } });
+  };
+  if ("$transaction" in tx) await tx.$transaction(write); else await write(tx);
   return { token, expiresAt };
 }
 

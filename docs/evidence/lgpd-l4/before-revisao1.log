@@ -1,0 +1,72 @@
+# Revisão do #102 (fd737f9) — testes novos rodados ANTES das correções. Esperado: falham pelos motivos M-1..M-5 e das baixas.
+   × M-1 — corte fiscal pela data MAIS TARDIA do pedido > 09/01/2032: o pedido com pagamento/nota/estorno em 2027 FICA; o da virada (2026 em Brasília) sai 586ms
+     → expected 'Cliente removido' to be 'Cliente Teste' // Object.is equality
+   × M-1 — corte fiscal pela data MAIS TARDIA do pedido > comprador sem conta com estorno concluído no ano seguinte: fica até a guarda vencer pela data do estorno 429ms
+     → expected 'sem-conta-fiscal@exemplo.com' to match /^removido-[0-9a-f]{24}@anonimizado\.i…/
+   × M-2 — nenhuma chave de trava (advisory lock) repetida em src/ > as chaves numéricas são únicas e a do job não é a da varredura de alertas (22_021) 155ms
+     → chaves de trava repetidas: expected [ Array(1) ] to deeply equal []
+   × M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > sem a chave (padrão): o job roda como ENSAIO e não muda nada; a auditoria diz o modo 68ms
+     → expected undefined to be 'ensaio' // Object.is equality
+   × M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o serviço recusa limpar de verdade sem a chave ligada (defesa em profundidade) 31ms
+     → expected 'ok' to be 'refused' // Object.is equality
+   × M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > `off`: o job não faz nada; `on`: limpa 29ms
+     → expected undefined to be 'off' // Object.is equality
+   × M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > prontidão PRIVACY_RETENTION: em produção, AVISO enquanto não for `on` 263ms
+     → expected undefined to be 'WARNING' // Object.is equality
+   × M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o comando de verdade (sem --ensaio) é recusado sem a chave ligada 1540ms
+     → expected +0 to be 1 // Object.is equality
+   × M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > exclusão: o painel recusa 'Atendido'; cópia: só depois do arquivo gerado; correção: livre 78ms
+     → promise resolved "{ number: 1, status: 'done' }" instead of rejecting
+   × M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > o aviso de impacto diz que o botão não apaga nem exporta 2ms
+     → expected '{"stepUp":true,"label":"Mudar a situa…' to match /não apaga nem exporta/
+   × M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > comando sobre pedido JÁ fechado não muda nada e diz isso (B-5) 31ms
+     → expected undefined to be false // Object.is equality
+   × M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > prazo no dia do vencimento (à tarde): 'Vence hoje', não 'Atrasado 0 dia(s)'; recebimento 'amanhã' recusado (B-3, B-4) 18ms
+     → expected true to be false // Object.is equality
+   × M-5 — backup não observado nunca é 'pronto' > modo app sem observação do destino: BLOQUEADO (desconhecido não é 'no máximo 12 meses') 130ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × M-5 — backup não observado nunca é 'pronto' > observação recente dentro do teto: pronto; falha da retenção DEPOIS dela: BLOQUEADO 218ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × M-5 — backup não observado nunca é 'pronto' > modo provider (S3) declarado, sem observação: AVISO (nunca 'pronto') 92ms
+     → expected 'READY' to be 'WARNING' // Object.is equality
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B2: o arquivo só sai DEPOIS da reconferência sob a trava (o item deixou de valer → foto intacta) 92ms
+     → expected false to be true // Object.is equality
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B5: um item com erro não para a rodada (as outras categorias seguem); o erro fica contado 111ms
+     → actual value must be number or bigint, received "undefined"
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B4: lápide fora da lista de fora é exportada na rodada mesmo sem anonimização nova 63ms
+     → expected 1 to be +0 // Object.is equality
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B6: banco restaurado com a marca aberta (lápides não reaplicadas) → a rodada recusa sem mudar nada 92ms
+     → expected 'ok' to be 'refused' // Object.is equality
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B8: a rodada não segura o worker (teto de tempo ≤ 90 s; transação do item ≤ 30 s) 1ms
+     → expected 480000 to be less than or equal to 90000
+   × baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B10: 31/08 − 6 meses = 28/02 (não 03/03) 2ms
+     → expected '2027-03-03' to be '2027-02-28' // Object.is equality
+   × D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > senha: o balde `ip-indisponivel:<origem>` do limite vira nulo 121ms
+     → expected [ { …(2) } ] to deeply equal [ { ip: null, method: 'password' } ]
+   × D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > toda chamada de createSession e de signInWithVerifiedEmail em src/ passa o IP (o caminho do código do Google, do #101, também terá de passar) 1ms
+     → createSession(db, c.id, { ip, method: "password" }): expected 'db, c.id, { ip, method: "password" }' to match /ip:/
+⎯⎯⎯⎯⎯⎯ Failed Tests 23 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > 09/01/2032: o pedido com pagamento/nota/estorno em 2027 FICA; o da virada (2026 em Brasília) sai
+ FAIL  tests/db/privacy-l4-review.test.ts > M-1 — corte fiscal pela data MAIS TARDIA do pedido > comprador sem conta com estorno concluído no ano seguinte: fica até a guarda vencer pela data do estorno
+ FAIL  tests/db/privacy-l4-review.test.ts > M-2 — nenhuma chave de trava (advisory lock) repetida em src/ > as chaves numéricas são únicas e a do job não é a da varredura de alertas (22_021)
+ FAIL  tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > sem a chave (padrão): o job roda como ENSAIO e não muda nada; a auditoria diz o modo
+ FAIL  tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o serviço recusa limpar de verdade sem a chave ligada (defesa em profundidade)
+ FAIL  tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > `off`: o job não faz nada; `on`: limpa
+ FAIL  tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > prontidão PRIVACY_RETENTION: em produção, AVISO enquanto não for `on`
+ FAIL  tests/db/privacy-l4-review.test.ts > M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o comando de verdade (sem --ensaio) é recusado sem a chave ligada
+ FAIL  tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > exclusão: o painel recusa 'Atendido'; cópia: só depois do arquivo gerado; correção: livre
+ FAIL  tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > o aviso de impacto diz que o botão não apaga nem exporta
+ FAIL  tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > comando sobre pedido JÁ fechado não muda nada e diz isso (B-5)
+ FAIL  tests/db/privacy-l4-review.test.ts > M-4 — 'Atendido' de exclusão/cópia só com o registro do comando > prazo no dia do vencimento (à tarde): 'Vence hoje', não 'Atrasado 0 dia(s)'; recebimento 'amanhã' recusado (B-3, B-4)
+ FAIL  tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > modo app sem observação do destino: BLOQUEADO (desconhecido não é 'no máximo 12 meses')
+ FAIL  tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > observação recente dentro do teto: pronto; falha da retenção DEPOIS dela: BLOQUEADO
+ FAIL  tests/db/privacy-l4-review.test.ts > M-5 — backup não observado nunca é 'pronto' > modo provider (S3) declarado, sem observação: AVISO (nunca 'pronto')
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B2: o arquivo só sai DEPOIS da reconferência sob a trava (o item deixou de valer → foto intacta)
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B5: um item com erro não para a rodada (as outras categorias seguem); o erro fica contado
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B4: lápide fora da lista de fora é exportada na rodada mesmo sem anonimização nova
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B6: banco restaurado com a marca aberta (lápides não reaplicadas) → a rodada recusa sem mudar nada
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B8: a rodada não segura o worker (teto de tempo ≤ 90 s; transação do item ≤ 30 s)
+ FAIL  tests/db/privacy-l4-review.test.ts > baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B10: 31/08 − 6 meses = 28/02 (não 03/03)
+ FAIL  tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > senha: o balde `ip-indisponivel:<origem>` do limite vira nulo
+ FAIL  tests/db/privacy-l4-review.test.ts > D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > toda chamada de createSession e de signInWithVerifiedEmail em src/ passa o IP (o caminho do código do Google, do #101, também terá de passar)
+      Tests  23 failed | 3 passed (26)
