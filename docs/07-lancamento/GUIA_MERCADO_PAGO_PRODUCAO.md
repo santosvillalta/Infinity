@@ -43,12 +43,20 @@ estorno total. Confira no extrato e anote.
 ### 1.1 Autorização da compra-teste (frase pronta)
 
 A compra-teste mexe com dinheiro de verdade. Por isso ela precisa de uma autorização sua, com limites
-([`HOMOLOGACAO_R06.md`](../04-pagamentos/HOMOLOGACAO_R06.md) §7.2, "Trilha B"). Cole isto no chat do técnico, ajustando
-o que quiser:
+([`HOMOLOGACAO_R06.md`](../04-pagamentos/HOMOLOGACAO_R06.md) §7.2, "Trilha B").
 
-> Autorizo a compra-teste real do Mercado Pago na loja fechada: no máximo 2 compras, até R$ 5,00 cada, pagas por mim (Pix e
-> cartão de crédito meus), entre 25/10/2026 e 29/10/2026, operadas por mim. O técnico pode ligar e desligar o modo
-> homologação no servidor e ler o banco só para conferir (sem alterar nada).
+**Uma decisão sua está dentro dela.** O roteiro original pedia um servidor e um banco **só para o teste**. Este guia usa o
+**servidor de produção**, que ainda está fechado pela senha da porta e não tem cliente. É mais rápido e não custa outro
+servidor. Em troca, os pedidos de teste **ficam para sempre** no banco da loja: aparecem no histórico e no financeiro, marcados
+como teste. A alternativa é um servidor separado, que leva dias e custa mais. Recomendação técnica: usar o servidor de produção
+fechado.
+
+Cole isto no chat do técnico, ajustando o que quiser:
+
+> Autorizo a compra-teste real do Mercado Pago no servidor de produção, com a loja fechada pela senha da porta e o banco da
+> loja (os pedidos de teste ficam registrados): no máximo 2 compras, até R$ 5,00 cada, pagas por mim (Pix e cartão de crédito
+> meus), entre 25/10/2026 e 29/10/2026. Só eu ligo o modo homologação; o técnico pode desligá-lo e ler o banco só para
+> conferir (sem alterar nada).
 
 ## 2. Parte A — no site do Mercado Pago (no computador)
 
@@ -133,9 +141,12 @@ Agora ligue o modo homologação:
 ```powershell
 ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-pagamento homologacao
 ```
-- O comando confere se as chaves estão lá, explica o que vai fazer e pede para você digitar **HOMOLOGAR** (letras
-  maiúsculas). Digitou outra coisa? Nada muda.
-- Ele reinicia a loja sozinho e no fim mostra: `Pagamento online: HOMOLOGAÇÃO`, com cada chave como `definido`.
+- O comando confere se as chaves estão lá e se a **senha da porta está ligada** (com a loja aberta ele nunca liga). Depois
+  explica o que vai fazer e pede para você digitar **HOMOLOGAR** (letras maiúsculas). Digitou outra coisa? Nada muda.
+- Ele reinicia a loja sozinho e no fim mostra `No arquivo: HOMOLOGAÇÃO` e `Na loja rodando: igual ao arquivo`, com cada
+  chave como `definido`.
+- Enquanto estiver ligado, aparece um **ALERTA** ("pagamento online em HOMOLOGAÇÃO") ao entrar no servidor e nos comandos de
+  atualizar e de prontidão. Ele some quando você desligar.
 - Se ele recusar, a mensagem diz o que falta (por exemplo, "falta MP_WEBHOOK_SECRET"). Corrija e rode de novo.
 
 Para ver como está, a qualquer momento (não muda nada):
@@ -157,10 +168,18 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-pagamento e
 ## 6. Parte E — o produto de teste
 
 **Nunca mexa em produto de verdade** (preço, estoque ou foto) para fazer o teste.
-1. Painel da loja → **Produtos → Novo produto**.
-2. Nome: `TESTE R-06 — não comprar`. Preço: **R$ 2,00**. Estoque: **2**. Sem foto. Categoria: qualquer uma.
-3. Salve como **rascunho** e confira os dados.
-4. Mude para **ativo** só na hora da compra. A loja está fechada pela senha da porta: só quem tem a senha vê.
+1. Painel da loja → **Produtos → Novo produto**. Ele nasce como **Rascunho** (não aparece na loja).
+2. Na tela do produto, preencha o que a lista **"para publicar"** pede (cada item diz em que aba fica):
+   - **Informações:** nome `TESTE R-06 — não comprar`, um texto curto "Produto de teste. Não comprar." e desmarque
+     **"precisa de revisão"** depois de conferir.
+   - **Venda:** ative **uma opção de venda** (1 unidade) com preço no site de **R$ 2,00**.
+   - **Fotos:** a loja exige uma foto. Use uma foto **sua**, sem marca e sem produto real: por exemplo, uma folha de papel
+     com a palavra **TESTE** escrita.
+   - **Medidas:** peso e medidas pequenos (por exemplo, 100 g e 10 × 10 × 10 cm). Sem isso o frete não é calculado.
+   - **Estoque:** lance **2 unidades** na aba **Estoque**.
+   - Categoria: qualquer uma.
+3. Não copie nada de um produto de verdade (nem foto, nem texto, nem medidas).
+4. Clique em **Publicar na loja** só na hora da compra. A loja está fechada pela senha da porta: só quem tem a senha vê.
 
 ## 7. Parte F — compra 1: Pix de R$ 2,00
 
@@ -222,14 +241,18 @@ Ela prova o cartão, que é outra forma de pagamento.
 
 ## 10. Parte I — terminar
 
-1. Painel → produto de teste → **Arquivado**. Os pedidos de teste **ficam** no sistema: são registro de dinheiro e não se
-   apagam. Se o pedido tiver campo de observação interna, escreva "TESTE R-06".
+1. Painel → produto de teste → mude para **Arquivado** ("fora de linha; mantido pelo histórico"). Os pedidos de teste
+   **ficam** no sistema: são registro de dinheiro e não se apagam. Se o pedido tiver campo de observação interna, escreva
+   "TESTE R-06".
 2. Desligue o pagamento até o ajuste do código:
    ```powershell
    ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-pagamento desligar
    ```
-   Digite **DESLIGAR**. As chaves continuam no servidor, então a loja continua acompanhando qualquer pagamento que ainda
-   estivesse em andamento.
+   Digite **DESLIGAR**. No fim tem de aparecer `No arquivo: DESLIGADO` e `Na loja rodando: igual ao arquivo`. A partir daí
+   nenhum link de pagamento **novo** é aberto. Um link aberto há menos de 30 minutos ainda aparece e pode ser pago. Por isso,
+   desligue só depois de terminar as compras. As chaves continuam no servidor, então a loja segue acompanhando qualquer
+   pagamento que ainda estivesse em andamento.
+   - Se aparecer **"o pagamento CONTINUA LIGADO"** ou **ATENÇÃO**, o desligamento não valeu. Chame o técnico (§11).
 3. Nota fiscal: pergunte ao seu contador se a compra-teste devolvida no mesmo dia precisa de nota. Anote a resposta.
 4. Mande para a coordenação **as anotações, sem nenhuma chave**: data e hora de cada passo, número do pedido, número da
    operação do Mercado Pago, as formas de pagamento que apareceram, os tempos, o que chegou por e-mail e o que não chegou.
@@ -241,17 +264,19 @@ Ela prova o cartão, que é outra forma de pagamento.
 - Um PR pequeno grava esses valores e marca K1/K6 como provados, com revisão independente.
 - Aí vem o comando de **modo produção** (passo próprio, revisado). Só depois disso, e com o relatório assinado por você, entra
   a data da homologação (`MP_HOMOLOGATED_AT`). **Não preencha essa data antes.**
-- Na prontidão (`infinity-prontidao`), até lá é **normal** ver `PAYMENT_HOMOLOGATION` e `RUNTIME` como BLOCKED. Com o modo
-  homologação ligado, `CHECKOUT_PRO` e `MP_CREDENTIALS` também aparecem BLOCKED (é o esperado: "homologação em servidor de
-  produção"). `MP_WEBHOOK_SECRET` e `MP_WEBHOOK_URL` têm de estar READY.
+- Na prontidão (`infinity-prontidao`), até lá é **normal** ver `PAYMENT_HOMOLOGATION` como BLOCKED, e `RUNTIME` também
+  enquanto a homologação estiver ligada. `CHECKOUT_PRO` e `MP_CREDENTIALS` também aparecem BLOCKED. O `MP_CREDENTIALS` fala em
+  "credencial de conta de TESTE" mesmo com a conta real, porque o ambiente esperado continua `homologation` depois do
+  `desligar`, de propósito (§12.1). É esperado até o modo produção. `MP_WEBHOOK_SECRET` e `MP_WEBHOOK_URL` têm de estar READY.
 
 ## 11. Plano de volta (se algo der errado)
 
 | Situação | O que fazer |
 |---|---|
-| Qualquer coisa estranha durante o teste | `infinity-pagamento desligar` (digita DESLIGAR). Ninguém mais abre pagamento. O que estava em andamento continua acompanhado. Depois chame o técnico. |
+| Qualquer coisa estranha durante o teste | `infinity-pagamento desligar` (digita DESLIGAR). Nenhum link novo é aberto. Link aberto há menos de 30 minutos ainda pode ser pago. O que estava em andamento continua acompanhado. Depois chame o técnico. |
+| O `desligar` diz "o pagamento CONTINUA LIGADO" (atualização em andamento ou loja que não reiniciou) | Espere um minuto e rode de novo. Se repetir, o técnico **para o site** (`infinity-compose stop app`): sem o site no ar ninguém abre pagamento, e o trabalhador continua conferindo os pagamentos em andamento. O Mercado Pago reenvia os avisos quando o site voltar. |
 | Pedido não fica Pago | **Não** pague de novo e **não** cancele. O pagamento é conferido de novo sozinho (a cada 5 minutos na primeira hora). Chame o técnico. |
-| Pagou duas vezes o mesmo pedido | A loja mostra o 2º pagamento como pendência, sem estornar sozinha. Devolva **o pagamento a mais** pelo painel do Mercado Pago. |
+| Pagou duas vezes o mesmo pedido | O **primeiro** pagamento aprovado paga o pedido. O segundo aparece no pedido como **pendência** (pagamento sem vínculo), com o número da operação, e não é devolvido sozinho. Devolva **só o pagamento cujo número aparece na pendência**. Confira o número no Mercado Pago antes: se devolver o outro, o pedido fica estornado e a pendência continua. |
 | Suspeita de que uma chave vazou (colou no lugar errado, foto, chat) | 1) `infinity-pagamento desligar`. 2) No Mercado Pago, renove as credenciais de produção e, nos Webhooks, clique em **Restabelecer** na assinatura. 3) Ponha as novas com `infinity-segredo` (Parte C). As antigas deixam de valer. Ver [`PLANO_DE_EMERGENCIA.md`](PLANO_DE_EMERGENCIA.md). |
 | A loja não voltou depois do comando | O próprio comando avisa. Rode `infinity-pagamento desligar` e chame o técnico. |
 | O aviso do Mercado Pago chega errado ou alguém insiste no endereço do aviso | Não precisa fazer nada: sem a assinatura certa a loja recusa, e ela sempre consulta o Mercado Pago antes de mudar qualquer pedido. Para fechar a porta, o técnico volta o bloco do `05-proxy.sh` por PR e roda o script. |
@@ -275,16 +300,25 @@ Ela prova o cartão, que é outra forma de pagamento.
    pelo `instalar-comandos.sh`):
    - `homologacao`: põe `CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'` e `APP_ENV='homologation'`.
      Exige `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` e `MP_EXPECTED_ACCOUNT_ID` numérico. Recusa se já estiver em produção, com
-     `MP_HOMOLOGATED_AT` preenchido, com `APP_ENV` diferente de vazio/`homologation` ou com atualização incompleta (ALERTA).
-   - `desligar`: **só** `CHECKOUT_PRO_ENABLED='false'`. Token, conta e ambiente esperado ficam, porque a observação de sessões
-     e cobranças existentes depende do token (`checkoutProGatewayFor`) e o webhook de cobrança ainda não vista ou de
-     `merchant_order` usa `MP_EXPECTED_ENVIRONMENT` (`configuredEnvironment`). Com a flag desligada nenhuma sessão abre
-     (`checkoutProSetup`), mas o que está em andamento continua acompanhado.
+     `MP_HOMOLOGATED_AT` preenchido, com `APP_ENV` diferente de vazio/`homologation`, com `PAYMENT_DIRECT_CHARGE_ENABLED`
+     diferente de `'false'`, com atualização incompleta (conferida de novo **depois** da trava) ou se o site do nginx
+     (`/etc/nginx/sites-available/infinity`) **não** tiver `auth_basic "…"` ativo: com a loja aberta (fase 3) a homologação
+     nunca liga. Cria `/opt/infinity/alertas/ALERTA-pagamento-homologacao` (login, `infinity-atualizar`, prontidão).
+   - `desligar`: `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e `APP_ENV=''`. Token, conta e
+     `MP_EXPECTED_ENVIRONMENT` ficam, porque a observação de sessões e cobranças existentes depende do token
+     (`checkoutProGatewayFor`, que não olha `APP_ENV`) e o webhook de cobrança ainda não vista ou de `merchant_order` usa
+     `MP_EXPECTED_ENVIRONMENT` (`configuredEnvironment`). Com a flag desligada nenhuma sessão **nova** abre
+     (`checkoutProSetup`). Mas `getCheckoutProPublicState`/`deliverableUrl` não olham a flag: um link `open` continua na tela
+     até `termEndsAt` (≤ 30 min) e a preferência pode seguir pagável (K2 não provado; Pix até prazo + 30 min). O dinheiro que
+     entrar é observado. O ALERTA só some depois do reinício que deu certo.
+   - `estado` (e o fim de cada ação) compara o arquivo com a **loja rodando** (`docker compose exec -T app printenv` das 4
+     chaves sem segredo): arquivo trocado sem reinício ⇒ "ATENÇÃO — na loja RODANDO: …".
    - Falha FECHADA: cada linha tem de existir **uma vez**, no formato `NOME='valor'` (as outras formas que o compose lê —
      `NOME: v`, `export NOME=`, `NOME` sozinho, repetida — recusam); sem terminal recusa; a palavra (`HOMOLOGAR`/`DESLIGAR`)
-     tem de bater; a troca é feita num arquivo 600 novo, **conferida** e só então substitui; mesma trava (`flock`) do
-     `infinity-atualizar` e do `infinity-segredo`; registro em `/opt/infinity/pagamento.log` (data, ação, usuário, sem valor);
-     reinício de `app worker backup` e espera do `/api/health` (falha → manda desligar).
+     tem de bater; a troca é feita num arquivo 600 novo, com o mesmo número de linhas, **conferida** e só então substitui
+     (Ctrl+C e queda do SSH apagam o temporário); mesma trava (`flock`) do `infinity-atualizar` e do **reinício** do
+     `infinity-segredo`; registro em `/opt/infinity/pagamento.log` (data, ação, usuário, sem valor); reinício de
+     `app worker backup` e espera do `/api/health`. Recusa ou falha no `desligar` diz "o pagamento CONTINUA LIGADO".
    - Não existe `producao`: ele depende do PR de K1/K6 (§10).
 4. Documentos: este guia, `IMPLANTACAO_SERVIDOR.md` §5, §8, §10 e §12.
 
@@ -312,13 +346,24 @@ de qualquer efeito (o corpo nunca decide).
 | Acesso de outra pessoa ao endereço do aviso | só POST no caminho exato; o resto continua com a senha de porta (prova do nginx); limite por IP; sem segredo o app recusa | `docs/evidence/mercadopago-homologacao/nginx-teste.log` |
 | Comando rodado por engano, sem terminal ou com arquivo estranho | nada muda (falha fechada) | `config/__tests__/deploy-pagamento.test.ts` |
 | Reinício no meio de uma atualização | `homologacao` recusa antes de mexer; `desligar` grava e **não** reinicia, e avisa | idem |
-| Desligar com pagamento em andamento | só a flag cai; token, conta e ambiente ficam → acompanhamento continua | idem + leitura de `checkout-charges.service.ts` |
-| Venda real sem K1/K6 provados (R-84) | só com `APP_ENV=homologation` declarado **e** loja fechada pela senha de porta, durante a janela autorizada; o modo produção continua bloqueado no código | `checkout-sessions.service.ts` `productionBlockers` |
+| Desligar com pagamento em andamento | nenhum link novo; link `open` ainda visível ≤ 30 min (pagável, K2); token, conta e ambiente ficam → acompanhamento continua | idem + leitura de `checkout-charges.service.ts` |
+| `desligar` com trava ocupada, reinício que falha ou atualização incompleta | diz "o pagamento CONTINUA LIGADO"; `estado` mostra a loja rodando diferente do arquivo; ALERTA fica | idem |
+| Venda real sem K1/K6 provados (R-84) | só com `APP_ENV=homologation` declarado **e** senha de porta ativa no nginx (o comando confere), durante a janela autorizada; ALERTA visível enquanto ligado; o modo produção continua bloqueado no código | `checkout-sessions.service.ts` `productionBlockers`; teste "loja ABERTA" |
 
 ### 12.4 Riscos que ficam (para a coordenação)
-- No modo homologação a loja aceita dinheiro **real** sem K1/K6 gravados (é o desenho da Trilha B). O que limita: senha de
-  porta, a janela e os limites da autorização (§1.1), e o `desligar` ao fim. Abrir a loja (fase 3) **nunca** pode ser feito com
-  o modo homologação ligado. Sugestão: a prontidão já mostra `RUNTIME` BLOCKED com `APP_ENV=homologation`.
+- **Desvio do roteiro aprovado, por decisão do dono (§1.1):** `HOMOLOGACAO_R06.md` §2.1/§7.2 pede servidor e banco
+  **isolados** para a Trilha B, e o R-84 / `R-83_R-86_BLOQUEIOS_PRODUCAO.md` dizem "`homologation` só no servidor de
+  homologação". Aqui o servidor de **produção** se declara de homologação, com a conta real, durante a janela. As travas
+  técnicas são a senha de porta conferida pelo comando, o ALERTA, o `desligar` e a palavra digitada. Prazo, limite de valor e
+  de quantidade **não** têm trava técnica: ficam na autorização e na disciplina. Os pedidos, cobranças e estornos de teste ficam
+  no banco de produção (histórico, financeiro, indicadores). **Risco novo, com número a reservar pela coordenação**: o PR
+  não mexe no `RISK_REGISTER` sem número.
+- Abrir a loja (fase 3) com o modo homologação ligado: o `homologacao` recusa com o site aberto, mas o caminho inverso (tirar a
+  senha de porta com a homologação já ligada) depende do roteiro: o `IMPLANTACAO_SERVIDOR.md` §10 põe "`infinity-pagamento
+  estado` sem HOMOLOGAÇÃO" como condição.
+- `infinity-segredo` grava o `.env.production` **sem** a trava (ela só cobre o reinício dele). Rodá-lo ao mesmo tempo que o
+  `infinity-pagamento` pode perder uma das gravações (o último `mv` vence). O guia manda um comando por vez; travar o
+  `definir-segredo.sh` antes do `mktemp` é um acompanhamento.
 - O webhook fica fora da senha de porta **de forma permanente** (também com o pagamento desligado). Isso é aceitável porque o
   app recusa sem segredo, confere o HMAC e reconsulta o MP. Mas é uma porta a mais: o limite por IP e a regra do Cloudflare só
   valem para este caminho.

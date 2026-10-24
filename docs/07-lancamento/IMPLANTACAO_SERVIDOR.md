@@ -146,10 +146,12 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
   na lista: ligam em passo próprio, revisado (homologação R-06; guia do Google).
 - `infinity-pagamento estado|homologacao|desligar` (`pagamento.sh`): o passo próprio do pagamento online. `homologacao` liga a
   compra-teste real com a loja fechada (`CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'`,
-  `APP_ENV='homologation'`; exige token, segredo do webhook e conta esperada); `desligar` põe só `CHECKOUT_PRO_ENABLED='false'`
-  (as chaves ficam, para acompanhar o que já estava em andamento). Palavra de confirmação (`HOMOLOGAR`/`DESLIGAR`), mesma trava
-  do `infinity-atualizar`, registro em `/opt/infinity/pagamento.log`, falha fechada. Não há `producao`: vem depois do PR de
-  K1/K6. Roteiro do dono: [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md).
+  `APP_ENV='homologation'`; exige token, segredo do webhook, conta esperada e a **senha de porta ativa** no nginx; deixa o
+  `ALERTA-pagamento-homologacao`); `desligar` põe `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e
+  `APP_ENV=''` (token, conta e ambiente esperado ficam, para acompanhar o que já estava em andamento). `estado` compara o
+  arquivo com a loja rodando. Palavra de confirmação (`HOMOLOGAR`/`DESLIGAR`), mesma trava do `infinity-atualizar`, registro
+  em `/opt/infinity/pagamento.log`, falha fechada. Não há `producao`: vem depois do PR de K1/K6. Roteiro do dono:
+  [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) (§12: o desvio do roteiro isolado, por decisão do dono).
 - Declarações (`FISCAL_*`, `BACKUP_RESTORE_PROVEN_AT`, `ALERTS_CONFIGURED_AT`) seguem os comandos próprios do projeto
   (`pnpm ops:fiscal-declare`, `ops:backup-proof`) — **agente nunca preenche declaração**.
 
@@ -225,6 +227,11 @@ reescrevê-lo — o React compara o HTML com o payload do servidor e, se não ba
   *Zaraz*, e qualquer regra de transformação ou Worker que reescreva HTML. Depois de **cada** mudança no Cloudflare, abra uma tela com e-mail
   visível (V-61; skill `infinity-secure-change` §3.1 e "Checagem de produção" do `LAUNCH_READINESS.md`).
 - Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
+
+**Condição antes de abrir (pagamento):** `infinity-pagamento estado` **não** pode dizer HOMOLOGAÇÃO (nem no arquivo nem na
+loja rodando) e não pode haver `ALERTA-pagamento-homologacao`: o modo homologação vende sem K1/K6 provados e só é aceito com a
+loja fechada ([`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) §12.4). Com o site aberto o `homologacao` recusa
+sozinho, mas tirar a senha de porta com ele já ligado não é barrado.
 
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
 Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do

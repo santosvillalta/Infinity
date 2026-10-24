@@ -29,6 +29,19 @@ const BASE_ENV: Record<string, string> = {
   CHECKOUT_PRO_ENABLED: "false", PAYMENT_DIRECT_CHARGE_ENABLED: "false", MP_EXPECTED_ENVIRONMENT: "", MP_EXPECTED_ACCOUNT_ID: "123456789",
   MP_PUBLIC_KEY: CHAVE_PUB, MP_ACCESS_TOKEN: TOKEN, MP_WEBHOOK_SECRET: SEGREDO, MP_HOMOLOGATED_AT: "", RESEND_API_KEY: "re_falsa",
 };
+// docker FALSO: `up -d` copia o arquivo para a "loja rodando"; `exec -T app printenv` lê dela (as 4 chaves sem segredo)
+const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
+echo "$*" >> "$FAKE_DIR/docker.calls"
+case "$*" in
+  *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; cp "$APP_DIR/.env.production" "$FAKE_DIR/rodando"; exit 0;;
+  *"exec -T app printenv"*) [ -z "$FAKE_EXEC_RC" ] || exit "$FAKE_EXEC_RC"
+    for n in CHECKOUT_PRO_ENABLED MP_EXPECTED_ENVIRONMENT APP_ENV PAYMENT_DIRECT_CHARGE_ENABLED; do
+      sed -n "s/^$n='\(.*\)'$/\1/p" "$FAKE_DIR/rodando"; done; exit 0;;
+esac
+exit 0
+`;
+const SITE_FECHADO = 'server {\n  location / {\n    auth_basic "Infinity - acesso restrito";\n  }\n}\n';
+const SITE_ABERTO = "server {\n  # auth_basic \"Infinity - acesso restrito\";\n  location / {\n    auth_basic off;\n  }\n}\n";
 const envText = (v: Record<string, string>, extra = "") => `# gerado pelo teste\n${Object.entries(v).map(([k, x]) => `${k}='${x}'`).join("\n")}\n${extra}`;
 
 let dir: string, base: string, app: string, bin: string;
@@ -37,8 +50,10 @@ beforeEach(() => {
   base = path.join(dir, "opt"); app = path.join(base, "app"); bin = path.join(dir, "bin");
   mkdirSync(app, { recursive: true }); mkdirSync(bin, { recursive: true }); mkdirSync(path.join(base, "alertas"), { recursive: true });
   writeFileSync(path.join(app, ".env.production"), envText(BASE_ENV), { mode: 0o600 });
+  writeFileSync(path.join(dir, "nginx-site"), SITE_FECHADO);
+  writeFileSync(path.join(dir, "rodando"), envFile());                       // a "loja rodando" começa igual ao arquivo
   const fakes: [string, string][] = [
-    ["docker", "#!/usr/bin/env bash\necho \"$*\" >> \"$FAKE_DIR/docker.calls\"\nexit \"${FAKE_UP_RC:-0}\"\n"],
+    ["docker", FAKE_DOCKER],
     ["curl", "#!/usr/bin/env bash\necho x >> \"$FAKE_DIR/curl.calls\"\nexit \"${FAKE_HEALTH_RC:-0}\"\n"],
   ];
   if (!HAS_FLOCK) fakes.push(["flock", "#!/usr/bin/env bash\nexit 0\n"]);
@@ -51,7 +66,15 @@ const setEnv = (v: Partial<Record<string, string>>, extra = "") => writeFileSync
 const calls = () => (existsSync(path.join(dir, "docker.calls")) ? readFileSync(path.join(dir, "docker.calls"), "utf8") : "");
 const registro = () => (existsSync(path.join(base, "pagamento.log")) ? readFileSync(path.join(base, "pagamento.log"), "utf8") : "");
 const env = (e: Record<string, string> = {}) => ({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, INFINITY_HOME: base, APP_DIR: app,
-  FAKE_DIR: dir, HEALTH_INTERVALO: "0", HEALTH_TENTATIVAS: "2", ...e });
+  FAKE_DIR: dir, NGINX_SITE: path.join(dir, "nginx-site"), HEALTH_INTERVALO: "0", HEALTH_TENTATIVAS: "2", ...e });
+const alertaHom = () => existsSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"));
+const LIGADO = { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" };
+/** Estado "homologação ligada e loja rodando assim" (como depois de um `homologacao` que deu certo). */
+function ligado() {
+  setEnv(LIGADO);
+  writeFileSync(path.join(dir, "rodando"), envFile());
+  writeFileSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"), "x");
+}
 
 /** Sem terminal (stdin é um pipe). */
 function run(args: string[], e: Record<string, string> = {}, input = "") {
@@ -146,8 +169,30 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     expect(envFile()).toBe(antes); expect(calls()).toBe(""); expect(registro()).toBe("");
   });
 
+  it("estado compara o arquivo com a loja RODANDO: arquivo trocado sem reinício ⇒ ATENÇÃO", () => {
+    writeFileSync(path.join(dir, "rodando"), envText({ ...BASE_ENV, ...LIGADO }));   // a loja ainda roda com a homologação
+    const r = run(["estado"]);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("No arquivo: DESLIGADO");
+    expect(r.out).toContain("ATENÇÃO — na loja RODANDO: HOMOLOGAÇÃO");
+    expect(run(["estado"], { FAKE_EXEC_RC: "1" }).out).toContain("não consegui ler a loja rodando");
+  });
+
+  it("estado: cobrança direta ligada à mão ⇒ MISTURADO (nunca 'DESLIGADO')", () => {
+    setEnv({ PAYMENT_DIRECT_CHARGE_ENABLED: "true" });
+    writeFileSync(path.join(dir, "rodando"), envFile());
+    const r = run(["estado"]);
+    expect(r.out).toContain("MISTURADO (a cobrança direta está ligada");
+    expect(r.out).not.toContain("DESLIGADO");
+  });
+
+  // no CI (Linux) o `script` tem de existir: senão os casos com terminal seriam pulados em silêncio
+  it.runIf(!!process.env.CI)("CI: o `script` (util-linux) existe para os casos com terminal", () => {
+    expect(HAS_SCRIPT).toBe(true);
+  });
+
   describe.skipIf(!HAS_SCRIPT)("com terminal", () => {
-    it("homologacao com HOMOLOGAR ⇒ liga as três chaves, preserva o resto, registra sem segredo e reinicia app/worker/backup", () => {
+    it("homologacao com HOMOLOGAR ⇒ liga as três chaves, preserva o resto, ALERTA, registro sem segredo, reinicia app/worker/backup", () => {
       const antes = envFile();
       const r = runTty(["homologacao"], "HOMOLOGAR\n");
       expect(r.code, r.out).toBe(0);
@@ -160,9 +205,11 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(resto(depois)).toEqual(resto(antes));
       expect(statSync(path.join(app, ".env.production")).mode & 0o777).toBe(0o600);
       expect(calls()).toContain("compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build app worker backup");
+      expect(alertaHom()).toBe(true);
       expect(registro()).toMatch(/homologacao/);
       for (const s of [TOKEN, SEGREDO, CHAVE_PUB]) { expect(registro()).not.toContain(s); expect(r.out).not.toContain(s); }
-      expect(r.out).toContain("HOMOLOGAÇÃO");
+      expect(r.out).toContain("No arquivo: HOMOLOGAÇÃO");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
     });
 
     it("palavra errada (sim, homologar minúsculo, vazio) ⇒ nada muda", () => {
@@ -172,7 +219,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
         expect(r.code, r.out).toBe(1);
         expect(r.out).toContain("nada mudou");
       }
-      expect(envFile()).toBe(antes); expect(calls()).toBe(""); expect(registro()).toBe("");
+      expect(envFile()).toBe(antes); expect(calls()).toBe(""); expect(registro()).toBe(""); expect(alertaHom()).toBe(false);
     });
 
     for (const [caso, mudanca, msg] of [
@@ -183,6 +230,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       ["já em produção", { MP_EXPECTED_ENVIRONMENT: "production", CHECKOUT_PRO_ENABLED: "true" }, "produção"],
       ["homologação já registrada", { MP_HOMOLOGATED_AT: "2026-10-25" }, "MP_HOMOLOGATED_AT"],
       ["APP_ENV estranho", { APP_ENV: "staging-demo" }, "APP_ENV"],
+      ["cobrança direta ligada", { PAYMENT_DIRECT_CHARGE_ENABLED: "true" }, "PAYMENT_DIRECT_CHARGE_ENABLED"],
     ] as const) {
       it(`homologacao recusada (${caso}) ⇒ nada muda, nem pergunta a palavra`, () => {
         setEnv(mudanca);
@@ -195,6 +243,20 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       });
     }
 
+    for (const [caso, preparar] of [
+      ["loja ABERTA (senha de porta comentada/desligada)", () => writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO)],
+      ["site do nginx ilegível", () => rmSync(path.join(dir, "nginx-site"))],
+    ] as const) {
+      it(`homologacao recusada: ${caso} ⇒ venda real só com a loja fechada`, () => {
+        preparar();
+        const antes = envFile();
+        const r = runTty(["homologacao"], "HOMOLOGAR\n");
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("senha de porta do site não está ligada");
+        expect(envFile()).toBe(antes); expect(calls()).toBe(""); expect(alertaHom()).toBe(false);
+      });
+    }
+
     it("homologacao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer", () => {
       writeFileSync(path.join(base, "alertas/ALERTA-deploy-incompleto"), "x");
       const antes = envFile();
@@ -204,41 +266,85 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(envFile()).toBe(antes); expect(calls()).toBe("");
     });
 
-    it("loja não volta depois do reinício ⇒ código 1 e manda desligar", () => {
+    it.skipIf(!HAS_FLOCK)("trava ocupada (atualização rodando) ⇒ nada muda; no desligar avisa que o pagamento CONTINUA LIGADO", () => {
+      const lock = path.join(base, ".atualizar.lock");
+      const segura = (acao: string, palavra: string) => spawnSync("bash", ["-c",
+        `flock "${lock}" sleep 20 & s=$!; sleep 1; script -qec "bash '${SCRIPT}' ${acao}" /dev/null; rc=$?; kill $s; exit $rc`],
+        { encoding: "utf8", timeout: 60_000, env: env(), input: `${palavra}\n` });
+      const antes = envFile();
+      const h = segura("homologacao", "HOMOLOGAR");
+      expect(h.status, h.stdout).toBe(1);
+      expect(h.stdout).toContain("há uma atualização");
+      expect(envFile()).toBe(antes);
+      ligado(); const ligadoAntes = envFile();
+      const d = segura("desligar", "DESLIGAR");
+      expect(d.status, d.stdout).toBe(1);
+      expect(d.stdout).toContain("o pagamento CONTINUA LIGADO");
+      expect(envFile()).toBe(ligadoAntes);
+    });
+
+    it("reinício falha (compose up) ⇒ código 1; o arquivo foi trocado e a mensagem diz isso", () => {
+      const r = runTty(["homologacao"], "HOMOLOGAR\n", { FAKE_UP_RC: "1" });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("o arquivo FOI trocado, mas a loja não reiniciou");
+      expect(envFile()).toContain("CHECKOUT_PRO_ENABLED='true'");
+      ligado();
+      const d = runTty(["desligar"], "DESLIGAR\n", { FAKE_UP_RC: "1" });
+      expect(d.code, d.out).toBe(1);
+      expect(d.out).toContain("o pagamento CONTINUA LIGADO");
+      expect(alertaHom()).toBe(true);                                         // a loja rodando ainda está em homologação
+      expect(run(["estado"]).out).toContain("ATENÇÃO — na loja RODANDO: HOMOLOGAÇÃO");
+    });
+
+    it("loja não volta depois do reinício ⇒ código 1 e manda desligar (arquivo já trocado)", () => {
       const r = runTty(["homologacao"], "HOMOLOGAR\n", { FAKE_HEALTH_RC: "7" });
       expect(r.code, r.out).toBe(1);
       expect(r.out).toContain("infinity-pagamento desligar");
+      expect(envFile()).toContain("CHECKOUT_PRO_ENABLED='true'");
     });
 
-    it("desligar com DESLIGAR ⇒ só CHECKOUT_PRO_ENABLED='false'; token, conta e ambiente ficam (acompanha o que está em andamento)", () => {
-      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" });
+    it("desligar com DESLIGAR ⇒ flag e cobrança direta 'false', APP_ENV vazio; token, conta e ambiente ficam; ALERTA some", () => {
+      ligado();
       const antes = envFile();
       const r = runTty(["desligar"], "DESLIGAR\n");
       expect(r.code, r.out).toBe(0);
       const depois = envFile();
       expect(depois).toContain("CHECKOUT_PRO_ENABLED='false'");
-      expect(depois.replace("CHECKOUT_PRO_ENABLED='false'", "CHECKOUT_PRO_ENABLED='true'")).toBe(antes);
+      expect(depois).toContain("APP_ENV=''");
+      expect(depois).toContain("MP_EXPECTED_ENVIRONMENT='homologation'");     // a observação do que está em andamento usa
+      expect(depois.replace("CHECKOUT_PRO_ENABLED='false'", "CHECKOUT_PRO_ENABLED='true'").replace("APP_ENV=''", "APP_ENV='homologation'")).toBe(antes);
       expect(calls()).toContain("up -d --no-build app worker backup");
+      expect(alertaHom()).toBe(false);
       expect(registro()).toMatch(/desligar/);
-      expect(r.out).toContain("DESLIGADO");
+      expect(r.out).toContain("No arquivo: DESLIGADO");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+    });
+
+    it("desligar também apaga a cobrança direta ligada à mão", () => {
+      setEnv({ ...LIGADO, PAYMENT_DIRECT_CHARGE_ENABLED: "true" });
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      expect(envFile()).toContain("PAYMENT_DIRECT_CHARGE_ENABLED='false'");
     });
 
     it("desligar com a palavra errada ⇒ nada muda", () => {
-      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" });
+      ligado();
       const antes = envFile();
       const r = runTty(["desligar"], "sim\n");
       expect(r.code, r.out).toBe(1);
-      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+      expect(envFile()).toBe(antes); expect(calls()).toBe(""); expect(alertaHom()).toBe(true);
     });
 
-    it("desligar com atualização incompleta ⇒ grava, NÃO reinicia e avisa que só vale no reinício", () => {
-      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" });
+    it("desligar com atualização incompleta ⇒ grava, NÃO reinicia, avisa que o pagamento continua ligado até o reinício", () => {
+      ligado();
       writeFileSync(path.join(base, "alertas/ALERTA-deploy-incompleto"), "x");
       const r = runTty(["desligar"], "DESLIGAR\n");
       expect(r.code, r.out).toBe(1);
       expect(envFile()).toContain("CHECKOUT_PRO_ENABLED='false'");
       expect(calls()).toBe("");
       expect(r.out).toContain("só vale quando a loja reiniciar");
+      expect(r.out).toContain("o pagamento CONTINUA LIGADO");
+      expect(alertaHom()).toBe(true);
     });
 
     it("já desligado ⇒ nada muda, sem reinício", () => {
@@ -250,3 +356,4 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     });
   });
 });
+
