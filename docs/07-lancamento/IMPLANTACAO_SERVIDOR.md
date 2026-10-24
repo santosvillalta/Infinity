@@ -203,6 +203,14 @@ nesta ordem de preferência:
   isso o prazo curto. Para voltar mais que 7 dias, o backup é o R-04.
 
 ## 10. Abrir ao público (fase 3 — não fazer antes)
+**Configurações do Cloudflare que quebram o Next.js (manter DESLIGADAS):** o Cloudflare só pode repassar o HTML, nunca
+reescrevê-lo — o React compara o HTML com o payload do servidor e, se não bater, refaz a tela.
+- **Ofuscação de endereço de e-mail** (Scrape Shield; vem LIGADA no plano Free): troca todo e-mail visível por
+  `/cdn-cgi/l/email-protection`. Em 24/10/2026 fez a linha de `/admin/orcamentos` (que mostra o e-mail do cliente) aparecer e
+  sumir logo depois; dados e consulta estavam certos. Desligada pelo dono na zona toda.
+- **Rocket Loader** (Velocidade → Otimização): reescreve os `<script>` e quebra a hidratação.
+- Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
+
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
 Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do
 Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *Origin Rules*, falar com o app sem passar pelo
