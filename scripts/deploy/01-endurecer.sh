@@ -9,6 +9,8 @@ set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 USUARIO="${USUARIO:-infinity}"
+# nome de usuário Linux simples: vai para sudoers, AllowUsers e caminhos — nada de espaço, barra ou opção
+[[ "$USUARIO" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "USUARIO inválido (use ^[a-z_][a-z0-9_-]*$)"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
 echo "== atualizações"

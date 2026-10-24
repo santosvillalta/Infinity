@@ -5,6 +5,8 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 USUARIO="${USUARIO:-infinity}"
+# nome de usuário Linux simples: vai para sudoers, AllowUsers e caminhos — nada de espaço, barra ou opção
+[[ "$USUARIO" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "USUARIO inválido (use ^[a-z_][a-z0-9_-]*$)"; exit 1; }
 [ -s /home/$USUARIO/.ssh/authorized_keys ] || { echo "sem chave em /home/$USUARIO/.ssh/authorized_keys — abortado"; exit 1; }
 # 00- = lido primeiro; no sshd a 1ª ocorrência vale, então nada de 50-cloud-init etc. reabre a senha
 cat > /etc/ssh/sshd_config.d/00-infinity.conf <<EOF

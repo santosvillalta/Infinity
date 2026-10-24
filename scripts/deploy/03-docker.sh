@@ -5,6 +5,8 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
 USUARIO="${USUARIO:-infinity}"
+# nome de usuário Linux simples: vai para sudoers, AllowUsers e caminhos — nada de espaço, barra ou opção
+[[ "$USUARIO" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "USUARIO inválido (use ^[a-z_][a-z0-9_-]*$)"; exit 1; }
 . /etc/os-release
 CODINOME="${UBUNTU_CODENAME:-$VERSION_CODENAME}"
 DOCKER_FPR="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"   # docs.docker.com/engine/install/ubuntu
