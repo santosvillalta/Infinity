@@ -30,8 +30,9 @@ describe("botões de envio da conta", () => {
   });
   it("SubmitButton tem a opção 'danger', usada nos dois botões de excluir a conta (textos iguais)", () => {
     expect(forms).toMatch(/danger\?: boolean/);
-    expect(priv).toMatch(/<SubmitButton danger [^>]*>Quero excluir minha conta<\/SubmitButton>/);
-    expect(priv).toMatch(/<SubmitButton danger [^>]*>Excluir minha conta em 7 dias<\/SubmitButton>/);
+    // (o ícone dentro do botão tem ">": a linha do botão inteira é conferida)
+    expect(priv).toMatch(/<SubmitButton danger [^\n]*>Quero excluir minha conta<\/SubmitButton>/);
+    expect(priv).toMatch(/<SubmitButton danger [^\n]*>Excluir minha conta em 7 dias<\/SubmitButton>/);
     expect(priv).toContain('id="excluir-conta"');
   });
 });
