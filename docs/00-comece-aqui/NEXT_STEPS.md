@@ -79,11 +79,13 @@ Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FI
 ## LGPD (R-08) — data-limite da política de privacidade
 O texto da política ([`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](../07-lancamento/PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), PR #93) promete **prazos de guarda**
 (conversas 2 anos, orçamento não fechado 12 meses, comprador sem conta 6 meses, pedido/nota até o fim do 5º ano) e, desde a publicação, a loja responde
-a qualquer pedido de dados em até 15 dias. **Estado em 24/10/2026:** já estão na `main` o exportar (PR-L1, #94), o anonimizar (PR-L2, #99), a tela
-"Seus dados e privacidade" com exclusão com carência de 7 dias (PR-L3, #103) e a limpeza por prazo (PR-L4, #102, que nasce em ensaio). **Data-limite:
-ligar a limpeza (`PRIVACY_RETENTION=on`) até a data de publicação da política + 5 meses** (o primeiro prazo vence 6 meses depois; 1 mês de folga).
-Quem publicar a política anota a data na linha abaixo; sem a data anotada, não se publica. Antes de publicar, a coordenação confere a seção "Para
-acrescentar depois" do arquivo da política contra o código (as frases de apagar e de mandar cópia só entram se o código as cumpre).
+a qualquer pedido de dados em até 15 dias. **Prazo legal (regra da coordenação, testada em `tests/db/lgpd-parte1.test.ts`):**
+**Data-limite: PR-L2 e PR-L4 no ar até a data de publicação da política + 5 meses** (o primeiro prazo vence 6 meses depois; 1 mês de folga).
+**Estado em 24/10/2026:** o exportar (PR-L1, #94), o anonimizar (PR-L2, #99), a tela "Seus dados e privacidade" com exclusão com carência de 7 dias
+(PR-L3, #103) e a limpeza por prazo (PR-L4, #102, que nasce em **ensaio**) já estão na `main`; "no ar" quer dizer, para o PR-L4, **ligado**
+(`PRIVACY_RETENTION=on`) dentro desse prazo. Quem publicar a política anota a data na linha abaixo; sem a data anotada, não se publica. Antes de
+publicar, a coordenação confere a seção "Para acrescentar depois" do arquivo da política contra o código (as frases de apagar e de mandar cópia só
+entram se o código as cumpre).
 - Data de publicação da política: **ainda não publicada** → data-limite do PR-L2 e do PR-L4: **a definir na publicação (+ 5 meses)**.
 - **PR-L4** (limpeza por prazo, #102; [`R-08_L4_GUARDA_E_REGISTRO.md`](../05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md) §8 e §10): o job nasce em **ensaio**
   (`PRIVACY_RETENTION`, só conta); conferido o `pnpm ops:privacy-retention --ensaio`, ligar `PRIVACY_RETENTION=on` **antes** da data-limite acima.
