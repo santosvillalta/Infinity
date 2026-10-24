@@ -1,4 +1,4 @@
-# CURRENT STATE — 16/10/2026 (manhã)
+# CURRENT STATE — 24/10/2026
 
 > [Índice da documentação](../README.md) › **Comece aqui**
 
@@ -11,11 +11,22 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **24/10/2026 — o que entrou na `main` de 16 a 24/10** (PRs #62 a #106; cada um está na linha de "CONCLUÍDO" abaixo ou no `RISK_REGISTER.md`):
+  e-mails com a identidade da loja, aviso de venda e alertas de segurança ao dono (#68, #64, #70, #97); "Falar com o cliente" partes 1 e 2
+  (#62, #79); 2FA no painel, plano de emergência e nota fiscal à mão com declaração registrada pelo comando (#69, #72, #88, #98);
+  Financeiro e Custos, pacote financeiro e kit com reserva das peças (#63, #77, #78); backup cifrado fora do PC (#81); CI em três
+  partes paralelas (#84); Manual do dono (#75, #86, #92); LGPD: desenho, política, exportar, anonimizar, "Seus dados e privacidade" e
+  limpeza por prazo (#89, #93, #94, #99, #103, #102); "Entrar com o Google" (#100, #101); roteiro e scripts de implantação no
+  servidor e correção da imagem de produção (#104, #105).
+- **24/10/2026 — produção:** existe um servidor de produção em **fase 0**: `infinityled.com.br` (Cloudflare "Full (strict)") em
+  Hostinger VPS, **fechado ao público por senha de porta, sem indexação e com o pagamento online desligado** (primeira instalação em
+  23/10/2026; passo a passo, riscos e o que falta ao dono em
+  [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md)). Não há cliente, pedido nem produto ativo lá. Veredito de
+  lançamento: **continua NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)).
 - **16/10/2026 (manhã) — o que entrou na `main` nesse dia:** #67 (nota fiscal emitida à mão no lançamento: a trava `FISCAL` da
   prontidão aceita a declaração com data + responsável; R-39 CRITICAL → HIGH) e #61 (lembrete de pagamento: um e-mail ~10 min antes
   de a reserva vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo), além de skills de processo
-  e de segurança. SHA atual e contagem de migrations: ver `git log origin/main` e `prisma/migrations/` (as migrations novas dos PRs
-  abertos começam em `20261028170000`). Antes: `2f7b49b` (#59,
+  e de segurança. SHA atual e contagem de migrations: ver `git log origin/main` e `prisma/migrations/`. Antes: `2f7b49b` (#59,
   painel de impacto em toda ação sensível), `def5eab` (#60, erro do formulário à vista do botão), `f40dc78` (#58, "Entrar com o
   Google" para clientes, chave desligada por padrão).
 - **11 a 15/10/2026: lote de segurança, acabamento e pedidos do dono** — integrados #31 a #58, um a um (ver "CONCLUÍDO"), cada
@@ -104,6 +115,19 @@
 | Nota fiscal emitida à mão no lançamento (decisão do dono, 15/10) | a trava `FISCAL` da prontidão aceita a declaração (`FISCAL_MANUAL_INVOICE_DECLARED_AT` e `_BY`: data + responsável); R-39 CRITICAL → HIGH; a NF-e automática (Etapa 27) vira pós-lançamento | PR #67 — `NF_EMITIDA_A_MAO.md` |
 | Lembrete de pagamento (decisão do dono, 12/10, opção "A") | um e-mail ~10 min antes de a reserva vencer, só sem cobrança em andamento; R-119 | PR #61 — `LEMBRETE_PAGAMENTO.md` |
 | CI em runner próprio opcional | `CI_RUNNER`: o CI pode rodar no computador do dono (precisa do Docker aberto) | PR #39 — `CI_LOCAL.md` |
+| E-mails da loja (decisão do dono, 15/10) | um layout só com a identidade da Infinity (#68); aviso de venda e de novo pedido de orçamento/manutenção para a loja (#64); alerta "atenção no dinheiro" diz qual pedido (#97) | PRs #68, #64, #97 — `EMAILS_IDENTIDADE_VISUAL.md`, `AVISO_DE_VENDA.md`, `ALERTA_DINHEIRO_QUAL_PEDIDO.md` |
+| "Falar com o cliente" | conversa iniciada pela loja a partir do orçamento e do pedido (parte 1) e na solicitação de cancelamento e devolução (parte 2); e-mail sem o texto, acesso pelo código; R-120 | PRs #62, #79 — `FALAR_COM_O_CLIENTE.md` |
+| Segurança do painel (pilar, 15/10) | 2FA obrigatório para o administrador, sessão com prazo, reautenticação nas ações críticas, aparelho novo (R-02, R-125, R-126); plano de emergência com comandos (derrubar todas as sessões, resumo da auditoria); alertas de segurança por e-mail ao dono (R-23 parcial, R-122 – R-124) | PRs #69, #72, #70 — `R-02_2FA_PAINEL.md`, `PLANO_DE_EMERGENCIA.md`, `ALERTAS_SEGURANCA_EMAIL.md` |
+| Nota fiscal à mão endurecida | a declaração é registrada pelo comando `ops:fiscal-declare` e conferida pela prontidão; o dono recebe e-mail a cada declaração ou revogação | PRs #88, #98 — `NF_EMITIDA_A_MAO.md`, `ALERTA_NF_A_MAO_EMAIL.md` |
+| Financeiro e Custos / pacote financeiro | visual novo com comparação de período e margem por produto (#63); frete cobrado na receita, cupom e estorno parcial descontados, lucro estimado (#77); orçamento com kit converte e reserva as peças (R-135, #78) | PRs #63, #77, #78 — `UIUX_FINANCEIRO_CUSTOS.md`, `PACOTE_FINANCEIRO.md`, `R-135_KIT_RESERVA_PECAS.md` |
+| Painel: frete, menu e links | página de Frete na ordem das coisas (#71); menu em 8 grupos e estilo único de link (#76, #80, #85, #87); mesmas rotas e permissões | PRs #71, #76, #80, #85, #87 — `UIUX_FRETE_MAIS_FACIL.md`, `UIUX_MENU_E_LINKS.md` |
+| R-04 — backup fora do PC | banco + arquivos, cifrado com a chave pública do dono, enviado para fora do servidor, com restauração provada; prontidão `BACKUP_RESTORE` e `BACKUP_OFFSITE`. Falta operação: destino, chave, 1º teste com o dono | PR #81 — `R-04_BACKUP_FORA_DO_PC.md` |
+| CI em partes paralelas | `verify-static`, `verify-db` e `verify-e2e` rodam ao mesmo tempo (`verify` junta as três); dois runners no mesmo PC; `test.slow()` só no E2E pesado de usuários (V-54) | PRs #84, #106 — `CI_LOCAL.md` |
+| Manual do dono | rascunho por tarefa, em linguagem simples, sem "em breve" | PRs #75, #86, #92 — `MANUAL_DO_DONO.md` |
+| LGPD (R-08) | desenho (#89); política para publicar e canal Privacidade (#93); `ops:privacy-export` (L1, #94); `ops:privacy-anonymize` com lápide (L2, #99); "Seus dados e privacidade" em Minha conta: baixar, excluir com 7 dias, trocar e-mail (L3, #103); guarda e limpeza automática por prazo, registro dos pedidos, teto de 12 meses do backup (L4, #102); trava da política recusa `PREENCHER:` (#96) | PRs #89, #93, #94, #99, #103, #102, #96 — `R-08_LGPD_DIREITOS_DO_TITULAR.md`, `R-08_L4_GUARDA_E_REGISTRO.md`, `PRIVACIDADE_TEXTO_PARA_PUBLICAR.md` |
+| "Entrar com o Google" — ligação | guia do dono para ligar a chave (#100); conta existente fora do Gmail só entra com código no e-mail (M-1, #101); chave segue desligada por padrão | PRs #100, #101 — `GUIA_ENTRAR_COM_O_GOOGLE.md`, `LOGIN_GOOGLE.md` |
+| Deploy fase 0 | roteiro e scripts de implantação no VPS (fechado, sem indexação, pagamento desligado) (#104); imagem `tools` com openssl para o Prisma (R-141, #105) | PRs #104, #105 — `IMPLANTACAO_SERVIDOR.md`, `R-141_PRISMA_MOTOR_IMAGEM.md` |
+| Processo e skills | skills de autor, coordenação, Windows e segurança (#65, #66); lições V-41 a V-53 (#95); `risk:summary` sem contagem à mão (#83); teste que barra caminho local do PC (#90) | PRs #65, #66, #95, #83, #90 — `.agents/skills/`, `RESERVAS.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
@@ -111,44 +135,38 @@
 | **Fiscal / NF-e** (R-39, HIGH) | **não existe emissão fiscal automática**. Decisão do dono (15/10): lançar com a **nota fiscal emitida à mão**, sob pedido do cliente e sempre para comprador CNPJ; a NF-e automática (Etapa 27) vira pós-lançamento. É decisão do dono, **sem confirmação do Sebrae**. A trava `FISCAL` da prontidão aceita a declaração (data + responsável) e o R-39 foi para HIGH (#67, integrado); o dono acompanha o limite do MEI | o dono declarar a decisão na prontidão antes de lançar ([`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md)); endurecer o formato da declaração (pendente da revisão do #67, PR próprio). A pergunta ao Sebrae sobre o momento do estorno no arrependimento segue aberta (vale F=2: estorno quando o produto voltar) |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED); o Checkout Pro é a única forma de pagamento | o dono roda o teste local com contas de TESTE ([`RODAR_LOCAL.md`](RODAR_LOCAL.md)); a homologação real exige domínio público com HTTPS |
 | R-37, R-40 | R-37 **corrigido no código e integrado** (pendente só o que depende de R-06, inclusive o tratamento de cobrança `unknown` permanente). R-40: a validade do pagamento é a reserva + 30 min e a reserva não é estendida → pagamento tardio possível (realoca ou abre exceção visível) | homologação (R-06, K2/H-04) |
-| R-01 | código pronto; falta configurar o proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| R-02 | MFA do admin: **PR #69 aberto** (login em duas etapas obrigatório para o admin, sessão no servidor com prazo, reautenticação nas ações críticas, aparelho novo; corrigiu o R-125). O **PR #72** (B3) traz o plano de emergência e os comandos que faltavam | revisão completa e "sim" visual (#69); #72 empilhado sobre o #69 |
-| R-23 | alertas por e-mail ao dono (login errado, aparelho novo, estorno acima do limite, pagamento, papéis, mudança dos dados da Empresa, 2FA): **PR #70** (R-122 – R-124), empilhado sobre o #68 | depois do #68 e do #69; "sim" visual da tela de Empresa |
-| R-04, R-07, R-08, R-09 | backup de arquivos e restore provado; e-mail real (Resend, SPF/DKIM/DMARC); LGPD; configuração de produção | [`NEXT_STEPS.md`](NEXT_STEPS.md) e [`PRODUCTION_ROLLOUT_PLAN.md`](../07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) |
+| R-01 | código pronto; no servidor da fase 0 o proxy está configurado (`CLIENT_IP_SOURCE=x-real-ip`, origem só pelas faixas do Cloudflare). Falta, antes de abrir ao público, o *Authenticated Origin Pulls* com certificado da zona (`IMPLANTACAO_SERVIDOR.md` §10) | configuração de produção |
+| R-02 | **código integrado** (#69, #72): 2FA obrigatório para o administrador, sessão no servidor com prazo, reautenticação nas ações críticas, aparelho novo, plano de emergência. Falta: ligar as duas etapas e trocar a senha inicial no servidor de produção (`IMPLANTACAO_SERVIDOR.md` §12 item 3) e o 2FA nas contas fora do site | dono, na fase 0 |
+| R-23 | **parcial**: alertas de segurança por e-mail ao dono estão na `main` (#70, #97, #98). Faltam erro 5xx, checkout falhando, `email.failed`, job com erro e o **monitor externo do `/api/health`** (V-60: o VPS caiu duas vezes em 23/10 e ninguém foi avisado) | monitor do dono (`IMPLANTACAO_SERVIDOR.md` §12 item 4); gate `G-OBSERVABILITY` |
+| R-120 – R-142 | riscos já integrados: R-120 (#62), R-121 (#68), R-122 – R-124 (#70), R-125 – R-128 (2FA e plano de emergência), R-129 – R-133 (#63), R-134, R-135, R-136 – R-137 (R-04), R-138 (#99), R-139 (#102), R-140 (#103), R-141 (#105; a conferência do worker no deploy está no #107), R-142 (#104). Números novos só com reserva em `RESERVAS.md` (próximo livre ali) | RISK_REGISTER |
+| R-04, R-07, R-08, R-09 | R-04: código pronto (#81), falta destino, chave e 1º teste de restauração com o dono. R-07: e-mail real (Resend, SPF/DKIM/DMARC) ainda por fazer. R-08: PR-L1 a PR-L4 integrados; falta publicar a política, ligar `PRIVACY_RETENTION=on` e as perguntas ao contador (ver `NEXT_STEPS.md`). R-09: dados legais da Empresa | [`NEXT_STEPS.md`](NEXT_STEPS.md) e [`PRODUCTION_ROLLOUT_PLAN.md`](../07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) |
 | R-83 – R-86 | **corrigidos no código** (#33): prontidão com `FISCAL`, `BACKUP_RESTORE`, `ALERTS` e `RUNTIME`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada fica BLOQUEADA na prontidão em produção. Resíduo do R-84 (mitigado): o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente errado | configurar o destino dos alertas e o backup (itens `ALERTS` e `BACKUP_RESTORE` da prontidão) antes de produção |
 | R-87, R-88, R-89, R-90, R-99 – R-104 | **implementados** (ver "CONCLUÍDO"); ficam só os resíduos aceitos pelo dono ou de baixa severidade: R-105 (resíduos do R-87), R-106 (do R-104), R-107, R-108, R-109, R-110 | RISK_REGISTER |
 | R-111 – R-119 | R-111 (aviso de orçamento para e-mail digitado errado; mitigado, resíduo aceito pelo dono); R-112 – R-115 (baixos do #54); R-116 (login com o Google); R-117, R-118 (e-mails do estorno e avisos que não saem — painel de impacto); R-119 (lembrete que pode chegar depois do pagamento; o texto diz "se você já pagou, não pague de novo") | RISK_REGISTER |
-| R-120 em diante | riscos de PRs ainda abertos: R-120 (#62, "Falar com o cliente"), R-121 (#68, contatos de Empresa nos e-mails), R-122 – R-124 (#70, alertas), R-125 (#69, sessão antiga depois da troca de senha — corrigido no PR), R-126 – R-128 (reservados ao 2FA e ao plano de emergência), R-129 em diante (#63, Financeiro e Custos). O próximo número livre fica na linha "bloco 111–130" do RISK_REGISTER | entram na `main` com o respectivo PR |
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
 | R-10, R-11, R-13 – R-20, R-22, R-24 – R-26, R-28 – R-32, R-34, R-74 – R-80, R-82, R-93 – R-95, R-97 | demais riscos MEDIUM/LOW registrados (o #32 já tratou os itens do acompanhamento do R-82) | ver RISK_REGISTER |
 
-## Fila de PRs abertos (posição de 16/10/2026, manhã)
-Quem faz os merges é a coordenação, um PR de cada vez (o `RISK_REGISTER.md` é o arquivo que mais conflita; cada merge de um PR que
-o toca resolve o conflito antes do seguinte). Trava do merge: a autorização vigente do `START_HERE.md` §10 (fonte única; em
-resumo: CI verde no último commit, revisão independente sem achado BLOQUEANTE ou ALTA aberto, "sim" visual do dono registrado no PR
-quando houver mudança visual). **SHA, CI, correções pendentes e "sim" do dono ficam na página de cada PR** — esta tabela só diz o que é cada
-um. O diário da coordenação até 16/10 está em [`HANDOFF_COORDENACAO.md`](../08-historico/coordenacao/HANDOFF_COORDENACAO.md).
+## Fila de PRs abertos (posição de 24/10/2026)
+Quem faz os merges é a coordenação, um PR de cada vez. Trava do merge: a autorização vigente do `START_HERE.md` §10 (fonte única; em
+resumo: CI verde no SHA exato, revisão independente sem achado BLOQUEANTE ou ALTA aberto, "sim" visual do dono registrado no PR quando
+houver mudança visual). **SHA, CI, correções pendentes e "sim" do dono ficam na página de cada PR**; esta tabela só diz o que é cada
+um e envelhece em horas (a lista viva é `gh pr list` ou a aba de PRs do GitHub). O diário da coordenação até 16/10 está em
+[`HANDOFF_COORDENACAO.md`](../08-historico/coordenacao/HANDOFF_COORDENACAO.md).
 
-Regra de ordem entre os que mexem em e-mail: o **#68** (layout único) entra **antes** do #62 e do #64, que passam a descrever o
-conteúdo em blocos do layout (o #68 retirou a porta de HTML cru `extra`); o #70 (alertas) fica empilhado sobre o #68.
+| PR | O que é |
+|---|---|
+| #107 | V-58: o `infinity-atualizar` confere o worker e a prontidão depois do health; fecha o R-141 (deploy) |
+| #108 | só documentação: lições V-54 a V-62 nas skills e no roteiro de lançamento; reservas R-138 a R-143 |
+| #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho). **Estacionada por decisão do dono; ninguém mexe nesses PRs** |
 
-| Ordem | PR | O que é |
-|---|---|---|
-| feito | #31 a #61, #65, #66 e #67 | tudo o que está em "CONCLUÍDO" (e as skills de processo e de segurança dos #65 e #66) |
-| | #68 | e-mails com a identidade da Infinity: um layout só para todos os e-mails da loja; o lembrete do #61 também migrou; e-mails de estorno sem contatos de Empresa (R-121) |
-| | #62 | "Falar com o cliente" parte 1 (orçamento e pedido): conversa iniciada pela loja, e-mail sem o texto, acesso pelo código (R-120) |
-| | #64 | aviso de venda por e-mail para o dono (e de nova solicitação de orçamento/manutenção) |
-| | #63 | Financeiro e Custos no visual do painel (período anterior, divisão do faturamento, frete cobrado × pago, margem por produto; R-129) |
-| | #69 | B1 (R-02, R-125): 2FA no painel, sessão com prazo, reautenticação nas ações críticas, aparelho novo; trava `ADMIN_MFA` na prontidão; migration `20261028180000` |
-| | #70 | alertas de segurança por e-mail ao dono (R-23; R-122 – R-124), empilhado sobre o #68 |
-| | #72 | B3: plano de emergência e comandos (derrubar todas as sessões, resumo da auditoria), empilhado sobre o #69 |
-| | #71 | "Frete mais fácil": a página na ordem em que as coisas acontecem, com exemplo em cada campo (nenhuma regra de frete muda); o dono disse "pode" |
-| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) |
+Sessões paralelas (Arquiteto, Visual, SEO técnico) abrem PRs novos o tempo todo; confira o GitHub antes de assumir que a tabela está
+completa. Migrations: a última da `main` é `20261028220000_privacy_retention`; a faixa `20261023`–`20261027` segue reservada à IA
+(`START_HERE.md` §10); migration nova da loja usa data posterior à última da `main` e à de todo PR aberto.
 
-Em 10/10 já podiam ser apagadas as branches remotas dos PRs #1–#14, #16, #18, #20–#22 e #24–#28; as dos PRs integrados depois
-(#29 a #61) também, quando o dono quiser.
+Branches remotas: as dos PRs já integrados podem ser apagadas quando o dono quiser (a auditoria de 24/10 listou 138 já mergeadas; não
+foram apagadas).
 
 ## Decisões do dono do projeto
 Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
@@ -196,21 +214,25 @@ Cada "sim" visual (A a O) está registrado como comentário no PR correspondente
   (#71). **Contatos de Empresa fora dos e-mails de estorno e reembolso** até haver alerta + reautenticação (R-121; feito no #68).
   **Botão "Ver pedido" nos e-mails de pedido** (respeitando o acesso por código): sim, em PR próprio depois dos alertas.
 
-Pendentes:
+Pendentes (posição de 24/10/2026):
 1. **Fila de PRs abertos:** levar cada um ao merge pelas travas (tabela acima). A Infinity AI segue estacionada.
-2. **Fiscal:** o dono declarar a decisão na prontidão antes de lançar; endurecer o formato da declaração (pendente registrado na
-   revisão do #67, PR próprio); a conversa com o Sebrae/contador sobre o momento do estorno no arrependimento continua aberta.
-3. **"Falar com o cliente" parte 2** (depois da parte 1, #62).
-4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de teste
-   (`RODAR_LOCAL.md`). Detalhes em [`NEXT_STEPS.md`](NEXT_STEPS.md).
-5. **Bateria final e revisão do sistema inteiro** (Fable 5.1) depois que a fila entrar, e o relatório final ao dono.
-6. **Dever de casa do dono** (contas de teste, domínio, e-mail real, dados da Empresa e dos produtos, credenciais do Google,
-   2FA nas contas): lista em [`NEXT_STEPS.md`](NEXT_STEPS.md).
+2. **Fase 0 no servidor** (`IMPLANTACAO_SERVIDOR.md` §12): trocar a senha inicial do administrador, monitor externo do `/api/health`,
+   dados da Empresa e políticas, Resend com domínio verificado, backup fora do servidor e as decisões A, B e C do fim da instalação.
+3. **Fiscal:** o dono declarar a decisão na prontidão com `pnpm ops:fiscal-declare` antes de abrir ao público; a conversa com o
+   Sebrae/contador sobre o momento do estorno no arrependimento continua aberta.
+4. **LGPD:** publicar a política, ligar `PRIVACY_RETENTION=on` antes da data-limite e levar as perguntas ao contador
+   (`NEXT_STEPS.md`, seção LGPD).
+5. **Homologação real do Mercado Pago (R-06):** o domínio e o HTTPS já existem, mas a loja está fechada por senha de porta; a
+   liberação só do webhook está descrita (comentada) em `IMPLANTACAO_SERVIDOR.md` §10. Detalhes em [`NEXT_STEPS.md`](NEXT_STEPS.md).
+6. **Bateria final e revisão do sistema inteiro** (Fable 5.1) depois que a fila entrar (com a bateria de navegadores com extensões do
+   `LAUNCH_READINESS.md`), e o relatório final ao dono.
+7. **Dever de casa do dono** (contas de teste, e-mail real, dados da Empresa e dos produtos, credenciais do Google, 2FA nas contas):
+   lista em [`NEXT_STEPS.md`](NEXT_STEPS.md).
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.
 - Nenhuma credencial real (Mercado Pago, Resend, Melhor Envio, Mercado Livre, S3/R2, IA) foi usada em nenhum teste.
-- Não há ambiente de produção nem de homologação publicado.
+- Produção: servidor em **fase 0** desde 23/10/2026 (fechado por senha de porta, sem indexação, pagamento desligado; `IMPLANTACAO_SERVIDOR.md`). Não há ambiente de homologação publicado.
 - CI: o runner próprio do dono é opcional (`CI_RUNNER`, #39; precisa do Docker Desktop aberto — [`CI_LOCAL.md`](CI_LOCAL.md)). Com o
   computador sobrecarregado o E2E estoura os 60 min do job: enquanto a fila de PRs está cheia, as sessões evitam build de produção
   e E2E locais e rodam só os testes das áreas que mudaram.
