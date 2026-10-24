@@ -133,14 +133,17 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <form action={removeItemAction} className="flex items-center gap-1"><H /><input type="hidden" name="itemId" value={i.id} />{q.status === "sent" && <StepUpField stepUp={su} id={`su-remover-${i.id}`} compact />}<Button type="submit" size="sm" variant="ghost">Remover</Button></form>
               </div>}
             </li>))}</ul>}
-          {valuesEditable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
-            <FieldLabel label="Produto"><Select name="offerId"><option value="">— item livre —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.product.sku} · {o.product.name} ({o.label})</option>)}</Select></FieldLabel>
-            <FieldLabel label="Descrição"><Input name="description" placeholder="só para item livre" /></FieldLabel>
-            <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
-            <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" /></FieldLabel>
+          {/* grade pela largura do PRÓPRIO bloco (@container), não da tela: com menu + resumo ao lado, a coluna fica estreita
+              mesmo no computador. Estreito: 2 colunas (Produto e Descrição na linha toda); a partir de 32rem: Produto | Descrição
+              (a maior) e Qtd. | Preço | botão. */}
+          {valuesEditable && <div className="@container mt-4"><form action={addItemAction} className="grid grid-cols-2 items-end gap-3 rounded-lg bg-ad-subtle p-3 @lg:grid-cols-6"><H />
+            <FieldLabel label="Produto" className="col-span-2"><Select name="offerId"><option value="">— item livre —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.product.sku} · {o.product.name} ({o.label})</option>)}</Select></FieldLabel>
+            <FieldLabel label="Descrição" className="col-span-2 @lg:col-span-4"><Input name="description" placeholder="só para item livre" /></FieldLabel>
+            <FieldLabel label="Qtd." className="@lg:col-span-1"><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
+            <FieldLabel label="Preço un. (R$)" className="@lg:col-span-2"><Input name="unitPrice" inputMode="decimal" /></FieldLabel>
             {/* R-02 §14 (C-1): enviado, adicionar item também pede o código — o campo fica no próprio formulário */}
-            {q.status === "sent" && <div className="sm:col-span-2 lg:col-span-5"><StepUpField stepUp={su} id="su-adicionar" /></div>}
-            <Button type="submit" variant="secondary">Adicionar item</Button></form>}
+            {q.status === "sent" && <div className="col-span-2 @lg:col-span-6"><StepUpField stepUp={su} id="su-adicionar" /></div>}
+            <Button type="submit" variant="secondary" className="col-span-2 @lg:col-span-3 @lg:justify-self-end">Adicionar item</Button></form></div>}
         </Section>
 
         <Section title="Condições">

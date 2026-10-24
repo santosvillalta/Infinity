@@ -148,17 +148,23 @@
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
 | R-10, R-11, R-13 – R-20, R-22, R-24 – R-26, R-28 – R-32, R-34, R-74 – R-80, R-82, R-93 – R-95, R-97 | demais riscos MEDIUM/LOW registrados (o #32 já tratou os itens do acompanhamento do R-82) | ver RISK_REGISTER |
 
-## Fila de PRs abertos (posição de 24/10/2026)
+## Fila de PRs abertos (posição de 24/10/2026, noite)
 Quem faz os merges é a coordenação, um PR de cada vez. Trava do merge: a autorização vigente do `START_HERE.md` §10 (fonte única; em
 resumo: CI verde no SHA exato, revisão independente sem achado BLOQUEANTE ou ALTA aberto, "sim" visual do dono registrado no PR quando
 houver mudança visual). **SHA, CI, correções pendentes e "sim" do dono ficam na página de cada PR**; esta tabela só diz o que é cada
 um e envelhece em horas (a lista viva é `gh pr list` ou a aba de PRs do GitHub). O diário da coordenação até 16/10 está em
 [`HANDOFF_COORDENACAO.md`](../08-historico/coordenacao/HANDOFF_COORDENACAO.md).
 
+**Integrados nesta noite:** #107 (V-58: o `infinity-atualizar` confere o worker e a prontidão; fecha o R-141), #109 (auditoria de docs e
+lições V-54 a V-62; o #108 entrou junto), #110 (modelo de PR, README e `SECURITY.md`), #112 (logo dos e-mails fora da senha de porta) e
+#114 (SEO técnico: trava `SEARCH_INDEXING`, padrão `off`).
+
 | PR | O que é |
 |---|---|
-| #107 | V-58: o `infinity-atualizar` confere o worker e a prontidão depois do health; fecha o R-141 (deploy) |
-| #108 | só documentação: lições V-54 a V-62 nas skills e no roteiro de lançamento; reservas R-138 a R-143 |
+| #111 | V-62: as listas do painel sumiam com AdBlock (`.ad-table` na EasyList); nomes trocados e teste |
+| #113 | Painel: barras de rolagem no tom do tema e "Adicionar item" do orçamento sem sobreposição |
+| #115 | Planilha de produtos: baixar, prévia, aplicar com código e desfazer (R-144; V-64) |
+| #116 | só documentação: Cloudflare no `IMPLANTACAO_SERVIDOR.md`, `SEARCH_INDEXING` no roteiro, caixa do checklist de deploy por tipo, reservas e esta fila |
 | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho). **Estacionada por decisão do dono; ninguém mexe nesses PRs** |
 
 Sessões paralelas (Arquiteto, Visual, SEO técnico) abrem PRs novos o tempo todo; confira o GitHub antes de assumir que a tabela está
