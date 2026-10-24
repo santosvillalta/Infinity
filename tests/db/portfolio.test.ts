@@ -194,18 +194,30 @@ describe("mídias e publicação", () => {
     expect((await getCaseForAdmin(admin, id)).problem).toBe("Novo.");
   });
 
-  it("remover: se o disco falhar, a linha VOLTA (nunca some do banco com o arquivo vivo); a capa sai antes do vídeo", async () => {
+  it("remover: se o disco falhar no arquivo principal, nada muda (a linha volta, os arquivos ficam)", async () => {
     const { id } = await createCase(admin, text);
     const v = await addMedia(admin, id, { phase: "before", file: video() });
     const row = await db.portfolioMedia.findUniqueOrThrow({ where: { id: v.id } });
-    const { s, log } = recording({ failRemoveAfter: 1 }); setPrivateFileStorageForTests(s);
+    setPrivateFileStorageForTests(recording({ failRemove: true }).s);
     await expect(removeMedia(admin, v.id)).rejects.toThrow(/EPERM/);
-    expect(log.removed).toEqual([row.posterKey]);                                 // a capa saiu; o vídeo não
     expect(await db.portfolioMedia.count({ where: { id: v.id } })).toBe(1);
-    expect(await getPrivateFileStorage().get(row.storageKey)).not.toBeNull();
+    for (const k of [row.storageKey, row.posterKey!]) expect(await getPrivateFileStorage().get(k)).not.toBeNull();
     setPrivateFileStorageForTests(null);
-    await removeMedia(admin, v.id);                                              // repetir termina ("absent" para a capa)
+    await removeMedia(admin, v.id);
     expect(await db.portfolioMedia.count({ where: { id: v.id } })).toBe(0);
+  });
+
+  it("remover: se só a capa falhar (3 tentativas), a linha sai de vez e a capa fica anotada na auditoria — nunca linha sem arquivo", async () => {
+    const { id } = await createCase(admin, text);
+    const v = await addMedia(admin, id, { phase: "before", file: video() });
+    const row = await db.portfolioMedia.findUniqueOrThrow({ where: { id: v.id } });
+    setPrivateFileStorageForTests(recording({ failRemoveAfter: 1 }).s);         // o 1º (vídeo) sai; a capa falha sempre
+    await expect(removeMedia(admin, v.id)).rejects.toThrow(/capa/);
+    expect(await db.portfolioMedia.count({ where: { id: v.id } })).toBe(0);
+    const p = await db.auditLog.findFirstOrThrow({ where: { action: "portfolio.media.file_pending", entityId: v.id } });
+    expect(p.after).toEqual({ key: row.posterKey });
+    setPrivateFileStorageForTests(null);
+    await getPrivateFileStorage().delete(row.posterKey!);
   });
 
   it("envio em trabalho PUBLICADO vai à loja na hora: exige a confirmação (D-3) e ela fica na auditoria", async () => {

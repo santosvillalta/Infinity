@@ -75,3 +75,29 @@ export function trimmedVideo() {
   const kept = Buffer.from("KEPTKEPTKEPTKEPT", "latin1"); const cut = Buffer.from("ROSTO-PLACA-CORTADO", "latin1");
   return assemble(undefined, Buffer.concat([kept, cut]), () => [], mvhd(1000, 5000), (at) => trakAt("vide", "avc1", at, [8, 8], { w: 320, h: 240 }));
 }
+
+/** HOSTIL (revisão do #128): `chunks` pedaços de 1 byte na trilha de vídeo, todos dentro de um mdat pequeno (~0,5 MB com 130 mil). */
+export function manyChunksVideo(chunks: number) {
+  const tables = (at: number) => [
+    full("stsz", 0, u32(1), u32(chunks)),                                       // tamanho fixo 1 byte
+    full("stsc", 0, u32(1), u32(1), u32(1), u32(1)),
+    full("stco", 0, u32(chunks), Buffer.concat(Array.from({ length: chunks }, (_, i) => u32(at + i)))),   // concat, não spread (pilha)
+  ];
+  const video = (at: number) => box("trak", tkhd(32, 32), box("mdia", mdhd(1000, 5000), hdlr("vide"), box("minf", box("stbl", stsd("avc1"), ...tables(at)))));
+  const moov = (at: number) => box("moov", mvhd(1000, 5000), video(at));
+  const at = ftyp().length + moov(0).length + 8;
+  return Buffer.concat([ftyp(), moov(at), mdat(chunks)]);
+}
+
+/** HOSTIL: o vídeo válido seguido de `n` caixas mdat vazias. */
+export const manyMdats = (n: number) => Buffer.concat([phoneVideo(), ...Array.from({ length: n }, () => box("mdat"))]);
+
+/** vídeo com a tabela de tempos (`stts`) da trilha de vídeo dizendo `count` amostras (as tabelas de tamanho dizem 1). */
+export function videoWithStts(count: number) {
+  const v = Buffer.alloc(32, 0x5a);
+  const video = (at: number) => box("trak", tkhd(32, 32), box("mdia", mdhd(1000, 5000), hdlr("vide"),
+    box("minf", box("stbl", stsd("avc1"), full("stts", 0, u32(1), u32(count), u32(5000)), ...samples(at, [32])))));
+  const moov = (at: number) => box("moov", mvhd(1000, 5000), video(at));
+  const at = ftyp().length + moov(0).length + 8;
+  return Buffer.concat([ftyp(), moov(at), box("mdat", v)]);
+}

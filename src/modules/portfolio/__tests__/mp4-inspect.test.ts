@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidVideoError, inspectAndCleanMp4 } from "../mp4-inspect";
-import { box, ftyp, GPS, hdlr, mdat, mdhd, mvhd, phoneVideo, stsd, tkhd, trak, trakAt, trimmedVideo, videoWithAudioBytes } from "./mp4-fixture";
+import { box, ftyp, GPS, hdlr, mdat, mdhd, mvhd, phoneVideo, stsd, tkhd, trak, trakAt, trimmedVideo, videoWithAudioBytes, manyChunksVideo, manyMdats, videoWithStts } from "./mp4-fixture";
 
 /** vídeo VÁLIDO (quadros no mdat) com caixas extras antes/depois do moov, no nível de cima */
 function withTop(before: Buffer[], after: Buffer[]) {
@@ -146,6 +146,34 @@ describe("vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa", () => {
     const noMdhd = Buffer.from(phoneVideo()); const at = noMdhd.indexOf("mdhd", 0, "latin1"); noMdhd.write("xxxx", at, "latin1");
     expect(() => inspectAndCleanMp4(noMdhd, { maxMs: MAX })).toThrow(InvalidVideoError);
 
+  });
+
+  it("revisão do #128 (MÉDIA): 130 mil pedaços num arquivo de ~0,5 MB → recusado na hora (nunca estoura a pilha nem trava)", () => {
+    const evil = manyChunksVideo(130_000);
+    expect(evil.length).toBeLessThan(700_000);
+    const t0 = Date.now();
+    expect(() => inspectAndCleanMp4(evil, { maxMs: MAX })).toThrow(InvalidVideoError);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("muitas caixas mdat → recusado na hora", () => {
+    const t0 = Date.now();
+    expect(() => inspectAndCleanMp4(manyMdats(5000), { maxMs: MAX })).toThrow(InvalidVideoError);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("vídeo normal com milhares de quadros passa rápido", () => {
+    const t0 = Date.now();
+    expect(inspectAndCleanMp4(manyChunksVideo(5_000), { maxMs: MAX }).durationMs).toBe(5000);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("trilha de vídeo com duração 0, ou tabela de tempos que não bate com a de quadros → recusado", () => {
+    const zero = Buffer.from(phoneVideo()); const at = zero.indexOf("mdhd", 0, "latin1");
+    zero.writeUInt32BE(0, at + 4 + 4 + 4 + 4 + 4);                              // duração da trilha (após versão, criação, modificação, escala)
+    expect(() => inspectAndCleanMp4(zero, { maxMs: MAX })).toThrow(InvalidVideoError);
+    expect(inspectAndCleanMp4(videoWithStts(1), { maxMs: MAX }).durationMs).toBe(5000);
+    expect(() => inspectAndCleanMp4(videoWithStts(7), { maxMs: MAX })).toThrow(InvalidVideoError);
   });
 
   it("entrada enorme e maliciosa não trava (laço de caixas termina)", () => {
