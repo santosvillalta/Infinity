@@ -26,8 +26,7 @@
 - **16/10/2026 (manhã) — o que entrou na `main` nesse dia:** #67 (nota fiscal emitida à mão no lançamento: a trava `FISCAL` da
   prontidão aceita a declaração com data + responsável; R-39 CRITICAL → HIGH) e #61 (lembrete de pagamento: um e-mail ~10 min antes
   de a reserva vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo), além de skills de processo
-  e de segurança. SHA atual e contagem de migrations: ver `git log origin/main` e `prisma/migrations/` (as migrations novas dos PRs
-  abertos começam em `20261028170000`). Antes: `2f7b49b` (#59,
+  e de segurança. SHA atual e contagem de migrations: ver `git log origin/main` e `prisma/migrations/`. Antes: `2f7b49b` (#59,
   painel de impacto em toda ação sensível), `def5eab` (#60, erro do formulário à vista do botão), `f40dc78` (#58, "Entrar com o
   Google" para clientes, chave desligada por padrão).
 - **11 a 15/10/2026: lote de segurança, acabamento e pedidos do dono** — integrados #31 a #58, um a um (ver "CONCLUÍDO"), cada
