@@ -57,7 +57,7 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
 | `pnpm build` · `pnpm start` | build e servidor de produção |
 | `pnpm typecheck` · `pnpm lint` | portões rápidos |
 | `pnpm test` | Vitest completo (precisa do banco `_test`) |
-| `pnpm test:e2e` | E2E completo, como no CI (suítes `main` + `endereco`, banco e fixtures recriados por suíte) |
+| `pnpm test:e2e` | E2E completo, como no CI (suítes `main`, `endereco` e `checkout-pro`, banco e fixtures recriados por suíte) |
 | `pnpm test:e2e:smoke` | E2E rápido (jornadas críticas) |
 | `pnpm e2e:prepare` | só recria o banco de E2E com todas as fixtures |
 | `pnpm jobs:run` / `pnpm jobs:once` | worker de jobs |
