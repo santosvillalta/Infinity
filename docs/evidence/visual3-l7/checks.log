@@ -1,0 +1,4 @@
+== Lote L7 — checagens
+== tsc --noEmit (projeto inteiro): exit 0
+== eslint (arquivos alterados): exit 0
+== E2E: não rodado localmente (fila do CI); admin-2fa lê o painel com toContainText (texto continua na página)

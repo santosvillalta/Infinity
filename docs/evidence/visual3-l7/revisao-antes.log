@@ -1,0 +1,16 @@
+== Lote L7 — revisão do #124 (6384804506; 2 ALTAS): teste refeito com LISTA DE PERMITIDOS por nome falha no código 2b3a407 pelo motivo certo
+==   (a regra antiga recolhia ações com dinheiro no catálogo e ações 'sem nada a desfazer' com e-mail/prazo; sem 'sempreAberto'; alvo < 44 px)
+   × painel de impacto: lista de permitidos a recolher > a lista é exatamente esta (por nome) 19ms
+   × painel de impacto: lista de permitidos a recolher > só as permitidas vêm fechadas; TODO o resto do catálogo vem aberto 44ms
+   × painel de impacto: lista de permitidos a recolher > as ações que a revisão apontou continuam ABERTAS (dinheiro no catálogo, e-mail, prazo, estoque, sem nada a desfazer) 5ms
+   × painel de impacto: lista de permitidos a recolher > fechada: uma linha com os selos e 'Ver o que muda e como desfazer' (alvo de 44 px); o texto continua na página 5ms
+   × painel de impacto: lista de permitidos a recolher > 'sempreAberto' (usado pelo OpsAction, onde 'Entendi' vem logo depois) nunca recolhe 5ms
+   × painel de impacto: lista de permitidos a recolher > a 'Confirmação' (código do autenticador) e o risco ficam SEMPRE fora do que recolhe; o conteúdo extra também 2ms
+AssertionError: expected [] to deeply equal [ 'brand.change', …(13) ]
+AssertionError: promotion.pause: expected true to be false // Object.is equality
+AssertionError: quote.edit: expected true to be false // Object.is equality
+AssertionError: expected '<div role="group" aria-label="O que a…' to match /<summary[^>]*\bmin-h-11\b[^>]…/summary>
+AssertionError: expected true to be false // Object.is equality
+AssertionError: expected 2935 to be greater than 4234
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)

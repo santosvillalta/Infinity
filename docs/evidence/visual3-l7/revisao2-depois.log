@@ -1,0 +1,9 @@
+== Lote L7 — re-revisão do #124: depois da correção, 54/54 (impact-panel-recolhe, impact-panel-step-up, admin-action-impact); tsc e eslint exit 0
+== Captura refeita só de 4-atendimento-conversa (um build, banco ligado só para ela e desligado em seguida)
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 1138ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 817ms
+ ✓ src/components/admin/__tests__/impact-panel-recolhe.test.ts (8 tests) 868ms
+   ✓ painel de impacto: lista de permitidos a recolher > só as permitidas vêm fechadas; TODO o resto do catálogo vem aberto 361ms
+ ✓ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests) 631ms
+ Test Files  3 passed (3)
+      Tests  54 passed (54)

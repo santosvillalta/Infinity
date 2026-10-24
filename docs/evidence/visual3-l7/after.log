@@ -1,0 +1,16 @@
+== Lote L7 — DEPOIS do código: o teste novo passa; os testes que já liam o painel continuam passando
+== vitest: impact-panel-recolhe, impact-panel-step-up, admin-action-impact (inclui o N-1 do #68: risco fora do que se esconde), admin-step-up, finance-pages, frete-page, v62-adblock-seletores
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 808ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 590ms
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 1347ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 531ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 617ms
+ ✓ src/components/admin/__tests__/finance-pages.test.ts (19 tests) 14ms
+ ✓ src/components/admin/__tests__/frete-page.test.ts (26 tests) 14ms
+ ✓ src/components/admin/__tests__/impact-panel-recolhe.test.ts (5 tests) 986ms
+   ✓ painel de impacto: quando vem fechado > a regra vale para TODO o catálogo de ações (nenhuma financeira ou irreversível recolhe) 417ms
+ ✓ config/__tests__/v62-adblock-seletores.test.ts (2 tests) 430ms
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…) 427ms
+ ✓ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests) 314ms
+ Test Files  7 passed (7)
+      Tests  110 passed (110)

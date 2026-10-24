@@ -39,7 +39,8 @@ export function OpsAction({ action, title, description, preview, warning, submit
             <thead><tr className="text-ad-muted"><th scope="col" className="py-1 font-medium">O que muda</th><th scope="col" className="py-1 font-medium">Antes</th><th scope="col" className="py-1 font-medium">Depois</th></tr></thead>
             <tbody>{preview.map((p) => <tr key={p.label} className="border-t border-ad-line"><td className="py-1">{p.label}</td><td className="py-1 tabular-nums">{p.before}</td><td className="py-1 font-semibold tabular-nums">{p.after}</td></tr>)}</tbody>
           </table></div>)}
-        {actionKey && <ImpactPanel action={actionKey} />}
+        {/* L7 (revisão do #124): aqui o "Entendi" vem logo depois — o impacto fica sempre aberto */}
+        {actionKey && <ImpactPanel action={actionKey} sempreAberto />}
         {warning && <p className="rounded-lg bg-ad-warning-bg p-2 text-ad-warning" role="note">{warning}</p>}
         <label htmlFor={id} className="flex min-h-11 items-center gap-2 sm:min-h-0">
           <input id={id} type="checkbox" className="size-5" checked={armed} onChange={(e) => setArmed(e.target.checked)} /> Entendi o que vai mudar

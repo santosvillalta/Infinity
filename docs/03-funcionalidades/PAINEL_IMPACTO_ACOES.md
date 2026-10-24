@@ -22,6 +22,10 @@
     no painel também faz o teste falhar (B14 da revisão).
 - **Telas:** painel **completo** nas ações de dinheiro, pedido e acesso. Painel **compacto** (classe, reversibilidade e
   "como desfazer") nas ações rápidas, nas consultas e nos registros sem efeito.
+  - **Lote L7** ([`UIUX_L7_AVISOS_DE_IMPACTO.md`](UIUX_L7_AVISOS_DE_IMPACTO.md)): nas ações **não financeiras** que se desfazem por
+    completo ou não têm o que desfazer, o painel vem **fechado** numa linha ("Ver o que muda e como desfazer", que abre ao tocar). O
+    texto é o mesmo e continua na página. Dinheiro, irreversível, "até um evento" e compensável continuam abertos. O risco fica
+    sempre à vista.
   - **Pedido:** situação, expedição, cancelar, estornar, verificar no Mercado Pago, exceção.
   - **Pós-venda:** decidir, devolução, estorno manual, reembolso.
   - **Orçamento:** itens, condições, enviar, recusar, expirar, reabrir, converter, WhatsApp.
