@@ -74,8 +74,8 @@ sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker
      da nossa zona (ver §10 e §11: *Authenticated Origin Pulls* é condição da fase 3);
    - **fase 0**: senha de porta (HTTP Basic, usuário `infinity`) em tudo, menos `/api/health` (monitor externo; só diz se app e
      banco respondem; o proxy pede sempre a URI fixa `/api/health`, com limite de requisições); `X-Robots-Tag: noindex, nofollow`
-     e `/robots.txt` com `Disallow: /` servidos pelo nginx. Motivo: com `NEXT_PUBLIC_SITE_URL` real o app libera a indexação
-     (`buildRobots`), e não há chave no app para isso. A senha da porta não chega ao app (`Authorization` é apagado). Sem senha
+     e `/robots.txt` com `Disallow: /` servidos pelo nginx. Motivo: o nginx é a segunda camada; a primeira é a chave
+     `SEARCH_INDEXING` do app (padrão `off` = `noindex, nofollow` e `Disallow: /`), que só se liga na abertura. A senha da porta não chega ao app (`Authorization` é apagado). Sem senha
      definida, ninguém entra. Os arquivos estáticos públicos (`/_next/static`) podem sair do cache do Cloudflare sem senha (é
      código público do site, sem dado).
 
@@ -209,6 +209,10 @@ reescrevê-lo — o React compara o HTML com o payload do servidor e, se não ba
   `/cdn-cgi/l/email-protection`. Em 24/10/2026 fez a linha de `/admin/orcamentos` (que mostra o e-mail do cliente) aparecer e
   sumir logo depois; dados e consulta estavam certos. Desligada pelo dono na zona toda.
 - **Rocket Loader** (Velocidade → Otimização): reescreve os `<script>` e quebra a hidratação.
+- **Outros recursos que mexem no HTML ou nos scripts** (lista não exaustiva; na dúvida, ficam desligados e testados): *Auto Minify*
+  (HTML/JS/CSS, onde ainda existir no plano), *Mirage*, *Server-side Excludes* (Scrape Shield), a injeção automática do *Web Analytics* e do
+  *Zaraz*, e qualquer regra de transformação ou Worker que reescreva HTML. Depois de **cada** mudança no Cloudflare, abra uma tela com e-mail
+  visível (V-61; skill `infinity-secure-change` §3.1 e "Checagem de produção" do `LAUNCH_READINESS.md`).
 - Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
 
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
@@ -219,6 +223,9 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
 
 Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0": `auth_basic`, `X-Robots-Tag` e o
 `/robots.txt` fixo; rodar o script de novo.
+Para abrir ao Google: no `.env.production`, `SEARCH_INDEXING=on` (o padrão é `off`; **ligar só na abertura**), recriar só o app e conferir
+`robots.txt`, `meta robots` e `sitemap.xml` — roteiro e conferências do gate G-SEO em [`SEO.md`](../03-funcionalidades/SEO.md) §3 e em
+`LAUNCH_READINESS.md`. Voltar atrás: `SEARCH_INDEXING=off` e recriar o app.
 
 **Homologação do Mercado Pago (ainda na fase 0, R-06)** — o webhook precisa chegar sem a senha de porta. O bloco já está
 **pronto e comentado** no `05-proxy.sh` ("HOMOLOGAÇÃO DO MERCADO PAGO"): `location = /api/webhooks/mercadopago`, **só POST**
