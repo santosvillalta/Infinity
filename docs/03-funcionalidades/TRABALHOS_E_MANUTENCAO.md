@@ -313,7 +313,7 @@ entra no sitemap só quando publicada.
 Textos abaixo são **rascunho para o dono aprovar**; cada frase vem de uma resposta dele (entre parênteses, a origem).
 
 1. **Herói** — H1 "Manutenção de painéis de LED". Frase: "Você conta o que está vendo, manda fotos e a Infinity responde em minutos
-   ou poucas horas (8). Diagnóstico em poucas horas (4), relatório técnico assinado (5) e 7 dias de garantia no reparo (3)." Três selos:
+   ou poucas horas (8). Diagnóstico em poucas horas depois que o painel chega (4, D-10), relatório técnico assinado (5) e 90 dias de garantia no serviço, conforme a lei (D-9)." Três selos:
    "4 anos com painéis de LED" (9) · "Atendemos todas as cidades, conforme a agenda" (2b) · "Buscamos o painel — frete à parte" (2b).
    Botões: **Descrever o problema** (→ `#solicitar`) · **Falar no WhatsApp** · link "Acompanhar solicitação". Imagem: o 1º trabalho
    publicado (antes|depois); sem trabalho, a ilustração atual.
@@ -325,10 +325,10 @@ Textos abaixo são **rascunho para o dono aprovar**; cada frase vem de uma respo
 4. **Como funciona** — 5 passos: 1. Você conta o que vê e manda fotos (sem nome técnico). 2. A Infinity responde em minutos ou poucas
    horas. 3. O painel chega: você leva ou envia, ou a Infinity busca (frete combinado antes). 4. Diagnóstico em poucas horas, com
    relatório técnico assinado por técnico em eletrônica. 5. Você aprova o orçamento; o reparo sai no prazo combinado (depende da
-   quantidade de serviço) e tem 7 dias de garantia.
+   quantidade de serviço) e tem 90 dias de garantia, conforme a lei.
 5. **Duas formas de cuidar do seu painel** — dois cartões lado a lado (celular: um embaixo do outro), a **preventiva destacada**
    (borda e fundo de destaque, botão principal):
-   - *Reparo avulso*: "Quando o painel apresenta defeito: diagnóstico, orçamento, reparo e 7 dias de garantia." → Descrever o problema.
+   - *Reparo avulso*: "Quando o painel apresenta defeito: diagnóstico, orçamento, reparo e 90 dias de garantia, conforme a lei." → Descrever o problema.
    - *Manutenção preventiva mensal*: "Acompanhamento todo mês para achar o problema antes que ele apareça na tela." + o que estiver
      incluído **quando o dono disser** (D-7) → "Quero a preventiva mensal" (WhatsApp com mensagem pronta: "Olá! Quero saber da
      manutenção preventiva mensal para o meu painel de LED.").
@@ -399,3 +399,13 @@ que a revisão pedir para registrar: peço o número à coordenação com o SHA 
 | D-10 | "Diagnóstico em poucas horas" conta **depois que o painel (ou a peça) chega** à Infinity? | confirmar |
 | D-11 | A Infinity também **vai até o painel** (atendimento no local)? Se não responder, a página não fala disso. | responder |
 | D-12 | O **diagnóstico é cobrado**? Se não responder, a página não fala de preço do diagnóstico. | responder |
+
+### 8.1 Respostas do dono (24/10, pela coordenação)
+
+"Todas as perguntas que você me fez eu sigo com a sua recomendação." D-1 a D-6 e D-8: **sim**. D-9: a página diz **"90 dias de
+garantia no serviço, conforme a lei"** (nada de "7 dias"). D-10: o diagnóstico conta **a partir da chegada do painel**. D-7: sem
+detalhe por enquanto — o cartão diz só "acompanhamento todo mês" e chama no WhatsApp. D-11 e D-12 sem resposta: a página **não**
+fala de atendimento no local nem de diagnóstico grátis ou pago.
+
+Antes de qualquer código, o dono quer ver o visual: prévias estáticas (sem banco e sem build) na pasta `capturas/arq10-previas` da
+coordenação, com LEIA-ME. A Fase 2 só começa depois do "sim" visual.
