@@ -61,6 +61,13 @@ describe("POST /api/painel/trabalhos/[id]/midia", () => {
     expect(c.status).toBe(400);
     expect((await c.json()).error).toMatch(/não aceito/);
   });
+  it("limite por pessoa: o envio 61 em 10 min → 429 (antes de ler o corpo)", async () => {
+    const quem: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000000e9" };
+    let last = 0;
+    for (let i = 0; i <= portfolioLimits.uploadRate.max; i++) last = (await handlePortfolioUpload(req(form({ phase: "before" })), quem, caseId)).status;
+    expect(last).toBe(429);
+  });
+
   it("trabalho inexistente → 404", async () => {
     const r = await handlePortfolioUpload(req(form({ phase: "before", file: blob(jpeg(), "image/jpeg") })), admin, "00000000-0000-4000-8000-000000000000");
     expect(r.status).toBe(404);

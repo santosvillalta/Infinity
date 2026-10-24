@@ -5,8 +5,8 @@
  *  - só `ftyp` de marca conhecida, um `moov`, ao menos um `mdat`; fragmentado (`moof`/`mvex`) recusado;
  *  - vídeo só H.264 (`avc1`/`avc3`); HEVC recusado com a dica do "Mais compatível"; duração pelo `mvhd`;
  *  - SEM localização, SEM som e SEM data: metadados (`udta`, `meta`, `uuid`/XMP, caixas desconhecidas) e as trilhas que não são de vídeo
- *    viram `free` do MESMO tamanho, zeradas; os BYTES dessas trilhas no `mdat` (som, telemetria/GPS de câmera de ação) também são zerados,
- *    pelas tabelas de amostras (`stsz` + `stsc` + `stco`/`co64`); data e hora da gravação (`mvhd`, `tkhd`, `mdhd`) zeradas; caixas
+ *    viram `free` do MESMO tamanho, zeradas; no `mdat` fica SÓ o que as trilhas de vídeo mantidas apontam (pelas tabelas `stsz` + `stsc` +
+ *    `stco`/`co64`) — som, telemetria/GPS, quadros de um corte sem reconversão e sobras viram zero (revisão do #128, M-2); data e hora da gravação (`mvhd`, `tkhd`, `mdhd`) zeradas; caixas
  *    livres (`free`/`skip`/`wide`) zeradas. Nada muda de posição, então os ponteiros do vídeo continuam certos (revisão do PR 1, achado 4).
  */
 export class InvalidVideoError extends Error {
@@ -53,19 +53,20 @@ function need(b: Box, bytes: number) { if (b.start + b.header + bytes > b.end) t
 function zeroTimes(b: Buffer, box: Box) { const p = box.start + box.header; const n = b[p] === 1 ? 16 : 8; need(box, 4 + n); b.fill(0, p + 4, p + 4 + n); }
 
 /**
- * Zera os BYTES das amostras de uma trilha (som, GPS…) no mdat, pelas tabelas. Cada trecho tem de cair inteiro dentro de um `mdat`
- * (senão a tabela é forjada: recusa — nunca zera cabeçalho nem vídeo). Tabelas ausentes = trilha sem dados a zerar.
+ * Trechos [início, fim) das amostras de uma trilha no arquivo, pelas tabelas (`stsz` + `stsc` + `stco`/`co64`). Cada trecho tem de cair
+ * inteiro dentro de um `mdat` (senão a tabela é forjada: recusa). Sem tabelas = `null` (não dá para saber onde estão os quadros).
  */
-function zeroSamples(b: Buffer, stbl: Box | undefined, mdats: Box[]) {
-  if (!stbl) return;
+function sampleRanges(b: Buffer, stbl: Box | undefined, mdats: Box[]): [number, number][] | null {
+  if (!stbl) return null;
   const t = kids(b, stbl);
   if (find(t, "stz2")) throw new InvalidVideoError();                            // tabela compacta: não usada por celular; recusa
   const stsz = find(t, "stsz"); const stsc = find(t, "stsc"); const stco = find(t, "stco") ?? find(t, "co64");
-  if (!stsz || !stsc || !stco) return;
+  if (!stsz || !stsc || !stco) return null;
   need(stsz, 12); const zp = stsz.start + stsz.header; const fixed = b.readUInt32BE(zp + 4); const count = b.readUInt32BE(zp + 8);
   if (!fixed) need(stsz, 12 + count * 4);
   need(stsc, 8); const cp = stsc.start + stsc.header; const runs = b.readUInt32BE(cp + 4); need(stsc, 8 + runs * 12);
   const wide = stco.type === "co64"; need(stco, 8); const op = stco.start + stco.header; const chunks = b.readUInt32BE(op + 4); need(stco, 8 + chunks * (wide ? 8 : 4));
+  const out: [number, number][] = [];
   let sample = 0;
   for (let ch = 1, run = 0; ch <= chunks && sample < count; ch++) {
     while (run + 1 < runs && b.readUInt32BE(cp + 8 + (run + 1) * 12) <= ch) run++;
@@ -77,7 +78,18 @@ function zeroSamples(b: Buffer, stbl: Box | undefined, mdats: Box[]) {
     else for (let k = 0; k < take; k++, sample++) len += b.readUInt32BE(zp + 12 + sample * 4);
     if (!len) continue;
     if (!mdats.some((m) => start >= m.start + m.header && start + len <= m.end)) throw new InvalidVideoError();
-    b.fill(0, start, start + len);
+    out.push([start, start + len]);
+  }
+  return out;
+}
+
+/** Zera no mdat TUDO o que não é quadro das trilhas de vídeo mantidas (som, GPS, pedaço cortado sem reconverter, sobras). */
+function keepOnly(b: Buffer, mdats: Box[], keep: [number, number][]) {
+  const sorted = [...keep].sort((x, y) => x[0] - y[0]);
+  for (const m of mdats) {
+    let at = m.start + m.header;
+    for (const [s, e] of sorted) { if (e <= at || s >= m.end) continue; if (s > at) b.fill(0, at, s); at = Math.max(at, e); }
+    if (at < m.end) b.fill(0, at, m.end);
   }
 }
 
@@ -89,7 +101,7 @@ function trackInfo(b: Buffer, trak: Box) {
   need(hdlr, 12);
   const handler = b.toString("latin1", hdlr.start + hdlr.header + 8, hdlr.start + hdlr.header + 12);
   const minf = find(mdiaKids, "minf"); const stbl = minf && find(kids(b, minf), "stbl") || undefined;
-  if (handler !== "vide") return { handler, children, mdiaKids, stbl, format: "", width: 0, height: 0 };
+  if (handler !== "vide") return { handler, children, mdiaKids, stbl, format: "", width: 0, height: 0, trackMs: 0 };
   const stsd = stbl && find(kids(b, stbl), "stsd");
   if (!stsd) throw new InvalidVideoError();
   need(stsd, 16);
@@ -110,7 +122,12 @@ function trackInfo(b: Buffer, trak: Box) {
     }
   }
   if ((!width || !height) && entry + 36 <= stsd.end) { width = b.readUInt16BE(entry + 32); height = b.readUInt16BE(entry + 34); }
-  return { handler, children, mdiaKids, stbl, format, width, height };
+  // duração DA TRILHA (mdhd): o mvhd pode dizer 30 s e a trilha ter 90 (revisão do #128)
+  const mdhd = find(mdiaKids, "mdhd"); if (!mdhd) throw new InvalidVideoError();
+  const mp = mdhd.start + mdhd.header; const m1 = b[mp] === 1; need(mdhd, m1 ? 32 : 20);
+  const ts = b.readUInt32BE(mp + (m1 ? 20 : 12)); const du = m1 ? Number(b.readBigUInt64BE(mp + 24)) : b.readUInt32BE(mp + 16);
+  if (!ts || du === 0xffffffff) throw new InvalidVideoError();
+  return { handler, children, mdiaKids, stbl, format, width, height, trackMs: Math.round((du * 1000) / ts) };
 }
 
 export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): InspectedVideo {
@@ -142,18 +159,24 @@ export function inspectAndCleanMp4(input: Buffer, opts: { maxMs: number }): Insp
   if (durationMs > opts.maxMs) throw new InvalidVideoError(`O vídeo pode ter até ${Math.round(opts.maxMs / 1000)} s. Corte o vídeo e envie de novo.`);
 
   let video: { codec: "avc1" | "avc3"; width: number; height: number } | null = null;
+  const keep: [number, number][] = [];
   for (const k of inMoov) {
     if (k.type === "mvhd" || k.type === "iods") continue;
     if (k.type !== "trak") { neutralize(out, k); continue; }                 // udta, meta, uuid e o que mais vier
     const t = trackInfo(out, k);
-    if (t.handler !== "vide") { zeroSamples(out, t.stbl, mdats); neutralize(out, k); continue; }   // som, GPS, legenda, timecode: fora, com os bytes
+    if (t.handler !== "vide") { neutralize(out, k); continue; }              // som, GPS, legenda, timecode: fora (os bytes saem no keepOnly)
     if (HEVC.has(t.format)) throw new InvalidVideoError(HEVC_MESSAGE);
     if (t.format !== "avc1" && t.format !== "avc3") throw new InvalidVideoError("Só vídeo em H.264 (MP4) é aceito.");
     for (const c of t.children) if (c.type === "udta" || c.type === "meta" || c.type === "uuid") neutralize(out, c);
     for (const c of [find(t.children, "tkhd"), find(t.mdiaKids, "mdhd")]) if (c) zeroTimes(out, c);
     if (!t.width || !t.height || t.width > MAX_SIDE || t.height > MAX_SIDE) throw new InvalidVideoError();
+    if (t.trackMs > opts.maxMs) throw new InvalidVideoError(`O vídeo pode ter até ${Math.round(opts.maxMs / 1000)} s. Corte o vídeo e envie de novo.`);
+    const ranges = sampleRanges(out, t.stbl, mdats);
+    if (!ranges) throw new InvalidVideoError();
+    keep.push(...ranges);
     video ??= { codec: t.format, width: t.width, height: t.height };
   }
   if (!video) throw new InvalidVideoError("O arquivo não tem imagem de vídeo.");
+  keepOnly(out, mdats, keep);                                                 // revisão do #128 (M-2): no mdat, só os quadros usados
   return { data: out, durationMs, ...video };
 }

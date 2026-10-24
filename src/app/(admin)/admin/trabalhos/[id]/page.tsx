@@ -56,7 +56,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
     <div className="grid max-w-4xl gap-4">
       <Card as="section" className="p-4 sm:p-6" aria-labelledby="t-sobre">
         <h2 id="t-sobre" className="mb-4 flex items-center gap-2 text-base font-semibold"><Step n={1} />Sobre o serviço</h2>
-        <PortfolioCaseForm action={updateCaseAction} id={c.id} version={c.version}
+        <PortfolioCaseForm action={updateCaseAction} id={c.id} version={c.version} published={published}
           initial={{ panelType: c.panelType, kind: c.kind as PortfolioKindCode, problem: c.problem, solution: c.solution }} />
       </Card>
 

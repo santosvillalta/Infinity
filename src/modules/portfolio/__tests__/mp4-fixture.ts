@@ -15,6 +15,8 @@ const zeros = (n: number) => Buffer.alloc(n);
 export const ftyp = (brand = "isom") => box("ftyp", Buffer.from(brand, "latin1"), u32(512), Buffer.from(`${brand}mp41`, "latin1"));
 /** mvhd versão 0: criação, modificação, escala de tempo, duração (+ o resto zerado) */
 export const mvhd = (timescale: number, duration: number, created = 0) => full("mvhd", 0, u32(created), u32(created), u32(timescale), u32(duration), zeros(80));
+/** mdhd versão 0: criação, modificação, escala de tempo e duração DA TRILHA (+ idioma) */
+export const mdhd = (timescale: number, duration: number, created = 0) => full("mdhd", 0, u32(created), u32(created), u32(timescale), u32(duration), zeros(4));
 /** tkhd versão 0 com largura/altura em 16.16 no fim */
 export const tkhd = (w: number, h: number) => full("tkhd", 0, zeros(20), zeros(8), zeros(8), zeros(36), u32(w * 65536), u32(h * 65536));
 export const hdlr = (handler: string) => full("hdlr", 0, u32(0), Buffer.from(handler, "latin1"), zeros(12), Buffer.from("h\0", "latin1"));
@@ -25,11 +27,13 @@ export const samples = (offset: number, sizes: number[]) => [
   full("stsc", 0, u32(1), u32(1), u32(sizes.length), u32(1)),
   full("stco", 0, u32(1), u32(offset)),
 ];
-/** trilha com as tabelas de amostras apontando para `offset` */
-export const trakAt = (handler: string, format: string, offset: number, sizes: number[], w = 0, h = 0) =>
-  box("trak", tkhd(w, h), box("mdia", hdlr(handler), box("minf", box("stbl", stsd(format), ...samples(offset, sizes)))));
+type TrackOpts = { w?: number; h?: number; ms?: number; extra?: Buffer[] };
+/** trilha com as tabelas de amostras apontando para `offset` (duração própria em `ms`, padrão 5 s) */
+export const trakAt = (handler: string, format: string, offset: number, sizes: number[], o: TrackOpts = {}) =>
+  box("trak", tkhd(o.w ?? 0, o.h ?? 0), box("mdia", mdhd(1000, o.ms ?? 5000), hdlr(handler), box("minf", box("stbl", stsd(format), ...samples(offset, sizes)))), ...(o.extra ?? []));
+/** trilha SEM tabela de amostras (só para casos que devem ser recusados antes de chegar nelas) */
 export const trak = (handler: string, format: string, w = 0, h = 0, ...extra: Buffer[]) =>
-  box("trak", tkhd(w, h), box("mdia", hdlr(handler), box("minf", box("stbl", stsd(format)))), ...extra);
+  box("trak", tkhd(w, h), box("mdia", mdhd(1000, 5000), hdlr(handler), box("minf", box("stbl", stsd(format)))), ...extra);
 /** onde o celular grava a localização (©xyz) e o que um vídeo de iPhone leva em `meta` */
 export const GPS = "+12.3456-045.6789/";
 export const udtaGps = () => box("udta", box("©xyz", Buffer.from([0, 18, 0, 0]), Buffer.from(GPS, "latin1")));
@@ -42,21 +46,32 @@ const sof = (w: number, h: number) => { const p = Buffer.alloc(15); p[0] = 8; p.
 export const jpeg = (w = 640, h = 480) => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from("JFIF\0\x01\x01", "latin1")),
   seg(0xe1, Buffer.from(`Exif\0\0GPS${GPS}`, "latin1")), sof(w, h), seg(0xda, Buffer.from([1, 2, 3])), Buffer.from([0x11, 0x22]), Buffer.from([0xff, 0xd9])]);
 
-/** vídeo comum de celular: H.264 + som + localização */
-export function phoneVideo(opts: { seconds?: number; format?: string; brand?: string } = {}) {
-  const s = opts.seconds ?? 12;
-  return Buffer.concat([
-    ftyp(opts.brand),
-    box("moov", mvhd(1000, Math.round(s * 1000)), trak("vide", opts.format ?? "avc1", 640, 360, box("udta", Buffer.from("trak-note", "latin1"))),
-      trak("soun", "mp4a"), udtaGps(), metaApple()),
-    mdat(),
-  ]);
+/**
+ * Monta ftyp + moov + mdat com as amostras da trilha de vídeo apontando para o começo do mdat (o offset depende do tamanho do moov,
+ * que não depende do valor do offset: monta duas vezes). `payload` = conteúdo do mdat.
+ */
+function assemble(brand: string | undefined, payload: Buffer, rest: (videoAt: number) => Buffer[], mvhdBox: Buffer, video: (at: number) => Buffer) {
+  const moov = (at: number) => box("moov", mvhdBox, video(at), ...rest(at));
+  const at = ftyp(brand).length + moov(0).length + 8;
+  return Buffer.concat([ftyp(brand), moov(at), box("mdat", payload)]);
+}
+
+/** vídeo comum de celular: H.264 (quadros no começo do mdat) + som + localização. `trackSeconds` = duração da trilha de vídeo. */
+export function phoneVideo(opts: { seconds?: number; trackSeconds?: number; format?: string; brand?: string; mdatBytes?: number } = {}) {
+  const s = opts.seconds ?? 12; const n = opts.mdatBytes ?? 64; const frames = Math.max(1, Math.floor(n / 2));
+  return assemble(opts.brand, Buffer.alloc(n, 0x5a), () => [trak("soun", "mp4a"), udtaGps(), metaApple()], mvhd(1000, Math.round(s * 1000)),
+    (at) => trakAt("vide", opts.format ?? "avc1", at, [frames], { w: 640, h: 360, ms: Math.round((opts.trackSeconds ?? s) * 1000), extra: [box("udta", Buffer.from("trak-note", "latin1"))] }));
 }
 
 /** vídeo com som DE VERDADE no mdat: "VIDEO…" (amostras da trilha de vídeo) seguido de "AUDIO…" (amostras do som) e data de gravação */
 export function videoWithAudioBytes() {
   const v = Buffer.from("VIDEOVIDEOVIDEOV", "latin1"); const a = Buffer.from("AUDIOAUDIOAUDIOA", "latin1");
-  const moov = (vo: number, ao: number) => box("moov", mvhd(1000, 5000, 0x7fffffff), trakAt("vide", "avc1", vo, [8, 8], 320, 240), trakAt("soun", "mp4a", ao, [8, 8]));
-  const head = ftyp().length + moov(0, 0).length + 8;                       // início dos dados do mdat
-  return Buffer.concat([ftyp(), moov(head, head + v.length), box("mdat", v, a)]);
+  return assemble(undefined, Buffer.concat([v, a]), (at) => [trakAt("soun", "mp4a", at + v.length, [8, 8])], mvhd(1000, 5000, 0x7fffffff),
+    (at) => trakAt("vide", "avc1", at, [8, 8], { w: 320, h: 240 }));
+}
+
+/** vídeo "cortado sem reconverter": quadros que ninguém aponta (ex.: o pedaço cortado, com rosto ou placa) entre e depois dos usados */
+export function trimmedVideo() {
+  const kept = Buffer.from("KEPTKEPTKEPTKEPT", "latin1"); const cut = Buffer.from("ROSTO-PLACA-CORTADO", "latin1");
+  return assemble(undefined, Buffer.concat([kept, cut]), () => [], mvhd(1000, 5000), (at) => trakAt("vide", "avc1", at, [8, 8], { w: 320, h: 240 }));
 }
