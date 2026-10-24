@@ -22,7 +22,7 @@ export const DEFAULT_MAINTENANCE_PLANS: MaintenancePlansDoc = {
     { id: "profissional", name: "Profissional", audience: "Para painel de fachada e outdoor.", frequency: "Revisão todo mês",
       items: ["Recalibração de cor", "Prioridade no atendimento"], badge: "Recomendado", active: true },
     { id: "total", name: "Total", audience: "Para locadora, casa de show e quem não pode parar.", frequency: "Revisão todo mês",
-      items: ["Prioridade máxima no atendimento", "Mão de obra de pequenos reparos inclusa (peças à parte)"], badge: "", active: true },
+      items: ["Prioridade no atendimento", "Mão de obra de pequenos reparos inclusa (peças à parte)"], badge: "", active: true },
   ],
   includes: [
     "Teste de exibição completo",
@@ -31,7 +31,7 @@ export const DEFAULT_MAINTENANCE_PLANS: MaintenancePlansDoc = {
     "Limpeza dos módulos e da ventilação",
     "Vedação e oxidação conferidas no painel externo",
     "Cópia da configuração do controlador",
-    "Relatório técnico assinado, com fotos",
+    "Relatório técnico assinado",
     "Condições especiais em reparos para quem tem contrato",
   ],
   excludes: "Peças (orçadas à parte) e danos por raio, chuva forte, batida ou vandalismo.",

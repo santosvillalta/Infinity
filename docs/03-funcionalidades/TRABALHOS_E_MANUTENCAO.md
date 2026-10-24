@@ -366,10 +366,11 @@ coordenação, com LEIA-ME. A Fase 2 só começa depois do "sim" visual.
 
 Três pacotes, **preço sob consulta**, botão "Pedir proposta" (WhatsApp com a mensagem do pacote, ou o formulário de contato):
 **Essencial** (revisão a cada 3 meses; painel interno pequeno, como igreja ou loja), **Profissional** (todo mês + recalibração de cor +
-prioridade; fachada e outdoor; selo "Recomendado" — "mais escolhido" só com prova) e **Total** (todo mês + prioridade máxima + mão de
+prioridade; fachada e outdoor; selo "Recomendado" — "mais escolhido" só com prova) e **Total** (todo mês + prioridade + mão de
 obra de pequenos reparos inclusa, peças à parte; locadora, casa de show e quem não pode parar). Todos incluem: teste de exibição
 completo, troca de LEDs/módulos com defeito pequeno quando possível, medição das fontes, cabos e placa de recepção, limpeza dos módulos
-e da ventilação, vedação/oxidação no painel externo, cópia da configuração do controlador e relatório técnico assinado com fotos.
+e da ventilação, vedação/oxidação no painel externo, cópia da configuração do controlador e relatório técnico assinado ("com fotos" e "prioridade máxima" saíram na revisão do #129:
+o dono não confirmou; ele pode acrescentar pelo painel, §11).
 Atendimento: visita no local **ou** o cliente manda o painel (a Infinity busca, frete por conta do cliente). Sem % de desconto e sem
 prazo de emergência ("depende da distância, do problema e da disponibilidade"): "condições especiais em reparos para quem tem
 contrato" e "prioridade no atendimento". "Não inclui: peças (orçadas à parte), danos por raio, chuva forte, batida ou vandalismo."
