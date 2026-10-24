@@ -388,6 +388,10 @@ test.describe.serial("23B — autonomia do administrador", () => {
   });
 
   test("usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso", async ({ page, browser }) => {
+    // V-54: ~10 s com o PC calmo, mas faz várias rodadas de argon2 (senha provisória, troca, login), o cadastro do 2FA e 3 contextos de
+    // navegador — com os 2 runners do CI em E2E ao mesmo tempo passou de 60 s em 4 CIs (falso vermelho). `slow` triplica SÓ o tempo deste
+    // teste; nenhuma asserção muda (o que ele prova continua inteiro)
+    test.slow();
     await login(page, ADMIN);
     await page.goto("/admin/usuarios");
     const novo = page.getByRole("region").or(page.locator("form")).filter({ has: page.getByRole("button", { name: "Criar usuário" }) }).last();
