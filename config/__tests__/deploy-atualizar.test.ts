@@ -28,6 +28,10 @@ case "$args" in
     # 2ª leitura (a que o script faz DEPOIS do pg_dump) pode devolver outra lista: simula um migrate rodado no meio
     if [ -n "\${FAKE_MIG_DEPOIS:-}" ] && [ "$(wc -l < "$FAKE_DIR/psql.count")" -ge 2 ]; then printf '%s' "$FAKE_MIG_DEPOIS"; else printf '%s' "$FAKE_MIG"; fi
     exit 0;;
+  *"logs --no-log-prefix --since"*worker*) printf '%s\n' "\${FAKE_WORKER_LOG-{\\"event\\":\\"job.ok\\",\\"job\\":\\"expire-reservations\\"}}"; exit 0;;
+  *"ops:readiness"*) echo "$args" > "$FAKE_DIR/readiness.args"; printf '%s\n' "\${FAKE_READY-✔ READY   Conexão com o banco — ok
+Resultado: BLOCKED FOR PRODUCTION
+{\\"status\\":\\"BLOCKED\\",\\"checks\\":[{\\"id\\":\\"DATABASE_CONNECTION\\",\\"status\\":\\"READY\\"},{\\"id\\":\\"FISCAL\\",\\"status\\":\\"BLOCKED\\"}]}}"; exit 1;;
   *" build"*) [ -n "\${FAKE_BUILD_SLEEP:-}" ] && sleep "$FAKE_BUILD_SLEEP"; exit "\${FAKE_BUILD_RC:-0}";;
   *"run --rm migrate"*) exit "\${FAKE_MIGRATE_RC:-0}";;
   *"up -d"*) exit "\${FAKE_UP_RC:-0}";;
@@ -66,7 +70,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const envFor = (env: Record<string, string>) => ({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-  INFINITY_HOME: base, APP_DIR: app, INFINITY_ALERTAS_ROOT: path.join(dir, "etc-infinity"), FAKE_DIR: dir, HEALTH_INTERVALO: "0",
+  INFINITY_HOME: base, APP_DIR: app, INFINITY_ALERTAS_ROOT: path.join(dir, "etc-infinity"), FAKE_DIR: dir, HEALTH_INTERVALO: "0", WORKER_INTERVALO: "0", WORKER_TENTATIVAS: "2",
   FAKE_MIG: "20260101000000_m1|OK\n20260102000000_m2|OK", ...env });
 function run(args: string[], env: Record<string, string> = {}) {
   const r = spawnSync("bash", [SCRIPT, ...args], { encoding: "utf8", timeout: 60_000, env: envFor(env) });
@@ -304,6 +308,67 @@ describe("atualizar.sh — trava de volta (falha FECHADA) e registro das falhas"
     expect(code, out).toBe(130);
     expect(log()).toMatch(/FALHOU na etapa build/);
   }, 60_000);
+
+  it("V-58: site saudável mas worker sem job.ok ⇒ falha na etapa worker, marca fica, em-producao não muda", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    writeFileSync(path.join(base, "em-producao"), `${c1}\n`);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_WORKER_LOG: "" });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("nenhum job.ok depois da subida");
+    expect(r.out).toContain("o WORKER não rodou os jobs");
+    expect(log()).toMatch(/FALHOU na etapa worker/);
+    expect(incompleto()).toBe(true);
+    expect(readFileSync(path.join(base, "em-producao"), "utf8").trim()).toBe(c1);
+  });
+
+  it("V-58: erro de inicialização do Prisma no worker (o caso R-141) ⇒ falha mesmo com algum job.ok", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK",
+      FAKE_WORKER_LOG: '{"event":"job.ok","job":"x"}\n{"event":"job.error","job":"y","error":"PrismaClientInitializationError: could not locate the Query Engine"}' });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("erro de inicialização");
+    expect(log()).toMatch(/FALHOU na etapa worker/);
+  });
+
+  it("V-58: job.error comum (provedor fora) com job.ok ⇒ conclui com AVISO", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK",
+      FAKE_WORKER_LOG: '{"event":"job.ok","job":"x"}\n{"event":"job.error","job":"poll-payments","error":"timeout"}' });
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("AVISO: o worker rodou, mas houve job.error");
+    expect(incompleto()).toBe(false);
+  });
+
+  it("V-58: prontidão sem conexão com o banco ⇒ falha na etapa prontidao", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_READY: "✖ BLOCKED Conexão com o banco — não foi possível conectar" });
+    expect(r.code, r.out).toBe(1);
+    expect(log()).toMatch(/FALHOU na etapa prontidao/);
+    expect(incompleto()).toBe(true);
+  });
+
+  it("V-58: prontidão lida pelo --json (não pelo texto)", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK" });
+    expect(r.code, r.out).toBe(0);
+    expect(readFileSync(path.join(dir, "readiness.args"), "utf8")).toContain("ops:readiness --json");
+  });
+
+  it("V-58: READY no texto mas DATABASE_CONNECTION BLOCKED no JSON (o catch empilha outro) ⇒ falha", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_READY: [
+      "✔ READY   Conexão com o banco — ok", "✖ BLOCKED Conexão com o banco — não foi possível conectar",
+      '{"status":"BLOCKED","checks":[{"id":"DATABASE_CONNECTION","status":"READY"},{"id":"DATABASE_CONNECTION","status":"BLOCKED"}]}'].join("\n") });
+    expect(r.code, r.out).toBe(1);
+    expect(log()).toMatch(/FALHOU na etapa prontidao/);
+  });
+
+  it("V-58: prontidão sem a linha JSON (texto só) ⇒ falha fechada", () => {
+    git(app, "checkout", "-q", "--detach", c1);
+    const r = run([c2], { FAKE_MIG: "20260101000000_m1|OK", FAKE_READY: "✔ READY   Conexão com o banco — ok\nResultado: BLOCKED FOR PRODUCTION" });
+    expect(r.code, r.out).toBe(1);
+    expect(log()).toMatch(/FALHOU na etapa prontidao/);
+  });
 
   it("sucesso ⇒ registra em-producao e apaga a marca de incompleto", () => {
     git(app, "checkout", "-q", "--detach", c1);

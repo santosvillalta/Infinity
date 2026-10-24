@@ -7,24 +7,15 @@ import { StatsChoicePanel } from "@/components/store/stats-choice-panel";
 import { getSetting } from "@/modules/settings/settings.service";
 import { policyParagraphs } from "@/modules/store-settings/store-settings.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { absoluteUrl } from "@/modules/seo/seo.service";
+import { INSTITUTIONAL_PAGES, institutionalMetadata } from "@/modules/seo/seo.service";
 import { fiscalNotice } from "@/lib/fiscal-notice";
 
 /** Páginas institucionais: texto vem de settings. Enquanto for placeholder, dizemos que está em elaboração — nada é inventado (item 12). */
-const PAGES: Record<string, { title: string; settingKey?: string }> = {
-  sobre: { title: "Sobre a empresa" },
-  contato: { title: "Contato" },
-  privacidade: { title: "Política de privacidade", settingKey: "policies.privacy_html" },
-  trocas: { title: "Trocas e devoluções", settingKey: "policies.returns_html" },
-  envio: { title: "Política de envio", settingKey: "policies.shipping_html" },
-  garantia: { title: "Garantia", settingKey: "policies.warranty_html" },
-  termos: { title: "Termos de uso" },
-};
+const PAGES = INSTITUTIONAL_PAGES;   // títulos, descrições e fonte do texto: um lugar só (seo.service), junto da regra de indexação
 
+/** Sem texto real a página fica `noindex` e fora do sitemap (ver `institutionalIndexable`). */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params; const page = PAGES[slug];
-  if (!page) return { title: "Página não encontrada", robots: { index: false, follow: false } };
-  return { title: page.title, alternates: { canonical: absoluteUrl(`/institucional/${slug}`) }, robots: { index: true, follow: true } };
+  return institutionalMetadata((await params).slug);
 }
 
 /**

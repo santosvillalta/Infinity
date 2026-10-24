@@ -87,6 +87,17 @@ server {
     proxy_pass http://127.0.0.1:3000/api/health;
   }
 
+  # imagens ESTÁTICAS dos e-mails (logo): o proxy de imagens do Gmail/Outlook não tem a senha de porta e mostraria "?".
+  # Só GET/HEAD, só PNG direto em /email/ (sem subpasta; os e-mails só usam PNG — teste r112 confere public/email/),
+  # URI fixa no proxy; o resto segue fechado. `\z` (não `$`): no PCRE o `$` aceita um "\n" no fim (/email/x.png%0a).
+  location ~ ^/email/[A-Za-z0-9._-]+\.png\z {
+    auth_basic off;
+    limit_except GET { deny all; }
+    limit_req zone=infinity_geral burst=20 nodelay;
+    include snippets/infinity-proxy-headers.conf;
+    proxy_pass http://127.0.0.1:3000\$uri;
+  }
+
   # HOMOLOGAÇÃO DO MERCADO PAGO (R-06) — PRONTO E DESLIGADO. Ligar só na homologação, com revisão (IMPLANTACAO_SERVIDOR.md §10):
   # tirar só o "#" do começo das linhas abaixo, rodar o 05-proxy.sh de novo e criar no
   # Cloudflare a exceção de WAF/Bot para esta rota. Só POST, sem senha de porta, URI fixa, com limite. O app confere a

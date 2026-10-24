@@ -17,7 +17,8 @@ import { EntityConversation } from "@/components/store/account/entity-conversati
 import { getEntityConversationForCustomer } from "@/modules/support/support.service";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Orçamento", robots: { index: false } };
+// página de pedido/consulta de orçamento: fora do índice e do sitemap (decisão da Etapa 19); o texto único vale para o compartilhamento
+export const metadata = { title: "Orçamento de produtos e peças", description: "Liste os produtos e as quantidades, informe seu contato e receba o aviso por e-mail quando o orçamento ficar pronto.", robots: { index: false, follow: false } };
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 const CONTACT_HREF = "/institucional/contato";

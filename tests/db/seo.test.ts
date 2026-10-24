@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { env } from "@config/env";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
@@ -45,10 +46,15 @@ beforeAll(async () => {
 });
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
+// Loja ABERTA aos buscadores (domínio real + SEARCH_INDEXING=on) para provar o que as páginas emitem; a porta fechada tem teste próprio.
+const original = { url: env.NEXT_PUBLIC_SITE_URL, indexing: env.SEARCH_INDEXING };
+beforeEach(() => { env.NEXT_PUBLIC_SITE_URL = "https://loja.exemplo.com.br"; env.SEARCH_INDEXING = "on"; });
+afterEach(() => { env.NEXT_PUBLIC_SITE_URL = original.url; env.SEARCH_INDEXING = original.indexing; });
+
 describe("Etapa 19 — SEO", () => {
   it("metadata de produto ativo: título, descrição do catálogo, canonical e Open Graph", async () => {
     const d = (await seoData("pixel-led-p3-9-outdoor"))!;
-    const m = await Seo.productMetadata(d.p, d.best);
+    const m = await Seo.productMetadata(d.p);
     expect(m.title).toBe("Pixel/lâmpada LED P3.9 outdoor");                  // nome do catálogo, sem adjetivo inventado
     expect(m.description).toBe("Pixel para reposição em painéis P3.9 outdoor.");
     expect(m.keywords).toBe("pixel p3.9, led outdoor");
@@ -59,12 +65,13 @@ describe("Etapa 19 — SEO", () => {
     expect(m.robots).toMatchObject({ index: true });
   });
 
-  it("sem descrição e sem imagem, os campos são omitidos (nada é inventado)", async () => {
+  it("sem descrição e sem imagem: a descrição usa só fatos do cadastro e a imagem é omitida (nada é inventado)", async () => {
     await db.product.update({ where: { id: inativo }, data: { shortDescription: null, seoDescription: null, descriptionHtml: null } });
     await db.productImage.deleteMany({ where: { productId: inativo } });
     const d = (await seoData("pcb-modulo-led-p3-9"))!;
-    const m = await Seo.productMetadata(d.p, d.best);
-    expect(m.description).toBeUndefined();
+    const m = await Seo.productMetadata(d.p);
+    expect(m.description).toContain("Peças para painéis de LED");   // frase montada com nome/categoria/preço reais, sem adjetivo inventado
+    expect(m.description).not.toMatch(/melhor|qualidade|garantid|líder/i);
     expect((m.openGraph as { images?: unknown[] }).images).toBeUndefined();
     expect(m.twitter).toMatchObject({ card: "summary" });
     expect(m.keywords).toBeUndefined();
@@ -76,13 +83,13 @@ describe("Etapa 19 — SEO", () => {
     expect(m.title).toBe("Pixels / Lâmpadas LED");
     expect(m.alternates?.canonical).toBe(Seo.absoluteUrl("/c/pixels-lampadas"));
     expect(m.robots).toMatchObject({ index: true });
-    expect(m.description).toBeUndefined(); // categoria do seed não tem descrição: campo omitido
+    expect(m.description).toBe("Pixels / Lâmpadas LED: produtos para painéis de LED na Infinity Technology.");   // sem descrição: só o nome real da categoria
   });
 
   it("canonical do produto respeita canonical_url quando o administrador define", async () => {
     await db.product.update({ where: { id: pix }, data: { canonicalUrl: "https://loja.exemplo.com.br/p/pixel-p39" } });
     const d = (await seoData("pixel-led-p3-9-outdoor"))!;
-    const m = await Seo.productMetadata(d.p, d.best);
+    const m = await Seo.productMetadata(d.p);
     expect(m.alternates?.canonical).toBe("https://loja.exemplo.com.br/p/pixel-p39");
     await db.product.update({ where: { id: pix }, data: { canonicalUrl: null } });
   });
@@ -104,7 +111,12 @@ describe("Etapa 19 — SEO", () => {
     expect(urls).toContain(Seo.absoluteUrl("/c"));
     expect(urls).toContain(Seo.absoluteUrl("/c/pixels-lampadas"));
     expect(urls).toContain(Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor"));
-    expect(urls).toContain(Seo.absoluteUrl("/institucional/privacidade"));
+    expect(urls).toContain(Seo.absoluteUrl("/institucional/contato"));
+    expect(urls).not.toContain(Seo.absoluteUrl("/institucional/privacidade"));   // texto ainda é placeholder → fora do sitemap
+    try {
+      await updateSetting(admin, "policies.privacy_html", "Texto real da política de privacidade.");
+      expect((await Seo.buildSitemap()).map((e) => e.url)).toContain(Seo.absoluteUrl("/institucional/privacidade"));
+    } finally { await updateSetting(admin, "policies.privacy_html", "[CONFIGURAR_POLITICA_PRIVACIDADE]"); }
     for (const privada of ["/admin", "/admin/pedidos", "/carrinho", "/checkout", "/meus-pedidos", "/buscar", "/orcamento", "/api/webhooks/mercadopago", "/pedido/abc"]) {
       expect(urls.some((u) => u.includes(privada))).toBe(false);
     }
@@ -118,10 +130,17 @@ describe("Etapa 19 — SEO", () => {
   });
 
   it("robots: com domínio placeholder bloqueia tudo; com domínio real protege só as áreas privadas", async () => {
+    env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
     expect(Seo.siteUrl().isPlaceholder).toBe(true);
     const bloqueado = Seo.buildRobots();
     expect(bloqueado.rules[0]).toMatchObject({ userAgent: "*", disallow: "/" });
     expect(bloqueado.sitemap).toBeUndefined();
+
+    // domínio real SEM a chave de abertura: continua fechado (loja fechada em produção)
+    env.NEXT_PUBLIC_SITE_URL = "https://loja.exemplo.com.br"; env.SEARCH_INDEXING = "off";
+    expect(Seo.buildRobots().rules[0]).toMatchObject({ userAgent: "*", disallow: "/" });
+    env.SEARCH_INDEXING = "on";
+    expect(Seo.buildRobots().rules[0]).toMatchObject({ userAgent: "*", allow: "/" });
 
     // com domínio real, as áreas privadas entram no disallow e o catálogo continua liberado
     expect(Seo.PRIVATE_PATHS).toEqual(expect.arrayContaining(["/admin", "/api", "/carrinho", "/checkout", "/pedido", "/meus-pedidos", "/buscar", "/orcamento"]));
@@ -181,7 +200,7 @@ describe("Etapa 19 — SEO", () => {
 
   it("nenhum dado interno entra na metadata nem no JSON-LD", async () => {
     const d = (await seoData("pixel-led-p3-9-outdoor"))!;
-    const payload = JSON.stringify([await Seo.productMetadata(d.p, d.best), Seo.productJsonLd(d.p, { priceCents: d.best!.unitPriceCents, availability: d.availability }, null), await Seo.organizationJsonLd()]);
+    const payload = JSON.stringify([await Seo.productMetadata(d.p), Seo.productJsonLd(d.p, { priceCents: d.best!.unitPriceCents, availability: d.availability }, null), await Seo.organizationJsonLd()]);
     for (const k of ["unitCost", "costCents", "margin", "profit", "stockOnHand", "stockReserved", "gatewayFee", "marketplaceFee", "needsReview", "externalPriceCents", "idempotency"]) {
       expect(payload).not.toContain(k);
     }

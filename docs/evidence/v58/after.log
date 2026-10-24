@@ -1,0 +1,36 @@
+# V-58 — teste completo com docker falso DEPOIS, 2026-10-24T00:11:50-03:00 (Windows: 2 casos pulados — flock e SIGINT; no contêiner Linux node:22: 35/35)
+ ✓ config/__tests__/deploy-atualizar.test.ts (35 tests | 2 skipped)
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista de migrations que não é entendida ⇒ recusa, sem backup nem checkout
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista vazia ⇒ recusa
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migration que FALHOU no banco ⇒ código 3
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > voltar para um commit que não conhece uma migration aplicada ⇒ código 3 com o down.sql, nada muda
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o psql e o pg_dump usam o banco e o usuário do PRÓPRIO DATABASE_URL
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (host diferente de db) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (parâmetros na URL (?schema=)) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (duas linhas DATABASE_URL) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem aspas simples) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem DATABASE_URL) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (repetida na forma YAML) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (linha só com a chave (herda do ambiente)) ⇒ recusa sem mostrar a senha
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > variável PG* no .env.production (PGHOST) ⇒ recusa
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do pg_dump ⇒ recusa, sem dump nem checkout
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migrations mudaram durante o backup ⇒ recusa e apaga o dump
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo inexistente ⇒ falha sem mudar nada
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > em-producao com lixo ⇒ usa o HEAD como commit de onde se sai
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do psql ⇒ recusa (falha fechada), sem backup
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do docker compose ps ⇒ recusa
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo sem prisma/migrations ⇒ recusa com código 3
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > banco fora do ar ⇒ recusa sem backup
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir sai antes do backup e do checkout
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no build ⇒ deploys.log com a etapa, aviso do §9 e marca de deploy incompleto
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no migrate ⇒ log da etapa e aviso de não voltar o código
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha na subida ⇒ log da etapa e aviso de que o banco já está no schema novo
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sem /api/health ⇒ log da etapa health, marca fica, em-producao não muda
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o dump grava ao lado a LISTA de migrations do banco, e o nome usa o commit em produção (não o HEAD)
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir-dump recusa voltar o código para um commit que não conhece uma migration do dump (§9, caminho 2)
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: site saudável mas worker sem job.ok ⇒ falha na etapa worker, marca fica, em-producao não muda
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: erro de inicialização do Prisma no worker (o caso R-141) ⇒ falha mesmo com algum job.ok
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: job.error comum (provedor fora) com job.ok ⇒ conclui com AVISO
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem conexão com o banco ⇒ falha na etapa prontidao
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sucesso ⇒ registra em-producao e apaga a marca de incompleto
+      Tests  33 passed | 2 skipped (35)
