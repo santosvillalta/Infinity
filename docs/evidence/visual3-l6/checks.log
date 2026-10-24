@@ -1,0 +1,4 @@
+== Lote L6 — checagens
+== tsc --noEmit (projeto inteiro): exit 0
+== eslint (arquivos alterados): exit 0
+== E2E: não rodado localmente (fila do CI); lgpd-conta procura o botão pelo texto, que não muda

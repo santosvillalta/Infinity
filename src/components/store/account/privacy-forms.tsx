@@ -118,14 +118,14 @@ export function DeleteAccountForm({ pendingDate, word }: { pendingDate: string |
     <ErrorBox id={errId} error={err?.error ?? null} />
     {state?.ok && state.message && <p role="status" className="mb-4 text-sm font-medium">{state.message}</p>}
     {step === "start" ? <>
-      <SubmitButton pending={pending} icon={<Trash2 className="h-4 w-4" aria-hidden />}>Quero excluir minha conta</SubmitButton>
+      <SubmitButton danger pending={pending} icon={<Trash2 className="h-4 w-4" aria-hidden />}>Quero excluir minha conta</SubmitButton>
     </> : <>
       <p className="mb-4 text-sm text-st-muted">Enviamos um código para o seu e-mail. Ele vale por 10 minutos e só funciona neste aparelho.</p>
       <Field label="Código de 6 dígitos" name="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={v.code}
         onChange={(e) => setV({ ...v, code: onlyDigits(e.target.value) })} error={err?.field === "code"} errId={errId} className={codeCls} />
       <Field label={`Para confirmar, digite ${word}`} name="confirmar" autoComplete="off" autoCapitalize="characters" value={v.confirm}
         onChange={(e) => setV({ ...v, confirm: e.target.value.slice(0, 40) })} error={err?.field === "confirm"} errId={errId} />
-      <SubmitButton pending={pending} disabled={v.code.length !== 6 || !v.confirm} icon={<Trash2 className="h-4 w-4" aria-hidden />}>Excluir minha conta em 7 dias</SubmitButton>
+      <SubmitButton danger pending={pending} disabled={v.code.length !== 6 || !v.confirm} icon={<Trash2 className="h-4 w-4" aria-hidden />}>Excluir minha conta em 7 dias</SubmitButton>
       <button type="button" disabled={pending} onClick={() => { setStep("start"); setState(null); }} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Pedir outro código</button>
     </>}
   </form>);
