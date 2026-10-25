@@ -354,3 +354,13 @@ body { background: var(--background); color: var(--foreground); }
 .adm .ui-link { --link-ink: var(--ad-ink); }
 .store .ui-link { --link-ink: var(--st-ink); }
 .store .st-band .ui-link { --link-ink: var(--st-band-ink); }
+
+/* Lote L2 (docs/03-funcionalidades/UIUX_L2_TEMA_ESCURO.md) — bloco próprio no fim do arquivo (junção limpa com outros lotes).
+   Loja: `color-scheme` faz os controles nativos (bolinhas de escolha, caixinhas, data, lista do select) seguirem o tema — sem ele, no
+   escuro apareciam BRANCOS. Painel escuro: o texto de apoio das telas antigas (`text-slate-500/600`, `text-amber-700`) ganha um tom
+   legível (≥ 4,5:1 sobre base, cartão e área secundária; contraste calculado no teste). Esses tons só são usados como cor de TEXTO no painel. */
+.store { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  .store { color-scheme: dark; }
+  .adm { --color-slate-500: #9b9da4; --color-slate-600: #a9abb1; --color-amber-700: #f0b45a; }
+}

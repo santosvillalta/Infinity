@@ -37,6 +37,7 @@
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`B-10_AVISO_ORCAMENTO_PRONTO.md`](03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md) | B-10: e-mail automático de "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp" no painel | vivo |
 | | [`UIUX_L6_CONTA_NO_CELULAR.md`](03-funcionalidades/UIUX_L6_CONTA_NO_CELULAR.md) | lote L6 da auditoria de design: abas da conta rolam até a ativa, excluir conta em vermelho, botão desativado com cara de desativado: impacto, falhas e rollback | referência |
+| | [`UIUX_L2_TEMA_ESCURO.md`](03-funcionalidades/UIUX_L2_TEMA_ESCURO.md) | lote L2 da auditoria de design: no escuro, controles nativos da loja no tom do tema e texto de apoio do painel legível (≥ 4,5:1): impacto, falhas e rollback | referência |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
 | | [`UIUX_L4_NUMEROS_E_PLURAIS.md`](03-funcionalidades/UIUX_L4_NUMEROS_E_PLURAIS.md) | lote L4 da auditoria de design: plural certo, porcentagem com vírgula e milhar com ponto nas telas (formatador único): impacto, falhas e rollback | referência |
