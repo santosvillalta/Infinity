@@ -40,8 +40,14 @@ export type ProviderRefund = { providerRefundId: string; amountCents: number; st
  *  - `unknown`: pode ter executado (timeout, conexão caída no meio, 5xx, 408/409/429, resposta ilegível após envio).
  * `code` é normalizado e curto (vai para `failure_code`/auditoria); nunca contém corpo, cabeçalho ou segredo.
  */
+/**
+ * O que o gateway disse ao RECUSAR (4xx/5xx), já LIMPO pelo adapter: código, mensagem e causas sem e-mail, documento, número
+ * longo nem token, com tamanho limitado. Serve só para diagnóstico (auditoria); nunca decide efeito financeiro.
+ */
+export type ProviderErrorDetail = { error: string | null; message: string | null; causes: { code: string | null; description: string | null }[] };
 export class GatewayCallError extends Error {
-  constructor(readonly outcome: "not_executed" | "unknown", readonly code: string, readonly httpStatus: number | null = null) {
+  constructor(readonly outcome: "not_executed" | "unknown", readonly code: string, readonly httpStatus: number | null = null,
+    readonly detail: ProviderErrorDetail | null = null) {
     super(`gateway ${outcome}: ${code}`);
     this.name = "GatewayCallError";
   }

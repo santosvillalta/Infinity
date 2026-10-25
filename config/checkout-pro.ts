@@ -60,7 +60,7 @@ export const EXTERNAL_CONTRACTS = {
   K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
   K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
   K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
-  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket, debit_card, prepaid_card, account_money] (preferência aceita sem 400? saldo/pré-pago somem?)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
+  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (a lista longa com débito, pré-pago e saldo deu HTTP 400 na compra-teste real de 25/10/2026 — CP06_PREFERENCIA_400.md); quais aparecem (saldo, débito, pré-pago, Linha de Crédito)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
 } as const;
 export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
 /**
@@ -108,11 +108,13 @@ export const checkoutProConfig = {
   /** Parcelas oferecidas no cartão (à vista e parcelado). */
   maxInstallments: 12,
   /**
-   * Tipos excluídos na preferência (A-3 da homologação local: a página do Mercado Pago ofereceu saldo e pré-pago). Lista CURTA
-   * decidida pelo dono: boleto, débito, pré-pago e saldo em conta. Se o Mercado Pago aceita/respeita cada um é K8 (não
-   * comprovado) — ampliar só com evidência da homologação. Qualquer meio fora de cartão de crédito/Pix continua `held_method`.
+   * Tipos excluídos na preferência: SÓ boleto. A lista longa da A-3 (boleto, débito, pré-pago e saldo em conta) nunca foi
+   * testada contra o Mercado Pago real e, na compra-teste de 25/10/2026, a criação da preferência voltou HTTP 400 — o CP-06 do
+   * roteiro manda voltar a `["ticket"]` (HOMOLOGACAO_R06.md §11.3). Se o MP mostrar saldo, débito ou pré-pago, a cobrança fica
+   * RETIDA na conferência (`held_method`, K8) e nunca paga o pedido. Ampliar só com evidência da homologação (código e mensagem
+   * do 400 agora ficam na auditoria `checkout_session.create.unknown`).
    */
-  excludedPaymentTypes: ["ticket", "debit_card", "prepaid_card", "account_money"] as readonly string[],
+  excludedPaymentTypes: ["ticket"] as readonly string[],
   /** Cobranças aceitas como pagamento do pedido: cartão de crédito e Pix. Qualquer outro meio = retida, sem efeito. */
   acceptedCharges: [{ paymentTypeId: "credit_card", method: "credit_card" }, { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" }] as const,
   /** Hosts aceitos para o link de pagamento (`init_point`): HTTPS, sem porta/credencial. Outro host = link não entregue. */

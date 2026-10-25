@@ -188,9 +188,13 @@ ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-pagamento e
 2. Ponha o produto de teste no carrinho → **Finalizar**.
 3. E-mail do comprador: um e-mail **seu, pessoal** (não o e-mail da loja). Frete: **Retirada**.
 4. No pagamento, clique para pagar no Mercado Pago. **Antes de pagar, olhe a página do Mercado Pago e anote quais formas de
-   pagamento aparecem.** O certo é só **cartão de crédito** e **Pix** (CP-06/K8). Se aparecer "saldo em conta", boleto ou
-   débito, anote e **não use**.
+   pagamento aparecem.** Use só **cartão de crédito** ou **Pix** (CP-06/K8). Pode aparecer também "saldo em conta", débito,
+   pré-pago ou Linha de Crédito: anote e **não use** — a loja não aceita esses (o dinheiro fica retido e precisa ser devolvido
+   pelo painel do Mercado Pago).
    - Se der erro ao abrir a página do Mercado Pago, **pare**. Não tente de novo várias vezes. Anote o horário e chame o técnico.
+   - Se a página do pedido disser **"Estamos confirmando o pagamento"** sem levar ao Mercado Pago, **pare**: o Mercado Pago recusou
+     criar o pagamento (aconteceu em 25/10/2026, [`CP06_PREFERENCIA_400.md`](../04-pagamentos/CP06_PREFERENCIA_400.md)). Não pague, não
+     faça outro pedido, não cancele: o técnico lê o motivo e desliga a homologação.
 5. Escolha **Pix**. **Não entre com a conta da loja** no Mercado Pago: ninguém consegue pagar a si mesmo. Pague com o app do
    seu banco pessoal, lendo o QR Code.
 6. Depois de pagar, volte para a loja (o Mercado Pago oferece um botão de voltar).

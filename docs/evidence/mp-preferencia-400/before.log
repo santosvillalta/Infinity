@@ -1,0 +1,12 @@
+# ANTES — mp-checkout-pro.test.ts (adapter real com fetch falso) sobre a main d821d32, 2026-10-25T11:24:56-03:00
+   × criação da preferência > corpo: um item com o total, referência exclusiva, boleto excluído, até 12x, binary_mode=false, vigência e back_urls; sem notification_url 48ms
+   × criação da preferência > CP-06: a preferência NÃO pede para excluir débito, pré-pago nem saldo (a lista longa deu 400 no MP real) 3ms
+   × criação da preferência > HTTP 400 na criação: grava o código e a mensagem do MP LIMPOS (sem e-mail, documento, número longo nem token) e continua DESCONHECIDO 10ms
+   × criação da preferência > HTTP 400 com corpo ilegível, vazio, enorme ou fora do formato → detalhe nulo ou cortado; nunca o corpo cru 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 28 passed (32)
+
+# ANTES — teste de banco novo (tests/db/checkout-pro-sessions.test.ts) com o checkout-sessions.service.ts da main d821d32; Postgres 16 descartável local, 2026-10-25T11:41:53-03:00
+   × 3 — falhas da criação > MP recusou a criação (HTTP 400, compra-teste de 25/10) → unknown sem link; a auditoria guarda o código e a mensagem LIMPOS do MP 1034ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 32 skipped (33)

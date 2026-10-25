@@ -28,7 +28,9 @@ describe("criação da preferência", () => {
     const b = preferenceBody(INPUT);
     expect(b).toMatchObject({ external_reference: REF, binary_mode: false, expires: true, auto_return: "approved",
       items: [{ quantity: 1, currency_id: "BRL", unit_price: 123.45 }], payer: { email: "a@b.c" },
-      payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "debit_card" }, { id: "prepaid_card" }, { id: "account_money" }], installments: checkoutProConfig.maxInstallments },
+      // CP-06 (compra-teste real de 25/10/2026: HTTP 400 na criação com a lista longa) — de volta a só boleto; débito, pré-pago e
+      // saldo que o MP mostrar continuam RETIDOS na conferência (held_method, K8), nunca pagam o pedido
+      payment_methods: { excluded_payment_types: [{ id: "ticket" }], installments: checkoutProConfig.maxInstallments },
       expiration_date_from: "2026-10-02T12:00:00.000Z", expiration_date_to: "2026-10-02T12:10:00.000Z", date_of_expiration: "2026-10-02T12:40:00.000Z",
       back_urls: { success: INPUT.returnUrl, pending: INPUT.returnUrl, failure: INPUT.returnUrl } });
     expect(b).not.toHaveProperty("notification_url");
@@ -47,6 +49,81 @@ describe("criação da preferência", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("https://api.mercadopago.com/checkout/preferences");
     expect((calls[0].init.headers as Record<string, string>)["X-Idempotency-Key"]).toBe("cps-1");
+  });
+  it("CP-06: a preferência NÃO pede para excluir débito, pré-pago nem saldo (a lista longa deu 400 no MP real)", () => {
+    const ids = preferenceBody(INPUT).payment_methods.excluded_payment_types.map((x) => x.id);
+    expect(ids).toEqual(["ticket"]);
+  });
+  it("HTTP 400 na criação: grava o código e a mensagem do MP LIMPOS (sem e-mail, documento, número longo nem token) e continua DESCONHECIDO", async () => {
+    const corpo = { message: "Invalid payment_methods.excluded_payment_types for payer a@b.c doc 12345678909 token APP_USR-1234567890123456-abc\n\u0007fim",
+      error: "bad_request", status: 400,
+      cause: [{ code: 4037, description: "excluded_payment_types: account_money is not allowed (cpf 123.456.789-09)" }, { code: "x y z!", description: "inválido" }] };
+    const { g, calls } = gw(async () => json(400, corpo));
+    const e = await failure(g.createPreference(INPUT));
+    expect(e).toMatchObject({ outcome: "unknown", code: "http_400", httpStatus: 400 });
+    expect(calls).toHaveLength(1);
+    expect(e.detail).toEqual({
+      error: "bad_request",
+      message: "Invalid payment_methods.excluded_payment_types for payer <email> doc <número> token <token> fim",
+      causes: [{ code: "4037", description: "excluded_payment_types: account_money is not allowed (cpf <número>)" }, { code: null, description: "inválido" }],
+    });
+    const tudo = JSON.stringify(e.detail);
+    for (const s of ["a@b.c", "12345678909", "123.456.789-09", "APP_USR-1234567890123456", "APP_USR-teste"]) expect(tudo).not.toContain(s);
+  });
+  it("HTTP 400 com corpo ilegível, vazio, enorme ou fora do formato → detalhe nulo ou cortado; nunca o corpo cru", async () => {
+    for (const body of ["<html>erro</html>", "", "null", "[1,2]", "\"texto\""]) {
+      const e = await failure(gw(async () => json(400, body)).g.createPreference(INPUT));
+      expect(e).toMatchObject({ outcome: "unknown", code: "http_400" });
+      expect(e.detail, `corpo ${JSON.stringify(body)}`).toBeNull();
+    }
+    const fora = await failure(gw(async () => json(400, { message: 123, error: "não é código!", cause: "x" })).g.createPreference(INPUT));
+    expect(fora.detail).toEqual({ error: null, message: null, causes: [] });
+    const grande = await failure(gw(async () => json(400, { message: "x".repeat(5000), error: "bad_request", cause: Array.from({ length: 50 }, (_, i) => ({ code: i, description: "d".repeat(500) })) })).g.createPreference(INPUT));
+    expect(grande.detail!.message!.length).toBeLessThanOrEqual(200);
+    expect(grande.detail!.causes).toHaveLength(5);
+    for (const c of grande.detail!.causes) expect(c.description!.length).toBeLessThanOrEqual(120);
+  });
+  it("V-52: mensagem LONGA sem espaço (pior caso dos filtros) é tratada em tempo curto; corpo acima do teto não é interpretado", async () => {
+    // ~55 KB (abaixo do teto de 64 KB) sem espaço nem @: antes do corte, o filtro de e-mail custava segundos (event loop parado)
+    const longa = { message: "a".repeat(30_000), error: "bad_request", cause: Array.from({ length: 5 }, () => ({ code: "1", description: "b".repeat(5_000) })) };
+    expect(JSON.stringify(longa).length).toBeLessThan(64 * 1024);
+    let t = performance.now();
+    const e = await failure(gw(async () => json(400, longa)).g.createPreference(INPUT));
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(e.detail!.message!.length).toBeLessThanOrEqual(200);
+    t = performance.now();
+    const enorme = await failure(gw(async () => json(400, { message: "x".repeat(1_000_000) })).g.createPreference(INPUT));
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(enorme).toMatchObject({ outcome: "unknown", code: "http_400" });
+    expect(enorme.detail).toBeNull();                                            // acima de 64 KB: não interpreta
+  });
+  it("limpeza: telefone/CPF/cartão com espaço ou parênteses, Bearer, access_token, token minúsculo, query de URL, zero-width e bidi", async () => {
+    const msg = "tel (11) 98765 4321 cpf 123 456 789 09 cartão 4111 1111 1111 1111 Bearer abc.DEF-123 access_token=xyz&ok=1 "
+      + "app_usr-aaaa-bbbb TEST_123456 https://x.exemplo/cb?token=seg&id=9 1\u200b2\u200b3\u200b4\u200b5\u200b6 \u202efim";
+    const e = await failure(gw(async () => json(400, { message: msg, error: "bad_request" })).g.createPreference(INPUT));
+    const m = e.detail!.message!;
+    for (const s of ["98765", "4321", "456", "1111", "abc.DEF", "xyz", "aaaa", "123456", "seg", "\u200b", "\u202e"]) expect(m, s).not.toContain(s);
+    expect(m).toContain("https://x.exemplo/cb?<…>");
+  });
+  it("revisão do #142: controle ANTES dos filtros, número também em error/code, bidi isolado, tokens fora do padrão, URL com usuário:senha", async () => {
+    const C = String.fromCharCode(1);                                            // caractere de controle (U+0001)
+    const msg = [`cpf 123${C}456${C}789${C}09`, `Bearer${C}SEGREDO1`, "client_secret=SEGREDO2", "api_key=SEGREDO3", "refresh_token=SEGREDO4",
+      "token: SEGREDO5", "\"token\":\"SEGREDO6\"", "http://usuario:SEGREDO7@localhost/x",
+      `a${String.fromCharCode(0x2066)}b${String.fromCharCode(0x2069)}c${String.fromCharCode(0x061c)}d`].join(" | ");
+    const e = await failure(gw(async () => json(400, { message: msg, error: "12345678909", cause: [{ code: "123.456.789-09", description: "x" }, { code: 4037, description: "ok" }] })).g.createPreference(INPUT));
+    const m = e.detail!.message!;
+    for (const s of ["456", "789", "SEGREDO1", "SEGREDO2", "SEGREDO3", "SEGREDO4", "SEGREDO5", "SEGREDO6", "SEGREDO7"]) expect(m, s).not.toContain(s);
+    expect(m).not.toMatch(/[\u2066-\u2069\u061c]/);
+    expect(m).toContain("abcd");
+    expect(e.detail!.error).toBeNull();                                          // "código" que é número longo não passa
+    expect(e.detail!.causes.map((c) => c.code)).toEqual([null, "4037"]);        // códigos reais curtos continuam
+  });
+  it("emoji na borda do corte e surrogate solto no JSON → texto válido (sem metade de caractere, que o banco recusaria)", async () => {
+    const borda = { message: "a".repeat(199) + "😀😀", error: "bad_request", cause: [{ code: "1", description: "\ud83d sozinho" }] };
+    const e = await failure(gw(async () => json(400, borda)).g.createPreference(INPUT));   // o JSON leva "\ud83d" escapado; o parse o devolve solto
+    const textos = [e.detail!.message!, e.detail!.causes[0].description!];
+    for (const t of textos) expect(t, JSON.stringify(t)).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+    expect(Array.from(e.detail!.message!).length).toBeLessThanOrEqual(200);
   });
   it.each([400, 401, 409, 422, 429, 500, 503])("HTTP %i na criação → DESCONHECIDO e SEM retry (1 requisição)", async (st) => {
     const { g, calls } = gw(async () => json(st, { message: "x" }));

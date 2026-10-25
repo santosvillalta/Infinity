@@ -208,6 +208,16 @@ describe("3 — falhas da criação", () => {
     expect(mp.calls).toBe(0);
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(0);
   });
+  it("MP recusou a criação (HTTP 400, compra-teste de 25/10) → unknown sem link; a auditoria guarda o código e a mensagem LIMPOS do MP", async () => {
+    const o = await order();
+    fake.modes = ["reject_400"];
+    const v = await CS.openCheckoutSession(o.orderId);
+    expect(v).toMatchObject({ state: "unknown", checkoutUrl: null });
+    const [s] = await sessions(o.orderId);
+    expect(s).toMatchObject({ state: "unknown", preferenceId: null, failureCode: "http_400" });
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "checkout_session.create.unknown", entityId: s.id } });
+    expect(a.after).toMatchObject({ code: "http_400", providerError: { error: "bad_request", message: "payment_methods inválido", causes: [{ code: "4037", description: null }] } });
+  });
   it("mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda", async () => {
     const o = await order();
     fake.modes = ["exec_500"];

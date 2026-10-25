@@ -315,7 +315,9 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     const code = error instanceof GatewayCallError ? error.code : "unexpected_error";
     const moved = await db.checkoutSession.updateMany({ where: { id: s.id, state: "creating" },
       data: { state: "unknown", failureCode: code, nextReconcileAt: nextSessionReconcileAt(now, 0), nextDiscoveryAt: nextDiscoveryAt(s.createdAt, now) } });
-    if (moved.count) await audit({ actorType: "system", action: "checkout_session.create.unknown", entityType: "checkout_session", entityId: s.id, after: { orderId: order.id, code } });
+    // o que o MP disse ao recusar (resumo LIMPO do adapter) — só diagnóstico; o estado continua unknown (resposta não prova nada)
+    const providerError = error instanceof GatewayCallError ? error.detail : null;
+    if (moved.count) await audit({ actorType: "system", action: "checkout_session.create.unknown", entityType: "checkout_session", entityId: s.id, after: { orderId: order.id, code, ...(providerError ? { providerError } : {}) } });
   }
   return view(await db.checkoutSession.findUniqueOrThrow({ where: { id: s.id } }), false, now);
 }
