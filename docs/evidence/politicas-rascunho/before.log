@@ -1,0 +1,7 @@
+# Políticas: rascunho vazava para outra política — ANTES (main e3a0436)
+# <repo>: E2E_BASE_URL=<servidor local _test> npx playwright test tests/e2e/politicas-trocar.spec.ts
+    Error: Timed out 5000ms waiting for expect(locator).not.toHaveValue(expected)
+    Expected pattern: not /RASCUNHO-DE-TROCAS/
+    Received string: "RASCUNHO-DE-TROCAS-NAO-SALVO"
+    e2e-artifacts\all\results\politicas-trocar-trocar-de-ecdfa-scunho-da-anterior-não-vaza\test-failed-1.png
+[1A[2K  1 failed
