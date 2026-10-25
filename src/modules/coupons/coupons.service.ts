@@ -1,6 +1,6 @@
 /** Cupons: nível de PEDIDO (R11). Validação no servidor; desconto calculado sobre o subtotal já resolvido. */
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, Prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -25,21 +25,41 @@ export type CouponResult = { valid: true; code: string; type: "percent" | "fixed
  * Usos do cupom por este cliente: os pedidos dele + as marcas (LGPD, PR-L2, G-19/D-10) que um cadastro anonimizado com o MESMO e-mail
  * deixou — sem isso, excluir a conta zerava o limite (cupom de primeira compra reusado). A marca é o HMAC do e-mail, com prazo.
  */
-async function usesByCustomer(couponId: string, customerId: string, at: Date) {
-  const [own, me] = await Promise.all([db.couponRedemption.count({ where: { couponId, customerId } }), db.customer.findUnique({ where: { id: customerId }, select: { email: true } })]);
+async function usesByCustomer(client: Client, couponId: string, customerId: string, at: Date) {
+  const [own, me] = await Promise.all([client.couponRedemption.count({ where: { couponId, customerId } }), client.customer.findUnique({ where: { id: customerId }, select: { email: true } })]);
   if (!me) return own;
-  const marks = await db.couponSubjectMark.aggregate({ where: { couponId, subjectHash: couponSubjectHash(me.email), expiresAt: { gt: at } }, _sum: { uses: true } });
+  const marks = await client.couponSubjectMark.aggregate({ where: { couponId, subjectHash: couponSubjectHash(me.email), expiresAt: { gt: at } }, _sum: { uses: true } });
   return own + (marks._sum.uses ?? 0);
 }
 
-export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date()): Promise<CouponResult> {
-  const c = await db.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
+type Client = Prisma.TransactionClient | typeof db;
+
+/** R-146: sem sessão não há como saber QUEM usa — e procurar pelo e-mail digitado diria a qualquer um se aquele e-mail já comprou. */
+export const COUPON_NEEDS_ACCOUNT = "Este cupom é só para clientes com conta. Entre na sua conta para usar.";
+
+/**
+ * R-147: trava o cupom na transação do pedido. Os usos são contados DEPOIS, pela mesma transação (READ COMMITTED: cada
+ * consulta vê o que o pedido anterior confirmou) — dois checkouts no último uso ficam em série. Ordem: produtos → cupom.
+ * `NO KEY UPDATE` basta (a chave do cupom não muda): dois pedidos se excluem, e a checagem de chave estrangeira de quem grava
+ * uma linha apontando para o cupom (`KEY SHARE`) não espera à toa.
+ */
+export async function lockCoupon(tx: Prisma.TransactionClient, code: string) {
+  await tx.$queryRaw`SELECT id FROM coupons WHERE code = ${code.trim().toUpperCase()} FOR NO KEY UPDATE`;
+}
+
+/**
+ * `customerId` = quem está NA SESSÃO (R-146) — nunca o cliente guardado no carrinho nem o achado pelo e-mail. `client`: a
+ * transação do pedido, depois de `lockCoupon` (R-147); fora do pedido (carrinho, revisão) é só uma prévia.
+ */
+export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date(), client: Client = db): Promise<CouponResult> {
+  const c = await client.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
   if (!c || !c.isActive) return { valid: false, reason: "Cupom inválido" };
   if (c.startsAt && c.startsAt > at) return { valid: false, reason: "Cupom ainda não está ativo" };
   if (c.endsAt && c.endsAt <= at) return { valid: false, reason: "Cupom expirado" };
   if (subtotalCents < c.minSubtotalCents) return { valid: false, reason: `Cupom válido a partir de R$ ${(c.minSubtotalCents / 100).toFixed(2)}` };
-  if (c.maxUses != null && (await db.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: "Cupom esgotado" };
-  if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
+  if (c.maxUses != null && (await client.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: "Cupom esgotado" };
+  if (c.maxUsesPerCustomer != null && !customerId) return { valid: false, reason: COUPON_NEEDS_ACCOUNT };
+  if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(client, c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
   const discountCents = c.type === "percent" ? percentOf(subtotalCents, c.value) : c.type === "fixed" ? Math.min(c.value, subtotalCents) : 0;
   return { valid: true, code: c.code, type: c.type, discountCents, freeShipping: c.type === "free_shipping" };
 }

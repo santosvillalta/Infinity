@@ -1,7 +1,8 @@
 /**
  * ESTORNO (Etapa 25) — ledger `payment_refunds`. Estorno = DINHEIRO; não é devolução nem estoque.
  *  - teto calculado NO SERVIDOR sob FOR UPDATE (pedido → pagamento): pago − estornos vivos (processando/concluído/manual);
- *    devolução: também ≤ valor líquido dos itens RECEBIDOS (snapshot do pedido, desconto rateado, frete fora — NEEDS_REVIEW);
+ *    devolução: também ≤ valor líquido dos itens RECEBIDOS (snapshot do pedido, desconto rateado) + na desistência em 7 dias,
+ *    a parte proporcional do frete de ida pago (R-107);
  *  - idempotência: `idempotency_key` única (clique duplo/retry = o mesmo estorno); gateway recebe a chave do estorno;
  *  - trigger `payment_refunds_within_paid` como 2ª barreira;
  *  - sem gateway configurado → `manual_pending` (alguém devolve fora do sistema e confirma) — sucesso nunca é inventado;
@@ -24,6 +25,8 @@ import { applyPaymentStatus, completePaymentRefundEffects, getGateway } from "./
 import { GatewayCallError, type ProviderRefund, type RefundResult } from "./ports/payment-gateway";
 import { paymentsConfig } from "@config/payments";
 import { checkoutProConfig } from "@config/checkout-pro";
+import { returnsConfig } from "@config/returns";
+import { firstDelivery, withdrawalWindow } from "@/modules/after-sales/after-sales-model";
 
 type Tx = Prisma.TransactionClient;
 
@@ -154,20 +157,30 @@ async function sums(tx: Tx | typeof db, where: Prisma.PaymentRefundWhereInput) {
 
 /**
  * Teto de estorno de uma DEVOLUÇÃO: valor líquido pago pelos itens RECEBIDOS (quantidade recebida × preço do snapshot,
- * com o desconto do pedido rateado pelo valor do item). Frete fora (política não definida — NEEDS_REVIEW).
+ * com o desconto do pedido rateado pelo valor do item). Na desistência em 7 dias, + a parte proporcional do frete de ida (R-107).
  */
 export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof db = db) {
-  const rc = await tx.returnCase.findUnique({ where: { id: returnCaseId }, select: { status: true, order: { select: { subtotalCents: true, discountCents: true } },
+  const rc = await tx.returnCase.findUnique({ where: { id: returnCaseId }, select: { status: true,
+    order: { select: { subtotalCents: true, discountCents: true, shippingCents: true, deliveredAt: true, items: { select: { totalCents: true } }, shipments: { select: { deliveredAt: true } } } },
+    request: { select: { type: true, reason: true, createdAt: true } },
     items: { select: { quantityReceived: true, orderItem: { select: { quantity: true, totalCents: true } } } } } });
   if (!rc) throw new NotFoundError("Devolução");
+  const o = rc.order;
+  const net = (totalCents: number) => Math.max(0, totalCents - (o.subtotalCents > 0 ? Math.floor((o.discountCents * totalCents) / o.subtotalCents) : 0));
   let cents = 0;
   for (const it of rc.items) {
     const received = it.quantityReceived ?? 0;
     if (!received || !it.orderItem.quantity) continue;
-    const discountShare = rc.order.subtotalCents > 0 ? Math.floor((rc.order.discountCents * it.orderItem.totalCents) / rc.order.subtotalCents) : 0;
-    const netItem = Math.max(0, it.orderItem.totalCents - discountShare);
-    cents += Math.floor((netItem * Math.min(received, it.orderItem.quantity)) / it.orderItem.quantity);
+    cents += Math.floor((net(it.orderItem.totalCents) * Math.min(received, it.orderItem.quantity)) / it.orderItem.quantity);
   }
+  // R-107: na desistência (CDC art. 49 — a MESMA regra do selo do painel) o frete de ida pago também volta, na proporção do
+  // valor líquido RECEBIDO sobre o do pedido inteiro (tudo voltou → o frete todo). Troca ou fora do prazo: só os itens. O prazo
+  // conta da PRIMEIRA entrega conhecida (rastreio ou confirmação da equipe — a regra do R-103): sem isso, pedido entregue pelo
+  // rastreio e nunca confirmado (ou confirmado dias depois) contava como "dentro do prazo" e liberava o frete (autorrevisão, M-2).
+  const orderNet = o.items.reduce((s, i) => s + net(i.totalCents), 0);
+  const delivered = firstDelivery(...o.shipments.map((s) => s.deliveredAt), o.deliveredAt);
+  if (returnsConfig.refundIncludesShipping === "withdrawal" && o.shippingCents > 0 && orderNet > 0 && withdrawalWindow(rc.request.type, rc.request.createdAt, delivered, rc.request.reason))
+    cents += Math.floor((o.shippingCents * Math.min(cents, orderNet)) / orderNet);
   return { cents, status: rc.status };
 }
 

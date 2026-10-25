@@ -7,6 +7,7 @@ import { ensureCartToken, readCartToken } from "@/modules/cart/cart.session";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
+import { currentCustomer } from "@/lib/customer-session";
 
 export type CartActionState = { error?: string; ok?: boolean };
 
@@ -48,7 +49,9 @@ export async function removeCartLineAction(offerId: string): Promise<CartActionS
 }
 export async function applyCouponAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
   const token = await ensureCartToken();
-  return run(async () => { await Cart.applyCoupon(token, fd.get("code")); });
+  // R-146: cupom com limite por cliente só para quem está na conta — a sessão diz quem é
+  const customerId = (await currentCustomer())?.id ?? null;
+  return run(async () => { await Cart.applyCoupon(token, fd.get("code"), customerId); });
 }
 export async function removeCouponAction() {
   const token = await readCartToken(); if (!token) return;

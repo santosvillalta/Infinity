@@ -15,7 +15,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
-import { validateCoupon } from "@/modules/coupons/coupons.service";
+import { lockCoupon, validateCoupon } from "@/modules/coupons/coupons.service";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { getStock, InsufficientStockError, kitParts, lockProductRows, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { getSetting } from "@/modules/settings/settings.service";
@@ -146,9 +146,19 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   if (!cart.checkoutReady) return { ...base, shipping: null, totalCents: null };
   const { packages, subtotalCents } = await packagesForCart(cartToken);
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
+  const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
   return { ...base,
-    shipping: { id: optionId(o), name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
-    totalCents: cart.subtotalCents - cart.discountCents + o.priceCents };
+    shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
+    totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
+}
+
+/**
+ * R-148: cupom de frete grátis — a MESMA conta na revisão e no pedido (o `expected` bate). Só frete COTADO vira zero e
+ * "grátis"; frete já grátis ou "a combinar" fica como está, e o pedido não gasta o uso do cupom (autorrevisão, B-1/B-2).
+ */
+function couponShipping(o: { priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" }, freeShipping: boolean) {
+  const freeByCoupon = freeShipping && o.priceStatus === "quoted";
+  return { freeByCoupon, shippingCents: freeByCoupon ? 0 : o.priceCents, priceStatus: freeByCoupon ? "free" as const : o.priceStatus };
 }
 export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
 
@@ -256,14 +266,19 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
         });
       }
 
-      let discountCents = 0; let couponCode: string | null = null;
+      let discountCents = 0; let couponCode: string | null = null; let freeShipping = false;
       if (cart.couponCode) {
-        const c = await validateCoupon(cart.couponCode, subtotalCents, cart.customerId ?? customerId);
-        if (c.valid) { discountCents = c.discountCents; couponCode = c.code; }
+        // R-147: trava o cupom e conta os usos nesta transação; R-146: o cliente do cupom é o da SESSÃO (sem sessão, o
+        // cupom com limite por cliente não vale — nunca o `cart.customerId` de uma sessão antiga nem o cliente do e-mail)
+        await lockCoupon(tx, cart.couponCode);
+        const c = await validateCoupon(cart.couponCode, subtotalCents, customerId, now, tx);
+        if (c.valid) { discountCents = c.discountCents; couponCode = c.code; freeShipping = c.freeShipping; }
       }
       if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([`Pedido mínimo de R$ ${(minOrderCents / 100).toFixed(2)}.`]);
 
-      const shippingCents = chosen.priceCents;
+      const ship = couponShipping(chosen, freeShipping);              // R-148
+      if (freeShipping && !ship.freeByCoupon) couponCode = null;      // frete grátis sem frete a zerar: o uso não é gasto
+      const shippingCents = ship.shippingCents;
       const totalCents = subtotalCents - discountCents + shippingCents;
       // o cliente revisou valores do servidor; se algo mudou desde então, recusa (nada é gravado) em vez de cobrar diferente
       const changed = compareWithExpected(input.expected, { lines: items.map((i) => ({ offerId: i.offerId!, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), shippingCents, totalCents });
@@ -281,7 +296,9 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
           shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
           shippingSelected: { provider: chosen.providerId, serviceCode: chosen.serviceCode, displayName: chosen.displayName, costCents: chosen.priceCents,
             /** "quoted" | "free" | "not_quoted": distingue frete grátis real de frete ainda não cotado. */
-            priceStatus: chosen.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted" },
+            priceStatus: ship.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted",
+            // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
+            ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}) },
           notesCustomer: input.notes ?? null,
           items: { createMany: { data: items } },
         },

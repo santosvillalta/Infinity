@@ -114,10 +114,11 @@ export const returnsConfig = {
   /** Nota interna da inspeção. */
   inspectionNoteMax: 1000,
   /**
-   * FRETE no estorno de devolução: fora da automação (NEEDS_REVIEW — não há política definida). O teto sugerido cobre só
-   * o valor dos ITENS devolvidos; incluir frete exige decisão e é feito manualmente como ajuste, sempre dentro do pago.
+   * FRETE no teto do estorno de devolução (R-107): na desistência em 7 dias (CDC art. 49; `withdrawalWindow`) o frete de ida
+   * pago entra, na proporção do valor líquido recebido (tudo voltou → o frete todo). Troca ou fora do prazo: só os itens; um
+   * frete além disso continua como ajuste manual, sempre dentro do pago. Desenho: docs/04-pagamentos/R-146_R-148_CUPOM_E_FRETE.md.
    */
-  refundIncludesShipping: false,
+  refundIncludesShipping: "withdrawal" as "withdrawal" | "never",
   /** Chave de setting com a instrução REAL de envio manual da devolução (vazia = nenhuma instrução é inventada). */
   instructionsSettingKey: "returns.instructions",
 } as const;
