@@ -1,0 +1,9 @@
+# ANTES — testes novos das BAIXAs da revisão do #122 sobre o pagamento.sh de 776ad69 (Linux: contêiner node:22-bookworm-slim, CI=1, script/flock de verdade), 2026-10-25T01:42:56-03:00
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > rodado com sudo (root) ⇒ recusa ANTES de tudo: o .env.production ficaria do root e a loja não o leria 39ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: location / aberto e auth_basic em outro bloco ⇒ venda real só com a loja fechada 499ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: um dos location / sem senha ⇒ venda real só com a loja fechada 554ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: sem nenhum location / ⇒ venda real só com a loja fechada 455ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > ALERTA que não pode ser gravado ⇒ homologacao recusa ANTES de trocar o arquivo (nunca venda sem aviso) 332ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já diz DESLIGADO mas a loja RODANDO não ⇒ desligar não sai com 'já está desligado': reinicia e confere 2061ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  6 failed | 41 passed (47)

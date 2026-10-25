@@ -55,6 +55,8 @@ beforeEach(() => {
   const fakes: [string, string][] = [
     ["docker", FAKE_DOCKER],
     ["curl", "#!/usr/bin/env bash\necho x >> \"$FAKE_DIR/curl.calls\"\nexit \"${FAKE_HEALTH_RC:-0}\"\n"],
+    // `id` FALSO só quando FAKE_ROOT está definido (simula `sudo infinity-pagamento …`); senão, o de verdade
+    ["id", "#!/usr/bin/env bash\nif [ -n \"$FAKE_ROOT\" ] && [ \"$1\" = \"-u\" ]; then echo 0; exit 0; fi\nexec /usr/bin/id \"$@\"\n"],
   ];
   if (!HAS_FLOCK) fakes.push(["flock", "#!/usr/bin/env bash\nexit 0\n"]);
   for (const [name, body] of fakes) { writeFileSync(path.join(bin, name), body); chmodSync(path.join(bin, name), 0o755); }
@@ -141,6 +143,9 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     ["forma YAML que o compose também lê", {}, "APP_ENV: 'staging-demo'\n"],
     ["export", {}, "export MP_EXPECTED_ENVIRONMENT=production\n"],
     ["sem aspas simples", { CHECKOUT_PRO_ENABLED: undefined }, "CHECKOUT_PRO_ENABLED=true\n"],
+    ["espaço em volta do =", { CHECKOUT_PRO_ENABLED: undefined }, "CHECKOUT_PRO_ENABLED = 'false'\n"],
+    ["espaço depois da aspa", { CHECKOUT_PRO_ENABLED: undefined }, "CHECKOUT_PRO_ENABLED='false' \n"],
+    ["comentário no fim da linha", { CHECKOUT_PRO_ENABLED: undefined }, "CHECKOUT_PRO_ENABLED='false' # desligado\n"],
   ] as const) {
     it(`linha fora do formato (${caso}) ⇒ recusa, nada muda`, () => {
       const v = { ...BASE_ENV, ...mudanca } as Record<string, string | undefined>;
@@ -152,6 +157,36 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(envFile()).toBe(antes);
     });
   }
+
+  // no Git Bash (Windows) o $(…) tira o \r e a linha passaria: o caso só vale no Linux (servidor e CI)
+  it.skipIf(process.platform === "win32")("linha com CRLF (\\r no fim, arquivo editado no Windows) ⇒ recusa, nada muda", () => {
+    writeFileSync(path.join(app, ".env.production"), envText(BASE_ENV).replace("CHECKOUT_PRO_ENABLED='false'\n", "CHECKOUT_PRO_ENABLED='false'\r\n"));
+    const antes = envFile();
+    const r = run(["estado"]);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("CHECKOUT_PRO_ENABLED do .env.production não está no formato esperado");
+    expect(envFile()).toBe(antes);
+  });
+
+  it("argumento a mais, vazio ou com espaço ⇒ código 2, nada muda", () => {
+    const antes = envFile();
+    for (const a of [["estado", "x"], ["desligar", "--forcar"], ["homologacao", ""], ["estado "], [" desligar"], ["desligar homologacao"]]) {
+      const r = run(a);
+      expect(r.code, `${JSON.stringify(a)}: ${r.out}`).toBe(2);
+      expect(r.out).toContain("infinity-pagamento estado | homologacao | desligar");
+    }
+    expect(envFile()).toBe(antes); expect(calls()).toBe("");
+  });
+
+  it("rodado com sudo (root) ⇒ recusa ANTES de tudo: o .env.production ficaria do root e a loja não o leria", () => {
+    const antes = envFile();
+    for (const a of ["homologacao", "desligar"]) {
+      const r = run([a], { FAKE_ROOT: "1" });
+      expect(r.code, r.out).toBe(2);
+      expect(r.out).toContain("rode sem sudo");
+    }
+    expect(envFile()).toBe(antes); expect(calls()).toBe("");
+  });
 
   it("sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda", () => {
     const antes = envFile();
@@ -240,6 +275,12 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     for (const [caso, preparar] of [
       ["loja ABERTA (senha de porta comentada/desligada)", () => writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO)],
       ["site do nginx ilegível", () => rmSync(path.join(dir, "nginx-site"))],
+      // a senha tem de estar no `location /` (o resto do site); um auth_basic em OUTRO bloco não fecha a loja
+      ["location / aberto e auth_basic em outro bloco", () => writeFileSync(path.join(dir, "nginx-site"),
+        'server {\n  location /admin-extra {\n    auth_basic "x";\n  }\n  location / {\n    proxy_pass http://127.0.0.1:3000;\n  }\n}\n')],
+      ["um dos location / sem senha", () => writeFileSync(path.join(dir, "nginx-site"),
+        `${SITE_FECHADO}server {\n  location / {\n    proxy_pass http://127.0.0.1:3000;\n  }\n}\n`)],
+      ["sem nenhum location /", () => writeFileSync(path.join(dir, "nginx-site"), 'server {\n  auth_basic "x";\n  return 444;\n}\n')],
     ] as const) {
       it(`homologacao recusada: ${caso} ⇒ venda real só com a loja fechada`, () => {
         preparar();
@@ -333,6 +374,27 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(alertaHom()).toBe(true);
     });
 
+    it("ALERTA que não pode ser gravado ⇒ homologacao recusa ANTES de trocar o arquivo (nunca venda sem aviso)", () => {
+      mkdirSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"));        // um diretório no lugar: o printf falha
+      const antes = envFile();
+      const r = runTty(["homologacao"], "HOMOLOGAR\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("não consegui gravar o ALERTA");
+      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+    });
+
+    it("arquivo já diz DESLIGADO mas a loja RODANDO não ⇒ desligar não sai com 'já está desligado': reinicia e confere", () => {
+      writeFileSync(path.join(dir, "rodando"), envText({ ...BASE_ENV, ...LIGADO }));   // arquivo editado à mão, sem reinício
+      const antes = envFile();
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).not.toContain("já está desligado");
+      expect(r.out).toContain("a loja rodando não");
+      expect(calls()).toContain("up -d --no-build app worker backup");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+      expect(envFile()).toBe(antes);
+    });
+
     it("desligar também apaga a cobrança direta ligada à mão", () => {
       setEnv({ ...LIGADO, PAYMENT_DIRECT_CHARGE_ENABLED: "true" });
       const r = runTty(["desligar"], "DESLIGAR\n");
@@ -360,12 +422,14 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(alertaHom()).toBe(true);
     });
 
-    it("já desligado ⇒ nada muda, sem reinício", () => {
+    it("já desligado (arquivo E loja rodando) ⇒ nada muda, sem reinício (só lê a loja rodando)", () => {
       const antes = envFile();
       const r = runTty(["desligar"], "DESLIGAR\n");
       expect(r.code, r.out).toBe(0);
       expect(r.out).toContain("já está desligado");
-      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+      expect(envFile()).toBe(antes);
+      expect(calls()).toContain("exec -T app printenv");
+      expect(calls()).not.toContain("up -d");
     });
   });
 });

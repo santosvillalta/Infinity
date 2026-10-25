@@ -302,19 +302,23 @@ Ela prova o cartão, que é outra forma de pagamento.
      Exige `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` e `MP_EXPECTED_ACCOUNT_ID` numérico. Recusa se já estiver em produção, com
      `MP_HOMOLOGATED_AT` preenchido, com `APP_ENV` diferente de vazio/`homologation`, com `PAYMENT_DIRECT_CHARGE_ENABLED`
      diferente de `'false'`, com atualização incompleta (conferida de novo **depois** da trava) ou se o site do nginx
-     (`/etc/nginx/sites-available/infinity`) **não** tiver `auth_basic "…"` ativo: com a loja aberta (fase 3) a homologação
-     nunca liga. Cria `/opt/infinity/alertas/ALERTA-pagamento-homologacao` (login, `infinity-atualizar`, prontidão).
+     (`/etc/nginx/sites-available/infinity`) não tiver `auth_basic "…"` **dentro de todo `location / {`** (ao menos um;
+     `auth_basic` em outro bloco não vale; bloco aninhado ou arquivo ilegível recusam): com a loja aberta (fase 3) a
+     homologação nunca liga. Grava o `/opt/infinity/alertas/ALERTA-pagamento-homologacao` (login, `infinity-atualizar`,
+     prontidão) **antes** de trocar o arquivo; se não conseguir gravá-lo, não troca nada.
    - `desligar`: `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e `APP_ENV=''`. Token, conta e
      `MP_EXPECTED_ENVIRONMENT` ficam, porque a observação de sessões e cobranças existentes depende do token
      (`checkoutProGatewayFor`, que não olha `APP_ENV`) e o webhook de cobrança ainda não vista ou de `merchant_order` usa
      `MP_EXPECTED_ENVIRONMENT` (`configuredEnvironment`). Com a flag desligada nenhuma sessão **nova** abre
      (`checkoutProSetup`). Mas `getCheckoutProPublicState`/`deliverableUrl` não olham a flag: um link `open` continua na tela
      até `termEndsAt` (≤ 30 min) e a preferência pode seguir pagável (K2 não provado; Pix até prazo + 30 min). O dinheiro que
-     entrar é observado. O ALERTA só some depois do reinício que deu certo.
+     entrar é observado. O ALERTA só some depois do reinício que deu certo. Se o arquivo já diz desligado mas a loja
+     rodando não, o `desligar` não sai com "já está desligado": pede a palavra e só reinicia.
    - `estado` (e o fim de cada ação) compara o arquivo com a **loja rodando** (`docker compose exec -T app printenv` das 4
      chaves sem segredo): arquivo trocado sem reinício ⇒ "ATENÇÃO — na loja RODANDO: …".
    - Falha FECHADA: cada linha tem de existir **uma vez**, no formato `NOME='valor'` (as outras formas que o compose lê —
-     `NOME: v`, `export NOME=`, `NOME` sozinho, repetida — recusam); sem terminal recusa; a palavra (`HOMOLOGAR`/`DESLIGAR`)
+     `NOME: v`, `export NOME=`, `NOME` sozinho, repetida, espaço, comentário no fim, CRLF — recusam); argumento a mais
+     recusa; com `sudo` (root) recusa; sem terminal recusa; a palavra (`HOMOLOGAR`/`DESLIGAR`)
      tem de bater; a troca é feita num arquivo 600 novo, com o mesmo número de linhas, **conferida** e só então substitui
      (Ctrl+C e queda do SSH apagam o temporário); mesma trava (`flock`) do `infinity-atualizar` e do **reinício** do
      `infinity-segredo`; registro em `/opt/infinity/pagamento.log` (data, ação, usuário, sem valor); reinício de

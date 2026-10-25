@@ -45,6 +45,18 @@ ler() {
   V="${BASH_REMATCH[1]}"
 }
 tem() { [ -n "$1" ] && echo "definido" || echo "VAZIO"; }
+# A loja está FECHADA? Todo `location / {` do site gerado pelo 05-proxy.sh (o resto do site) tem de ter `auth_basic "…"`
+# dentro dele, e tem de haver ao menos um. Um auth_basic em OUTRO bloco não vale. Linha comentada não conta. Bloco aninhado
+# dentro do `location /` encerra a leitura antes da hora ⇒ recusa (lado seguro). Arquivo ilegível ⇒ recusa.
+porta_fechada() {
+  [ -r "$SITE_NGINX" ] || return 1
+  awk '
+    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*location[[:space:]]+\/[[:space:]]*\{/ { if (dentro) ruim = 1; dentro = 1; senha = 0; n++; next }
+    dentro && /^[[:space:]]*auth_basic[[:space:]]+"/ { senha = 1 }
+    dentro && /^[[:space:]]*\}/ { if (!senha) ruim = 1; dentro = 0 }
+    END { exit (n > 0 && !ruim && !dentro) ? 0 : 1 }' "$SITE_NGINX"
+}
 modo() { # on amb appenv direta
   if [ "$4" != "false" ]; then echo "MISTURADO (a cobrança direta está ligada: PAYMENT_DIRECT_CHARGE_ENABLED=$4) — chame o técnico"
   elif [ "$1" = "false" ]; then echo "DESLIGADO (nenhum pagamento novo pelo site)"
@@ -81,6 +93,8 @@ mostrar() {
 
 if [ "$ACAO" = "estado" ]; then mostrar; exit 0; fi
 
+# com sudo, o arquivo novo nasceria do root (600) e a loja (usuário infinity) não o leria mais
+[ "$(id -u)" -ne 0 ] || { echo "rode sem sudo (como o usuário infinity): com sudo o .env.production ficaria do root — nada mudou"; exit 2; }
 [ -t 0 ] || { echo "rode num terminal (ssh -t ...): a palavra de confirmação precisa ser digitada — nada mudou"; exit 2; }
 [ -w "$ARQ" ] || { echo "sem permissão para gravar $ARQ — nada mudou"; exit 1; }
 
@@ -98,7 +112,7 @@ if [ "$ACAO" = "homologacao" ]; then
   [[ "$CONTA" =~ ^[0-9]{1,20}$ ]] || { echo "MP_EXPECTED_ACCOUNT_ID vazio ou não numérico (é o número da conta, só dígitos: infinity-segredo MP_EXPECTED_ACCOUNT_ID) — nada mudou"; exit 1; }
   unset TOKEN SEG
   # venda REAL sem K1/K6 só com a loja FECHADA: o site do nginx tem de pedir a senha de porta (fase 0). Aberta (fase 3) ⇒ nunca.
-  grep -Eq '^[[:space:]]*auth_basic[[:space:]]+"' "$SITE_NGINX" 2>/dev/null \
+  porta_fechada \
     || { echo "a senha de porta do site não está ligada (ou não consegui ler $SITE_NGINX): com a loja aberta a homologação nunca liga — nada mudou"; exit 1; }
   if [ "$ON" = "true" ] && [ "$AMB" = "homologation" ] && [ "$APPENV" = "homologation" ]; then echo "já está em homologação — nada mudou"; exit 0; fi
   # armar a venda no meio de uma atualização que não terminou: o reinício rodaria o migrate do commit novo às cegas
@@ -108,9 +122,16 @@ if [ "$ACAO" = "homologacao" ]; then
   echo "Vai LIGAR o pagamento no modo homologação: o site passa a abrir o pagamento do Mercado Pago (DINHEIRO DE VERDADE)"
   echo "para quem passar pela senha da porta. Use só para a compra-teste do guia; depois rode: infinity-pagamento desligar"
 else
-  if [ "$ON" = "false" ] && [ -z "$APPENV" ] && [ "$DIRETA" = "false" ] && [ ! -e "$ALERTA_HOM" ]; then echo "o pagamento online já está desligado — nada mudou"; exit 0; fi
   PALAVRA_CERTA=DESLIGAR
   TROCA="CHECKOUT_PRO_ENABLED=false PAYMENT_DIRECT_CHARGE_ENABLED=false APP_ENV="
+  if [ "$ON" = "false" ] && [ -z "$APPENV" ] && [ "$DIRETA" = "false" ] && [ ! -e "$ALERTA_HOM" ]; then
+    # o arquivo já diz desligado; só sai se a loja RODANDO também disser (arquivo trocado sem reinício = ainda vende)
+    conferir_rodando
+    if [ -n "$IGUAL" ]; then echo "o pagamento online já está desligado — nada mudou"; exit 0; fi
+    echo "$RODANDO_MSG"
+    echo "O arquivo já diz DESLIGADO, mas a loja rodando não: vai só REINICIAR a loja para valer."
+    TROCA=""
+  fi
   echo "Vai DESLIGAR o pagamento online: nenhum link de pagamento NOVO. Link aberto há menos de 30 minutos ainda aparece e pode"
   echo "ser pago; o que já estava em andamento continua sendo acompanhado (as chaves do Mercado Pago ficam)."
 fi
@@ -127,21 +148,25 @@ flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $N
 # de novo, já com a trava: uma atualização pode ter falhado enquanto a palavra era digitada
 if [ "$ACAO" = "homologacao" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
 
-# troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
-tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
-trap 'rm -f "$tmp"' EXIT
-trap 'exit 130' INT TERM HUP
-TROCA="$TROCA" awk 'BEGIN{ n=split(ENVIRON["TROCA"], t, " "); for(i=1;i<=n;i++){ k=substr(t[i],1,index(t[i],"=")-1); v[k]=substr(t[i],index(t[i],"=")+1) } }
-  { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp"
-[ "$(grep -c '' < "$tmp")" = "$(grep -c '' < "$ARQ")" ] || { echo "o arquivo novo saiu com outro número de linhas — nada mudou (chame o técnico)"; exit 1; }
-for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo "a troca de ${par%%=*} não conferiu — nada mudou (chame o técnico)"; exit 1; }; done
-mv "$tmp" "$ARQ"
-printf '%s %s por %s\n' "$(date -Iseconds)" "$ACAO" "${SUDO_USER:-${USER:-?}}" >> "$REG" 2>/dev/null || echo "AVISO: não consegui anotar em $REG"
-if [ "$ACAO" = "homologacao" ]; then
-  mkdir -p "$(dirname "$ALERTA_HOM")"
-  printf 'pagamento online em HOMOLOGAÇÃO (venda REAL com a loja fechada) desde %s — ao terminar a compra-teste: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_HOM"
+if [ -n "$TROCA" ]; then
+  # troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
+  tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
+  trap 'rm -f "$tmp"' EXIT
+  trap 'exit 130' INT TERM HUP
+  TROCA="$TROCA" awk 'BEGIN{ n=split(ENVIRON["TROCA"], t, " "); for(i=1;i<=n;i++){ k=substr(t[i],1,index(t[i],"=")-1); v[k]=substr(t[i],index(t[i],"=")+1) } }
+    { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp"
+  [ "$(grep -c '' < "$tmp")" = "$(grep -c '' < "$ARQ")" ] || { echo "o arquivo novo saiu com outro número de linhas — nada mudou (chame o técnico)"; exit 1; }
+  for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo "a troca de ${par%%=*} não conferiu — nada mudou (chame o técnico)"; exit 1; }; done
+  # o ALERTA vem ANTES da troca: uma queda entre os dois deixa no máximo um aviso a mais, nunca venda sem aviso
+  if [ "$ACAO" = "homologacao" ]; then
+    { mkdir -p "$(dirname "$ALERTA_HOM")" && printf 'pagamento online em HOMOLOGAÇÃO (venda REAL com a loja fechada) desde %s — ao terminar a compra-teste: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_HOM"; } 2>/dev/null \
+      || { echo "não consegui gravar o ALERTA ($ALERTA_HOM) — nada mudou (chame o técnico)"; exit 1; }
+  fi
+  mv "$tmp" "$ARQ" || { echo "não consegui trocar o .env.production — nada mudou; se o ALERTA ficou, rode infinity-pagamento desligar"; exit 1; }
+  echo "gravado."
 fi
-echo "gravado."
+SO_REINICIO=""; [ -n "$TROCA" ] || SO_REINICIO=" (só reinício)"
+printf '%s %s%s por %s\n' "$(date -Iseconds)" "$ACAO" "$SO_REINICIO" "${SUDO_USER:-${USER:-?}}" >> "$REG" 2>/dev/null || echo "AVISO: não consegui anotar em $REG"
 
 if [ -e "$INCOMPLETO" ]; then
   echo "há uma atualização que NÃO terminou (ALERTA) — NÃO reiniciei: a mudança só vale quando a loja reiniciar."

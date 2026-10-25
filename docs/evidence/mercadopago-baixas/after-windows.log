@@ -1,0 +1,61 @@
+# DEPOIS (Git Bash do Windows) — casos com terminal e o de CRLF pulados, 2026-10-25T01:55:10-03:00
+ ✓ config/__tests__/deploy-pagamento.test.ts (47 tests | 30 skipped) 19162ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 423ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor 4575ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda 1025ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda 498ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda 737ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda 589ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda 466ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (espaço em volta do =) ⇒ recusa, nada muda 449ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (espaço depois da aspa) ⇒ recusa, nada muda 470ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (comentário no fim da linha) ⇒ recusa, nada muda 501ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > argumento a mais, vazio ou com espaço ⇒ código 2, nada muda 665ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > rodado com sudo (root) ⇒ recusa ANTES de tudo: o .env.production ficaria do root e a loja não o leria 353ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda 520ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado compara o arquivo com a loja RODANDO: arquivo trocado sem reinício ⇒ ATENÇÃO 5389ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: cobrança direta ligada à mão ⇒ MISTURADO (nunca 'DESLIGADO') 2395ms
+ ✓ config/__tests__/deploy-atualizar.test.ts (38 tests | 2 skipped) 254422ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista de migrations que não é entendida ⇒ recusa, sem backup nem checkout 3168ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista vazia ⇒ recusa 2585ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migration que FALHOU no banco ⇒ código 3 2382ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > voltar para um commit que não conhece uma migration aplicada ⇒ código 3 com o down.sql, nada muda 3293ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o psql e o pg_dump usam o banco e o usuário do PRÓPRIO DATABASE_URL 6107ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (host diferente de db) ⇒ recusa sem mostrar a senha 2585ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (parâmetros na URL (?schema=)) ⇒ recusa sem mostrar a senha 3471ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (duas linhas DATABASE_URL) ⇒ recusa sem mostrar a senha 2688ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem aspas simples) ⇒ recusa sem mostrar a senha 2423ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem DATABASE_URL) ⇒ recusa sem mostrar a senha 3389ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (repetida na forma YAML) ⇒ recusa sem mostrar a senha 14747ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (linha só com a chave (herda do ambiente)) ⇒ recusa sem mostrar a senha 2486ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > variável PG* no .env.production (PGHOST) ⇒ recusa 13173ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do pg_dump ⇒ recusa, sem dump nem checkout 5679ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migrations mudaram durante o backup ⇒ recusa e apaga o dump 5410ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo inexistente ⇒ falha sem mudar nada 2455ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > em-producao com lixo ⇒ usa o HEAD como commit de onde se sai 9016ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do psql ⇒ recusa (falha fechada), sem backup 3999ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do docker compose ps ⇒ recusa 5372ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo sem prisma/migrations ⇒ recusa com código 3 6159ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > banco fora do ar ⇒ recusa sem backup 3505ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir sai antes do backup e do checkout 6255ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no build ⇒ deploys.log com a etapa, aviso do §9 e marca de deploy incompleto 7003ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no migrate ⇒ log da etapa e aviso de não voltar o código 7688ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha na subida ⇒ log da etapa e aviso de que o banco já está no schema novo 7390ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sem /api/health ⇒ log da etapa health, marca fica, em-producao não muda 15155ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o dump grava ao lado a LISTA de migrations do banco, e o nome usa o commit em produção (não o HEAD) 13031ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir-dump recusa voltar o código para um commit que não conhece uma migration do dump (§9, caminho 2) 10986ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: site saudável mas worker sem job.ok ⇒ falha na etapa worker, marca fica, em-producao não muda 15427ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: erro de inicialização do Prisma no worker (o caso R-141) ⇒ falha mesmo com algum job.ok 8765ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: job.error comum (provedor fora) com job.ok ⇒ conclui com AVISO 10014ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem conexão com o banco ⇒ falha na etapa prontidao 11420ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão lida pelo --json (não pelo texto) 8385ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: READY no texto mas DATABASE_CONNECTION BLOCKED no JSON (o catch empilha outro) ⇒ falha 9513ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem a linha JSON (texto só) ⇒ falha fechada 9595ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sucesso ⇒ registra em-producao e apaga a marca de incompleto 9699ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 32294ms
+   ✓ docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC 7000ms
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 25264ms
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 9ms
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests) 14ms
+ Test Files  5 passed (5)
+      Tests  74 passed | 32 skipped (106)
