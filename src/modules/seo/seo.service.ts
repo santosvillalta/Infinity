@@ -165,7 +165,7 @@ export function filteredListingMetadata(basePath: string, hasFilters: boolean): 
 /**
  * Páginas institucionais. `settingKey` = onde o texto é editado no painel. Página SEM texto real (placeholder) mostra "em
  * elaboração" ao cliente: fica `noindex` e fora do sitemap até o texto existir. `always` = conteúdo próprio da página.
- * `sobre` e `termos` ainda não têm fonte de texto no sistema → só entram quando tiverem (gancho: preencher `settingKey`).
+ * `sobre` ainda não tem fonte de texto no sistema → só entra quando tiver (gancho: preencher `settingKey`). `termos` = 5ª política.
  */
 export const INSTITUTIONAL_PAGES: Record<string, { title: string; description: string; settingKey?: string; always?: boolean }> = {
   sobre: { title: "Sobre a empresa", description: "Quem é a empresa por trás da loja, o que ela faz com painéis de LED e como falar com a equipe." },
@@ -174,7 +174,7 @@ export const INSTITUTIONAL_PAGES: Record<string, { title: string; description: s
   trocas: { title: "Trocas e devoluções", description: "Regras para trocar ou devolver um produto comprado na loja.", settingKey: "policies.returns_html" },
   envio: { title: "Política de envio", description: "Como a loja envia os pedidos, prazos e cuidados com a entrega.", settingKey: "policies.shipping_html" },
   garantia: { title: "Garantia", description: "Garantia dos produtos e dos serviços da loja.", settingKey: "policies.warranty_html" },
-  termos: { title: "Termos de uso", description: "Condições de uso da loja virtual." },
+  termos: { title: "Termos de uso", description: "Condições de uso da loja virtual.", settingKey: "policies.terms_html" },
 };
 
 /** Texto real já cadastrado? (placeholder `[CONFIGURAR_…]` e vazio não contam). */

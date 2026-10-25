@@ -408,10 +408,11 @@ async function googleSignInPolicyCheck(env: Env): Promise<Check | null> {
 }
 
 async function legalChecks(): Promise<Check[]> {
-  const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
-    ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
+  const [legal, cnpj, address, privacy, returns, shippingPolicy, email, terms] = await Promise.all(
+    ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email", "policies.terms_html"].map(getSettingRaw));
   const faltando = [!realSetting(legal) && "razão social", !realSetting(cnpj) && "CNPJ", !realSetting(address) && "endereço"].filter(Boolean);
-  const politicas = [!realSetting(privacy) && "privacidade", !realSetting(returns) && "trocas e devoluções", !realSetting(shippingPolicy) && "envio"].filter(Boolean);
+  // termos de uso: ligados no rodapé e no checkout (a página fica "em elaboração" sem texto)
+  const politicas = [!realSetting(privacy) && "privacidade", !realSetting(returns) && "trocas e devoluções", !realSetting(shippingPolicy) && "envio", !realSetting(terms) && "termos de uso"].filter(Boolean);
   return [
     { id: "LEGAL_COMPANY", area: "legal", label: "Dados da empresa no site", status: faltando.length ? "BLOCKED" : "READY", detail: faltando.length ? `faltam: ${faltando.join(", ")}` : "ok", ref: "C1" },
     { id: "LEGAL_POLICIES", area: "legal", label: "Políticas publicadas (CDC/LGPD)", status: politicas.length ? "BLOCKED" : "READY", detail: politicas.length ? `faltam: ${politicas.join(", ")}` : "ok", ref: "C2/C3" },

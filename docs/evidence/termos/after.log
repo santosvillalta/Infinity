@@ -1,0 +1,13 @@
+# Termos de uso como 5ª política — DEPOIS
+# <repo>: npx vitest run tests/db/termos-politica.test.ts src/modules/seo (banco _test próprio)
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > páginas institucionais > com texto real é indexável; placeholder, vazio e páginas sem fonte de texto não são
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > páginas institucionais > Termos de uso: lê `policies.terms_html` — placeholder fica fora; texto real entra (sai do noindex)
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > páginas institucionais > metadata: título e descrição próprios; sem texto → noindex; slug inexistente → noindex
+ ✓ src/modules/seo/__tests__/seo.service.test.ts > sitemap > institucionais com placeholder ficam fora
+ ✓ tests/db/termos-politica.test.ts > Termos de uso — 5ª política > aparece na tela Políticas, sem texto (pendente), ligada a /institucional/termos
+ ✓ tests/db/termos-politica.test.ts > Termos de uso — 5ª política > sem Termos publicados, a prontidão 'Políticas publicadas' fica bloqueada e diz o que falta 2303ms
+ ✓ tests/db/termos-politica.test.ts > Termos de uso — 5ª política > recusa [PREENCHER…] sem gravar nada 532ms
+ ✓ tests/db/termos-politica.test.ts > Termos de uso — 5ª política > publicar cria o campo (banco sem a linha), grava texto simples e audita; a prontidão passa 1168ms
+ ✓ tests/db/termos-politica.test.ts > Termos de uso — 5ª política > apagar o texto volta a pendente (e a prontidão volta a bloquear) 559ms
+ Test Files  3 passed (3)
+      Tests  51 passed (51)

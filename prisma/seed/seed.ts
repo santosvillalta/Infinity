@@ -87,6 +87,7 @@ async function seedSettings() {
     { key: "policies.returns_html", value: "[CONFIGURAR_POLITICA_TROCA]", type: "string", group: "policies", label: "Troca e devolução" },
     { key: "policies.shipping_html", value: "[CONFIGURAR_POLITICA_ENVIO]", type: "string", group: "policies", label: "Política de envio" },
     { key: "policies.privacy_html", value: "[CONFIGURAR_POLITICA_PRIVACIDADE]", type: "string", group: "policies", label: "Privacidade (LGPD)" },
+    { key: "policies.terms_html", value: "[CONFIGURAR_POLITICA_TERMOS]", type: "string", group: "policies", label: "Termos de uso" },
     { key: "seo.default_title", value: storeDefaults.name, type: "string", group: "seo", label: "Título padrão" },
     { key: "analytics.ga4_id", value: "", type: "string", group: "analytics", label: "Google Analytics 4" },
   ];
