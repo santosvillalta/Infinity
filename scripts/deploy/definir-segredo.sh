@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# O DONO põe um segredo (Mercado Pago, Resend, Google, backup) no `.env.production` sem passar pelo chat: a entrada é
+# O DONO põe um segredo (Mercado Pago, Resend, Google, backup, Melhor Envio) no `.env.production` sem passar pelo chat: a entrada é
 # escondida, o valor não vai para a linha de comando, para o histórico nem para log, e a tela só diz o tamanho.
 # ATENÇÃO (honesto): quem administra o servidor (sudo/docker) CONSEGUE ler o .env.production — ver IMPLANTACAO_SERVIDOR.md §8.
 # Uso (no PowerShell do PC do dono):  ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-segredo RESEND_API_KEY
@@ -10,7 +10,7 @@ ARQ="$APP/.env.production"
 PERMITIDOS="MP_PUBLIC_KEY MP_ACCESS_TOKEN MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID RESEND_API_KEY
 GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET BACKUP_TARGET BACKUP_PUBLIC_KEY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION
 BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_GDRIVE_CLIENT_ID BACKUP_GDRIVE_CLIENT_SECRET BACKUP_GDRIVE_REFRESH_TOKEN
-BACKUP_GDRIVE_FOLDER_ID"
+BACKUP_GDRIVE_FOLDER_ID ME_CLIENT_SECRET ME_SANDBOX"
 NOME="${1:-}"
 # nome: só [A-Z0-9_] e comparação LITERAL (-F) com a lista fechada
 if ! [[ "$NOME" =~ ^[A-Z0-9_]+$ ]] || ! printf '%s\n' $PERMITIDOS | grep -qxF -- "$NOME"; then
@@ -28,6 +28,11 @@ case "$VALOR" in *"'"*|*$'\n'*) echo "o valor tem aspas simples ou quebra de lin
 [ "${#VALOR}" -le 4096 ] || { echo "valor grande demais — nada mudou"; exit 1; }
 if [ "$NOME" = "BACKUP_TARGET" ] && [ "$VALOR" != "s3" ] && [ "$VALOR" != "gdrive" ]; then
   echo "BACKUP_TARGET só aceita s3 ou gdrive — nada mudou"; exit 1
+fi
+# ME_SANDBOX não é segredo: diz se o token do Melhor Envio é do ambiente de testes (true) ou do de verdade (false). Só cota
+# frete (nada cobra) — por isso vem por aqui, com valor fechado; o app só entende true/false minúsculos (config/env.ts)
+if [ "$NOME" = "ME_SANDBOX" ] && [ "$VALOR" != "true" ] && [ "$VALOR" != "false" ]; then
+  echo "ME_SANDBOX só aceita true ou false (minúsculas) — nada mudou"; exit 1
 fi
 
 # troca a linha NOME='...' (ou acrescenta) num arquivo novo 600 e substitui de uma vez; o valor passa por variável de ambiente.

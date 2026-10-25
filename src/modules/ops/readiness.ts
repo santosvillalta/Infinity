@@ -175,7 +175,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "EMAIL", area: "e-mail", label: "E-mail transacional (Resend)", status: present(env.RESEND_API_KEY) && fromOk ? "READY" : "BLOCKED", detail: !present(env.RESEND_API_KEY) ? "RESEND_API_KEY ausente — clientes não recebem confirmação" : !fromOk ? "EMAIL_FROM ausente ou provisório" : "definido", ref: "A7" });
   const s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_PUBLIC_URL"].every((k) => present(env[k]));
   add({ id: "IMAGES_STORAGE", area: "imagens", label: "Armazenamento de imagens", status: s3 || present(env.UPLOAD_DIR) ? "READY" : "WARNING", detail: s3 ? "S3/R2" : present(env.UPLOAD_DIR) ? "disco persistente (UPLOAD_DIR) — exige volume montado e instância única" : "UPLOAD_DIR não definido: usando ./storage/uploads — confirme que é um volume persistente" });
-  add({ id: "MELHOR_ENVIO", area: "frete", label: "Melhor Envio", status: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "WARNING" : "READY") : "WARNING", detail: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "configurado em SANDBOX" : "produção") : "não configurado — depende da tabela própria" });
+  add(melhorEnvioCheck(env));
   add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET) ? "credenciais definidas" : "não configurada — importação por arquivo cobre (opcional)" });
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
   const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"], ["GOOGLE_OAUTH_MODE", "fixture"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
@@ -350,17 +350,35 @@ async function catalogChecks(): Promise<Check[]> {
   ];
 }
 
+/**
+ * Melhor Envio só cota de verdade com o token do ambiente CERTO. O app usa o sandbox a menos que `ME_SANDBOX` seja EXATAMENTE
+ * `false` (config/env.ts); um token de produção apontado para o sandbox falha calado e a cotação cai na tabela/retirada.
+ * Em runtime de produção isso trava (GUIA_MELHOR_ENVIO.md: `infinity-segredo ME_SANDBOX` → false); fora dela, só aviso.
+ */
+const melhorEnvioProduction = (env: Env) => env.ME_SANDBOX === "false";
+function melhorEnvioCheck(env: Env): Check {
+  const base = { id: "MELHOR_ENVIO", area: "frete", label: "Melhor Envio" } as const;
+  if (!present(env.ME_CLIENT_SECRET)) return { ...base, status: "WARNING", detail: "não configurado — depende da tabela própria" };
+  if (melhorEnvioProduction(env)) return { ...base, status: "READY", detail: "produção" };
+  return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING",
+    detail: "configurado em SANDBOX (ME_SANDBOX diferente de false) — o token do painel de produção não cota no sandbox; em produção: infinity-segredo ME_SANDBOX → false" };
+}
+
 async function shippingCheck(env: Env): Promise<Check[]> {
   const origin = String((await getSettingRaw("store.origin_zip")) ?? "").replace(/\D/g, "");
   const table = await db.shippingMethod.findFirst({ where: { provider: "internal_table", isActive: true } });
   const rules = ((table?.config as { rules?: unknown[] } | null)?.rules ?? []).length;
   const pickup = realSetting(await getSettingRaw("store.pickup_address"));
-  const me = present(env.ME_CLIENT_SECRET);
+  // em produção, Melhor Envio no sandbox NÃO cota de verdade: não conta como frete cotável
+  const meToken = present(env.ME_CLIENT_SECRET);
+  const meSandboxEmProducao = meToken && !melhorEnvioProduction(env) && isProductionRuntime(env);
+  const me = meToken && !meSandboxEmProducao;
   const allowUnquoted = (await getSettingRaw("checkout.allow_unquoted_shipping")) === true;
   const cotavel = origin.length === 8 && (me || rules > 0);
+  const semCotacao = meSandboxEmProducao ? "Melhor Envio em sandbox (ME_SANDBOX diferente de false) e sem tabela própria" : "sem Melhor Envio e sem tabela própria";
   return [
     { id: "SHIPPING", area: "frete", label: "Frete cotável", status: cotavel || pickup ? "READY" : "BLOCKED",
-      detail: origin.length !== 8 ? "CEP de origem ausente (A1)" : cotavel ? (me ? "Melhor Envio" : `tabela própria (${rules} faixa(s))`) + (pickup ? " + retirada" : "") : pickup ? "apenas retirada na loja" : "sem Melhor Envio e sem tabela própria", ref: "A1" },
+      detail: origin.length !== 8 ? "CEP de origem ausente (A1)" : cotavel ? (me ? "Melhor Envio" : `tabela própria (${rules} faixa(s))`) + (pickup ? " + retirada" : "") : pickup ? "apenas retirada na loja" : semCotacao, ref: "A1" },
     { id: "UNQUOTED", area: "frete", label: "Pedido sem frete calculado", status: allowUnquoted ? "WARNING" : "READY", detail: allowUnquoted ? "allow_unquoted_shipping = true — pedidos podem sair \"a combinar\"" : "bloqueado (padrão seguro)" },
   ];
 }
