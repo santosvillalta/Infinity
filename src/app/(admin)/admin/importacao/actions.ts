@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { ValidationError } from "@/lib/errors";
+import { CSV_LIMITS } from "@/lib/csv";
 import { previewMercadoLivreSales, applyMercadoLivreSales, rollbackImport, parseSalesCsv } from "@/modules/imports/imports.service";
 
 /** Passo 1: lê o arquivo e gera a PRÉVIA. Nada é gravado no domínio aqui. */
@@ -11,7 +12,8 @@ export async function previewAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new ValidationError("Selecione um arquivo CSV.", "file");
-    if (file.size > 5 * 1024 * 1024) throw new ValidationError("Arquivo acima de 5 MB.", "file");
+    // R-144 (2): o Next recusa corpo acima de 1 MB antes desta action (limite padrão das server actions) — a mensagem diz o limite real
+    if (file.size > CSV_LIMITS.maxBytes) throw new ValidationError("Arquivo acima de 1 MB.", "file");
     const rows = parseSalesCsv(await file.text());
     importId = (await previewMercadoLivreSales(u, file.name, rows)).importId;
   });

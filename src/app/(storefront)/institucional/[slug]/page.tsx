@@ -9,9 +9,12 @@ import { policyParagraphs } from "@/modules/store-settings/store-settings.servic
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { INSTITUTIONAL_PAGES, institutionalMetadata } from "@/modules/seo/seo.service";
 import { fiscalNotice } from "@/lib/fiscal-notice";
+import { MessageCircle } from "lucide-react";
 
 /** Páginas institucionais: texto vem de settings. Enquanto for placeholder, dizemos que está em elaboração — nada é inventado (item 12). */
 const PAGES = INSTITUTIONAL_PAGES;   // títulos, descrições e fonte do texto: um lugar só (seo.service), junto da regra de indexação
+/** Lote L5: linha curta acima do título (só apresentação). */
+const POLITICAS = new Set(["privacidade", "trocas", "envio", "garantia", "termos"]);
 
 /** Sem texto real a página fica `noindex` e fora do sitemap (ver `institutionalIndexable`). */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -39,39 +42,54 @@ async function privacyExtras(email: string | null) {
 export default async function InstitutionalPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params; const page = PAGES[slug]; if (!page) notFound();
   const [contact, content] = await Promise.all([storeContact(), page.settingKey ? getSetting<string>(page.settingKey, "") : Promise.resolve("")]);
-  return (<article className="max-w-2xl">
-    <h1 className="mb-4 text-2xl font-semibold">{page.title}</h1>
+  // Lote L5 (docs/03-funcionalidades/UIUX_L5_INSTITUCIONAIS_E_ERROS.md): trilha, título grande, conteúdo em cartão de leitura e o bloco
+  // "Ficou com alguma dúvida?". Só o molde muda: os textos (inclusive o aviso "em elaboração") são os de antes.
+  return (<article className="mx-auto w-full max-w-3xl py-4 sm:py-8">
+    <header className="mb-6">
+      <nav aria-label="Trilha de navegação" className="mb-4 text-sm text-st-muted">
+        <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden="true">›</li><li aria-current="page">{page.title}</li></ol>
+      </nav>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-st-muted">{POLITICAS.has(slug) ? "Políticas da loja" : "A Infinity"}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{page.title}</h1>
+    </header>
     {slug === "contato" ? (
-      <div className="space-y-5 text-sm">
+      <div className="grid gap-3 text-sm">
         {/* Etapa 26: orienta para o canal certo — o atendimento com histórico fica na conta; este contato continua separado */}
         <ul className="grid gap-3">
-          <li className="rounded-xl border border-st-line p-4"><p className="font-medium">Já é cliente?</p>
+          <li className="rounded-xl border border-st-line bg-st-surface p-4"><p className="font-medium">Já é cliente?</p>
             <p className="mt-1 text-st-muted">Entre na sua conta para abrir e acompanhar um atendimento sobre pedidos, entregas e devoluções — com histórico e aviso por e-mail.</p>
             <Link href="/minha-conta/suporte" className="ui-link mt-2 inline-flex min-h-11 items-center">Ir para o atendimento da minha conta</Link></li>
-          <li className="rounded-xl border border-st-line p-4"><p className="font-medium">Manutenção de painel?</p>
+          <li className="rounded-xl border border-st-line bg-st-surface p-4"><p className="font-medium">Manutenção de painel?</p>
             <p className="mt-1 text-st-muted">Descreva os sintomas e envie fotos pelo fluxo de manutenção.</p>
             <Link href="/manutencao" className="ui-link mt-2 inline-flex min-h-11 items-center">Solicitar avaliação</Link></li>
         </ul>
-        <div className="space-y-2">
+        <div className="space-y-2 rounded-xl border border-st-line bg-st-surface p-4">
           <p className="font-medium">Assunto geral</p>
-          <p>Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
-          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link">WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
+          <p className="text-st-muted">Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
+          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
           {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
         </div>
         {/* nota fiscal SOB PEDIDO (MEI; @/lib/fiscal-notice): aqui os canais são os da própria página */}
-        <div className="space-y-2" data-testid="aviso-nota-fiscal">
+        <div className="space-y-2 rounded-xl border border-st-line bg-st-surface p-4" data-testid="aviso-nota-fiscal">
           <p className="font-medium">Nota fiscal</p>
-          <p>Emitimos nota fiscal quando você solicitar: peça por um dos canais desta página, {fiscalNotice.tail}</p>
+          <p className="text-st-muted">Emitimos nota fiscal quando você solicitar: peça por um dos canais desta página, {fiscalNotice.tail}</p>
         </div>
       </div>
-    ) : slug === "sobre" ? (
-      <p className="text-sm">A {contact.name} trabalha com peças, componentes e manutenção de painéis de LED. Mais informações sobre a empresa serão publicadas em breve.</p>
+    ) : <div className="rounded-[1.25rem] border border-st-line bg-st-surface p-5 text-[0.95rem] leading-relaxed sm:p-8">{slug === "sobre" ? (
+      <p>A {contact.name} trabalha com peças, componentes e manutenção de painéis de LED. Mais informações sobre a empresa serão publicadas em breve.</p>
     ) : policyParagraphs(content).length ? (
       // texto simples editado no painel: o React escapa tudo — sem HTML injetável (Etapa 23B)
-      <div className="space-y-3 text-sm leading-relaxed">{policyParagraphs(content).map((par, i) => <p key={i} className="whitespace-pre-line">{par}</p>)}</div>
+      <div className="space-y-3">{policyParagraphs(content).map((par, i) => <p key={i} className="whitespace-pre-line">{par}</p>)}</div>
     ) : (
-      <p className="text-sm opacity-70">Este conteúdo está em elaboração. Para dúvidas sobre {page.title.toLowerCase()}, fale conosco pelos canais de contato.</p>
-    )}
+      <p className="text-st-muted">Este conteúdo está em elaboração. Para dúvidas sobre {page.title.toLowerCase()}, fale conosco pelos canais de contato.</p>
+    )}</div>}
     {slug === "privacidade" && await privacyExtras(contact.email)}
+    {slug !== "contato" && <aside className="mt-8 flex flex-col gap-4 rounded-[1.25rem] border border-st-line bg-st-soft p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div><p className="font-semibold">Ficou com alguma dúvida?</p><p className="mt-1 text-sm text-st-muted">Fale com a equipe {contact.name}.</p></div>
+      <div className="flex flex-wrap gap-2">
+        {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-primary"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+        <Link href="/institucional/contato" className="st-btn st-btn-secondary">Outros contatos</Link>
+      </div>
+    </aside>}
   </article>);
 }

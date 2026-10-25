@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { CalendarDays, Lightbulb, Plus, Tag } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/modules/auth/rbac";
@@ -33,7 +34,7 @@ function PromoCard({ p }: { p: PromotionListItem }) {
       </div>
       <div className="text-right text-sm"><p className="tabular-nums">{fmtDateTime(p.startsAt)}</p><p className="text-xs text-ad-muted">até {fmtDateTime(p.endsAt)}</p></div>
     </div>
-    {p.influenced.units > 0 && <p className="mt-2 text-xs text-ad-muted">{p.influenced.units} un. vendidas com a promoção · {p.influenced.orders} pedido(s)</p>}
+    {p.influenced.units > 0 && <p className="mt-2 text-xs text-ad-muted">{p.influenced.units} un. vendidas com a promoção · {plural(p.influenced.orders, "pedido", "pedidos")}</p>}
   </li>);
 }
 
@@ -48,7 +49,7 @@ function SuggestionCard({ s, canCost }: { s: Suggestion; canCost: boolean }) {
     {s.evidence.length > 0 && <ul className="flex flex-wrap gap-1.5 text-xs">{s.evidence.map((e) => <li key={e} className="rounded-full bg-ad-subtle px-2 py-0.5 text-ad-ink-2">{e}</li>)}</ul>}
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div><dt className="text-xs text-ad-muted">Produtos</dt><dd className="break-words">{s.category ? `Categoria ${s.category.name}` : s.products.slice(0, 3).map((p) => p.name).join(", ")}{!s.category && s.products.length > 3 ? ` e mais ${s.products.length - 3}` : ""}</dd></div>
-      {s.period.days > 0 && <div><dt className="text-xs text-ad-muted">Período sugerido</dt><dd>{fmtDay(s.period.start)} a {fmtDay(s.period.end)} ({s.period.days} dia(s))</dd></div>}
+      {s.period.days > 0 && <div><dt className="text-xs text-ad-muted">Período sugerido</dt><dd>{fmtDay(s.period.start)} a {fmtDay(s.period.end)} ({plural(s.period.days, "dia", "dias")})</dd></div>}
       <div className="sm:col-span-2"><dt className="text-xs text-ad-muted">Impacto estimado</dt><dd className="text-ad-ink-2">{s.impact.note}</dd></div>
       <div className="sm:col-span-2"><dt className="text-xs text-ad-muted">Risco comercial</dt><dd>{s.risk.reason}</dd></div>
     </dl>
@@ -86,7 +87,7 @@ export default async function PromotionsCentral({ searchParams }: { searchParams
       <StatCard accent="var(--ad-muted)" label="Rascunhos" value={count("draft")} href="/admin/promocoes?aba=promocoes&situacao=draft" />
       <StatCard accent="var(--ad-line-strong)" label="Encerradas" value={count("ended")} href="/admin/promocoes?aba=promocoes&situacao=ended" />
       <StatCard accent="var(--ad-c-revenue)" label="Receita com promoção (30 dias)" value={summary.visibility.canFin ? brl(summary.revenueCents) : "—"} hint={summary.visibility.canFin ? `desconto concedido ${brl(summary.discountCents)}` : "exige acesso ao financeiro"} />
-      <StatCard accent="var(--ad-c-orders)" label="Unidades com promoção" value={summary.units} hint={`${summary.orders} pedido(s) · 30 dias`} />
+      <StatCard accent="var(--ad-c-orders)" label="Unidades com promoção" value={summary.units} hint={`${plural(summary.orders, "pedido", "pedidos")} · 30 dias`} />
       <StatCard accent="var(--ad-c-profit)" label="Margem bruta das vendas com promoção" value={canCost ? pct(summary.grossMarginRatio) : "—"} hint={canCost ? "preço − custo (sem frete/taxas)" : "exige acesso a custos"}
         tone={canCost && summary.grossMarginRatio != null ? (summary.grossMarginRatio < 0 ? "danger" : summary.grossMarginRatio < 0.15 ? "warning" : undefined) : undefined} />
       <StatCard accent="var(--ad-warning)" label="Pausadas" value={count("paused")} href="/admin/promocoes?aba=promocoes&situacao=paused" tone={count("paused") ? "warning" : undefined} />
@@ -101,7 +102,7 @@ export default async function PromotionsCentral({ searchParams }: { searchParams
       <Section title="Próximas datas comerciais" className="mt-0" actions={<ButtonLink href="/admin/promocoes?aba=calendario" size="sm" variant="ghost">Calendário</ButtonLink>}>
         <ul className="grid gap-2 text-sm">{calendar.slice(0, 5).map((e) => <li key={e.key} className="flex flex-wrap items-center justify-between gap-2">
           <span className="min-w-0"><CalendarDays className="mr-1 inline h-4 w-4 text-ad-muted" aria-hidden /><span className="font-medium">{e.name}</span> <span className="text-ad-muted">· {fmtDay(e.start)}{e.end !== e.start ? ` a ${fmtDay(e.end)}` : ""}</span></span>
-          <Badge tone={PHASE[e.phase].tone}>{e.phase === "futuro" ? `em ${e.daysToStart} dia(s)` : PHASE[e.phase].label}</Badge></li>)}</ul>
+          <Badge tone={PHASE[e.phase].tone}>{e.phase === "futuro" ? `em ${plural(e.daysToStart, "dia", "dias")}` : PHASE[e.phase].label}</Badge></li>)}</ul>
       </Section>
       {sug && <Section title="Sugestões em destaque" className="mt-0 lg:col-span-2" actions={<ButtonLink href="/admin/promocoes?aba=sugestoes" size="sm" variant="ghost">Todas as sugestões</ButtonLink>}>
         {sug.suggestions.length === 0 ? <EmptyState title="Sem sugestões no momento" description="Faltam dados de vendas/visitas para sugerir com segurança. Veja os motivos na aba Sugestões." />
@@ -128,7 +129,7 @@ export default async function PromotionsCentral({ searchParams }: { searchParams
             <div className="min-w-0"><p className="font-medium">{e.name}</p>
               <p className="text-sm text-ad-muted">{fmtDay(e.start)}{e.end !== e.start ? ` a ${fmtDay(e.end)}` : ""} · preparar a partir de {fmtDay(e.prepStartsOn)} · {CALENDAR_KIND_LABEL[e.kind]}{e.source === "manual" ? " · sua data" : ""}</p>
               {e.note && <p className="mt-1 text-xs text-ad-muted">{e.note}</p>}</div>
-            <Badge tone={PHASE[e.phase].tone}>{e.phase === "futuro" ? `em ${e.daysToStart} dia(s)` : PHASE[e.phase].label}</Badge>
+            <Badge tone={PHASE[e.phase].tone}>{e.phase === "futuro" ? `em ${plural(e.daysToStart, "dia", "dias")}` : PHASE[e.phase].label}</Badge>
           </div>
           {canWrite && <div className="mt-2 flex flex-wrap gap-2"><ButtonLink href={`/admin/promocoes/nova?evento=${encodeURIComponent(e.key)}`} size="sm" variant="secondary"><Tag className="h-4 w-4" aria-hidden />Criar campanha para esta data</ButtonLink>
             {e.source === "manual" && e.id && <form action={deactivateEventAction}><input type="hidden" name="id" value={e.id} /><Button type="submit" size="sm" variant="ghost">Remover do calendário</Button></form>}</div>}

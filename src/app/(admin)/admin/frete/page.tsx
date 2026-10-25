@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
@@ -55,7 +56,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
       <p className="text-sm">A cotação é automática: o cliente informa o CEP no checkout e o Melhor Envio devolve as opções e os valores. Você não precisa cadastrar preços.</p>
       <p className="mt-2 text-sm">Para calcular, ele precisa de duas coisas: o <b>CEP de onde os pedidos saem</b> (passo 1) e o <b>peso e as medidas de cada produto</b> (em Produtos → <i>Frete e medidas</i>).</p>
       <p className="mt-2 text-sm text-ad-muted">{ME_TEXTO[s.melhorEnvio]}</p>
-      {semMedidas.length > 0 && <Feedback kind="warning" className="mt-3"><span><b>{semMedidas.length} produto(s) publicado(s) sem peso ou medidas</b> — sem isso o Melhor Envio não calcula o frete deles:{" "}
+      {semMedidas.length > 0 && <Feedback kind="warning" className="mt-3"><span><b>{plural(semMedidas.length, "produto publicado", "produtos publicados")} sem peso ou medidas</b> — sem isso o Melhor Envio não calcula o frete deles:{" "}
         {semMedidas.slice(0, PRODUTOS_SEM_MEDIDAS_MOSTRADOS).map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link href={`/admin/produtos/${p.id}`} className="underline">{p.name}</Link></span>)}
         {semMedidas.length > PRODUTOS_SEM_MEDIDAS_MOSTRADOS && <> e mais {semMedidas.length - PRODUTOS_SEM_MEDIDAS_MOSTRADOS}. <Link href="/admin/produtos" className="underline">Ver produtos</Link></>}.</span></Feedback>}
     </Section>
@@ -78,7 +79,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
           <TD label="CEP inicial">{cep(r.zipFrom)}</TD><TD label="CEP final">{cep(r.zipTo)}</TD>
           <TD label="Peso até">{(r.maxWeightGrams / 1000).toLocaleString("pt-BR")} kg</TD>
           <TD label="Valor">{r.priceCents === 0 ? <Badge tone="info">Grátis nesta faixa</Badge> : formatBRL(r.priceCents)}</TD>
-          <TD label="Prazo">{r.etaDays != null ? `${r.etaDays} dia(s) úteis` : "—"}</TD>
+          <TD label="Prazo">{r.etaDays != null ? plural(r.etaDays, "dia útil", "dias úteis") : "—"}</TD>
           <TD label="Ações"><form action={removeRuleAction} className="flex items-center gap-1"><input type="hidden" name="index" value={i} /><StepUpField stepUp={su} id={`su-faixa-${i}`} compact /><ConfirmButton message={`Remover a faixa ${cep(r.zipFrom)} a ${cep(r.zipTo)}?`}>Remover</ConfirmButton></form></TD>
         </TR>))}</TBody>
       </DataTable>

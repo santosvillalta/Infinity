@@ -1,0 +1,12 @@
+== Lote L6 — ANTES do código (main e92c969): o teste novo falha pelo motivo certo
+== vitest run src/components/store/__tests__/l6-conta.test.ts
+   × abas da conta no celular > a fileira rola sozinha até a aba ativa, só na horizontal (sem scrollIntoView, que faria a página pular) 10ms
+   × abas da conta no celular > as bordas da fileira mostram que dá para rolar (degradê) e no computador continua a coluna 1ms
+   × botões de envio da conta > desativado tem cara de desativado (fundo suave, texto apagado, cursor de proibido) 1ms
+   × botões de envio da conta > SubmitButton tem a opção 'danger', usada nos dois botões de excluir a conta (textos iguais) 1ms
+AssertionError: expected '"use client";\nimport Link from "next…' to match /scrollTo\(\{ left:/
+AssertionError: expected '"use client";\nimport Link from "next…' to match /mask-image/
+AssertionError: expected '"use client";\nimport Link from "next…' to match /disabled:bg-st-soft/
+AssertionError: expected '"use client";\nimport Link from "next…' to match /danger\?: boolean/
+ Test Files  1 failed (1)
+      Tests  4 failed (4)

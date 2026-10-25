@@ -1,0 +1,51 @@
+== Lote L1 — conferência no build de produção local (banco fictício), depois da revisão do #119 (código d387114 + correção)
+ok   375px /: faixa colada no rodapé (fim em 700)
+ok   375px /: faixa cabe na largura
+ok   375px /: WhatsApp (fim 553) acima da faixa (início 565)
+ok   375px /: botão "Recusar estatística" 168x44
+ok   375px /: botão "Entendi" 168x44
+ok   375px /: texto dos botões sem corte
+ok   375px /entrar: faixa colada no rodapé (fim em 700)
+ok   375px /entrar: faixa cabe na largura
+ok   375px /entrar: WhatsApp (fim 553) acima da faixa (início 565)
+ok   375px /entrar: botão "Recusar estatística" 168x44
+ok   375px /entrar: botão "Entendi" 168x44
+ok   375px /entrar: texto dos botões sem corte
+ok   375px /c: faixa colada no rodapé (fim em 700)
+ok   375px /c: faixa cabe na largura
+ok   375px /c: WhatsApp (fim 553) acima da faixa (início 565)
+ok   375px /c: botão "Recusar estatística" 168x44
+ok   375px /c: botão "Entendi" 168x44
+ok   375px /c: texto dos botões sem corte
+ok   375px produto: faixa acima da barra de compra
+ok   375px produto: WhatsApp acima da faixa
+ok   375px menu aberto: faixa escondida
+ok   375px menu fechado: faixa volta
+ok   375px /carrinho: sem WhatsApp flutuante
+ok   375px /checkout: sem WhatsApp flutuante
+ok   320px /: faixa colada no rodapé (fim em 700)
+ok   320px /: faixa cabe na largura
+ok   320px /: WhatsApp (fim 501) acima da faixa (início 513)
+ok   320px /: botão "Recusar estatística" 288x44
+ok   320px /: botão "Entendi" 288x44
+ok   320px /: texto dos botões sem corte
+ok   320px /entrar: faixa colada no rodapé (fim em 700)
+ok   320px /entrar: faixa cabe na largura
+ok   320px /entrar: WhatsApp (fim 501) acima da faixa (início 513)
+ok   320px /entrar: botão "Recusar estatística" 288x44
+ok   320px /entrar: botão "Entendi" 288x44
+ok   320px /entrar: texto dos botões sem corte
+ok   320px /c: faixa colada no rodapé (fim em 700)
+ok   320px /c: faixa cabe na largura
+ok   320px /c: WhatsApp (fim 501) acima da faixa (início 513)
+ok   320px /c: botão "Recusar estatística" 288x44
+ok   320px /c: botão "Entendi" 288x44
+ok   320px /c: texto dos botões sem corte
+ok   320px produto: faixa acima da barra de compra
+ok   320px produto: WhatsApp acima da faixa
+ok   320px menu aberto: faixa escondida
+ok   320px menu fechado: faixa volta
+ok   320px /carrinho: sem WhatsApp flutuante
+ok   320px /checkout: sem WhatsApp flutuante
+ok   computador: botão flutuante com nome acessível 'Falar no WhatsApp'
+== 0 falha(s)

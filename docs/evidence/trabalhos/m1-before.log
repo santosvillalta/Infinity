@@ -1,0 +1,31 @@
+# M-1 (revisão do #128): JPEG com dados depois do fim + GPS — ANTES (image-sanitize de 9ef706f, sem o #126)
+# <repo>: npx vitest run src/modules/portfolio/__tests__/media-validate.test.ts -t M-1
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/portfolio/__tests__/media-validate.test.ts
+
+ × src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > M-1: foto e capa com 2ª imagem (GPS) e vídeo emendados depois do fim → guardadas só até o fim da 1ª imagem
+   → expected 'ÿØÿà\u0000\tJFIF\u0000\u0001\u0001ÿÀ\…' not to contain '+12.3456-045.6789/'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > M-1: foto e capa com 2ª imagem (GPS) e vídeo emendados depois do fim → guardadas só até o fim da 1ª imagem
+AssertionError: expected 'ÿØÿà\u0000\tJFIF\u0000\u0001\u0001ÿÀ\…' not to contain '+12.3456-045.6789/'
+
+Expected: "+12.3456-045.6789/"
+Received: "ÿØÿà	JFIFÿÀàÿÚ"ÿÙÿØÿà	JFIFÿáExifGPS+12.3456-045.6789/ÿÀàÿÚ"ÿÙftypmp42 GPS+12.3456-045.6789/"
+
+ ❯ src/modules/portfolio/__tests__/media-validate.test.ts:40:22
+     38|   it("M-1: foto e capa com 2ª imagem (GPS) e vídeo emendados depois do…
+     39|     const foto = validatePortfolioFile({ bytes: jpegWithTail(), name: …
+     40|     expect(foto).not.toContain(GPS);
+       |                      ^
+     41|     expect(foto).not.toContain(TAIL_VIDEO);
+     42|     expect(foto.endsWith("\xff\xd9")).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)

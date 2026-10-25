@@ -433,7 +433,7 @@ confirmação — funcionou de ponta a ponta.
 | Achado | Correção |
 |---|---|
 | M-2: só som e GPS eram zerados no `mdat`; um vídeo cortado sem reconverter pode guardar os quadros cortados (rosto, placa) | no `mdat` fica SÓ o que as trilhas de vídeo mantidas apontam; todo o resto vira zero; trilha de vídeo sem tabela de quadros é recusada (testes `trimmedVideo` e "sem tabela"; `docs/evidence/trabalhos/review128-*.log`) |
-| M-1: a foto passa pelo `image-sanitize` da `main`, que ainda deixa dados depois do fim do JPEG | corrigido no #126 (entra ANTES deste PR, ordem da coordenação); ao entrar, este PR incorpora a `main` e ganha o teste "JPEG com dado depois do fim + GPS → removido" pela rota de Trabalhos |
+| M-1: a foto passa pelo `image-sanitize` da `main`, que ainda deixa dados depois do fim do JPEG | corrigido no #126 (entrou pelo #130, `main` bef62e4); este PR incorporou a `main` e ganhou o teste "JPEG com dado depois do fim + GPS → removido" na validação (foto e capa) e na rota de Trabalhos (o arquivo GUARDADO). Falha com a limpeza antiga e passa com a nova: `docs/evidence/trabalhos/m1-{before,after}.log` |
 | Baixa: editar texto de trabalho já publicado não pedia a confirmação | o serviço exige `confirmPrivacy` (auditado); a tela mostra a caixa quando publicado |
 | Baixa: remover apagava o arquivo antes da linha | a linha sai primeiro e os arquivos depois, na mesma transação (falha do disco = a linha volta); capa antes do vídeo |
 | Baixa: sem teste do 429 | teste do envio 61 em 10 min (`tests/db/portfolio-upload-route.test.ts`) |

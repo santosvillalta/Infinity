@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { imageSize } from "../image-size";
 import { InvalidPortfolioFileError, validatePortfolioFile } from "../media-validate";
-import { GPS, jpeg, phoneVideo } from "./mp4-fixture";
+import { GPS, jpeg, jpegWithTail, phoneVideo, TAIL_VIDEO } from "./mp4-fixture";
 import { portfolioLimits } from "@config/portfolio";
 
 const crc = () => Buffer.alloc(4);
@@ -33,6 +33,17 @@ describe("arquivo enviado na tela Trabalhos", () => {
     const r = validatePortfolioFile({ bytes: jpeg(), name: "IMG_1.JPG", declaredType: "image/jpeg" });
     expect(r).toMatchObject({ kind: "image", contentType: "image/jpeg", ext: "jpg", width: 640, height: 480 });
     expect(r.data.toString("latin1")).not.toContain(GPS);
+  });
+
+  it("M-1: foto e capa com 2ª imagem (GPS) e vídeo emendados depois do fim → guardadas só até o fim da 1ª imagem", () => {
+    const foto = validatePortfolioFile({ bytes: jpegWithTail(), name: "IMG_3.JPG", declaredType: "image/jpeg" }).data.toString("latin1");
+    expect(foto).not.toContain(GPS);
+    expect(foto).not.toContain(TAIL_VIDEO);
+    expect(foto.endsWith("\xff\xd9")).toBe(true);
+    const v = validatePortfolioFile({ bytes: phoneVideo(), name: "painel.mp4", declaredType: "video/mp4", poster: jpegWithTail(640, 360) });
+    if (v.kind !== "video") throw new Error("esperava vídeo");
+    expect(v.poster.data.toString("latin1")).not.toContain(GPS);
+    expect(v.poster.data.toString("latin1")).not.toContain(TAIL_VIDEO);
   });
 
   it("vídeo: MP4 limpo + capa limpa obrigatória", () => {

@@ -108,7 +108,7 @@ test.describe("Etapa 25 — cliente", () => {
     // imagem VÁLIDA gerada pelo próprio navegador (o upload comprime via canvas antes de enviar)
     const png = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 40; c.height = 30; const x = c.getContext("2d")!; x.fillStyle = "#c33"; x.fillRect(0, 0, 40, 30); return c.toDataURL("image/png").split(",")[1]; }), "base64");
     await page.locator('input[type="file"]').first().setInputFiles({ name: "defeito.png", mimeType: "image/png", buffer: png });
-    await expect(page.getByText(/foto\(s\) enviada\(s\)/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/\b1 foto enviada\./)).toBeVisible({ timeout: 20_000 });   // L4: 1 foto → singular (antes "foto(s) enviada(s)")
     const photo = page.getByRole("list", { name: "Fotos enviadas" }).locator("a").first();
     const photoHref = (await photo.getAttribute("href"))!;
     await page.goto(`/minha-conta/pedidos/${S.E}`);

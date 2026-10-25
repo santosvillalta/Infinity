@@ -59,7 +59,7 @@ test.describe.serial("26C.3 — estorno com resultado não confirmado", () => {
     await page.screenshot({ path: `${SHOTS}/pedido-estorno-nao-confirmado-1280.png`, fullPage: true });
     // indicador: lista de pedidos avisa e filtra
     await page.goto("/admin/pedidos");
-    await expect(page.getByText(/estorno\(s\) com resultado ainda não confirmado/)).toBeVisible();
+    await expect(page.getByText(/\b\d+ estornos? com resultado ainda não confirmado/)).toBeVisible();   // L4: plural certo (antes "estorno(s)")
     await page.getByRole("link", { name: "Ver pedidos" }).click();
     await expect(page).toHaveURL(/estorno=sem_confirmacao/);
     await expect(page.getByRole("link", { name: new RegExp(`^#?${P.orderNumber}$`) }).first()).toBeVisible();

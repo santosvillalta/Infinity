@@ -1,0 +1,40 @@
+       |                  ^
+     39|     expect(rows[1].sku).toBe("D\nH");
+     40|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+ FAIL  tests/db/r144-sales-import-csv.test.ts > R-144 — CSV da importação de vendas > (4) dois "Aplicar" ao mesmo tempo: um aplica, o outro responde "já foi aplicada" (nunca erro de banco)
+AssertionError: expected '\nInvalid `prisma.channelOrder.create…' to match /já foi aplicada/
+- Expected: 
+/já foi aplicada/
++ Received: 
+"
+Invalid `prisma.channelOrder.create()` invocation:
+Unique constraint failed on the fields: (`channel_id`,`external_order_id`)"
+ ❯ tests/db/r144-sales-import-csv.test.ts:48:43
+     46|     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+     47|     const falha = r.find((x) => x.status === "rejected") as PromiseRej…
+     48|     expect(String(falha.reason?.message)).toMatch(/já foi aplicada/);
+       |                                           ^
+     49|     expect(await db.channelOrder.count({ where: { externalOrderId: "81…
+     50|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+ FAIL  tests/db/r144-sales-import-csv.test.ts > R-144 — CSV da importação de vendas > o desfazer e o relatório das vendas recusam importação de outro tipo; a lista das vendas mostra só vendas
+AssertionError: promise resolved "{ removedOrders: +0 }" instead of rejecting
+- Expected
++ Received
+- [Error: rejected promise]
++ Object {
++   "removedOrders": 0,
++ }
+ ❯ tests/db/r144-sales-import-csv.test.ts:54:53
+     52|   it("o desfazer e o relatório das vendas recusam importação de outro …
+     53|     const outra = await db.import.create({ data: { kind: "products_csv…
+     54|     await expect(Imp.rollbackImport(admin, outra.id)).rejects.toThrow(…
+       |                                                     ^
+     55|     expect((await db.import.findUniqueOrThrow({ where: { id: outra.id …
+     56|     expect((await Imp.listImports(admin)).some((i) => i.id === outra.i…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  02:57:31
+   Duration  52.62s (transform 7.92s, setup 139ms, collect 13.51s, tests 37.15s, environment 1ms, prepare 715ms)

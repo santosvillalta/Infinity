@@ -1,0 +1,13 @@
+== Lote L4 — DEPOIS do código: testes novos e os de finanças passam
+== Varredura mais larga (src/components, src/lib, src/app, config e módulos de pedido/promoção/analytics/insights): 576 passam, 2 pulados;
+==   6 arquivos não carregam SEM banco (DATABASE_URL), iguais na main — não têm relação com o lote.
+== Declarado (testes alterados, sem afrouxar): finance-model/finance-review — só a palavra esperada ('pedido(s)' → 'pedidos'/'pedido');
+==   finance-pages B-5 — procura plural(p.itemsCount, "item", "itens") em vez de 'item(ns)' (continua contando itens, não 'un.');
+==   l4-plurais (novo) — a regra ignora chamada de código seguida de ';' ',' ou '=>' (ex.: ' tone(s);' no charts.tsx).
+ ✓ src/components/admin/__tests__/finance-pages.test.ts (19 tests) 7ms
+ ✓ src/components/admin/__tests__/finance-review.test.ts (29 tests) 54ms
+ ✓ src/components/admin/__tests__/finance-model.test.ts (14 tests) 32ms
+ ✓ src/components/admin/__tests__/l4-plurais.test.ts (34 tests) 33ms
+ ✓ src/lib/__tests__/pt-format.test.ts (4 tests) 72ms
+ Test Files  5 passed (5)
+      Tests  100 passed (100)

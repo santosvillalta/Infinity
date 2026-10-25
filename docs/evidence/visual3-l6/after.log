@@ -1,0 +1,7 @@
+== Lote L6 — DEPOIS do código: o teste novo passa (e o google-signin-ui, que lê auth-forms)
+== Declarado: depois do commit dos testes, ajustei 2 linhas do teste novo, sem afrouxar — o ícone dentro do botão tem '>'
+==   e a expressão parava nele; agora confere a linha inteira do botão (mesmo texto, mesmo 'danger').
+ ✓ src/components/store/__tests__/l6-conta.test.ts (4 tests) 11ms
+ ✓ config/__tests__/google-signin-ui.test.ts (2 tests) 18ms
+ Test Files  2 passed (2)
+      Tests  6 passed (6)

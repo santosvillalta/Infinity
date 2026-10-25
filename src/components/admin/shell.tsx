@@ -87,7 +87,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
                     {b && <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
                       b.severity === "acao" ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning",
                       compact && "absolute right-1 top-0.5 px-1 text-[10px]")}>
-                      {b.count}<span className="sr-only"> {b.hint ?? "pendente(s)"}</span></span>}
+                      {b.count}<span className="sr-only"> {b.hint ?? (b.count === 1 ? "pendente" : "pendentes")}</span></span>}
                   </Link>
                 </li>
               );
@@ -183,7 +183,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
                 {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[3px] rounded-b-full" style={{ background: "var(--ad-rgb)" }} />}
                 <Icon aria-hidden="true" className="h-5 w-5" />{q.label}
                 {b && <span className={cn("absolute left-1/2 top-1.5 ml-2 rounded-full px-1 text-[10px] font-semibold tabular-nums",
-                  b.severity === "acao" ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning")}>{b.count}<span className="sr-only"> {b.hint ?? "pendente(s)"}</span></span>}
+                  b.severity === "acao" ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning")}>{b.count}<span className="sr-only"> {b.hint ?? (b.count === 1 ? "pendente" : "pendentes")}</span></span>}
               </Link></li>);
           })}
           <li><button type="button" onClick={() => setDrawer(true)} aria-expanded={drawer} aria-controls="menu-lateral"

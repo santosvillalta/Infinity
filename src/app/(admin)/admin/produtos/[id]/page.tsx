@@ -1,4 +1,5 @@
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { plural } from "@/lib/pt-format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
@@ -258,7 +259,7 @@ async function EstoqueTab({ productId, kind, stockMin, canAdjust, user, H }: { p
     </div>
     {s.available <= stockMin && <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">Estoque no mínimo ou abaixo.</p>}
     {derivado ? <Section title="Estoque do kit" description="Calculado pelas peças que o compõem — ajuste o estoque de cada peça.">
-      <ul className="text-sm">{(s.components ?? []).map((c) => <li key={c.productId}>{c.quantityPerKit} × {c.sku}: {c.available} disponível(is)</li>)}</ul>
+      <ul className="text-sm">{(s.components ?? []).map((c) => <li key={c.productId}>{c.quantityPerKit} × {c.sku}: {plural(c.available, "disponível", "disponíveis")}</li>)}</ul>
     </Section> : canAdjust && <Section title="Ajustar estoque" description="Cada ajuste vira um registro no histórico — nada é apagado.">
       <form action={A.adjustStockAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><H />
         <div className="sm:col-span-2 lg:col-span-4"><ImpactPanel action="inventory.adjust" /></div>

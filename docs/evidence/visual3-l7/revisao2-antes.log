@@ -1,0 +1,10 @@
+== Lote L7 — re-revisão do #124 (6385194301): testes atualizados falham no código 89b5b72 pelo motivo certo (support.status, calendar.event e promotion.unschedule ainda na lista)
+==   o teste novo de catálogo alterado já passa: a reconferência (podeRecolher) existia desde 89b5b72
+   × painel de impacto: lista de permitidos a recolher > a lista é exatamente esta (por nome) 33ms
+   × painel de impacto: lista de permitidos a recolher > só as permitidas vêm fechadas; TODO o resto do catálogo vem aberto 100ms
+   × painel de impacto: lista de permitidos a recolher > as ações que a revisão apontou continuam ABERTAS (dinheiro no catálogo, e-mail, prazo, estoque, sem nada a desfazer) 72ms
+AssertionError: expected [ 'brand.change', …(13) ] to deeply equal [ 'brand.change', 'offer.add', …(9) ]
+AssertionError: promotion.unschedule: expected true to be false // Object.is equality
+AssertionError: support.status: expected true to be false // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
