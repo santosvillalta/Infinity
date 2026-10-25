@@ -1,0 +1,3 @@
+# DEPOIS (form com key por política)
+# <repo>: E2E_BASE_URL=<servidor local _test> npx playwright test tests/e2e/politicas-trocar.spec.ts
+[1A[2K  1 passed (25.0s)
