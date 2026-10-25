@@ -28,3 +28,17 @@
 #   - account-order-photos / admin-ops / refund-stock: beforeAll não acha o administrador do seed (mesma causa); checkout-pro-rollback: sem node_modules na worktree.
 ## tsc sem erros; eslint sem erros (3 avisos antigos)
 ## Capturas (loja local, Checkout Pro ligado com gateway de TESTE, banco descartável, comprador fictício, retirada): 1-computador-etapa-pagamento.jpg e 2-celular-etapa-pagamento.jpg
+
+# --- Revisão independente do #149 (Fable, 50a74af: 0 BLOQUEANTE, 2 ALTA, 3 MÉDIA, 5 BAIXA) — ajustes, 2026-10-25T17:53:53-03:00 ---
+## M-1 ANTES (teste novo com o service do 50a74af): detalhe sem a marca da trava
+   × 1b — CP-07: saldo do Mercado Pago e cartão de débito pagam o pedido (decisão do dono, 26/10/2026) > cobrança JÁ retida por meio (regra antiga) não vira paga numa nova consulta: held_meth
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'prepaid_card:visa' to be 'held_sticky_method:prepaid_card:visa' // Object.is equality
+Expected: "held_sticky_method:prepaid_card:visa"
+Received: "prepaid_card:visa"
+      Tests  1 failed | 50 skipped (51)
+## DEPOIS: checkout-pro-charges + r89 + r101 + checkout (Postgres 16 descartável, um arquivo por vez)
+#  1ª rodada: 84 ok, 1 falha — o texto novo do painel tinha a palavra 'aceita', proibida pelo teste do R-101 (BAIXA-F); texto refeito
+#  config + checkout: 225 passaram; 1 arquivo (backup/scheduler-config) não carrega sem DATABASE_URL nessa rodada sem banco — sem relação
+## tsc sem erros; eslint sem erros nos arquivos tocados
+## E2E (A-1): tests/e2e/checkout-pro.spec.ts:260 com o texto novo da revisão — roda no CI (verify-e2e)

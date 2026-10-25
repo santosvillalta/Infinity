@@ -119,6 +119,11 @@ describe("1b — CP-07: saldo do Mercado Pago e cartão de débito pagam o pedid
     await webhook(id);
     await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", hintChargeIds: [id], now: later(5) });
     expect(await obs(id)).toMatchObject({ verdict: "held_method", paymentId: null });
+    // revisão do #149 (M-1): a trava se distingue de "meio não aceito" e deixa trilha (uma por troca de leitura, não por consulta)
+    expect((await obs(id)).verdictDetail).toBe("held_sticky_method:prepaid_card:visa");
+    const trilha = await db.auditLog.findMany({ where: { action: "checkout_charge.held_sticky", entityId: o.sessionId } });
+    expect(trilha.length).toBeGreaterThanOrEqual(1);
+    expect(trilha[0].after).toMatchObject({ externalId: id, verdict: "held_method", wouldBe: "linked", method: "account_money" });
     expect(await charges(o.orderId)).toHaveLength(0);
     expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
     expect(await sales(o.orderId)).toBe(0);

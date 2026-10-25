@@ -11,7 +11,7 @@ O link do Mercado Pago é entregue (`deliverableUrl`) olhando só o estado e o p
 a página continua mostrando "Continuar no Mercado Pago… é o mesmo pagamento, não gera outro". Isso vale para:
 - Pix gerado e pendente;
 - cartão em análise (`in_process`);
-- cobrança aprovada mas retida pela conferência (por exemplo, saldo em conta do Mercado Pago: `held_method`, K8).
+- cobrança aprovada mas retida pela conferência (por exemplo, cartão pré-pago: `held_method`, K8; o saldo do Mercado Pago paga o pedido desde o CP-07, `CP07_SALDO_E_DEBITO.md`).
 
 Se o cliente pagar de novo e as duas cobranças forem aprovadas, a segunda vira a exceção `order_already_paid`: é cobrança em
 dobro, e o estorno é só pelo painel do Mercado Pago (A-10). Se o Mercado Pago deixa pagar de novo a mesma preferência é algo que

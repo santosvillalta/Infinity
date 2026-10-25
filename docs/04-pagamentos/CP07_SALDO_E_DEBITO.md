@@ -6,7 +6,7 @@
 **Decisão do dono (26/10/2026, chat da coordenação — opção "A"):** aceitar também **saldo em conta** (`account_money`) e
 **cartão de débito** (`debit_card`) como pagamento normal, além de Pix e cartão de crédito.
 
-**Prova:** na compra-teste real de 25/10/2026, pedido nº 2 (`docs/evidence/deploy-9b7c59b/`), a página do Mercado Pago ofereceu
+**Prova:** na compra-teste real de 25/10/2026, pedido nº 2 (registro no PR #148, `docs/evidence/deploy-9b7c59b/servidor.log`, e nas notas do Arquiteto 9), a página do Mercado Pago ofereceu
 saldo em conta, mesmo com só boleto excluído (`excluded_payment_types=[ticket]`, que é o que o MP aceita: a lista longa deu
 HTTP 400 — `CP06_PREFERENCIA_400.md`). A cobrança `account_money` aprovada de R$ 11,94 ficou **retida** (`held_method`).
 
@@ -57,15 +57,26 @@ dinheiro só volta por estorno manual no painel. Com o MP oferecendo saldo e dé
 - Aditiva e sem reescrita de tabela. O valor só é usado depois do commit.
 - O timestamp vem depois da última da `main` (`20261030090000`) e de todo PR aberto. Os PRs da IA ficam na faixa
   `20261010`–`20261016`, a reservar `20261023`–`20261027`.
-- **Rollback:** o Postgres não remove valor de enum sem recriar o tipo. A volta é reverter o código; o valor `account_money` fica
-  no enum, inofensivo. Se já houver pagamento gravado com `account_money`, o código antigo continua lendo, porque o Prisma
-  gerado só lista enums. Mesmo assim, NÃO reverter com pagamento `account_money` gravado sem um script que confira essas linhas
-  antes.
+- **Rollback da migration: NÃO existe.** O Postgres não remove valor de enum sem recriar o tipo, e o enum precisa FICAR: o
+  Prisma Client valida o enum ao ler, então um cliente gerado sem `account_money` FALHA ao ler qualquer `payments` com
+  `method = 'account_money'` ("Value 'account_money' not found in enum"). Isso derruba o pedido no painel, a conta do cliente,
+  o e-mail e o financeiro (revisão do #149, A-2).
 
-## 6. Rollback (código)
-- Reverter o PR faz saldo e débito voltarem a ser retidos em cobranças NOVAS.
+## 6. Rollback (código) — parcial, nunca o PR inteiro
+- **Reverter SÓ `checkoutProConfig.acceptedCharges`** (volta a crédito + Pix) e os textos (aviso, detalhe e revisão da etapa de
+  pagamento, rótulo do painel). Saldo e débito voltam a ser retidos em cobranças NOVAS.
+- **Manter** `account_money` no `schema.prisma`, a migration, os rótulos e a trava do `held_method`.
+- **Nunca** reverter o PR inteiro (`git revert`) depois do deploy, porque ele leva junto o enum do `schema.prisma`.
 - Cobranças já ligadas continuam ligadas: a volta não desfaz pagamento nem estoque.
-- O aviso volta ao texto do #145.
+
+## 6.1 Notas de operação
+- **Trava do `held_method` no painel:** a cobrança retida antes do CP-07 e que a regra nova ligaria fica com o detalhe
+  `held_sticky_method:<tipo>:<meio>`. A auditoria registra `checkout_charge.held_sticky` na primeira vez. O texto do painel diz
+  "retida antes de o meio entrar nessa lista": é o caso do pedido nº 2 (saldo de R$ 11,94), e quem resolve é o estorno no
+  painel do MP.
+- **Pagamento combinado do MP (saldo + cartão):** o Checkout Pro pode dividir o valor em duas cobranças, e cada uma vem com
+  `transaction_amount` parcial. As duas caem em `held_amount` (K7, lado seguro, sem efeito). Duas retidas no mesmo pedido não
+  são bug (revisão do #149, B-4).
 
 ## 7. Testes (escritos antes da correção)
 `tests/db/checkout-pro-charges.test.ts`:
