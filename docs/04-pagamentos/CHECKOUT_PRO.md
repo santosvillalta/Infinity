@@ -172,7 +172,7 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 | K5 | Relatórios "Dinheiro em conta"/"Liberações": campos (id, `external_reference`), cobertura | Conciliação por relatório NÃO implementada (nenhum relatório lista pendentes/recusados) |
 | K6 | `live_mode`/`is_test` observados com a conta esperada em cada ambiente | §5 |
 | K7 | `transaction_amount` = valor da preferência, inclusive parcelado com juros do comprador | Divergência = `held_amount` |
-| K8 | Meios exibidos com `excluded_payment_types=[ticket, debit_card, prepaid_card, account_money]` (a preferência é aceita sem 400? saldo e pré-pago somem? — na homologação local apareceram com só `ticket`) | Meio fora de cartão de crédito/Pix = `held_method` |
+| K8 | Meios exibidos com `excluded_payment_types` (a lista longa `[ticket, debit_card, prepaid_card, account_money]` deu **HTTP 400** na compra-teste real de 25/10/2026; voltou a `["ticket"]` pelo CP-06 — [`CP06_PREFERENCIA_400.md`](CP06_PREFERENCIA_400.md)). Com só `ticket`, saldo e pré-pago apareceram na homologação local | Meio fora de cartão de crédito/Pix = `held_method` |
 
 Outras incógnitas registradas: idempotência de `POST /checkout/preferences` pela chave (por isso não há reenvio); qual link
 vale em homologação (`init_point` × `sandbox_init_point` — usa-se `init_point`, conforme as contas de teste); formato do id de

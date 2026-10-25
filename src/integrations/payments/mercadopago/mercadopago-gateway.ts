@@ -6,7 +6,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@config/env";
-import { GatewayCallError, type CreatePaymentInput, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund, type ProviderRefundStatus, type RefundResult, type WebhookVerification } from "@/modules/payments/ports/payment-gateway";
+import { GatewayCallError, type ProviderErrorDetail, type CreatePaymentInput, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund, type ProviderRefundStatus, type RefundResult, type WebhookVerification } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 
 type MpPayment = { id?: number | string; status?: string; status_detail?: string; transaction_amount?: number; external_reference?: string | null;
@@ -67,9 +67,55 @@ export function safeRefundRaw(r: MpRefund & Record<string, unknown>) {
  * regra de negócio), 401/403 (credencial), 404 (pagamento inexistente), 422 (validação). Todo o resto — 408, 409 (chave
  * em uso/conflito), 425, 429 (limite: o próprio SDK repete), 5xx e códigos inesperados — é DESCONHECIDO.
  */
-export function classifyHttpFailure(status: number): GatewayCallError {
+export function classifyHttpFailure(status: number, detail: ProviderErrorDetail | null = null): GatewayCallError {
   const definitive = [400, 401, 403, 404, 422];
-  return new GatewayCallError(definitive.includes(status) ? "not_executed" : "unknown", `http_${status}`, status);
+  return new GatewayCallError(definitive.includes(status) ? "not_executed" : "unknown", `http_${status}`, status, detail);
+}
+
+/** Teto do corpo de erro interpretado: acima disso, nem se lê (resposta anômala; o resumo fica nulo). */
+const PROVIDER_ERROR_MAX_BYTES = 64 * 1024;
+/** Janela lida de cada texto ANTES dos filtros (V-52: os filtros nunca rodam sobre o texto inteiro). */
+const PROVIDER_TEXT_WINDOW = 2_000;
+/**
+ * Texto do gateway para diagnóstico. Troca por marcador: token (`APP_USR-…`/`TEST-…`, maiúsculo ou não, `Bearer …`,
+ * `access_token=`/`token=`/`key=`/`secret=`), e-mail, número com 6+ dígitos (CPF, cartão, telefone, id — com ponto, traço,
+ * barra, espaço ou parênteses) e a query de URL. Tira caracteres de controle, de largura zero e de direção (bidi) e metade de
+ * caractere (surrogate solto), e corta por caractere. NÃO reconhece nome nem endereço por extenso: o que vai ao MP na
+ * preferência é só e-mail (limpo), título fixo, referência e a URL de retorno.
+ */
+function cleanProviderText(v: unknown, max: number): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.slice(0, PROVIDER_TEXT_WINDOW)
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    .replace(/[​-‏‪-‮⁠-⁤﻿]/g, "")
+    .replace(/(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi, "$1?<…>")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "<token>")
+    .replace(/\b(access_token|token|key|secret)=[^&\s"'<>]+/gi, "$1=<token>")
+    .replace(/\b(?:APP_USR|TEST)[-_][A-Za-z0-9_-]+/gi, "<token>")
+    .replace(/[^\s@<>"']{1,64}@[^\s@<>"']{1,255}/g, (m) => (/\.[^.]+$/.test(m) ? "<email>" : m))
+    .replace(/\d(?:[\s()./-]{0,2}\d){5,}/g, "<número>")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t ? Array.from(t).slice(0, max).join("") : null;
+}
+const PROVIDER_CODE = /^[A-Za-z0-9_.-]{1,40}$/;
+/**
+ * Resumo LIMPO do corpo de erro do Mercado Pago (`{ message, error, status, cause: [{ code, description }] }`) para diagnóstico:
+ * compra-teste real de 25/10/2026 (preferência recusada com HTTP 400 sem nenhum motivo gravado). Corpo ilegível, vazio ou fora
+ * do formato = null. Nunca guarda o corpo cru.
+ */
+export function providerErrorDetail(text: string): ProviderErrorDetail | null {
+  if (text.length > PROVIDER_ERROR_MAX_BYTES) return null;
+  let b: unknown;
+  try { b = JSON.parse(text); } catch { return null; }
+  if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+  const o = b as { message?: unknown; error?: unknown; cause?: unknown };
+  const code = (c: unknown) => (typeof c === "string" || typeof c === "number") && PROVIDER_CODE.test(String(c)) ? String(c) : null;
+  const causes = (Array.isArray(o.cause) ? o.cause : []).slice(0, 5)
+    .map((c) => (c && typeof c === "object" ? { code: code((c as { code?: unknown }).code), description: cleanProviderText((c as { description?: unknown }).description, 120) } : null))
+    .filter((c): c is { code: string | null; description: string | null } => c !== null);
+  return { error: typeof o.error === "string" && PROVIDER_CODE.test(o.error) ? o.error : null, message: cleanProviderText(o.message, 200), causes };
 }
 
 /** Código normalizado de um erro de transporte (fetch/undici). */
@@ -100,7 +146,8 @@ export function classifyTransportError(e: unknown): GatewayCallError {
 export type MercadoPagoHttp = { accessToken: string | undefined; fetchImpl: typeof fetch; timeoutMs: number };
 /**
  * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
- * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
+ * decide o efeito financeiro pela classificação, nunca pela mensagem. Do corpo de uma RECUSA só vai para o erro o resumo LIMPO
+ * (`providerErrorDetail`, para diagnóstico); nada de corpo cru nem de cabeçalho.
  * UMA requisição: nenhum retry automático aqui (o SDK oficial repete 429/5xx/erro de rede — este código não usa o SDK).
  * Compartilhada pela cobrança direta e pelo Checkout Pro.
  */
@@ -117,7 +164,7 @@ export async function mercadoPagoRequest<T>(http: MercadoPagoHttp, path: string,
   } catch (e) { throw classifyTransportError(e); }
   let text: string;
   try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
-  if (!res.ok) throw classifyHttpFailure(res.status);
+  if (!res.ok) throw classifyHttpFailure(res.status, providerErrorDetail(text));
   if (!text) return null;
   try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
 }

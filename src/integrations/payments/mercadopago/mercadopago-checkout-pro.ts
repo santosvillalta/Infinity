@@ -115,7 +115,7 @@ export class MercadoPagoCheckoutPro implements CheckoutProGateway {
     const p = await mercadoPagoRequest<MpPreference>(this.http, "/checkout/preferences", { method: "POST", body: JSON.stringify(preferenceBody(input)), idempotencyKey: input.idempotencyKey })
       .catch((e: unknown) => {
         // qualquer RESPOSTA HTTP chegou ao servidor: sem contrato que prove "nada criado" ⇒ desconhecido
-        if (e instanceof GatewayCallError && e.outcome === "not_executed" && e.httpStatus != null) throw new GatewayCallError("unknown", e.code, e.httpStatus);
+        if (e instanceof GatewayCallError && e.outcome === "not_executed" && e.httpStatus != null) throw new GatewayCallError("unknown", e.code, e.httpStatus, e.detail);
         throw e;
       });
     const parsed = parsePreference(p);

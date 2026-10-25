@@ -7,7 +7,7 @@
 import { GatewayCallError } from "@/modules/payments/ports/payment-gateway";
 import type { CheckoutProGateway, CreatePreferenceInput, Paged, PreferenceResult, ProviderAccount, ProviderCharge, ProviderMerchantOrder } from "@/modules/payments/ports/checkout-pro-gateway";
 
-export type PrefMode = "ok" | "not_sent" | "lost_before" | "exec_timeout" | "exec_500" | "hang";
+export type PrefMode = "ok" | "not_sent" | "lost_before" | "exec_timeout" | "exec_500" | "reject_400" | "hang";
 let seq = 9_000_000;
 let chargeSeq = 7_000_000_000;
 export type Pref = PreferenceResult & { key: string; input: CreatePreferenceInput; searchLiveMode: boolean | null };
@@ -55,6 +55,8 @@ export class FakeCheckoutPro implements CheckoutProGateway {
     const m = this.modes.shift() ?? "ok";
     if (m === "not_sent") throw new GatewayCallError("not_executed", "not_sent_refused");
     if (m === "lost_before") throw new GatewayCallError("unknown", "timeout");
+    // o MP recusou a preferência (compra-teste de 25/10/2026): nada criado, mas a resposta HTTP não PROVA isso ⇒ desconhecido
+    if (m === "reject_400") throw new GatewayCallError("unknown", "http_400", 400, { error: "bad_request", message: "payment_methods inválido", causes: [{ code: "4037", description: null }] });
     if (m === "hang") await new Promise<void>((r) => this.hangs.push(r));
     let p = this.prefs.find((x) => x.key === input.idempotencyKey);
     if (!p) {

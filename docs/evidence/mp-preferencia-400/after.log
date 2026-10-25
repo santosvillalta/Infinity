@@ -1,0 +1,17 @@
+# DEPOIS — com as correções da autorrevisão (MÉDIA-1 V-52, BAIXA-1 a 4), 2026-10-25T12:00:40-03:00
+## adapter MP + tests/db do Checkout Pro (Postgres 16 descartável local) + risk-register + evidence-local-paths
+ ✓ tests/db/checkout-pro-charges.test.ts (47 tests) 68758ms
+ ✓ tests/db/checkout-pro-sessions.test.ts (33 tests) 21560ms
+ ✓ src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts (35 tests) 60ms
+ ✓ tests/db/r89-no-second-charge.test.ts (15 tests) 17124ms
+ ✓ src/integrations/payments/mercadopago/__tests__/mp-refund.test.ts (51 tests) 94ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 28251ms
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 14ms
+      Tests  200 passed (200)
+## tsc --noEmit: sem erros; eslint: 0 erros (5 avisos preexistentes da main)
+## checkout-pro-rollback.test.ts não roda neste PC (chama o CLI do Prisma no node_modules do worktree, ausente) — roda no CI
+
+## MUTAÇÃO V-52 — o teste de tempo com o filtro de e-mail ANTIGO (sem limite) e sem a janela de 2.000 caracteres:
+   × criação da preferência > V-52: mensagem LONGA sem espaço (pior caso dos filtros) é tratada em tempo curto; corpo acima do teto nem é lido 3753ms
+     → expected 3712.1337000000003 to be less than 500
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

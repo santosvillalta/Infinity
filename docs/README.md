@@ -65,6 +65,7 @@
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
 | | [`R-90_PEDIDO_SEM_SAIDA.md`](04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md) | R-90: texto do painel para link vencido ou criação não confirmada ("cancelar e refazer") | vivo |
+| | [`CP06_PREFERENCIA_400.md`](04-pagamentos/CP06_PREFERENCIA_400.md) | CP-06: a preferência do Checkout Pro recusada com HTTP 400 na compra-teste real (25/10/2026): exclusões de volta a só boleto, motivo do erro do MP gravado limpo na auditoria, o que acontece com o pedido `unknown` | vivo |
 | | [`R-89_SEM_SEGUNDA_COBRANCA.md`](04-pagamentos/R-89_SEM_SEGUNDA_COBRANCA.md) | R-89: com cobrança em andamento, a página do pedido não entrega o link do Mercado Pago ("se já pagou, não pague de novo") | vivo |
 | | [`R-101_TEXTOS_PAINEL.md`](04-pagamentos/R-101_TEXTOS_PAINEL.md) | R-101: textos do painel — retida sem "registro manual", exceção do pedido cancelado com o caminho da devolução, linha neutra da sessão fora de "aguardando" | vivo |
 | | [`LEMBRETE_PAGAMENTO.md`](04-pagamentos/LEMBRETE_PAGAMENTO.md) | lembrete de pagamento por e-mail, um só, ~10 min antes de a reserva vencer, só sem cobrança em andamento (R-119) | vivo |
