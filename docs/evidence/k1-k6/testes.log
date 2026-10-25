@@ -1,0 +1,15 @@
+# K1/K6 — testes (base main e9720dc), 2026-10-25T20:42:34-03:00
+## ANTES (testes novos, configuração antiga): falham
+   × 8 — notificação de merchant order, prontidão e job > prontidão: desligado = READY; ligado sem conta = BLOCKED; homologação em runtime de produção = BLOCKED; produção sem K1/K6 = BLOCKED 13ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravad
+   × 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > K1 e K6 comprovados com o MP real (25/10/2026, K1_K6_COMPROVADOS.md); os outros contratos NÃO; encerramento comprovado bl
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'produção bloqueada até comprovar: K1,…' not to match /K1|K6/
+AssertionError: expected [] to deeply equal [ 'K1', 'K6' ]
+      Tests  2 failed | 1 passed | 81 skipped (84)
+## DEPOIS: checkout-pro-* + production-blockers + r89 + a5/a10 + ops + payment-reminder + config + payments (Postgres 16 descartável, um arquivo por vez)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed | 45 passed (48)
+      Tests  5 failed | 553 passed | 81 skipped (639)
+#  Falhas = as mesmas do AMBIENTE Windows já registradas no CP-07 (ops.test: seed sem admin local/CRLF/export.sh; admin-ops: seed sem admin; checkout-pro-rollback: sem node_modules na worktree) — o CI (Linux) decide.
+## tsc sem erros; eslint sem erros

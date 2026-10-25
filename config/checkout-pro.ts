@@ -53,12 +53,14 @@ export type ExpectedEnvironment = "homologation" | "production";
  * docs/04-pagamentos/CHECKOUT_PRO.md — nunca por configuração de ambiente nem por observação automática.
  */
 export const EXTERNAL_CONTRACTS = {
-  K1: { proven: false, what: "pagamento herda exatamente o external_reference da preferência; busca por referência (pagamentos e preferências) consistente", blocks: "adapter real; descoberta pela referência; adoção de sessão unknown fora do simulado" },
+  // K1 e K6 COMPROVADOS com o Mercado Pago real em 25/10/2026 (compras-teste nº 2–4, credencial de produção; buscas só leitura
+  // autorizadas pelo dono) — docs/04-pagamentos/K1_K6_COMPROVADOS.md, docs/evidence/k1-k6/buscas.log
+  K1: { proven: true, what: "pagamento herda exatamente o external_reference da preferência; busca por referência (pagamentos e preferências) consistente", blocks: "adapter real; descoberta pela referência; adoção de sessão unknown fora do simulado" },
   K2: { proven: false, what: "prazo vencido / PUT de expiração impedem pagamento novo (inclusive Pix já gerado); validade de date_of_expiration do Pix no Checkout Pro", blocks: "encerramento comprovado (closed_proven) e qualquer substituição de sessão" },
   K3: { proven: false, what: "manifesto de assinatura sem x-request-id; se notificações de merchant_order e de contestação vêm assinadas", blocks: "aceitar esses webhooks (até lá: recusa e consulta)" },
   K4: { proven: false, what: "semântica de charged_back × status_detail / coverage_applied", blocks: "efeitos de contestação (até lá: retenção sem efeito)" },
   K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
-  K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
+  K6: { proven: true, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
   K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
   K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (a lista longa com débito, pré-pago e saldo deu HTTP 400 na compra-teste real de 25/10/2026 — CP06_PREFERENCIA_400.md); quais aparecem (saldo apareceu na compra-teste real; débito, pré-pago, Linha de Crédito)", blocks: "nada é relaxado: meio fora de cartão de crédito/débito, saldo e Pix (CP-07) = cobrança retida (held_method), sem efeito" },
 } as const;
@@ -94,7 +96,7 @@ export const checkoutProConfig = {
    */
   observedByEnvironment: {
     homologation: { liveMode: null, isTest: null },
-    production: { liveMode: null, isTest: null },
+    production: { liveMode: true, isTest: false },   // K6 observado em 25/10/2026 (busca de preferências, cobranças, merchant orders)
   } as Record<ExpectedEnvironment, { liveMode: boolean | null; isTest: boolean | null }>,
   /**
    * A-10 (decisão do dono, 02/10/2026): estorno de pagamento do Checkout Pro SÓ no painel do Mercado Pago; a Infinity só lê e
