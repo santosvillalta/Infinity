@@ -1,6 +1,6 @@
 # Webhook do Mercado Pago fora da senha de porta — prova do bloco do 05-proxy.sh, 2026-10-24T09:05:35-03:00
 # Contêiner nginx:1.27 descartável com o site GERADO pelo próprio 05-proxy.sh (domínio exemplo.test, certificado de teste,
-# app falso na porta 3000 que responde com método, URI recebida, tamanho do corpo e se chegou Authorization; curl --path-as-is).
+# app falso na porta 3000 (app.mjs) que responde com método, URI recebida, tamanho do corpo e se chegou Authorization; curl --path-as-is).
 # Senha de porta vazia = tudo fora das exceções dá 401. O 2º POST de cada bloco manda senha (-u): o app NÃO recebe Authorization.
 # //api e /./ são normalizados pelo nginx para o caminho exato (merge_slashes) e o proxy usa a URI FIXA — nada além do webhook.
 # Gerar o site da main imprimia 'z: command not found' e '$: command not found': crases do comentário do #112 executadas no heredoc.
