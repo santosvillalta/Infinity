@@ -1,0 +1,13 @@
+# Revisão independente do #135 — ANTES (head 199d97d): itens 1, 2 e 3 falham; os do item 6 são guardas
+# <repo>: npx vitest run tests/db/r146-cupom-frete.test.ts -t "revisão independente"
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > revisão independente (6): troca de conta entre a revisão e o pedido → o pedido recalcula para quem está na sessão e recusa, nada gravado 787ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão independente (6): frete JÁ grátis (regra da loja) + cupom de frete grátis → nada a zerar, o uso não é gasto 507ms
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (2): dois envios — o 1º entregue há 30 dias, o reenvio ontem → selo, elegibilidade e teto contam do 1º 1082ms
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (3): SEM data de entrega registrada → o frete NÃO entra (falha fechada) 666ms
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (1, 6): frete já estornado como ajuste no pedido → a devolução só leva o resto do frete 848ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (6): duas devoluções do mesmo pedido → cada uma leva a sua parte; juntas, o frete todo e nunca mais 828ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+AssertionError: expected 22400 to be 19900 // Object.is equality
+AssertionError: expected 22400 to be 21400 // Object.is equality
+      Tests  3 failed | 3 passed | 15 skipped (21)

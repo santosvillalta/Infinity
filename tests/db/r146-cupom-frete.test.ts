@@ -11,9 +11,11 @@ import { upsertCoupon } from "@/modules/coupons/coupons.service";
 import { getCheckoutReview, placeOrder } from "@/modules/checkout/checkout.service";
 import { changeAfterSalesStatus, createAfterSalesRequest, getAfterSales, listAfterSales, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
 import { authorizeReturn, receiveReturn } from "@/modules/returns/returns.service";
-import { returnRefundCeiling } from "@/modules/payments/refunds.service";
+import { requestRefund, returnRefundCeiling } from "@/modules/payments/refunds.service";
+import { randomUUID } from "node:crypto";
 import { setGatewayForTests } from "@/modules/payments/payments.service";
 import { updateSetting } from "@/modules/settings/settings.service";
+import { clearShippingCache } from "@/modules/shipping/shipping.service";
 
 const ZIP = "04567-000";
 const SHIP = "internal_table:table";            // tabela de teste: R$ 25,00
@@ -62,6 +64,18 @@ describe("R-146 — cupom com limite por cliente só para quem está na conta", 
       expect((await db.order.findUniqueOrThrow({ where: { id: r.orderId } })).discountCents).toBe(0);
     }
     expect(await redemptions("PRIMEIRA")).toBe(0);
+  });
+
+  it("revisão independente (6): troca de conta entre a revisão e o pedido → o pedido recalcula para quem está na sessão e recusa, nada gravado", async () => {
+    await upsertCoupon(admin, { code: "TROCACONTA", type: "fixed", value: 600, maxUsesPerCustomer: 1, isActive: true });
+    await placeOrder(await cartWith("TROCACONTA", { customerId: A }), A, dados("conta-a@exemplo.com"));        // A já usou
+    const t = await cartWith("TROCACONTA", { customerId: B });                                                // B revisa com desconto
+    const review = await getCheckoutReview(t, B, ZIP, SHIP);
+    expect(review.discountCents).toBe(600);
+    const [orders, usos] = [await db.order.count(), await redemptions("TROCACONTA")];
+    await expect(placeOrder(t, A, { ...dados("conta-a@exemplo.com"), expected: { lines: linesOf(review.lines), shippingCents: 2500, totalCents: review.totalCents! } })).rejects.toThrow();
+    expect(await db.order.count()).toBe(orders);
+    expect(await redemptions("TROCACONTA")).toBe(usos);
   });
 
   it("conta B: 1º pedido com desconto; o 2º não (aplicar recusa e o pedido sai sem desconto)", async () => {
@@ -157,6 +171,23 @@ describe("R-148 — cupom de frete grátis zera o frete na revisão e no pedido"
     } finally { await updateSetting(admin, "checkout.allow_unquoted_shipping", false); }
   });
 
+  it("revisão independente (6): frete JÁ grátis (regra da loja) + cupom de frete grátis → nada a zerar, o uso não é gasto", async () => {
+    const m = await db.shippingMethod.findFirstOrThrow({ where: { provider: "internal_table", isActive: true } });   // a que a cotação usa
+    await db.shippingMethod.update({ where: { id: m.id }, data: { config: { ...(m.config as object), freeAboveCents: 1000 } } });
+    clearShippingCache();                                                                   // a cotação fica em cache por CEP/carrinho
+    try {
+      const t = await cartWith("FRETEZERO");
+      const usos = await redemptions("FRETEZERO");
+      const review = await getCheckoutReview(t, null, ZIP, SHIP);
+      expect(review.shipping).toMatchObject({ priceCents: 0, priceStatus: "free" });
+      const r = await placeOrder(t, null, { ...dados("jagratis@exemplo.com"), expected: { lines: linesOf(review.lines), shippingCents: 0, totalCents: 4975 } });
+      const o = await db.order.findUniqueOrThrow({ where: { id: r.orderId } });
+      expect(o).toMatchObject({ shippingCents: 0, totalCents: 4975, couponCode: null });
+      expect(o.shippingSelected).not.toHaveProperty("freeByCoupon");
+      expect(await redemptions("FRETEZERO")).toBe(usos);
+    } finally { await db.shippingMethod.update({ where: { id: m.id }, data: { config: m.config as object } }); clearShippingCache(); }
+  });
+
   it("cupom perde a validade entre a revisão e o pedido → recusa (valores mudaram), nada gravado", async () => {
     await upsertCoupon(admin, { code: "FRETEUMA", type: "free_shipping", value: 0, maxUses: 1, isActive: true });
     const t = await cartWith("FRETEUMA");
@@ -176,19 +207,52 @@ describe("R-107 — devolução por arrependimento: o frete de ida entra no teto
    * pedido entregue com `qty` pacotes; devolução recebida de `got`; `reason`; o rastreio e (salvo `orderDeliveredAt`) a confirmação
    * da equipe marcam a entrega há `deliveredDaysAgo` dias
    */
-  async function receivedReturn(qty: number, got: number, reason: string, deliveredDaysAgo = 1, opts: { orderDeliveredAt?: Date | null } = {}) {
-    const o = await orderFor(A, "conta-a@exemplo.com", "delivered", qty);
-    const at = new Date(Date.now() - deliveredDaysAgo * 86_400_000);
-    await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: at } });
-    await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: opts.orderDeliveredAt === undefined ? at : opts.orderDeliveredAt } });
+  async function receivedReturn(qty: number, got: number, reason: string, deliveredDaysAgo = 1,
+    opts: { orderDeliveredAt?: Date | null; noDates?: boolean; orderId?: string; orderNumber?: string; authorize?: number; before?: (orderId: string) => Promise<void> } = {}) {
+    const o = opts.orderId ? { orderId: opts.orderId, orderNumber: opts.orderNumber! } : await orderFor(A, "conta-a@exemplo.com", "delivered", qty);
+    if (!opts.orderId) {
+      const at = opts.noDates ? null : new Date(Date.now() - deliveredDaysAgo * 86_400_000);
+      await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: at } });
+      await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: opts.orderDeliveredAt === undefined ? at : opts.orderDeliveredAt } });
+    }
+    if (opts.before) await opts.before(o.orderId);
     const req = await createAfterSalesRequest(A, { orderNumber: o.orderNumber, type: "return", reason });
     await changeAfterSalesStatus(admin, { id: req.id, to: "approved", version: 1 });
     const item = await db.orderItem.findFirstOrThrow({ where: { orderId: o.orderId } });
-    const rc = await authorizeReturn(admin, { requestId: req.id, items: [{ orderItemId: item.id, quantity: qty }] });
+    const rc = await authorizeReturn(admin, { requestId: req.id, items: [{ orderItemId: item.id, quantity: opts.authorize ?? qty }] });
     const ri = await db.returnItem.findFirstOrThrow({ where: { returnCaseId: rc.id } });
     await receiveReturn(admin, { returnCaseId: rc.id, version: 1, items: [{ returnItemId: ri.id, quantityReceived: got }] });
-    return { rc: rc.id, order: await db.order.findUniqueOrThrow({ where: { id: o.orderId } }) };
+    return { rc: rc.id, req: req.id, orderNumber: o.orderNumber, order: await db.order.findUniqueOrThrow({ where: { id: o.orderId } }) };
   }
+
+  it("revisão independente (2): dois envios — o 1º entregue há 30 dias, o reenvio ontem → selo, elegibilidade e teto contam do 1º", async () => {
+    const r = await receivedReturn(4, 4, "changed_mind", 30, { orderDeliveredAt: null, before: async (orderId) => {
+      const s = await db.shipment.findFirstOrThrow({ where: { orderId } });
+      const rest = Object.fromEntries(Object.entries(s).filter(([k]) => !["id", "createdAt", "updatedAt"].includes(k)));
+      await db.shipment.create({ data: { ...rest, trackingCode: s.trackingCode ? `${s.trackingCode}R` : null, deliveredAt: new Date(Date.now() - 86_400_000), createdAt: new Date() } as never });
+    } });
+    expect((await getAfterSales(admin, r.req)).withdrawal).toBe(false);
+    expect((await listAfterSales(admin, {})).items.find((i) => i.id === r.req)?.withdrawal).toBe(false);
+    expect((await returnRefundCeiling(r.rc)).cents).toBe(19900);
+  });
+  it("revisão independente (3): SEM data de entrega registrada → o frete NÃO entra (falha fechada)", async () => {
+    expect((await returnRefundCeiling((await receivedReturn(4, 4, "changed_mind", 1, { noDates: true })).rc)).cents).toBe(19900);
+  });
+  it("revisão independente (1, 6): frete já estornado como ajuste no pedido → a devolução só leva o resto do frete", async () => {
+    const r = await receivedReturn(4, 4, "changed_mind", 1, { before: async (orderId) => {
+      await requestRefund(admin, { orderId, reason: "adjustment", amountCents: 1000, idempotencyKey: randomUUID() });
+    } });
+    expect((await returnRefundCeiling(r.rc)).cents).toBe(19900 + 1500);
+  });
+  it("revisão independente (6): duas devoluções do mesmo pedido → cada uma leva a sua parte; juntas, o frete todo e nunca mais", async () => {
+    const first = await receivedReturn(4, 2, "changed_mind", 1, { authorize: 2 });
+    const c1 = (await returnRefundCeiling(first.rc)).cents;
+    await changeAfterSalesStatus(admin, { id: first.req, to: "completed", version: 2 });
+    const second = await receivedReturn(4, 2, "changed_mind", 1, { authorize: 2, orderId: first.order.id, orderNumber: first.orderNumber });
+    const c2 = (await returnRefundCeiling(second.rc)).cents;
+    expect(c1).toBe(9950 + 1250); expect(c2).toBe(9950 + 1250);
+    expect(c1 + c2).toBe(19900 + 2500);
+  });
 
   it("desistência em 7 dias, todos os itens voltam → itens + frete todo (≤ pago)", async () => {
     const { rc, order } = await receivedReturn(4, 4, "changed_mind");

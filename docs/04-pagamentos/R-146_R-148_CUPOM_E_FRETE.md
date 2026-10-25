@@ -84,6 +84,17 @@ a `"withdrawal"`.
 - Sem migration, sem seed, sem mudança de dado existente. `shippingSelected` é JSON: campos novos só em pedido novo.
 - Pedidos antigos: nenhum recálculo; o teto do R-107 passa a incluir o frete em devoluções por arrependimento já abertas
   (é o valor que a lei manda devolver; continua decidido e executado por uma pessoa, com reautenticação).
+- Revisão independente (head `199d97d`, aprovado com risco residual) — tratado antes do pacote, sem mudar tela:
+  - **frete em dobro**: o frete que entra no teto é o pago **menos os ajustes** (`adjustment`) já estornados ou possivelmente
+    estornados no pedido; com várias devoluções, cada uma leva a sua parte desse resto (somadas, nunca passam dele);
+  - **fonte única da data de entrega**: `knownDeliveryAt` (a mais antiga entre a confirmação da equipe e TODOS os envios, não só
+    o mais recente) no teto, no selo, na elegibilidade, na marca "pedida antes da entrega" e no e-mail de pós-venda;
+  - **sem data de entrega registrada**: o frete **não** entra no teto (falha fechada); a equipe lança como ajuste se for o caso.
+    O SELO continua tratando "sem data" como dentro do prazo (é só destaque para a equipe olhar).
+  - testes: frete já grátis + cupom de frete grátis; troca de conta entre revisão e pedido; duas devoluções do mesmo pedido;
+    ajuste + devolução; dois envios; sem data. Provas: `docs/evidence/r146-cupom-frete/rev2-before.log` (falham no `199d97d`).
+  - resíduo registrado no R-147: o uso do cupom não volta em pedido vencido/cancelado. Mostrar o custo do frete grátis na
+    tela da equipe fica para depois do lançamento.
 - Relatórios: frete de pedido com cupom de frete grátis passa a ser receita 0 (era cobrado indevidamente).
 - Telas: só a frase nova ao aplicar cupom sem conta, "Grátis" no frete da revisão com cupom de frete grátis e, no painel
   (pós-venda → "Reembolsar devolução"), a explicação do teto e o quadro de impacto ("Na operação", `config/admin-actions.ts`):

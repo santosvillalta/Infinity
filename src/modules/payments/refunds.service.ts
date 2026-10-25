@@ -26,7 +26,7 @@ import { GatewayCallError, type ProviderRefund, type RefundResult } from "./port
 import { paymentsConfig } from "@config/payments";
 import { checkoutProConfig } from "@config/checkout-pro";
 import { returnsConfig } from "@config/returns";
-import { firstDelivery, withdrawalWindow } from "@/modules/after-sales/after-sales-model";
+import { knownDeliveryAt, withdrawalWindow } from "@/modules/after-sales/after-sales-model";
 
 type Tx = Prisma.TransactionClient;
 
@@ -160,7 +160,7 @@ async function sums(tx: Tx | typeof db, where: Prisma.PaymentRefundWhereInput) {
  * com o desconto do pedido rateado pelo valor do item). Na desistência em 7 dias, + a parte proporcional do frete de ida (R-107).
  */
 export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof db = db) {
-  const rc = await tx.returnCase.findUnique({ where: { id: returnCaseId }, select: { status: true,
+  const rc = await tx.returnCase.findUnique({ where: { id: returnCaseId }, select: { status: true, orderId: true,
     order: { select: { subtotalCents: true, discountCents: true, shippingCents: true, deliveredAt: true, items: { select: { totalCents: true } }, shipments: { select: { deliveredAt: true } } } },
     request: { select: { type: true, reason: true, createdAt: true } },
     items: { select: { quantityReceived: true, orderItem: { select: { quantity: true, totalCents: true } } } } } });
@@ -174,13 +174,19 @@ export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof 
     cents += Math.floor((net(it.orderItem.totalCents) * Math.min(received, it.orderItem.quantity)) / it.orderItem.quantity);
   }
   // R-107: na desistência (CDC art. 49 — a MESMA regra do selo do painel) o frete de ida pago também volta, na proporção do
-  // valor líquido RECEBIDO sobre o do pedido inteiro (tudo voltou → o frete todo). Troca ou fora do prazo: só os itens. O prazo
-  // conta da PRIMEIRA entrega conhecida (rastreio ou confirmação da equipe — a regra do R-103): sem isso, pedido entregue pelo
-  // rastreio e nunca confirmado (ou confirmado dias depois) contava como "dentro do prazo" e liberava o frete (autorrevisão, M-2).
+  // valor líquido RECEBIDO sobre o do pedido inteiro (tudo voltou → o frete todo). Troca ou fora do prazo: só os itens.
+  //  - prazo contado da 1ª entrega conhecida (`knownDeliveryAt`, fonte única); SEM data de entrega registrada o frete NÃO entra
+  //    (falha fechada — a equipe lança como ajuste, se for o caso);
+  //  - o frete que entra é o pago MENOS os ajustes já estornados (ou possivelmente estornados) no pedido: ajuste lançado antes
+  //    (o frete devolvido à parte) não sai de novo pela devolução. Qualquer ajuste conta — na dúvida, o teto fica menor.
   const orderNet = o.items.reduce((s, i) => s + net(i.totalCents), 0);
-  const delivered = firstDelivery(...o.shipments.map((s) => s.deliveredAt), o.deliveredAt);
-  if (returnsConfig.refundIncludesShipping === "withdrawal" && o.shippingCents > 0 && orderNet > 0 && withdrawalWindow(rc.request.type, rc.request.createdAt, delivered, rc.request.reason))
-    cents += Math.floor((o.shippingCents * Math.min(cents, orderNet)) / orderNet);
+  const delivered = knownDeliveryAt(o.deliveredAt, o.shipments);
+  if (returnsConfig.refundIncludesShipping === "withdrawal" && o.shippingCents > 0 && orderNet > 0 && delivered
+    && withdrawalWindow(rc.request.type, rc.request.createdAt, delivered, rc.request.reason)) {
+    const adjusted = (await sums(tx, { orderId: rc.orderId, reason: "adjustment" })).active;
+    const pool = Math.max(0, o.shippingCents - adjusted);
+    cents += Math.floor((pool * Math.min(cents, orderNet)) / orderNet);
+  }
   return { cents, status: rc.status };
 }
 
