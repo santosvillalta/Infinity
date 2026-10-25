@@ -95,6 +95,12 @@ export function productQuestionSubject(productName: string): string {
   return full.length > subjectMax ? `${full.slice(0, subjectMax - 1).trimEnd()}…` : full;
 }
 
+/**
+ * Chave do aviso "nova dúvida sobre produto" ao DONO: uma por HORA (UTC) — revisão do #141. A 1ª dúvida da hora gera o e-mail; as seguintes
+ * ficam só no Atendimento (badge/fila). `event_key` único na fila = no máximo 1 e-mail por hora, entre processos e reinícios.
+ */
+export const ownerDoubtHourKey = (now: Date) => `owner.product_doubt:${now.toISOString().slice(0, 13)}`;
+
 /** Trecho curto da última mensagem (só painel). */
 export function snippet(body: string, max: number = supportConfig.snippetMax): string {
   const one = body.replace(/\s+/g, " ").trim();

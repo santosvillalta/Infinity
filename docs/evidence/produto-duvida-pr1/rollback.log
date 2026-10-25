@@ -1,14 +1,20 @@
-# Ensaio do rollback de 20261030090000_support_product_link — banco descartável infinity_store_test (contêiner próprio), 2026-10-25T13:12:00Z
-# Dados: 2 dúvidas de produto + 1 conversa comum, criadas pelo serviço real (createSupportCase).
+# Ensaio do rollback de 20261030090000_support_product_link — banco descartável infinity_store_test (contêiner próprio), 2026-10-25T14:31:00Z
+# 2ª rodada (revisão do #141): dados = 2 dúvidas de produto + 1 conversa comum (serviço real) + aviso à loja PENDENTE.
 ## antes: origem × produto
 account|f|1
 product|t|2
+## avisos antes (template | status | erro)
+owner_product_doubt|pending|-|1
+support_case_created|failed|not_configured|3
 ## mensagens antes
 3
 ## rollback (docs/rollback/20261030090000_support_product_link.down.sql)
 down.sql: OK
 ## depois: origens (product virou account)
 account|3
+## avisos depois (o pendente da loja encerrado como falha conhecida; nada apagado)
+owner_product_doubt|failed|entity_missing|1
+support_case_created|failed|not_configured|3
 ## coluna product_id existe?
 0
 ## CHECK de origem

@@ -26,7 +26,7 @@ import { deliver, deliveriesFor, enqueueDelivery } from "@/modules/notifications
 import { canSupportTransition, categoryLabel, intentLabel, OPEN_SUPPORT, SUPPORT_CATEGORIES, SUPPORT_CATEGORY_CODES, SUPPORT_INTENT_CODES, SUPPORT_LEVELS, SUPPORT_STATUS_PUBLIC, SUPPORT_STATUSES,
   supportConfig, supportPriority, PRODUCT_QUESTION, type SupportCategory, type SupportLevel, type SupportStatus } from "@config/support";
 import { compareQueue, computePriority, levelRank } from "./priority";
-import { cleanMessage, hasUnread, productQuestionSubject, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, staffConversationSubject, staffNoticeDecision, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
+import { cleanMessage, hasUnread, ownerDoubtHourKey, productQuestionSubject, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, staffConversationSubject, staffNoticeDecision, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
 import { staffLinkOf, staffTargetForEntity, type ConversationEntity, type StaffTarget } from "./staff-target";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import { findCustomerQuote } from "@/modules/quotes/quotes.service";
@@ -182,7 +182,7 @@ export async function createSupportCase(customerId: string, raw: unknown, files:
  * Dúvida sobre um PRODUTO (PR 1 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.1). Mesmo núcleo da conversa
  * comum (idempotência, limite, auditoria sem corpo, aviso ao cliente na mesma transação) com: produto resolvido pelo slug entre os
  * PUBLICADOS (rascunho, excluído ou inexistente = a mesma recusa), assunto e tipo FIXOS do servidor (o que vier em category/intent é
- * ignorado), sem pedido (CHECK no banco), e o aviso ao DONO — sem o texto — enfileirado na mesma transação.
+ * ignorado), sem pedido (CHECK no banco), e o aviso ao DONO — sem o texto, no máximo um por hora — enfileirado na mesma transação.
  */
 async function createProductQuestion(customerId: string, i: { createKey: string; productSlug: string; orderNumber?: string; aboutReturn?: "1" }, body: string, valid: ValidatedFile[]): Promise<CreateCaseResult> {
   if (i.orderNumber || i.aboutReturn) throw new ValidationError("A dúvida sobre um produto não pode ser ligada a um pedido. Para falar de um pedido, use a página dele.", "orderNumber");
@@ -192,11 +192,13 @@ async function createProductQuestion(customerId: string, i: { createKey: string;
   const caseId = randomUUID();
   const { stored, cleanup } = await storeFiles(caseId, valid);
   const eventKey = `support.case.created:${caseId}`;
-  const ownerKey = (await ownerNoticeEmail()) ? `owner.product_doubt:${caseId}` : null;     // sem e-mail de avisos configurado = sem aviso
+  const notifyOwner = !!(await ownerNoticeEmail());                                             // sem e-mail de avisos configurado = sem aviso
   const { category, intent } = PRODUCT_QUESTION;
+  let ownerKey: string | null = null;
   try {
     const number = await db.$transaction(async (tx) => {
       const now = new Date();
+      ownerKey = notifyOwner ? ownerDoubtHourKey(now) : null;                                    // no máximo 1 aviso por hora (chave única na fila)
       const c = await tx.supportCase.create({ data: { id: caseId, customerId, intent, waitingSince: now, category, subject: productQuestionSubject(product.name),
         origin: "product", productId: product.id, createKey: i.createKey, lastMessageAt: now, lastCustomerMessageAt: now, customerLastReadAt: now, createdAt: now, updatedAt: now }, select: { number: true } });
       const m = await tx.supportMessage.create({ data: { caseId, authorType: "customer", body, clientKey: i.createKey, createdAt: now }, select: { id: true } });

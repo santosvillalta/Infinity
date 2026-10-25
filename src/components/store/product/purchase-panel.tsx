@@ -19,6 +19,14 @@ type Props = {
   askHref?: string;
 };
 
+/** "Tire sua dúvida sobre este produto" (PR 1): conversa particular do Atendimento ligada ao produto — com e sem compra possível. */
+function AskAboutProduct({ href }: { href: string }) {
+  return (<div className="grid gap-1.5">
+    <Link href={href} className="st-btn st-btn-brand min-h-12 w-full whitespace-normal py-2 text-center text-[0.95rem]"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
+    <p className="text-center text-sm text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
+  </div>);
+}
+
 const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
   o?.price ? { unitPriceCents: o.price.unitPriceCents, lineTotalCents: o.price.unitPriceCents * o.minQty, regularPriceCents: o.price.regularPriceCents, onSale: o.price.onSale } : null;
 
@@ -76,10 +84,11 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   }, []);
   const goToBuy = () => { ctaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 
-  if (!offer) return (<div className="rounded-2xl border border-st-line bg-st-surface p-5">
+  if (!offer) return (<div className="grid gap-7"><div className="rounded-2xl border border-st-line bg-st-surface p-5">
     <p className="font-semibold">Sem opções de compra no momento</p>
     <p className="mt-1 text-sm text-st-muted">Peça um orçamento e retornamos com a disponibilidade e os valores.</p>
-    <Link href="/orcamento" className="st-btn st-btn-primary mt-4 w-full">Solicitar orçamento</Link></div>);
+    <Link href="/orcamento" className="st-btn st-btn-primary mt-4 w-full">Solicitar orçamento</Link></div>
+    {askHref && <AskAboutProduct href={askHref} />}</div>);
 
   // comprável = o SERVIDOR derivou este pack como comprável (preço + estoque para a menor compra válida); o carrinho revalida
   const canBuy = !demo && purchasable && offer.purchasable && !!offer.price && !!price && !priceError;
@@ -193,16 +202,14 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
           <span>{demo ? "Página de exemplo: a compra online fica ativa quando o produto for publicado com preço."
             : unavailableNow ? `O pacote de ${offer.label} está indisponível no momento. Escolha um pacote menor ou peça um orçamento para esta quantidade.`
             : "A compra online deste item ainda não está disponível. Peça um orçamento e respondemos com disponibilidade e valores."}</span></p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
-          <Link href={quoteHref} className="st-btn st-btn-secondary min-h-11 text-sm"><PackageSearch className="h-4 w-4" aria-hidden />Pedir ajuda técnica</Link>
-        </div>
+        {/* revisão do #141: um caminho só por ação. Sem preço, o botão principal acima JÁ é "Solicitar orçamento" (nada a repetir aqui);
+            pack esgotado ou exemplo (principal desativado): "Pedir orçamento". Dúvida = botão logo abaixo; WhatsApp = flutuante e quadro de ajuda */}
+        {(unavailableNow || demo) && <div className="mt-3 flex flex-wrap gap-2">
+          <Link href={quoteHref} className="st-btn st-btn-secondary min-h-11 text-sm"><PackageSearch className="h-4 w-4" aria-hidden />Pedir orçamento</Link>
+        </div>}
       </div>}
 
-    {askHref && <div className="grid gap-1.5">
-      <Link href={askHref} className="st-btn st-btn-brand min-h-12 w-full whitespace-normal py-2 text-center text-[0.95rem]"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
-      <p className="text-center text-sm text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
-    </div>}
+    {askHref && <AskAboutProduct href={askHref} />}
 
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
 

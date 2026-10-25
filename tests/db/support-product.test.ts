@@ -1,7 +1,8 @@
 /**
  * "Tire sua dúvida sobre este produto" (PR 1 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.1), banco `_test`.
  * Conversa particular do Atendimento LIGADA AO PRODUTO: produto resolvido no servidor pelo slug (só publicado), nunca id do
- * navegador; origem própria com CHECK no banco; idempotência; IDOR; aviso ao dono SEM o texto, uma vez por conversa.
+ * navegador; origem própria com CHECK no banco; idempotência; IDOR; aviso ao dono SEM o texto e no MÁXIMO UM POR HORA (revisão do #141:
+ * uma enxurrada de dúvidas não pode encher a caixa do dono nem gastar a cota de e-mail dos avisos de venda).
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -10,6 +11,7 @@ import { db, truncateAll } from "./setup";
 import { ctx, customer, orderFor, setupStore } from "./helpers/stage25";
 import { RecordingSender, staffUser } from "./helpers/stage26";
 import * as S from "@/modules/support/support.service";
+import { ownerDoubtHourKey } from "@/modules/support/support-model";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { OWNER_SETTINGS } from "@/modules/notifications/owner-notices";
 import type { SessionUser } from "@/modules/auth/rbac";
@@ -34,7 +36,8 @@ beforeAll(async () => {
   agent = await staffUser("atendimento", "at.produto@x.test", "Ana Atendimento");
 }, 180_000);
 beforeEach(async () => { mail.sent = []; mail.fail = false; setEmailSenderForTests(mail); for (const u of [A.id, B.id]) S.resetSupportLimitersForTests(u); await setOwner(OWNER);
-  await db.product.update({ where: { id: ctx.productId }, data: { status: "active", deletedAt: null } }); });
+  await db.product.update({ where: { id: ctx.productId }, data: { status: "active", deletedAt: null } });
+  await db.notificationDelivery.deleteMany({ where: { template: "owner_product_doubt" } }); });     // cada teste começa numa "hora" sem aviso
 afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
 
 describe("PR 1 — dúvida ligada ao produto", () => {
@@ -92,9 +95,26 @@ describe("PR 1 — dúvida ligada ao produto", () => {
     expect(m.text).toContain(`/admin/atendimento/${r.number}`);
     expect(m.text).toContain("PIX-P39-OUT");
     for (const secret of [BODY, "painel P5", B.email, "Cliente Teste"]) expect(`${m.text}${m.html}`, secret).not.toContain(secret);
-    expect(await db.notificationDelivery.count({ where: { eventKey: `owner.product_doubt:${c.id}`, status: "sent" } })).toBe(1);
+    const d = await db.notificationDelivery.findFirstOrThrow({ where: { template: "owner_product_doubt" } });
+    expect(d).toMatchObject({ status: "sent", entityId: c.id });
+    expect(d.eventKey).toMatch(/^owner\.product_doubt:\d{4}-\d{2}-\d{2}T\d{2}$/);                    // chave da HORA, não da conversa
     // o cliente continua recebendo a confirmação de abertura (sem o texto), como em qualquer conversa
     expect(mail.sent.filter((x) => x.to === B.email)).toHaveLength(1);
+  });
+
+  it("várias dúvidas na mesma hora (pessoas diferentes): todas as conversas são criadas, mas o dono recebe UM aviso só", async () => {
+    const rs = [await ask(A.id), await ask(B.id), await ask(A.id), await ask(B.id)];
+    expect(new Set(rs.map((r) => r.number)).size).toBe(4);
+    expect(ownerMails()).toHaveLength(1);
+    expect(await db.notificationDelivery.count({ where: { template: "owner_product_doubt" } })).toBe(1);
+    expect(ownerMails()[0].text).toMatch(/no máximo um aviso por hora/i);                              // o e-mail explica o limite
+    expect(mail.sent.filter((x) => x.to === A.email || x.to === B.email)).toHaveLength(4);           // confirmação ao cliente: regra de sempre
+  });
+
+  it("chave do aviso: mesma hora (UTC) = mesma chave; hora seguinte = chave nova", () => {
+    expect(ownerDoubtHourKey(new Date("2026-10-28T10:00:00.000Z"))).toBe(ownerDoubtHourKey(new Date("2026-10-28T10:59:59.999Z")));
+    expect(ownerDoubtHourKey(new Date("2026-10-28T10:59:59.999Z"))).not.toBe(ownerDoubtHourKey(new Date("2026-10-28T11:00:00.000Z")));
+    expect(ownerDoubtHourKey(new Date("2026-10-28T10:30:00.000Z"))).toBe("owner.product_doubt:2026-10-28T10");
   });
 
   it("sem e-mail de avisos configurado → nenhum aviso ao dono (a conversa é criada igual)", async () => {

@@ -95,13 +95,19 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
   idempotência, o limite de hoje (5 por hora por cliente), a auditoria (sem o corpo) e o aviso por e-mail continuam
   na mesma transação. Os detalhes do painel e do cliente passam a ler o produto (nome, slug, foto e situação; nunca
   custo ou estoque).
-- **Aviso ao dono (D-3):** template novo `owner_product_doubt`, com `event_key` `owner.product_doubt:<caseId>`,
-  na fila `notification_deliveries`, enfileirado **na mesma transação** da conversa (o nome `product_question` fica para as
-  perguntas públicas do PR 2). Ele traz **só** o nome do produto, o código e o nº do atendimento, com o link
+- **Aviso ao dono (D-3):** template novo `owner_product_doubt`, na fila `notification_deliveries`, enfileirado **na mesma
+  transação** da conversa, **no máximo um por hora** (revisão do #141, MÉDIA): `event_key` `owner.product_doubt:<AAAA-MM-DDTHH>` (UTC),
+  único na fila, vale entre processos e reinícios. As dúvidas seguintes da hora ficam só no Atendimento; o e-mail explica isso.
+  O nome `product_question` fica para as perguntas públicas do PR 2. Ele traz **só** o nome do produto, o código e o nº do atendimento, com o link
   para o painel, e nunca o texto (mesma regra do R-120). Sem `notifications.owner_email`, ele não é enviado.
-- **Login:** `safeBack` aceita, além dos destinos de antes, só `/minha-conta/suporte/novo?produto=<slug>` (slug `[a-z0-9-]{2,120}`,
+- **Login:** a tela "Entre para tirar sua dúvida" mostra o cartão do produto e, com WhatsApp configurado, "Quer perguntar sem criar
+  conta? Fale pelo WhatsApp" (D-1). `safeBack` aceita, além dos destinos de antes, só `/minha-conta/suporte/novo?produto=<slug>` (slug `[a-z0-9-]{2,120}`,
   sem outra consulta), para o visitante voltar à dúvida depois de entrar ou criar a conta. Teste: `src/lib/__tests__/safe-back-product.test.ts`.
-- **Testes:** `tests/db/support-product.test.ts` (11), `src/lib/__tests__/safe-back-product.test.ts` (3), E2E `tests/e2e/produto-duvida.spec.ts`
+- **Compra indisponível / sem oferta (revisão do #141):** o botão aparece também quando o produto não tem oferta; com a compra
+  indisponível, um caminho só por ação: sem preço, o botão principal já é "Solicitar orçamento" e o quadro só explica; pack esgotado,
+  "Pedir orçamento" no quadro (antes "Pedir ajuda técnica" + "Falar no WhatsApp") — a dúvida é o botão
+  logo abaixo e o WhatsApp segue no botão flutuante e no quadro de ajuda. Botão com o contorno no degradê da marca (`.st-btn-brand`).
+- **Testes:** `tests/db/support-product.test.ts` (13), `src/lib/__tests__/safe-back-product.test.ts` (3), E2E `tests/e2e/produto-duvida.spec.ts`
   (visitante no computador e no celular); evidência em `docs/evidence/produto-duvida-pr1/` (antes/depois e ensaio do rollback).
 
 ### 3.2 PR 2 — `product_questions`

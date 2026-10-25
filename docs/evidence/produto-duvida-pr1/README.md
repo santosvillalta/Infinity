@@ -15,3 +15,13 @@ Caminho completo provado à mão na prévia local (dados fictícios): visitante 
 
 ## Ajuste visual (pedido do dono, 25/10 — v2)
 Botão "Tire sua dúvida sobre este produto" com o contorno no degradê da Infinity (`.st-btn-brand`, tokens `--st-rgb`/`--st-b` já existentes) e ícone azul da marca; texto na cor do texto (≈ 17:1 no claro, ≈ 15:1 no escuro). O texto passa a quebrar linha: com `nowrap`, no celular o quadro de ajuda saía 9 px da tela (medido: `scrollWidth` 384 em 375 px; depois 320/375/390 px sem transbordar).
+
+## Revisão independente do #141 (APROVÁVEL COM RESSALVAS) — correções
+| Achado | O que mudou | Prova |
+|---|---|---|
+| MÉDIA — aviso ao dono sem limite | chave do aviso por HORA (`owner.product_doubt:<AAAA-MM-DDTHH>`), única na fila | `before-r141.log` (3 testes novos falham) → `after-r141.log` (73 arquivos, 652 testes) |
+| BAIXA — /entrar sem cartão nem WhatsApp | cartão do produto + "Fale pelo WhatsApp" (só se configurado) | capturas v3 |
+| BAIXA — produto sem oferta | botão também no retorno antecipado do painel de compra | revisão de código + capturas |
+| BAIXA (UX) — 3 botões parecidos | compra indisponível: só "Pedir orçamento" no quadro; a dúvida logo abaixo | capturas v3; `produto.spec.ts` ajustado |
+| BAIXA (teste) — `orcamento-solicitar.spec.ts` dependia de `canBuy` | o link do orçamento é aceito nos dois estados | CI |
+| BAIXA (opcional) — avisos pendentes no rollback | `.down.sql` encerra `owner_product_doubt` não enviado como `failed/entity_missing` | `rollback.log` (2ª rodada, com aviso pendente) |

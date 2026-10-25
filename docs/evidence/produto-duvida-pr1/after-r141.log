@@ -1,0 +1,587 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26-support.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/stage26-support.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/stage26-support.test.ts > 26 — criar e ownership > idempotência da criação: mesma chave (sequencial e simultânea) → UM atendimento, UMA mensagem, UM e-mail
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:159:38
+
+  156 try {
+  157   const number = await db.$transaction(async (tx) => {
+  158     const now = new Date();
+→ 159     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:159:38
+
+  156 try {
+  157   const number = await db.$transaction(async (tx) => {
+  158     const now = new Date();
+→ 159     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > NOTA INTERNA nunca aparece para o cliente, nunca vai por e-mail, nem para analytics/auditoria; não muda estado
+prisma:error 
+Invalid `expect(db.supportMessage.create()` invocation in
+<repo>\tests\db\stage26-support.test.ts:168:36
+
+  165 const leaks = await db.$queryRaw<{ n: number }[]>`SELECT (SELECT count(*) FROM analytics_events WHERE meta::text LIKE '%SIGILOSA%') + (SELECT count(*) FROM audit_logs WHERE coalesce(after::text,'') || coalesce(before::text,'') LIKE '%SIGILOSA%') AS n`;
+  166 expect(Number(leaks[0].n)).toBe(0);
+  167 // cliente não pode ler anexo de nota (não há), nem nota via consulta de outra rota: nada interno no DTO
+→ 168 await expect(db.supportMessage.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_messages\" violates check constraint \"support_messages_internal_staff\"", severity: "ERROR", detail: Some("Failing row contains (43db48c0-3f5d-42cf-be8b-9810febd3fcc, 80a45f63-6517-450c-9f4f-7f3701022b9b, customer, null, internal, tentativa, null, null, 2026-10-25 14:34:55.125+00)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.update()` invocation in
+<repo>\tests\db\stage26-support.test.ts:174:36
+
+  171 it("mensagem é imutável no banco (thread nunca é sobrescrita)", async () => {
+  172   const r = await create(A.id);
+  173   const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+→ 174   await expect(db.supportMessage.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.delete()` invocation in
+<repo>\tests\db\stage26-support.test.ts:175:36
+
+  172 const r = await create(A.id);
+  173 const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+  174 await expect(db.supportMessage.update({ where: { id: m.id }, data: { body: "reescrito" } })).rejects.toThrow(/imutável/);
+→ 175 await expect(db.supportMessage.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > provedor fora: a mensagem FICA gravada, o aviso vira 'failed'; o retry envia uma vez só e nunca duplica a mensagem
+[entrega] support_reply falhou: send_failed
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > sem Resend configurado não finge envio: 'failed/not_configured' e o adapter de console nem é chamado
+[entrega] support_case_created falhou: not_configured
+
+ ✓ tests/db/stage26-support.test.ts (24 tests) 31994ms
+   ✓ 26 — criar e ownership > cria com pedido do PRÓPRIO cliente: assunto do servidor, contexto, 1ª mensagem, aviso por e-mail sem o texto 1001ms
+   ✓ 26 — criar e ownership > pedido de OUTRA pessoa = não encontrado (nada criado); categoria que exige pedido sem pedido = recusada 499ms
+   ✓ 26 — criar e ownership > regressão (E2E): pedido antigo vindo do atalho do pedido entra na lista mesmo com mais de 20 pedidos; pedido alheio nunca 17151ms
+   ✓ 26 — vínculo com pós-venda: comunicação NÃO altera o domínio > dúvida sobre a devolução: liga devolução + solicitação do mesmo pedido, NÃO cria devolução nem muda pedido/solicitação/devolução 1569ms
+   ✓ 26 — conversa, leitura, nota interna > equipe responde → aguardando cliente, cliente vê indicador, lê, e responde → aguardando equipe 343ms
+   ✓ 26 — estado, reabertura, concorrência > atribuição: a mim, a outra pessoa (manage), simultânea → estado final coerente e ambas auditadas; pessoa sem suporte recusada 365ms
+   ✓ 26 — anexos > limite por atendimento sob lock; equipe lê com support.read; sem permissão, recusado 393ms
+stdout | src/modules/notifications/__tests__/email-texts.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (18 tests) 104ms
+stdout | src/modules/notifications/__tests__/email-layout.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > link só do próprio site > endereço de fora, parecido, com credencial, protocolo estranho ou relativo: o botão some (HTML e texto), sem erro
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > endereço com barra invertida (B-3) e e-mail de contato com '?' (M-2d) > endereço com barra invertida (o parser WHATWG lê um host, outro parser lê outro): descartado no botão e no texto
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > frase antes e depois do botão > botão descartado (endereço de fora): a frase 'antes' também some do texto, e a 'depois' continua
+[e-mail] botão "Ver" descartado: o endereço não é do site da loja
+
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 40ms
+stdout | tests/db/owner-sale-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/owner-sale-notice.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/owner-sale-notice.test.ts > aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez
+[entrega] owner_sale falhou: send_failed
+
+ ✓ tests/db/owner-sale-notice.test.ts (14 tests) 14733ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 885ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 680ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 683ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 543ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 468ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 832ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 697ms
+   ✓ painel Empresa e prontidão > M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa 366ms
+   ✓ painel Empresa e prontidão > sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens: o estado 'nenhum destino válido' não é alcançável pela tela; a recusa não grava nem audita (baixa da conferência do #64) 436ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 423ms
+stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (24 tests) 122ms
+stdout | src/components/__tests__/link-style.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 41ms
+stdout | tests/db/stage26a-support.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/stage26a-support.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:71:33
+
+  68 });
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+→ 71   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_waiting_since_chk\"", severity: "ERROR", detail: Some("Failing row contains (3e629a19-429a-47aa-8cf0-7bc92f17fe05, 4, 040e87f3-9a09-41d6-8735-3647a91c6822, product, Produto, waiting_customer, normal, account, null, null, null, null, null, 91c09335-89f7-48cb-b448-1e77f574d722, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, null, null, 2026-10-25 14:35:34.811+00, null, null, 0, 1, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, question, 2026-10-25 14:35:34.811+00, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:72:33
+
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+  71   await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+→ 72   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_override_reason_chk\"", severity: "ERROR", detail: Some("Failing row contains (3e629a19-429a-47aa-8cf0-7bc92f17fe05, 4, 040e87f3-9a09-41d6-8735-3647a91c6822, product, Produto, waiting_staff, normal, account, null, null, null, null, null, 91c09335-89f7-48cb-b448-1e77f574d722, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, null, null, 2026-10-25 14:35:34.811+00, null, null, 0, 1, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, question, 2026-10-25 14:35:34.811+00, urgent, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:73:33
+
+  70 const r = await create();
+  71 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+  72 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { priorityOverride: "urgent" } })).rejects.toThrow(/override_reason_chk/);
+→ 73 await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_intent_chk\"", severity: "ERROR", detail: Some("Failing row contains (3e629a19-429a-47aa-8cf0-7bc92f17fe05, 4, 040e87f3-9a09-41d6-8735-3647a91c6822, product, Produto, waiting_staff, normal, account, null, null, null, null, null, 91c09335-89f7-48cb-b448-1e77f574d722, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, null, null, 2026-10-25 14:35:34.811+00, null, null, 0, 1, 2026-10-25 14:35:34.811+00, 2026-10-25 14:35:34.811+00, urgente, 2026-10-25 14:35:34.811+00, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/stage26a-support.test.ts (10 tests) 11225ms
+   ✓ 26A.2 — prioridade (segurança e fila) > fila 'Precisa responder' ordenada pelo motor: urgente → alta → atenção → normal; espera desempata; motivos explicados 1162ms
+stdout | src/components/admin/__tests__/finance-pages.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/admin/__tests__/finance-pages.test.ts (19 tests) 15ms
+stdout | src/components/admin/__tests__/finance-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/admin/__tests__/finance-review.test.ts (29 tests) 81ms
+stdout | tests/db/support-product.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/support-product.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:202:38
+
+  199 const number = await db.$transaction(async (tx) => {
+  200   const now = new Date();
+  201   ownerKey = notifyOwner ? ownerDoubtHourKey(now) : null;                                    // no máximo 1 aviso por hora (chave única na fila)
+→ 202   const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:151:33
+
+  148 
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+→ 151   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (df883312-4b32-468d-b8bd-84646152b0eb, 13, 7088ba65-0f77-401c-9858-c643992c24d7, product, x, waiting_staff, normal, product, null, null, null, null, null, 881b024e-81f0-40e2-a4d6-7266197ad2f8, 2026-10-25 14:35:51.318+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:35:51.318+00, 2026-10-25 14:35:51.318+00, null, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:152:33
+
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+  151   await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+→ 152   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (4105ff70-dd7b-46e7-8de2-4b2743248be1, 14, 7088ba65-0f77-401c-9858-c643992c24d7, product, x, waiting_staff, normal, account, null, null, null, null, null, 686dbbe7-8c24-42cf-b917-26f03de46fc4, 2026-10-25 14:35:51.331+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:35:51.331+00, 2026-10-25 14:35:51.331+00, null, null, null, null, null, null, 4e99e479-4358-4866-90a6-b622ee169cd8)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:154:33
+
+  151 await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+  152 await expect(db.supportCase.create({ data: { ...base, id: randomUUID(), createKey: randomUUID(), origin: "account", productId: ctx.productId } })).rejects.toThrow(/support_cases_product_chk/);
+  153 const o = await orderFor(B.id, B.email, "paid");
+→ 154 await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (209c7f56-a2b1-4d19-82c2-67793d63d487, 15, 7088ba65-0f77-401c-9858-c643992c24d7, product, x, waiting_staff, normal, product, 8481d995-e8b7-4ba4-b4ac-10de4086cdb6, null, null, null, null, 5f8c3ff7-b193-4846-8e7f-74792065314f, 2026-10-25 14:35:51.882+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:35:51.882+00, 2026-10-25 14:35:51.882+00, null, null, null, null, null, null, 4e99e479-4358-4866-90a6-b622ee169cd8)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/support-product.test.ts (13 tests) 10951ms
+   ✓ PR 1 — dúvida ligada ao produto > id do produto vindo do navegador é recusado (.strict()); produto + pedido juntos é recusado 1165ms
+   ✓ PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso 384ms
+   ✓ PR 1 — dúvida ligada ao produto > aviso ao dono: nome e código do produto + link do painel; NUNCA o texto da dúvida nem dado do cliente 408ms
+   ✓ PR 1 — dúvida ligada ao produto > várias dúvidas na mesma hora (pessoas diferentes): todas as conversas são criadas, mas o dono recebe UM aviso só 485ms
+   ✓ PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto 594ms
+stdout | src/components/admin/__tests__/shell-rodape.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/admin/__tests__/shell-rodape.test.ts (14 tests) 598ms
+stdout | src/components/admin/__tests__/finance-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/admin/__tests__/finance-model.test.ts (14 tests) 51ms
+stdout | src/components/admin/__tests__/frete-page.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/frete-page.test.ts (26 tests) 14ms
+stdout | src/modules/notifications/__tests__/owner-notices.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/notifications/__tests__/owner-notices.test.ts (9 tests) 124ms
+stdout | src/components/store/quote/__tests__/quote-request-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/components/store/quote/__tests__/quote-request-model.test.ts (10 tests) 87ms
+stdout | src/components/store/__tests__/payment-box.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/store/__tests__/payment-box.test.ts (30 tests) 163ms
+stdout | tests/db/stage26-route.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stderr | tests/db/stage26-route.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/stage26-route.test.ts (4 tests) 13937ms
+   ✓ 26 — rota /api/suporte > cria com anexo, responde; analytics só estruturado (sem texto, e-mail, nome, arquivo, números) 1670ms
+stdout | src/lib/__tests__/r52-production-ip-policy.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (11 tests) 13ms
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/admin/__tests__/step-up-field.test.ts (8 tests) 642ms
+stdout | src/components/admin/__tests__/impact-panel-recolhe.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/admin/__tests__/impact-panel-recolhe.test.ts (8 tests) 1395ms
+   ✓ painel de impacto: lista de permitidos a recolher > só as permitidas vêm fechadas; TODO o resto do catálogo vem aberto 706ms
+stdout | src/components/store/__tests__/botoes-flutuantes.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/store/__tests__/botoes-flutuantes.test.ts (10 tests) 23ms
+stdout | src/components/store/__tests__/checkout-pro-box.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/store/__tests__/checkout-pro-box.test.ts (12 tests) 144ms
+stdout | src/lib/__tests__/qr.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/qr.test.ts (7 tests) 200ms
+stdout | src/components/admin/__tests__/l3-painel-quebrado.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/admin/__tests__/l3-painel-quebrado.test.ts (10 tests) 7ms
+stdout | src/components/store/catalog/__tests__/catalog-view-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/catalog/__tests__/catalog-view-model.test.ts (8 tests) 14ms
+stdout | src/modules/support/__tests__/priority.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/support/__tests__/priority.test.ts (7 tests) 11ms
+stdout | src/lib/__tests__/client-ip.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/lib/__tests__/client-ip.test.ts (10 tests) 36ms
+stdout | src/modules/support/__tests__/staff-conversation-model.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/support/__tests__/staff-conversation-model.test.ts (8 tests) 23ms
+stdout | src/lib/__tests__/require-current-user.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/require-current-user.test.ts (3 tests) 1318ms
+   ✓ painel: sessão de usuário desativado > /admin (Visão geral) redireciona para /admin/login sem ler permissões de null nem consultar serviços 967ms
+stdout | src/lib/__tests__/csv.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/csv.test.ts (11 tests) 44ms
+stdout | src/lib/__tests__/dates.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/lib/__tests__/dates.test.ts (11 tests) 157ms
+stdout | src/components/store/__tests__/l5-institucionais.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/store/__tests__/l5-institucionais.test.ts (8 tests) 14ms
+stdout | src/components/store/__tests__/home-content.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/store/__tests__/home-content.test.ts (10 tests) 19ms
+stdout | src/components/admin/__tests__/date-shortcut-nav.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts (5 tests) 479ms
+stdout | src/components/store/maintenance/__tests__/wizard-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/maintenance/__tests__/wizard-model.test.ts (10 tests) 22ms
+stdout | src/modules/support/__tests__/support-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/support/__tests__/support-model.test.ts (5 tests) 20ms
+stdout | src/components/store/product/__tests__/purchase-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/store/product/__tests__/purchase-model.test.ts (8 tests) 39ms
+stdout | src/components/admin/__tests__/rolagem-tema.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/admin/__tests__/rolagem-tema.test.ts (5 tests) 10ms
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 42ms
+stdout | src/components/store/__tests__/stats-notice.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/components/store/__tests__/stats-notice.test.ts (6 tests) 7ms
+stdout | src/modules/support/__tests__/attachment-validate.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/support/__tests__/attachment-validate.test.ts (4 tests) 12ms
+stdout | src/components/admin/__tests__/l4-plurais.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/admin/__tests__/l4-plurais.test.ts (34 tests) 48ms
+stdout | src/modules/notifications/__tests__/templates.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | src/modules/notifications/__tests__/templates.test.ts > templates transacionais > tudo escapado; texto simples + HTML só com a imagem da marca; link da conta (só do próprio site)
+[e-mail] botão "Ver" descartado: o endereço não é do site da loja
+
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 15ms
+stdout | src/components/store/checkout/__tests__/address-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/components/store/checkout/__tests__/address-model.test.ts (6 tests) 47ms
+stdout | src/components/admin/__tests__/date-shortcuts.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts (9 tests) 41ms
+stdout | src/components/store/__tests__/guided-form-feedback.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/__tests__/guided-form-feedback.test.ts (6 tests) 43ms
+stdout | src/lib/__tests__/money.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/money.test.ts (8 tests) 36ms
+stdout | src/components/__tests__/l2-tema-escuro.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/__tests__/l2-tema-escuro.test.ts (5 tests) 110ms
+stdout | src/components/store/__tests__/l6-conta.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/store/__tests__/l6-conta.test.ts (6 tests) 12ms
+stdout | src/modules/notifications/__tests__/email-single-layout.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (4 tests) 183ms
+stdout | src/lib/__tests__/quote-validity-date.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (3 tests) 48ms
+stdout | src/lib/__tests__/media-range.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/media-range.test.ts (4 tests) 19ms
+stdout | src/lib/__tests__/declarations.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/declarations.test.ts (4 tests) 20ms
+stdout | src/components/admin/__tests__/shell-menu.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/admin/__tests__/shell-menu.test.ts (5 tests) 10ms
+stdout | src/modules/support/__tests__/staff-conversation-safety.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/support/__tests__/staff-conversation-safety.test.ts (5 tests) 12ms
+stdout | src/lib/__tests__/google-signin-config.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/lib/__tests__/google-signin-config.test.ts (4 tests) 13ms
+stdout | src/components/admin/__tests__/todo-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/admin/__tests__/todo-model.test.ts (5 tests) 11ms
+stdout | src/components/admin/__tests__/impact-panel-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests) 557ms
+stdout | src/components/store/__tests__/fiscal-notice.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/store/__tests__/fiscal-notice.test.ts (3 tests) 28ms
+stdout | src/lib/__tests__/invisible-names.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/invisible-names.test.ts (3 tests) 13ms
+stdout | src/components/store/__tests__/return-card-public.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/components/store/__tests__/return-card-public.test.ts (2 tests) 70ms
+stdout | src/components/admin/__tests__/orders-list-period.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts (3 tests) 10ms
+stdout | src/lib/__tests__/safe-back-product.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/lib/__tests__/safe-back-product.test.ts (3 tests) 6ms
+stdout | src/components/store/__tests__/return-how-to.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/store/__tests__/return-how-to.test.ts (1 test) 26ms
+stdout | src/components/store/checkout/__tests__/payment-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/store/checkout/__tests__/payment-model.test.ts (2 tests) 5ms
+stdout | src/components/store/cart/__tests__/cart-model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/cart/__tests__/cart-model.test.ts (3 tests) 38ms
+stdout | src/lib/__tests__/pt-format.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/pt-format.test.ts (4 tests) 48ms
+stdout | src/lib/__tests__/admin-redirect.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/admin-redirect.test.ts (3 tests) 5ms
+stdout | src/components/store/account/__tests__/auth-validation.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/account/__tests__/auth-validation.test.ts (3 tests) 6ms
+stdout | src/components/store/__tests__/whatsapp-fab.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/components/store/__tests__/whatsapp-fab.test.ts (3 tests) 4ms
+stdout | src/components/store/__tests__/portfolio-video.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/store/__tests__/portfolio-video.test.ts (2 tests) 8ms
+stdout | src/modules/notifications/__tests__/owner-privacy-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/notifications/__tests__/owner-privacy-notice.test.ts (1 test) 7ms
+stdout | src/lib/__tests__/rate-limit.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 10ms
+
+ Test Files  73 passed (73)
+      Tests  652 passed (652)
+   Start at  11:34:20
+   Duration  193.89s (transform 5.89s, setup 1.39s, collect 41.13s, tests 90.48s, environment 30ms, prepare 27.32s)
+
