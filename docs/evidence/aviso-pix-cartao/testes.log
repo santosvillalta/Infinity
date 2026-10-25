@@ -1,0 +1,11 @@
+# Aviso 'Aceitamos Pix e cartão de crédito.' (decisão do dono, 26/10/2026, R-50), 2026-10-25T13:12:52-03:00
+## ANTES (main d821d32): o teste novo falha
+   × A-2 — etapa de pagamento com o Checkout Pro > decisão do dono (26/10/2026, R-50): a etapa avisa os meios aceitos — débito, saldo e pré-pago que o MP mostrar ficam retidos 19ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 2 passed (3)
+## DEPOIS
+ ✓ src/components/store/checkout/__tests__/address-model.test.ts (6 tests) 65ms
+ ✓ src/components/store/checkout/__tests__/payment-model.test.ts (3 tests) 12ms
+      Tests  9 passed (9)
+## tsc sem erros
+## Capturas (loja local com o Checkout Pro ligado e o gateway de TESTE, banco descartável, comprador fictício): 1-computador-etapa-pagamento.jpg e 2-celular-etapa-pagamento.jpg

@@ -27,6 +27,7 @@ export const POLICY_FIELDS = [
   { key: "policies.returns_html", slug: "trocas", label: "Trocas e devoluções" },
   { key: "policies.shipping_html", slug: "envio", label: "Política de envio e entrega" },
   { key: "policies.warranty_html", slug: "garantia", label: "Garantia" },
+  { key: "policies.terms_html", slug: "termos", label: "Termos de uso" },
 ] as const;
 export type PolicyKey = (typeof POLICY_FIELDS)[number]["key"];
 
@@ -140,6 +141,8 @@ export async function updatePolicy(user: SessionUser, key: string, raw: unknown)
   // Vale `[PREENCHER` em qualquer lugar, `preencher:` só no começo de uma linha e `PREENCHER:` EM MAIÚSCULAS em qualquer lugar (o campo com os
   // colchetes apagados no meio da frase; os campos da política são sempre em maiúsculas). Uma frase comum como "basta preencher: nome e e-mail" passa.
   if (/\[\s*preencher|^[ \t]*preencher\s*:/im.test(text) || /PREENCHER\s*:/.test(text)) throw new ValidationError("O texto ainda tem campos [PREENCHER…] sem resolver. Troque cada um pelo dado real. Se o campo disser para apagar o parágrafo seguinte, apague o campo E o parágrafo (a menos que a condição já seja verdade). O texto colado não fica na caixa: resolva os campos num bloco de notas e cole de novo.", "text");
+  // Termos de uso (5ª política) não existiam no seed antigo: o banco de produção não tem a linha — a 1ª publicação cria (pendente) e grava
+  if (!(await db.setting.findUnique({ where: { key: field.key } }))) await db.setting.create({ data: { key: field.key, value: PENDENTE(field.key), type: "string", group: "policies", label: field.label } });
   await updateSetting(user, field.key, text || PENDENTE(field.key));
   return { pending: !text };
 }

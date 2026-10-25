@@ -21,6 +21,9 @@ export function submittedPaymentChoice(mode: PaymentStepMode, choice: PaymentCho
 export function checkoutProStepText(maxInstallments: number) {
   return {
     title: "Mercado Pago",
+    // decisão do dono (26/10/2026, R-50): só Pix e cartão de crédito. Enquanto a página do MP puder mostrar débito, saldo ou
+    // pré-pago (exclusões só de boleto — CP06_PREFERENCIA_400.md), esses ficam retidos (held_method): o aviso evita a surpresa
+    notice: "Aceitamos Pix e cartão de crédito.",
     // "conforme disponível": o Pix no Checkout Pro ainda não foi homologado (R-06) — o texto não promete o que não foi provado
     detail: `Cartão de crédito (à vista ou em até ${maxInstallments}x) ou Pix, conforme disponível, na página segura do Mercado Pago.`,
     when: "Depois de finalizar, você vai para o Mercado Pago pelo botão “Pagar com Mercado Pago” na página do pedido.",

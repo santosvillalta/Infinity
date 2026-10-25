@@ -1,0 +1,19 @@
+# Revisão do #144 — sandbox recusado em produção + e-mail até 254 no User-Agent (25/10/2026)
+# ANTES da correção (só os testes novos escritos), tests/db/shipping.test.ts: 2 falharam | 20 passaram
+#   × em produção, sandbox é RECUSADO -> expect(urls).toEqual([]) falhou: a API do sandbox FOI chamada
+#   × e-mail acima de 254 caracteres -> User-Agent saiu com o e-mail longo
+# DEPOIS (Postgres 16 descartável, arquivo sozinho, hookTimeout 60 s; tsc e eslint sem erro):
+ ✓ tests/db/shipping.test.ts (22 tests) 26406ms
+   ✓ Etapa 13 — frete > produto sem peso/dimensões (A2) não entra na cotação e é listado ao administrador 817ms
+   ✓ Etapa 13 — frete > cotação do serviço: opções ordenadas por preço, cache por CEP+volumes, fallback marcado 323ms
+   ✓ Etapa 13 — frete > checkout usa o frete cotado no total; preço de frete enviado pelo navegador é ignorado 561ms
+   ✓ Etapa 13 — frete > retirada: frete zero no pedido 391ms
+   ✓ Etapa 13 — frete > SEM cotação: por padrão a finalização é bloqueada com mensagem clara — nunca vira frete grátis 359ms
+   ✓ Etapa 13 — frete > SEM cotação com 'a combinar' habilitado pela loja: pedido sai marcado not_quoted, não como frete grátis 458ms
+   ✓ Etapa 13 — frete > frete grátis REAL (regra da tabela e retirada) é marcado como 'free' e permite shippingCents = 0 615ms
+   ✓ Etapa 13 — frete > cliente malicioso: shippingCents/totalCents/freightPrice enviados são ignorados; opção inexistente não cria pedido 2830ms
+   ✓ Etapa 13 — frete > preço mudou entre a cotação e a finalização: vale o preço novo, nunca o antigo 818ms
+   ✓ Etapa 13 — frete > opção que deixou de existir entre cotação e finalização falha com segurança (sem pedido) 391ms
+   ✓ Etapa 13 — frete > idempotência continua valendo com frete: retry não duplica pedido nem recobra frete 569ms
+      Tests  22 passed (22)
+# tests/db/melhor-envio-readiness.test.ts (mesma rodada anterior): 5 passaram

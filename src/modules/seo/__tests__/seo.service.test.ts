@@ -242,6 +242,14 @@ describe("páginas institucionais", () => {
     expect(await Seo.institutionalIndexable("termos")).toBe(false);
     expect(await Seo.institutionalIndexable("nao-existe")).toBe(false);
   });
+  it("Termos de uso: lê `policies.terms_html` — placeholder fica fora; texto real entra (sai do noindex)", async () => {
+    expect(Seo.INSTITUTIONAL_PAGES.termos.settingKey).toBe("policies.terms_html");
+    h.settings = { "policies.terms_html": "[CONFIGURAR_TERMS_HTML]" };
+    expect(await Seo.institutionalIndexable("termos")).toBe(false);
+    h.settings = { "policies.terms_html": "Texto real dos termos." };
+    expect(await Seo.institutionalIndexable("termos")).toBe(true);
+    expect((await Seo.institutionalMetadata("termos")).robots).toEqual({ index: true, follow: true });
+  });
   it("metadata: título e descrição próprios; sem texto → noindex; slug inexistente → noindex", async () => {
     const sem = await Seo.institutionalMetadata("privacidade");
     expect(sem.robots).toEqual({ index: false, follow: true });

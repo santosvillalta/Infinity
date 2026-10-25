@@ -139,7 +139,8 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
 `infinity-prontidao`, porque `ssh … comando` não mostra o motd.
 
 - `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup, inclusive
-  `BACKUP_TARGET` = `s3` ou `gdrive`), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
+  `BACKUP_TARGET` = `s3` ou `gdrive`; Melhor Envio: `ME_CLIENT_SECRET` e `ME_SANDBOX` = `true` ou `false` —
+  [`GUIA_MELHOR_ENVIO.md`](GUIA_MELHOR_ENVIO.md)), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
   tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
 - `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
 - Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`, `APP_ENV`) **não** estão
