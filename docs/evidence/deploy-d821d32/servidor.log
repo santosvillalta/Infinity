@@ -1,0 +1,76 @@
+# Atualização do servidor de produção para a main d821d32 (pacote 3: #134 + #135 — cupons R-146/R-147/R-148, frete no arrependimento R-107; sem migration) — 25/10/2026
+# Autorização escrita do dono no chat do Arquiteto 9 (25/10): "Autorizo atualizar o servidor para a main d821d32 (correção de cupons e frete). O pagamento continua DESLIGADO."
+# CI do pacote #136 no SHA 56e0893: verify-static, verify-db, verify-e2e, verify = SUCCESS; árvore da main d821d32 = árvore testada.
+# Nada mudou em scripts/deploy, prisma, Dockerfile e docker-compose.prod.yml desde 714b6ac: sem reinstalar comandos nem rodar o 05-proxy.
+# Sem IP, senha, chave ou token neste arquivo.
+
+## 0. Antes (leitura)
+commit em produção: 714b6ac83f31
+comandos de: 714b6ac83f31
+ALERTAs: 
+no server running on /tmp/tmux-1000/default
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+
+## 1. infinity-atualizar d821d32 (em tmux; sem as linhas do build)
+em produção: 714b6ac  →  novo: d821d32
+backup do banco (migrations em /opt/infinity/backups/de-714b6ac-para-d821d32-20261025-082151.dump.migrations): /opt/infinity/backups/de-714b6ac-para-d821d32-20261025-082151.dump (apagado em 7 dias — dado pessoal; o backup de verdade é o R-04)
+> infinity-store@0.1.0 db:migrate /app
+> prisma migrate deploy
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "infinity_store", schema "public" at "db:5432"
+49 migrations found in prisma/migrations
+No pending migrations to apply.
+esperando /api/health. OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+
+## 2. De fora (pelo Cloudflare)
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":11,"time":"2026-10-25T11:24:18.654Z"} [2
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## 3. Por dentro
+commit em produção: d821d32c8ac0
+ALERTAs: (vazio = nenhum)
+app running Up 31 seconds (healthy)
+backup running Up 31 seconds
+db running Up 4 hours (healthy)
+worker running Up 31 seconds
+worker: 14 job.ok, 0 job.error
+webhook mercadopago recusado: assinatura ou id ausente
+webhook mercadopago recusado: assinatura inválida
+/manutencao      200
+/admin/trabalhos 307
+/admin/cupons    307
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+  MP_ACCESS_TOKEN: definido
+  MP_PUBLIC_KEY: definido
+  MP_WEBHOOK_SECRET: definido
+  MP_EXPECTED_ACCOUNT_ID: definido
+  MP_HOMOLOGATED_AT: VAZIO
+no server running on /tmp/tmux-1000/default
+✔ READY   Credenciais do Mercado Pago [A3/D1] — definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTE
+✔ READY   Segredo do webhook do Mercado Pago [A3/D1] — definido
+✔ READY   URL pública do webhook [A6] — https://infinityled.com.br/api/webhooks/mercadopago
+✖ BLOCKED Homologação real do Mercado Pago [R-06] — não registrada — Pix, cartão, webhook, estorno e conciliação ainda não foram provados com o Mercad
+✖ BLOCKED Forma de pagamento (só Checkout Pro) [R-06] — nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambien
+✔ READY   Checkout Pro (Mercado Pago) [R-06] — desligado (padrão) — contratos pendentes: K1, K2, K3, K4, K5, K6, K7, K8
+✖ BLOCKED Alertas de operação [R-23] — ALERTS_CONFIGURED_AT ausente — defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout
+✔ READY   Conexão com o banco — ok
+✔ READY   Migrations aplicadas — 49 aplicada(s)
+✔ READY   Checkout Pro sem pendências — nenhuma sessão ou cobrança pendente
+Resultado: BLOCKED FOR PRODUCTION
