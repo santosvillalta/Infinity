@@ -1,0 +1,5 @@
+# CI como ROOT — #133 rebaseado sobre o #132 (120038f), contêiner node:22-bookworm-slim, 2026-10-25T03:03:40-03:00
+rodando como uid=0 (root)
+      Tests  59 passed (59)
+rodando como uid=1000 (node)
+      Tests  59 passed (59)
