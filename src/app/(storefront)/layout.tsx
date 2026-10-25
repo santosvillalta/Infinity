@@ -43,7 +43,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
             .map((l) => <Link key={l.href} href={l.href} target="_blank" rel="noopener" className="ui-link inline-flex min-h-10 items-center">{l.label}<span className="sr-only"> (abre em nova aba)</span></Link>)}
         </div>
       </footer>}>
-      <footer className="mt-16 border-t border-st-line bg-st-surface text-sm">
+      <footer className="mt-16 border-t border-st-line bg-st-surface text-sm st-footer">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
           <div>
             <div className="flex items-center gap-2.5"><BrandMark id="marca-rodape" /><BrandName name={contact.name} /></div>

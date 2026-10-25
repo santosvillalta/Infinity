@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
@@ -60,7 +61,7 @@ export default async function AttentionDetailPage({ params, searchParams }: { pa
 
     <Section title="Acompanhamento" description="“Resolvido” = você considera tratado; não significa que os números melhoraram. Se o problema reaparecer com nova evidência, o item volta.">
       {t ? <>
-        <p className="mb-3 text-sm">Estado: <b>{STATE_LABEL[state]}</b> · detectado desde {dt(t.firstDetectedAt)} · {t.observedDays} dia(s) de observação{t.updatedBy ? "" : ""}</p>
+        <p className="mb-3 text-sm">Estado: <b>{STATE_LABEL[state]}</b> · detectado desde {dt(t.firstDetectedAt)} · {plural(t.observedDays, "dia", "dias")} de observação{t.updatedBy ? "" : ""}</p>
         {canWrite ? <AttentionActions attentionId={d.attentionId} state={state} version={t.version} newEvidence={!!t.newEvidenceAt} back={`/admin/atencao/${id}`} action={changeStateAction} withNote /> : <p className="text-xs text-slate-500">Você pode ver, mas não alterar o acompanhamento.</p>}
       </> : <p className="text-sm text-slate-500">Ainda sem registro: o acompanhamento começa na primeira observação do recorte “Últimos 30 dias”.</p>}
     </Section>

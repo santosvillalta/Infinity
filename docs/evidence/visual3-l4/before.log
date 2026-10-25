@@ -1,0 +1,47 @@
+== Lote L4 — ANTES do código (main e92c969): testes novos falham pelo motivo certo
+==   pt-format.test.ts: o formatador único ainda não existe; l4-plurais.test.ts: as 32 telas do lote ainda têm '(s)/(ões)/(ns)/(is)'
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/page.tsx 14ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/pedidos/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/orcamentos/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/financeiro/page.tsx 3ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/categorias/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/marcas/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/analytics/page.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/analytics/produtos/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/analytics/etapa/[etapa]/page.tsx 3ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/busca/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/canais/[canal]/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/frete/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/empresa/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/privacidade/page.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/status/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/atencao/[id]/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/indicadores/[metrica]/page.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/estoque/[id]/page.tsx 3ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/produtos/[id]/page.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/promocoes/page.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/promocoes/[id]/page.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/pos-venda/actions.ts 1ms
+   × plurais em bom português nas telas do lote L4 > src/app/(admin)/admin/produtos/actions.ts 11ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/analytics-ui.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/charts.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/finance-model.ts 1ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/image-dropzone.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/promotion-wizard.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/shell.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/components/admin/shipping-test.tsx 1ms
+   × plurais em bom português nas telas do lote L4 > src/components/store/account/photo-upload.tsx 2ms
+   × plurais em bom português nas telas do lote L4 > src/components/store/maintenance/maintenance-wizard.tsx 2ms
+   × porcentagem e milhar > Funil por produto mostra estoque e dias de cobertura com ponto de milhar 2ms
+   × porcentagem e milhar > os três formatadores de porcentagem usam o formatador único 1ms
+Error: Cannot find module '@/lib/pt-format' imported from '<local>'.
+AssertionError: expected [ …(7) ] to deeply equal []
+AssertionError: expected [ …(4) ] to deeply equal []
+AssertionError: expected [ Array(1) ] to deeply equal []
+AssertionError: expected [ …(5) ] to deeply equal []
+AssertionError: expected [ …(3) ] to deeply equal []
+AssertionError: expected [ …(2) ] to deeply equal []
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /num\(p\.available\)/
+AssertionError: src/components/admin/finance-ui.tsx: expected 'import { formatBRL } from "@/lib/mone…' to match /@\/lib\/pt-format/lib\
+ Test Files  2 failed (2)
+      Tests  34 failed (34)

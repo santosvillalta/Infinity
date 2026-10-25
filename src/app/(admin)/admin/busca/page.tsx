@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { plural } from "@/lib/pt-format";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
@@ -57,7 +58,7 @@ export default async function SearchIntelligencePage({ searchParams }: { searchP
     <PeriodFilter base="/admin/busca" f={f} />
     <div className="mb-3"><FilterTabs current={device} items={DEVICES.map((d) => ({ label: d.l, value: d.v, href: `/admin/busca?dispositivo=${d.v}${periodoQs}` }))} /></div>
     <SearchKpis f={funnel} />
-    <p className="mb-6 text-xs text-slate-500">Robôs e {funnel.suspiciousSessions} sessão(ões) com volume suspeito (mais de {SEARCH_INSIGHTS.suspiciousSearchesPerSession} buscas no período) ficam fora de todos os números.</p>
+    <p className="mb-6 text-xs text-slate-500">Robôs e {plural(funnel.suspiciousSessions, "sessão", "sessões")} com volume suspeito (mais de {SEARCH_INSIGHTS.suspiciousSearchesPerSession} buscas no período) ficam fora de todos os números.</p>
 
     {GROUPS.map((g) => { const list = search.filter((i) => i.type === g.type);
       return (<Section key={g.type} title={g.title} description={g.description}>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { db } from "@/lib/db";
@@ -27,7 +28,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
       <FunnelView funnel={r.current} previous={r.previous} stepHref={(s) => `/admin/analytics/etapa/${s}${qs(f)}`} />
     </Section>
     <Section title="Compras fora do funil">
-      <p className="text-sm">{r.untrackedPurchases} pedido(s) pago(s) no período sem sessão rastreada (visitante que recusou rastreio, pagou em outro aparelho ou comprou antes da coleta existir). Eles contam no faturamento — veja <Link className="ui-link" href={`/admin/indicadores/pedidos${qs({ ...f, canal: "site" })}`}>pedidos do site</Link>.</p>
+      <p className="text-sm">{plural(r.untrackedPurchases, "pedido pago", "pedidos pagos")} no período sem sessão rastreada (visitante que recusou rastreio, pagou em outro aparelho ou comprou antes da coleta existir). Eles contam no faturamento — veja <Link className="ui-link" href={`/admin/indicadores/pedidos${qs({ ...f, canal: "site" })}`}>pedidos do site</Link>.</p>
     </Section>
     <p className="mt-4 text-xs text-slate-500">Mercado Livre não aparece aqui: a integração atual não fornece visitas nem carrinho. Veja o canal em <Link className="ui-link" href="/admin/canais/mercado_livre">Mercado Livre</Link>.</p>
   </div>);

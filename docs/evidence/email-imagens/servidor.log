@@ -1,0 +1,10 @@
+# Logo dos e-mails aplicado no servidor de produção (main e92c969), 24/10/2026 ~08:45 — autorização escrita do dono
+$ sudo bash /opt/infinity/bin/05-proxy.sh infinityled.com.br   → "nginx pronto" (nginx -t ok)
+De fora (Cloudflare + nginx):
+/email/infinity-mark.png   200 (Content-Type: image/png; cf-cache-status MISS → REVALIDATED: a borda não tinha 401 guardado)
+/email/x.png%0a            401
+/email/x.svg               401
+/admin                     401
+/                          401
+E-mail de teste com o logo enviado pelo Resend ao Gmail do dono (id do Resend 01a16dbd-dc79-7e52-9107-b9d973b711c7) — falta o dono
+confirmar se o logo aparece; Outlook pendente (o dono não tem conta Outlook informada).

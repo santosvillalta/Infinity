@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { plural } from "@/lib/pt-format";
 import { hasPermission } from "@/modules/auth/rbac";
 import { stepUpView } from "@/modules/auth/step-up";
 import { Badge, Card, EmptyState, FilterTabs, PageHeader, StatCard } from "@/components/admin/ui";
@@ -65,7 +66,7 @@ export default async function PrivacyRequestsPage({ searchParams }: { searchPara
       : <ol className="grid gap-2" aria-label="Pedidos de privacidade">{rows.map((r) => {
         const next = REQUEST_NEXT[r.status];
         const prazo = r.status === "open" || r.status === "in_progress"
-          ? r.overdue ? <Badge tone="danger">{`Atrasado ${Math.abs(r.daysLeft)} dia(s)`}</Badge> : <Badge tone={r.daysLeft <= 3 ? "warning" : "neutral"}>{r.daysLeft <= 0 ? "Vence hoje" : `Vence em ${r.daysLeft} dia(s)`}</Badge>
+          ? r.overdue ? <Badge tone="danger">{`Atrasado ${plural(Math.abs(r.daysLeft), "dia", "dias")}`}</Badge> : <Badge tone={r.daysLeft <= 3 ? "warning" : "neutral"}>{r.daysLeft <= 0 ? "Vence hoje" : `Vence em ${plural(r.daysLeft, "dia", "dias")}`}</Badge>
           : null;
         return (<li key={r.id} className="rounded-xl border border-ad-line bg-ad-raised p-4 shadow-[var(--ad-shadow)]">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">

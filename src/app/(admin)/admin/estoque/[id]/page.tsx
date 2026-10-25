@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { plural } from "@/lib/pt-format";
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getStock, listMovements } from "@/modules/inventory/inventory.service";
@@ -17,7 +18,7 @@ export default async function StockDetailPage({ params, searchParams }: { params
   return (<div><PageHeader title={p.name} breadcrumbs={[{ label: "Estoque", href: "/admin/estoque" }, { label: p.name }]} description={`Código ${p.sku}`} />
     {erro && <Alert kind="error">{erro}</Alert>}
     <Section title="Posição atual"><div className="flex gap-6 text-sm"><div>Em mãos <b>{stock.onHand}</b></div><div>Reservado <b>{stock.reserved}</b></div><div>Disponível <b>{stock.available}</b></div><div>Mínimo {p.stockMin}</div></div>
-      {derived && <div className="mt-2 text-sm">{stock.components && stock.components.length > 0 ? <ul>{stock.components.map((c) => <li key={c.productId}>{c.quantityPerKit} × <span className="font-mono">{c.sku}</span> — disponível {c.available} → {Math.floor(c.available / c.quantityPerKit)} kit(s)</li>)}</ul> : <Alert kind="warn">Composição do kit ainda não confirmada — sem estoque calculável e sem reserva possível.</Alert>}</div>}
+      {derived && <div className="mt-2 text-sm">{stock.components && stock.components.length > 0 ? <ul>{stock.components.map((c) => <li key={c.productId}>{c.quantityPerKit} × <span className="font-mono">{c.sku}</span> — disponível {c.available} → {plural(Math.floor(c.available / c.quantityPerKit), "kit", "kits")}</li>)}</ul> : <Alert kind="warn">Composição do kit ainda não confirmada — sem estoque calculável e sem reserva possível.</Alert>}</div>}
     </Section>
     {canWrite && !derived && <>
       {/* painel de impacto (config/admin-actions.ts): movimento e contagem viram registro novo no histórico */}

@@ -1,0 +1,12 @@
+# guarda dos heredocs — ANTES (05-proxy.sh da main e92c969, antes do #117)
+   × scripts/deploy — heredoc não citado sem execução escondida > nenhuma crase solta e nenhum $( fora da lista permitida
+     → heredoc NÃO citado executaria isto ao gerar o arquivo:
+05-proxy.sh:92: # URI fixa no proxy; o resto segue fechado. `\z` (não `$`): no PCRE o `$` aceita um "\n" no fim (/email/x.png%0a).: expected [ Array(1) ] to deeply equal []
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: heredoc NÃO citado executaria isto ao gerar o arquivo:
+05-proxy.sh:92: # URI fixa no proxy; o resto segue fechado. `\z` (não `$`): no PCRE o `$` aceita um "\n" no fim (/email/x.png%0a).: expected [ Array(1) ] to deeply equal []
+     39|     expect(achados, `heredoc NÃO citado executaria isto ao gerar o arq…
+      Tests  1 failed | 1 passed (2)
+# DEPOIS (05-proxy.sh do #117)
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests)
+      Tests  2 passed (2)

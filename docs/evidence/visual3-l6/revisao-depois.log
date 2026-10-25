@@ -1,0 +1,7 @@
+== Lote L6 — revisão do #125: depois da correção, 24/24 (l6-conta, google-signin-ui, link-style); tsc e eslint exit 0
+== Sem build nem capturas novas (PC do dono sobrecarregado; pedido da coordenação): 'relative' não muda a aparência, e o hover desativado não aparece em foto
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 18ms
+ ✓ src/components/store/__tests__/l6-conta.test.ts (6 tests) 7ms
+ ✓ config/__tests__/google-signin-ui.test.ts (2 tests) 7ms
+ Test Files  3 passed (3)
+      Tests  24 passed (24)

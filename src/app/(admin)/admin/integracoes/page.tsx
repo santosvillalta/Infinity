@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketplace/marketplace.service";
-import { Section, Alert, btn, btnGhost, input } from "@/components/admin/ui";
+import { Section, Alert, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -37,7 +37,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <div className="grid gap-2 text-sm md:grid-cols-2">
         <div>Conta: <b>{status.account ? `${status.account.nickname ?? status.account.id}${status.account.siteId ? ` (${status.account.siteId})` : ""}` : "—"}</b></div>
         <div>Última verificação: {status.lastCheckedAt ? status.lastCheckedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</div>
-        <div>Anúncios conhecidos: <b>{status.listingsKnown}</b>{status.listingsNeedingReview > 0 && <span className="ml-1 text-amber-700">({status.listingsNeedingReview} sem produto vinculado)</span>}</div>
+        <div>Anúncios conhecidos: <b>{status.listingsKnown}</b>{status.listingsNeedingReview > 0 && <span className="ml-1 text-ad-warning">({status.listingsNeedingReview} sem produto vinculado)</span>}</div>
         <div>Pedidos importados: <b>{status.ordersImported}</b>{status.lastImportAt && <span className="opacity-60"> · última importação {status.lastImportAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}</div>
       </div>
 
@@ -64,10 +64,16 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <p className="mt-3 text-xs opacity-60">Os pedidos lidos aqui entram como <b>prévia</b> em Importação: você confere e confirma antes de qualquer gravação. O estoque anunciado no Mercado Livre não altera o estoque físico.</p>
     </Section>
 
+    {/* L3: tabela do painel (vira cartão no celular) e situação em selo */}
     <Section title="Outras integrações">
-      <table className="w-full text-sm"><tbody>{outras.map((o) => (<tr key={o.provider} className="border-t border-black/5">
-        <td className="py-1.5 font-medium">{o.kind}</td><td>{o.provider}</td>
-        <td>{o.configured ? "configurada" : "não configurada"}</td><td className="text-xs opacity-60">{o.note}</td></tr>))}</tbody></table>
+      <DataTable caption="Outras integrações">
+        <THead><TH>Tipo</TH><TH>Serviço</TH><TH>Situação</TH><TH>Observação</TH></THead>
+        <TBody>{outras.map((o) => (<TR key={o.provider}>
+          <TD m="title" className="font-medium">{o.kind}</TD>
+          <TD m="meta" className="font-mono text-xs">{o.provider}</TD>
+          <TD m="badge"><Badge tone={o.configured ? "success" : "neutral"}>{o.configured ? "Configurada" : "Não configurada"}</Badge></TD>
+          <TD label="Observação" m="wide" className="text-xs text-ad-muted">{o.note}</TD></TR>))}</TBody>
+      </DataTable>
     </Section>
   </div>);
 }

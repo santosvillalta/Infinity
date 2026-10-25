@@ -1,0 +1,11 @@
+== Lote L7 — ANTES do código (main e92c969): o teste novo falha pelo motivo certo (o painel sempre vem aberto)
+==   os 2 que passam travam o que NÃO pode mudar: ações de dinheiro/irreversíveis abertas e a 'Confirmação' no HTML
+== vitest run src/components/admin/__tests__/impact-panel-recolhe.test.ts
+   × painel de impacto: quando vem fechado > sensível e reversível (publicar produto): uma linha com os selos e 'Ver o que muda e como desfazer'; o texto continua na página 54ms
+   × painel de impacto: quando vem fechado > a regra vale para TODO o catálogo de ações (nenhuma financeira ou irreversível recolhe) 10ms
+   × painel de impacto: quando vem fechado > o conteúdo extra da tela fica FORA do <details> (sempre à vista) 7ms
+AssertionError: expected '<div role="group" aria-label="O que a…' to match /<details/
+AssertionError: promotion.draft: expected false to be true // Object.is equality
+AssertionError: expected '<div role="group" aria-label="O que a…' to match /<\/details>/details>
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)

@@ -1,0 +1,114 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/regression/r10-product-image-upload.test.ts
+
+ ❯ tests/regression/r10-product-image-upload.test.ts (6 tests | 5 failed) 115ms
+   × R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado 56ms
+     → expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro='
+   × R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo 7ms
+     → expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro='
+   × R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto com GPS no EXIF → gravada SEM o EXIF, o GPS e o comentário 9ms
+     → expected true to be false // Object.is equality
+   × R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png) 8ms
+     → expected 'products/00000000-0000-4000-8000-0000…' to match /…/00000000-0000-4000-8000-0000000010a1\
+   × R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo 13ms
+     → expected [] to have a length of 1 but got +0
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado
+AssertionError: expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro='
+
+Expected: "erro="
+Received: "/admin/produtos/00000000-0000-4000-8000-0000000010a1?aba=fotos&msg=Foto(s) enviada(s)."
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:52:17
+     50|     const url = await enviar(html);
+     51|     expect(url).toContain(`/admin/produtos/${PID}?aba=fotos`);
+     52|     expect(url).toContain("erro=");
+       |                 ^
+     53|     expect(url).toContain("foto.jpg");
+     54|     expect(h.puts).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo
+AssertionError: expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro='
+
+Expected: "erro="
+Received: "/admin/produtos/00000000-0000-4000-8000-0000000010a1?aba=fotos&msg=Foto(s) enviada(s)."
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:61:38
+     59|     const boa = new File([png()], "boa.png", { type: "image/png" });
+     60|     const falsa = new File(["%PDF-1.7 nao sou foto"], "falsa.webp", { …
+     61|     expect(await enviar(boa, falsa)).toContain("erro=");
+       |                                      ^
+     62|     expect(h.puts).toHaveLength(0);
+     63|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto com GPS no EXIF → gravada SEM o EXIF, o GPS e o comentário
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:70:37
+     68|     expect(h.puts).toHaveLength(1);
+     69|     const gravado = h.puts[0].body.toString("latin1");
+     70|     expect(gravado.includes("GPS")).toBe(false);
+       |                                     ^
+     71|     expect(gravado.includes("Exif")).toBe(false);
+     72|     expect(gravado.includes("Casa do fotografo")).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png)
+AssertionError: expected 'products/00000000-0000-4000-8000-0000…' to match /…/00000000-0000-4000-8000-0000000010a1\
+
+- Expected: 
+/^products\/00000000-0000-4000-8000-0000000010a1\/[0-9a-f-]{36}\.png$/
+
++ Received: 
+"products/00000000-0000-4000-8000-0000000010a1/08b7d29e-f576-4ca6-bdad-2d67b995e205.jpg"
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:80:27
+     78|     await enviar(new File([png()], "trocado.jpg", { type: "image/jpeg"…
+     79|     expect(h.puts).toHaveLength(1);
+     80|     expect(h.puts[0].key).toMatch(new RegExp(`^products/${PID}/[0-9a-f…
+       |                           ^
+     81|     expect(h.puts[0].contentType).toBe("image/png");
+     82|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:86:20
+     84|   it("foto válida com tipo declarado vazio (navegador não soube dizer)…
+     85|     await enviar(new File([jpegComGps()], "sem-tipo", { type: "" }));
+     86|     expect(h.puts).toHaveLength(1);
+       |                    ^
+     87|     expect(h.puts[0].key.endsWith(".jpg")).toBe(true);
+     88|     expect(h.puts[0].contentType).toBe("image/jpeg");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  11:37:50
+   Duration  7.82s (transform 3.01s, setup 79ms, collect 6.80s, tests 115ms, environment 0ms, prepare 336ms)
+

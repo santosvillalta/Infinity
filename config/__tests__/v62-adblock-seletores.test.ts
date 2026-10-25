@@ -20,6 +20,13 @@ function files(dir: string): string[] {
 // prefixo caçado + separador hífen (classes/ids); `promo_price` etc. são colunas do banco, com sublinhado — não são classe
 const ARRISCADO = /(?<![A-Za-z0-9_-])(ad|ads|adv|advert|advertisement|advertising|banner|sponsor|sponsored|promo|adbox|adslot|adsbox|adblock)-[A-Za-z0-9-]+/g;
 
+// revisão do #111: a EasyList também tem `.ad`, `.ads`, `.banner`, `.sponsored`, `.top-ad`, `.footer-banner`, `[data-ad-…]`
+const PUROS = new Set(["ad", "ads", "adv", "advert", "advertisement", "advertising", "banner", "banners", "sponsor", "sponsored",
+  "promo", "promoted", "adbox", "adslot", "adsbox", "adblock"]);
+const FIM = /-(ad|ads|advert|advertisement|banner|banners|sponsor|sponsored|promo|adbox|adslot)$/;
+/** nome de classe/id (sem a variante do Tailwind, ex.: `md:`) que É o termo ou TERMINA nele */
+const arriscado = (t: string) => { const nome = t.split(":").pop()!; return PUROS.has(nome) || FIM.test(nome); };
+
 describe("V-62 — nada de nome que bloqueador de anúncio esconde", () => {
   it("nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…)", () => {
     const achados: string[] = [];
@@ -28,6 +35,29 @@ describe("V-62 — nada de nome que bloqueador de anúncio esconde", () => {
       for (const m of t.matchAll(ARRISCADO)) achados.push(`${path.relative(ROOT, f).split(path.sep).join("/")}: ${m[0]}`);
     }
     expect(achados, `troque estes nomes (bloqueadores de anúncio escondem o elemento):\n${achados.join("\n")}`).toEqual([]);
+  });
+
+  it("nenhuma classe/id que SEJA o termo (ad, banner, promo…) ou TERMINE nele (top-ad, footer-banner…), nem data-ad-*", () => {
+    const achados: string[] = [];
+    for (const f of files(path.join(ROOT, "src"))) {
+      const t = readFileSync(f, "utf8");
+      const rel = path.relative(ROOT, f).split(path.sep).join("/");
+      const nomes: string[] = [];
+      if (f.endsWith(".css")) for (const m of t.matchAll(/[.#]([A-Za-z_][A-Za-z0-9_-]*)/g)) nomes.push(m[1]!);
+      else {
+        // valores de className/id (literais, template e as strings dentro de cn(...)) — onde nascem classes e ids
+        for (const m of t.matchAll(/\b(?:className|id)=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/g)) nomes.push(...(m[1] ?? m[2] ?? m[3] ?? "").split(/\s+/));
+        for (const m of t.matchAll(/\bcn\(([^)]*)\)/g)) for (const s of m[1]!.matchAll(/"([^"]*)"/g)) nomes.push(...s[1]!.split(/\s+/));
+        for (const m of t.matchAll(/\bdata-ad[-=\s>]/g)) achados.push(`${rel}: ${m[0].trim()}`);
+      }
+      for (const n of nomes) if (n && arriscado(n)) achados.push(`${rel}: ${n}`);
+    }
+    expect(achados, `troque estes nomes (bloqueadores de anúncio escondem o elemento):\n${achados.join("\n")}`).toEqual([]);
+  });
+
+  it("a regra pega os casos conhecidos da EasyList (sem falso positivo nos utilitários do painel)", () => {
+    for (const n of ["ad", "ads", "banner", "promo", "sponsored", "advertisement", "top-ad", "footer-banner", "side-ads", "md:banner"]) expect(arriscado(n), n).toBe(true);
+    for (const n of ["bg-ad-raised", "text-ad-muted", "adm-tabela", "load", "header", "promocoes", "badge"]) expect(arriscado(n), n).toBe(false);
   });
 
   it("a tabela do painel usa a classe nova `adm-tabela` (o CSS e o componente batem)", () => {

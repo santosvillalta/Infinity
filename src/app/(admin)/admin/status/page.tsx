@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { plural } from "@/lib/pt-format";
 import { requirePermission } from "@/modules/auth/rbac";
 import { runReadiness, type Check } from "@/modules/ops/readiness";
 import { readinessStatusLabels } from "@config/labels";
@@ -33,7 +34,7 @@ export default async function StatusPage() {
   return (<div>
     <PageHeader title="Status da loja" description="O que ainda falta para a loja vender de verdade. Atualiza a cada visita." />
     {r.status === "BLOCKED"
-      ? <Feedback kind="warning">{cont(r.checks, "BLOCKED")} item(ns) impedem a loja de receber pedidos reais: {cont(comercial, "BLOCKED")} você resolve aqui no painel; {cont(tecnica, "BLOCKED")} dependem de configuração técnica.</Feedback>
+      ? <Feedback kind="warning">{plural(cont(r.checks, "BLOCKED"), "item impede", "itens impedem")} a loja de receber pedidos reais: {cont(comercial, "BLOCKED")} você resolve aqui no painel; {cont(tecnica, "BLOCKED")} dependem de configuração técnica.</Feedback>
       : <Feedback kind="success">Nenhum impedimento para vender.</Feedback>}
     <div className="grid gap-3 sm:grid-cols-3">
       {([["Falta configurar", "BLOCKED"], ["Atenção", "WARNING"], ["Pronto", "READY"]] as const).map(([l, s]) => (

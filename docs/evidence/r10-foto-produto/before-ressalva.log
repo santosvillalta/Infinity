@@ -1,0 +1,172 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/quotes/__tests__/image-sanitize.test.ts
+
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: remove EXIF/GPS e comentário, mantém a imagem
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > PNG: remove textos e eXIf, exige IEND
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > SVG, HTML e arquivo renomeado são recusados (a extensão não importa)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG truncado/malformado é recusado
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: o que vem DEPOIS do EOI sai (2ª imagem com EXIF/GPS, Motion Photo, trailer de fabricante — R-10)
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — tipo pelo conteúdo e remoção de metadados > JPEG: dados comprimidos com FF00, RST e vários SOS (progressivo) ficam inteiros
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+   → expected null to be 6 // Object.is equality
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+   → expected null to be 6 // Object.is equality
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=8 e GPS → sai com Orientation=8, sem GPS, texto nem nome
+   → expected null to be 8 // Object.is equality
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=3 e GPS → sai com Orientation=3, sem GPS, texto nem nome
+   → expected null to be 3 // Object.is equality
+ ✓ src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > Orientation=1 (normal), valor fora de 1–8 ou EXIF ilegível → nenhum EXIF na saída, a foto continua aceita
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: 1×1 e 12000×12000 aceitos; 0×0, 0×10 e 12001×1 recusados
+   → expected function to throw an error, but it didn't
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: o 1º chunk precisa ser o IHDR
+   → expected function to throw an error, but it didn't
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > JPEG: SOF 4000×3000 aceito; altura 0, largura 0 ou 13000 recusados
+   → expected function to throw an error, but it didn't
+ × src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > WebP: VP8L 100×100 aceito; VP8L 12001 e VP8X 20000 recusados
+   → expected function to throw an error, but it didn't
+stdout | tests/regression/r10-product-image-upload.test.ts
+
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto com GPS no EXIF → gravada SEM o EXIF, o GPS e o comentário
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > PNG declarado como image/jpeg → aceito, mas a chave e o Content-Type seguem o tipo DETECTADO (png)
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > foto válida com tipo declarado vazio (navegador não soube dizer) → aceita pelo conteúdo
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 — foto de produto: o tipo vem do conteúdo, não do navegador > acima de 5 MB → recusado pelo tamanho, nada gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido > `$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado
+ ✓ tests/regression/r10-product-image-upload.test.ts > R-10 (revisão independente) — JPEG com dados depois do fim da imagem > 2ª imagem com GPS ou vídeo emendados depois do EOI (fotos de celular) → gravada só a 1ª imagem, sem GPS
+ × tests/regression/r10-product-image-upload.test.ts > R-10 (revisão do #126) — dimensões > PNG de 13000 px de largura → recusado com o motivo (até 12000 px por lado), nada gravado
+   → expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro=“panorama.png”'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=6 e GPS → sai com Orientation=6, sem GPS, texto nem nome
+AssertionError: expected null to be 6 // Object.is equality
+
+- Expected: 
+6
+
++ Received: 
+null
+
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:100:31
+     98|       expect(orientacaoDe(entrada)).toBe(o);
+     99|       const s = sanitizeImage(entrada).data;
+    100|       expect(orientacaoDe(s)).toBe(o);
+       |                               ^
+    101|       const txt = s.toString("latin1");
+    102|       expect(txt).not.toContain("GPS"); expect(txt).not.toContain("Ful…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular II com Orientation=8 e GPS → sai com Orientation=8, sem GPS, texto nem nome
+AssertionError: expected null to be 8 // Object.is equality
+
+- Expected: 
+8
+
++ Received: 
+null
+
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:100:31
+     98|       expect(orientacaoDe(entrada)).toBe(o);
+     99|       const s = sanitizeImage(entrada).data;
+    100|       expect(orientacaoDe(s)).toBe(o);
+       |                               ^
+    101|       const txt = s.toString("latin1");
+    102|       expect(txt).not.toContain("GPS"); expect(txt).not.toContain("Ful…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — orientação EXIF preservada sem o resto (ressalva MÉDIA da revisão do #126) > foto de celular MM com Orientation=3 e GPS → sai com Orientation=3, sem GPS, texto nem nome
+AssertionError: expected null to be 3 // Object.is equality
+
+- Expected: 
+3
+
++ Received: 
+null
+
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:100:31
+     98|       expect(orientacaoDe(entrada)).toBe(o);
+     99|       const s = sanitizeImage(entrada).data;
+    100|       expect(orientacaoDe(s)).toBe(o);
+       |                               ^
+    101|       const txt = s.toString("latin1");
+    102|       expect(txt).not.toContain("GPS"); expect(txt).not.toContain("Ful…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: 1×1 e 12000×12000 aceitos; 0×0, 0×10 e 12001×1 recusados
+AssertionError: expected function to throw an error, but it didn't
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:118:125
+    116|     expect(sanitizeImage(png(1, 1)).type).toBe("image/png");
+    117|     expect(sanitizeImage(png(12000, 12000)).type).toBe("image/png");
+    118|     for (const [w, h] of [[0, 0], [0, 10], [12001, 1], [1, 12001], [0x…
+       |                                                                                                                             ^
+    119|   });
+    120|   it("PNG: o 1º chunk precisa ser o IHDR", () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > PNG: o 1º chunk precisa ser o IHDR
+AssertionError: expected function to throw an error, but it didn't
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:121:136
+    119|   });
+    120|   it("PNG: o 1º chunk precisa ser o IHDR", () => {
+    121|     expect(() => sanitizeImage(Buffer.concat([PNG_SIG, chunk("IDAT", B…
+       |                                                                                                                                        ^
+    122|   });
+    123|   it("JPEG: SOF 4000×3000 aceito; altura 0, largura 0 ou 13000 recusad…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > JPEG: SOF 4000×3000 aceito; altura 0, largura 0 ou 13000 recusados
+AssertionError: expected function to throw an error, but it didn't
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:125:124
+    123|   it("JPEG: SOF 4000×3000 aceito; altura 0, largura 0 ou 13000 recusad…
+    124|     expect(sanitizeImage(jpegCom(sof(4000, 3000))).type).toBe("image/j…
+    125|     for (const [w, h] of [[4000, 0], [0, 3000], [13000, 10], [10, 1200…
+       |                                                                                                                            ^
+    126|   });
+    127|   it("WebP: VP8L 100×100 aceito; VP8L 12001 e VP8X 20000 recusados", (…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  src/modules/quotes/__tests__/image-sanitize.test.ts > fotos — dimensões (baixas da revisão do #126): 0 e acima de 12000 px por lado são recusados > WebP: VP8L 100×100 aceito; VP8L 12001 e VP8X 20000 recusados
+AssertionError: expected function to throw an error, but it didn't
+ ❯ src/modules/quotes/__tests__/image-sanitize.test.ts:129:56
+    127|   it("WebP: VP8L 100×100 aceito; VP8L 12001 e VP8X 20000 recusados", (…
+    128|     expect(sanitizeImage(riff(vp8l(100, 100))).type).toBe("image/webp"…
+    129|     expect(() => sanitizeImage(riff(vp8l(12001, 10)))).toThrow(Invalid…
+       |                                                        ^
+    130|     expect(() => sanitizeImage(riff(vp8x(20000, 10), vp8l(100, 100))))…
+    131|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/regression/r10-product-image-upload.test.ts > R-10 (revisão do #126) — dimensões > PNG de 13000 px de largura → recusado com o motivo (até 12000 px por lado), nada gravado
+AssertionError: expected '/admin/produtos/00000000-0000-4000-80…' to contain 'erro=“panorama.png”'
+
+Expected: "erro=“panorama.png”"
+Received: "/admin/produtos/00000000-0000-4000-8000-0000000010a1?aba=fotos&msg=Foto(s) enviada(s)."
+
+ ❯ tests/regression/r10-product-image-upload.test.ts:129:17
+    127|     const grande = Buffer.concat([PNG_SIG, chunk("IHDR", ih), chunk("I…
+    128|     const url = await enviar(new File([grande], "panorama.png", { type…
+    129|     expect(url).toContain("erro=“panorama.png”");
+       |                 ^
+    130|     expect(url).toContain("12000 px");
+    131|     expect(h.puts).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ Test Files  2 failed (2)
+      Tests  9 failed | 16 passed (25)
+   Start at  12:06:24
+   Duration  7.96s (transform 1.87s, setup 132ms, collect 5.40s, tests 108ms, environment 1ms, prepare 1.04s)
+

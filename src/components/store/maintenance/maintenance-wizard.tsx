@@ -132,7 +132,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
       className={`st-tile h-full items-start pr-9 text-left ${compact ? "min-h-[4.5rem]" : "min-h-[4.5rem] sm:min-h-[6.5rem] sm:flex-col sm:gap-3"} ${open ? "border-st-ink shadow-[inset_0_0_0_1px_var(--st-ink)]" : ""}`}>
       <span aria-hidden className="st-tile-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-st-soft"><Icon className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1"><span className="block font-semibold leading-snug">{g.label}</span><span className="mt-0.5 block text-sm leading-snug text-st-muted">{g.hint}</span></span>
-      {n > 0 && <span className="absolute right-3 top-3 rounded-full bg-st-ink px-2 text-xs font-semibold leading-5 text-st-bg">{n}<span className="sr-only"> marcado(s)</span></span>}
+      {n > 0 && <span className="absolute right-3 top-3 rounded-full bg-st-ink px-2 text-xs font-semibold leading-5 text-st-bg">{n}<span className="sr-only"> {n === 1 ? "marcado" : "marcados"}</span></span>}
     </button>);
   };
   const groupPanel = (g: IssueGroup) => (<div id={`grupo-${g.code}`} key={`${g.code}-p`} role="group" aria-label={g.label} className="col-span-full rounded-2xl border border-st-line-strong bg-st-surface p-4 sm:p-5">

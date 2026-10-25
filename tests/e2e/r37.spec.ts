@@ -68,7 +68,7 @@ test.describe.serial("R-37 — cobrança com resultado não confirmado", () => {
     await expect(page.getByRole("button", { name: /cancelar pedido/i })).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/pedido-cobranca-nao-confirmada-1280.png`, fullPage: true });
     await page.goto("/admin/pedidos");
-    await expect(page.getByText(/cobrança\(s\) com resultado ainda não confirmado/)).toBeVisible();
+    await expect(page.getByText(/\b\d+ cobranças? com resultado ainda não confirmado/)).toBeVisible();   // L4: plural certo (antes "cobrança(s)")
     await page.getByRole("link", { name: "Ver pedidos" }).last().click();
     await expect(page).toHaveURL(/pagamento=sem_confirmacao/);
     await expect(page.getByRole("link", { name: new RegExp(`^#?${P.orderNumber}$`) }).first()).toBeVisible();
@@ -122,7 +122,7 @@ test.describe.serial("R-37 — cobrança com resultado não confirmado", () => {
     const { ctx, page } = await staff(browser, "admin");
     await page.goto("/admin/pedidos");
     // o aviso da lista (o mesmo número também aparece na dica do contador do menu)
-    await expect(page.getByText(/pagamento\(s\) recebido\(s\) que exigem ação — não prepare nem envie/)).toBeVisible();
+    await expect(page.getByText(/\b\d+ pagamentos? recebidos? que exigem? ação — não prepare nem envie/)).toBeVisible();   // L4: plural certo
     await page.getByRole("link", { name: "Abrir pedidos que exigem ação" }).click();
     await expect(page).toHaveURL(/pagamento=excecao/);
     await expect(page.getByRole("link", { name: new RegExp(`^#?${X.stock.orderNumber}$`) }).first()).toBeVisible();
