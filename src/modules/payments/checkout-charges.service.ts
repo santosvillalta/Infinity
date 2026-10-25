@@ -165,12 +165,15 @@ export async function registerCharge(sessionId: string, c: ProviderCharge, sourc
     if (prev && prev.sessionId && prev.sessionId !== s.id) { verdict = "held_conflict"; detail = "observed_for_other_session"; }
     // retenção sobre cobrança JÁ ligada a pagamento é persistente: evidência nova "boa" não desfaz sozinha (revisão humana)
     if (prev?.paymentId && prev.verdict !== "linked" && verdict === "linked") { verdict = prev.verdict as ChargeVerdict; detail = prev.verdictDetail ?? "held_sticky"; }
+    // CP-07: retenção por MEIO também é persistente — a cobrança chegou quando o meio não era aceito (ex.: saldo antes de
+    // 26/10/2026, pedido nº 2): a regra nova não liga nem paga o pedido sozinha; fica para revisão humana (estorno no painel)
+    if (prev?.verdict === "held_method" && verdict === "linked") { verdict = "held_method"; detail = prev.verdictDetail ?? "held_sticky"; }
     let created = false;
     if (verdict === "linked" && !paymentId) {
       const id = randomUUID();
       await tx.payment.create({ data: { id, orderId: s.orderId, gateway: s.gateway, method: v.method!, status: "pending", amountCents: s.amountCents,
         installments: c.installments ?? 1, externalId: c.externalId, checkoutSessionId: s.id, creationStatus: "created",
-        cardBrand: v.method === "credit_card" ? c.paymentMethodId?.slice(0, 40) ?? null : null } });
+        cardBrand: v.method === "credit_card" || v.method === "debit_card" ? c.paymentMethodId?.slice(0, 40) ?? null : null } });
       paymentId = id; created = true;
       await audit({ actorType: "system", action: "payment.created", entityType: "payment", entityId: id,
         after: { orderId: s.orderId, externalId: c.externalId, source: `checkout_pro_${source}`, checkoutSessionId: s.id, method: v.method, amountCents: s.amountCents } }, tx);

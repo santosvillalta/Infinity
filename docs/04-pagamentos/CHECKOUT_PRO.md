@@ -121,7 +121,7 @@ resultados de busca só apontam candidatos.
 3. **Ambiente** — `live_mode` da cobrança e `is_test` da merchant order × valor homologado (K6) → senão `held_environment`.
 4. **Moeda** — `BRL` → senão `held_currency`.
 5. **Valor** — `transaction_amount` em centavos exatos = valor da sessão (K7) → senão `held_amount`.
-6. **Meio** — cartão de crédito ou Pix (K8) → senão `held_method`.
+6. **Meio** — cartão de crédito, cartão de débito, saldo do Mercado Pago ou Pix (K8, CP-07) → senão `held_method` (pré-pago, Linha de Crédito, desconhecido). `held_method` já gravado é persistente.
 7. Id externo já ligado a outra sessão/cobrança direta → `held_conflict`.
 
 `linked` → UMA linha em `payments` por id externo (índice único + lock do pedido; webhook × retorno × job × cliente
@@ -172,7 +172,7 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 | K5 | Relatórios "Dinheiro em conta"/"Liberações": campos (id, `external_reference`), cobertura | Conciliação por relatório NÃO implementada (nenhum relatório lista pendentes/recusados) |
 | K6 | `live_mode`/`is_test` observados com a conta esperada em cada ambiente | §5 |
 | K7 | `transaction_amount` = valor da preferência, inclusive parcelado com juros do comprador | Divergência = `held_amount` |
-| K8 | Meios exibidos com `excluded_payment_types` (a lista longa `[ticket, debit_card, prepaid_card, account_money]` deu **HTTP 400** na compra-teste real de 25/10/2026; voltou a `["ticket"]` pelo CP-06 — [`CP06_PREFERENCIA_400.md`](CP06_PREFERENCIA_400.md)). Com só `ticket`, saldo e pré-pago apareceram na homologação local | Meio fora de cartão de crédito/Pix = `held_method` |
+| K8 | Meios exibidos com `excluded_payment_types` (a lista longa `[ticket, debit_card, prepaid_card, account_money]` deu **HTTP 400** na compra-teste real de 25/10/2026; voltou a `["ticket"]` pelo CP-06 — [`CP06_PREFERENCIA_400.md`](CP06_PREFERENCIA_400.md)). Com só `ticket`, o MP real ofereceu saldo (compra-teste de 25/10/2026, pedido nº 2). Desde o CP-07 ([`CP07_SALDO_E_DEBITO.md`](CP07_SALDO_E_DEBITO.md)) saldo e débito pagam o pedido | Pré-pago, Linha de Crédito ou meio desconhecido = `held_method` |
 
 Outras incógnitas registradas: idempotência de `POST /checkout/preferences` pela chave (por isso não há reenvio); qual link
 vale em homologação (`init_point` × `sandbox_init_point` — usa-se `init_point`, conforme as contas de teste); formato do id de

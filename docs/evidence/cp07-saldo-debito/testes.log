@@ -1,0 +1,30 @@
+# CP-07 — saldo do Mercado Pago e cartão de débito pagam o pedido (decisão do dono, 26/10/2026). Base main 9b7c59b. 2026-10-25T17:24:04-03:00
+## ANTES da correção (só os testes escritos): checkout-pro-charges + r89 + payment-model
+   × 1b — CP-07: saldo do Mercado Pago e cartão de débito pagam o pedido (decisão do dono, 26/10/2026) > saldo em conta aprovado → UMA cobrança ligada, pedido pago, estoque baixado uma vez; r
+   × 1b — CP-07: saldo do Mercado Pago e cartão de débito pagam o pedido (decisão do dono, 26/10/2026) > cartão de débito aprovado → UMA cobrança ligada, pedido pago, estoque baixado uma ve
+   × 8 — notificação de merchant order, prontidão e job > job registrado no worker (trava própria) e sem sessões devidas não consulta o gateway 5173ms
+   × A-2 — etapa de pagamento com o Checkout Pro > decisão do dono (26/10/2026, R-50): a etapa avisa os meios aceitos — débito, saldo e pré-pago que o MP mostrar ficam retidos 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 65 passed (69)
+#  (o '8 — job registrado no worker' estourou 5 s de teste no PC carregado; passa na rodada seguinte, sem relação)
+## ETAPA 1 (aceitar saldo/débito SEM a trava): a cobrança já retida virava paga na consulta seguinte
+   × 1b — CP-07 > cobrança JÁ retida por meio (regra antiga) não vira paga numa nova consulta — AssertionError: expected { …(31) } to match object { verdict: 'held_method', …(1) }
+## ETAPA 2 (held_method persistente): CP-07 4/4
+## DEPOIS — bateria de pagamento/pedido/estoque/webhook/ops + testes sem banco (src, config), Postgres 16 descartável, um arquivo por vez:
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  5 failed | 175 passed (180)
+      Tests  5 failed | 1851 passed | 93 skipped (1949)
+#  Falhas, todas do AMBIENTE deste PC (Windows), não da mudança — o CI (Linux) decide:
+ FAIL  tests/db/account-order-photos.test.ts [ tests/db/account-order-photos.test.ts ]
+ FAIL  tests/db/admin-ops.test.ts [ tests/db/admin-ops.test.ts ]
+ FAIL  tests/db/checkout-pro-rollback.test.ts [ tests/db/checkout-pro-rollback.test.ts ]
+ FAIL  tests/db/refund-stock.test.ts [ tests/db/refund-stock.test.ts ]
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à m
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+#   - ops.test: seed sem administrador (SEED_ADMIN_* locais), CRLF do checkout no Windows (regex com \n), export.sh no Git Bash;
+#   - account-order-photos / admin-ops / refund-stock: beforeAll não acha o administrador do seed (mesma causa); checkout-pro-rollback: sem node_modules na worktree.
+## tsc sem erros; eslint sem erros (3 avisos antigos)
+## Capturas (loja local, Checkout Pro ligado com gateway de TESTE, banco descartável, comprador fictício, retirada): 1-computador-etapa-pagamento.jpg e 2-celular-etapa-pagamento.jpg

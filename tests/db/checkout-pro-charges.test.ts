@@ -85,6 +85,46 @@ describe("1 — cartão aprovado e Pix", () => {
   });
 });
 
+describe("1b — CP-07: saldo do Mercado Pago e cartão de débito pagam o pedido (decisão do dono, 26/10/2026)", () => {
+  it.each([
+    ["saldo em conta", "account_money" as const, "account_money", null],
+    ["cartão de débito", "debit" as const, "debit_card", "debvisa"],
+  ])("%s aprovado → UMA cobrança ligada, pedido pago, estoque baixado uma vez; replay sem efeito", async (_n, m, method, brand) => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: m });
+    expect(await webhook(id)).toMatchObject({ accepted: true, processed: true });
+    const [p] = await charges(o.orderId);
+    expect(p).toMatchObject({ externalId: id, checkoutSessionId: o.sessionId, status: "approved", method, amountCents: o.total, cardBrand: brand });
+    expect(await orderOf(o.orderId)).toMatchObject({ status: "paid", settledPaymentId: p.id });
+    expect(await obs(id)).toMatchObject({ verdict: "linked", paymentId: p.id });
+    expect(await sales(o.orderId)).toBe(1);
+    await webhook(id); await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", now: later(5) });
+    expect(await charges(o.orderId)).toHaveLength(1);
+    expect(await sales(o.orderId)).toBe(1);
+  });
+  it("saldo com valor diferente continua retido (K7 igual): o meio aceito não relaxa valor", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "account_money", amountCents: o.total - 1 });
+    await webhook(id);
+    expect(await obs(id)).toMatchObject({ verdict: "held_amount", paymentId: null });
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+  });
+  it("cobrança JÁ retida por meio (regra antiga) não vira paga numa nova consulta: held_method é persistente (pedido nº 2 de 25/10)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "prepaid" });
+    await webhook(id);
+    expect(await obs(id)).toMatchObject({ verdict: "held_method", paymentId: null });
+    // a mesma cobrança, agora lida como um meio aceito (a regra mudou entre a 1ª e a 2ª consulta): continua retida
+    fake.set(id, { paymentTypeId: "account_money", paymentMethodId: "account_money" });
+    await webhook(id);
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", hintChargeIds: [id], now: later(5) });
+    expect(await obs(id)).toMatchObject({ verdict: "held_method", paymentId: null });
+    expect(await charges(o.orderId)).toHaveLength(0);
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+    expect(await sales(o.orderId)).toBe(0);
+  });
+});
+
 describe("2 — N cobranças, duas aprovações e concorrência", () => {
   it("cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez", async () => {
     const o = await opened();
@@ -171,8 +211,8 @@ describe("3 — validação: divergência retém SEM efeito (nunca por valor/dat
     ["conta recebedora", { collectorId: "999" }, "held_account", "collector_mismatch"],
     ["moeda", { currencyId: "USD" }, "held_currency", "USD"],
     ["valor (K7)", { amountCents: 1 }, "held_amount", "expected_"],
-    ["meio: saldo em conta (K8)", { method: "account_money" }, "held_method", "account_money"],
-    ["meio: débito (K8)", { method: "debit" }, "held_method", "debit_card"],
+    ["meio: pré-pago (K8)", { method: "prepaid" }, "held_method", "prepaid_card"],
+    ["meio: Linha de Crédito / Mercado Crédito (K8)", { method: "credit_line" }, "held_method", "digital_currency"],
     ["ambiente: live_mode divergente do homologado", { liveMode: true }, "held_environment", "live_mode_mismatch"],
   ];
   it.each(cases)("%s → retida, nenhum pagamento, pedido aguardando, pendência no readiness", async (_n, patch, verdict, detail) => {

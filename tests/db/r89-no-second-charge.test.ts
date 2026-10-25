@@ -70,9 +70,9 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     await noLink(o.orderId, o.sessionId);
   });
 
-  it("cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link", async () => {
+  it("cobrança APROVADA mas RETIDA pela conferência (pré-pago, K8): idem — o pedido continua aguardando, sem link", async () => {
     const o = await opened();
-    const id = fake.pay(o.pref, { method: "account_money" });
+    const id = fake.pay(o.pref, { method: "prepaid" });
     await discover(o.sessionId);
     expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", paymentId: null });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
@@ -82,14 +82,14 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
   it("conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não \"pode pagar pelo Pix\")", async () => {
     const o = await opened();
     fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
-    fake.pay(o.pref, { method: "account_money" });
+    fake.pay(o.pref, { method: "prepaid" });
     await discover(o.sessionId);
     await noLink(o.orderId, o.sessionId, "held");
   });
 
   it("sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link", async () => {
     const o = await opened();
-    fake.pay(o.pref, { method: "account_money" });
+    fake.pay(o.pref, { method: "prepaid" });
     await discover(o.sessionId);
     await db.checkoutSession.update({ where: { id: o.sessionId }, data: { state: "closed_proven", closedEvidence: "teste R-89 (simulado)" } });
     await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/não pague de novo/);
@@ -108,7 +108,7 @@ describe("R-89 — sem cobrança em andamento, o link continua (ou volta)", () =
 
   it("cobrança retida mas RECUSADA no Mercado Pago: o link continua", async () => {
     const o = await opened();
-    fake.pay(o.pref, { method: "account_money", status: "rejected", statusDetail: "cc_rejected_other_reason" });
+    fake.pay(o.pref, { method: "prepaid", status: "rejected", statusDetail: "cc_rejected_other_reason" });
     await discover(o.sessionId);
     await hasLink(o.orderId);
   });
@@ -133,7 +133,7 @@ describe("baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento", 
   for (const status of ["in_mediation", "charged_back", "authorized", "refunded"]) {
     it(`cobrança RETIDA com situação "${status}" no Mercado Pago → continua retida (lado seguro), sem link`, async () => {
       const o = await opened();
-      const id = fake.pay(o.pref, { method: "account_money", status, statusDetail: status });
+      const id = fake.pay(o.pref, { method: "prepaid", status, statusDetail: status });
       await discover(o.sessionId);
       expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", providerStatus: status });
       await noLink(o.orderId, o.sessionId, "held");
@@ -142,7 +142,7 @@ describe("baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento", 
 
   it("cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link", async () => {
     const o = await opened();
-    const id = fake.pay(o.pref, { method: "account_money" });
+    const id = fake.pay(o.pref, { method: "prepaid" });
     await discover(o.sessionId);
     await db.checkoutChargeObservation.update({ where: { externalId: id }, data: { providerStatus: null } });
     await noLink(o.orderId, o.sessionId, "held");
