@@ -1,6 +1,6 @@
 -- ROLLBACK da migration 20261001120000_support (Etapa 26). Desfaz SÓ o que ela criou; nada existente é tocado.
 -- ATENÇÃO: apaga os atendimentos, mensagens, metadados de anexos e o log de entrega. Os ARQUIVOS dos anexos continuam no
--- armazenamento privado (prefixo support/) — remova à parte se for o caso. Em produção: backup antes (pnpm ops:backup).
+-- armazenamento privado (prefixo support/) — remova à parte se for o caso. Em produção: backup antes (no servidor: pnpm ops:backup-offsite — o ops:backup é só de desenvolvimento).
 -- Depois, remova a linha em _prisma_migrations:
 --   DELETE FROM _prisma_migrations WHERE migration_name = '20261001120000_support';
 -- Rode dentro de uma transação:  psql -v ON_ERROR_STOP=1 -1 -f scripts/dev/rollback-26.sql

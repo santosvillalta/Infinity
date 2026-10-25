@@ -1,0 +1,27 @@
+# R-149 + B-1 + B-2 — ANTES (código da main d821d32 com os testes novos; stubs do pg_dump ativos)
+# <repo>: npx vitest run tests/db/r149-cupom-tentativas.test.ts tests/scripts/backup-sh-guard.test.ts (banco _test próprio)
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — a resposta não diz se um cupom que não serve existe > inexistente, desativado, futuro, vencido e esgotado → a MESMA frase
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a resposta não diz se um cupom que não serve existe > cupom que vale continua aplicando; e o que vale só a partir de um valor explica o mínimo (ajuda quem compra)
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — limite de tentativas (antes de olhar o cupom) > 11ª tentativa no mesmo carrinho em 15 min → recusa por limite, mesmo com um cupom que vale
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — limite de tentativas (antes de olhar o cupom) > carrinhos novos a cada chute, mesmo IP: a 31ª tentativa → recusa por limite
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > 31 tentativas, cada uma com carrinho novo e endereço IPv6 diferente da MESMA /64 → a 31ª é barrada
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > cookie de carrinho fora do formato da loja → recusa sem criar balde nem consultar o cupom
+ × tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > chave por /64: formas diferentes do mesmo endereço dão a mesma chave; IPv4 e chave sem endereço ficam como vieram
+ × tests/db/r149-cupom-tentativas.test.ts > B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > entrega a combinar → aviso na revisão; o pedido registra para a equipe; o uso não é gasto 310ms
+ × tests/db/r149-cupom-tentativas.test.ts > B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > frete já grátis → sem aviso (já aparece Grátis); o pedido registra o motivo para a equipe 534ms
+ × tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > produção ou homologação (APP_ENV ou NODE_ENV) → recusa, nenhum pg_dump, senha não aparece 754ms
+ × tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > banco fora da máquina (ex.: o serviço `db` do servidor) → recusa — inclusive disfarçado (autorrevisão, B-2) 734ms
+ × tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > desenvolvimento local → segue (pg_dump chamado) e grava só para o dono (umask 077) 2976ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Cupom inválido' to be 'Cupom inválido ou indisponível.' // Object.is equality
+AssertionError: expected 'Cupom inválido' to be 'Cupom inválido ou indisponível.' // Object.is equality
+AssertionError: expected 'Cupom inválido' to be 'Cupom inválido ou indisponível.' // Object.is equality
+AssertionError: expected 'Cupom inválido' to be 'Cupom inválido ou indisponível.' // Object.is equality
+TypeError: .toMatch() expects to receive a string, but got object
+TypeError: couponIpKey is not a function
+TypeError: .toMatch() expects to receive a string, but got undefined
+AssertionError: expected { etaDays: 3, …(7) } to match object { priceStatus: 'free', …(1) }
+AssertionError: {"APP_ENV":"production"}: expected +0 not to be +0 // Object.is equality
+AssertionError: {"DATABASE_URL":"postgresql://u:***@db:5432/infinity_store"}: expected +0 not to be +0 // Object.is equality
+AssertionError: expected '#!/usr/bin/env bash\n# Backup lógico …' to contain 'umask 077'
+      Tests  11 failed | 1 passed (12)

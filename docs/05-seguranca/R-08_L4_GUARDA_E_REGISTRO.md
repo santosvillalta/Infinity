@@ -111,7 +111,7 @@ Nova verificação `BACKUP_RETENTION_MAX` na prontidão (BLOQUEIA em produção;
 - **prova observada (os dois modos):** cada backup bem-sucedido lista o destino (quando consegue) e grava na auditoria a data do backup
   **mais velho** que ainda está lá (`oldestBackupAt`); a prontidão **bloqueia** se ele tiver mais de 12 meses. É o que o sistema viu, não o
   que alguém declarou (lição V-42). No S3 a listagem vê só as versões atuais: as antigas dependem da declaração (§7).
-- `scripts/ops/backup.sh` (dump local, no servidor) recusa `RETENTION_DAYS` acima de 365.
+- `scripts/ops/backup.sh` (dump local, só desenvolvimento — recusa produção/homologação desde o R-149/B-2) recusa `RETENTION_DAYS` acima de 365.
 
 A frase "Cópias de segurança: no máximo 12 meses." só entra na política depois que a prontidão mostrar `BACKUP_RETENTION_MAX` pronto
 (a tabela "Para acrescentar depois" do texto pronto passa a dizer isso).

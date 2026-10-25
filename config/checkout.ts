@@ -10,4 +10,6 @@ export const checkoutConfig = {
   /** Pedido mínimo é comercial → `settings.checkout.min_order_cents`; aqui só o fallback. */
   minOrderCentsFallback: 0,
   maxItemsPerCart: 50,
+  /** R-149: tentativas de aplicar cupom (toda tentativa conta; quem compra aplica 1 ou 2 vezes) — por carrinho e por IP confiável. */
+  couponAttempts: { perCart: { max: 10, windowMs: 15 * 60_000 }, perIp: { max: 30, windowMs: 15 * 60_000 } },
 } as const;

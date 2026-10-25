@@ -62,7 +62,7 @@ cp .env.example .env                  # desenvolvimento; NUNCA commitar .env*
 | `pnpm e2e:prepare` | só recria o banco de E2E com todas as fixtures |
 | `pnpm jobs:run` / `pnpm jobs:once` | worker de jobs |
 | `pnpm ops:readiness` | checagem de prontidão para produção (sai com 1 se houver BLOCKED) |
-| `pnpm ops:backup` / `ops:restore` / `ops:smoke` | operação |
+| `pnpm ops:backup` (só desenvolvimento, sem cifra — no servidor: `ops:backup-offsite`) / `ops:restore` / `ops:smoke` | operação |
 E2E em detalhe (arquitetura, mapa spec → fixture, artefatos, troubleshooting): [`HANDOFF_26C.md`](../08-historico/HANDOFF_26C.md) §26C.2 "CI ARCHITECTURE".
 
 ## 7. CI

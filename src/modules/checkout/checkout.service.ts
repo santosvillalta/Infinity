@@ -143,14 +143,18 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   const cart = await getCart(cartToken, customerId);
   const issues = cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
   const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
-  if (!cart.checkoutReady) return { ...base, shipping: null, totalCents: null };
+  if (!cart.checkoutReady) return { ...base, shipping: null, couponNotice: null, totalCents: null };
   const { packages, subtotalCents } = await packagesForCart(cartToken);
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
   const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
   return { ...base,
     shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
+    // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
+    couponNotice: s.notApplied === "not_quoted" ? FREE_SHIPPING_COUPON_NOT_QUOTED : null,
     totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
 }
+
+export const FREE_SHIPPING_COUPON_NOT_QUOTED = "O frete grátis do cupom vale só para entregas com frete calculado no site. Nesta entrega, o frete é combinado depois.";
 
 /**
  * R-148: cupom de frete grátis — a MESMA conta na revisão e no pedido (o `expected` bate). Só frete COTADO vira zero e
@@ -158,7 +162,9 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
  */
 function couponShipping(o: { priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" }, freeShipping: boolean) {
   const freeByCoupon = freeShipping && o.priceStatus === "quoted";
-  return { freeByCoupon, shippingCents: freeByCoupon ? 0 : o.priceCents, priceStatus: freeByCoupon ? "free" as const : o.priceStatus };
+  /** por que o cupom de frete grátis NÃO foi aplicado (a equipe vê no pedido; "a combinar" também vira aviso na revisão) */
+  const notApplied = freeShipping && !freeByCoupon ? (o.priceStatus === "not_quoted" ? "not_quoted" as const : "already_free" as const) : null;
+  return { freeByCoupon, notApplied, shippingCents: freeByCoupon ? 0 : o.priceCents, priceStatus: freeByCoupon ? "free" as const : o.priceStatus };
 }
 export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
 
@@ -277,7 +283,9 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([`Pedido mínimo de R$ ${(minOrderCents / 100).toFixed(2)}.`]);
 
       const ship = couponShipping(chosen, freeShipping);              // R-148
-      if (freeShipping && !ship.freeByCoupon) couponCode = null;      // frete grátis sem frete a zerar: o uso não é gasto
+      // frete grátis sem frete a zerar: o uso não é gasto, e o pedido registra o cupom e o motivo para a equipe (2ª passada, B-1)
+      const couponNotApplied = ship.notApplied && couponCode ? { code: couponCode, reason: ship.notApplied } : null;
+      if (couponNotApplied) couponCode = null;
       const shippingCents = ship.shippingCents;
       const totalCents = subtotalCents - discountCents + shippingCents;
       // o cliente revisou valores do servidor; se algo mudou desde então, recusa (nada é gravado) em vez de cobrar diferente
@@ -298,7 +306,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             /** "quoted" | "free" | "not_quoted": distingue frete grátis real de frete ainda não cotado. */
             priceStatus: ship.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted",
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
-            ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}) },
+            ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
+            ...(couponNotApplied ? { couponNotApplied } : {}) },
           notesCustomer: input.notes ?? null,
           items: { createMany: { data: items } },
         },

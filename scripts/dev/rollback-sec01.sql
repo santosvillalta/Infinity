@@ -5,7 +5,7 @@
 -- (e roda sobre o schema novo sem precisar deste script). Use só ao SUBSTITUIR o SEC-01 por correção equivalente sem quote_id.
 -- Ordem obrigatória: (1) QUOTE_PUBLIC_ACCESS=closed em todas as instâncias; (2) deploy da imagem substituta e DRENAGEM —
 -- nenhuma instância do SEC-01 atendendo (ela lê quote_id em TODOS os códigos de acesso, inclusive pedido e confirmação);
--- (3) backup (pnpm ops:backup); (3b) se o SEC-01B estiver aplicado, rodar ANTES scripts/dev/rollback-sec01b.sql — o CHECK
+-- (3) backup (no servidor: pnpm ops:backup-offsite — o ops:backup é só de desenvolvimento); (3b) se o SEC-01B estiver aplicado, rodar ANTES scripts/dev/rollback-sec01b.sql — o CHECK
 --     de `purpose` recriado abaixo não aceita `quote_list` (falharia, sem gravar nada) e a tabela `access_code_verify_marks`,
 --     apagada abaixo, também é usada pelo SEC-01B; (4) este script em transação; (5) remover a linha da migration:
 --   DELETE FROM _prisma_migrations WHERE migration_name IN ('20261020120000_quote_access_codes', '20261021120000_access_code_verify_marks');

@@ -1,6 +1,6 @@
 -- ROLLBACK da migration 20260930120000_logistics_returns (Etapa 25). Desfaz SÓ o que ela criou; nada existente é tocado.
 -- ATENÇÃO: apaga os dados das tabelas novas (devoluções, estornos do ledger, eventos de rastreio, fotos). Em produção,
--- faça backup antes (pnpm ops:backup) e trate como restauração planejada. Depois, remova a linha em _prisma_migrations:
+-- faça backup antes (no servidor: pnpm ops:backup-offsite — o ops:backup é só de desenvolvimento) e trate como restauração planejada. Depois, remova a linha em _prisma_migrations:
 --   DELETE FROM _prisma_migrations WHERE migration_name = '20260930120000_logistics_returns';
 -- Rode dentro de uma transação:  psql -v ON_ERROR_STOP=1 -1 -f scripts/dev/rollback-25.sql
 DELETE FROM "role_permissions" WHERE "permission_id" IN (SELECT "id" FROM "permissions" WHERE "code" = 'refunds.execute');
