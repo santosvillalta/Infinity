@@ -200,7 +200,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       </div>}
 
     {askHref && <div className="grid gap-1.5">
-      <Link href={askHref} className="st-btn st-btn-secondary min-h-12 w-full text-[0.95rem]"><MessageCircle className="h-4 w-4" aria-hidden />Tire sua dúvida sobre este produto</Link>
+      <Link href={askHref} className="st-btn st-btn-brand min-h-12 w-full whitespace-normal py-2 text-center text-[0.95rem]"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
       <p className="text-center text-sm text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
     </div>}
 

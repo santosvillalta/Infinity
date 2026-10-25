@@ -108,7 +108,7 @@ export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; w
           <p className="mt-2 max-w-xl leading-relaxed text-st-muted">Envie o código impresso na peça que você tem, o modelo ou o pitch do painel e onde ela é usada. A Infinity confere antes de você comprar — e, se o painel estiver com defeito, avalia o reparo.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-          <Link href={askHref} className="st-btn st-btn-primary"><MessageCircle className="h-4 w-4" aria-hidden />Tire sua dúvida sobre este produto</Link>
+          <Link href={askHref} className="st-btn st-btn-brand whitespace-normal py-2 text-center"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
           <Link href={MAINTENANCE_HREF} className="st-btn st-btn-secondary"><Wrench className="h-4 w-4" aria-hidden />Manutenção</Link>
           <Link href={attendance} {...external} className="st-btn text-st-ink hover:bg-st-soft"><MessageCircle className="h-4 w-4" aria-hidden />{whatsappUrl ? "WhatsApp" : "Atendimento"}</Link>
         </div>

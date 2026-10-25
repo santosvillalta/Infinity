@@ -12,3 +12,6 @@ Desenho: `docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md` §3.1
 
 Typecheck (`tsc --noEmit`) e lint dos arquivos alterados: limpos. E2E novo (`tests/e2e/produto-duvida.spec.ts`) e o ajuste de `orcamento-solicitar.spec.ts` rodam no CI.
 Caminho completo provado à mão na prévia local (dados fictícios): visitante → "Tire sua dúvida" → entrar → volta para a dúvida → envio → conversa `origin = product` + aviso à loja enviado.
+
+## Ajuste visual (pedido do dono, 25/10 — v2)
+Botão "Tire sua dúvida sobre este produto" com o contorno no degradê da Infinity (`.st-btn-brand`, tokens `--st-rgb`/`--st-b` já existentes) e ícone azul da marca; texto na cor do texto (≈ 17:1 no claro, ≈ 15:1 no escuro). O texto passa a quebrar linha: com `nowrap`, no celular o quadro de ajuda saía 9 px da tela (medido: `scrollWidth` 384 em 375 px; depois 320/375/390 px sem transbordar).
