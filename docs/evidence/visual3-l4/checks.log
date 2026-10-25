@@ -1,0 +1,4 @@
+== Lote L4 — checagens
+== tsc --noEmit (projeto inteiro): exit 0
+== eslint (arquivos alterados): 0 erros; 1 aviso que já existia na main (ValidationError sem uso em pos-venda/actions.ts)
+== E2E: não rodado localmente (fila do CI); nenhum E2E procura os textos trocados

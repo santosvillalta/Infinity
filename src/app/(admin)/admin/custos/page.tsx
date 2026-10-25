@@ -83,11 +83,12 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
               <TD m="title"><Link href={`/admin/produtos/${p.productId}`} className="hover:underline"><span className="font-mono text-xs text-ad-muted">{p.sku}</span> {p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-1 text-xs text-ad-muted">(kit — soma dos componentes)</span>}</TD>
               <TD m="badge"><Badge tone={s.tone}>{s.label}</Badge></TD>
-              <TD label="Custo atual" className="tabular-nums">{p.unitCostCents == null ? <span className="font-medium text-ad-warning">sem custo</span> : `${money(p.unitCostCents)} / ${p.baseUnit}`}</TD>
+              <TD label="Custo atual" className="whitespace-nowrap tabular-nums">{p.unitCostCents == null ? <span className="font-medium text-ad-warning">sem custo</span> : `${money(p.unitCostCents)} / ${p.baseUnit}`}</TD>
               <TD label="Opções de venda no site" m="wide" className="min-w-[18rem]">{p.offers.length === 0 ? <span className="text-ad-muted">sem opção de venda ativa</span>
                 : <ul className="grid gap-1 text-sm">{p.offers.map((o) => <OfferLine key={o.offerId} o={o} />)}</ul>}</TD>
-              {canWrite && <TD label="Novo custo" m="wide">{p.kind === "simple" ? (
-                <form action={setCostAction} className="grid max-w-[16rem] grid-cols-[minmax(0,1fr)_auto] gap-1.5" aria-label={`Novo custo de ${p.name}`}>
+              {/* L3: largura mínima — antes o campo virava um quadradinho com "R:" no computador */}
+              {canWrite && <TD label="Novo custo" m="wide" className="min-w-[15rem]">{p.kind === "simple" ? (
+                <form action={setCostAction} className="grid w-full grid-cols-[minmax(7rem,1fr)_auto] gap-1.5" aria-label={`Novo custo de ${p.name}`}>
                   <input type="hidden" name="productId" value={p.productId} />
                   <Input name="cost" inputMode="decimal" placeholder="R$" aria-label="Novo custo por unidade (R$)" required />
                   <Button type="submit" variant="secondary" size="sm" className="self-center">Salvar</Button>

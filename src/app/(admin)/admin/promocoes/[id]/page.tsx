@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
@@ -40,7 +41,7 @@ export default async function PromotionDetail({ params, searchParams }: { params
   const [perf, pv] = await Promise.all([promotionPerformance(user, p.id, now),
     canWrite && st !== "ended" ? previewPromotion(user, draftOf(p), { excludeId: p.id, now }).catch(() => null) : Promise.resolve(null)]);
   const hidden = <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="version" value={p.version} /></>;
-  const scope = p.scope === "all" ? "Loja inteira" : p.scope === "category" ? `Categoria: ${p.category?.name ?? "—"}` : `${p.items.length} produto(s)`;
+  const scope = p.scope === "all" ? "Loja inteira" : p.scope === "category" ? `Categoria: ${p.category?.name ?? "—"}` : plural(p.items.length, "produto", "produtos");
 
   return (<div>
     <BackLink href="/admin/promocoes?aba=promocoes">Central de promoções</BackLink>
@@ -56,7 +57,7 @@ export default async function PromotionDetail({ params, searchParams }: { params
           <StatCard label="Desconto" value={discountLabel(p.type, p.value)} />
           <StatCard label="Vale para" value={<span className="text-base">{scope}</span>} />
           <StatCard label="Período" value={<span className="text-base">{fmtDateTime(p.startsAt)}</span>} hint={`até ${fmtDateTime(p.endsAt)}`} />
-          <StatCard label="Vendas com a promoção" value={perf.influenced?.units ?? 0} hint={`${perf.influenced?.orders ?? 0} pedido(s)${perf.visibility.canFin && perf.influenced ? ` · ${brl(perf.influenced.revenueCents)}` : ""}`} />
+          <StatCard label="Vendas com a promoção" value={perf.influenced?.units ?? 0} hint={`${plural(perf.influenced?.orders ?? 0, "pedido", "pedidos")}${perf.visibility.canFin && perf.influenced ? ` · ${brl(perf.influenced.revenueCents)}` : ""}`} />
         </section>
 
         <Section title="Desempenho" description="Janela da promoção × o mesmo número de dias logo antes dela, nos produtos do escopo (site). Associação, não causa." className="mt-0">
@@ -76,7 +77,7 @@ export default async function PromotionDetail({ params, searchParams }: { params
         </Section>
 
         {pv && <Section title={st === "draft" ? "Impacto se for publicada agora" : "Impacto atual"} description="Recalculado agora pelo servidor." className="mt-0">
-          <p className="text-sm">{pv.productsAffected} produto(s) · {pv.offersAffected} opção(ões) de venda · desconto médio {pct(pv.summary.avgDiscount)}{pv.showCost ? ` · menor margem ${pct(pv.summary.minMargin)}` : ""}</p>
+          <p className="text-sm">{plural(pv.productsAffected, "produto", "produtos")} · {plural(pv.offersAffected, "opção", "opções")} de venda · desconto médio {pct(pv.summary.avgDiscount)}{pv.showCost ? ` · menor margem ${pct(pv.summary.minMargin)}` : ""}</p>
           {[...pv.blockers, ...pv.acks, ...pv.warnings].length > 0 && <ul className="mt-2 grid gap-1 text-sm">{[...pv.blockers, ...pv.acks, ...pv.warnings].slice(0, 10).map((f) => (
             <li key={f.code} className={f.level === "block" ? "text-ad-danger" : f.level === "ack" ? "text-ad-warning" : "text-ad-ink-2"}>• {f.message}</li>))}</ul>}
         </Section>}

@@ -1,0 +1,4 @@
+== Lote L3 — checagens
+== tsc --noEmit (projeto inteiro): exit 0
+== eslint (arquivos alterados): exit 0
+== E2E: não rodado localmente (fila do CI); fluxos-criticos roda no CI

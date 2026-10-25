@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { plural } from "@/lib/pt-format";
 import { listBrands } from "@/modules/brands/brands.service";
 import { Section, Alert, Button, Input, FieldLabel, StatCard, Badge, PageHeader, EmptyState } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -36,7 +37,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0"><p className="break-words font-medium">{b.name}</p><p className="font-mono text-xs text-ad-muted">/{b.slug}</p></div>
             <p className="flex flex-wrap gap-1.5">{b.isActive ? <Badge tone="success">ativa</Badge> : <Badge>inativa</Badge>}{b.needsReview && <Badge tone="warning">revisar</Badge>}
-              <Badge tone={b._count.products ? "info" : "neutral"}>{b._count.products} produto(s)</Badge></p>
+              <Badge tone={b._count.products ? "info" : "neutral"}>{plural(b._count.products, "produto", "produtos")}</Badge></p>
           </div>
           {canWrite && <div className="mt-1 flex flex-wrap items-start gap-x-2">
             <details className="group open:w-full">

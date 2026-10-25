@@ -39,7 +39,7 @@ test.describe("aviso discreto de estatística", () => {
     else await expect(canal).toContainText("em configuração");                      // e-mail de Empresa ainda não preenchido
   });
 
-  test("celular: a faixa cabe na tela, não cobre o botão de WhatsApp e os botões têm 44 px; teclado chega aos dois botões", async ({ page }) => {
+  test("celular: a faixa cabe na tela, fica colada no rodapé, não cobre o botão de WhatsApp e os botões têm 44 px; teclado chega aos dois botões", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.goto("/");
     const f = faixa(page);
@@ -54,8 +54,9 @@ test.describe("aviso discreto de estatística", () => {
     const zap = page.locator("a.st-wa");
     if (await zap.count()) {
       const z = (await zap.boundingBox())!;
-      expect(box.y + box.height).toBeLessThanOrEqual(z.y + 0.5);                    // a faixa fica acima do botão de WhatsApp
+      expect(z.y + z.height).toBeLessThanOrEqual(box.y + 0.5);                      // lote L1: o WhatsApp fica acima da faixa (nenhum cobre o outro)
     }
+    expect(box.y + box.height).toBeGreaterThanOrEqual(700 - 0.5);                   // lote L1: a faixa fica colada no rodapé da tela
     await f.getByRole("button", { name: "Recusar estatística" }).focus();
     await page.keyboard.press("Tab");
     await expect(f.getByRole("button", { name: "Entendi" })).toBeFocused();
@@ -76,7 +77,7 @@ test.describe("sem JavaScript", () => {
 });
 
 test.describe("celular, página de produto (com a barra fixa de compra)", () => {
-  test("a faixa fica acima da barra de compra e do botão de WhatsApp (não cobre nenhum dos dois)", async ({ page }) => {
+  test("a faixa fica acima da barra de compra e abaixo do botão de WhatsApp (não cobre nenhum dos dois)", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.goto("/c");
     await page.locator('a[href^="/p/"]').first().click();
@@ -89,7 +90,7 @@ test.describe("celular, página de produto (com a barra fixa de compra)", () => 
       const b = (await barra.first().boundingBox())!;
       expect(fb.y + fb.height).toBeLessThanOrEqual(b.y + 0.5);                      // acima da barra de compra
       const zap = page.locator("a.st-wa");
-      if (await zap.count()) expect(fb.y + fb.height).toBeLessThanOrEqual((await zap.boundingBox())!.y + 0.5);   // e acima do WhatsApp (que também sobe)
+      if (await zap.count()) { const z = (await zap.boundingBox())!; expect(z.y + z.height).toBeLessThanOrEqual(fb.y + 0.5); }   // lote L1: o WhatsApp sobe acima da faixa
     }
     await expect(f.getByRole("button", { name: "Entendi" })).toBeVisible();
   });

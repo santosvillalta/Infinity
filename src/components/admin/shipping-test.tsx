@@ -1,5 +1,6 @@
 "use client";
 import { startTransition, useActionState } from "react";
+import { plural } from "@/lib/pt-format";
 import { Button, Input, Select, FieldLabel, Feedback } from "./ui";
 import type { QuoteTestState } from "@/app/(admin)/admin/frete/actions";
 
@@ -40,7 +41,7 @@ export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, f
         {s.options && s.options.length === 0 && <Feedback kind="warning">{s.unavailable ?? "Nenhuma opção de entrega disponível para este CEP."}</Feedback>}
         {s.options && s.options.length > 0 && (
           <ul className="divide-y divide-slate-200 rounded-md border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-800">
-            {s.options.map((o) => <li key={`${o.providerId}:${o.serviceCode}`} className="flex flex-wrap justify-between gap-2 p-2"><span>{o.displayName}{o.etaDays != null && <span className="text-slate-500"> · até {o.etaDays} dia(s) úteis</span>}</span><b>{o.priceLabel}</b></li>)}
+            {s.options.map((o) => <li key={`${o.providerId}:${o.serviceCode}`} className="flex flex-wrap justify-between gap-2 p-2"><span>{o.displayName}{o.etaDays != null && <span className="text-slate-500"> · até {plural(o.etaDays, "dia útil", "dias úteis")}</span>}</span><b>{o.priceLabel}</b></li>)}
           </ul>)}
       </div>
     </form>

@@ -1,0 +1,62 @@
+# Suítes focadas depois das correções (banco _test local; Windows). Fonte: vitest run, 24/10/2026
+ ✓ tests/db/catalog-import.test.ts (22 tests) 90453ms
+   ✓ planilha de produtos — aplicar > produto publicado entre a prévia e o 'Aplicar': a opção nova entra DESATIVADA mesmo assim (A5) 5086ms
+   ✓ planilha de produtos — aplicar > papel Estoque: baixa (com custo, que ele vê) e reenvia sem mexer = sem erro; só MUDAR o custo é recusado (A3) 3783ms
+   ✓ planilha de produtos — aplicar > quem não vê custo não lê o custo nos avisos da prévia (A6) 2355ms
+   ✓ planilha de produtos — desfazer e ida e volta > desfazer NÃO desfaz a contagem de estoque se houve outra contagem depois (A1) 3508ms
+   ✓ planilha de produtos — desfazer e ida e volta > desfazer NÃO devolve texto provisório a produto que está na loja (A4) 3167ms
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 1214ms
+ ✓ tests/db/pricing.test.ts (12 tests) 7211ms
+ ✓ tests/db/hardening.test.ts (11 tests) 11264ms
+ ✓ config/__tests__/deploy-atualizar.test.ts (31 tests | 2 skipped) 136813ms
+ ✓ tests/db/r135-kit-reservation.test.ts (10 tests) 14801ms
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 2697ms
+ ✓ tests/db/imports.test.ts (13 tests) 7230ms
+ ✓ tests/db/finance.test.ts (10 tests) 6271ms
+ ✓ tests/db/inventory.test.ts (14 tests) 6491ms
+ ✓ tests/db/catalog.test.ts (12 tests) 6810ms
+ ❯ tests/db/refund-stock.test.ts (8 tests | 8 skipped)
+ ❯ tests/db/refund-stock.test.ts (8 tests | 8 skipped) 7832ms
+ ✓ tests/db/admin-stepup-side-doors.test.ts (7 tests) 7608ms
+ ✓ tests/db/products.test.ts (9 tests) 5893ms
+ ✓ config/__tests__/r101-panel-texts-review.test.ts (10 tests) 32ms
+ ❯ tests/db/placeholder-publish.test.ts (7 tests | 7 skipped)
+ ❯ tests/db/placeholder-publish.test.ts (7 tests | 7 skipped) 3153ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 1749ms
+ ✓ config/__tests__/admin-menu.test.ts (16 tests) 13ms
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 7ms
+ ✓ config/__tests__/ci-workflow.test.ts (4 tests) 6ms
+ ❯ tests/db/placeholder-brand-offer.test.ts (4 tests | 4 skipped)
+ ❯ tests/db/placeholder-brand-offer.test.ts (4 tests | 4 skipped) 5712ms
+ ✓ tests/db/product-list-overview.test.ts (6 tests) 3388ms
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts (5 tests) 5ms
+ ✓ config/__tests__/backup-infra.test.ts (7 tests) 8ms
+ ✓ config/__tests__/quote-notice-panel.test.ts (8 tests) 6ms
+ ✓ src/lib/__tests__/money.test.ts (8 tests) 56ms
+ ✓ config/__tests__/after-sales-withdrawal.test.ts (6 tests) 4ms
+ ✓ config/__tests__/r141-dockerfile-openssl.test.ts (3 tests) 4ms
+ ✓ config/__tests__/checkout-session-panel.test.ts (4 tests) 3ms
+ ✓ config/__tests__/admin-security-texts.test.ts (3 tests) 7ms
+ ✓ config/__tests__/google-signin-ui.test.ts (2 tests) 4ms
+ ✓ config/__tests__/compose-prod.test.ts (2 tests) 3ms
+ ✓ config/__tests__/roles.test.ts (3 tests) 6ms
+ ✓ config/__tests__/order-status.test.ts (2 tests) 4ms
+ ✓ config/__tests__/env.test.ts (3 tests) 7ms
+ ❯ tests/db/placeholder-brand-offer.test.ts:30:15
+ ❯ tests/db/placeholder-publish.test.ts:33:15
+ ❯ tests/db/refund-stock.test.ts:58:15
+# reexecução (csv com o teste V-52 ajustado; seed com a senha FICTÍCIA do CI; ops: 2 falhas conhecidas só do Windows — CRLF e zip, skill infinity-windows-dev §3)
+ ✓ tests/db/customer-account.test.ts (17 tests) 18002ms
+ ✓ tests/db/admin-ops.test.ts (27 tests) 5443ms
+ ✓ tests/db/analytics.test.ts (20 tests) 7463ms
+ ❯ tests/db/ops.test.ts (17 tests | 2 failed) 56314ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 13ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 43276ms
+ ✓ tests/db/refund-stock.test.ts (8 tests) 23927ms
+ ✓ tests/db/placeholder-publish.test.ts (7 tests) 6599ms
+ ✓ tests/db/placeholder-brand-offer.test.ts (4 tests) 11242ms
+ ✓ src/lib/__tests__/csv.test.ts (11 tests) 45ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ tests/db/ops.test.ts:186:66
+ ❯ tests/db/ops.test.ts:269:5
+      Tests  2 failed | 109 passed (111)

@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
+import { plural } from "@/lib/pt-format";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { Badge, Button, Input, Select, Textarea, inputClass } from "./ui";
@@ -114,7 +115,7 @@ export function PromotionWizard({ initial, products, categories, previewAction, 
         <Select value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}><option value="">Escolha…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></label>}
       {f.scope === "products" && <div className="grid gap-2">
         <label className="grid gap-1 text-sm font-medium">Buscar produto<Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Nome ou código" /></label>
-        <p className="text-xs text-ad-muted">{f.productIds.length} selecionado(s)</p>
+        <p className="text-xs text-ad-muted">{plural(f.productIds.length, "selecionado", "selecionados")}</p>
         <ul className="grid max-h-80 gap-1 overflow-y-auto rounded-lg border border-ad-line p-1" aria-label="Produtos">{visible.map((p) => { const on = f.productIds.includes(p.id);
           return (<li key={p.id}><label className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm", on ? "bg-ad-subtle" : "hover:bg-ad-subtle/60")}>
             <input type="checkbox" checked={on} onChange={() => set("productIds", on ? f.productIds.filter((x) => x !== p.id) : [...f.productIds, p.id])} className="size-4" />

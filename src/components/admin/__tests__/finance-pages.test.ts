@@ -107,7 +107,7 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
     expect(finance).toMatch(/\{bar && /);   // barParts devolve null sem faturamento: nenhuma barra com aria-label vazio
   });
   it("B-5: 'Mais vendidos' conta itens (soma de quantity), não 'un.'", () => {
-    expect(finance).toMatch(/\$\{p\.itemsCount\} item\(ns\)/);
+    expect(finance).toMatch(/plural\(p\.itemsCount, "item", "itens"\)/);           // L4: plural certo (antes "item(ns)"); continua contando itens
     expect(finance).not.toMatch(/\$\{p\.itemsCount\} un\./);
   });
 });

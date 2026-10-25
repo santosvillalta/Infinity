@@ -1,0 +1,16 @@
+== Lote L5 — ANTES do código (main e92c969): o teste novo falha pelo motivo certo (molde antigo; o aviso de link vencido ainda não existe)
+== vitest run src/components/store/__tests__/l5-institucionais.test.ts
+   × institucionais > trilha, título grande e conteúdo num cartão de leitura centralizado 10ms
+   × institucionais > bloco 'Ficou com alguma dúvida?': WhatsApp só com número configurado; 'Outros contatos' fora da página de Contato 1ms
+   × institucionais > Contato: os quatro blocos são cartões e o WhatsApp é botão com ícone 1ms
+   × 404 geral > reaproveita o corpo do 404 da loja (busca e caminhos), tem os links principais e um rodapé com as políticas 1ms
+   × link vencido > o aviso tem ícone e os botões 'Ir para a loja' e 'Falar com o atendimento' 1ms
+   × link vencido > as duas páginas usam o aviso com a MESMA frase de hoje 1ms
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /aria-label="Trilha de navegação"/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /Ficou com alguma dúvida\?/
+AssertionError: expected 3 to be greater than or equal to 4
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /import StoreNotFound f…/\(storefront\)\
+AssertionError: expected '' to match /aria-hidden/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<ExpiredLinkNotice>/
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)

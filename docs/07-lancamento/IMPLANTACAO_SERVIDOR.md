@@ -147,6 +147,10 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
   (`pnpm ops:fiscal-declare`, `ops:backup-proof`) — **agente nunca preenche declaração**.
 
 ## 9. Atualizar e voltar (rollback)
+**Evidência de cada atualização** (`docs/evidence/<item>/servidor.log`): sem segredo, IP, e-mail de cliente nem **id de envio do
+Resend**; com o commit de onde se saiu e o novo, e as datas **separadas**: "autorizado em" (a frase escrita do dono, no chat do
+deploy) e "coletado em" (quando a saída foi tirada). Os scripts em `scripts/deploy/` não usam crase nem `$(…)` dentro de heredoc
+não citado fora da lista do teste `config/__tests__/deploy-heredocs.test.ts` (o bash executaria ao gerar o arquivo).
 ```bash
 infinity-atualizar                       # main mais recente
 infinity-atualizar <commit>              # um commit específico

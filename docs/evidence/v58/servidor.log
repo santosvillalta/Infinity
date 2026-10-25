@@ -1,0 +1,17 @@
+# V-58 — infinity-atualizar no servidor de produção com a conferência do worker e da prontidão (sem segredo; IP omitido)
+# 2026-10-24T08:48:56-03:00 — autorização escrita do dono no chat do deploy; comandos reinstalados da main e92c969 (sha256 conferido)
+$ infinity-atualizar e92c96918013
+em produção: 47a76cf  →  novo: e92c969
+backup do banco (migrations em <dump> <dump> (apagado em 7 dias — dado pessoal; o backup de verdade é o R-04)
+> infinity-store@0.1.0 db:migrate /app
+> prisma migrate deploy
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "infinity_store", schema "public" at "db:5432"
+48 migrations found in prisma/migrations
+No pending migrations to apply.
+esperando /api/health OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+deploys.log: 2026-10-24T08:40:17-03:00 47a76cf4b9c4 -> e92c96918013 ok
+em-producao: e92c96918013
+comandos instalados de: e92c96918013

@@ -24,8 +24,9 @@ export function ErrorBox({ id, error }: { id: string; error: string | null }) {
   </div>);
 }
 
-export function SubmitButton({ pending, disabled, icon, children }: { pending: boolean; disabled?: boolean; icon?: ReactNode; children: ReactNode }) {
-  return (<button disabled={pending || disabled} className="st-btn st-btn-primary mt-5 min-h-12 w-full disabled:opacity-60">
+/** Lote L6: desativado tem cara de desativado (fundo suave, texto apagado); `danger` = ação séria (excluir a conta), em vermelho. */
+export function SubmitButton({ pending, disabled, icon, danger, children }: { pending: boolean; disabled?: boolean; icon?: ReactNode; danger?: boolean; children: ReactNode }) {
+  return (<button disabled={pending || disabled} className={`st-btn ${danger ? "bg-[#b4232f] text-white" : "st-btn-primary"} mt-5 min-h-12 w-full disabled:cursor-not-allowed disabled:bg-st-soft disabled:text-st-muted`}>
     {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}{children}</button>);
 }
 

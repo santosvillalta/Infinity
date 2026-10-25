@@ -48,7 +48,7 @@
 /institucional/sobre → nenhum
 /institucional/trocas → nenhum
 /institucional/privacidade → nenhum
-# Conclusão: o ÚNICO seletor que casa é `.ad-table` (tabela do painel, DataTable) — esconde a lista em 14 telas do painel.
+# Conclusão: o ÚNICO seletor que casa é `.ad-table` (tabela do painel, DataTable) — esconde a lista em 13 telas do painel.
 # A loja não tem nenhum. Varredura estática de src/ contra as 12.036 regras simples (".classe"/"#id"): só `ad-table`.
 
 # DEPOIS da correção (adm-tabela), mesmas 13.634 regras, as 13 telas que casavam antes:

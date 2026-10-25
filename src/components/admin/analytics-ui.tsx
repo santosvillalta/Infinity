@@ -3,10 +3,11 @@
  * cada etapa é link para o detalhe. Amostra pequena é avisada por texto, não só por cor.
  */
 import Link from "next/link";
+import { pct, plural } from "@/lib/pt-format";
 import type { Funnel } from "@/modules/analytics/analytics.service";
 import { MIN_SAMPLE, DEVICE_LABEL, SOURCE_LABEL } from "@/modules/analytics/analytics.service";
 
-export const pct1 = (r: number | null | undefined) => (r == null ? "—" : `${(r * 100).toFixed(1).replace(".", ",")}%`);
+export const pct1 = (r: number | null | undefined) => pct(r);   // L4: formatador único (src/lib/pt-format.ts)
 
 export function FunnelView({ funnel, previous, stepHref }: { funnel: Funnel; previous?: Funnel | null; stepHref: (step: string) => string }) {
   const max = Math.max(1, funnel.steps[0]?.sessions ?? 0);
@@ -19,7 +20,7 @@ export function FunnelView({ funnel, previous, stepHref }: { funnel: Funnel; pre
             <li key={s.key}>
               <Link href={stepHref(s.key)} className="block rounded-md p-2 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:hover:bg-slate-800/50">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <span><span className="font-medium">{i + 1}. {s.label}</span> <span className="text-xs text-slate-500">— {s.sessions} sessão(ões){prev != null && ` · antes: ${prev}`}</span></span>
+                  <span><span className="font-medium">{i + 1}. {s.label}</span> <span className="text-xs text-slate-500">— {plural(s.sessions, "sessão", "sessões")}{prev != null && ` · antes: ${prev}`}</span></span>
                   {i > 0 && <span className="text-xs">
                     <b>{pct1(s.rateFromPrevious)}</b> da etapa anterior · abandono {pct1(s.dropFromPrevious)}
                     {s.lowSample && <span className="ml-1 text-amber-800 dark:text-amber-300">(amostra pequena)</span>}</span>}
@@ -32,7 +33,7 @@ export function FunnelView({ funnel, previous, stepHref }: { funnel: Funnel; pre
       </ol>
       <p className="mt-3 text-sm">Conversão final: <b>{pct1(funnel.finalConversion)}</b>
         {funnel.lowSample && <span className="ml-1 text-xs text-amber-800 dark:text-amber-300">— menos de {MIN_SAMPLE} sessões: use como indício, não como conclusão.</span>}</p>
-      <p className="mt-1 text-xs text-slate-500">{funnel.views} visualização(ões) · {funnel.unitsAddedToCart} unidade(s) adicionada(s) · {funnel.unitsPurchased} unidade(s) em {funnel.ordersPurchased} pedido(s) comprado(s). Sessões são visitas estimadas (30 min), não pessoas.</p>
+      <p className="mt-1 text-xs text-slate-500">{plural(funnel.views, "visualização", "visualizações")} · {plural(funnel.unitsAddedToCart, "unidade adicionada", "unidades adicionadas")} · {plural(funnel.unitsPurchased, "unidade", "unidades")} em {plural(funnel.ordersPurchased, "pedido comprado", "pedidos comprados")}. Sessões são visitas estimadas (30 min), não pessoas.</p>
     </div>
   );
 }

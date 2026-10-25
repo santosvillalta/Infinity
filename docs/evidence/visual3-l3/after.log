@@ -1,0 +1,16 @@
+== Lote L3 — DEPOIS do código: o teste novo passa, e os testes que já liam estas telas continuam passando
+== vitest: l3-painel-quebrado, finance-pages, next-step-page, link-style, admin-action-impact, checkout-session-panel, held-charge-cancel-texts, v62-adblock-seletores
+== Declarado: E2E fluxos-criticos.spec.ts — a checagem do código '(NEEDS_REVIEW)' na prévia da importação virou a checagem da frase do problema
+==   ('Nenhum alias cadastrado para este identificador'): a linha com problema continua tendo de aparecer; só o código saiu da tela.
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 2467ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 2163ms
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 25ms
+ ✓ src/components/admin/__tests__/finance-pages.test.ts (19 tests) 9ms
+ ✓ src/components/admin/__tests__/l3-painel-quebrado.test.ts (9 tests) 7ms
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts (6 tests) 249ms
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts (5 tests) 6ms
+ ✓ config/__tests__/v62-adblock-seletores.test.ts (2 tests) 501ms
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…) 498ms
+ ✓ config/__tests__/checkout-session-panel.test.ts (4 tests) 4ms
+ Test Files  8 passed (8)
+      Tests  100 passed (100)

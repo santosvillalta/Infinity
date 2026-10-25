@@ -1,0 +1,15 @@
+== Lote L7 — revisão do #124: depois da correção, 112/112 em 7 suítes (impact-panel-recolhe refeito, step-up, admin-action-impact com o N-1 do #68,
+==   admin-step-up, finance-pages, frete-page, v62); tsc e eslint exit 0
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 739ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 584ms
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 747ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 346ms
+ ✓ src/components/admin/__tests__/finance-pages.test.ts (19 tests) 6ms
+ ✓ src/components/admin/__tests__/frete-page.test.ts (26 tests) 7ms
+ ✓ src/components/admin/__tests__/impact-panel-recolhe.test.ts (7 tests) 776ms
+   ✓ painel de impacto: lista de permitidos a recolher > só as permitidas vêm fechadas; TODO o resto do catálogo vem aberto 341ms
+ ✓ config/__tests__/v62-adblock-seletores.test.ts (2 tests) 786ms
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…) 778ms
+ ✓ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests) 245ms
+ Test Files  7 passed (7)
+      Tests  112 passed (112)

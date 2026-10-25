@@ -1,0 +1,7 @@
+== Lote L6 — revisão do #125 (6384946036): testes novos falham no código 838735b pelo motivo certo (nav sem relative; hover em botão desativado)
+   × abas da conta no celular > revisão do #125: a fileira é 'relative' — o offsetLeft da aba é medido a partir dela (e não de outro ancestral) 7ms
+   × revisão do #125: botão desativado não reage ao mouse > não sobe e não acende a linha RGB quando está desativado 1ms
+AssertionError: expected '"use client";\nimport Link from "next…' to match /<nav ref=\{faixa\}[^>]*className="rel…/
+AssertionError: expected '@import "tailwindcss";\n:root { --bac…' to match /\.store \.st-btn:not\(:disabled\):hov…/
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)

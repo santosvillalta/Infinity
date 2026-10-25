@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { getStepBreakdown, analyticsInput, FUNNEL_STEPS } from "@/modules/analytics/analytics.service";
@@ -20,7 +21,7 @@ export default async function StepPage({ params, searchParams }: { params: Promi
     </Section>);
   return (<div>
     <PageHeader title={d.step.label} breadcrumbs={[{ label: "Funil de compra", href: `/admin/analytics${qs(f)}` }, { label: d.step.label }]}
-      description={`${d.totalSessions} sessão(ões) · ${d.range.label}. Dados agregados — nenhuma sessão individual é exibida.`} />
+      description={`${plural(d.totalSessions, "sessão", "sessões")} · ${d.range.label}. Dados agregados — nenhuma sessão individual é exibida.`} />
     <PeriodFilter base={`/admin/analytics/etapa/${etapa}`} f={f} />
     <Section title="Por produto">
       <DataTable caption={`Sessões por produto na etapa ${d.step.label}`}>

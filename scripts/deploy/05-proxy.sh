@@ -89,7 +89,8 @@ server {
 
   # imagens ESTÁTICAS dos e-mails (logo): o proxy de imagens do Gmail/Outlook não tem a senha de porta e mostraria "?".
   # Só GET/HEAD, só PNG direto em /email/ (sem subpasta; os e-mails só usam PNG — teste r112 confere public/email/),
-  # URI fixa no proxy; o resto segue fechado. `\z` (não `$`): no PCRE o `$` aceita um "\n" no fim (/email/x.png%0a).
+  # URI fixa no proxy; o resto segue fechado. Fim ancorado com \\z, nao com cifrao: no PCRE o cifrao aceita um "\n" no fim
+  # (/email/x.png%0a). Sem crase nem cifrao nestes comentarios: o heredoc nao e citado e o bash os executaria.
   location ~ ^/email/[A-Za-z0-9._-]+\.png\z {
     auth_basic off;
     limit_except GET { deny all; }

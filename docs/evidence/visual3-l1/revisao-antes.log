@@ -1,0 +1,10 @@
+== Lote L1 — revisão do #119 (6384717558): testes novos falham no código c0727eb pelo motivo certo
+==   MÉDIA: espaço do rodapé só no celular; baixas: WhatsApp fora de /institucional/contato e faixa com texto ≥ 14 px
+   × empilhamento no celular (globals.css) > o rodapé ganha espaço embaixo, SÓ NO CELULAR, para os últimos links não ficarem atrás do WhatsApp nem da faixa 18ms
+   × revisão do #119 (baixas) > a faixa no celular tem texto de pelo menos 14 px (text-sm) 2ms
+   × WhatsApp flutuante > revisão do #119: fica fora da página de Contato (o cartão já tem o WhatsApp); as outras institucionais continuam 18ms
+AssertionError: expected '@import "tailwindcss";\n:root { --bac…' to match /@media \(max-width: 639\.98px\) \{\n …/
+AssertionError: expected '"use client";\nimport Link from "next…' not to match /text-\[0\.8125rem\]/
+AssertionError: expected false to be true // Object.is equality
+ Test Files  2 failed (2)
+      Tests  3 failed | 10 passed (13)

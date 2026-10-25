@@ -114,7 +114,7 @@ export const channelPriceInputSchema = z.object({
   reason: z.enum(["manual", "bulk", "import", "promotion", "sync"]).default("manual"),
 });
 
-function validatePriceRules(i: z.infer<typeof channelPriceInputSchema>, offer: { minQty: number; qtyStep: number }) {
+export function validatePriceRules(i: Pick<z.infer<typeof channelPriceInputSchema>, "regularPriceCents" | "promoPriceCents" | "promoStartsAt" | "promoEndsAt" | "wholesalePriceCents" | "wholesaleMinQty">, offer: { minQty: number; qtyStep: number }) {
   if (i.promoPriceCents != null && i.promoPriceCents >= i.regularPriceCents) throw new ValidationError("Preço promocional deve ser menor que o regular", "promoPriceCents");
   if (i.promoStartsAt && i.promoEndsAt && i.promoEndsAt <= i.promoStartsAt) throw new ValidationError("Fim da promoção deve ser depois do início", "promoEndsAt");
   if ((i.promoStartsAt || i.promoEndsAt) && i.promoPriceCents == null) throw new ValidationError("Período informado sem preço promocional", "promoPriceCents");
@@ -133,17 +133,30 @@ export async function setChannelPrice(user: SessionUser, raw: unknown) {
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: input.channelCode } });
   const data = { regularPriceCents: input.regularPriceCents, promoPriceCents: input.promoPriceCents ?? null, promoStartsAt: input.promoStartsAt ?? null, promoEndsAt: input.promoEndsAt ?? null,
     wholesalePriceCents: input.wholesalePriceCents ?? null, wholesaleMinQty: input.wholesaleMinQty ?? null, isActive: input.isActive, needsReview: false };
-  return db.$transaction(async (tx) => {
-    // autor/motivo para o trigger de price_history (local à transação)
-    await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', ${input.reason}, true)`;
-    const before = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId: offer.id } });
-    const cp = before
-      ? await tx.channelPrice.update({ where: { id: before.id }, data })
-      : await tx.channelPrice.create({ data: { ...data, channelId: channel.id, productId: offer.productId, offerId: offer.id } });
-    await audit({ actorType: "user", actorId: user.id, action: before ? "price.updated" : "price.created", entityType: "channel_price", entityId: cp.id,
-      before: before ? { regularPriceCents: before.regularPriceCents, promoPriceCents: before.promoPriceCents, wholesalePriceCents: before.wholesalePriceCents, isActive: before.isActive } : null, after: { ...data, channel: input.channelCode, offerId: offer.id } }, tx);
-    return cp;
-  });
+  return db.$transaction((tx) => writeChannelPriceTx(tx, user, { channel: { id: channel.id, code: input.channelCode }, offer, data, reason: input.reason }));
+}
+
+export type ChannelPriceData = { regularPriceCents: number; promoPriceCents: number | null; promoStartsAt: Date | null; promoEndsAt: Date | null;
+  wholesalePriceCents: number | null; wholesaleMinQty: number | null; isActive: boolean; needsReview: boolean };
+
+/**
+ * Miolo de `setChannelPrice` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): autor e motivo
+ * para o trigger de `price_history`, cria ou atualiza o preço de UMA oferta em UM canal, com auditoria. Quem chama já validou
+ * (`validatePriceRules`) e conferiu a permissão.
+ */
+export async function writeChannelPriceTx(tx: Tx, user: SessionUser, args: { channel: { id: string; code: string }; offer: { id: string; productId: string };
+  data: ChannelPriceData; reason: z.infer<typeof channelPriceInputSchema>["reason"]; importId?: string }) {
+  const { channel, offer, data } = args;
+  // autor/motivo para o trigger de price_history (local à transação)
+  await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', ${args.reason}, true)`;
+  const before = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId: offer.id } });
+  const cp = before
+    ? await tx.channelPrice.update({ where: { id: before.id }, data })
+    : await tx.channelPrice.create({ data: { ...data, channelId: channel.id, productId: offer.productId, offerId: offer.id } });
+  await audit({ actorType: "user", actorId: user.id, action: before ? "price.updated" : "price.created", entityType: "channel_price", entityId: cp.id,
+    before: before ? { regularPriceCents: before.regularPriceCents, promoPriceCents: before.promoPriceCents, wholesalePriceCents: before.wholesalePriceCents, isActive: before.isActive } : null,
+    after: { ...data, channel: channel.code, offerId: offer.id, ...(args.importId ? { importId: args.importId } : {}) } }, tx);
+  return cp;
 }
 
 export const tierInputSchema = z.object({ minQty: z.coerce.number().int().min(2), unitPriceCents: z.coerce.number().int().min(0) });

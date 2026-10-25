@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/pt-format";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
@@ -53,7 +54,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
     {d.mercadoLivre && <>
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Section title="Anúncios" className="mt-0" description="Anúncio é a publicação no Mercado Livre — diferente do produto e da oferta da loja.">
-          <p className="text-sm">{d.mercadoLivre.listings.total} anúncio(s) · {d.mercadoLivre.listings.linkedToProduct} vinculado(s) a produto · {d.mercadoLivre.listings.needsReview} para revisar · {d.mercadoLivre.listings.skuMismatch} com código divergente</p>
+          <p className="text-sm">{plural(d.mercadoLivre.listings.total, "anúncio", "anúncios")} · {plural(d.mercadoLivre.listings.linkedToProduct, "vinculado", "vinculados")} a produto · {d.mercadoLivre.listings.needsReview} para revisar · {d.mercadoLivre.listings.skuMismatch} com código divergente</p>
           <ul className="mt-2 text-sm">{d.mercadoLivre.listings.byStatus.map((s) => <li key={s.label} className="flex justify-between"><span>{s.label}</span><b>{s.count}</b></li>)}</ul>
           <p className="mt-2 text-xs"><Link className="ui-link" href="/admin/integracoes">Ver integração</Link></p>
         </Section>
