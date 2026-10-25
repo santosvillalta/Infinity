@@ -7,6 +7,7 @@ import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { SupportThread } from "@/components/store/account/support-thread";
 import { ReplyToCase } from "@/components/store/account/support-ui";
 import { NotAccessible } from "@/components/store/account/not-accessible";
+import { ItemThumb } from "@/components/store/account/item-thumb";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { supportConfig } from "@config/support";
 
@@ -38,6 +39,14 @@ export default async function SupportCasePage({ params, searchParams }: { params
       {c.orderNumber && <p className="flex flex-wrap gap-2 text-sm">
         <Link href={`/minha-conta/pedidos/${c.orderNumber}`} className="st-btn st-btn-secondary min-h-11"><Package className="h-4 w-4" aria-hidden />Ver pedido #{c.orderNumber}</Link>
         {c.aboutReturn && <Link href={`/minha-conta/pedidos/${c.orderNumber}#pos-venda`} className="st-btn st-btn-secondary min-h-11"><RotateCcw className="h-4 w-4" aria-hidden />Ver devolução</Link>}</p>}
+      {/* "Tire sua dúvida sobre este produto": o produto da conversa; link para a loja só enquanto ele estiver publicado */}
+      {c.product && <div className="flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-surface p-3" data-testid="produto-da-duvida">
+        <ItemThumb thumb={c.product.thumb} size="md" />
+        <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{c.product.name}</p>
+          <p className="text-sm text-st-muted">Código {c.product.sku}</p>
+          {c.product.slug ? <Link href={`/p/${c.product.slug}`} className="inline-flex min-h-10 items-center text-sm"><span className="ui-link">Ver o produto</span></Link>
+            : <p className="text-sm text-st-muted">Este produto não está mais à venda na loja.</p>}</div>
+      </div>}
     </header>
 
     <section aria-labelledby="conversa-t" className="rounded-2xl border border-st-line bg-st-bg p-3 sm:p-5">

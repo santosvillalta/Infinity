@@ -1,0 +1,26 @@
+# Ensaio do rollback de 20261030090000_support_product_link — banco descartável infinity_store_test (contêiner próprio), 2026-10-25T13:12:00Z
+# Dados: 2 dúvidas de produto + 1 conversa comum, criadas pelo serviço real (createSupportCase).
+## antes: origem × produto
+account|f|1
+product|t|2
+## mensagens antes
+3
+## rollback (docs/rollback/20261030090000_support_product_link.down.sql)
+down.sql: OK
+## depois: origens (product virou account)
+account|3
+## coluna product_id existe?
+0
+## CHECK de origem
+CHECK ((origin = ANY (ARRAY['account'::text, 'order'::text, 'return'::text, 'staff'::text])))
+## migration registrada?
+0
+## mensagens depois (intactas)
+3
+## reaplicar (prisma migrate deploy)
+Applying migration `20261030090000_support_product_link`
+All migrations have been successfully applied.
+## depois de reaplicar: coluna e CHECK novo
+1
+support_cases_origin_chk
+support_cases_product_chk

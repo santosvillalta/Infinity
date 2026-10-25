@@ -99,9 +99,17 @@ export const supportPriority = {
 } as const;
 
 /** De onde o atendimento foi aberto (métrica futura: volume por contexto). */
-/** "staff" = iniciada pela LOJA ("Falar com o cliente"); as outras, abertas pelo cliente. */
-export const SUPPORT_ORIGINS = ["account", "order", "return", "staff"] as const;
+/** "staff" = iniciada pela LOJA ("Falar com o cliente"); as outras, abertas pelo cliente. "product" = "Tire sua dúvida sobre este produto". */
+export const SUPPORT_ORIGINS = ["account", "order", "return", "staff", "product"] as const;
 export type SupportOrigin = (typeof SUPPORT_ORIGINS)[number];
+/** Rótulo de "Aberta a partir de" no painel (origem sem rótulo = "Minha conta"). */
+export const SUPPORT_ORIGIN_LABEL: Record<Exclude<SupportOrigin, "staff">, string> = { account: "Minha conta", order: "Pedido", return: "Devolução", product: "Página do produto" };
+
+/**
+ * "Tire sua dúvida sobre este produto" (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.1): assunto e tipo
+ * FIXOS (do servidor, nunca do navegador); o produto vem do slug, resolvido só entre os publicados.
+ */
+export const PRODUCT_QUESTION = { category: "product", intent: "question", subjectPrefix: "Dúvida sobre ", subjectMax: 160 } as const;
 
 export const supportConfig = {
   /** Texto de uma mensagem (texto simples; nada de HTML/Markdown renderizado). */

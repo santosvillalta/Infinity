@@ -1,6 +1,8 @@
 # Página do produto: dúvida particular, perguntas públicas e avaliações
 
-> **Estado: DESENHO (Fase 1), sem código.** Autor: Arquiteto 11, 25/10/2026, base `main` = `d821d32`.
+> **Estado: DESENHO APROVADO — "prévia sim" do dono em 25/10/2026** (pela Coordenação 5: "gostei bastante de todas as
+> capturas"; D-1 a D-8 = as recomendações da §9; D-9 a D-11 mantidos). Fase 2: PR 1 antes do lançamento, PR 2 e PR 3 depois.
+> Autor: Arquiteto 11, 25/10/2026, base `main` = `d821d32`.
 > Prévias estáticas com dados fictícios, no computador e no celular (claro e escuro), ficam fora do repositório, em
 > `coordenacao/capturas/produto-duvidas-avaliacoes/` (LEIA-ME lá). Nada é gravado no banco nem muda na loja antes do
 > "prévia sim" do dono.
@@ -75,7 +77,7 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 | 2 | `20261030100000_product_questions` | aditiva: tabela nova + permissão |
 | 3 | `20261030110000_product_reviews` | aditiva: tabela nova + permissão |
 
-### 3.1 PR 1 — `support_cases.product_id`
+### 3.1 PR 1 — `support_cases.product_id` (IMPLEMENTADO — migration `20261030090000_support_product_link`)
 
 - `product_id uuid NULL REFERENCES products(id) ON DELETE RESTRICT`, com índice. O produto tem `deleted_at`
   (exclusão lógica), então o RESTRICT não atrapalha o painel de hoje.
@@ -88,13 +90,19 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 - Sem índice único: o cliente pode ter várias conversas sobre o mesmo produto (como hoje).
 - **Serviço:** `createSupportCase` ganha `productSlug` opcional no `.strict()`. Ele é resolvido por um *public repo*
   (só produto **publicado** e não excluído). Nesse caso o serviço força `category = "product"`, `origin = "product"`
-  e o assunto `"Dúvida sobre <nome>"` (no máximo 160 caracteres, cortado pelo servidor; `subjectFor`). A chave de
+  e o tipo `question`, e o assunto `"Dúvida sobre <nome>"` (no máximo 160 caracteres, cortado pelo servidor;
+  `productQuestionSubject`); o que vier em `category`/`intent` é ignorado e produto + pedido juntos é recusado. A chave de
   idempotência, o limite de hoje (5 por hora por cliente), a auditoria (sem o corpo) e o aviso por e-mail continuam
   na mesma transação. Os detalhes do painel e do cliente passam a ler o produto (nome, slug, foto e situação; nunca
   custo ou estoque).
-- **Aviso ao dono (D-3):** template novo `owner_product_question`, com `event_key` `owner.product_question:<caseId>`,
-  na fila `notification_deliveries`. Ele traz **só** o nome do produto, o código e o nº do atendimento, com o link
+- **Aviso ao dono (D-3):** template novo `owner_product_doubt`, com `event_key` `owner.product_doubt:<caseId>`,
+  na fila `notification_deliveries`, enfileirado **na mesma transação** da conversa (o nome `product_question` fica para as
+  perguntas públicas do PR 2). Ele traz **só** o nome do produto, o código e o nº do atendimento, com o link
   para o painel, e nunca o texto (mesma regra do R-120). Sem `notifications.owner_email`, ele não é enviado.
+- **Login:** `safeBack` aceita, além dos destinos de antes, só `/minha-conta/suporte/novo?produto=<slug>` (slug `[a-z0-9-]{2,120}`,
+  sem outra consulta), para o visitante voltar à dúvida depois de entrar ou criar a conta. Teste: `src/lib/__tests__/safe-back-product.test.ts`.
+- **Testes:** `tests/db/support-product.test.ts` (11), `src/lib/__tests__/safe-back-product.test.ts` (3), E2E `tests/e2e/produto-duvida.spec.ts`
+  (visitante no computador e no celular); evidência em `docs/evidence/produto-duvida-pr1/` (antes/depois e ensaio do rollback).
 
 ### 3.2 PR 2 — `product_questions`
 

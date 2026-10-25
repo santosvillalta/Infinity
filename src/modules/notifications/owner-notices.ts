@@ -17,7 +17,8 @@ import { loadEmailBrand } from "./email-brand";
 import { publicBaseUrl, renderEmail, type EmailBlock, type EmailBrand, type RenderedEmail } from "./email-layout";
 
 export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
-export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request"] as const;
+/** `owner_product_doubt`: dúvida nova pela página do produto (enfileirada pelo Atendimento, na transação da conversa). */
+export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt"] as const;
 export type OwnerTemplate = (typeof OWNER_TEMPLATES)[number];
 export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLATES as readonly string[]).includes(t);
 
@@ -88,6 +89,23 @@ export function quoteRequestNoticeEmail(v: QuoteRequestView, brand?: EmailBrand)
   });
 }
 
+export type ProductDoubtView = { caseNumber: string; productName: string; sku: string; adminUrl: string };
+
+/** Dúvida nova sobre um produto. SEM o texto da dúvida e sem dado do cliente (mesma regra do R-120): o dono lê no painel. */
+export function productDoubtNoticeEmail(v: ProductDoubtView, brand?: EmailBrand): RenderedEmail {
+  return renderEmail({
+    subject: `Nova dúvida sobre um produto — atendimento nº ${v.caseNumber}`, title: "Nova dúvida sobre um produto", brand,
+    blocks: [
+      para("Um cliente perguntou sobre um produto pela página da loja. A conversa já está no Atendimento, ligada ao produto."),
+      { kind: "facts", rows: [{ label: "Produto", value: v.productName }, { label: "Código", value: v.sku }, { label: "Atendimento", value: `nº ${v.caseNumber}` }] },
+      para(bold("O que fazer agora:"), " abra a conversa no painel (botão abaixo), leia a dúvida e responda por lá. O cliente recebe o aviso da resposta por e-mail."),
+      para(bold("Por que a dúvida não aparece aqui?"), " Por segurança, o texto do cliente e os dados dele ficam só no painel."),
+    ],
+    cta: { label: "Responder no painel", href: v.adminUrl },
+    footer: NOTICE_FOOTER,
+  });
+}
+
 // ------------------------------------------------------------------ fila (uma vez por evento)
 async function enqueueOwner(eventKey: string, template: OwnerTemplate, entityType: "order" | "quote", entityId: string) {
   const now = new Date();
@@ -133,6 +151,11 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     return { to, mail: saleNoticeEmail({ number: String(o.number), deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
       city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,
       items: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, photoUrl: abs(toThumb(i.product).url) })) }, brand) };
+  }
+  if (template === "owner_product_doubt") {
+    const c = await db.supportCase.findUnique({ where: { id: entityId }, select: { number: true, origin: true, product: { select: { name: true, sku: true } } } });
+    if (!c || c.origin !== "product" || !c.product) return { error: "entity_missing" };
+    return { to, mail: productDoubtNoticeEmail({ caseNumber: String(c.number), productName: c.product.name, sku: c.product.sku, adminUrl: `${base}/admin/atendimento/${c.number}` }, brand) };
   }
   const q = await db.quote.findUnique({ where: { id: entityId }, select: { id: true, number: true, kind: true,
     items: { select: { description: true, quantity: true, productId: true } }, issues: { select: { groupCode: true } }, attachments: { select: { id: true } } } });

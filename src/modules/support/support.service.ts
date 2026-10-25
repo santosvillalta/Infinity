@@ -24,14 +24,17 @@ import { audit } from "@/modules/audit/audit.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { deliver, deliveriesFor, enqueueDelivery } from "@/modules/notifications/deliveries.service";
 import { canSupportTransition, categoryLabel, intentLabel, OPEN_SUPPORT, SUPPORT_CATEGORIES, SUPPORT_CATEGORY_CODES, SUPPORT_INTENT_CODES, SUPPORT_LEVELS, SUPPORT_STATUS_PUBLIC, SUPPORT_STATUSES,
-  supportConfig, supportPriority, type SupportCategory, type SupportLevel, type SupportStatus } from "@config/support";
+  supportConfig, supportPriority, PRODUCT_QUESTION, type SupportCategory, type SupportLevel, type SupportStatus } from "@config/support";
 import { compareQueue, computePriority, levelRank } from "./priority";
-import { cleanMessage, hasUnread, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, staffConversationSubject, staffNoticeDecision, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
+import { cleanMessage, hasUnread, productQuestionSubject, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, staffConversationSubject, staffNoticeDecision, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
 import { staffLinkOf, staffTargetForEntity, type ConversationEntity, type StaffTarget } from "./staff-target";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import { findCustomerQuote } from "@/modules/quotes/quotes.service";
 import type { QuoteAccess } from "@/modules/quotes/quote-access";
 import { maskEmail } from "@/modules/quotes/quote-notice";
+import { findPublicProductRef, publicWhere } from "@/modules/products/products.public-repo";
+import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
+import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
 export type { ConversationEntity } from "./staff-target";
 
 const CLEAR_OVERRIDE = { priorityOverride: null, priorityOverrideReason: null, priorityOverrideById: null, priorityOverrideAt: null } as const;
@@ -117,6 +120,8 @@ const createSchema = z.object({
   aboutReturn: z.literal("1").optional(),
   message: z.string().max(20_000),
   createKey: z.string().uuid(),
+  /** "Tire sua dúvida sobre este produto": SLUG do produto (nunca id); só produto publicado. Assunto e tipo passam a ser do servidor. */
+  productSlug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/).optional(),
 }).strict();
 
 export type CreateCaseResult = { number: string; created: boolean };
@@ -127,6 +132,7 @@ export async function createSupportCase(customerId: string, raw: unknown, files:
   if (existing) return { number: String(existing.number), created: false };                 // retry/clique duplo
   const body = bodyOrThrow(i.message);
   const valid = validateFiles(files);
+  if (i.productSlug) return createProductQuestion(customerId, { ...i, productSlug: i.productSlug }, body, valid);
   const cat = SUPPORT_CATEGORIES.find((c) => c.code === i.category)!;
   // pedido do PRÓPRIO cliente, pelo número — inexistente ou alheio = mesma resposta
   const order = i.orderNumber ? await db.order.findFirst({ where: { number: BigInt(i.orderNumber), customerId }, select: { id: true, number: true } }) : null;
@@ -161,6 +167,48 @@ export async function createSupportCase(customerId: string, raw: unknown, files:
       return String(c.number);
     });
     await deliverKey(eventKey);
+    return { number, created: true };
+  } catch (e) {
+    await cleanup();
+    if (isP2002(e)) {                                                                     // corrida de dois envios iguais
+      const again = await db.supportCase.findUnique({ where: { customerId_createKey: { customerId, createKey: i.createKey } }, select: { number: true } });
+      if (again) return { number: String(again.number), created: false };
+    }
+    throw e;
+  }
+}
+
+/**
+ * Dúvida sobre um PRODUTO (PR 1 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.1). Mesmo núcleo da conversa
+ * comum (idempotência, limite, auditoria sem corpo, aviso ao cliente na mesma transação) com: produto resolvido pelo slug entre os
+ * PUBLICADOS (rascunho, excluído ou inexistente = a mesma recusa), assunto e tipo FIXOS do servidor (o que vier em category/intent é
+ * ignorado), sem pedido (CHECK no banco), e o aviso ao DONO — sem o texto — enfileirado na mesma transação.
+ */
+async function createProductQuestion(customerId: string, i: { createKey: string; productSlug: string; orderNumber?: string; aboutReturn?: "1" }, body: string, valid: ValidatedFile[]): Promise<CreateCaseResult> {
+  if (i.orderNumber || i.aboutReturn) throw new ValidationError("A dúvida sobre um produto não pode ser ligada a um pedido. Para falar de um pedido, use a página dele.", "orderNumber");
+  const product = await findPublicProductRef(i.productSlug);
+  if (!product) throw new NotFoundError("Produto");
+  if (!createLimiter.hit(`suporte:novo:${customerId}`).allowed) throw new ValidationError("Você abriu muitos atendimentos seguidos. Responda em um atendimento existente ou tente mais tarde.", "message");
+  const caseId = randomUUID();
+  const { stored, cleanup } = await storeFiles(caseId, valid);
+  const eventKey = `support.case.created:${caseId}`;
+  const ownerKey = (await ownerNoticeEmail()) ? `owner.product_doubt:${caseId}` : null;     // sem e-mail de avisos configurado = sem aviso
+  const { category, intent } = PRODUCT_QUESTION;
+  try {
+    const number = await db.$transaction(async (tx) => {
+      const now = new Date();
+      const c = await tx.supportCase.create({ data: { id: caseId, customerId, intent, waitingSince: now, category, subject: productQuestionSubject(product.name),
+        origin: "product", productId: product.id, createKey: i.createKey, lastMessageAt: now, lastCustomerMessageAt: now, customerLastReadAt: now, createdAt: now, updatedAt: now }, select: { number: true } });
+      const m = await tx.supportMessage.create({ data: { caseId, authorType: "customer", body, clientKey: i.createKey, createdAt: now }, select: { id: true } });
+      if (stored.length) await tx.supportAttachment.createMany({ data: attachmentRows(caseId, m.id, stored) });
+      await audit({ actorType: "customer", actorId: customerId, action: "support.case.created", entityType: "support_case", entityId: caseId,
+        after: { intent, category, origin: "product", hasOrder: false, hasProduct: true, attachments: stored.length } }, tx);   // sem corpo
+      await enqueueDelivery(tx, { eventKey, template: "support_case_created", entityType: "support_case", entityId: caseId }, now);
+      if (ownerKey) await enqueueDelivery(tx, { eventKey: ownerKey, template: "owner_product_doubt", entityType: "support_case", entityId: caseId }, now);
+      return String(c.number);
+    });
+    await deliverKey(eventKey);
+    await deliverKey(ownerKey);
     return { number, created: true };
   } catch (e) {
     await cleanup();
@@ -293,7 +341,7 @@ export async function getCustomerCase(customerId: string, numberRaw: string, opt
   if (!/^\d{1,12}$/.test(numberRaw)) return null;
   const c = await db.supportCase.findFirst({ where: { number: BigInt(numberRaw), ...(await accountCaseWhere(customerId)) },
     select: { id: true, number: true, subject: true, category: true, intent: true, status: true, createdAt: true, lastMessageAt: true, lastStaffMessageAt: true, customerLastReadAt: true,
-      order: { select: { number: true } }, returnCaseId: true } });
+      order: { select: { number: true } }, returnCaseId: true, product: { select: PRODUCT_REF_SELECT } } });
   if (!c) return null;
   const { more, msgs, files } = await loadThread(c.id, "public", !!opts.all);
   const st = SUPPORT_STATUS_PUBLIC[c.status as SupportStatus];
@@ -303,8 +351,18 @@ export async function getCustomerCase(customerId: string, numberRaw: string, opt
     attachments: files.filter((f) => f.messageId === m.id).map(toAttachment) }));
   return { id: c.id, number: String(c.number), subject: c.subject, categoryLabel: categoryLabel(c.category), intentLabel: intentLabel(c.intent), status: c.status as SupportStatus, statusLabel: st.label, statusHint: st.hint, statusTone: st.tone,
     createdAt: c.createdAt, orderNumber: c.order ? String(c.order.number) : null, aboutReturn: !!c.returnCaseId, unread: hasUnread(c.lastStaffMessageAt, c.customerLastReadAt),
+    product: c.product ? customerProductRef(c.product) : null,
     messages, hasOlder: more, attachmentsLimit: supportConfig.attachments.maxPerMessage };
 }
+
+/** Produto da dúvida (só nome, código e foto — nada de preço, estoque ou custo). */
+const PRODUCT_REF_SELECT = { id: true, name: true, sku: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } as const;
+type ProductRefRow = { id: string; name: string; sku: string; slug: string; status: string; deletedAt: Date | null; category: { name: string } | null; images: { url: string }[] };
+const isPublished = (p: ProductRefRow) => p.status === publicWhere.status && p.deletedAt === null;
+/** Para o CLIENTE: o link para a loja só existe enquanto o produto estiver publicado (sem id interno). */
+const customerProductRef = (p: ProductRefRow) => ({ name: p.name, sku: p.sku, slug: isPublished(p) ? p.slug : null, thumb: toThumb(p) });
+/** Para a EQUIPE: id (link do painel) e a situação, sem custo nem estoque. */
+const staffProductRef = (p: ProductRefRow) => ({ id: p.id, name: p.name, sku: p.sku, slug: p.slug, published: isPublished(p), thumb: toThumb(p) });
 
 /** Marca como lido (monotônico: GREATEST — leitura antiga nunca "desmarca" uma mais nova). */
 export async function markCustomerRead(customerId: string, caseId: string, now = new Date()) {
@@ -325,6 +383,14 @@ export async function supportContextOptions(customerId: string, requested?: stri
     if (extra) orders.unshift(extra);
   }
   return orders.map((o) => ({ number: String(o.number), placedAt: o.placedAt, hasReturn: o.returnCases.length > 0 }));
+}
+
+/** Cartão do produto na tela "Tire sua dúvida": só produto PUBLICADO, pelo slug; formato inválido ou fora da loja = null. */
+export async function productForQuestion(slugRaw: unknown) {
+  const slug = typeof slugRaw === "string" && /^[a-z0-9-]{2,120}$/.test(slugRaw) ? slugRaw : null;
+  if (!slug) return null;
+  const p = await db.product.findFirst({ where: { slug, ...publicWhere }, select: PRODUCT_REF_SELECT });
+  return p ? customerProductRef(p) : null;
 }
 
 /** Atendimento EM ABERTO do cliente sobre um pedido (para o atalho "continuar atendimento" no pedido). */
@@ -604,7 +670,7 @@ export async function getSupportCaseForStaff(user: SessionUser, numberRaw: strin
     priorityOverride: true, priorityOverrideReason: true, priorityOverrideAt: true, priorityOverrideBy: { select: { name: true } },
     customer: { select: { name: true, email: true } }, assignedTo: { select: { id: true, name: true } },
     order: { select: { id: true, number: true, status: true, totalCents: true, placedAt: true } }, quote: { select: { id: true, number: true } },
-    afterSalesRequest: { select: { id: true, type: true, status: true } }, returnCase: { select: { id: true, status: true } } } });
+    afterSalesRequest: { select: { id: true, type: true, status: true } }, returnCase: { select: { id: true, status: true } }, product: { select: PRODUCT_REF_SELECT } } });
   if (!c) throw new NotFoundError("Atendimento");
   const [{ more, msgs, files }, deliveries, history, assignees] = await Promise.all([
     loadThread(c.id, "all", !!opts.all), deliveriesFor(c.id),
@@ -627,6 +693,7 @@ export async function getSupportCaseForStaff(user: SessionUser, numberRaw: strin
     customer: { name: c.customer.name, email: canCustomer ? c.customer.email : null },
     order: c.order ? { number: String(c.order.number), ...(canOrder ? { id: c.order.id, status: c.order.status, totalCents: c.order.totalCents, placedAt: c.order.placedAt } : {}) } : null,
     afterSales: c.afterSalesRequest && canOrder ? c.afterSalesRequest : null, returnCase: c.returnCase && canOrder ? c.returnCase : null,
+    product: c.product ? staffProductRef(c.product) : null,
     assignee: c.assignedTo, assignees,
     messages: msgs.filter((m) => m.visibility === "public").map(toMsg), notes: msgs.filter((m) => m.visibility === "internal").map(toMsg), hasOlder: more,
     deliveries, history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? names.get(h.actorId) ?? "—" : "Sistema" })),

@@ -2,7 +2,7 @@
  * ATENDIMENTO — regras PURAS (sem banco): texto seguro, leitura/não lida, efeito de cada mensagem no estado, decisão de
  * notificação e assunto gerado pelo servidor. Testado em `__tests__/support-model.test.ts`.
  */
-import { categoryLabel, supportConfig, type SupportStatus } from "@config/support";
+import { categoryLabel, PRODUCT_QUESTION, supportConfig, type SupportStatus } from "@config/support";
 
 /**
  * Texto de mensagem: TEXTO SIMPLES. Remove controles (menos quebra de linha/tab), caracteres de direção (bidi — usados
@@ -85,6 +85,14 @@ export function staffConversationSubject(kind: "quote" | "order" | "after_sales"
 export function subjectFor(category: string, orderNumber: string | null, isReturn = false): string {
   if (isReturn && orderNumber) return `Devolução do pedido #${orderNumber}`;
   return orderNumber ? `${categoryLabel(category)} · Pedido #${orderNumber}` : categoryLabel(category);
+}
+
+/** Assunto da dúvida sobre produto (gerado no servidor): "Dúvida sobre <nome>", cortado no limite do banco (CHECK 1–160). */
+export function productQuestionSubject(productName: string): string {
+  const { subjectPrefix, subjectMax } = PRODUCT_QUESTION;
+  const name = productName.replace(/\s+/g, " ").trim() || "produto";
+  const full = `${subjectPrefix}${name}`;
+  return full.length > subjectMax ? `${full.slice(0, subjectMax - 1).trimEnd()}…` : full;
 }
 
 /** Trecho curto da última mensagem (só painel). */

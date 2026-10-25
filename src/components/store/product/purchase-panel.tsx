@@ -15,6 +15,8 @@ type Props = {
   leadTimeDays: number | null; whatsappUrl: string | null; productName: string;
   /** página de exemplo (dev): nada é enviado ao servidor; compra e frete desativados com aviso. */
   demo?: boolean;
+  /** "Tire sua dúvida sobre este produto" (PR 1): conversa particular do Atendimento ligada ao produto; logo abaixo da compra */
+  askHref?: string;
 };
 
 const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
@@ -25,7 +27,7 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
-export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false }: Props) {
+export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
   const offer = offers.find((o) => o.id === offerId);
@@ -196,6 +198,11 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
           <Link href={quoteHref} className="st-btn st-btn-secondary min-h-11 text-sm"><PackageSearch className="h-4 w-4" aria-hidden />Pedir ajuda técnica</Link>
         </div>
       </div>}
+
+    {askHref && <div className="grid gap-1.5">
+      <Link href={askHref} className="st-btn st-btn-secondary min-h-12 w-full text-[0.95rem]"><MessageCircle className="h-4 w-4" aria-hidden />Tire sua dúvida sobre este produto</Link>
+      <p className="text-center text-sm text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
+    </div>}
 
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
 

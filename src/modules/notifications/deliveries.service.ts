@@ -23,8 +23,11 @@ type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
 const RETRYABLE: DeliveryError[] = ["send_failed", "not_configured"];
 
-/** Enfileira (idempotente pelo `eventKey`). Chame DENTRO da transação que criou o fato. */
-export async function enqueueDelivery(tx: Tx, d: { eventKey: string; template: SupportTemplate; entityType: "support_case"; entityId: string }, now = new Date()) {
+/**
+ * Enfileira (idempotente pelo `eventKey`). Chame DENTRO da transação que criou o fato. `owner_product_doubt` = aviso à LOJA de uma
+ * dúvida nova sobre produto (montado em `owner-notices.ts`, sem o texto).
+ */
+export async function enqueueDelivery(tx: Tx, d: { eventKey: string; template: SupportTemplate | "owner_product_doubt"; entityType: "support_case"; entityId: string }, now = new Date()) {
   // tempos pelo relógio da APLICAÇÃO (o claim compara com ele): misturar com now() do banco deixava a entrega presa
   // em "pending" quando o relógio do Postgres/Docker estava à frente (achado dos testes; mesma classe do risco da 23C.2)
   await tx.notificationDelivery.createMany({ data: [{ ...d, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });

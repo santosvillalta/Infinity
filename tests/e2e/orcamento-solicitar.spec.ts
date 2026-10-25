@@ -97,7 +97,8 @@ test("entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e ed
 
 test("entrada por produto: contexto visível, sem pedir descrição de novo", async ({ page }) => {
   await page.goto("/p/pixel-led-p3-9-outdoor"); await page.waitForLoadState("networkidle");
-  const href = await page.getByRole("link", { name: /Pedir ajuda/ }).first().getAttribute("href");
+  // PR 1 (dúvida sobre produto): "Pedir ajuda" do quadro de ajuda virou "Tire sua dúvida"; a entrada do orçamento por produto segue no painel de compra
+  const href = await page.getByRole("link", { name: /Peça um orçamento/ }).first().getAttribute("href");
   expect(href).toMatch(/^\/orcamento\?produto=[0-9a-f-]{36}$/);
   await page.goto(href!); await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 2, name: "Confirme o produto e a quantidade" })).toBeVisible();
