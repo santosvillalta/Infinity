@@ -1,0 +1,30 @@
+# DEPOIS (Linux) — acompanhamento da conferência do #132 (BAIXA-1/3/4/5); node:22-bookworm-slim, CI=1, script/flock de verdade, com o deploy-heredocs, 2026-10-25T02:23:01-03:00
+ ✓ config/__tests__/deploy-pagamento.test.ts (52 tests) 82869ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > palavra errada (sim, homologar minúsculo, vazio) ⇒ nada muda 833ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (token vazio) ⇒ nada muda, nem pergunta a palavra 2027ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (segredo do webhook vazio) ⇒ nada muda, nem pergunta a palavra 2020ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada vazia) ⇒ nada muda, nem pergunta a palavra 2081ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (conta esperada não numérica) ⇒ nada muda, nem pergunta a palavra 2028ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (já em produção) ⇒ nada muda, nem pergunta a palavra 2020ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (homologação já registrada) ⇒ nada muda, nem pergunta a palavra 2025ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (APP_ENV estranho) ⇒ nada muda, nem pergunta a palavra 2031ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada (cobrança direta ligada) ⇒ nada muda, nem pergunta a palavra 2022ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: loja ABERTA (senha de porta comentada/desligada) ⇒ venda real só com a loja fechada 2029ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: site do nginx ilegível ⇒ venda real só com a loja fechada 2026ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: location / aberto e auth_basic em outro bloco ⇒ venda real só com a loja fechada 2022ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: um dos location / sem senha ⇒ venda real só com a loja fechada 2022ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao recusada: sem nenhum location / ⇒ venda real só com a loja fechada 2024ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > homologacao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer 2033ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > trava ocupada (atualização rodando) ⇒ nada muda; no desligar avisa que o pagamento CONTINUA LIGADO 40037ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > reinício falha (compose up) ⇒ código 1; o arquivo foi trocado e a mensagem diz isso 673ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com DESLIGAR ⇒ flag e cobrança direta 'false', APP_ENV vazio; token, conta e ambiente ficam; ALERTA some 340ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com linha fora do formato ⇒ recusa e diz que o pagamento CONTINUA LIGADO 2025ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já diz DESLIGADO mas a loja RODANDO não ⇒ desligar não sai com 'já está desligado': reinicia e confere 305ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > site GERADO pelo 05-proxy.sh: loja fechada ⇒ homologacao liga; com a senha do location / comentada ⇒ recusa 2341ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > corrida: outra sessão liga a homologação enquanto o desligar espera a palavra ⇒ o desligar REGRAVA sob a trava e desliga de verdade 351ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado e a loja rodando NÃO pôde ser lida (parada de propósito) ⇒ não sobe a loja, diz que não leu 2024ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > recusas do desligar (sudo, sem terminal, palavra errada) dizem que o pagamento CONTINUA LIGADO 302ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já desligado (arquivo E loja rodando) ⇒ nada muda, sem reinício (só lê a loja rodando) 2022ms
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests) 11ms
+ Test Files  2 passed (2)
+      Tests  54 passed (54)

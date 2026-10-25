@@ -66,13 +66,14 @@ modo() { # on amb appenv direta
 }
 
 # Compara o arquivo com a loja RODANDO (o arquivo só vale depois do reinício): lê as 4 chaves sem segredo do contêiner do app.
-# IGUAL=1 só quando bate; RODANDO_MSG diz o que foi visto.
+# IGUAL=1 só quando bate; LIDO=1 quando a loja rodando respondeu; RODANDO_MSG diz o que foi visto.
 conferir_rodando() {
   local on amb appenv direta rodando r1 r2 r3 r4
   ler CHECKOUT_PRO_ENABLED; on="$V"; ler MP_EXPECTED_ENVIRONMENT; amb="$V"; ler APP_ENV; appenv="$V"; ler PAYMENT_DIRECT_CHARGE_ENABLED; direta="$V"
-  ARQ_MSG="$(modo "$on" "$amb" "$appenv" "$direta")"; IGUAL=""
+  ARQ_MSG="$(modo "$on" "$amb" "$appenv" "$direta")"; IGUAL=""; LIDO=""
   if rodando="$(cd "$APP" && "${DC[@]}" exec -T app printenv CHECKOUT_PRO_ENABLED MP_EXPECTED_ENVIRONMENT APP_ENV PAYMENT_DIRECT_CHARGE_ENABLED 2>/dev/null)" \
      && [ "$(printf '%s\n' "$rodando" | grep -c '')" = 4 ]; then
+    LIDO=1
     { read -r r1; read -r r2; read -r r3; read -r r4; } <<<"$rodando"
     if [ "$r1|$r2|$r3|$r4" = "$on|$amb|$appenv|$direta" ]; then IGUAL=1; RODANDO_MSG="Na loja rodando: igual ao arquivo"
     else RODANDO_MSG="ATENÇÃO — na loja RODANDO: $(modo "$r1" "$r2" "$r3" "$r4"). O arquivo só vale depois do reinício: chame o técnico"; fi
@@ -94,9 +95,9 @@ mostrar() {
 if [ "$ACAO" = "estado" ]; then mostrar; exit 0; fi
 
 # com sudo, o arquivo novo nasceria do root (600) e a loja (usuário infinity) não o leria mais
-[ "$(id -u)" -ne 0 ] || { echo "rode sem sudo (como o usuário infinity): com sudo o .env.production ficaria do root — nada mudou"; exit 2; }
-[ -t 0 ] || { echo "rode num terminal (ssh -t ...): a palavra de confirmação precisa ser digitada — nada mudou"; exit 2; }
-[ -w "$ARQ" ] || { echo "sem permissão para gravar $ARQ — nada mudou"; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "rode sem sudo (como o usuário infinity): com sudo o .env.production ficaria do root — $NADA"; exit 2; }
+[ -t 0 ] || { echo "rode num terminal (ssh -t ...): a palavra de confirmação precisa ser digitada — $NADA"; exit 2; }
+[ -w "$ARQ" ] || { echo "sem permissão para gravar $ARQ — $NADA"; exit 1; }
 
 ler CHECKOUT_PRO_ENABLED; ON="$V"; ler APP_ENV; APPENV="$V"; ler PAYMENT_DIRECT_CHARGE_ENABLED; DIRETA="$V"
 if [ "$ACAO" = "homologacao" ]; then
@@ -128,9 +129,15 @@ else
     # o arquivo já diz desligado; só sai se a loja RODANDO também disser (arquivo trocado sem reinício = ainda vende)
     conferir_rodando
     if [ -n "$IGUAL" ]; then echo "o pagamento online já está desligado — nada mudou"; exit 0; fi
+    # sem resposta da loja (ex.: parada de propósito pelo técnico): o arquivo já está desligado; NÃO sobe a loja
+    if [ -z "$LIDO" ]; then
+      echo "o arquivo já diz DESLIGADO e não consegui ler a loja rodando (ela pode estar parada de propósito): nada mudou e"
+      echo "não reiniciei. Se a loja estiver no ar, chame o técnico."; exit 0
+    fi
     echo "$RODANDO_MSG"
-    echo "O arquivo já diz DESLIGADO, mas a loja rodando não: vai só REINICIAR a loja para valer."
-    TROCA=""
+    # o TROCA fica: regravar os mesmos valores SOB A TRAVA é idempotente e desfaz uma homologação ligada por outra sessão
+    # enquanto esta esperava a palavra (nunca "só reiniciar" a partir de uma leitura de antes da trava)
+    echo "O arquivo já diz DESLIGADO, mas a loja rodando não: vai regravar DESLIGADO e reiniciar a loja para valer."
   fi
   echo "Vai DESLIGAR o pagamento online: nenhum link de pagamento NOVO. Link aberto há menos de 30 minutos ainda aparece e pode"
   echo "ser pago; o que já estava em andamento continua sendo acompanhado (as chaves do Mercado Pago ficam)."
@@ -139,7 +146,7 @@ fi
 printf 'Para confirmar, digite %s e tecle Enter: ' "$PALAVRA_CERTA"
 IFS= read -r PALAVRA || PALAVRA=""
 PALAVRA="${PALAVRA%$'\r'}"
-[ "$PALAVRA" = "$PALAVRA_CERTA" ] || { echo "palavra diferente de $PALAVRA_CERTA — nada mudou"; exit 1; }
+[ "$PALAVRA" = "$PALAVRA_CERTA" ] || { echo "palavra diferente de $PALAVRA_CERTA — $NADA"; exit 1; }
 
 # uma operação por vez: a mesma trava do infinity-atualizar e do reinício do infinity-segredo (o reinício também dispara o migrate)
 { [ -e "$LOCK" ] && [ -w "$LOCK" ]; } || { [ ! -e "$LOCK" ] && [ -w "$BASE" ]; } || { echo "sem permissão na trava $LOCK — $NADA"; exit 1; }
@@ -148,25 +155,22 @@ flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $N
 # de novo, já com a trava: uma atualização pode ter falhado enquanto a palavra era digitada
 if [ "$ACAO" = "homologacao" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
 
-if [ -n "$TROCA" ]; then
-  # troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
-  tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
-  trap 'rm -f "$tmp"' EXIT
-  trap 'exit 130' INT TERM HUP
-  TROCA="$TROCA" awk 'BEGIN{ n=split(ENVIRON["TROCA"], t, " "); for(i=1;i<=n;i++){ k=substr(t[i],1,index(t[i],"=")-1); v[k]=substr(t[i],index(t[i],"=")+1) } }
-    { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp"
-  [ "$(grep -c '' < "$tmp")" = "$(grep -c '' < "$ARQ")" ] || { echo "o arquivo novo saiu com outro número de linhas — nada mudou (chame o técnico)"; exit 1; }
-  for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo "a troca de ${par%%=*} não conferiu — nada mudou (chame o técnico)"; exit 1; }; done
-  # o ALERTA vem ANTES da troca: uma queda entre os dois deixa no máximo um aviso a mais, nunca venda sem aviso
-  if [ "$ACAO" = "homologacao" ]; then
-    { mkdir -p "$(dirname "$ALERTA_HOM")" && printf 'pagamento online em HOMOLOGAÇÃO (venda REAL com a loja fechada) desde %s — ao terminar a compra-teste: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_HOM"; } 2>/dev/null \
-      || { echo "não consegui gravar o ALERTA ($ALERTA_HOM) — nada mudou (chame o técnico)"; exit 1; }
-  fi
-  mv "$tmp" "$ARQ" || { echo "não consegui trocar o .env.production — nada mudou; se o ALERTA ficou, rode infinity-pagamento desligar"; exit 1; }
-  echo "gravado."
+# troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
+tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 130' INT TERM HUP
+TROCA="$TROCA" awk 'BEGIN{ n=split(ENVIRON["TROCA"], t, " "); for(i=1;i<=n;i++){ k=substr(t[i],1,index(t[i],"=")-1); v[k]=substr(t[i],index(t[i],"=")+1) } }
+  { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp"
+[ "$(grep -c '' < "$tmp")" = "$(grep -c '' < "$ARQ")" ] || { echo "o arquivo novo saiu com outro número de linhas — $NADA; chame o técnico"; exit 1; }
+for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo "a troca de ${par%%=*} não conferiu — $NADA; chame o técnico"; exit 1; }; done
+# o ALERTA vem ANTES da troca: uma queda entre os dois deixa no máximo um aviso a mais, nunca venda sem aviso
+if [ "$ACAO" = "homologacao" ]; then
+  { mkdir -p "$(dirname "$ALERTA_HOM")" && printf 'pagamento online em HOMOLOGAÇÃO (venda REAL com a loja fechada) desde %s — ao terminar a compra-teste: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_HOM"; } 2>/dev/null \
+    || { echo "não consegui gravar o ALERTA ($ALERTA_HOM) — nada mudou (chame o técnico)"; exit 1; }
 fi
-SO_REINICIO=""; [ -n "$TROCA" ] || SO_REINICIO=" (só reinício)"
-printf '%s %s%s por %s\n' "$(date -Iseconds)" "$ACAO" "$SO_REINICIO" "${SUDO_USER:-${USER:-?}}" >> "$REG" 2>/dev/null || echo "AVISO: não consegui anotar em $REG"
+mv "$tmp" "$ARQ" || { echo "não consegui trocar o .env.production — $NADA; se o ALERTA ficou, rode infinity-pagamento desligar"; exit 1; }
+echo "gravado."
+printf '%s %s por %s\n' "$(date -Iseconds)" "$ACAO" "${SUDO_USER:-${USER:-?}}" >> "$REG" 2>/dev/null || echo "AVISO: não consegui anotar em $REG"
 
 if [ -e "$INCOMPLETO" ]; then
   echo "há uma atualização que NÃO terminou (ALERTA) — NÃO reiniciei: a mudança só vale quando a loja reiniciar."
@@ -193,6 +197,7 @@ echo "loja reiniciada."
 if [ "$ACAO" = "desligar" ]; then
   # o ALERTA só some quando a loja RODANDO confirma o desligamento
   conferir_rodando
-  if [ -n "$IGUAL" ]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento pode CONTINUAR LIGADO na loja rodando — chame o técnico"; exit 1; fi
+  # apaga o ALERTA só se o arquivo (relido agora) E a loja rodando estão DESLIGADOS
+  if [ -n "$IGUAL" ] && [[ "$ARQ_MSG" == DESLIGADO* ]]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento pode CONTINUAR LIGADO na loja rodando — chame o técnico"; exit 1; fi
 fi
 mostrar

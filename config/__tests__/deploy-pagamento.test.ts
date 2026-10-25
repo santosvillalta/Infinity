@@ -19,6 +19,8 @@ const SCRIPT = path.join(ROOT, "scripts/deploy/pagamento.sh");
 const PROXY = path.join(ROOT, "scripts/deploy/05-proxy.sh");
 const HAS_SCRIPT = process.platform !== "win32" && spawnSync("bash", ["-c", "command -v script"]).status === 0;
 const HAS_FLOCK = spawnSync("bash", ["-c", "command -v flock"]).status === 0;
+const REAL_FLOCK = HAS_FLOCK ? spawnSync("bash", ["-c", "command -v flock"], { encoding: "utf8" }).stdout.trim() : "";
+const GERAR_SITE = path.join(ROOT, "docs/evidence/mercadopago-homologacao/gerar.sh");   // o site do 05-proxy.sh, como na prova
 
 // valores FALSOS, só para provar que nunca aparecem na tela nem no registro
 const TOKEN = "APP_USR-0000-token-falso-de-teste-9999";
@@ -59,7 +61,11 @@ beforeEach(() => {
     // só com FAKE_ROOT devolve 0 (simula `sudo infinity-pagamento …`). O resto vai para o `id` de verdade
     ["id", "#!/usr/bin/env bash\nif [ \"$1\" = \"-u\" ]; then if [ -n \"$FAKE_ROOT\" ]; then echo 0; else echo 1000; fi; exit 0; fi\nexec /usr/bin/id \"$@\"\n"],
   ];
-  if (!HAS_FLOCK) fakes.push(["flock", "#!/usr/bin/env bash\nexit 0\n"]);
+  // flock: o de verdade quando existe (Linux/CI), com um gancho FAKE_FLOCK_HOOK que roda ANTES de pegar a trava — simula outra
+  // sessão mexendo no arquivo enquanto esta esperava a palavra; no Git Bash do Windows, um falso que sempre deixa passar
+  fakes.push(["flock", HAS_FLOCK
+    ? `#!/usr/bin/env bash\n[ -z "$FAKE_FLOCK_HOOK" ] || bash -c "$FAKE_FLOCK_HOOK"\nexec ${REAL_FLOCK} "$@"\n`
+    : "#!/usr/bin/env bash\n[ -z \"$FAKE_FLOCK_HOOK\" ] || bash -c \"$FAKE_FLOCK_HOOK\"\nexit 0\n"]);
   for (const [name, body] of fakes) { writeFileSync(path.join(bin, name), body); chmodSync(path.join(bin, name), 0o755); }
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -421,6 +427,59 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(r.out).toContain("só vale quando a loja reiniciar");
       expect(r.out).toContain("o pagamento CONTINUA LIGADO");
       expect(alertaHom()).toBe(true);
+    });
+
+    it("site GERADO pelo 05-proxy.sh: loja fechada ⇒ homologacao liga; com a senha do location / comentada ⇒ recusa", () => {
+      const gerado = path.join(dir, "gerado");
+      const g = spawnSync("bash", [GERAR_SITE, PROXY, gerado], { encoding: "utf8" });
+      expect(g.status, g.stderr).toBe(0);
+      const site = path.join(gerado, "conf.d/site.conf");
+      const ok = runTty(["homologacao"], "HOMOLOGAR\n", { NGINX_SITE: site });
+      expect(ok.code, ok.out).toBe(0);
+      expect(envFile()).toContain("APP_ENV='homologation'");
+      setEnv({}); writeFileSync(path.join(dir, "rodando"), envFile()); rmSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"));
+      writeFileSync(site, readFileSync(site, "utf8").replace('    auth_basic "Infinity - acesso restrito";', '    # auth_basic "Infinity - acesso restrito";'));
+      const aberto = runTty(["homologacao"], "HOMOLOGAR\n", { NGINX_SITE: site });
+      expect(aberto.code, aberto.out).toBe(1);
+      expect(aberto.out).toContain("senha de porta do site não está ligada");
+    });
+
+    it("corrida: outra sessão liga a homologação enquanto o desligar espera a palavra ⇒ o desligar REGRAVA sob a trava e desliga de verdade", () => {
+      // arquivo já desligado, loja rodando ligada (caminho "só reiniciar"); no flock, outra sessão põe homologação + ALERTA
+      writeFileSync(path.join(dir, "rodando"), envText({ ...BASE_ENV, ...LIGADO }));
+      writeFileSync(path.join(dir, "ligado.env"), envText({ ...BASE_ENV, ...LIGADO }));
+      const gancho = `cp "${path.join(dir, "ligado.env")}" "${path.join(app, ".env.production")}"; echo x > "${path.join(base, "alertas/ALERTA-pagamento-homologacao")}"`;
+      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_FLOCK_HOOK: gancho });
+      expect(r.code, r.out).toBe(0);
+      expect(envFile()).toContain("CHECKOUT_PRO_ENABLED='false'");
+      expect(envFile()).toContain("APP_ENV=''");
+      expect(r.out).toContain("No arquivo: DESLIGADO");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+      expect(alertaHom()).toBe(false);
+    });
+
+    it("ALERTA velho com o arquivo desligado ⇒ desligar regrava, reinicia e só então apaga o ALERTA", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"), "x");
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      expect(calls()).toContain("up -d --no-build app worker backup");
+      expect(alertaHom()).toBe(false);
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+    });
+
+    it("arquivo já desligado e a loja rodando NÃO pôde ser lida (parada de propósito) ⇒ não sobe a loja, diz que não leu", () => {
+      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_EXEC_RC: "1" });
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain("não consegui ler a loja rodando");
+      expect(r.out).not.toContain("a loja rodando não:");
+      expect(calls()).not.toContain("up -d");
+    });
+
+    it("recusas do desligar (sudo, sem terminal, palavra errada) dizem que o pagamento CONTINUA LIGADO", () => {
+      ligado();
+      expect(run(["desligar"], { FAKE_ROOT: "1" }).out).toContain("o pagamento CONTINUA LIGADO");
+      expect(run(["desligar"], {}, "DESLIGAR\n").out).toContain("o pagamento CONTINUA LIGADO");
+      expect(runTty(["desligar"], "sim\n").out).toContain("o pagamento CONTINUA LIGADO");
     });
 
     it("já desligado (arquivo E loja rodando) ⇒ nada muda, sem reinício (só lê a loja rodando)", () => {
