@@ -86,7 +86,8 @@ a `"withdrawal"`.
   (é o valor que a lei manda devolver; continua decidido e executado por uma pessoa, com reautenticação).
 - Relatórios: frete de pedido com cupom de frete grátis passa a ser receita 0 (era cobrado indevidamente).
 - Telas: só a frase nova ao aplicar cupom sem conta, "Grátis" no frete da revisão com cupom de frete grátis e, no painel
-  (pós-venda → "Reembolsar devolução"), a explicação do teto ("já inclui a parte do frete de ida; não lance de novo como ajuste").
+  (pós-venda → "Reembolsar devolução"), a explicação do teto e o quadro de impacto ("Na operação", `config/admin-actions.ts`):
+  "já inclui a parte do frete de ida; não lance de novo como ajuste". Capturas antes/depois: `coordenacao/capturas/r146-cupom-frete/`.
 - E-mails: nenhum muda (não mostram o frete).
 
 ## 6. Autorrevisão (Opus, `infinity-reviewer` + `infinity-financial-review`, só leitura)
