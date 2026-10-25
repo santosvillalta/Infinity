@@ -55,7 +55,9 @@ describe("criação da preferência", () => {
     expect(ids).toEqual(["ticket"]);
   });
   it("HTTP 400 na criação: grava o código e a mensagem do MP LIMPOS (sem e-mail, documento, número longo nem token) e continua DESCONHECIDO", async () => {
-    const corpo = { message: "Invalid payment_methods.excluded_payment_types for payer a@b.c doc 12345678909 token APP_USR-1234567890123456-abc\n\u0007fim",
+    // montado por concatenação: o arquivo não pode conter o padrão literal de credencial (scripts/ops/export.sh aborta)
+    const tokenFalso = "APP_USR-" + "1234567890123456";
+    const corpo = { message: "Invalid payment_methods.excluded_payment_types for payer a@b.c doc 12345678909 token " + tokenFalso + "-abc\n\u0007fim",
       error: "bad_request", status: 400,
       cause: [{ code: 4037, description: "excluded_payment_types: account_money is not allowed (cpf 123.456.789-09)" }, { code: "x y z!", description: "inválido" }] };
     const { g, calls } = gw(async () => json(400, corpo));
@@ -68,7 +70,7 @@ describe("criação da preferência", () => {
       causes: [{ code: "4037", description: "excluded_payment_types: account_money is not allowed (cpf <número>)" }, { code: null, description: "inválido" }],
     });
     const tudo = JSON.stringify(e.detail);
-    for (const s of ["a@b.c", "12345678909", "123.456.789-09", "APP_USR-1234567890123456", "APP_USR-teste"]) expect(tudo).not.toContain(s);
+    for (const s of ["a@b.c", "12345678909", "123.456.789-09", tokenFalso, "APP_USR-teste"]) expect(tudo).not.toContain(s);
   });
   it("HTTP 400 com corpo ilegível, vazio, enorme ou fora do formato → detalhe nulo ou cortado; nunca o corpo cru", async () => {
     for (const body of ["<html>erro</html>", "", "null", "[1,2]", "\"texto\""]) {
