@@ -131,6 +131,35 @@ describe("Etapa 13 — frete", () => {
     }
   });
 
+  it("Melhor Envio: em produção, sandbox é RECUSADO (não chama a API nem conta como configurado); produção real segue", async () => {
+    const pkgs = [{ weightGrams: 2000, heightMm: 50, widthMm: 100, lengthMm: 150, quantity: 1, unitPriceCents: 4975 }];
+    const input = { originZip: "01001000", destinationZip: "04567000", packages: pkgs, subtotalCents: 4975 };
+    const urls: string[] = [];
+    const f = (async (url: string) => { urls.push(url);
+      return new Response(JSON.stringify([{ id: 1, name: "PAC", company: { name: "Correios" }, price: "10.00", delivery_time: 3 }]), { status: 200 }); }) as unknown as typeof fetch;
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("APP_ENV", "");
+    try {
+      // token de sandbox colado por engano no servidor: o preço do sandbox nunca chega ao cliente real
+      const sandbox = new MelhorEnvioProvider("token", true, f);
+      expect(sandbox.isConfigured()).toBe(false);
+      expect(await sandbox.quote(input)).toEqual([]);
+      expect(urls).toEqual([]);
+      const real = new MelhorEnvioProvider("token", false, f);
+      expect(real.isConfigured()).toBe(true);
+      expect(await real.quote(input)).toHaveLength(1);
+      expect(urls).toEqual(["https://melhorenvio.com.br/api/v2/me/shipment/calculate"]);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("Melhor Envio: e-mail acima de 254 caracteres não vai no User-Agent", async () => {
+    const headers: Record<string, string>[] = [];
+    const f = (async (_u: string, init: RequestInit) => { headers.push(init.headers as Record<string, string>); return new Response("[]", { status: 200 }); }) as unknown as typeof fetch;
+    const pkgs = [{ weightGrams: 2000, heightMm: 50, widthMm: 100, lengthMm: 150, quantity: 1, unitPriceCents: 4975 }];
+    const longo = `a@${"b".repeat(250)}.com`;
+    await new MelhorEnvioProvider("token", false, f, longo).quote({ originZip: "01001000", destinationZip: "04567000", packages: pkgs, subtotalCents: 4975 });
+    expect(headers[0]["User-Agent"]).toBe("Infinity Technology");
+  });
+
   it("Melhor Envio: banco fora ao ler o e-mail de contato ⇒ a cotação segue, com o User-Agent só com o nome", async () => {
     const Settings = await import("@/modules/settings/settings.service");
     const spy = vi.spyOn(Settings, "getSetting").mockRejectedValueOnce(new Error("banco fora"));

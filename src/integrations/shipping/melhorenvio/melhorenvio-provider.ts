@@ -2,6 +2,7 @@ import type { ShippingProvider, QuoteInput, ShippingOption } from "@/modules/shi
 import { env } from "@config/env";
 import { shippingConfig } from "@config/shipping";
 import { getSetting } from "@/modules/settings/settings.service";
+import { isProductionRuntime } from "@/lib/runtime-env";
 
 /**
  * Melhor Envio — cotação real (`POST /api/v2/me/shipment/calculate`, docs oficiais consultadas na Etapa 2).
@@ -17,7 +18,7 @@ function bareEmail(v: string | null | undefined) {
   const s = String(v ?? "").trim();
   const m = /<([^<>]+)>\s*$/.exec(s);
   const e = (m ? m[1] : s).trim();
-  return HEADER_EMAIL.test(e) ? e : null;
+  return e.length <= 254 && HEADER_EMAIL.test(e) ? e : null;
 }
 
 export class MelhorEnvioProvider implements ShippingProvider {
@@ -25,7 +26,9 @@ export class MelhorEnvioProvider implements ShippingProvider {
   constructor(private readonly token?: string, private readonly sandbox = env.ME_SANDBOX, private readonly fetchImpl: typeof fetch = fetch,
     private readonly emailFrom: string = env.EMAIL_FROM) {}
   private baseUrl() { return this.sandbox ? "https://sandbox.melhorenvio.com.br" : "https://melhorenvio.com.br"; }
-  isConfigured() { return !!(this.token ?? env.ME_CLIENT_SECRET); }
+  /** Sandbox em produção é recusado: um token de sandbox colado por engano nunca cobra o preço do sandbox de cliente real. */
+  private sandboxInProduction() { return this.sandbox && isProductionRuntime(); }
+  isConfigured() { return !this.sandboxInProduction() && !!(this.token ?? env.ME_CLIENT_SECRET); }
   /**
    * User-Agent EXIGIDO pela documentação oficial: nome da aplicação + e-mail de contato técnico ("Aplicação (email)").
    * Preferido: o e-mail de contato da loja (Painel → Empresa, `store.email`); sem ele, o remetente do e-mail transacional
@@ -38,7 +41,7 @@ export class MelhorEnvioProvider implements ShippingProvider {
 
   async quote(input: QuoteInput): Promise<ShippingOption[]> {
     const token = this.token ?? env.ME_CLIENT_SECRET;
-    if (!token) return [];
+    if (!token || this.sandboxInProduction()) return [];
     const userAgent = await this.userAgent().catch(() => "Infinity Technology");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), shippingConfig.quoteTimeoutMs);

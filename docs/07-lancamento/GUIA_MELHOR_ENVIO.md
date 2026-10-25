@@ -54,8 +54,15 @@ Um comando por vez. Em cada um, o servidor pergunta o valor. Você cola com o **
    têm de estar READY) sem ver o token.
 
 **Se algo der errado** (token vazado, colado no lugar errado): no painel do Melhor Envio, apague o token `Loja Infinity`
-(**Permissões de acesso**), gere outro e cole com o `infinity-segredo ME_CLIENT_SECRET`. O antigo deixa de valer na hora. Para
-desligar a cotação, apague o token no painel do Melhor Envio: a loja volta para a tabela própria e a retirada.
+(**Permissões de acesso**), gere outro e cole com o `infinity-segredo ME_CLIENT_SECRET`. O antigo deixa de valer na hora.
+
+**Para desligar a cotação**, são dois passos:
+1. No painel do Melhor Envio, apague o token `Loja Infinity`. A cotação para na hora e a loja volta para a tabela própria e a
+   retirada.
+2. Peça ao técnico, por escrito, para apagar a linha `ME_CLIENT_SECRET` do servidor e reiniciar a loja. Assim a prontidão
+   não mostra um token que já não vale.
+
+Não ponha o `ME_SANDBOX` de volta em `true`: no servidor de verdade a loja recusa o sandbox de propósito.
 
 ---
 
@@ -69,6 +76,9 @@ desligar a cotação, apague o token no painel do Melhor Envio: a loja volta par
 - **Prontidão:** em runtime de produção, token presente com `ME_SANDBOX` diferente de `false` deixa `MELHOR_ENVIO` **BLOCKED**,
   e o Melhor Envio **não conta** como "Frete cotável". Com `false`, os dois ficam READY (se houver CEP de origem). Fora de
   produção (máquina local), o sandbox continua só aviso.
+- **O provider recusa o sandbox em produção** (`melhorenvio-provider.ts`): em runtime de produção (`isProductionRuntime`),
+  com sandbox, `isConfigured()` é false e `quote()` devolve vazio **sem chamar a API**. Um token de sandbox colado por engano
+  nunca cobra o preço do sandbox de cliente real: o checkout cai na tabela própria ou na retirada, e a prontidão fica BLOCKED.
 - **User-Agent:** a documentação oficial exige "nome da aplicação + e-mail de contato técnico", no formato
   `Aplicação (email)` ([Introdução da API](https://docs.melhorenvio.com.br/reference/introducao-api-melhor-envio),
   [FAQ](https://docs.melhorenvio.com.br/reference/faq)). Antes ia só `Infinity Technology Store`. Agora vai
@@ -84,8 +94,12 @@ desligar a cotação, apague o token no painel do Melhor Envio: a loja volta par
   mas pode custar venda: daí o lembrete da validade no §2. Ideia para depois: contar as falhas de cotação e avisar o dono.
 - **Valor fora de `true`/`false` em `ME_SANDBOX`** (só por edição manual do arquivo, porque o `infinity-segredo` recusa): o
   `config/env.ts` (`z.enum`) **recusa na subida** e derruba app, worker e prontidão. Lado seguro, mas a loja fica fora do ar.
-- **Volta:** apagar o token no painel do Melhor Envio (efeito imediato) ou pôr `ME_SANDBOX` de volta a `true`. Reverter o PR
-  devolve o User-Agent antigo e o aviso antigo da prontidão. Não há migration.
-- **Testes:** `tests/db/melhor-envio-readiness.test.ts` (prontidão), `tests/db/shipping.test.ts` (User-Agent, URL de
-  produção × sandbox) e `config/__tests__/deploy-segredo.test.ts` (lista fechada e valores do `ME_SANDBOX`). Provas em
+- **Desligar:** revogar o token no painel do Melhor Envio (efeito imediato: a cotação devolve vazio) **e** o técnico, com
+  autorização escrita do dono, apagar a linha `ME_CLIENT_SECRET` do `.env.production` e reiniciar
+  (`infinity-compose up -d --no-build app worker backup`). O `infinity-segredo` não apaga (recusa valor vazio). **Não** usar
+  `ME_SANDBOX=true` para desligar: em produção o provider recusa o sandbox e a prontidão fica BLOCKED.
+- **Volta do PR:** reverter devolve o User-Agent antigo, o aviso antigo da prontidão e o provider sem a recusa do sandbox.
+  Não há migration.
+- **Testes:** `tests/db/melhor-envio-readiness.test.ts` (prontidão), `tests/db/shipping.test.ts` (User-Agent, e-mail até 254
+  caracteres, URL de produção × sandbox, sandbox recusado em produção) e `config/__tests__/deploy-segredo.test.ts` (lista fechada e valores do `ME_SANDBOX`). Provas em
   `docs/evidence/melhor-envio/`.
