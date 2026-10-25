@@ -453,6 +453,26 @@ Os testes de banco novos rodam no CI (PC do dono com a fila cheia em 24/10).
 Ideia nova para `infinity-security-review` (roteiro "upload malicioso"): rota de upload sob o matcher do middleware Node — o Next guarda até
 `middlewareClientMaxBodySize` na memória e corta o corpo. Vai para a coordenação (vigilância).
 
+## 10. PR 2 — a loja (`/manutencao` nova, card de antes e depois, página do trabalho, início, SEO)
+
+Segue as prévias aprovadas ("prévia sim", 24/10) e o §5.3–§5.6. **Entra junto com o PR 1** (os textos do painel falam da loja).
+
+| Peça | Onde |
+|---|---|
+| Leitura pública (só publicado; endereço da rota pública, nunca chave) | `src/modules/portfolio/portfolio.public-repo.ts` (+ `portfolio-files.ts`, compartilhado com o painel) |
+| Arquivo público (tipo do banco, `nosniff`, sandbox, Range em fluxo, `public, max-age=3600`) | `src/app/(storefront)/manutencao/trabalhos/midia/[id]/route.ts` |
+| Textos da página (fonte única: página, mensagens do WhatsApp e JSON-LD) | `config/maintenance-page.ts`; os **pacotes** vêm do que o dono salva no painel (§11, `maintenance-plans.public-repo.ts`), e a resposta da preventiva nas perguntas sai deles (nunca contradiz a edição) |
+| Página nova | `src/app/(storefront)/manutencao/page.tsx` (+ `components/store/symptom-art.tsx`) |
+| Card e vídeo | `components/store/portfolio-card.tsx` (fotos reais; ilustração só sem foto), `components/store/portfolio-video.tsx` (sem som, toca ao tocar, "Pausar" à vista) |
+| Página do trabalho | `src/app/(storefront)/manutencao/trabalhos/[slug]/page.tsx` (404 se não publicado; trilha e JSON-LD de breadcrumb) |
+| Início | `src/app/(storefront)/page.tsx` (até 3 publicados, "Ver todos os trabalhos") |
+| SEO | `maintenanceServiceJsonLd` e `faqJsonLd` (sem preço), sitemap com a página de cada trabalho publicado, lista de páginas indexáveis no teste, `media-src 'self'` na CSP |
+| Prévia do card no cadastro | `src/app/(admin)/admin/trabalhos/[id]/page.tsx` (o mesmo `PortfolioCard`) |
+
+Provas: `docs/evidence/trabalhos-loja/before.log` (testes falhando antes) e `after.log` (56 testes + CSP). Capturas ANTES (loja de
+hoje, em `next dev`, sem número de WhatsApp configurado) e DEPOIS (com trabalhos de EXEMPLO e um número fictício no banco `_test`) em
+`capturas/arq10-pr2/` da coordenação. Em produção, sem trabalho publicado, a seção "Antes e depois" e a do início somem (como hoje).
+
 ## 11. Pacotes de manutenção editáveis no painel (pedido do dono, 24/10)
 
 "Deixa essa parte dos pacotes de manutenção de uma forma que dê para mim mudar os itens e o que vai ter." Tela **Loja e empresa ›

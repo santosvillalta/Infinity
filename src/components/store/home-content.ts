@@ -5,8 +5,24 @@
  */
 export { artForCategory, tileFromCard, type TileArt, type TileItem } from "./tile-model";
 
-/** Caso de portfólio/manutenção. Ainda sem fonte real no sistema: só exemplos em desenvolvimento. */
-export type PortfolioCase = { key: string; panelType: string; problem: string; solution: string; href: string | null; demo?: boolean };
+/** Foto ou capa de vídeo de um lado do card (antes/depois). Endereço da rota pública, nunca chave de arquivo. */
+export type PortfolioMediaView = { src: string; poster: string | null; video: boolean; alt: string; width: number; height: number; durationMs: number | null };
+/** Caso de portfólio/manutenção: os Trabalhos PUBLICADOS no painel (sem eles, exemplos só em desenvolvimento). */
+export type PortfolioCase = {
+  key: string; panelType: string; problem: string; solution: string; href: string | null; demo?: boolean;
+  kind?: "repair" | "preventive"; before?: PortfolioMediaView | null; after?: PortfolioMediaView | null; more?: string | null;
+};
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Trabalho publicado → card. "+3 fotos · 1 vídeo" = o que existe além das duas capas mostradas no card. */
+export function portfolioCaseView(c: { id: string; slug: string; panelType: string; problem: string; solution: string; kind: "repair" | "preventive";
+  before: PortfolioMediaView | null; after: PortfolioMediaView | null; photos: number; videos: number }): PortfolioCase {
+  const shown = [c.before, c.after].filter((m): m is PortfolioMediaView => !!m);
+  const photos = c.photos - shown.filter((m) => !m.video).length; const videos = c.videos - shown.filter((m) => m.video).length;
+  const more = [photos > 0 && `+${plural(photos, "foto", "fotos")}`, videos > 0 && `${photos > 0 ? "" : "+"}${plural(videos, "vídeo", "vídeos")}`].filter(Boolean).join(" · ");
+  return { key: c.id, panelType: c.panelType, problem: c.problem, solution: c.solution, href: `/manutencao/trabalhos/${c.slug}`, kind: c.kind,
+    before: c.before, after: c.after, more: more || null };
+}
 
 export type Section<T> = { items: T[]; demo: boolean } | null;
 

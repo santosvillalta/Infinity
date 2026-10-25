@@ -7,7 +7,8 @@ import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalo
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { TileGrid } from "@/components/store/product-tile";
 import { PortfolioCard } from "@/components/store/portfolio-card";
-import { homeCategoryView, pickSection, tileFromCard, type PortfolioCase } from "@/components/store/home-content";
+import { homeCategoryView, pickSection, portfolioCaseView, tileFromCard } from "@/components/store/home-content";
+import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
 import { DEMO_CASES, DEMO_ENABLED, DEMO_PRODUCTS } from "@/components/store/home-demo";
 import { pageMetadata } from "@/modules/seo/seo.service";
 
@@ -28,8 +29,6 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
   "pixels-lampadas": Lightbulb, "modulos-pcb": LayoutGrid, "placas-receptoras": Cpu, controladoras: Router,
   fontes: Zap, cabos: Cable, conectores: Plug, "kits-manutencao": Wrench,
 };
-/** Casos reais de portfólio: ainda não existe fonte no sistema. Quando existir, entra aqui (e a demonstração sai). */
-const REAL_CASES: PortfolioCase[] = [];
 
 function DemoNotice({ children }: { children: React.ReactNode }) {
   return <p className="mb-5 inline-flex max-w-full items-center rounded-full border border-dashed border-st-line-strong px-3 py-1 text-xs text-st-muted">{children}</p>;
@@ -45,12 +44,13 @@ function SectionHead({ id, eyebrow, title, text, action }: { id: string; eyebrow
 }
 
 export default async function HomePage() {
-  const [{ featured, latest }, cats, contact] = await Promise.all([homeData(), homeCategories(storefrontHome.categorySlugs), storeContact()]);
+  const [{ featured, latest }, cats, contact, published] = await Promise.all([homeData(), homeCategories(storefrontHome.categorySlugs), storeContact(), listPublishedCases(3)]);
 
   // Dado real sempre vence; a demonstração só preenche seção vazia em desenvolvimento.
   const categories = homeCategoryView(cats, DEMO_ENABLED);
   const products = pickSection([...featured, ...latest].slice(0, storefrontHome.products).map(tileFromCard), DEMO_PRODUCTS, DEMO_ENABLED);
-  const cases = pickSection(REAL_CASES, DEMO_CASES, DEMO_ENABLED);
+  // Trabalhos publicados no painel (tela Trabalhos); sem nenhum, a seção some (exemplos só em desenvolvimento)
+  const cases = pickSection(published.map(portfolioCaseView), DEMO_CASES, DEMO_ENABLED);
   const attendance = contact.whatsappUrl
     ? { href: contact.whatsappUrl, external: true, text: "Fale pelo WhatsApp e tire dúvidas antes de comprar." }
     : { href: "/institucional/contato", external: false, text: "Veja os canais de contato e tire dúvidas antes de comprar." };
@@ -155,9 +155,10 @@ export default async function HomePage() {
       </ul>
     </section>
 
-    {/* ===== 6. Portfólio (estrutura; conteúdo real ainda não existe) ===== */}
+    {/* ===== 6. Portfólio: os Trabalhos publicados no painel (até 3, na ordem do painel) ===== */}
     {cases && <section id="portfolio" aria-labelledby="portfolio-titulo" className={`${CONTAINER} scroll-mt-40 pt-14 md:pt-20`}>
-      <SectionHead id="portfolio-titulo" eyebrow="Portfólio" title="Trabalhos de manutenção" text="Tipo de painel, problema encontrado e solução aplicada." />
+      <SectionHead id="portfolio-titulo" eyebrow="Portfólio" title="Trabalhos de manutenção" text="Antes e depois de painéis consertados pela Infinity."
+        action={cases.demo ? undefined : { href: "/manutencao#trabalhos", label: "Ver todos os trabalhos" }} />
       {cases.demo && <DemoNotice>Estrutura de exemplo — ilustrações, não são trabalhos reais; só em desenvolvimento</DemoNotice>}
       {/* celular: trilho com rolagem lateral (sem depender de hover); desktop: grade de 3 */}
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
