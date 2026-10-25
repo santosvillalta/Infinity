@@ -7,7 +7,7 @@
 
 ## 1. Situação hoje (o que o R-04 diz e o código confirma)
 
-- `pnpm ops:backup` (`scripts/ops/backup.sh`) faz só `pg_dump` do banco, no **mesmo disco** do servidor, **sem criptografia**.
+- `pnpm ops:backup` (`scripts/ops/backup.sh`) faz só `pg_dump`, **sem criptografia** — agora é **só de desenvolvimento**: recusa produção, homologação e banco fora da própria máquina (2ª passada da revisão final, B-2).
 - Os **arquivos** não entram: anexos privados de clientes (fotos de manutenção, pós-venda, devolução, atendimento) e documentos do
   pedido (`PRIVATE_UPLOAD_DIR`, volume `private`) e, sem S3/R2, as imagens públicas (`UPLOAD_DIR`, volume `uploads`).
 - Na topologia de referência (`docker-compose.prod.yml`) o backup **nem roda**: a imagem `tools` não tem `pg_dump` e não há
@@ -137,7 +137,7 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
   (registradas na auditoria); a política de privacidade deve dizer o prazo dos backups. (Linha de risco no §9.)
 - **O serviço `backup` recebe todo o `.env.production` (revisão B-6):** o acesso ao banco já exige `AUTH_SECRET` e
   `APP_ENCRYPTION_KEY`; um arquivo de ambiente só do backup fica para depois (registrado).
-- O `pnpm ops:backup`/`ops:restore` antigos (local, sem cifrar) continuam existindo: servem para o backup antes de migration.
+- O `pnpm ops:backup` (local, sem cifrar) continua só para desenvolvimento e recusa o servidor; o backup antes de migration no servidor é o cifrado (`pnpm ops:backup-offsite`) ou o `pg_dump` do roteiro de `IMPLANTACAO_SERVIDOR.md`.
 - Loja e painel: **nada muda** para o cliente nem para a equipe.
 
 ## 4. Cenários de falha

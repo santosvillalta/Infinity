@@ -203,6 +203,13 @@ body { background: var(--background); color: var(--foreground); }
   transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--st-ease);
 }
 .store .st-btn-secondary { background: var(--st-surface); color: var(--st-ink); border: 1px solid var(--st-line-strong); }
+/* Secundário com a MARCA ("Tire sua dúvida sobre este produto"): contorno no degradê da Infinity, texto na cor do texto (contraste igual ao
+   secundário) e ícone no azul da marca. Fundo claro: nunca compete com o "Adicionar ao carrinho" (escuro). Nada depende de hover. */
+.store .st-btn-brand {
+  color: var(--st-ink); border: 2px solid transparent;
+  background: linear-gradient(var(--st-surface), var(--st-surface)) padding-box, var(--st-rgb) border-box;
+}
+.store .st-btn-brand .st-brand-icon { color: var(--st-b); }
 .store .st-btn:focus-visible { transform: translateY(-1px); box-shadow: var(--st-shadow); }
 .store .st-btn-primary:focus-visible::after { transform: scaleX(1); }
 .store .st-btn:active { transform: translateY(0) scale(0.985); }

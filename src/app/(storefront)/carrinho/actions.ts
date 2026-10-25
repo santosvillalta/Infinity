@@ -8,6 +8,7 @@ import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
 import { currentCustomer } from "@/lib/customer-session";
+import { trustedRequestIp } from "@/lib/request-ip";
 
 export type CartActionState = { error?: string; ok?: boolean };
 
@@ -51,7 +52,9 @@ export async function applyCouponAction(_prev: CartActionState, fd: FormData): P
   const token = await ensureCartToken();
   // R-146: cupom com limite por cliente só para quem está na conta — a sessão diz quem é
   const customerId = (await currentCustomer())?.id ?? null;
-  return run(async () => { await Cart.applyCoupon(token, fd.get("code"), customerId); });
+  // R-149: limite de tentativas também por IP — só o de origem CONFIÁVEL (R-33); sem política, null → só o limite do carrinho
+  const ip = await trustedRequestIp();
+  return run(async () => { await Cart.applyCoupon(token, fd.get("code"), customerId, ip); });
 }
 export async function removeCouponAction() {
   const token = await readCartToken(); if (!token) return;

@@ -114,14 +114,14 @@ describe("Etapa 9 — preços (dado financeiro crítico)", () => {
   it("cupom: nível de pedido, validado no servidor (janela, mínimo, esgotado); combinação com preço resolvido", async () => {
     await upsertCoupon(admin, { code: "bemvindo10", type: "percent", value: 10, minSubtotalCents: 10000, startsAt: SP("2026-09-01T00:00:00"), endsAt: SP("2026-12-31T00:00:00"), maxUses: 1 });
     expect((await validateCoupon("BEMVINDO10", 5000, null, SP("2026-09-10T12:00:00"))).valid).toBe(false);          // abaixo do mínimo
-    expect(await validateCoupon("BEMVINDO10", 20000, null, SP("2027-01-05T12:00:00"))).toMatchObject({ valid: false, reason: "Cupom expirado" });
+    expect(await validateCoupon("BEMVINDO10", 20000, null, SP("2027-01-05T12:00:00"))).toMatchObject({ valid: false, reason: "Cupom inválido ou indisponível." });   // R-149: uma frase só (sem oráculo)
     const line = await Pr.resolveUnitPrice({ offerId: pixOffer100, quantity: 6, at: SP("2026-09-10T12:00:00") }); // tier(5) 4500 × 6 = 27000
     const c = await validateCoupon("bemvindo10", line.lineTotalCents, null, SP("2026-09-10T12:00:00"));
     expect(line.lineTotalCents).toBe(27000);
     expect(c).toMatchObject({ valid: true, discountCents: 2700 });                                                    // cupom por cima do preço resolvido
     const order = await db.order.create({ data: { channelId: line.channelId, customerId: (await db.customer.create({ data: { email: "cp@x.com", name: "c" } })).id, subtotalCents: 27000, discountCents: 2700, totalCents: 24300, customerSnapshot: {}, shippingAddress: {} } });
     await db.couponRedemption.create({ data: { couponId: (await db.coupon.findUniqueOrThrow({ where: { code: "BEMVINDO10" } })).id, orderId: order.id } });
-    expect(await validateCoupon("BEMVINDO10", 20000, null, SP("2026-09-11T12:00:00"))).toMatchObject({ valid: false, reason: "Cupom esgotado" });
+    expect(await validateCoupon("BEMVINDO10", 20000, null, SP("2026-09-11T12:00:00"))).toMatchObject({ valid: false, reason: "Cupom inválido ou indisponível." });
   });
 
   it("custos: versionados por data; alteração cria nova vigência sem reescrever a anterior; kit deriva dos componentes; permissão costs.write", async () => {

@@ -38,7 +38,9 @@ export async function POST(req: Request) {
     const ctx = await analyticsContext({ create: false }).catch(() => ({}));
     if (action === "create") {
       const r = await createSupportCase(me.id, fields, incoming);                        // `intent`/`category` já validados (enum) no serviço
-      if (r.created) await recordServerEvent(ctx, { type: "support_case_created", meta: { intent: fields.intent, category: fields.category ?? "other", origin: fields.aboutReturn ? "return" : fields.orderNumber ? "order" : "account", attachments: incoming.length } });
+      // dúvida sobre produto: assunto e tipo são os do servidor (o que veio do navegador foi ignorado) — nunca o slug no analytics
+      if (r.created) await recordServerEvent(ctx, { type: "support_case_created", meta: fields.productSlug ? { intent: "question", category: "product", origin: "product", attachments: incoming.length }
+        : { intent: fields.intent, category: fields.category ?? "other", origin: fields.aboutReturn ? "return" : fields.orderNumber ? "order" : "account", attachments: incoming.length } });
       return json(200, { ok: true, number: r.number, created: r.created });
     }
     if (action === "reply") {

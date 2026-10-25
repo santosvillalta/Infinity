@@ -1,0 +1,41 @@
+# R-149 + B-1 + B-2 — DEPOIS (com a correção e a autorrevisão, sobre a main d821d32)
+# <repo>: npx vitest run tests/db/r149-cupom-tentativas.test.ts tests/scripts/backup-sh-guard.test.ts tests/db/pricing.test.ts tests/db/cart.test.ts
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > produto sem preço no canal site não é vendável; permissão exigida para definir preço; preço em centavos inteiros
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > preço do site nunca vem do ML: definir site não toca ML e vice-versa; preço do ML fica só como dado externo
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promo_price com janela: futura → regular; vigente → promo; expirada → regular; regular nunca é destruído; validações
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > tiers: validação de min_qty/passo/ordem/preço; maior faixa atingida vence; oferta inativa e quantidade fora do passo bloqueiam
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > atacado: exige preço + quantidade, abaixo do regular e alcançável; precedência tier > atacado
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promoção (entidade): validações; precedência estrita sobre tier/atacado/promo; aplicada sobre o regular; candidates transparentes
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > cupom: nível de pedido, validado no servidor (janela, mínimo, esgotado); combinação com preço resolvido
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > custos: versionados por data; alteração cria nova vigência sem reescrever a anterior; kit deriva dos componentes; permissão costs.write
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > alterar custo e preço NÃO altera pedido antigo (snapshots) e a margem usa o custo da data da venda
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > margem estimada: custo NULL → margem NULL + alerta; alerta abaixo do mínimo; imposto vem de settings (configurável, não hard-coded)
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > timezone: venda às 23h de domingo em SP cai na semana anterior; promoção começa à meia-noite de SP, não de UTC
+ ✓ tests/db/pricing.test.ts > Regressão financeira — semana de 07/09/2026 (docs/01-negocio-e-dados/01-ANALISE-DADOS.md §1.1, fórmula da planilha) > reproduz receita, custo, tarifa, frete, lucro, margem, 6 pedidos e 8 itens a partir das 11 linhas do fixture
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > carrinho vazio e sessão inexistente/expirada não quebram
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > o cliente só envia oferta e quantidade: preço, desconto e subtotal enviados pelo navegador são ignorados
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > validações na entrada: oferta inexistente, quantidade inválida, abaixo do mínimo e fora do passo
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 384ms
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 455ms
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > concorrência: duas adições simultâneas da mesma oferta não perdem quantidade nem duplicam linha
+ ✓ tests/db/cart.test.ts > Etapa 11 — carrinho > o carrinho não expõe conceitos internos nem dados administrativos
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a resposta não diz se um cupom que não serve existe > inexistente, desativado, futuro, vencido e esgotado → a MESMA frase 434ms
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a resposta não diz se um cupom que não serve existe > cupom que vale continua aplicando; e o que vale só a partir de um valor explica o mínimo (ajuda quem compra)
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — limite de tentativas (antes de olhar o cupom) > 11ª tentativa no mesmo carrinho em 15 min → recusa por limite, mesmo com um cupom que vale 568ms
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — limite de tentativas (antes de olhar o cupom) > carrinhos novos a cada chute, mesmo IP: a 31ª tentativa → recusa por limite 2524ms
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > 31 tentativas, cada uma com carrinho novo e endereço IPv6 diferente da MESMA /64 → a 31ª é barrada 2639ms
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > cookie de carrinho fora do formato da loja → recusa sem criar balde nem consultar o cupom
+ ✓ tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > chave por /64: formas diferentes do mesmo endereço dão a mesma chave; IPv4 e chave sem endereço ficam como vieram
+ ✓ tests/db/r149-cupom-tentativas.test.ts > B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > entrega a combinar → aviso na revisão; o pedido registra para a equipe; o uso não é gasto 521ms
+ ✓ tests/db/r149-cupom-tentativas.test.ts > B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > frete já grátis → sem aviso (já aparece Grátis); o pedido registra o motivo para a equipe 448ms
+ ✓ tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > produção ou homologação (APP_ENV ou NODE_ENV) → recusa, nenhum pg_dump, senha não aparece 560ms
+ ✓ tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > banco fora da máquina (ex.: o serviço `db` do servidor) → recusa — inclusive disfarçado (autorrevisão, B-2) 788ms
+ ✓ tests/scripts/backup-sh-guard.test.ts > backup.sh — só desenvolvimento > desenvolvimento local → segue (pg_dump chamado) e grava só para o dono (umask 077) 2313ms
+ Test Files  4 passed (4)
+      Tests  37 passed (37)

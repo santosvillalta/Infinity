@@ -43,7 +43,7 @@ jobs:
 
   verify-db:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    timeout-minutes: 75   # 26/10: 45 min estourou 3x no PC do dono sob carga (V-54)
     env:
       APP_ENV: test
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
@@ -72,7 +72,7 @@ jobs:
 
   verify-e2e:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       APP_ENV: test
       SEED_ADMIN_PASSWORD: dev-only-change-me

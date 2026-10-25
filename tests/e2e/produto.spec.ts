@@ -54,7 +54,7 @@ test.describe("página de produto — desktop", () => {
     await expect(page.getByText(/Página de exemplo: o frete não é calculado/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Compra desativada no exemplo" })).toBeDisabled();
     await expect(page.getByRole("heading", { name: "Não sabe se essa peça serve no seu painel?" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Pedir ajuda técnica" })).toBeVisible();   // compra indisponível: estado proposital
+    await expect(page.getByRole("link", { name: "Pedir orçamento" })).toBeVisible();   // compra indisponível: estado proposital (um caminho só — revisão do #141)
     await noOverflow(page);
   });
 

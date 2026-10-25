@@ -154,6 +154,18 @@ export function NewSupportCase({ intents, categories, orders, initial, limits }:
 }
 
 /**
+ * "TIRE SUA DÚVIDA SOBRE ESTE PRODUTO" (PR 1): o produto já vem escolhido (cartão acima, montado pelo servidor) — o cliente só escreve.
+ * O navegador manda só o SLUG; assunto ("Produto") e tipo ("Dúvida") são do servidor.
+ */
+export function NewProductQuestion({ productSlug, limits }: { productSlug: string; limits: Limits }) {
+  const router = useRouter();
+  return (<Composer limits={limits} label="Sua dúvida" submitLabel="Enviar dúvida"
+    placeholder="Ex.: Essa peça serve no meu painel P5 com controlador modelo X? Se puder, anexe uma foto da etiqueta da peça que você tem."
+    build={(fd, key) => { fd.set("action", "create"); fd.set("intent", "question"); fd.set("category", "product"); fd.set("productSlug", productSlug); fd.set("createKey", key); }}
+    onDone={(b) => router.push(`/minha-conta/suporte/${String(b.number)}?enviado=1`)} />);
+}
+
+/**
  * "Falar com o cliente": resposta pela página do PEDIDO ou da consulta do ORÇAMENTO (quem chega com o código). A rota da página
  * confere o acesso de novo (cookie assinado / conta dona / sessão da consulta); o navegador só manda o texto e a chave.
  */

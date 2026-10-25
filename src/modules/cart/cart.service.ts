@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
 import { validateCoupon } from "@/modules/coupons/coupons.service";
@@ -174,8 +175,34 @@ export async function clearCart(token: string) {
   if (cart) await db.cartItem.deleteMany({ where: { cartId: cart.id } });
 }
 
-/** Cupom: só o código vem do cliente; o desconto é sempre recalculado em getCart. */
-export async function applyCoupon(token: string, rawCode: unknown, customerId: string | null = null) {
+const couponCartLimiter = createRateLimiter(checkoutConfig.couponAttempts.perCart);
+const couponIpLimiter = createRateLimiter(checkoutConfig.couponAttempts.perIp);
+export const COUPON_TOO_MANY = "Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.";
+
+const CART_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;   // `newCartToken` = randomUUID
+
+/**
+ * Chave do limite por IP. IPv6: a faixa /64 — uma casa costuma ter a /64 inteira, e trocar de endereço não pode zerar o limite
+ * (autorrevisão do R-149, M-2). Chave que não é endereço (`ip-indisponivel:<origem>`) fica como veio.
+ */
+export function couponIpKey(ip: string): string {
+  if (!/^[0-9a-f:]+$/i.test(ip) || !ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.split("::");
+  const h = head ? head.split(":") : []; const t = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return `${full.slice(0, 4).map((g) => parseInt(g || "0", 16).toString(16)).join(":")}::/64`;
+}
+
+/**
+ * Cupom: só o código vem do cliente; o desconto é sempre recalculado em getCart. R-149: limite de tentativas, conferido ANTES de
+ * olhar o cupom. A barreira contra robô é a do IP confiável (`ip` vem da action; IPv6 por /64; sem política de IP, null — R-33,
+ * só em desenvolvimento): conferida PRIMEIRO, e no teto nada mais é gravado (nem balde de carrinho — autorrevisão, M-1). O limite
+ * por carrinho só vale para token no formato que a loja emite (cookie forjado não cria balde) e protege a conta de quem compra.
+ */
+export async function applyCoupon(token: string, rawCode: unknown, customerId: string | null = null, ip: string | null = null) {
+  if (ip && !couponIpLimiter.hit(`cupom:ip:${couponIpKey(ip)}`).allowed) throw new ValidationError(COUPON_TOO_MANY, "coupon");
+  if (!CART_TOKEN.test(token)) throw new ValidationError("Não foi possível aplicar o cupom. Atualize a página e tente de novo.", "coupon");
+  if (!couponCartLimiter.hit(`cupom:carrinho:${token}`).allowed) throw new ValidationError(COUPON_TOO_MANY, "coupon");
   const code = z.string().trim().min(3).max(30).parse(rawCode).toUpperCase();
   const cart = await findOrCreate(token, customerId);
   const view = await getCart(token, customerId);

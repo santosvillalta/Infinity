@@ -5,7 +5,7 @@ import { NotFoundError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getSupportCaseForStaff, markStaffRead } from "@/modules/support/support.service";
 import { levelRank, waitLabel } from "@/modules/support/priority";
-import { canSupportTransition, SUPPORT_LEVEL_UI, SUPPORT_LEVELS, SUPPORT_STATUS_ADMIN, supportConfig, supportPriority, type SupportStatus } from "@config/support";
+import { canSupportTransition, SUPPORT_ORIGIN_LABEL, SUPPORT_LEVEL_UI, SUPPORT_LEVELS, SUPPORT_STATUS_ADMIN, supportConfig, supportPriority, type SupportStatus } from "@config/support";
 import { STATUS_PUBLIC, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { orderStatusLabels } from "@config/labels";
@@ -15,6 +15,7 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { InternalNoteForm, StaffReplyForm } from "@/components/admin/support-forms";
+import { ProductThumb } from "@/components/admin/product-thumb";
 import { assignAction, changeSupportStatusAction, escalateAction, internalNoteAction, removeEscalationAction, resendEmailAction, staffReplyAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ const HIST: Record<string, string> = {
   "support.case.started_by_staff": "Conversa iniciada pela loja", "support.staff_message": "Mensagem da equipe (Falar com o cliente)",
   "support.case.customer_relinked": "Conversa passou ao cliente do e-mail atual do orçamento",
 };
-const TEMPLATE: Record<string, string> = { support_case_created: "Confirmação de abertura", support_reply: "Aviso de nova resposta", support_case_resolved: "Aviso de resolvido",
+const TEMPLATE: Record<string, string> = { support_case_created: "Confirmação de abertura", owner_product_doubt: "Aviso à loja: nova dúvida sobre produto (sem o texto)", support_reply: "Aviso de nova resposta", support_case_resolved: "Aviso de resolvido",
   staff_conversation: "Aviso de mensagem da equipe (sem o texto)" };
 const DELIVERY: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = { sent: { label: "Enviado", tone: "success" }, pending: { label: "Pendente", tone: "warning" }, failed: { label: "Falhou", tone: "danger" } };
 const DELIVERY_ERROR: Record<string, string> = { not_configured: "e-mail transacional não configurado (Resend)", send_failed: "o provedor recusou ou não respondeu", no_recipient: "sem destinatário (cliente sem e-mail, conta excluída ou consulta de orçamentos fechada)", no_public_url: "endereço público do site não configurado", entity_missing: "atendimento inexistente" };
@@ -81,6 +82,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
       meta={<>
         {c.link && <Link href={c.link.href} className="inline-flex min-h-9 items-center rounded-md border border-ad-line-strong bg-ad-subtle px-2.5 text-sm font-semibold hover:underline" data-testid="vinculo">{c.link.label}</Link>}
         {c.origin === "staff" && <Badge>Iniciado pela loja</Badge>}
+        {c.origin === "product" && <Badge tone="info">Pela página do produto</Badge>}
         <Badge tone={st.tone}>{st.label}</Badge>
         {c.status !== "resolved" && <Badge tone={P.tone} title={c.priority.reasons.join(" · ") || undefined}>{`Prioridade ${P.label.toLowerCase()}`}</Badge>}
         {c.origin === "staff" ? null : c.intentLabel ? <Badge>{c.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado (conversa anterior à 26A)</span>}
@@ -147,13 +149,27 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
               <Button type="submit" size="sm" variant="secondary">Salvar</Button></form></details>}
         </Card>
 
+        {c.product && <Card className="p-4 text-sm" data-testid="produto-da-duvida">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Produto da dúvida</p>
+          <div className="mt-2 flex items-center gap-3">
+            <ProductThumb thumb={c.product.thumb} />
+            <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{c.product.name}</p>
+              <p className="text-ad-muted">Código {c.product.sku} · {c.product.published ? "Publicado na loja" : "Fora da loja (rascunho ou excluído)"}</p></div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {c.product.published && <a className="inline-flex min-h-10 items-center rounded-lg border border-ad-line-strong px-3 text-sm font-medium hover:bg-ad-subtle sm:min-h-8" href={`/p/${c.product.slug}`} target="_blank" rel="noopener noreferrer">Ver na loja</a>}
+            <Link className="inline-flex min-h-10 items-center rounded-lg border border-ad-line-strong px-3 text-sm font-medium hover:bg-ad-subtle sm:min-h-8" href={`/admin/produtos/${c.product.id}`}>Ver no painel</Link>
+          </div>
+          <p className="mt-2 text-xs text-ad-muted">Conversa particular: o cliente vê na conta dele; nada aparece na loja.</p>
+        </Card>}
+
         <Card className="p-4 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Contexto</p>
           <dl className="mt-2 grid gap-2">
             <div><dt className="text-ad-muted">Cliente</dt><dd className="break-words">{c.customer.name || "—"}{c.customer.email && <span className="block break-all text-ad-muted">{c.customer.email}</span>}</dd></div>
             {c.origin !== "staff" && <div><dt className="text-ad-muted">Tipo · assunto</dt><dd>{c.intentLabel ?? "Tipo não informado"} · {c.categoryLabel}</dd></div>}
             <div><dt className="text-ad-muted">Aberta a partir de</dt><dd>{c.origin === "staff" ? <>Iniciada pela loja (“Falar com o cliente”){c.link && <> — <a className="underline" href={c.link.href}>{c.link.label}</a></>}</>
-              : c.origin === "return" ? "Devolução" : c.origin === "order" ? "Pedido" : "Minha conta"}</dd></div>
+              : SUPPORT_ORIGIN_LABEL[c.origin as keyof typeof SUPPORT_ORIGIN_LABEL] ?? "Minha conta"}</dd></div>
             {c.order && <div><dt className="text-ad-muted">Pedido</dt><dd>#{c.order.number}
               {"status" in c.order && c.order.status && <> · <StatusBadge value={c.order.status} dict={orderStatusLabels} /> · {formatBRL(c.order.totalCents!)} · {fmt(c.order.placedAt)}</>}</dd></div>}
             {c.afterSales && <div><dt className="text-ad-muted">Solicitação de pós-venda</dt><dd>{TYPE_LABEL[c.afterSales.type as AfterSalesType]} · {STATUS_PUBLIC[c.afterSales.status as AfterSalesStatus]?.label ?? c.afterSales.status}</dd></div>}
