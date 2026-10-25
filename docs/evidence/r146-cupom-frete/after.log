@@ -1,0 +1,25 @@
+# R-146/R-147/R-148/R-107 + selo + revisão independente — DEPOIS (sobre a main 714b6ac)
+# <repo>: npx vitest run tests/db/r146-cupom-frete.test.ts (banco _test próprio)
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante: aplicar é recusado com a MESMA frase para qualquer pessoa (não depende do e-mail)
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante com o cupom já no carrinho: N pedidos com o mesmo e-mail → nenhum com desconto, nenhum uso gravado 887ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > sessão ANTIGA guardada no carrinho (cart.customerId = A) e compra sem sessão → tratado como visitante 591ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > revisão independente (6): troca de conta entre a revisão e o pedido → o pedido recalcula para quem está na sessão e recusa, nada gravado 981ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > conta B: 1º pedido com desconto; o 2º não (aplicar recusa e o pedido sai sem desconto) 678ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > último uso disputado: o 2º checkout ESPERA, vê o uso do 1º e sai sem desconto; usos = teto 830ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > guarda: a mesma conta em duas abas ao mesmo tempo, cupom 1 por cliente → um uso só 567ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > guarda: três visitantes ao mesmo tempo no último uso (cupom só com teto geral) → um uso só 641ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão e pedido com frete 0; o total é só dos itens; o pedido guarda o valor cotado para a equipe 321ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > frete a combinar (sem cotação) → continua a combinar e o uso do cupom NÃO é gasto (autorrevisão, B-1) 431ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão independente (6): frete JÁ grátis (regra da loja) + cupom de frete grátis → nada a zerar, o uso não é gasto 472ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > cupom perde a validade entre a revisão e o pedido → recusa (valores mudaram), nada gravado 592ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (2): dois envios — o 1º entregue há 30 dias, o reenvio ontem → selo, elegibilidade e teto contam do 1º 1006ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (3): SEM data de entrega registrada → o frete NÃO entra (falha fechada) 665ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (1, 6): frete já estornado como ajuste no pedido → a devolução só leva o resto do frete 764ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (6): duas devoluções do mesmo pedido → cada uma leva a sua parte; juntas, o frete todo e nunca mais 802ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência em 7 dias, todos os itens voltam → itens + frete todo (≤ pago) 592ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência com parte dos itens → parte dos itens + parte proporcional do frete 590ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > troca, ou devolução fora dos 7 dias → só os itens (como antes) 1166ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > selo de arrependimento do painel: a MESMA regra (1ª entrega conhecida) — rastreio de 30 dias atrás sem confirmação → sem selo 977ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > autorrevisão M-2: o prazo conta da 1ª entrega conhecida — rastreio de 30 dias atrás sem confirmação, ou confirmada depois → só itens 1156ms
+ Test Files  1 passed (1)
+      Tests  21 passed (21)

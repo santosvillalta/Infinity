@@ -104,7 +104,8 @@ export async function getCart(token: string, customerId: string | null = null): 
   const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
   let coupon: CartView["coupon"] = null; let couponProblem: string | null = null;
   if (cart.couponCode) {
-    const r = await validateCoupon(cart.couponCode, subtotalCents, cart.customerId);
+    // R-146: o cliente do cupom é quem está NA SESSÃO — o `cart.customerId` pode ser de uma sessão que já saiu
+    const r = await validateCoupon(cart.couponCode, subtotalCents, customerId);
     if (r.valid) coupon = { code: r.code, discountCents: r.discountCents, freeShipping: r.freeShipping };
     else couponProblem = r.reason;
   }
@@ -178,7 +179,7 @@ export async function applyCoupon(token: string, rawCode: unknown, customerId: s
   const code = z.string().trim().min(3).max(30).parse(rawCode).toUpperCase();
   const cart = await findOrCreate(token, customerId);
   const view = await getCart(token, customerId);
-  const r = await validateCoupon(code, view.subtotalCents, cart.customerId);
+  const r = await validateCoupon(code, view.subtotalCents, customerId);          // R-146: a sessão, não o carrinho
   if (!r.valid) throw new ValidationError(r.reason, "coupon");
   await db.cart.update({ where: { id: cart.id }, data: { couponCode: code } });
 }

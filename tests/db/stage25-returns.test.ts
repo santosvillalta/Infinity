@@ -177,7 +177,9 @@ describe("25.5 — estorno", () => {
     await expect(requestRefund(admin, { orderId: r0.orderId, reason: "return", returnCaseId: rc0.id, idempotencyKey: k() })).rejects.toThrow(/recebimento/);
     const r = await received(4, 3);
     const ceiling = (await returnRefundCeiling(r.returnCaseId)).cents;
-    expect(ceiling).toBe(Math.floor((r.item.totalCents * 3) / 4));                              // 3 de 4 recebidos, frete fora
+    // 3 de 4 recebidos; devolução no prazo de arrependimento → + a parte proporcional do frete de ida (R$ 25,00 — R-107)
+    const items = Math.floor((r.item.totalCents * 3) / 4);
+    expect(ceiling).toBe(items + Math.floor((2500 * items) / r.item.totalCents));
     const stock = await onHand();
     await expect(requestRefund(admin, { orderId: r.orderId, reason: "return", returnCaseId: r.returnCaseId, amountCents: ceiling + 1, idempotencyKey: k() })).rejects.toThrow(/máximo/);
     const p1 = await requestRefund(admin, { orderId: r.orderId, reason: "return", returnCaseId: r.returnCaseId, amountCents: 1000, idempotencyKey: k() });

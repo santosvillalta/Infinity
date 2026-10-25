@@ -164,7 +164,7 @@ export const ADMIN_ACTIONS = {
     risk: "Irreversível e financeiro. Pagamento do Checkout Pro não é estornado pela Infinity (só no painel do Mercado Pago)." },
   "refund.return": { stepUp: true, label: "Reembolsar devolução", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz. Confira o valor antes.",
     customer: "Recebe “reembolso iniciado” na hora e “reembolso concluído” quando o meio de pagamento confirmar.",
-    operation: "Só depois do recebimento; o teto são os itens RECEBIDOS pelo valor pago. Reembolsar não repõe estoque (isso é a inspeção).",
+    operation: "Só depois do recebimento; o teto são os itens RECEBIDOS pelo valor pago e, na desistência em 7 dias, a parte do frete de ida (não lance esse frete de novo como ajuste). Reembolsar não repõe estoque (isso é a inspeção).",
     money: "Saída de dinheiro pelo meio de pagamento. Desconhecido = reservado; sem gateway = pendente manual; recusado = nada sai — o cliente já recebeu “reembolso iniciado”: avise pelo atendimento.", permission: "refunds.execute",
     risk: "Irreversível e financeiro. Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago." },
   "refund.confirm_manual": { stepUp: true, label: "Confirmar estorno manual", cls: "financial", reversibility: "irreversible", undo: "Não dá para “desconfirmar”. Use só com o comprovante da devolução em mãos.",

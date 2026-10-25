@@ -66,6 +66,14 @@ export function firstDelivery(...dates: (Date | null | undefined)[]): Date | nul
 }
 
 /**
+ * FONTE ÚNICA da "data da 1ª entrega conhecida" de um pedido (revisão independente do #135): a mais antiga entre a confirmação da
+ * equipe e TODOS os envios (não só o mais recente). Usada no teto do estorno (R-107), no selo de arrependimento e na elegibilidade.
+ */
+export function knownDeliveryAt(orderDeliveredAt: Date | null | undefined, shipments: readonly { deliveredAt: Date | null }[] = []): Date | null {
+  return firstDelivery(orderDeliveredAt, ...shipments.map((s) => s.deliveredAt));
+}
+
+/**
  * R-103: desistência pedida com o pedido a caminho = devolução com motivo de DESISTÊNCIA (nunca troca, danificado ou produto
  * diferente — o servidor nem aceita esses a caminho), criada antes da primeira entrega (ou ainda sem entrega). Derivado — sem coluna.
  */

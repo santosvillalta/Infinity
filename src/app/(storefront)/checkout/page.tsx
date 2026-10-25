@@ -23,7 +23,8 @@ export const metadata = { title: "Finalizar pedido", robots: { index: false } };
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ cep?: string }> }) {
   const token = await readCartToken();
   const { cep } = await searchParams;
-  const summary = token ? await getCheckoutSummary(token, null, null) : null;
+  // R-146: o desconto mostrado é o do cliente NA SESSÃO (o mesmo que o pedido vai aplicar)
+  const summary = token ? await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, null) : null;
   if (!summary || summary.empty) return (<div className="mx-auto max-w-lg py-12 text-center sm:py-16">
     <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-st-soft"><ShoppingBag className="h-6 w-6" /></span>
     <h1 className="mt-5 text-2xl font-semibold tracking-tight">Seu carrinho está vazio.</h1>

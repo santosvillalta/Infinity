@@ -18,7 +18,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { sendAfterSalesEmail } from "@/modules/notifications/notifications.service";
 import { ACTIVE_AFTER_SALES, AFTER_SALES_STATUSES, AFTER_SALES_TRANSITIONS, AFTER_SALES_TYPES, afterSalesConfig, reasonLabel, REASONS, STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT,
   type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
-import { canRequest, firstDelivery, publicHistory, requestedBeforeDelivery, withdrawalWindow } from "./after-sales-model";
+import { canRequest, knownDeliveryAt, publicHistory, requestedBeforeDelivery, withdrawalWindow } from "./after-sales-model";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { getReturnForCustomer } from "@/modules/returns/returns.service";
 import { returnView } from "@/modules/returns/return-view";
@@ -50,14 +50,16 @@ export async function createAfterSalesRequest(customerId: string, raw: unknown, 
       SELECT id, status::text AS status, delivered_at FROM orders WHERE number = ${BigInt(i.orderNumber)} AND customer_id = ${customerId}::uuid FOR UPDATE`;
     const o = rows[0];
     if (!o) throw new NotFoundError("Pedido");
-    const [shipment, active] = await Promise.all([
-      tx.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { status: true, deliveredAt: true } }),
+    const [shipments, active] = await Promise.all([
+      tx.shipment.findMany({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { status: true, deliveredAt: true } }),
       tx.afterSalesRequest.findMany({ where: { orderId: o.id, status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, type: true, status: true, reason: true, createdAt: true } }),
     ]);
+    const shipment = shipments[0];                                      // situação: o envio mais recente; data: a 1ª entrega conhecida
+    const delivered = knownDeliveryAt(o.delivered_at, shipments);
     const same = active.find((a) => a.type === i.type);
     // idempotente: não cria outra (a marca é a da solicitação que já existe)
-    if (same) return { status: "existing" as const, id: same.id, beforeDelivery: requestedBeforeDelivery(same, firstDelivery(shipment?.deliveredAt, o.delivered_at)) };
-    const e = canRequest(i.type, { status: o.status as never, shipmentStatus: shipment?.status ?? null, deliveredAt: shipment?.deliveredAt ?? o.delivered_at, active });
+    if (same) return { status: "existing" as const, id: same.id, beforeDelivery: requestedBeforeDelivery(same, delivered) };
+    const e = canRequest(i.type, { status: o.status as never, shipmentStatus: shipment?.status ?? null, deliveredAt: delivered, active });
     if (!e.allowed) throw new ConflictError(e.reason ?? "Não é possível solicitar agora.", "type");
     if (e.beforeDelivery && !(WITHDRAW_IN_TRANSIT.reasons as readonly string[]).includes(i.reason)) throw new ValidationError("Escolha um motivo da lista.", "reason");
     if (!limiter.hit(`pos-venda:${customerId}`).allowed) throw new ValidationError("Muitas solicitações seguidas. Tente de novo mais tarde ou fale com o atendimento.", "type");
@@ -74,8 +76,8 @@ export async function createAfterSalesRequest(customerId: string, raw: unknown, 
     // corrida entre dois envios: o índice único barrou o segundo → devolve a que já existe
     if (err instanceof ConflictError && err.message === "DUP") {
       const ex = await db.afterSalesRequest.findFirst({ where: { customerId, type: i.type, status: { in: [...ACTIVE_AFTER_SALES] }, order: { number: BigInt(i.orderNumber) } },
-        select: { id: true, type: true, reason: true, createdAt: true, order: { select: { deliveredAt: true, shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
-      if (ex) return { status: "existing" as const, id: ex.id, beforeDelivery: requestedBeforeDelivery(ex, firstDelivery(ex.order.shipments[0]?.deliveredAt, ex.order.deliveredAt)) };
+        select: { id: true, type: true, reason: true, createdAt: true, order: { select: { deliveredAt: true, shipments: { select: { deliveredAt: true } } } } } });
+      if (ex) return { status: "existing" as const, id: ex.id, beforeDelivery: requestedBeforeDelivery(ex, knownDeliveryAt(ex.order.deliveredAt, ex.order.shipments)) };
     }
     throw err;
   });
@@ -105,12 +107,12 @@ export type OrderLinkAfterSalesView = { orderNumber: string; cancel: ReturnType<
 export async function orderLinkAfterSalesView(access: OrderAccess, orderId: string): Promise<OrderLinkAfterSalesView | null> {
   if (!z.string().uuid().safeParse(orderId).success || !(await canAccessOrder(orderId, access))) return null;
   const o = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, number: true, status: true, customerId: true, deliveredAt: true,
-    shipments: { select: { status: true, deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
+    shipments: { select: { status: true, deliveredAt: true }, orderBy: { createdAt: "desc" } } } });
   const [requests, returns, instructions, refunds] = await Promise.all([listCustomerAfterSales(o.customerId, o.id), getReturnForCustomer(o.customerId, o.id),
     getSetting<string>(returnsConfig.instructionsSettingKey, ""),
     // conferência do delta do PR #38 (B-2): os estornos aparecem aqui como na conta — só situação, valor e data
     db.paymentRefund.findMany({ where: { orderId: o.id }, orderBy: { createdAt: "asc" }, select: { status: true, amountCents: true, createdAt: true, returnCaseId: true } })]);
-  const elig = { status: o.status, shipmentStatus: o.shipments[0]?.status ?? null, deliveredAt: o.shipments[0]?.deliveredAt ?? o.deliveredAt, active: requests.filter((r) => r.active) };
+  const elig = { status: o.status, shipmentStatus: o.shipments[0]?.status ?? null, deliveredAt: knownDeliveryAt(o.deliveredAt, o.shipments), active: requests.filter((r) => r.active) };
   // Revisão do PR #38 (M-2): a devolução autorizada (etapa, instruções, etiqueta) também aparece aqui — sem conta, sem impasse
   const publicReturns = await Promise.all(returns.map(async (rc) => returnView(rc, {
     events: rc.shipment ? await trackingEventsFor({ kind: "return", id: rc.shipment.id }, 20) : [],
@@ -134,8 +136,8 @@ export async function listCustomerAfterSales(customerId: string, orderId: string
   const rows = await db.afterSalesRequest.findMany({ where: { orderId, customerId }, orderBy: { createdAt: "desc" }, take: 20,
     select: { id: true, type: true, status: true, reason: true, createdAt: true } });
   if (!rows.length) return [];
-  const delivery = await db.order.findUnique({ where: { id: orderId }, select: { deliveredAt: true, shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
-  const delivered = firstDelivery(delivery?.shipments[0]?.deliveredAt, delivery?.deliveredAt);
+  const delivery = await db.order.findUnique({ where: { id: orderId }, select: { deliveredAt: true, shipments: { select: { deliveredAt: true } } } });
+  const delivered = knownDeliveryAt(delivery?.deliveredAt, delivery?.shipments);
   const audits = await db.auditLog.findMany({ where: { entityType: "after_sales_request", entityId: { in: rows.map((r) => r.id) }, action: { startsWith: "after_sales." } },
     orderBy: { createdAt: "asc" }, select: { entityId: true, action: true, createdAt: true, after: true } });
   return rows.map((r) => ({ id: r.id, type: r.type as AfterSalesType, typeLabel: TYPE_LABEL[r.type as AfterSalesType], status: r.status as AfterSalesStatus,
@@ -175,7 +177,7 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
   const [rows, total, counts, action, returns] = await Promise.all([
     db.afterSalesRequest.findMany({ where, orderBy: { createdAt: "asc" }, skip: (f.page - 1) * size, take: size,
       select: { id: true, type: true, status: true, reason: true, createdAt: true, order: { select: { id: true, number: true, status: true, customerSnapshot: true, totalCents: true, deliveredAt: true,
-        shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+        shipments: { select: { deliveredAt: true } },
         payments: { where: { status: { in: MONEY_HELD } }, select: { id: true }, take: 1 } } },
         returnCase: { select: { status: true, refunds: { where: { status: { in: ["manual_pending", "unknown"] } }, select: { id: true }, take: 1 } } },
         refunds: { where: { status: { in: ["manual_pending", "unknown"] } }, select: { id: true }, take: 1 } } }),
@@ -187,10 +189,11 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
   return { filter: f, total, page: f.page, pages: Math.max(1, Math.ceil(total / size)),
     counts: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), acao: action, devolucao: returns } as Partial<Record<AfterSalesStatus | "acao" | "devolucao", number>>,
     items: rows.map(({ order: { payments, shipments, ...order }, ...r }) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
-      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo: `withdrawalBadge`)
-      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, order.deliveredAt, r.reason),
+      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo: `withdrawalBadge`). Prazo
+      // da 1ª entrega conhecida (rastreio ou confirmação — a mesma regra do teto do estorno, R-107)
+      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, knownDeliveryAt(order.deliveredAt, shipments), r.reason),
       // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
-      beforeDelivery: requestedBeforeDelivery(r, firstDelivery(shipments[0]?.deliveredAt, order.deliveredAt)),
+      beforeDelivery: requestedBeforeDelivery(r, knownDeliveryAt(order.deliveredAt, shipments)),
       // selo de estorno só com dinheiro na loja: pagamento aprovado (inclusive em pedido cancelado com pagamento tardio)
       paid: payments.length > 0,
       order: { ...order, number: String(order.number), customerName: String((order.customerSnapshot as { name?: string }).name ?? "") } })) };
@@ -202,7 +205,7 @@ export async function getAfterSales(user: SessionUser, id: string) {
   const r = await db.afterSalesRequest.findUnique({ where: { id }, include: {
     order: { select: { id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, totalCents: true, customerSnapshot: true,
       items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, totalCents: true } },
-      shipments: { select: { status: true, trackingCode: true, provider: true, deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      shipments: { select: { status: true, trackingCode: true, provider: true, deliveredAt: true }, orderBy: { createdAt: "desc" } },   // [0] = o mais recente
       payments: { select: { status: true, method: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
   if (!r) throw new NotFoundError("Solicitação");
   const history = await db.auditLog.findMany({ where: { entityType: "after_sales_request", entityId: id }, orderBy: { createdAt: "asc" } });
@@ -210,8 +213,8 @@ export async function getAfterSales(user: SessionUser, id: string) {
   const paid = (await db.payment.count({ where: { orderId: r.order.id, status: { in: MONEY_HELD } } })) > 0;
   return { ...r, order: { ...r.order, number: String(r.order.number) },
     // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo; sem automação de estorno)
-    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
-    beforeDelivery: requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt)),
+    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, knownDeliveryAt(r.order.deliveredAt, r.order.shipments), r.reason),
+    beforeDelivery: requestedBeforeDelivery(r, knownDeliveryAt(r.order.deliveredAt, r.order.shipments)),
     paid,
     history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? actors.get(h.actorId) ?? "—" : "Sistema" })) };
 }
