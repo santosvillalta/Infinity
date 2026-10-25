@@ -30,7 +30,8 @@ estorno total. Confira no extrato e anote.
 
 ## 1. Antes de começar (o técnico confirma com você)
 
-- [ ] O PR deste guia foi integrado e o servidor foi atualizado. O técnico reinstala os comandos e roda o `05-proxy.sh`
+- [x] O PR deste guia foi integrado e o servidor foi atualizado. **Feito em 25/10/2026** (main `714b6ac`; prova:
+      [`docs/evidence/deploy-714b6ac/servidor.log`](../evidence/deploy-714b6ac/servidor.log)). O técnico reinstala os comandos e roda o `05-proxy.sh`
       (§11, "Dia de aplicar"). Sem isso o aviso do Mercado Pago não passa pela senha da porta.
 - [ ] Painel da loja → **Empresa** preenchido (nome, CNPJ, endereço, e-mails) e **Frete → Origem e retirada** com o endereço
       de retirada. Assim a compra-teste pode ser "Retirada" e não paga frete.

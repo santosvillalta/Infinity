@@ -241,7 +241,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
           {rc && ceiling != null && summary.refundChannel === "provider_panel" && <div className="mt-3"><CheckoutProRefundNotice /></div>}
           {rc && ceiling != null && canRefund && summary.refundChannel === "infinity" && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className="mt-3">
             <OpsAction action={refundAction} title="Reembolsar devolução" submitLabel="Reembolsar" danger actionKey="refund.return"
-              description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}
+              description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Na desistência em 7 dias, já inclui a parte do frete de ida pago — não lance esse frete de novo como ajuste. Reembolsar NÃO repõe estoque.`}
               preview={[{ label: "Disponível para esta devolução", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: "− valor informado" }, { label: "Já reembolsado nesta devolução", before: brl(returnedCents), after: "+ valor informado" }]}>
               <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="reason" value="return" /><input type="hidden" name="k" value={k()} />
               <FieldLabel label="Valor (R$)" hint={`Vazio = máximo (${brl(Math.min(ceiling - returnedCents, summary.availableCents))})`}><Input name="amount" inputMode="decimal" placeholder="0,00" /></FieldLabel>

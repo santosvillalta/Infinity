@@ -1,0 +1,6 @@
+# Selo de arrependimento do painel (pedido da coordenação) — ANTES (head 42274e6)
+# <repo>: npx vitest run tests/db/r146-cupom-frete.test.ts -t selo
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > selo de arrependimento do painel: a MESMA regra (1ª entrega conhecida) — rastreio de 30 dias atrás sem confirmação → sem selo 1110ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+      Tests  1 failed | 14 skipped (15)

@@ -81,7 +81,8 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
   itens recebidos e deixa o frete de fora ("política não definida").
   - O frete de ida só sai como ajuste manual (`refundPayment`, motivo `adjustment`), e o risco é esquecer esse segundo passo.
   - Vale para a cobrança direta, que está desligada, e também se o A-10 for revertido (estorno pela Infinity).
-  - Registrado como **R-107** (LOW).
+  - Registrado como **R-107** (LOW). Corrigido no código em `docs/04-pagamentos/R-146_R-148_CUPOM_E_FRETE.md`: na desistência em
+    7 dias o teto já soma a parte proporcional do frete de ida; o painel avisa para **não** lançar esse frete de novo como ajuste.
 
 ## O que NÃO muda
 - Cancelamento antes da postagem.

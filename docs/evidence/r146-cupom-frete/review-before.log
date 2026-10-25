@@ -1,0 +1,8 @@
+# Autorrevisão M-2 e B-1 — ANTES (código desta branch antes da autorrevisão)
+# <repo>: npx vitest run tests/db/r146-cupom-frete.test.ts -t "M-2|B-1"
+ × tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > frete a combinar (sem cotação) → continua a combinar e o uso do cupom NÃO é gasto (autorrevisão, B-1) 549ms
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > autorrevisão M-2: o prazo conta da 1ª entrega conhecida — rastreio de 30 dias atrás sem confirmação, ou confirmada depois → só itens 1141ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { …(28) } to match object { shippingCents: +0, couponCode: null }
+AssertionError: expected 22400 to be 19900 // Object.is equality
+      Tests  2 failed | 12 skipped (14)

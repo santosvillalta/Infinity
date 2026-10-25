@@ -1,0 +1,180 @@
+# Atualização do servidor de produção para a main 714b6ac (pacote #131: #122, #132, #133, #127, #128, #129) — 25/10/2026
+# Autorização escrita do dono no chat do Arquiteto 9 (25/10): atualizar depois do #130 e do pacote 2 verdes; reinstalar os comandos;
+# aplicar o proxy com o aviso do Mercado Pago; PAGAMENTO CONTINUA DESLIGADO (infinity-pagamento homologacao NÃO foi rodado).
+# CI do pacote #131 no SHA 0630242: verify-static, verify-db, verify-e2e, verify = SUCCESS; árvore da main 714b6ac = árvore testada.
+# Sem IP, senha, chave ou token neste arquivo (segredos só como 'definido').
+
+## 0. Antes (leitura): produção e92c969, comandos de e92c969, nenhum ALERTA, CHECKOUT_PRO_ENABLED='false', APP_ENV='', 4 chaves do MP definidas (postas pelo dono, Partes A–C)
+
+## 1. Reinstalar os comandos (instalar-comandos.sh 714b6ac)
+714b6ac8
+comandos instalados e conferidos (sha256) contra 714b6ac83f31
+---
+714b6ac83f31
+-rwxr-xr-x 1 root root 16223 Oct 25 03:54 /usr/local/bin/infinity-pagamento
+cf1a493d408a4b9c
+sha256 do pagamento.sh na main: igual (cf1a493d408a4b9c…)
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+  MP_ACCESS_TOKEN: definido
+  MP_PUBLIC_KEY: definido
+  MP_WEBHOOK_SECRET: definido
+  MP_EXPECTED_ACCOUNT_ID: definido
+  MP_HOMOLOGATED_AT: VAZIO
+
+## 2. infinity-atualizar 714b6ac (em tmux; trechos sem as linhas do build)
+em produção: e92c969  →  novo: 714b6ac
+backup do banco (migrations em /opt/infinity/backups/de-e92c969-para-714b6ac-20261025-035503.dump.migrations): /opt/infinity/backups/de-e92c969-para-714b6ac-20261025-035503.dump (apagado em 7 dias — dado pessoal; o backup de verdade é o R-04)
+> infinity-store@0.1.0 db:migrate /app
+> prisma migrate deploy
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "infinity_store", schema "public" at "db:5432"
+49 migrations found in prisma/migrations
+Applying migration `20261029090000_portfolio`
+The following migration(s) have been applied:
+migrations/
+  └─ 20261029090000_portfolio/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+esperando /api/health. OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+Obs.: 31 linhas 'prisma:error … 127.0.0.1:1' no build = páginas estáticas tentando o banco no build (sem banco de propósito); a /manutencao responde 200 em execução (§5).
+
+## 3. 05-proxy.sh infinityled.com.br (bloco do webhook ligado; diff do site)
+2026-10-25T03:58:49-03:00 faixas do Cloudflare aplicadas: 22
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+Synchronizing state of nginx.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable nginx
+nginx pronto para infinityled.com.br
+--- diff do site (antes → depois):
+43c43,44
+<   # URI fixa no proxy; o resto segue fechado.  (não ): no PCRE o  aceita um "\n" no fim (/email/x.png%0a).
+---
+>   # URI fixa no proxy; o resto segue fechado. Fim ancorado com \z, nao com cifrao: no PCRE o cifrao aceita um "\n" no fim
+>   # (/email/x.png%0a). Sem crase nem cifrao nestes comentarios: o heredoc nao e citado e o bash os executaria.
+52,63c53,65
+<   # HOMOLOGAÇÃO DO MERCADO PAGO (R-06) — PRONTO E DESLIGADO. Ligar só na homologação, com revisão (IMPLANTACAO_SERVIDOR.md §10):
+<   # tirar só o "#" do começo das linhas abaixo, rodar o 05-proxy.sh de novo e criar no
+<   # Cloudflare a exceção de WAF/Bot para esta rota. Só POST, sem senha de porta, URI fixa, com limite. O app confere a
+<   # assinatura (MP_WEBHOOK_SECRET) e consulta o pagamento no Mercado Pago antes de qualquer efeito.
+<   # location = /api/webhooks/mercadopago {
+<   #   auth_basic off;
+<   #   limit_except POST { deny all; }
+<   #   limit_req zone=infinity_geral burst=20 nodelay;
+<   #   client_max_body_size 64k;
+<   #   include snippets/infinity-proxy-headers.conf;
+<   #   proxy_pass http://127.0.0.1:3000/api/webhooks/mercadopago$is_args$args;
+<   # }
+---
+>   # avisos do MERCADO PAGO (R-06; docs/07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md): o servidor do Mercado Pago não tem a
+>   # senha de porta — com ela, o pagamento nunca seria confirmado pelo aviso. Só ESTE caminho exato (location =), só POST,
+>   # URI fixa no proxy (os parâmetros ?data.id=…&type=… seguem; o app só lê esses), corpo pequeno, com limite. O app recusa sem
+>   # MP_WEBHOOK_SECRET, confere a assinatura e CONSULTA o pagamento no Mercado Pago antes de qualquer efeito (o corpo nunca
+>   # decide). No Cloudflare: regra "Ignorar" (Skip) só para este caminho + POST (IMPLANTACAO_SERVIDOR.md §10).
+>   location = /api/webhooks/mercadopago {
+>     auth_basic off;
+>     limit_except POST { deny all; }
+>     limit_req zone=infinity_geral burst=20 nodelay;
+>     client_max_body_size 64k;
+>     include snippets/infinity-proxy-headers.conf;
+>     proxy_pass http://127.0.0.1:3000/api/webhooks/mercadopago$is_args$args;
+>   }
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+## 4. De fora (pelo Cloudflare). ANTES do proxy: POST e GET em /api/webhooks/mercadopago = 401 (senha de porta). DEPOIS:
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":7,"time":"2026-10-25T06:59:21.801Z"} [20
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## 5. Por dentro
+== commit em produção: 714b6ac83f31
+== ALERTAs: (nenhum = vazio)
+== contêineres:
+app running Up About a minute (healthy)
+backup running Up About a minute
+db running Up About a minute (healthy)
+worker running Up About a minute
+== worker desde a subida: 17 job.ok, 0 job.error
+== app: aviso do MP recusado no log (sem corpo/segredo):
+webhook mercadopago recusado: assinatura ou id ausente
+webhook mercadopago recusado: assinatura inválida
+== páginas por dentro (sem a porta):
+/manutencao        200 
+/admin/trabalhos   307 https://infinityled.com.br/admin/login?callbackUrl=%2Fadmin%2Ftrabalhos
+/admin/login       200 
+<title>Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega | Infinity Technology</title>
+== infinity-pagamento estado:
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+  MP_ACCESS_TOKEN: definido
+  MP_PUBLIC_KEY: definido
+  MP_WEBHOOK_SECRET: definido
+  MP_EXPECTED_ACCOUNT_ID: definido
+  MP_HOMOLOGATED_AT: VAZIO
+
+## 6. Prontidão (infinity-prontidao)
+✔ READY   Ambiente de produção (NODE_ENV e APP_ENV) [R-84] — NODE_ENV=production; APP_ENV vazio ou production
+✔ READY   Banco de dados configurado — definido
+✔ READY   Segredo de sessão (AUTH_SECRET) — definido (tamanho adequado)
+✔ READY   URL pública do login (AUTH_URL) [A6] — HTTPS
+✔ READY   Chave de criptografia de tokens — definida (32 bytes)
+✔ READY   Domínio público (NEXT_PUBLIC_SITE_URL) [A6] — HTTPS
+✔ READY   Credenciais do Mercado Pago [A3/D1] — definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTED_ACCOUNT_ID)
+✔ READY   Segredo do webhook do Mercado Pago [A3/D1] — definido
+✔ READY   URL pública do webhook [A6] — https://infinityled.com.br/api/webhooks/mercadopago
+✖ BLOCKED Homologação real do Mercado Pago [R-06] — não registrada — Pix, cartão, webhook, estorno e conciliação ainda não foram provados com o Mercado Pago real (R-06). 
+✔ READY   E-mail transacional (Resend) [A7] — definido
+✔ READY   Armazenamento de imagens — disco persistente (UPLOAD_DIR) — exige volume montado e instância única
+! WARNING Melhor Envio — não configurado — depende da tabela própria
+✔ READY   Integração Mercado Livre (leitura) — não configurada — importação por arquivo cobre (opcional)
+✔ READY   Adapters de teste desligados — nenhum adapter de teste
+! WARNING Origem confiável do IP do cliente (proxy) [R-01] — x-real-ip — confirme que o app só recebe conexões do proxy (origin sem acesso direto) e que o proxy sobrescre
+! WARNING Rastreio automático e etiqueta reversa — integração real pendente: nenhum provider real rastreia/emite etiqueta (Melhor Envio exige etiqueta comprada pela plata
+✖ BLOCKED Forma de pagamento (só Checkout Pro) [R-06] — nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambiente e conta esperados
+✔ READY   Checkout Pro (Mercado Pago) [R-06] — desligado (padrão) — contratos pendentes: K1, K2, K3, K4, K5, K6, K7, K8
+✖ BLOCKED Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — FISCAL_MANUAL_INVOICE_DECLARED_AT ausente — só com a decisão do dono (nota emitida à mão, sob ped
+✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_TARGET ausente — configure o destino FORA do servidor (s3 ou gdrive), a chave pública (BACKUP_PU
+✖ BLOCKED Alertas de operação [R-23] — ALERTS_CONFIGURED_AT ausente — defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout, webhook, refund.*,
+! WARNING LGPD: IP do login de cliente (Marco Civil, D-12) [R-08 D-12] — desligado — publique na política o parágrafo "Registro de acesso: guardamos o IP…" e só DEPOIS li
+! WARNING LGPD: limpeza automática por prazo [R-08 §4.7] — em ENSAIO (só conta) — confira as contagens (pnpm ops:privacy-retention --ensaio) e ligue PRIVACY_RETENTION=on 
+✔ READY   Conexão com o banco — ok
+✖ BLOCKED Backup do dia fora do servidor (banco + arquivos) [R-04] — nenhum backup fora do servidor registrado — ligue o serviço de backup (pnpm ops:backup-offsite)
+✔ READY   Fuso da sessão do banco em UTC — UTC
+✔ READY   Migrations aplicadas — 49 aplicada(s)
+✔ READY   Administrador com senha forte — 1 administrador(es) sem senha conhecida
+✔ READY   Verificação em duas etapas da equipe com ação crítica [R-02] — toda a equipe com ação crítica tem a verificação em duas etapas ativa
+✖ BLOCKED Produtos prontos para vender [B16/B12/A2/A8] — nenhum produto ativo comercialmente completo (ativos: 0, rascunhos: 14)
+! WARNING Preços do site [B16] — 14 produto(s) sem preço: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+! WARNING Estoque físico [A8] — 14 sem estoque físico: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+! WARNING Fotos e descrições [B12] — 14 sem foto: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+! WARNING Peso e medidas para frete [A2] — 14 sem medidas: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+✖ BLOCKED Frete cotável [A1] — sem Melhor Envio e sem tabela própria
+✔ READY   Pedido sem frete calculado — bloqueado (padrão seguro)
+✔ READY   Dados da empresa no site [C1] — ok
+✖ BLOCKED Políticas publicadas (CDC/LGPD) [C2/C3] — faltam: privacidade, trocas e devoluções, envio
+✔ READY   E-mail de contato da loja — definido
+✔ READY   Alertas de segurança por e-mail ao dono [R-23] — e-mail definido (alertas ou avisos de venda)
+✔ READY   Estornos com resultado confirmado — nenhum estorno pendente de confirmação
+✔ READY   Cobranças com resultado confirmado — nenhuma cobrança pendente de confirmação
+✔ READY   Pagamentos recebidos que exigem ação — nenhuma exceção de pagamento aberta
+✔ READY   Checkout Pro sem pendências — nenhuma sessão ou cobrança pendente
+✔ READY   Aviso de venda por e-mail para a loja — e-mail configurado
+✔ READY   LGPD: lápides fora do servidor e reaplicadas no restore [R-08] — nenhuma exclusão até agora
+✔ READY   LGPD: última rodada da limpeza automática [R-08 §4.7] — última rodada (ensaio) em 25/10/2026, 03:57:55: ok
+✖ BLOCKED Backups guardados no máximo 12 meses (LGPD) [R-08 D-11] — sem destino de backup configurado (BACKUP_TARGET) — o teto só se confere com o destino · a idade dos b
+Resultado: BLOCKED FOR PRODUCTION

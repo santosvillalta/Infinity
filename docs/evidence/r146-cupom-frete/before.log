@@ -1,0 +1,34 @@
+# R-146/R-147/R-148/R-107 — ANTES (main 714b6ac, sem a correção)
+# <repo>: npx vitest run tests/db/r146-cupom-frete.test.ts (banco _test próprio)
+ × tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante: aplicar é recusado com a MESMA frase para qualquer pessoa (não depende do e-mail)
+ × tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante com o cupom já no carrinho: N pedidos com o mesmo e-mail → nenhum com desconto, nenhum uso gravado 336ms
+ × tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > sessão ANTIGA guardada no carrinho (cart.customerId = A) e compra sem sessão → tratado como visitante
+ × tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > conta B: 1º pedido com desconto; o 2º não (aplicar recusa e o pedido sai sem desconto) 766ms
+ × tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > último uso disputado: o 2º checkout ESPERA, vê o uso do 1º e sai sem desconto; usos = teto 665ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > três visitantes ao mesmo tempo no último uso (cupom só com teto geral) → um uso só 657ms
+ × tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão e pedido com frete 0; o total é só dos itens; o pedido guarda o valor cotado para a equipe
+ × tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > cupom perde a validade entre a revisão e o pedido → recusa (valores mudaram), nada gravado
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência em 7 dias, todos os itens voltam → itens + frete todo (≤ pago) 987ms
+ × tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência com parte dos itens → parte dos itens + parte proporcional do frete 602ms
+ ✓ tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > troca, ou devolução fora dos 7 dias → só os itens (como antes) 1239ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante: aplicar é recusado com a MESMA frase para qualquer pessoa (não depende do e-mail)
+TypeError: .toMatch() expects to receive a string, but got object
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > visitante com o cupom já no carrinho: N pedidos com o mesmo e-mail → nenhum com desconto, nenhum uso gravado
+AssertionError: expected 498 to be +0 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > sessão ANTIGA guardada no carrinho (cart.customerId = A) e compra sem sessão → tratado como visitante
+AssertionError: expected 498 to be +0 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-146 — cupom com limite por cliente só para quem está na conta > conta B: 1º pedido com desconto; o 2º não (aplicar recusa e o pedido sai sem desconto)
+AssertionError: expected 3 to be 1 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-147 — `maxUses` com trava na transação do pedido > último uso disputado: o 2º checkout ESPERA, vê o uso do 1º e sai sem desconto; usos = teto
+AssertionError: expected 1000 to be +0 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão e pedido com frete 0; o total é só dos itens; o pedido guarda o valor cotado para a equipe
+AssertionError: expected { id: 'internal_table:table', …(6) } to match object { priceCents: +0, priceStatus: 'free' }
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-148 — cupom de frete grátis zera o frete na revisão e no pedido > cupom perde a validade entre a revisão e o pedido → recusa (valores mudaram), nada gravado
+AssertionError: expected 7475 to be 4975 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência em 7 dias, todos os itens voltam → itens + frete todo (≤ pago)
+AssertionError: expected 19900 to be 22400 // Object.is equality
+ FAIL  tests/db/r146-cupom-frete.test.ts > R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência com parte dos itens → parte dos itens + parte proporcional do frete
+AssertionError: expected 14925 to be 16800 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  9 failed | 2 passed (11)

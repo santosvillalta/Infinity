@@ -10,7 +10,7 @@ import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT } from "@config/after-sales";
-import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/modules/after-sales/after-sales-model";
+import { afterSalesNextStep, knownDeliveryAt, requestedBeforeDelivery } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
 import { buildBrand, renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type EmailSpec, type Inline, type RenderedEmail } from "./email-layout";
 import { loadEmailBrand } from "./email-brand";
@@ -187,7 +187,7 @@ export async function sendAccessCodeEmail(to: string, code: string, purpose: Acc
 export async function sendAfterSalesEmail(requestId: string) {
   const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true, reason: true, createdAt: true,
     order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, deliveredAt: true, customer: { select: { emailVerifiedAt: true } },
-      shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
+      shipments: { select: { deliveredAt: true } } } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const action = `email.sent.after_sales.${r.status}`;
   if (await db.auditLog.findFirst({ where: { entityType: "after_sales_request", entityId: r.id, action } })) return { sent: false, reason: "já enviado" };
@@ -195,7 +195,7 @@ export async function sendAfterSalesEmail(requestId: string) {
   if (!to) return { sent: false, reason: "sem e-mail" };
   if (isAnonymizedEmail(to)) return skippedForRemovedSubject("after_sales_request", r.id, action);
   // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
-  const before = requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt));
+  const before = requestedBeforeDelivery(r, knownDeliveryAt(r.order.deliveredAt, r.order.shipments));
   const tipo = before ? WITHDRAW_IN_TRANSIT.emailType : TYPE_LABEL[r.type as "cancel" | "return"] ?? "Solicitação";
   const s = STATUS_PUBLIC[r.status as keyof typeof STATUS_PUBLIC];
   const n = String(r.order.number);

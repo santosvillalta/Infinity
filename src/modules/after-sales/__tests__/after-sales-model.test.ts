@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSalesBanner, canRequest, firstDelivery, publicHistory, requestedBeforeDelivery, trackingUrl } from "../after-sales-model";
+import { afterSalesBanner, canRequest, firstDelivery, knownDeliveryAt, publicHistory, requestedBeforeDelivery, trackingUrl } from "../after-sales-model";
 import { nextInfo, steps, timeline, type ViewInput } from "@/modules/customers/order-view";
 
 const base = { shipmentStatus: null, deliveredAt: null, active: [] as { type: string; status: string }[] };
@@ -52,6 +52,11 @@ describe("elegibilidade (só quando dá para PEDIR — nunca aprova nada)", () =
     expect(firstDelivery(pedido, envio)).toEqual(envio);
     expect(firstDelivery(null, undefined)).toBeNull();
     expect(requestedBeforeDelivery(req("2026-10-12T10:00:00Z"), firstDelivery(pedido, envio))).toBe(false);
+    // revisão independente do #135: fonte única — TODOS os envios, não só o mais recente (reenvio entregue depois do 1º)
+    const reenvio = d("2026-10-20T10:00:00Z");
+    expect(knownDeliveryAt(null, [{ deliveredAt: reenvio }, { deliveredAt: envio }])).toEqual(envio);
+    expect(knownDeliveryAt(pedido, [{ deliveredAt: null }])).toEqual(pedido);
+    expect(knownDeliveryAt(null, [])).toBeNull();
   });
   it("já existe solicitação ativa do mesmo tipo → não mostra de novo", () => {
     expect(canRequest("cancel", { ...base, status: "paid", active: [{ type: "cancel", status: "under_review" }] }).allowed).toBe(false);

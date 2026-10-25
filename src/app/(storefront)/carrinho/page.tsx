@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ImageOff, Info, Search, ShoppingBag, Truck } from "lucide-react";
 import { getCart, type CartLine } from "@/modules/cart/cart.service";
 import { readCartToken } from "@/modules/cart/cart.session";
+import { currentCustomer } from "@/lib/customer-session";
 import { formatBRL } from "@/lib/money";
 import { CouponBox } from "@/components/store/coupon-box";
 import { TrackEvent } from "@/components/store/track-event";
@@ -22,7 +23,8 @@ const DOT: Record<CartLine["availabilityLabel"], string> = { "Disponível": "bg-
  */
 export default async function CartPage() {
   const token = await readCartToken();
-  const cart = token ? await getCart(token) : null;
+  // R-146: o cupom é conferido para o cliente NA SESSÃO (o mesmo que o pedido vai usar)
+  const cart = token ? await getCart(token, (await currentCustomer())?.id ?? null) : null;
   if (!cart || cart.lines.length === 0) return <EmptyCart />;
 
   const blocked = cart.problems.length > 0;
