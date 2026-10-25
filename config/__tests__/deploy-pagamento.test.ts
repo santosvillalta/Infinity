@@ -106,12 +106,6 @@ describe("05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta", 
     expect(site).not.toMatch(/#\s*location = \/api\/webhooks\/mercadopago/);
   });
 
-  it("o texto do site (heredoc SEM aspas, rodado como root) não tem crase nem $( — o bash os executaria", () => {
-    // achado nesta prova: o comentário do #112 tinha crases e o 05-proxy.sh rodava `\z` e `$` como comandos
-    const linhas = site.split("\n").filter((l) => l.includes("`") || l.includes("$("));
-    expect(linhas, linhas.join("\n")).toEqual([]);
-  });
-
   it("nenhuma outra porta aberta: `auth_basic off` só em robots.txt, /api/health, /email/*.png e o webhook", () => {
     const ativas = site.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
     expect(ativas.match(/auth_basic off;/g)?.length).toBe(4);

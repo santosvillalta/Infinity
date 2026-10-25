@@ -252,8 +252,7 @@ script roda de novo no servidor): `location = /api/webhooks/mercadopago`, **só 
 `?data.id=…&type=…` seguem, o caminho não). Prova (variações de caminho, métodos, corpo grande, limite):
 [`docs/evidence/mercadopago-homologacao/nginx-teste.log`](../evidence/mercadopago-homologacao/nginx-teste.log). O app recusa
 sem `MP_WEBHOOK_SECRET`, confere a assinatura e consulta o pagamento no Mercado Pago antes de qualquer efeito. Ligar o
-pagamento é outro passo (`infinity-pagamento`, §8). O texto do site no `05-proxy.sh` é um heredoc **sem aspas** rodado como
-root: comentário ali não pode ter crase nem `$(` (o bash executaria; achado nessa prova, no comentário do #112). **No Cloudflare**, a
+pagamento é outro passo (`infinity-pagamento`, §8). **No Cloudflare**, a
 proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago (servidor, sem navegador):
 - criar em **Segurança → WAF → Regras personalizadas** uma regra **"Ignorar"** (*Skip*) para `URI Path` igual a
   `/api/webhooks/mercadopago` **e** método `POST`, pulando as regras gerenciadas, o *Browser Integrity Check* e o *Security Level*

@@ -293,9 +293,9 @@ Ela prova o cartão, que é outra forma de pagamento.
    aceita **só POST** (`limit_except POST { deny all; }` → 403 para GET/HEAD/PUT), tem `auth_basic off`, `limit_req` (zona
    geral, rajada 20), corpo de no máximo 64 KB (o app tem o próprio teto de 16 KB) e `proxy_pass` para a **URI fixa** com os
    parâmetros (`$is_args$args`; o app só lê `data.id`, `id`, `type` e `topic`). O cabeçalho `Authorization` é apagado (snippet).
-2. **Correção achada na prova:** o heredoc do site é **sem aspas**, e o comentário do #112 tinha crases. O bash executava
-   `\z` e `$` como comandos (como root) ao gerar o arquivo: dava só "command not found" e mutilava o comentário, mas era uma
-   armadilha. Os comentários ficaram sem crase, e um teste barra crase e `$(` no texto do site.
+2. O comentário novo do bloco segue a regra dos heredocs sem aspas (sem crase nem `$(`), conferida para todos os
+   `scripts/deploy/*.sh` pelo `config/__tests__/deploy-heredocs.test.ts` (#117/#118; a mesma armadilha apareceu na prova do
+   nginx deste PR, gerando o site da `main` antiga: `nginx-teste.log`).
 3. `scripts/deploy/pagamento.sh` → comando `infinity-pagamento estado|homologacao|desligar` (instalado e conferido por sha256
    pelo `instalar-comandos.sh`):
    - `homologacao`: põe `CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'` e `APP_ENV='homologation'`.
@@ -356,8 +356,8 @@ de qualquer efeito (o corpo nunca decide).
   homologação". Aqui o servidor de **produção** se declara de homologação, com a conta real, durante a janela. As travas
   técnicas são a senha de porta conferida pelo comando, o ALERTA, o `desligar` e a palavra digitada. Prazo, limite de valor e
   de quantidade **não** têm trava técnica: ficam na autorização e na disciplina. Os pedidos, cobranças e estornos de teste ficam
-  no banco de produção (histórico, financeiro, indicadores). **Risco novo, com número a reservar pela coordenação**: o PR
-  não mexe no `RISK_REGISTER` sem número.
+  no banco de produção (histórico, financeiro, indicadores). Registrado como **R-145** no `RISK_REGISTER` (número
+  reservado pela coordenação em 24/10).
 - Abrir a loja (fase 3) com o modo homologação ligado: o `homologacao` recusa com o site aberto, mas o caminho inverso (tirar a
   senha de porta com a homologação já ligada) depende do roteiro: o `IMPLANTACAO_SERVIDOR.md` §10 põe "`infinity-pagamento
   estado` sem HOMOLOGAÇÃO" como condição.
