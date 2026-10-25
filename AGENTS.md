@@ -124,6 +124,7 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 |---|---|
 | `infinity-reviewer` | toda revisão de PR, commit, migration, teste, arquitetura ou prontidão de release |
 | `infinity-visual-accessibility-review` | junto com `infinity-reviewer` em revisão de UI, responsividade, acessibilidade ou checkpoint visual; aprovação visual permanece com o usuário |
+| `infinity-ux` | pelo **autor**, antes de escrever tela, texto, formulário, erro, busca, orçamento ou fluxo de compra, e junto com `infinity-reviewer` na revisão de interface: clareza, celular primeiro, erros úteis, confiança no checkout, painel fácil. Complementa a de acessibilidade, que cuida de aparência, contraste e teclado; o "sim" visual continua do dono |
 | `infinity-financial-review` | junto com `infinity-reviewer` sempre que a mudança tocar pagamento, estorno, Mercado Pago, pedido, cancelamento, reserva, baixa de estoque, webhook, idempotência ou conciliação |
 | `infinity-security-review` | junto com `infinity-reviewer` sempre que a mudança tocar acesso, login, sessão, painel e permissões, dados pessoais, uploads, webhooks, segredos ou cabeçalhos; e na revisão de segurança completa antes do lançamento (com o Fable 5.1), na checagem de produção e a cada 3 meses |
 | `infinity-claude-handoff` | depois de uma revisão concluir que Claude Code precisa corrigir algo ou implementar o próximo estágio aprovado |
