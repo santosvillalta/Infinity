@@ -55,8 +55,9 @@ beforeEach(() => {
   const fakes: [string, string][] = [
     ["docker", FAKE_DOCKER],
     ["curl", "#!/usr/bin/env bash\necho x >> \"$FAKE_DIR/curl.calls\"\nexit \"${FAKE_HEALTH_RC:-0}\"\n"],
-    // `id` FALSO só quando FAKE_ROOT está definido (simula `sudo infinity-pagamento …`); senão, o de verdade
-    ["id", "#!/usr/bin/env bash\nif [ -n \"$FAKE_ROOT\" ] && [ \"$1\" = \"-u\" ]; then echo 0; exit 0; fi\nexec /usr/bin/id \"$@\"\n"],
+    // `id -u` FALSO SEMPRE: 1000 (o usuário infinity) — o runner do CI roda como root e a trava contra sudo recusaria tudo;
+    // só com FAKE_ROOT devolve 0 (simula `sudo infinity-pagamento …`). O resto vai para o `id` de verdade
+    ["id", "#!/usr/bin/env bash\nif [ \"$1\" = \"-u\" ]; then if [ -n \"$FAKE_ROOT\" ]; then echo 0; else echo 1000; fi; exit 0; fi\nexec /usr/bin/id \"$@\"\n"],
   ];
   if (!HAS_FLOCK) fakes.push(["flock", "#!/usr/bin/env bash\nexit 0\n"]);
   for (const [name, body] of fakes) { writeFileSync(path.join(bin, name), body); chmodSync(path.join(bin, name), 0o755); }

@@ -1,0 +1,12 @@
+# CI como ROOT (pacote #131 falhou no verify-static: o runner roda como root e a trava contra sudo do B3 recusava tudo), 2026-10-25T02:57:56-03:00
+## ANTES — teste de 0a9f5dc rodado como root (--user 0) no contêiner node:22-bookworm-slim:
+rodando como uid=0 (root)
+     → expected 'rode sem sudo (como o usuário infinit…' to contain 'rode num terminal'
+⎯⎯⎯⎯⎯⎯ Failed Tests 29 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'rode sem sudo (como o usuário infinit…' to contain 'rode num terminal'
+
+## DEPOIS — id -u falso SEMPRE no PATH (1000; 0 só no caso do B3):
+rodando como uid=0 (root)
+      Tests  49 passed (49)
+rodando como uid=1000 (node)
+      Tests  49 passed (49)
