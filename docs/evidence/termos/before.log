@@ -1,0 +1,16 @@
+# Termos de uso como 5ª política — ANTES (main d821d32)
+# <repo>: npx vitest run tests/db/termos-politica.test.ts src/modules/seo/__tests__/seo.service.test.ts
+ × tests/db/termos-politica.test.ts > Termos de uso — 5ª política > aparece na tela Políticas, sem texto (pendente), ligada a /institucional/termos
+ × tests/db/termos-politica.test.ts > Termos de uso — 5ª política > sem Termos publicados, a prontidão 'Políticas publicadas' fica bloqueada e diz o que falta 1056ms
+ × tests/db/termos-politica.test.ts > Termos de uso — 5ª política > recusa [PREENCHER…] sem gravar nada
+ × tests/db/termos-politica.test.ts > Termos de uso — 5ª política > publicar cria o campo (banco sem a linha), grava texto simples e audita; a prontidão passa
+ × tests/db/termos-politica.test.ts > Termos de uso — 5ª política > apagar o texto volta a pendente (e a prontidão volta a bloquear)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to match object { slug: 'termos', pending: true, …(1) }
+AssertionError: expected { id: 'LEGAL_POLICIES', …(7) } to match object { status: 'BLOCKED', …(1) }
+AssertionError: expected [Function] to throw error matching /PREENCHER/ but got 'Política desconhecida.'
+      Tests  5 failed (5)
+ × src/modules/seo/__tests__/seo.service.test.ts > páginas institucionais > Termos de uso: lê `policies.terms_html` — placeholder fica fora; texto real entra (sai do noindex)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be 'policies.terms_html' // Object.is equality
+      Tests  1 failed | 38 passed | 5 skipped (44)
