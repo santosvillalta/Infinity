@@ -15,3 +15,19 @@
    × criação da preferência > V-52: mensagem LONGA sem espaço (pior caso dos filtros) é tratada em tempo curto; corpo acima do teto nem é lido 3753ms
      → expected 3712.1337000000003 to be less than 500
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+# REVISÃO INDEPENDENTE do #142 — BAIXAs 1–5; 2026-10-25T12:58:22-03:00
+## ANTES (6c2d7bb): o teste novo da revisão falha
+   × criação da preferência > revisão do #142: controle ANTES dos filtros, número também em error/code, bidi isolado, tokens fora do padrão, URL com usuário:senha 28ms
+     → 456: expected 'cpf 123 456 789 09 | Bearer SEGREDO1 …' not to contain '456'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+## DEPOIS: adapter MP + tests/db do Checkout Pro + risk-register + evidence-local-paths
+ ✓ tests/db/checkout-pro-charges.test.ts (47 tests) 56910ms
+ ✓ tests/db/checkout-pro-sessions.test.ts (33 tests) 22405ms
+ ✓ src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts (36 tests) 54ms
+ ✓ tests/db/r89-no-second-charge.test.ts (15 tests) 18950ms
+ ✓ src/integrations/payments/mercadopago/__tests__/mp-refund.test.ts (51 tests) 128ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 3679ms
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 11ms
+      Tests  201 passed (201)
+## tsc sem erros; eslint 0 erros

@@ -83,7 +83,7 @@ describe("criação da preferência", () => {
     expect(grande.detail!.causes).toHaveLength(5);
     for (const c of grande.detail!.causes) expect(c.description!.length).toBeLessThanOrEqual(120);
   });
-  it("V-52: mensagem LONGA sem espaço (pior caso dos filtros) é tratada em tempo curto; corpo acima do teto nem é lido", async () => {
+  it("V-52: mensagem LONGA sem espaço (pior caso dos filtros) é tratada em tempo curto; corpo acima do teto não é interpretado", async () => {
     // ~55 KB (abaixo do teto de 64 KB) sem espaço nem @: antes do corte, o filtro de e-mail custava segundos (event loop parado)
     const longa = { message: "a".repeat(30_000), error: "bad_request", cause: Array.from({ length: 5 }, () => ({ code: "1", description: "b".repeat(5_000) })) };
     expect(JSON.stringify(longa).length).toBeLessThan(64 * 1024);
@@ -99,11 +99,24 @@ describe("criação da preferência", () => {
   });
   it("limpeza: telefone/CPF/cartão com espaço ou parênteses, Bearer, access_token, token minúsculo, query de URL, zero-width e bidi", async () => {
     const msg = "tel (11) 98765 4321 cpf 123 456 789 09 cartão 4111 1111 1111 1111 Bearer abc.DEF-123 access_token=xyz&ok=1 "
-      + "app_usr-aaaa-bbbb TEST_123456 https://x.exemplo/cb?token=seg&id=9 1​2​3​4​5​6 ‮fim";
+      + "app_usr-aaaa-bbbb TEST_123456 https://x.exemplo/cb?token=seg&id=9 1\u200b2\u200b3\u200b4\u200b5\u200b6 \u202efim";
     const e = await failure(gw(async () => json(400, { message: msg, error: "bad_request" })).g.createPreference(INPUT));
     const m = e.detail!.message!;
-    for (const s of ["98765", "4321", "456", "1111", "abc.DEF", "xyz", "aaaa", "123456", "seg", "​", "‮"]) expect(m, s).not.toContain(s);
+    for (const s of ["98765", "4321", "456", "1111", "abc.DEF", "xyz", "aaaa", "123456", "seg", "\u200b", "\u202e"]) expect(m, s).not.toContain(s);
     expect(m).toContain("https://x.exemplo/cb?<…>");
+  });
+  it("revisão do #142: controle ANTES dos filtros, número também em error/code, bidi isolado, tokens fora do padrão, URL com usuário:senha", async () => {
+    const C = String.fromCharCode(1);                                            // caractere de controle (U+0001)
+    const msg = [`cpf 123${C}456${C}789${C}09`, `Bearer${C}SEGREDO1`, "client_secret=SEGREDO2", "api_key=SEGREDO3", "refresh_token=SEGREDO4",
+      "token: SEGREDO5", "\"token\":\"SEGREDO6\"", "http://usuario:SEGREDO7@localhost/x",
+      `a${String.fromCharCode(0x2066)}b${String.fromCharCode(0x2069)}c${String.fromCharCode(0x061c)}d`].join(" | ");
+    const e = await failure(gw(async () => json(400, { message: msg, error: "12345678909", cause: [{ code: "123.456.789-09", description: "x" }, { code: 4037, description: "ok" }] })).g.createPreference(INPUT));
+    const m = e.detail!.message!;
+    for (const s of ["456", "789", "SEGREDO1", "SEGREDO2", "SEGREDO3", "SEGREDO4", "SEGREDO5", "SEGREDO6", "SEGREDO7"]) expect(m, s).not.toContain(s);
+    expect(m).not.toMatch(/[\u2066-\u2069\u061c]/);
+    expect(m).toContain("abcd");
+    expect(e.detail!.error).toBeNull();                                          // "código" que é número longo não passa
+    expect(e.detail!.causes.map((c) => c.code)).toEqual([null, "4037"]);        // códigos reais curtos continuam
   });
   it("emoji na borda do corte e surrogate solto no JSON → texto válido (sem metade de caractere, que o banco recusaria)", async () => {
     const borda = { message: "a".repeat(199) + "😀😀", error: "bad_request", cause: [{ code: "1", description: "\ud83d sozinho" }] };

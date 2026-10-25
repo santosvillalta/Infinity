@@ -28,13 +28,21 @@ rodada… voltar a `["ticket"]` só por mudança de código revisada"*.
 ## O que muda (este PR)
 1. **Erro do MP gravado limpo:** `providerErrorDetail` (`mercadopago-gateway.ts`) lê o corpo de uma recusa e guarda só `error`,
    `message` (até 200 caracteres) e até 5 `cause` (código e descrição, até 120).
-   - Viram marcadores: e-mail; número com 6 ou mais dígitos, com ponto, traço, barra, espaço ou parênteses (CPF, cartão, telefone,
-     id); token (`APP_USR-`/`TEST-` em qualquer caixa, `Bearer …`, `access_token=`/`token=`/`key=`/`secret=`); a query de URL.
-     Caracteres de controle, de largura zero, de direção (bidi) e metade de caractere (surrogate solto) são removidos.
+   - Primeiro, caracteres de controle viram espaço e os de largura zero e de direção (bidi, inclusive os isolados U+2066–2069 e o
+     U+061C) e a metade de caractere (surrogate solto) são removidos — **antes** dos filtros, para que `123<controle>456…` não
+     escape do filtro de número.
+   - Depois viram marcadores: e-mail; número com 6 ou mais dígitos, com ponto, traço, barra, espaço ou parênteses (CPF, cartão,
+     telefone, id); token (`APP_USR-`/`TEST-` em qualquer caixa, `Bearer …`, e qualquer `…token`/`…key`/`…secret` seguido de `=` ou
+     `:` — `access_token=`, `client_secret=`, `api_key=`, `refresh_token=`, `token: X`, `"token":"X"`); usuário e senha numa URL;
+     a query de URL. Em `error` e nos códigos das causas, um "código" que é número longo é descartado (códigos reais são curtos).
    - **Não** reconhece nome nem endereço por extenso. O que vai ao MP na preferência é só o e-mail (que é limpo), o título fixo, a
      referência e a URL de retorno; então o eco possível é pequeno.
-   - Custo limitado (V-52): corpo acima de 64 KB nem é interpretado (`null`); cada texto é lido numa janela de 2.000 caracteres
-     antes dos filtros; o filtro de e-mail tem tamanho máximo. Corte final por caractere (nunca metade de um emoji).
+   - **Limites conhecidos** (revisão do PR, aceitos): número com separador de 3 ou mais caracteres (`123 - 456 - 789`), com
+     vírgula, em dígitos de largura total, ou cortado no meio pela janela de 2.000 caracteres pode escapar do filtro. Todos exigem
+     um eco anômalo do MP.
+   - Custo limitado (V-52): o corpo do erro é lido pelo `res.text()` (dentro do tempo máximo da chamada); acima de 64 KB ele **não
+     é interpretado** (`null`); cada texto é filtrado numa janela de 2.000 caracteres; o filtro de e-mail tem tamanho máximo.
+     Corte final por caractere (nunca metade de um emoji).
    - Corpo ilegível ou fora do formato dá `null`. O corpo cru nunca é guardado.
    - O mesmo resumo, já limpo, aparece também no log do servidor quando um erro desses chega sem tratamento a um `console.error`
      (ações do painel e jobs da cobrança direta/estorno). A cobrança direta e o estorno não o gravam em lugar nenhum.
@@ -43,8 +51,13 @@ rodada… voltar a `["ticket"]` só por mudança de código revisada"*.
    - **Não muda nenhuma decisão:** o estado continua `unknown`, sem retry; a classificação HTTP é a mesma.
 2. **`excludedPaymentTypes = ["ticket"]`** (`config/checkout-pro.ts`). Se o MP mostrar saldo, débito, pré-pago ou Linha de Crédito
    (Mercado Crédito), a cobrança fica
-   **retida** (`held_method`, K8): não paga o pedido, aparece no painel e a devolução é feita no painel do MP. Na compra-teste o
-   dono **não usa** esses meios.
+   **retida** (`held_method`, K8): não paga o pedido, aparece no painel e a devolução é feita **à mão** no painel do MP. Na
+   compra-teste o dono **não usa** esses meios.
+   - **Decisão do dono (26/10/2026):** "só pix e cartão de crédito por enquanto". O objetivo continua ser a página do MP mostrar
+     só Pix e cartão de crédito: com o motivo do 400 gravado (item 1), a próxima compra-teste revela a causa e a lista de exclusões
+     volta a crescer só até o mínimo que o MP aceita, por código revisado. Enquanto débito, saldo ou pré-pago puderem aparecer, a
+     etapa de pagamento da loja avisa "Aceitamos Pix e cartão de crédito." (PR próprio, com o "sim" do dono) e esses pagamentos
+     seguem retidos (R-50).
 3. Não toca K1/K6, estados, travas, estoque nem a cobrança direta. A cobrança direta usa o mesmo `mercadoPagoRequest` e passa a
    carregar o mesmo resumo no erro, sem efeito.
 
