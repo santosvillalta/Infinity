@@ -24,6 +24,8 @@
 
   **Retida por meio:**
   > Pago com meio fora de cartão de crédito/Pix (K8). Confira no painel do Mercado Pago e devolva por lá se não for aceitar.
+  >
+  > _Atualizado no CP-07 (`CP07_SALDO_E_DEBITO.md`): a lista aceita passa a ser cartão de crédito ou débito, saldo do Mercado Pago e Pix; o texto atual cita também a retida antes de o meio entrar nessa lista (`held_sticky_method`)._
   > Nada foi aplicado ao pedido e não existe registro manual de pagamento.
 - **(b) Exceção "Pagamento recebido em pedido cancelado":**
   > O pedido continua cancelado (não reabre nem é enviado). Devolva o pagamento — no Checkout Pro, só pelo painel do Mercado Pago —

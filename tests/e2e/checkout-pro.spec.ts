@@ -257,7 +257,7 @@ test.describe("A-2 — etapa de pagamento do checkout com o Checkout Pro ligado"
       await page.getByRole("button", { name: "Revisar pedido" }).click();
       await expect(page.getByRole("heading", { name: "Revise seu pedido" })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/a2-revisao-${label}.png`, fullPage: true });
-      await expect(page.getByText("Mercado Pago (cartão de crédito ou Pix, conforme disponível) — após finalizar")).toBeVisible();
+      await expect(page.getByText("Mercado Pago (cartão de crédito ou débito, saldo ou Pix, conforme disponível) — após finalizar")).toBeVisible();
       await page.getByRole("button", { name: "Finalizar pedido" }).click();
       await page.waitForURL(/\/pedido\/[0-9a-f-]{36}$/);                                  // sem `?pagamento=`: nada foi escolhido aqui
       await expect(box(page)).toHaveAttribute("data-payment-state", "checkout-pro-new");

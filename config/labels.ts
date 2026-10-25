@@ -48,6 +48,7 @@ export const paymentMethodLabels: Record<string, LabelDef> = {
   pix: { label: "PIX", tone: "info" },
   credit_card: { label: "Cartão de crédito", tone: "info" },
   debit_card: { label: "Cartão de débito", tone: "info" },
+  account_money: { label: "Saldo do Mercado Pago", tone: "info" },
   boleto: { label: "Boleto", tone: "info" },
 };
 

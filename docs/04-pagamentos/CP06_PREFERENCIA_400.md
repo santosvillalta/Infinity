@@ -58,6 +58,8 @@ rodada… voltar a `["ticket"]` só por mudança de código revisada"*.
      volta a crescer só até o mínimo que o MP aceita, por código revisado. Enquanto débito, saldo ou pré-pago puderem aparecer, a
      etapa de pagamento da loja avisa "Aceitamos Pix e cartão de crédito." (PR próprio, com o "sim" do dono) e esses pagamentos
      seguem retidos (R-50).
+   - **Atualização (26/10/2026, CP-07):** depois da compra-teste real (pedido nº 2), o dono escolheu aceitar também saldo do
+     Mercado Pago e cartão de débito. Só pré-pago e Linha de Crédito seguem retidos. Ver [`CP07_SALDO_E_DEBITO.md`](CP07_SALDO_E_DEBITO.md).
 3. Não toca K1/K6, estados, travas, estoque nem a cobrança direta. A cobrança direta usa o mesmo `mercadoPagoRequest` e passa a
    carregar o mesmo resumo no erro, sem efeito.
 

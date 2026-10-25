@@ -27,7 +27,7 @@ export function mapStatus(s: string | undefined): PaymentStatus {
     default: return "pending";
   }
 }
-const methodToMp: Record<PaymentMethod, string | undefined> = { pix: "pix", boleto: "bolbradesco", credit_card: undefined, debit_card: undefined };
+const methodToMp: Record<PaymentMethod, string | undefined> = { pix: "pix", boleto: "bolbradesco", credit_card: undefined, debit_card: undefined, account_money: undefined };
 
 /** Id de pagamento do Mercado Pago: numérico (26A.7). Qualquer outra coisa não chega à URL da API. */
 export const MP_PAYMENT_ID = /^\d{1,20}$/;

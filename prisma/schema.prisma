@@ -143,6 +143,7 @@ enum PaymentMethod {
   credit_card
   debit_card
   boleto
+  account_money // saldo do Mercado Pago (Checkout Pro, CP-07)
 }
 
 enum PaymentStatus {

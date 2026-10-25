@@ -7,7 +7,7 @@
  * Validação antes de qualquer efeito (nunca por valor/data):
  *   identidade — `external_reference` EXATA da sessão, ou merchant order da MESMA preferência (os dois, se presentes, concordam);
  *   conta recebedora (`collector_id`) = conta esperada da sessão; ambiente observado (`live_mode`/`is_test`) × valor homologado
- *   (K6); moeda BRL; valor = valor da sessão (K7); meio = cartão de crédito ou Pix (K8).
+ *   (K6); moeda BRL; valor = valor da sessão (K7); meio = cartão de crédito ou débito, saldo do Mercado Pago ou Pix (K8, CP-07).
  * Passou → UMA linha em `payments` por id externo (índice único + lock do pedido: webhook, retorno e job concorrentes convergem
  * na mesma linha) ligada à sessão, e a situação segue pela máquina existente (`applyPaymentStatus`: liquidação única, exceção
  * para aprovação adicional/pedido cancelado, estoque, estorno com prova). Não passou → `checkout_charge_observations` com
@@ -61,7 +61,7 @@ export function translateProviderStatus(status: string | null): ProviderStatusTr
 export type SessionForCharge = { id: string; orderId: string; externalReference: string; preferenceId: string | null; amountCents: number; expectedAccountId: string; expectedEnvironment: string; state: string };
 export type ChargeValidation = { correlated: false } | { correlated: true; verdict: ChargeVerdict; detail: string; method: PaymentMethod | null };
 
-/** Meio da cobrança → método do domínio, só para os aceitos (cartão de crédito, Pix). */
+/** Meio da cobrança → método do domínio, só para os aceitos (`checkoutProConfig.acceptedCharges`: crédito, débito, saldo, Pix). */
 export function acceptedMethod(c: Pick<ProviderCharge, "paymentTypeId" | "paymentMethodId">): PaymentMethod | null {
   for (const a of checkoutProConfig.acceptedCharges) {
     if (c.paymentTypeId !== a.paymentTypeId) continue;
@@ -165,12 +165,22 @@ export async function registerCharge(sessionId: string, c: ProviderCharge, sourc
     if (prev && prev.sessionId && prev.sessionId !== s.id) { verdict = "held_conflict"; detail = "observed_for_other_session"; }
     // retenção sobre cobrança JÁ ligada a pagamento é persistente: evidência nova "boa" não desfaz sozinha (revisão humana)
     if (prev?.paymentId && prev.verdict !== "linked" && verdict === "linked") { verdict = prev.verdict as ChargeVerdict; detail = prev.verdictDetail ?? "held_sticky"; }
+    // CP-07: retenção por MEIO também é persistente — a cobrança chegou quando o meio não era aceito (ex.: saldo antes de
+    // 26/10/2026, pedido nº 2): a regra nova não liga nem paga o pedido sozinha; fica para revisão humana (estorno no painel).
+    // O detalhe passa a dizer que é a trava (não "meio não aceito"), com trilha na primeira vez (revisão do #149, M-1).
+    if (prev?.verdict === "held_method" && verdict === "linked") {
+      const STICKY = "held_sticky_method:";
+      const first = !prev.verdictDetail?.startsWith(STICKY);
+      verdict = "held_method"; detail = first ? `${STICKY}${prev.verdictDetail ?? "?"}`.slice(0, 200) : prev.verdictDetail!;
+      if (first) await audit({ actorType: "system", action: "checkout_charge.held_sticky", entityType: "checkout_session", entityId: s.id,
+        after: { externalId: c.externalId, verdict, wouldBe: "linked", method: v.method, previousDetail: prev.verdictDetail, source } }, tx);
+    }
     let created = false;
     if (verdict === "linked" && !paymentId) {
       const id = randomUUID();
       await tx.payment.create({ data: { id, orderId: s.orderId, gateway: s.gateway, method: v.method!, status: "pending", amountCents: s.amountCents,
         installments: c.installments ?? 1, externalId: c.externalId, checkoutSessionId: s.id, creationStatus: "created",
-        cardBrand: v.method === "credit_card" ? c.paymentMethodId?.slice(0, 40) ?? null : null } });
+        cardBrand: v.method === "credit_card" || v.method === "debit_card" ? c.paymentMethodId?.slice(0, 40) ?? null : null } });
       paymentId = id; created = true;
       await audit({ actorType: "system", action: "payment.created", entityType: "payment", entityId: id,
         after: { orderId: s.orderId, externalId: c.externalId, source: `checkout_pro_${source}`, checkoutSessionId: s.id, method: v.method, amountCents: s.amountCents } }, tx);

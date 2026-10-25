@@ -60,7 +60,7 @@ export const EXTERNAL_CONTRACTS = {
   K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
   K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
   K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
-  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (a lista longa com débito, pré-pago e saldo deu HTTP 400 na compra-teste real de 25/10/2026 — CP06_PREFERENCIA_400.md); quais aparecem (saldo, débito, pré-pago, Linha de Crédito)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
+  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (a lista longa com débito, pré-pago e saldo deu HTTP 400 na compra-teste real de 25/10/2026 — CP06_PREFERENCIA_400.md); quais aparecem (saldo apareceu na compra-teste real; débito, pré-pago, Linha de Crédito)", blocks: "nada é relaxado: meio fora de cartão de crédito/débito, saldo e Pix (CP-07) = cobrança retida (held_method), sem efeito" },
 } as const;
 export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
 /**
@@ -110,13 +110,21 @@ export const checkoutProConfig = {
   /**
    * Tipos excluídos na preferência: SÓ boleto. A lista longa da A-3 (boleto, débito, pré-pago e saldo em conta) nunca foi
    * testada contra o Mercado Pago real e, na compra-teste de 25/10/2026, a criação da preferência voltou HTTP 400 — o CP-06 do
-   * roteiro manda voltar a `["ticket"]` (HOMOLOGACAO_R06.md §11.3). Se o MP mostrar saldo, débito ou pré-pago, a cobrança fica
-   * RETIDA na conferência (`held_method`, K8) e nunca paga o pedido. Ampliar só com evidência da homologação (código e mensagem
+   * roteiro manda voltar a `["ticket"]` (HOMOLOGACAO_R06.md §11.3). Saldo e débito o MP mostra e PAGAM o pedido (CP-07, decisão do dono 26/10/2026);
+   * pré-pago, Linha de Crédito ou outro meio ficam RETIDOS na conferência (`held_method`, K8) e nunca pagam o pedido. Ampliar só com evidência da homologação (código e mensagem
    * do 400 agora ficam na auditoria `checkout_session.create.unknown`).
    */
   excludedPaymentTypes: ["ticket"] as readonly string[],
-  /** Cobranças aceitas como pagamento do pedido: cartão de crédito e Pix. Qualquer outro meio = retida, sem efeito. */
-  acceptedCharges: [{ paymentTypeId: "credit_card", method: "credit_card" }, { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" }] as const,
+  /**
+   * Cobranças aceitas como pagamento do pedido: cartão de crédito, cartão de débito, saldo do Mercado Pago e Pix (CP-07 —
+   * docs/04-pagamentos/CP07_SALDO_E_DEBITO.md). Qualquer outro meio (pré-pago, Linha de Crédito, desconhecido) = retida, sem efeito.
+   */
+  acceptedCharges: [
+    { paymentTypeId: "credit_card", method: "credit_card" },
+    { paymentTypeId: "debit_card", method: "debit_card" },
+    { paymentTypeId: "account_money", paymentMethodId: "account_money", method: "account_money" },
+    { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" },
+  ] as const,
   /** Hosts aceitos para o link de pagamento (`init_point`): HTTPS, sem porta/credencial. Outro host = link não entregue. */
   checkoutHosts: ["www.mercadopago.com.br", "mercadopago.com.br"] as readonly string[],
   /** Paginação das buscas (pagamentos, merchant orders, preferências): página e teto de páginas por consulta. */
@@ -201,6 +209,6 @@ export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; acti
   // R-101 (a): não existe registro manual de pagamento no pedido (CHECKOUT_PRO.md §9.1) — o texto não o promete
   // revisão do PR #53 (MÉDIA-2): não existe "aceitar" — a cobrança retida nunca paga o pedido
   held_amount: { title: "RETIDA — valor diferente do pedido", action: "Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida). Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7); se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido. Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”." },
-  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Cobrança com meio fora de cartão de crédito/Pix (K8). Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento). Confira no painel do Mercado Pago; se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido. Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Cobrança com meio fora dos que a loja recebe (cartão de crédito ou débito, saldo do Mercado Pago, Pix — ex.: pré-pago, Linha de Crédito; K8) ou retida antes de o meio entrar nessa lista (CP-07, detalhe held_sticky_method). Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento). Confira no painel do Mercado Pago; se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido. Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”." },
   held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
 };

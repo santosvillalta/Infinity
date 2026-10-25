@@ -26,7 +26,7 @@ const PAID_ON_CANCELLED_TEXT = "Recebemos um pagamento para este pedido cancelad
 export type Step = { key: "placed" | "payment" | "preparing" | "shipped" | "delivered"; label: string; state: "done" | "current" | "todo" | "stopped"; detail: string | null };
 export type TimelineEvent = { at: Date; label: string };
 
-const METHOD: Record<string, string> = { pix: "PIX", boleto: "Boleto", credit_card: "Cartão de crédito", debit_card: "Cartão de débito" };
+const METHOD: Record<string, string> = { pix: "PIX", boleto: "Boleto", credit_card: "Cartão de crédito", debit_card: "Cartão de débito", account_money: "Saldo do Mercado Pago" };
 const SHIPMENT: Record<string, string> = { pending: "A preparar", label_created: "Etiqueta criada", posted: "Postado", in_transit: "Em trânsito", delivered: "Entregue", returned: "Devolvido ao remetente", lost: "Extraviado" };
 
 /** Situação principal do card: uma frase + tom (a cor nunca é o único sinal: sempre há texto). */

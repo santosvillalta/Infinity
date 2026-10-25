@@ -115,12 +115,12 @@ export class FakeCheckoutPro implements CheckoutProGateway {
    * O comprador PAGA na página do Mercado Pago: cria a cobrança (e a merchant order da preferência) com os dados da sessão,
    * permitindo divergir campo a campo. Devolve o id da cobrança.
    */
-  pay(prefOrRef: Pref | string, o: Partial<Omit<FakeCharge, "externalId">> & { method?: "card" | "pix" | "account_money" | "debit" } = {}) {
+  pay(prefOrRef: Pref | string, o: Partial<Omit<FakeCharge, "externalId">> & { method?: "card" | "pix" | "account_money" | "debit" | "prepaid" | "credit_line" } = {}) {
     const p = typeof prefOrRef === "string" ? this.prefs.find((x) => x.externalReference === prefOrRef) : prefOrRef;
     const ref = typeof prefOrRef === "string" ? prefOrRef : prefOrRef.externalReference;
     const id = String(++chargeSeq);
     const method = o.method ?? "card";
-    const typeOf = { card: ["credit_card", "visa"], pix: ["bank_transfer", "pix"], account_money: ["account_money", "account_money"], debit: ["debit_card", "debvisa"] }[method];
+    const typeOf = { card: ["credit_card", "visa"], pix: ["bank_transfer", "pix"], account_money: ["account_money", "account_money"], debit: ["debit_card", "debvisa"], prepaid: ["prepaid_card", "visa"], credit_line: ["digital_currency", "consumer_credits"] }[method];
     let moId: string | null = null;
     if (p) {
       const existing = [...this.mos.values()].find((m) => m.preferenceId === p.preferenceId);
