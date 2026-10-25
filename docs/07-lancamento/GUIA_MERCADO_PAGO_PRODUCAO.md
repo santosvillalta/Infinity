@@ -313,7 +313,9 @@ Ela prova o cartão, que é outra forma de pagamento.
      (`checkoutProSetup`). Mas `getCheckoutProPublicState`/`deliverableUrl` não olham a flag: um link `open` continua na tela
      até `termEndsAt` (≤ 30 min) e a preferência pode seguir pagável (K2 não provado; Pix até prazo + 30 min). O dinheiro que
      entrar é observado. O ALERTA só some depois do reinício que deu certo. Se o arquivo já diz desligado mas a loja
-     rodando não, o `desligar` não sai com "já está desligado": pede a palavra e só reinicia.
+     rodando não, o `desligar` não sai com "já está desligado": pede a palavra, **regrava** DESLIGADO sob a trava (desfaz
+     uma homologação ligada por outra sessão enquanto esperava) e reinicia; o ALERTA só some com o arquivo relido E a loja rodando
+     desligados. Se a loja rodando não responde (parada de propósito), não a sobe: diz que não leu e sai.
    - `estado` (e o fim de cada ação) compara o arquivo com a **loja rodando** (`docker compose exec -T app printenv` das 4
      chaves sem segredo): arquivo trocado sem reinício ⇒ "ATENÇÃO — na loja RODANDO: …".
    - Falha FECHADA: cada linha tem de existir **uma vez**, no formato `NOME='valor'` (as outras formas que o compose lê —
