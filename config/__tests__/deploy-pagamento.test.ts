@@ -35,8 +35,13 @@ const BASE_ENV: Record<string, string> = {
 const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/docker.calls"
 case "$*" in
-  *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; [ -n "$FAKE_UP_SEM_EFEITO" ] || cp "$APP_DIR/.env.production" "$FAKE_DIR/rodando"; exit 0;;
-  *"exec -T app printenv"*) [ -z "$FAKE_EXEC_RC" ] || exit "$FAKE_EXEC_RC"
+  *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; touch "$FAKE_DIR/subiu"
+    # FAKE_UP_RELIGA: no reinício, outra sessão regrava a homologação no arquivo (e a loja sobe assim)
+    [ -z "$FAKE_UP_RELIGA" ] || cp "$FAKE_DIR/ligado.env" "$APP_DIR/.env.production"
+    [ -n "$FAKE_UP_SEM_EFEITO" ] || cp "$APP_DIR/.env.production" "$FAKE_DIR/rodando"; exit 0;;
+  *"ps -a --format"*) [ -z "$FAKE_PS_RC" ] || exit "$FAKE_PS_RC"; echo "$FAKE_PS_STATE"; exit 0;;
+  # FAKE_EXEC_RC: a leitura da loja rodando falha ATÉ um reinício (depois dele a loja responde)
+  *"exec -T app printenv"*) [ -z "$FAKE_EXEC_RC" ] || [ -e "$FAKE_DIR/subiu" ] || exit "$FAKE_EXEC_RC"
     for n in CHECKOUT_PRO_ENABLED MP_EXPECTED_ENVIRONMENT APP_ENV PAYMENT_DIRECT_CHARGE_ENABLED; do
       sed -n "s/^$n='\(.*\)'$/\1/p" "$FAKE_DIR/rodando"; done; exit 0;;
 esac
@@ -377,7 +382,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_UP_SEM_EFEITO: "1" });
       expect(r.code, r.out).toBe(1);
       expect(r.out).toContain("ATENÇÃO — na loja RODANDO: HOMOLOGAÇÃO");
-      expect(r.out).toContain("pode CONTINUAR LIGADO");
+      expect(r.out).toContain("o pagamento CONTINUA LIGADO");
       expect(alertaHom()).toBe(true);
     });
 
@@ -467,12 +472,42 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(r.out).toContain("Na loja rodando: igual ao arquivo");
     });
 
-    it("arquivo já desligado e a loja rodando NÃO pôde ser lida (parada de propósito) ⇒ não sobe a loja, diz que não leu", () => {
-      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_EXEC_RC: "1" });
-      expect(r.code, r.out).toBe(0);
-      expect(r.out).toContain("não consegui ler a loja rodando");
-      expect(r.out).not.toContain("a loja rodando não:");
+    for (const estado of ["exited", "created", ""]) {
+      it(`arquivo já desligado, leitura da loja falha e o app está PARADO (${estado || "sem contêiner"}) ⇒ não sobe a loja, código 1`, () => {
+        const antes = envFile();
+        const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_EXEC_RC: "1", FAKE_PS_STATE: estado });
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("a loja está PARADA");
+        expect(r.out).not.toContain("a loja rodando não:");
+        expect(calls()).not.toContain("up -d");
+        expect(envFile()).toBe(antes);
+      });
+    }
+
+    it("arquivo já desligado, leitura da loja falha mas o app está no ar/reiniciando ⇒ regrava DESLIGADO e reinicia", () => {
+      for (const estado of ["running", "restarting"]) {
+        rmSync(path.join(dir, "subiu"), { force: true }); rmSync(path.join(dir, "docker.calls"), { force: true });
+        const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_EXEC_RC: "1", FAKE_PS_STATE: estado });
+        expect(r.code, `${estado}: ${r.out}`).toBe(0);
+        expect(calls()).toContain("up -d --no-build app worker backup");
+        expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+      }
+    });
+
+    it("arquivo já desligado, leitura da loja E o estado do app falham ⇒ não sobe nada, código 1", () => {
+      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_EXEC_RC: "1", FAKE_PS_RC: "1" });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("não consegui ver a loja");
       expect(calls()).not.toContain("up -d");
+    });
+
+    it("desligar: no reinício outra sessão regrava a homologação ⇒ ALERTA MANTIDO, código 1, CONTINUA LIGADO (arquivo relido manda)", () => {
+      ligado();
+      writeFileSync(path.join(dir, "ligado.env"), envText({ ...BASE_ENV, ...LIGADO }));
+      const r = runTty(["desligar"], "DESLIGAR\n", { FAKE_UP_RELIGA: "1" });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("o pagamento CONTINUA LIGADO");
+      expect(alertaHom()).toBe(true);
     });
 
     it("recusas do desligar (sudo, sem terminal, palavra errada) dizem que o pagamento CONTINUA LIGADO", () => {

@@ -131,10 +131,17 @@ else
     if [ -n "$IGUAL" ]; then echo "o pagamento online já está desligado — nada mudou"; exit 0; fi
     # sem resposta da loja (ex.: parada de propósito pelo técnico): o arquivo já está desligado; NÃO sobe a loja
     if [ -z "$LIDO" ]; then
-      echo "o arquivo já diz DESLIGADO e não consegui ler a loja rodando (ela pode estar parada de propósito): nada mudou e"
-      echo "não reiniciei. Se a loja estiver no ar, chame o técnico."; exit 0
+      # sem resposta da loja: separa "parada" (de propósito; NÃO sobe) de "no ar/reiniciando" (regrava e reinicia)
+      if ! est="$(cd "$APP" && "${DC[@]}" ps -a --format '{{.State}}' app 2>/dev/null)"; then
+        echo "o arquivo já diz DESLIGADO, mas não consegui ver a loja (nem ler, nem o estado do app): não reiniciei nada — chame o técnico"; exit 1
+      fi
+      case "$est" in
+        *running*|*restarting*|*paused*) echo "não consegui ler a loja rodando, mas o app está no ar ($est): vai regravar DESLIGADO e reiniciar." ;;
+        *) echo "o arquivo já diz DESLIGADO e a loja está PARADA (${est:-sem contêiner}), talvez de propósito: não a subi."
+           echo "Ninguém paga pelo site com a loja parada. Para subir de novo, chame o técnico."; exit 1 ;;
+      esac
     fi
-    echo "$RODANDO_MSG"
+    [ -z "$LIDO" ] || echo "$RODANDO_MSG"
     # o TROCA fica: regravar os mesmos valores SOB A TRAVA é idempotente e desfaz uma homologação ligada por outra sessão
     # enquanto esta esperava a palavra (nunca "só reiniciar" a partir de uma leitura de antes da trava)
     echo "O arquivo já diz DESLIGADO, mas a loja rodando não: vai regravar DESLIGADO e reiniciar a loja para valer."
@@ -156,11 +163,12 @@ flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $N
 if [ "$ACAO" = "homologacao" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
 
 # troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
-tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")"
+tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")" || { echo "não consegui criar o arquivo temporário — $NADA; chame o técnico"; exit 1; }
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 130' INT TERM HUP
 TROCA="$TROCA" awk 'BEGIN{ n=split(ENVIRON["TROCA"], t, " "); for(i=1;i<=n;i++){ k=substr(t[i],1,index(t[i],"=")-1); v[k]=substr(t[i],index(t[i],"=")+1) } }
-  { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp"
+  { for (k in v) if (index($0, k "='"'"'")==1) { print k "='"'"'" v[k] "'"'"'"; next } print }' "$ARQ" > "$tmp" \
+  || { echo "não consegui montar o arquivo novo — $NADA; chame o técnico"; exit 1; }
 [ "$(grep -c '' < "$tmp")" = "$(grep -c '' < "$ARQ")" ] || { echo "o arquivo novo saiu com outro número de linhas — $NADA; chame o técnico"; exit 1; }
 for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo "a troca de ${par%%=*} não conferiu — $NADA; chame o técnico"; exit 1; }; done
 # o ALERTA vem ANTES da troca: uma queda entre os dois deixa no máximo um aviso a mais, nunca venda sem aviso
@@ -198,6 +206,6 @@ if [ "$ACAO" = "desligar" ]; then
   # o ALERTA só some quando a loja RODANDO confirma o desligamento
   conferir_rodando
   # apaga o ALERTA só se o arquivo (relido agora) E a loja rodando estão DESLIGADOS
-  if [ -n "$IGUAL" ] && [[ "$ARQ_MSG" == DESLIGADO* ]]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento pode CONTINUAR LIGADO na loja rodando — chame o técnico"; exit 1; fi
+  if [ -n "$IGUAL" ] && [[ "$ARQ_MSG" == DESLIGADO* ]]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento CONTINUA LIGADO na loja rodando (ou não deu para confirmar) — chame o técnico"; exit 1; fi
 fi
 mostrar

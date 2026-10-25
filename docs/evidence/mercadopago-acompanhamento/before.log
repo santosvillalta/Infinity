@@ -4,3 +4,14 @@
    × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > recusas do desligar (sudo, sem terminal, palavra errada) dizem que o pagamento CONTINUA LIGADO 46ms
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
       Tests  3 failed | 51 passed (54)
+
+# ANTES (2ª parte, conferência do #133) — sobre o pagamento.sh de 2c2f833, 2026-10-25T02:39:33-03:00
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar: reinício 'deu certo' mas a loja rodando não mudou ⇒ código 1, ALERTA fica, avisa 525ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado, leitura da loja falha e o app está PARADO (exited) ⇒ não sobe a loja, código 1 2130ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado, leitura da loja falha e o app está PARADO (created) ⇒ não sobe a loja, código 1 2134ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado, leitura da loja falha e o app está PARADO (sem contêiner) ⇒ não sobe a loja, código 1 2035ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado, leitura da loja falha mas o app está no ar/reiniciando ⇒ regrava DESLIGADO e reinicia 2089ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > arquivo já desligado, leitura da loja E o estado do app falham ⇒ não sobe nada, código 1 2069ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar: no reinício outra sessão regrava a homologação ⇒ ALERTA MANTIDO, código 1, CONTINUA LIGADO (arquivo relido manda) 409ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed | 52 passed (59)
