@@ -66,7 +66,7 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 
 ## 3. Modelo de dados e migrations
 
-Última migration da `main`: `20261029090000_portfolio`. Os PRs abertos só têm migrations da faixa da IA
+Última migration da `main`: `20261029090000_portfolio`. Datas abaixo confirmadas pela Coordenação 5 (25/10). Os PRs abertos só têm migrations da faixa da IA
 (`20261010`–`20261016`, reservada). Proposta (renomear no merge se a `main` andar; regra do START_HERE §10):
 
 | PR | Migration | Tipo |
@@ -282,16 +282,16 @@ Já decidi assim, a não ser que você diga não:
 - **D-10:** sem fotos nas avaliações por enquanto (risco de dado pessoal na foto e mais moderação; fica para depois).
 - **D-11:** não trazer avaliações do Mercado Livre (não dá para provar a compra no site, e o ML tem regras próprias).
 
-## 10. Riscos (números a reservar com a coordenação: próximo livre R-150)
+## 10. Riscos (R-150 a R-155, reservados pela Coordenação 5 em 25/10/2026)
 
-| Proposta | Risco | Severidade | Defesa |
+| Nº | Risco | Severidade | Defesa |
 |---|---|---|---|
-| R-a | Dado pessoal, ofensa ou golpe **publicado** em pergunta ou avaliação | Média | checagem automática no envio + moderação antes de publicar (pergunta) + ocultar texto com motivo (avaliação) + sem nome nas perguntas |
-| R-b | Avaliação **falsa** ou **suprimida** (CDC art. 37; Procon): nota alterada, negativa escondida, avaliação criada pela loja | Alta | só compra verificada pela fonte única de entrega; sem caminho para criar, apagar ou mudar nota; ocultar só o texto, com motivo da lista e auditoria; nota sempre conta; testes que tentam cada caminho |
-| R-c | Enxurrada de perguntas, avaliações ou e-mails (abuso de recurso) | Média | conta obrigatória; limites em memória **e no banco**; teto da fila da loja; aviso ao dono agregado por hora |
-| R-d | Pergunta pendente ou recusada **aparecendo** na loja, ou IDOR (editar ou apagar a avaliação de outra pessoa; ver a dúvida particular de outro) | Alta | leitura pública só pelo *public repo*, com `status = 'published'` no `where`; dono no `where` de toda mutação do cliente; testes de IDOR e de vazamento de campo |
-| R-e | Nota do Google diferente da página ou sem avaliações reais (penalidade do Google, propaganda enganosa) | Baixa | mesma função para a página e o JSON-LD; nada emitido sem avaliação |
-| R-f | LGPD: exclusão, export ou guarda sem cobrir as tabelas novas | Média | ligar as 4 rotinas (§6) no mesmo PR, com teste |
+| R-150 | Dado pessoal, ofensa ou golpe **publicado** em pergunta ou avaliação | Média | checagem automática no envio + moderação antes de publicar (pergunta) + ocultar texto com motivo (avaliação) + sem nome nas perguntas |
+| R-151 | Avaliação **falsa** ou **suprimida** (CDC art. 37; Procon): nota alterada, negativa escondida, avaliação criada pela loja | Alta | só compra verificada pela fonte única de entrega; sem caminho para criar, apagar ou mudar nota; ocultar só o texto, com motivo da lista e auditoria; nota sempre conta; testes que tentam cada caminho |
+| R-152 | Enxurrada de perguntas, avaliações ou e-mails (abuso de recurso) | Média | conta obrigatória; limites em memória **e no banco**; teto da fila da loja; aviso ao dono agregado por hora |
+| R-153 | Pergunta pendente ou recusada **aparecendo** na loja, ou IDOR (editar ou apagar a avaliação de outra pessoa; ver a dúvida particular de outro) | Alta | leitura pública só pelo *public repo*, com `status = 'published'` no `where`; dono no `where` de toda mutação do cliente; testes de IDOR e de vazamento de campo |
+| R-154 | Nota do Google diferente da página ou sem avaliações reais (penalidade do Google, propaganda enganosa) | Baixa | mesma função para a página e o JSON-LD; nada emitido sem avaliação |
+| R-155 | LGPD: exclusão, export ou guarda sem cobrir as tabelas novas | Média | ligar as 4 rotinas (§6) no mesmo PR, com teste |
 
 Outras dependências:
 
