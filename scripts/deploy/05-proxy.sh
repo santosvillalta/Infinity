@@ -2,7 +2,8 @@
 # Passo 5: nginx na frente do app (127.0.0.1:3000), só HTTPS com o Cloudflare Origin Certificate ("Full (strict)").
 #  - IP do visitante: `real_ip` aceita CF-Connecting-IP SÓ das faixas do Cloudflare (cloudflare-ips.sh) e o nginx SOBRESCREVE
 #    X-Real-IP → app com CLIENT_IP_SOURCE=x-real-ip (R-01/R-52). X-Forwarded-For do visitante é descartado.
-#  - Site FECHADO (fase 0): senha de porta (HTTP Basic) em tudo, exceto /api/health; `X-Robots-Tag: noindex` e /robots.txt
+#  - Site FECHADO (fase 0): senha de porta (HTTP Basic) em tudo, exceto /api/health, /email/*.png e o POST do webhook do
+#    Mercado Pago; `X-Robots-Tag: noindex` e /robots.txt
 #    com Disallow: / servidos pelo nginx (o app, com domínio real, liberaria a indexação). Sem senha definida = ninguém entra.
 #  - Host desconhecido (outro domínio apontado para este IP) = conexão fechada sem resposta.
 # Uso: sudo bash 05-proxy.sh <dominio>   — exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
@@ -99,18 +100,19 @@ server {
     proxy_pass http://127.0.0.1:3000\$uri;
   }
 
-  # HOMOLOGAÇÃO DO MERCADO PAGO (R-06) — PRONTO E DESLIGADO. Ligar só na homologação, com revisão (IMPLANTACAO_SERVIDOR.md §10):
-  # tirar só o "#" do começo das linhas abaixo, rodar o 05-proxy.sh de novo e criar no
-  # Cloudflare a exceção de WAF/Bot para esta rota. Só POST, sem senha de porta, URI fixa, com limite. O app confere a
-  # assinatura (MP_WEBHOOK_SECRET) e consulta o pagamento no Mercado Pago antes de qualquer efeito.
-  # location = /api/webhooks/mercadopago {
-  #   auth_basic off;
-  #   limit_except POST { deny all; }
-  #   limit_req zone=infinity_geral burst=20 nodelay;
-  #   client_max_body_size 64k;
-  #   include snippets/infinity-proxy-headers.conf;
-  #   proxy_pass http://127.0.0.1:3000/api/webhooks/mercadopago\$is_args\$args;
-  # }
+  # avisos do MERCADO PAGO (R-06; docs/07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md): o servidor do Mercado Pago não tem a
+  # senha de porta — com ela, o pagamento nunca seria confirmado pelo aviso. Só ESTE caminho exato (location =), só POST,
+  # URI fixa no proxy (os parâmetros ?data.id=…&type=… seguem; o app só lê esses), corpo pequeno, com limite. O app recusa sem
+  # MP_WEBHOOK_SECRET, confere a assinatura e CONSULTA o pagamento no Mercado Pago antes de qualquer efeito (o corpo nunca
+  # decide). No Cloudflare: regra "Ignorar" (Skip) só para este caminho + POST (IMPLANTACAO_SERVIDOR.md §10).
+  location = /api/webhooks/mercadopago {
+    auth_basic off;
+    limit_except POST { deny all; }
+    limit_req zone=infinity_geral burst=20 nodelay;
+    client_max_body_size 64k;
+    include snippets/infinity-proxy-headers.conf;
+    proxy_pass http://127.0.0.1:3000/api/webhooks/mercadopago\$is_args\$args;
+  }
 
   # FASE 0 — fechado ao público: senha de porta escolhida pelo dono
   location / {

@@ -73,7 +73,8 @@ sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker
      `CLIENT_IP_SOURCE=x-real-ip` (R-01/R-52). A origem só aceita as faixas do Cloudflare — **de todos os clientes dele**, não só
      da nossa zona (ver §10 e §11: *Authenticated Origin Pulls* é condição da fase 3);
    - **fase 0**: senha de porta (HTTP Basic, usuário `infinity`) em tudo, menos `/api/health` (monitor externo; só diz se app e
-     banco respondem; o proxy pede sempre a URI fixa `/api/health`, com limite de requisições); `X-Robots-Tag: noindex, nofollow`
+     banco respondem; o proxy pede sempre a URI fixa `/api/health`, com limite de requisições), `GET` de `/email/*.png` (§10) e o
+     `POST` exato do webhook do Mercado Pago (§10); `X-Robots-Tag: noindex, nofollow`
      e `/robots.txt` com `Disallow: /` servidos pelo nginx. Motivo: o nginx é a segunda camada; a primeira é a chave
      `SEARCH_INDEXING` do app (padrão `off` = `noindex, nofollow` e `Disallow: /`), que só se liga na abertura. A senha da porta não chega ao app (`Authorization` é apagado). Sem senha
      definida, ninguém entra. Os arquivos estáticos públicos (`/_next/static`) podem sair do cache do Cloudflare sem senha (é
@@ -141,8 +142,16 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
   `BACKUP_TARGET` = `s3` ou `gdrive`), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
   tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
 - `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
-- Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`) **não** estão na lista:
-  ligam em passo próprio, revisado (homologação R-06; guia do Google).
+- Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`, `APP_ENV`) **não** estão
+  na lista: ligam em passo próprio, revisado (homologação R-06; guia do Google).
+- `infinity-pagamento estado|homologacao|desligar` (`pagamento.sh`): o passo próprio do pagamento online. `homologacao` liga a
+  compra-teste real com a loja fechada (`CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'`,
+  `APP_ENV='homologation'`; exige token, segredo do webhook, conta esperada e a **senha de porta ativa** no nginx; deixa o
+  `ALERTA-pagamento-homologacao`); `desligar` põe `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e
+  `APP_ENV=''` (token, conta e ambiente esperado ficam, para acompanhar o que já estava em andamento). `estado` compara o
+  arquivo com a loja rodando. Palavra de confirmação (`HOMOLOGAR`/`DESLIGAR`), mesma trava do `infinity-atualizar`, registro
+  em `/opt/infinity/pagamento.log`, falha fechada. Não há `producao`: vem depois do PR de K1/K6. Roteiro do dono:
+  [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) (§12: o desvio do roteiro isolado, por decisão do dono).
 - Declarações (`FISCAL_*`, `BACKUP_RESTORE_PROVEN_AT`, `ALERTS_CONFIGURED_AT`) seguem os comandos próprios do projeto
   (`pnpm ops:fiscal-declare`, `ops:backup-proof`) — **agente nunca preenche declaração**.
 
@@ -219,6 +228,11 @@ reescrevê-lo — o React compara o HTML com o payload do servidor e, se não ba
   visível (V-61; skill `infinity-secure-change` §3.1 e "Checagem de produção" do `LAUNCH_READINESS.md`).
 - Conferência: na página, Ctrl+U e procurar `email-protection` e `rocket-loader` — nenhum dos dois pode aparecer.
 
+**Condição antes de abrir (pagamento):** `infinity-pagamento estado` **não** pode dizer HOMOLOGAÇÃO (nem no arquivo nem na
+loja rodando) e não pode haver `ALERTA-pagamento-homologacao`: o modo homologação vende sem K1/K6 provados e só é aceito com a
+loja fechada ([`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) §12.4). Com o site aberto o `homologacao` recusa
+sozinho, mas tirar a senha de porta com ele já ligado não é barrado.
+
 **Condição antes de abrir:** ligar o *Authenticated Origin Pulls* com **certificado próprio da zona** (Cloudflare → SSL/TLS →
 Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do
 Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *Origin Rules*, falar com o app sem passar pelo
@@ -231,11 +245,14 @@ Para abrir ao Google: no `.env.production`, `SEARCH_INDEXING=on` (o padrão é `
 `robots.txt`, `meta robots` e `sitemap.xml` — roteiro e conferências do gate G-SEO em [`SEO.md`](../03-funcionalidades/SEO.md) §3 e em
 `LAUNCH_READINESS.md`. Voltar atrás: `SEARCH_INDEXING=off` e recriar o app.
 
-**Homologação do Mercado Pago (ainda na fase 0, R-06)** — o webhook precisa chegar sem a senha de porta. O bloco já está
-**pronto e comentado** no `05-proxy.sh` ("HOMOLOGAÇÃO DO MERCADO PAGO"): `location = /api/webhooks/mercadopago`, **só POST**
-(`limit_except POST { deny all; }`), `auth_basic off`, `limit_req`, corpo de no máximo 64 KB e `proxy_pass` para a **URI fixa**
-da rota (os parâmetros `?data.id=…&type=…` seguem, o caminho não). Ligar = descomentar, rodar o script, com revisão. O app já
-confere a assinatura (`MP_WEBHOOK_SECRET`) e consulta o pagamento no Mercado Pago antes de qualquer efeito. **No Cloudflare**, a
+**Homologação do Mercado Pago (ainda na fase 0, R-06)** — o webhook precisa chegar sem a senha de porta. O bloco do
+`05-proxy.sh` está **ligado** desde o PR do [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) (vale quando o
+script roda de novo no servidor): `location = /api/webhooks/mercadopago`, **só POST** (`limit_except POST { deny all; }`),
+`auth_basic off`, `limit_req`, corpo de no máximo 64 KB e `proxy_pass` para a **URI fixa** da rota (os parâmetros
+`?data.id=…&type=…` seguem, o caminho não). Prova (variações de caminho, métodos, corpo grande, limite):
+[`docs/evidence/mercadopago-homologacao/nginx-teste.log`](../evidence/mercadopago-homologacao/nginx-teste.log). O app recusa
+sem `MP_WEBHOOK_SECRET`, confere a assinatura e consulta o pagamento no Mercado Pago antes de qualquer efeito. Ligar o
+pagamento é outro passo (`infinity-pagamento`, §8). **No Cloudflare**, a
 proteção contra robôs e o WAF podem barrar as notificações do Mercado Pago (servidor, sem navegador):
 - criar em **Segurança → WAF → Regras personalizadas** uma regra **"Ignorar"** (*Skip*) para `URI Path` igual a
   `/api/webhooks/mercadopago` **e** método `POST`, pulando as regras gerenciadas, o *Browser Integrity Check* e o *Security Level*
@@ -304,7 +321,7 @@ aceitar digitar uma senha a mais nas atualizações.
    políticas (privacidade, trocas, envio).
 6. Resend com domínio verificado (SPF/DKIM/DMARC — mexe nos registros de e-mail do Cloudflare, com o técnico) → `RESEND_API_KEY`.
 7. Backup fora do servidor (R-04): destino, chave pública, teste de restauração, declarações.
-8. Mercado Pago (homologação R-06), nota fiscal (`ops:fiscal-declare`), alertas (R-23), Google (opcional, guia próprio).
+8. Mercado Pago (homologação R-06: [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md)), nota fiscal (`ops:fiscal-declare`), alertas (R-23), Google (opcional, guia próprio).
 
 ## Análise de impacto e rollback desta mudança
 - **Repositório:** só documentação e scripts em `scripts/deploy/` (nenhum código da loja, schema, migration ou teste muda).
