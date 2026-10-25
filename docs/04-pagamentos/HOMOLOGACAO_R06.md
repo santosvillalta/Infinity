@@ -414,6 +414,11 @@ Hoje, sem Trilha B, o resultado máximo possível é **"R-06 pendente — Trilha
 **Trilha B (só com decisão explícita do dono)**: credenciais de PRODUÇÃO num ambiente isolado de homologação, valores mínimos,
 pagos e estornados pelo próprio dono. É operação financeira REAL: exige autorização separada com limite de valor por operação,
 limite de quantidade, conta pagadora do dono, janela de datas e quem opera — fora desta etapa.
+**Variante da Trilha B no servidor de produção FECHADO (24/10/2026):** em vez de um ambiente isolado, o servidor de produção da
+fase 0 (sem cliente, com a senha de porta) se declara de homologação durante a janela autorizada (`infinity-pagamento
+homologacao`, que confere a senha de porta e deixa um ALERTA), com a conta real. Os pedidos de teste ficam no banco de produção.
+Só vale com a autorização escrita do dono que **cita essa variante**. Passo a passo, travas e o que fica sem trava técnica:
+[`GUIA_MERCADO_PAGO_PRODUCAO.md`](../07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md) §1.1 e §12.4.
 
 ### 7.3 Dependem de você
 1. Conta do Mercado Pago, aplicação de homologação, credenciais de teste e contas de teste (vendedor/comprador) — §10; valores

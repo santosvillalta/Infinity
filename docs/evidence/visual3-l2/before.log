@@ -1,0 +1,11 @@
+== Lote L2 — ANTES do código (main d8d191e): o teste novo falha pelo motivo certo (sem color-scheme na loja; tons de texto do painel escuro abaixo de 4,5:1)
+==   o teste que já passa trava que esses tons só aparecem como cor de texto no painel
+   × loja: controles nativos no tom do tema > color-scheme claro no .store e escuro no tema escuro 15ms
+   × painel escuro: texto de apoio legível > slate-500: ≥ 4,5:1 sobre base, cartão e área secundária 1ms
+   × painel escuro: texto de apoio legível > slate-600: ≥ 4,5:1 sobre base, cartão e área secundária 1ms
+   × painel escuro: texto de apoio legível > amber-700: ≥ 4,5:1 sobre base, cartão e área secundária 1ms
+   ✓ painel escuro: texto de apoio legível > esses tons só aparecem como cor de TEXTO no painel (nenhum fundo, borda ou gráfico muda) 2041ms
+AssertionError: bloco do lote L2: expected -1 to be greater than 0
+AssertionError: bloco do lote L2: expected -1 to be greater than 0
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)

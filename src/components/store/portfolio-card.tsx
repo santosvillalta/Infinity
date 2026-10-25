@@ -1,29 +1,45 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { LedPanelArt } from "./led-panel-art";
-import type { PortfolioCase } from "./home-content";
+import { SafeImg } from "./safe-img";
+import type { PortfolioCase, PortfolioMediaView } from "./home-content";
 
-/** Card de caso de manutenção: antes/depois + tipo de painel, problema e solução.
- *  Sem foto real, mostra ILUSTRAÇÃO (marcada como tal) — nunca uma imagem apresentada como trabalho realizado.
- *  Sem página de detalhe (`href` nulo), o "Ver trabalho" aparece desabilitado e diz por quê. */
+const KIND = { repair: "Reparo", preventive: "Preventiva" } as const;
+
+/** Um lado do card: a foto (ou a capa do vídeo, com ▶ e a duração). Sem foto, ou se ela não carregar: a ilustração (marcada no card). */
+export function PortfolioSide({ id, media, label, diagnostic, eager = false }: { id: string; media: PortfolioMediaView | null | undefined; label: string; diagnostic: boolean;
+  /** foto do topo da página (herói): carrega já, com prioridade — as outras esperam a rolagem */ eager?: boolean }) {
+  const art = <LedPanelArt id={id} compact diagnostic={diagnostic} label={false} className="st-zoom h-full w-full" />;
+  const src = media ? (media.video ? media.poster : media.src) : null;
+  return (<div className="relative aspect-[4/3] bg-st-soft dark:bg-[#2c2f36]">
+    {src ? <SafeImg src={src} alt={media!.alt} width={media!.width} height={media!.height} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" className="st-zoom h-full w-full object-cover" fallback={art} /> : art}
+    {media?.video && <span aria-hidden className="absolute inset-0 m-auto grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#111]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>}
+    {media?.video && media.durationMs && <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[0.7rem] font-semibold text-white">{Math.round(media.durationMs / 1000)} s</span>}
+    <span className="absolute bottom-2 left-2 rounded-full bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium">{label}</span>
+  </div>);
+}
+
+/** Card de trabalho de manutenção: antes/depois + modalidade, tipo de painel, problema e solução; leva à página do trabalho.
+ *  Sem foto real, mostra ILUSTRAÇÃO (marcada como tal) — nunca uma imagem apresentada como trabalho realizado. */
 export function PortfolioCard({ item }: { item: PortfolioCase }) {
   const body = (<>
     <div className="relative grid grid-cols-2 gap-px overflow-hidden rounded-t-[inherit] bg-st-line">
-      {[{ k: "antes", t: "Antes", diag: true }, { k: "depois", t: "Depois", diag: false }].map((s) => (
-        <div key={s.k} className="relative bg-st-soft dark:bg-[#2c2f36]">
-          <LedPanelArt id={`${item.key}-${s.k}`} compact diagnostic={s.diag} label={false} className="st-zoom w-full" />
-          <span className="absolute bottom-2 left-2 rounded-full bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium">{s.t}</span>
-        </div>))}
+      <PortfolioSide id={`${item.key}-antes`} media={item.before} label="Antes" diagnostic />
+      <PortfolioSide id={`${item.key}-depois`} media={item.after} label="Depois" diagnostic={false} />
       {item.demo && <span className="absolute left-2 top-2 rounded-full border border-dashed border-st-line-strong bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium text-st-muted">Ilustração · exemplo</span>}
     </div>
     <div className="flex flex-1 flex-col p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{item.panelType}</p>
+      <p className="flex flex-wrap items-center gap-2">
+        {item.kind && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${item.kind === "preventive" ? "bg-[#19c37d]/15 text-[#0f7a4f] dark:text-[#5fe0a5]" : "bg-st-soft"}`}>{KIND[item.kind]}</span>}
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{item.panelType}</span>
+      </p>
       <dl className="mt-3 grid gap-2 text-[0.93rem]">
         <div><dt className="inline font-medium">Problema: </dt><dd className="inline text-st-muted">{item.problem}</dd></div>
         <div><dt className="inline font-medium">Solução: </dt><dd className="inline text-st-muted">{item.solution}</dd></div>
       </dl>
+      {item.more && <p className="mt-3 text-sm text-st-muted">{item.more}</p>}
       <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold">
-        {item.href ? <>Ver trabalho<ArrowRight className="st-shift h-4 w-4" aria-hidden /></> : <span className="text-st-muted">Detalhes em breve</span>}
+        {item.href ? <>Ver o trabalho<ArrowRight className="st-shift h-4 w-4" aria-hidden /></> : <span className="text-st-muted">Detalhes em breve</span>}
       </span>
     </div>
   </>);

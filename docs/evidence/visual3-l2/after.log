@@ -1,0 +1,7 @@
+== Lote L2 — DEPOIS do código: 26/26 (l2-tema-escuro, link-style e rolagem-tema do #113, que também leem o globals.css); tsc exit 0, eslint exit 0
+== E2E: não rodado localmente (fila do CI)
+ ✓ src/components/__tests__/link-style.test.ts (16 tests) 22ms
+ ✓ src/components/admin/__tests__/rolagem-tema.test.ts (5 tests) 6ms
+ ✓ src/components/__tests__/l2-tema-escuro.test.ts (5 tests) 83ms
+ Test Files  3 passed (3)
+      Tests  26 passed (26)

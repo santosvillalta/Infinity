@@ -14,7 +14,7 @@ const GRUPOS: [string, string[]][] = [
   ["Catálogo", ["/admin/produtos", "/admin/categorias", "/admin/precos", "/admin/promocoes", "/admin/estoque", "/admin/analytics/produtos", "/admin/busca"]],
   ["Entregas", ["/admin/operacao", "/admin/frete"]],
   ["Financeiro", ["/admin/financeiro", "/admin/custos", "/admin/canais"]],
-  ["Loja e empresa", ["/admin/status", "/admin/empresa", "/admin/politicas", "/admin/integracoes"]],
+  ["Loja e empresa", ["/admin/status", "/admin/empresa", "/admin/politicas", "/admin/integracoes", "/admin/trabalhos", "/admin/pacotes"]],
   ["Equipe e segurança", ["/admin/usuarios"]],
 ];
 
@@ -27,6 +27,9 @@ const PERMISSAO_ANTES: Record<string, string | null> = {
   "/admin/analytics": "finance.read", "/admin/analytics/produtos": "finance.read", "/admin/canais": "finance.read", "/admin/importacao": "integrations.write",
   "/admin/integracoes": "integrations.write", "/admin/status": "settings.write", "/admin/empresa": "settings.write", "/admin/politicas": "settings.write",
   "/admin/usuarios": "users.write",
+  // item NOVO depois da reorganização (Trabalhos — só o Administrador, D-1)
+  "/admin/trabalhos": "portfolio.write",
+  "/admin/pacotes": "settings.write",
 };
 
 describe("menu do painel — 8 grupos", () => {

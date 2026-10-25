@@ -1,4 +1,4 @@
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PrivateFileStorage } from "@/modules/storage/ports/private-file-storage";
 import { env } from "@config/env";
@@ -32,6 +32,15 @@ export class LocalPrivateFileStorage implements PrivateFileStorage {
   }
   async get(key: string) { try { return await readFile(this.resolve(key)); } catch { return null; } }
   async delete(key: string) { await unlink(this.resolve(key)).catch(() => undefined); }
+  async size(key: string) { try { const s = await stat(this.resolve(key)); return s.isFile() ? s.size : null; } catch { return null; } }
+  async readRange(key: string, start: number, end: number) {
+    const fh = await open(this.resolve(key), "r");
+    try {
+      const buf = Buffer.alloc(end - start + 1);
+      const { bytesRead } = await fh.read(buf, 0, buf.length, start);
+      return buf.subarray(0, bytesRead);
+    } finally { await fh.close(); }
+  }
   async remove(key: string) {
     try { await unlink(this.resolve(key)); return "deleted" as const; }
     catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return "absent" as const; throw e; }

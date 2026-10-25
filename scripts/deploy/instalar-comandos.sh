@@ -6,6 +6,7 @@
 #   infinity-segredo        o dono põe um segredo com entrada escondida (definir-segredo.sh)
 #   infinity-senha-porta    o dono escolhe a senha da porta do site — com sudo (definir-senha-porta.sh)
 #   infinity-criar-admin    o dono cria o 1º administrador e vê a senha só na tela dele (criar-admin.sh)
+#   infinity-pagamento      o dono liga a homologação ou desliga o pagamento online (pagamento.sh; palavra de confirmação)
 #   infinity-prontidao      pnpm ops:readiness dentro do contêiner de ferramentas
 # Uso: sudo bash instalar-comandos.sh <commit> [--antes-do-merge]
 #   <commit> é OBRIGATÓRIO: os scripts desta pasta têm de ser idênticos (sha256) aos de scripts/deploy/ naquele commit do clone
@@ -38,7 +39,7 @@ if [ -s "$BIN/.commit" ]; then
   fi
 fi
 SCRIPTS=(01-endurecer.sh 02-ssh-so-chave.sh 03-docker.sh 04-certificado-csr.sh 05-proxy.sh 06-env.sh cloudflare-ips.sh
-  atualizar.sh banco-do-app.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh instalar-comandos.sh)
+  atualizar.sh banco-do-app.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh pagamento.sh instalar-comandos.sh)
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # conteúdo de cada script NO COMMIT (falha do git show = para tudo, nunca "hash vazio")
 for s in "${SCRIPTS[@]}"; do "${G[@]}" show "$SHA:scripts/deploy/$s" > "$TMP/$s"; done
@@ -53,6 +54,7 @@ install -m 755 "$BIN/atualizar.sh"           /usr/local/bin/infinity-atualizar
 install -m 755 "$BIN/definir-segredo.sh"     /usr/local/bin/infinity-segredo
 install -m 755 "$BIN/definir-senha-porta.sh" /usr/local/bin/infinity-senha-porta
 install -m 755 "$BIN/criar-admin.sh"         /usr/local/bin/infinity-criar-admin
+install -m 755 "$BIN/pagamento.sh"           /usr/local/bin/infinity-pagamento
 install -m 755 "$BIN/cloudflare-ips.sh"      /usr/local/sbin/infinity-cloudflare-ips
 cat > /usr/local/bin/infinity-compose <<'EOF'
 #!/usr/bin/env bash
@@ -91,7 +93,7 @@ chmod 755 /etc/update-motd.d/90-infinity-alertas
 for s in "${SCRIPTS[@]}"; do igual "$BIN/$s" "$s" || { echo "CONFERÊNCIA FALHOU: $BIN/$s ≠ ${SHA:0:7}"; exit 1; }; done
 for par in "atualizar.sh:/usr/local/bin/infinity-atualizar" "definir-segredo.sh:/usr/local/bin/infinity-segredo" \
   "definir-senha-porta.sh:/usr/local/bin/infinity-senha-porta" "criar-admin.sh:/usr/local/bin/infinity-criar-admin" \
-  "cloudflare-ips.sh:/usr/local/sbin/infinity-cloudflare-ips"; do
+  "pagamento.sh:/usr/local/bin/infinity-pagamento" "cloudflare-ips.sh:/usr/local/sbin/infinity-cloudflare-ips"; do
   s="${par%%:*}"; d="${par#*:}"
   igual "$d" "$s" || { echo "CONFERÊNCIA FALHOU: $d ≠ $s de ${SHA:0:7}"; exit 1; }
 done

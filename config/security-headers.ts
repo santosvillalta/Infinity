@@ -17,6 +17,8 @@ export function buildSecurityHeaders(opts: { siteUrl: string; s3PublicUrl?: stri
     "style-src 'self' 'unsafe-inline' https://sdk.mercadopago.com",
     `img-src 'self' data: blob:${s3 ? ` ${s3}` : ""} ${mp}`,
     "font-src 'self' data:",
+    // vídeos dos Trabalhos (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §4.5): só da própria rota — já valia pelo default-src; fica escrito
+    "media-src 'self'",
     `connect-src 'self' https://api.mercadopago.com ${mp}`,
     `frame-src ${mp}`,
     "frame-ancestors 'none'",

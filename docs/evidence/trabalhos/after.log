@@ -1,0 +1,51 @@
+ ✓ tests/db/portfolio.test.ts > permissão: só quem tem portfolio.write (Administrador) > Estoque, Atendimento e Financeiro são barrados no serviço, para ler e para escrever
+ ✓ tests/db/portfolio.test.ts > cadastro > cria rascunho com slug próprio, no fim da fila, e grava na auditoria
+ ✓ tests/db/portfolio.test.ts > cadastro > recusa texto vazio ou longo demais
+ ✓ tests/db/portfolio.test.ts > cadastro > duas abas: salvar com a versão antiga não sobrescreve
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > foto e vídeo vão para o armazenamento privado com chave gerada no servidor; capa à parte; leitura pelo painel com o tipo do banco
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > publicar exige antes + depois + a confirmação; clique duplo publica uma vez só
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > publicado: tirar a última mídia de um lado é recusado; tirar do ar volta a rascunho
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > limite por trabalho: o arquivo gravado é apagado quando o banco recusa (nada órfão)
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > concorrência: dois envios ao mesmo tempo com 1 vaga → só um entra
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > teto total do espaço: recusa com a mensagem do espaço
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > excluir: apaga os arquivos e depois as linhas; se o disco falhar, nada sai do banco
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > envio em trabalho PUBLICADO vai à loja na hora: exige a confirmação (D-3) e ela fica na auditoria
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > excluir publicado com falha no 2º arquivo: já saiu do ar, as linhas ficam e repetir termina o serviço
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > id com letras maiúsculas funciona (nunca erro de armazenamento)
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > ordem dos trabalhos e das mídias por botões ↑ ↓; texto alternativo editável
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > filtro da lista e contagens
+ ✓ tests/db/portfolio.test.ts > mídias e publicação > id inválido ou inexistente = não encontrado (nunca erro de banco)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > aceita o vídeo do celular: duração, tamanho e o mesmo comprimento (nada muda de lugar)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tira a localização (©xyz em udta, meta do iPhone) e desativa a trilha de som — zerando os bytes
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > aceita o invólucro do iPhone (.MOV com H.264) e o avc3
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa HEVC com a dica do 'Mais compatível'
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa vídeo acima de 60 s
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa o que não é MP4 de verdade: truncado, sobra no fim, sem ftyp, sem vídeo, sem moov/mdat, fragmentado, duração zero
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > caixa de nível de cima desconhecida é zerada, não passa adiante
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > os BYTES do som (e de qualquer trilha que não é vídeo, como GPS de câmera de ação) são zerados; os do vídeo ficam
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > data e hora da gravação (mvhd, tkhd, mdhd) zeradas
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > toda entrada de codec é conferida (uma 2ª entrada HEVC não passa) e duração que arredonda para 0 é recusada
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > caixas livres (free/skip/wide) não carregam nada: o conteúdo é zerado
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tabela de amostras apontando para fora do mdat = recusado (não zera o vídeo nem o cabeçalho)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tabela forjada com bilhões de amostras de tamanho fixo não trava o servidor
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > entrada enorme e maliciosa não trava (laço de caixas termina)
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > tamanho da imagem lido do cabeçalho > JPEG, PNG e WebP (VP8X e VP8)
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > tamanho da imagem lido do cabeçalho > sem dimensão legível, zero ou absurda = recusado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > foto: tipo pelo conteúdo, sem EXIF/GPS, com largura e altura
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > vídeo: MP4 limpo + capa limpa obrigatória
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > recusa SVG, HTML, GIF, PDF e executável renomeado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > extensão ou tipo declarado que não bate com o conteúdo = recusado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > limites de tamanho e arquivo vazio
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > capa precisa ser foto de verdade
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > outra origem (CSRF) → 403, sem ler nada
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > sem Content-Length ou acima do teto → 413
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > papel sem portfolio.write → 403 antes de ler o corpo
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > fase inválida, arquivo ausente ou SVG → 400 com mensagem simples
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > trabalho inexistente → 404
+ ✓ tests/db/portfolio-upload-route.test.ts > POST /api/painel/trabalhos/[id]/midia > foto e vídeo com capa → 200 e a mídia aparece no trabalho
+ ✓ src/lib/__tests__/media-range.test.ts > Range de vídeo (o Safari do iPhone só toca com resposta 206) > lê os formatos que o navegador manda
+ ✓ src/lib/__tests__/media-range.test.ts > Range de vídeo (o Safari do iPhone só toca com resposta 206) > pedido impossível ou malformado
+ ✓ src/lib/__tests__/media-range.test.ts > Range de vídeo (o Safari do iPhone só toca com resposta 206) > 206 com Content-Range e só o pedaço; cabeçalhos de proteção sempre
+ ✓ src/lib/__tests__/media-range.test.ts > Range de vídeo (o Safari do iPhone só toca com resposta 206) > 200 inteiro sem Range; 416 fora do arquivo
+ Test Files  5 passed (5)
+      Tests  49 passed (49)

@@ -151,4 +151,15 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "busca/generateSearchAiAction": { fora: "Análise por IA: só recomenda; nada na loja muda." },
   "insights/generateAiAction": { fora: "Análise por IA: só recomenda; nada na loja muda." },
   "atencao/changeStateAction": INTERNO,
+  "pacotes/saveMaintenancePlansAction": ["store.maintenance_plans"],
+  // ---------------------------------------------------------------- Trabalhos / portfólio (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3)
+  "trabalhos/createCaseAction": { fora: "Cria um RASCUNHO do trabalho: nada aparece na loja até publicar; sem dinheiro, pedido, estoque ou acesso." },
+  "trabalhos/updateCaseAction": APRESENTACAO,
+  "trabalhos/publishCaseAction": ["portfolio.publish"],
+  "trabalhos/unpublishCaseAction": ["portfolio.unpublish"],
+  "trabalhos/moveCaseAction": APRESENTACAO,
+  "trabalhos/deleteCaseAction": ["portfolio.delete"],
+  "trabalhos/removeMediaAction": ["portfolio.media_remove"],
+  "trabalhos/moveMediaAction": APRESENTACAO,
+  "trabalhos/updateMediaAction": APRESENTACAO,
 };

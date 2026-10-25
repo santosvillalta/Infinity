@@ -1,0 +1,11 @@
+ FAIL  src/modules/seo/__tests__/maintenance-jsonld.test.ts [ src/modules/seo/__tests__/maintenance-jsonld.test.ts ]
+Error: Cannot find module '@config/maintenance-page' imported from '<repo>/src/modules/seo/__tests__/maintenance-jsonld.test.ts'.
+ FAIL  tests/db/portfolio-public.test.ts [ tests/db/portfolio-public.test.ts ]
+Error: Cannot find module '@/modules/portfolio/portfolio.public-repo' imported from '<repo>/tests/db/portfolio-public.test.ts'.
+ Test Files  2 failed (2)
+      Tests  no tests
+# PR 2: CSP media-src — teste ANTES da mudança: × Etapa 22 — headers de segurança > HTTPS: CSP… (media-src 'self' ausente)
+   × as verdades do dono valem também no TEXTO das páginas (revisão do #129) > página de Manutenção, página do trabalho e textos fixos: sem promessa que o dono não confirmou 14ms
+   × as verdades do dono valem também no TEXTO das páginas (revisão do #129) > o título de SEO diz que o diagnóstico conta depois que o painel chega (D-10) 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 5 passed (7)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artForCategory, homeCategoryView, pickSection, tileFromCard } from "../home-content";
+import { artForCategory, homeCategoryView, pickSection, portfolioCaseView, tileFromCard } from "../home-content";
 import type { PublicCard } from "@/modules/catalog/catalog.service";
 
 const card = (over: Partial<PublicCard> = {}): PublicCard => ({
@@ -49,5 +49,18 @@ describe("Home — card real → tile", () => {
     expect(artForCategory("Placas receptoras")).toBe("card");
     expect(artForCategory("Fontes")).toBe("psu");
     expect(artForCategory(null)).toBe("module");
+  });
+});
+
+describe("Trabalhos publicados → card", () => {
+  const m = (video = false) => ({ src: "/manutencao/trabalhos/midia/x", poster: video ? "/manutencao/trabalhos/midia/x?v=capa" : null, video, alt: "a", width: 4, height: 3, durationMs: video ? 12_000 : null });
+  const base = { id: "c1", slug: "painel-p10-abc123", panelType: "Painel P10", problem: "p", solution: "s", kind: "repair" as const };
+  it("leva à página do trabalho e conta o que existe além das duas capas", () => {
+    const v = portfolioCaseView({ ...base, before: m(), after: m(true), photos: 4, videos: 2 });
+    expect(v).toMatchObject({ key: "c1", href: "/manutencao/trabalhos/painel-p10-abc123", kind: "repair", more: "+3 fotos · 1 vídeo" });
+    expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 2, videos: 0 }).more).toBeNull();
+    expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 3, videos: 1 }).more).toBe("+1 foto · 1 vídeo");
+    expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 2, videos: 2 }).more).toBe("+2 vídeos");
+    expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 2, videos: 0 }).demo).toBeUndefined();
   });
 });

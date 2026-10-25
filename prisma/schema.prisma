@@ -2304,3 +2304,54 @@ model CustomerEmailChange {
   @@index([customerId, createdAt])
   @@map("customer_email_changes")
 }
+
+/// TRABALHOS (portfólio de manutenção — docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md): serviço feito, com fotos e vídeos de antes
+/// e depois, que aparece na loja quando publicado. SEM dado de cliente (nome, cidade, contato, data). `version` = trava otimista (duas abas).
+/// `created_by`/`updated_by` sem chave estrangeira, como o `actor_id` da auditoria (o registro sobrevive à saída de quem cadastrou).
+model PortfolioCase {
+  id          String           @id @default(uuid()) @db.Uuid
+  slug        String           @unique
+  panelType   String           @map("panel_type")
+  /// repair | preventive
+  kind        String           @default("repair")
+  problem     String
+  solution    String
+  /// draft | published
+  status      String           @default("draft")
+  sortOrder   Int              @default(0) @map("sort_order")
+  publishedAt DateTime?        @map("published_at") @db.Timestamptz
+  version     Int              @default(1)
+  createdById String?          @map("created_by") @db.Uuid
+  updatedById String?          @map("updated_by") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  media       PortfolioMedia[]
+
+  @@index([status, sortOrder])
+  @@map("portfolio_cases")
+}
+
+/// Foto ou vídeo de um trabalho, no armazenamento PRIVADO (`portfolio/<caseId>/<uuid>.<ext>`, chave gerada no servidor). A loja só lê pela
+/// rota que confere "publicado". Vídeo tem capa (`poster_key`). A linha do trabalho só sai depois dos arquivos (FK RESTRICT — V-57).
+model PortfolioMedia {
+  id          String        @id @default(uuid()) @db.Uuid
+  caseId      String        @map("case_id") @db.Uuid
+  /// before | after
+  phase       String
+  /// image/jpeg | image/png | image/webp | video/mp4 (detectado pelo CONTEÚDO)
+  contentType String        @map("content_type")
+  storageKey  String        @unique @map("storage_key")
+  posterKey   String?       @unique @map("poster_key")
+  bytes       Int
+  posterBytes Int?          @map("poster_bytes")
+  width       Int
+  height      Int
+  durationMs  Int?          @map("duration_ms")
+  alt         String
+  sortOrder   Int           @default(0) @map("sort_order")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  case        PortfolioCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, phase, sortOrder])
+  @@map("portfolio_media")
+}

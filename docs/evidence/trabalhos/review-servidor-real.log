@@ -1,0 +1,10 @@
+# Revisão do PR 1, achados 1 e 5 — envio de VÍDEO DE 15 MB pelo servidor de verdade (next dev, banco _test, conta de TESTE do E2E)
+# A rota de envio saiu de /admin/* (o middleware do painel corta o corpo em 10 MB) para /api/painel/trabalhos/[id]/midia.
+# Arquivo: MP4 de teste de 15 MB (ftyp + moov H.264 1280×720, 20 s + mdat de 15 MB). Ele não decodifica no navegador, então a capa
+# automática falha e a tela pede "Escolher foto de capa" (achado 5). Trabalho PUBLICADO: a caixa de confirmação foi marcada antes (achado 2).
+# Log do servidor (só as linhas da rota):
+POST /api/painel/trabalhos/<id>/midia 400   ← 1º envio sem capa: "Falta a capa do vídeo…" (esperado; a tela pede a foto)
+POST /api/painel/trabalhos/<id>/midia 200   ← vídeo de 15 MB + foto de capa: gravado inteiro
+# Na tela: "Vídeo · 15,0 MB · 20 s" apareceu em "Depois" (captura 06-video-15mb-enviado-computador.png da coordenação).
+# As duas linhas 400 anteriores no log bruto são da tentativa em que a tela limpava o campo da capa antes de lê-lo (bug do próprio
+# componente, achado pelo teste real e corrigido: ler o arquivo antes de limpar o campo).

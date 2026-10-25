@@ -43,6 +43,10 @@ o login de quem roda a loja localmente sem ganho de segurança: em produção o 
   `MP_EXPECTED_ENVIRONMENT=homologation`, em runtime de produção, sem `APP_ENV=homologation`, **não abre sessão nova nem
   oferece o pagamento**. A observação de sessões e cobranças que já existem não muda (não passa por `productionBlockers`):
   nada que já foi cobrado deixa de ser conferido. Demonstração local (`staging-demo`) e testes não mudam.
+  **Exceção (decisão do dono, a autorizar por escrito):** a compra-teste real da Trilha B no servidor de PRODUÇÃO ainda fechado
+  (fase 0). O `infinity-pagamento homologacao` declara `APP_ENV=homologation` lá só com a senha de porta ativa e deixa um
+  ALERTA, e o `desligar` volta `APP_ENV` a vazio (`GUIA_MERCADO_PAGO_PRODUCAO.md` §12.4; condição da fase 3 em
+  `IMPLANTACAO_SERVIDOR.md` §10).
 - **Scripts:** `assertNotProduction` (usada pelos 20 scripts de `scripts/dev` e `scripts/e2e` que gravam dados de
   demonstração) passa a exigir também um banco cujo nome termine em `_test`, além de runtime fora de produção. O E2E e a
   demonstração já usam bancos assim (`infinity_store_test`, `infinity_demo_test`); quem roda os scripts de desenvolvimento

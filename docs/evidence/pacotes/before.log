@@ -1,0 +1,4 @@
+ FAIL  src/modules/maintenance-plans/__tests__/maintenance-plans.model.test.ts [ src/modules/maintenance-plans/__tests__/maintenance-plans.model.test.ts ]
+Error: Failed to load url ../maintenance-plans.model (resolved id: ../maintenance-plans.model) in <repo>/src/modules/maintenance-plans/__tests__/maintenance-plans.model.test.ts. Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
