@@ -405,6 +405,30 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ busca da loja (search-aliases.service)
   "search.alias": { label: "Termo de busca da loja", cls: "safe_reversible", reversibility: "reversible", undo: "Desative o termo; o histórico fica e a busca volta a funcionar como antes.",
     customer: "A busca da loja passa a entender o termo (ou deixa de entender, ao desativar).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
+  // ------------------------------------------------------------------ pacotes da manutenção (maintenance-plans.service — TRABALHOS_E_MANUTENCAO.md §11)
+  "store.maintenance_plans": { stepUp: true, label: "Salvar os pacotes de manutenção", cls: "sensitive", reversibility: "reversible",
+    undo: "Edite e salve de novo; a versão anterior fica na auditoria.",
+    customer: "Os pacotes, o que cada um inclui e os textos comuns mudam na página de Manutenção na hora — é compromisso com o cliente. O preço continua sob consulta.",
+    operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  // ------------------------------------------------------------------ Trabalhos / portfólio (portfolio.service — docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3)
+  "portfolio.publish": { stepUpExempt: "Mesma classe de “Publicar produto”: vai ao ar só foto e texto de apresentação, sem dinheiro, pedido, cliente ou acesso; a auditoria guarda quem publicou e “Tirar do ar” desfaz na hora.",
+    label: "Publicar trabalho na loja", cls: "safe_reversible", reversibility: "reversible",
+    undo: "Tire do ar quando quiser: some da loja na hora (quem já abriu a foto pode ainda vê-la por até 1 hora, pelo cache).",
+    customer: "Aparece para todos na página de Manutenção e no início da loja: tipo de painel, problema, solução, fotos e vídeos.",
+    operation: "Nenhuma: pedido, estoque e orçamento não mudam. Fica na auditoria quem publicou e a confirmação de que as fotos não mostram cliente nem oficina.",
+    money: "Nenhum.", permission: "portfolio.write" },
+  "portfolio.unpublish": { label: "Tirar trabalho do ar", cls: "safe_reversible", reversibility: "reversible", undo: "Publique de novo quando quiser.",
+    customer: "Some da página de Manutenção e do início na hora. Quem já abriu a foto pode ainda vê-la por até 1 hora (cache).",
+    operation: "Nenhuma: o trabalho, as fotos e os vídeos ficam guardados como rascunho.", money: "Nenhum.", permission: "portfolio.write" },
+  "portfolio.delete": { stepUpExempt: "Apaga só conteúdo de apresentação (sem cliente, pedido, dinheiro ou acesso); a loja deixa de mostrar antes de qualquer arquivo sair.",
+    label: "Excluir trabalho", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Não tem volta: para ter de novo, cadastre outra vez com as fotos que você tiver guardado.",
+    customer: "Se estava publicado, some da loja.",
+    operation: "Tira da loja primeiro; depois apaga as fotos e os vídeos do servidor e o trabalho. As cópias de backup somem com o tempo (até 12 meses).", money: "Nenhum.", permission: "portfolio.write" },
+  "portfolio.media_remove": { label: "Remover foto ou vídeo", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Não tem volta: envie o arquivo de novo, se ainda tiver.",
+    customer: "Se o trabalho estiver publicado, a foto ou o vídeo sai da loja.",
+    operation: "Apaga o arquivo do servidor (as cópias de backup somem com o tempo). Um trabalho publicado não fica sem antes ou sem depois.", money: "Nenhum.", permission: "portfolio.write" },
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;

@@ -1,0 +1,43 @@
+# M-1 — DEPOIS (main bef62e4 com o #126)
+# <repo>: npx vitest run src/modules/portfolio
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/portfolio/__tests__/mp4-inspect.test.ts
+
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > aceita o vídeo do celular: duração, tamanho e o mesmo comprimento (nada muda de lugar)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tira a localização (©xyz em udta, meta do iPhone) e desativa a trilha de som — zerando os bytes
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > aceita o invólucro do iPhone (.MOV com H.264) e o avc3
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa HEVC com a dica do 'Mais compatível'
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa vídeo acima de 60 s
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > recusa o que não é MP4 de verdade: truncado, sobra no fim, sem ftyp, sem vídeo, sem moov/mdat, fragmentado, duração zero
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > caixa de nível de cima desconhecida é zerada, não passa adiante
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > os BYTES do som (e de qualquer trilha que não é vídeo, como GPS de câmera de ação) são zerados; os do vídeo ficam
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > data e hora da gravação (mvhd, tkhd, mdhd) zeradas
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > toda entrada de codec é conferida (uma 2ª entrada HEVC não passa) e duração que arredonda para 0 é recusada
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > caixas livres (free/skip/wide) não carregam nada: o conteúdo é zerado
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tabela de amostras apontando para fora do mdat = recusado (não zera o vídeo nem o cabeçalho)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > tabela forjada com bilhões de amostras de tamanho fixo não trava o servidor
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (M-2): no mdat sobra SÓ o que a trilha de vídeo usa — quadros cortados (rosto, placa) e restos são zerados
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo sem tabela de quadros = recusado (não dá para saber o que guardar)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128: os 60 s valem também pela TRILHA de vídeo (o mvhd pode mentir)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (MÉDIA): 130 mil pedaços num arquivo de ~0,5 MB → recusado na hora (nunca estoura a pilha nem trava)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > muitas caixas mdat → recusado na hora
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > vídeo normal com milhares de quadros passa rápido
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo com duração 0, ou tabela de tempos que não bate com a de quadros → recusado
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > entrada enorme e maliciosa não trava (laço de caixas termina)
+stdout | src/modules/portfolio/__tests__/media-validate.test.ts
+
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > tamanho da imagem lido do cabeçalho > JPEG, PNG e WebP (VP8X e VP8)
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > tamanho da imagem lido do cabeçalho > sem dimensão legível, zero ou absurda = recusado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > foto: tipo pelo conteúdo, sem EXIF/GPS, com largura e altura
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > M-1: foto e capa com 2ª imagem (GPS) e vídeo emendados depois do fim → guardadas só até o fim da 1ª imagem
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > vídeo: MP4 limpo + capa limpa obrigatória
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > recusa SVG, HTML, GIF, PDF e executável renomeado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > extensão ou tipo declarado que não bate com o conteúdo = recusado
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > limites de tamanho e arquivo vazio
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts > arquivo enviado na tela Trabalhos > capa precisa ser foto de verdade
+
+ Test Files  2 passed (2)
+      Tests  30 passed (30)

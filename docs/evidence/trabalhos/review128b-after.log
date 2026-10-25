@@ -1,0 +1,6 @@
+# Revisão 2 do #128 — DEPOIS da correção (testes sem banco)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (MÉDIA): 130 mil pedaços num arquivo de ~0,5 MB → recusado na hora (nunca estoura a pilha nem trava)
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > muitas caixas mdat → recusado na hora
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > vídeo normal com milhares de quadros passa rápido
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts > vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo com duração 0, ou tabela de tempos que não bate com a de quadros → recusado
+      Tests  21 passed (21)

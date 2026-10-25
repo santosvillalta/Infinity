@@ -1,0 +1,53 @@
+# Ensaio do rollback de 20261029090000_portfolio — banco descartável infinity_arq10_rb_test (Postgres 16, contêiner local)
+# 2026-10-24T15:28Z · branch claude/trabalhos-e-manutencao-ea81f8
+
+## 1. banco novo + todas as migrations
+NOTICE:  database "infinity_arq10_rb_test" does not exist, skipping
+49 migrations found in prisma/migrations
+Applying migration `20261029090000_portfolio`
+The following migration(s) have been applied:
+  └─ 20261029090000_portfolio/
+All migrations have been successfully applied.
+
+## 2. dados de exemplo: papel admin, 1 trabalho publicado com 2 mídias
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+ trabalhos | midias | permissao_admin
+-----------+--------+-----------------
+         1 |      2 |               1
+(1 row)
+
+
+## 2b. as travas do banco recusam (2ª barreira)
+ERROR:  new row for relation "portfolio_media" violates check constraint "portfolio_media_content_type_check"
+ERROR:  new row for relation "portfolio_media" violates check constraint "portfolio_media_kind_check"
+ERROR:  new row for relation "portfolio_media" violates check constraint "portfolio_media_storage_key_check"
+ERROR:  new row for relation "portfolio_cases" violates check constraint "portfolio_cases_published_at_check"
+ERROR:  update or delete on table "portfolio_cases" violates foreign key constraint "portfolio_media_case_id_fkey" on table "portfolio_media"
+
+## 3. rollback (docs/rollback/20261029090000_portfolio.down.sql)
+BEGIN
+DELETE 1
+DELETE 1
+DROP TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+tabelas portfolio_*: 0
+permissao portfolio.write: 0
+migration registrada: 0
+
+## 4. migrate deploy de novo (volta limpa)
+Applying migration `20261029090000_portfolio`
+The following migration(s) have been applied:
+  └─ 20261029090000_portfolio/
+All migrations have been successfully applied.
+
+## 5. schema do banco ensaiado × banco de teste migrado direto (prisma migrate diff --from-url --to-url)
+No difference detected.
+
+
+## 6. limpeza
+banco descartável apagado

@@ -1,0 +1,6 @@
+# Revisão do #128 (M-2 e duração pela trilha): testes ANTES da correção
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128 (M-2): no mdat sobra SÓ o que a trilha de vídeo usa — quadros cortados (rosto, placa) e restos são zerados
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > trilha de vídeo sem tabela de quadros = recusado (não dá para saber o que guardar)
+   × vídeo dos Trabalhos: MP4/H.264 verificado caixa por caixa > revisão do #128: os 60 s valem também pela TRILHA de vídeo (o mvhd pode mentir)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 22 passed (25)

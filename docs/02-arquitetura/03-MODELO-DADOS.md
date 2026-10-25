@@ -122,6 +122,7 @@ Iguais à v1: categorias em árvore com slug, SEO e ordem; marcas com slug; imag
 - **quotes** `(id, number bigint UQ, customer_id FK null, name, email, phone, company, document null, zip, message, status enum [new, in_progress, sent, accepted, rejected, expired, converted], source [site|whatsapp|manual], discount_cents, shipping_cents null, total_cents null, valid_until, admin_notes, sent_at, converted_order_id FK null)`.
 - **quote_items** `(id, quote_id FK, product_id FK null, offer_id null, description, quantity, unit_price_cents null, total_cents null)`.
 Conversão em pedido (`quotes.service.convertToOrder`) cria `orders` com canal `site` e origem `quote`.
+- **portfolio_cases** `(id, slug UQ, panel_type, kind [repair|preventive], problem, solution, status [draft|published], sort_order, published_at (só quando publicado), version, created_by, updated_by)` + **portfolio_media** `(id, case_id FK RESTRICT, phase [before|after], content_type [image/jpeg|image/png|image/webp|video/mp4], storage_key UQ, poster_key UQ (só vídeo), bytes, poster_bytes, width, height, duration_ms (só vídeo, ≤ 60 s), alt, sort_order)` — Trabalhos (portfólio de manutenção, migration `20261029090000_portfolio`): sem dado de cliente; arquivos no armazenamento PRIVADO; tetos repetidos em CHECK. Desenho e rollback: [`TRABALHOS_E_MANUTENCAO.md`](../03-funcionalidades/TRABALHOS_E_MANUTENCAO.md).
 
 ## 8. Canais de venda
 

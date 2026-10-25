@@ -46,7 +46,8 @@ describe("reautenticação nas ações críticas", () => {
       "quote.convert", "quote.edit_sent", "quote.send", "quote.send_offline",                // P-2; N-3: orçamento já enviado
       "refund.confirm_manual", "refund.execute", "refund.return",
       "shipping.free_above", "shipping.origin", "shipping.table",                            // P-2 e P-11
-      "store.company", "store.owner_notices", "store.policy", "store.security_alerts",                // P-11; N-1 do #64: o e-mail dos avisos de venda recebe cada venda paga; M-7 do #70: o destino dos alertas
+      "store.company", "store.maintenance_plans", "store.owner_notices", "store.policy", "store.security_alerts",   // pacotes da manutenção: compromisso na loja, como a política (TRABALHOS_E_MANUTENCAO.md §11)
+                     // P-11; N-1 do #64: o e-mail dos avisos de venda recebe cada venda paga; M-7 do #70: o destino dos alertas
     ]);
   });
 
@@ -55,7 +56,7 @@ describe("reautenticação nas ações críticas", () => {
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
-      "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
+      "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
       "privacidade/changeRequestStatusAction", "privacidade/registerRequestAction",
       "produtos/addBundleComponentAction", "produtos/planilha/applyCatalogAction", "produtos/planilha/rollbackCatalogAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",
