@@ -9,7 +9,7 @@ import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import * as Cart from "@/modules/cart/cart.service";
 import { upsertCoupon } from "@/modules/coupons/coupons.service";
 import { getCheckoutReview, placeOrder } from "@/modules/checkout/checkout.service";
-import { changeAfterSalesStatus, createAfterSalesRequest, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
+import { changeAfterSalesStatus, createAfterSalesRequest, getAfterSales, listAfterSales, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
 import { authorizeReturn, receiveReturn } from "@/modules/returns/returns.service";
 import { returnRefundCeiling } from "@/modules/payments/refunds.service";
 import { setGatewayForTests } from "@/modules/payments/payments.service";
@@ -202,6 +202,20 @@ describe("R-107 — devolução por arrependimento: o frete de ida entra no teto
   it("troca, ou devolução fora dos 7 dias → só os itens (como antes)", async () => {
     expect((await returnRefundCeiling((await receivedReturn(4, 4, "exchange")).rc)).cents).toBe(19900);
     expect((await returnRefundCeiling((await receivedReturn(4, 4, "changed_mind", 30)).rc)).cents).toBe(19900);
+  });
+  it("selo de arrependimento do painel: a MESMA regra (1ª entrega conhecida) — rastreio de 30 dias atrás sem confirmação → sem selo", async () => {
+    const o = await orderFor(A, "conta-a@exemplo.com", "delivered", 1);
+    await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: new Date(Date.now() - 30 * 86_400_000) } });
+    await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: null } });
+    const req = await createAfterSalesRequest(A, { orderNumber: o.orderNumber, type: "return", reason: "changed_mind" });
+    expect((await getAfterSales(admin, req.id)).withdrawal).toBe(false);
+    expect((await listAfterSales(admin, {})).items.find((i) => i.id === req.id)?.withdrawal).toBe(false);
+    // e dentro do prazo pelo rastreio, ainda sem confirmação → com selo
+    const o2 = await orderFor(A, "conta-a@exemplo.com", "delivered", 1);
+    await db.shipment.updateMany({ where: { orderId: o2.orderId }, data: { deliveredAt: new Date(Date.now() - 86_400_000) } });
+    await db.order.update({ where: { id: o2.orderId }, data: { deliveredAt: null } });
+    const req2 = await createAfterSalesRequest(A, { orderNumber: o2.orderNumber, type: "return", reason: "changed_mind" });
+    expect((await getAfterSales(admin, req2.id)).withdrawal).toBe(true);
   });
   it("autorrevisão M-2: o prazo conta da 1ª entrega conhecida — rastreio de 30 dias atrás sem confirmação, ou confirmada depois → só itens", async () => {
     const semConfirmacao = await receivedReturn(4, 4, "changed_mind", 30, { orderDeliveredAt: null });

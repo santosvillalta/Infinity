@@ -95,8 +95,11 @@ Núcleo aprovado; tratados antes do push: **M-1** texto do painel ainda dizia "f
 dobro) → texto novo; **M-2** prazo contava só da confirmação da equipe (sem ela, "dentro do prazo") → 1ª entrega conhecida
 (`firstDelivery`, regra do R-103), com teste; **B-1/B-2** frete grátis sem frete cotado gastava o uso → não grava o uso, com
 teste; **B-3** justificativa da trava e tabela de testes corrigidas (acima); **B-4** fila na trava do cupom → registrada em
-§2. Provas: `docs/evidence/r146-cupom-frete/{before,review-before,after}.log`. Fora do escopo (anotado para a coordenação): o
-SELO de arrependimento do painel (`after-sales.service.ts`) ainda usa só `order.deliveredAt` — só destaque, não libera dinheiro.
+§2. Provas: `docs/evidence/r146-cupom-frete/{before,review-before,selo-before,after}.log`.
+
+**Selo de arrependimento do painel** (pedido da coordenação, mesmo PR): `listAfterSales`/`getAfterSales` contavam o prazo só de
+`order.deliveredAt` (sem confirmação da equipe = "dentro do prazo" para sempre). Agora contam da 1ª entrega conhecida
+(`firstDelivery`, a mesma regra do teto), com teste (`selo-before.log` falha antes, passa depois). Só destaque — nunca estorna.
 
 ## 5. Rollback
 

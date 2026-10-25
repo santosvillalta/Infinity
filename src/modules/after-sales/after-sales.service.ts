@@ -187,8 +187,9 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
   return { filter: f, total, page: f.page, pages: Math.max(1, Math.ceil(total / size)),
     counts: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), acao: action, devolucao: returns } as Partial<Record<AfterSalesStatus | "acao" | "devolucao", number>>,
     items: rows.map(({ order: { payments, shipments, ...order }, ...r }) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
-      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo: `withdrawalBadge`)
-      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, order.deliveredAt, r.reason),
+      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo: `withdrawalBadge`). Prazo
+      // da 1ª entrega conhecida (rastreio ou confirmação — a mesma regra do teto do estorno, R-107)
+      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, firstDelivery(shipments[0]?.deliveredAt, order.deliveredAt), r.reason),
       // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
       beforeDelivery: requestedBeforeDelivery(r, firstDelivery(shipments[0]?.deliveredAt, order.deliveredAt)),
       // selo de estorno só com dinheiro na loja: pagamento aprovado (inclusive em pedido cancelado com pagamento tardio)
@@ -210,7 +211,7 @@ export async function getAfterSales(user: SessionUser, id: string) {
   const paid = (await db.payment.count({ where: { orderId: r.order.id, status: { in: MONEY_HELD } } })) > 0;
   return { ...r, order: { ...r.order, number: String(r.order.number) },
     // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo; sem automação de estorno)
-    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
+    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt), r.reason),
     beforeDelivery: requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt)),
     paid,
     history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? actors.get(h.actorId) ?? "—" : "Sistema" })) };
