@@ -13,6 +13,9 @@ describe("A-2 — etapa de pagamento com o Checkout Pro", () => {
     expect(t.detail).toMatch(/ou Pix, conforme disponível/);             // Pix ainda não homologado: sem promessa
     expect(t.review).toMatch(/ou Pix, conforme disponível/);
   });
+  it("decisão do dono (26/10/2026, R-50): a etapa avisa os meios aceitos — débito, saldo e pré-pago que o MP mostrar ficam retidos", () => {
+    expect(checkoutProStepText(12).notice).toBe("Aceitamos Pix e cartão de crédito.");
+  });
   it("Checkout Pro desligado: o fluxo atual não muda (Pix padrão com gateway; combinado sem gateway)", () => {
     expect(paymentStepMode({ checkoutPro: false, gatewayReady: true })).toBe("direct");
     expect(initialPaymentChoice("direct")).toBe("pix");

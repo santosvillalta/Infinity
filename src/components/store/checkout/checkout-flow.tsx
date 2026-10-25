@@ -342,6 +342,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         {payMode === "checkout_pro" && checkoutPro ? (() => { const t = checkoutProStepText(checkoutPro.maxInstallments); return (
           <div className="rounded-2xl border border-st-ink bg-st-surface p-5 shadow-[inset_0_0_0_1px_var(--st-ink)]" data-payment-mode="checkout-pro">
             <p className="flex items-start gap-3 font-semibold"><CreditCard className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />{t.title}</p>
+            <p className="mt-1.5 text-sm font-semibold">{t.notice}</p>
             <p className="mt-1.5 text-sm">{t.detail}</p>
             <p className="mt-2 text-sm text-st-muted">{t.when}</p>
           </div>); })()
