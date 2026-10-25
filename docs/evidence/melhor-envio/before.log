@@ -1,0 +1,21 @@
+# ANTES — main d821d32 (sem as mudanças do Melhor Envio), 2026-10-25T12:13:53-03:00
+## Windows + Postgres 16 descartável: shipping, melhor-envio-readiness, deploy-segredo (casos com terminal pulados)
+   × Etapa 13 — frete > Melhor Envio: User-Agent com o nome da loja E o e-mail de contato técnico (exigido pela documentação oficial) 36ms
+   × definir-segredo.sh — lista fechada > nome fora da lista ⇒ código 2 e a lista inclui ME_CLIENT_SECRET e ME_SANDBOX (e não as chaves de ligar o pagamento) 302ms
+   × prontidão — Melhor Envio em produção > produção, token e ME_SANDBOX ausente (padrão = sandbox) ⇒ MELHOR_ENVIO BLOCKED e o ME NÃO conta como frete cotável 733ms
+   × prontidão — Melhor Envio em produção > produção, token e ME_SANDBOX='true' explícito ⇒ BLOCKED do mesmo jeito 333ms
+   × prontidão — Melhor Envio em produção > valor estranho em ME_SANDBOX (ex.: 'False') ⇒ não é produção: BLOCKED 320ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 20 passed | 9 skipped (34)
+## Linux (contêiner node:22-bookworm-slim, CI=1, script de verdade): config/__tests__ dos scripts do servidor
+   × definir-segredo.sh — lista fechada > nome fora da lista ⇒ código 2 e a lista inclui ME_CLIENT_SECRET e ME_SANDBOX (e não as chaves de ligar o pagamento) 17ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_CLIENT_SECRET: grava a linha, mostra só o tamanho, nunca o valor 2019ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX: aceita false e true literais (troca a linha, não duplica) 2018ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='False' ⇒ recusa, nada muda (o app só entende true/false) 2022ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='FALSE' ⇒ recusa, nada muda (o app só entende true/false) 2027ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='nao' ⇒ recusa, nada muda (o app só entende true/false) 2028ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='0' ⇒ recusa, nada muda (o app só entende true/false) 2030ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='off' ⇒ recusa, nada muda (o app só entende true/false) 2036ms
+   × definir-segredo.sh — lista fechada > com terminal > ME_SANDBOX='falso' ⇒ recusa, nada muda (o app só entende true/false) 2045ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  9 failed | 60 passed (69)

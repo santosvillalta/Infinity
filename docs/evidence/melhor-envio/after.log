@@ -1,0 +1,25 @@
+# DEPOIS — com as mudanças do Melhor Envio e os ajustes da autorrevisão Opus, 2026-10-25T12:47:32-03:00
+## Windows + Postgres 16 descartável (casos com terminal pulados aqui)
+ ✓ tests/db/shipping.test.ts (20 tests) 17899ms
+ ✓ tests/db/backup-readiness.test.ts (11 tests) 25380ms
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 20895ms
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 17ms
+ ✓ config/__tests__/deploy-segredo.test.ts (10 tests | 9 skipped) 295ms
+ ✓ tests/db/melhor-envio-readiness.test.ts (5 tests) 13114ms
+      Tests  56 passed | 9 skipped (65)
+## Linux (contêiner node:22-bookworm-slim, CI=1, script de verdade), config/__tests__ dos scripts do servidor
+rodando como uid=1000 (node)
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > trava ocupada (atualização rodando) ⇒ nada muda; no desligar avisa que o pagamento CONTINUA LIGADO 40032ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já desligado (arquivo E loja rodando) ⇒ nada muda, sem reinício (só lê a loja rodando) 2027ms
+ ✓ config/__tests__/deploy-pagamento.test.ts (57 tests) 89672ms
+ ✓ config/__tests__/deploy-segredo.test.ts (10 tests) 13729ms
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests) 19ms
+      Tests  69 passed (69)
+rodando como uid=0 (root)
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > trava ocupada (atualização rodando) ⇒ nada muda; no desligar avisa que o pagamento CONTINUA LIGADO 40026ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já desligado (arquivo E loja rodando) ⇒ nada muda, sem reinício (só lê a loja rodando) 2028ms
+ ✓ config/__tests__/deploy-pagamento.test.ts (57 tests) 91071ms
+ ✓ config/__tests__/deploy-segredo.test.ts (10 tests) 13759ms
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests) 16ms
+      Tests  69 passed (69)
+## tsc --noEmit sem erros; eslint 0 erros (5 avisos preexistentes da main)
