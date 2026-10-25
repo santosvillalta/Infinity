@@ -36,6 +36,8 @@ type Client = Prisma.TransactionClient | typeof db;
 
 /** R-146: sem sessão não há como saber QUEM usa — e procurar pelo e-mail digitado diria a qualquer um se aquele e-mail já comprou. */
 export const COUPON_NEEDS_ACCOUNT = "Este cupom é só para clientes com conta. Entre na sua conta para usar.";
+/** R-149: a mesma frase para cupom que não existe ou não serve mais (sem oráculo de existência). */
+export const COUPON_UNAVAILABLE = "Cupom inválido ou indisponível.";
 
 /**
  * R-147: trava o cupom na transação do pedido. Os usos são contados DEPOIS, pela mesma transação (READ COMMITTED: cada
@@ -53,11 +55,13 @@ export async function lockCoupon(tx: Prisma.TransactionClient, code: string) {
  */
 export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date(), client: Client = db): Promise<CouponResult> {
   const c = await client.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
-  if (!c || !c.isActive) return { valid: false, reason: "Cupom inválido" };
-  if (c.startsAt && c.startsAt > at) return { valid: false, reason: "Cupom ainda não está ativo" };
-  if (c.endsAt && c.endsAt <= at) return { valid: false, reason: "Cupom expirado" };
+  // R-149: o que não serve a ninguém (não existe, desligado, ainda não começou, vencido, esgotado) tem UMA frase — senão um robô
+  // separa "não existe" de "existe mas acabou". As explicações abaixo só aparecem para cupom que VALE (e que aplicar já revelaria).
+  if (!c || !c.isActive) return { valid: false, reason: COUPON_UNAVAILABLE };
+  if (c.startsAt && c.startsAt > at) return { valid: false, reason: COUPON_UNAVAILABLE };
+  if (c.endsAt && c.endsAt <= at) return { valid: false, reason: COUPON_UNAVAILABLE };
+  if (c.maxUses != null && (await client.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (subtotalCents < c.minSubtotalCents) return { valid: false, reason: `Cupom válido a partir de R$ ${(c.minSubtotalCents / 100).toFixed(2)}` };
-  if (c.maxUses != null && (await client.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: "Cupom esgotado" };
   if (c.maxUsesPerCustomer != null && !customerId) return { valid: false, reason: COUPON_NEEDS_ACCOUNT };
   if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(client, c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
   const discountCents = c.type === "percent" ? percentOf(subtotalCents, c.value) : c.type === "fixed" ? Math.min(c.value, subtotalCents) : 0;

@@ -56,7 +56,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
    - Ordem obrigatória:
      1. `QUOTE_PUBLIC_ACCESS=closed` em todas as instâncias;
      2. deploy da imagem substituta e **drenagem** (nenhuma instância do SEC-01 atendendo);
-     3. backup (`pnpm ops:backup`);
+     3. backup (no servidor: `pnpm ops:backup-offsite`, cifrado — o `pnpm ops:backup` é só de desenvolvimento);
      4. script em transação;
      5. remover a linha em `_prisma_migrations`.
    - O que o script faz:

@@ -139,7 +139,7 @@ Itens que a revisão do código não pega; conferir **no ar**, com data e respon
   listar (credencial de leitura, só no PC do técnico: `GetObject`, `GetObjectVersion`, `ListBucket`, `ListBucketVersions`); a regra
   de ciclo de vida não expira versões não atuais antes de 12 meses. O `gdrive` não tem bloqueio: quem tem o token apaga as cópias do app → a prontidão fica em AVISO (risco aceito
   pelo dono, R-137).
-- Banco antes de migration: `scripts/ops/backup.sh` (local, sem cifrar) continua para o backup imediato antes de mudar o schema.
+- Banco antes de migration: no servidor, o backup cifrado (`pnpm ops:backup-offsite`) ou o `pg_dump` do roteiro de `IMPLANTACAO_SERVIDOR.md`. O `scripts/ops/backup.sh` (sem cifra) é só de desenvolvimento e recusa produção/homologação (R-149, B-2).
 - Segredos: fora do backup de dados; guardados no cofre do provedor + cópia offline do dono. A chave PRIVADA do backup é gerada no
   computador do dono, **fora da pasta do projeto** (`ops:backup-keygen` recusa caminho dentro de um repositório git; `*.chave-backup` e
   `*.ibk` bloqueados no `.gitignore`, `.dockerignore` e `export.sh`), com senha gerada (ou própria de 16+); duas cópias + senha no
