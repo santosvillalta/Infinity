@@ -1,0 +1,481 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/support-product.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/support-product.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:131:33
+
+  128 
+  129 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  130   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+→ 131   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_origin_chk\"", severity: "ERROR", detail: Some("Failing row contains (5a565744-6324-4e7f-af4e-04c14054fed6, 1, d94a1980-1797-4b6f-820c-4f720621cf7f, product, x, waiting_staff, normal, product, null, null, null, null, null, 056416f7-c4c8-46a2-9c45-1ec511d6a786, 2026-10-25 12:58:00.894+00, null, null, null, null, null, null, 0, 1, 2026-10-25 12:58:00.894+00, 2026-10-25 12:58:00.894+00, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:132:33
+
+  129 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  130   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+  131   await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow();
+→ 132   await expect(db.supportCase.create({
+          data: {
+            id: "56ebe10d-1423-48a7-842c-e398b239d8e3",
+            customerId: "d94a1980-1797-4b6f-820c-4f720621cf7f",
+            category: "product",
+            subject: "x",
+            createKey: "bf513c43-e176-4d3a-8ebd-634d3377b3d3",
+            origin: "account",
+            productId: "ecde3bfb-dcea-42bc-9839-18877754f0b0",
+            ~~~~~~~~~
+        ?   number?: BigInt,
+        ?   status?: String,
+        ?   priority?: String,
+        ?   orderId?: String | Null,
+        ?   afterSalesRequestId?: String | Null,
+        ?   returnCaseId?: String | Null,
+        ?   quoteId?: String | Null,
+        ?   assignedToId?: String | Null,
+        ?   lastMessageAt?: DateTime,
+        ?   lastCustomerMessageAt?: DateTime | Null,
+        ?   lastStaffMessageAt?: DateTime | Null,
+        ?   firstStaffReplyAt?: DateTime | Null,
+        ?   customerLastReadAt?: DateTime | Null,
+        ?   staffLastReadAt?: DateTime | Null,
+        ?   resolvedAt?: DateTime | Null,
+        ?   reopenedCount?: Int,
+        ?   intent?: String | Null,
+        ?   waitingSince?: DateTime | Null,
+        ?   priorityOverride?: String | Null,
+        ?   priorityOverrideReason?: String | Null,
+        ?   priorityOverrideById?: String | Null,
+        ?   priorityOverrideAt?: DateTime | Null,
+        ?   version?: Int,
+        ?   createdAt?: DateTime,
+        ?   updatedAt?: DateTime,
+        ?   messages?: SupportMessageUncheckedCreateNestedManyWithoutCaseInput,
+        ?   attachments?: SupportAttachmentUncheckedCreateNestedManyWithoutCaseInput
+          }
+        })
+
+Unknown argument `productId`. Available options are marked with ?.
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:134:33
+
+  131 await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow();
+  132 await expect(db.supportCase.create({ data: { ...base, id: randomUUID(), createKey: randomUUID(), origin: "account", productId: ctx.productId } })).rejects.toThrow();
+  133 const o = await orderFor(B.id, B.email, "paid");
+→ 134 await expect(db.supportCase.create({
+        data: {
+          id: "d9c13efd-970b-40ce-880b-e381c2896729",
+          customerId: "d94a1980-1797-4b6f-820c-4f720621cf7f",
+          category: "product",
+          subject: "x",
+          createKey: "2bbabdf0-1e93-415b-8bfa-f18de9b94fe5",
+          origin: "product",
+          productId: "ecde3bfb-dcea-42bc-9839-18877754f0b0",
+          ~~~~~~~~~
+          orderId: "75ae1202-93bd-41a5-9501-c6bc84fc0081",
+      ?   number?: BigInt,
+      ?   status?: String,
+      ?   priority?: String,
+      ?   afterSalesRequestId?: String | Null,
+      ?   returnCaseId?: String | Null,
+      ?   quoteId?: String | Null,
+      ?   assignedToId?: String | Null,
+      ?   lastMessageAt?: DateTime,
+      ?   lastCustomerMessageAt?: DateTime | Null,
+      ?   lastStaffMessageAt?: DateTime | Null,
+      ?   firstStaffReplyAt?: DateTime | Null,
+      ?   customerLastReadAt?: DateTime | Null,
+      ?   staffLastReadAt?: DateTime | Null,
+      ?   resolvedAt?: DateTime | Null,
+      ?   reopenedCount?: Int,
+      ?   intent?: String | Null,
+      ?   waitingSince?: DateTime | Null,
+      ?   priorityOverride?: String | Null,
+      ?   priorityOverrideReason?: String | Null,
+      ?   priorityOverrideById?: String | Null,
+      ?   priorityOverrideAt?: DateTime | Null,
+      ?   version?: Int,
+      ?   createdAt?: DateTime,
+      ?   updatedAt?: DateTime,
+      ?   messages?: SupportMessageUncheckedCreateNestedManyWithoutCaseInput,
+      ?   attachments?: SupportAttachmentUncheckedCreateNestedManyWithoutCaseInput
+        }
+      })
+
+Unknown argument `productId`. Available options are marked with ?.
+
+ ❯ tests/db/support-product.test.ts (11 tests | 10 failed) 13106ms
+   × PR 1 — dúvida ligada ao produto > cria pelo SLUG de produto publicado: origem 'product', produto gravado pelo servidor, assunto e tipo do servidor, sem pedido 33ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > assunto e tipo vêm do servidor: o que o navegador mandar em category/intent é ignorado quando há produto 15ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > produto em rascunho, excluído ou slug inexistente → mesma recusa (NotFound) e nada é criado 52ms
+     → expected ZodError: [
+  {
+    "code": "unrecognized… { …(3) } to match object { code: 'not_found' }
+(4 matching properties omitted from actual)
+   × PR 1 — dúvida ligada ao produto > id do produto vindo do navegador é recusado (.strict()); produto + pedido juntos é recusado 1518ms
+     → expected ZodError: [
+  {
+    "code": "unrecognized… { …(3) } to match object { code: 'validation' }
+(4 matching properties omitted from actual)
+   × PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso 15ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > aviso ao dono: nome e código do produto + link do painel; NUNCA o texto da dúvida nem dado do cliente 24ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > sem e-mail de avisos configurado → nenhum aviso ao dono (a conversa é criada igual) 18ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > cliente vê o produto na conversa; outra pessoa não vê a conversa (IDOR); produto despublicado depois → sem link para a loja 14ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   × PR 1 — dúvida ligada ao produto > painel: o detalhe traz o produto (nome, código, situação, id para o painel) sem custo nem estoque 13ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+   ✓ PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto 861ms
+   × PR 1 — dúvida ligada ao produto > nome de produto longo: assunto cortado pelo servidor (≤ 160, CHECK do banco) 27ms
+     → [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > cria pelo SLUG de produto publicado: origem 'product', produto gravado pelo servidor, assunto e tipo do servidor, sem pedido
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:42:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > assunto e tipo vêm do servidor: o que o navegador mandar em category/intent é ignorado quando há produto
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:54:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > produto em rascunho, excluído ou slug inexistente → mesma recusa (NotFound) e nada é criado
+AssertionError: expected ZodError: [
+  {
+    "code": "unrecognized… { …(3) } to match object { code: 'not_found' }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- Object {
+-   "code": "not_found",
+- }
++ [ZodError: [
++   {
++     "code": "unrecognized_keys",
++     "keys": [
++       "productSlug"
++     ],
++     "path": [],
++     "message": "Unrecognized key(s) in object: 'productSlug'"
++   }
++ ]]
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > id do produto vindo do navegador é recusado (.strict()); produto + pedido juntos é recusado
+AssertionError: expected ZodError: [
+  {
+    "code": "unrecognized… { …(3) } to match object { code: 'validation' }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- Object {
+-   "code": "validation",
+- }
++ [ZodError: [
++   {
++     "code": "unrecognized_keys",
++     "keys": [
++       "productSlug"
++     ],
++     "path": [],
++     "message": "Unrecognized key(s) in object: 'productSlug'"
++   }
++ ]]
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:78:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > aviso ao dono: nome e código do produto + link do painel; NUNCA o texto da dúvida nem dado do cliente
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:87:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > sem e-mail de avisos configurado → nenhum aviso ao dono (a conversa é criada igual)
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:102:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > cliente vê o produto na conversa; outra pessoa não vê a conversa (IDOR); produto despublicado depois → sem link para a loja
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:108:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > painel: o detalhe traz o produto (nome, código, situação, id para o painel) sem custo nem estoque
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:120:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > nome de produto longo: assunto cortado pelo servidor (≤ 160, CHECK do banco)
+ZodError: [
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "productSlug"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'productSlug'"
+  }
+]
+ ❯ Object.get error [as error] <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse <node_modules>/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.createSupportCase src/modules/support/support.service.ts:125:26
+    123| 
+    124| export async function createSupportCase(customerId: string, raw: unkno…
+    125|   const i = createSchema.parse(raw);
+       |                          ^
+    126|   const existing = await db.supportCase.findUnique({ where: { customer…
+    127|   if (existing) return { number: String(existing.number), created: fal…
+ ❯ ask tests/db/support-product.test.ts:24:5
+ ❯ tests/db/support-product.test.ts:139:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 1 passed (11)
+   Start at  09:57:41
+   Duration  23.96s (transform 3.65s, setup 91ms, collect 9.36s, tests 13.11s, environment 1ms, prepare 606ms)
+

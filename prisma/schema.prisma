@@ -590,6 +590,7 @@ model Product {
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
   channelOrderItems ChannelOrderItem[]
+  supportCases      SupportCase[]
 
   @@index([status])
   @@index([categoryId])
@@ -2027,6 +2028,8 @@ model SupportCase {
   returnCaseId          String?   @map("return_case_id") @db.Uuid
   /// previsto para manutenção/orçamento (sem fluxo de vínculo nesta etapa)
   quoteId               String?   @map("quote_id") @db.Uuid
+  /// "Tire sua dúvida sobre este produto": produto da dúvida (só com origin = 'product' — CHECK support_cases_product_chk)
+  productId             String?   @map("product_id") @db.Uuid
   assignedToId          String?   @map("assigned_to_id") @db.Uuid
   /// idempotência da criação (clique duplo/retry devolvem o mesmo caso)
   createKey             String?   @map("create_key")
@@ -2055,6 +2058,7 @@ model SupportCase {
   afterSalesRequest     AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
   returnCase            ReturnCase?        @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
   quote                 Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  product               Product?           @relation(fields: [productId], references: [id], onDelete: Restrict)
   assignedTo            User?              @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   priorityOverrideBy    User?              @relation("SupportEscalatedBy", fields: [priorityOverrideById], references: [id], onDelete: SetNull)
   messages              SupportMessage[]
@@ -2066,6 +2070,7 @@ model SupportCase {
   @@index([status, waitingSince])
   @@index([assignedToId])
   @@index([orderId])
+  @@index([productId])
   @@map("support_cases")
 }
 

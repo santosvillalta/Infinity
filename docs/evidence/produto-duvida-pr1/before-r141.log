@@ -1,0 +1,127 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/support-product.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/support-product.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:200:38
+
+  197 try {
+  198   const number = await db.$transaction(async (tx) => {
+  199     const now = new Date();
+→ 200     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:151:33
+
+  148 
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+→ 151   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (a10b052f-8a18-4f4b-bd5e-5e92c1c2098b, 13, b637569e-f690-4585-9e06-37a93af2c20c, product, x, waiting_staff, normal, product, null, null, null, null, null, c7e6ad2d-ac25-4379-be1b-ff55aaa36507, 2026-10-25 14:24:55.037+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:24:55.037+00, 2026-10-25 14:24:55.037+00, null, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:152:33
+
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+  151   await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+→ 152   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (d0708898-cfd3-43c0-9790-0023c6651d0d, 14, b637569e-f690-4585-9e06-37a93af2c20c, product, x, waiting_staff, normal, account, null, null, null, null, null, cd760934-10ae-4d57-be66-7acb10c32559, 2026-10-25 14:24:55.061+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:24:55.061+00, 2026-10-25 14:24:55.061+00, null, null, null, null, null, null, 4921a90b-04a7-4f5f-8ba8-2049584a0491)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:154:33
+
+  151 await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+  152 await expect(db.supportCase.create({ data: { ...base, id: randomUUID(), createKey: randomUUID(), origin: "account", productId: ctx.productId } })).rejects.toThrow(/support_cases_product_chk/);
+  153 const o = await orderFor(B.id, B.email, "paid");
+→ 154 await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (48835b96-b77e-494d-ab69-f9c4b2abbaac, 15, b637569e-f690-4585-9e06-37a93af2c20c, product, x, waiting_staff, normal, product, 879e5b2a-27c6-4107-bbf9-f89e59b5fbb6, null, null, null, null, a811a2ee-36a7-4c6a-b872-6acfc3bde709, 2026-10-25 14:24:56.179+00, null, null, null, null, null, null, 0, 1, 2026-10-25 14:24:56.179+00, 2026-10-25 14:24:56.179+00, null, null, null, null, null, null, 4921a90b-04a7-4f5f-8ba8-2049584a0491)."), column: None, hint: None }), transient: false })
+
+ ❯ tests/db/support-product.test.ts (13 tests | 3 failed) 21903ms
+   ✓ PR 1 — dúvida ligada ao produto > id do produto vindo do navegador é recusado (.strict()); produto + pedido juntos é recusado 2649ms
+   ✓ PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso 392ms
+   × PR 1 — dúvida ligada ao produto > aviso ao dono: nome e código do produto + link do painel; NUNCA o texto da dúvida nem dado do cliente 206ms
+     → expected 'owner.product_doubt:cf35f9bd-7f3f-49b…' to match /^owner.product_doubt:d{4}-d{2}-d{2}Td…/
+   × PR 1 — dúvida ligada ao produto > várias dúvidas na mesma hora (pessoas diferentes): todas as conversas são criadas, mas o dono recebe UM aviso só 698ms
+     → expected [ { …(4) }, { …(4) }, { …(4) }, …(1) ] to have a length of 1 but got 4
+   × PR 1 — dúvida ligada ao produto > chave do aviso: mesma hora (UTC) = mesma chave; hora seguinte = chave nova 23ms
+     → ownerDoubtHourKey is not a function
+   ✓ PR 1 — dúvida ligada ao produto > painel: o detalhe traz o produto (nome, código, situação, id para o painel) sem custo nem estoque 393ms
+   ✓ PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto 1209ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > aviso ao dono: nome e código do produto + link do painel; NUNCA o texto da dúvida nem dado do cliente
+AssertionError: expected 'owner.product_doubt:cf35f9bd-7f3f-49b…' to match /^owner.product_doubt:d{4}-d{2}-d{2}Td…/
+
+- Expected: 
+/^owner.product_doubt:d{4}-d{2}-d{2}Td{2}$/
+
++ Received: 
+"owner.product_doubt:cf35f9bd-7f3f-49b7-840a-5401aae3a27d"
+
+ ❯ tests/db/support-product.test.ts:100:24
+     98|     const d = await db.notificationDelivery.findFirstOrThrow({ where: …
+     99|     expect(d).toMatchObject({ status: "sent", entityId: c.id });
+    100|     expect(d.eventKey).toMatch(/^owner.product_doubt:d{4}-d{2}-d{2}Td{…
+       |                        ^
+    101|     // o cliente continua recebendo a confirmação de abertura (sem o t…
+    102|     expect(mail.sent.filter((x) => x.to === B.email)).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > várias dúvidas na mesma hora (pessoas diferentes): todas as conversas são criadas, mas o dono recebe UM aviso só
+AssertionError: expected [ { …(4) }, { …(4) }, { …(4) }, …(1) ] to have a length of 1 but got 4
+
+- Expected
++ Received
+
+- 1
++ 4
+
+ ❯ tests/db/support-product.test.ts:108:26
+    106|     const rs = [await ask(A.id), await ask(B.id), await ask(A.id), awa…
+    107|     expect(new Set(rs.map((r) => r.number)).size).toBe(4);
+    108|     expect(ownerMails()).toHaveLength(1);
+       |                          ^
+    109|     expect(await db.notificationDelivery.count({ where: { template: "o…
+    110|     expect(ownerMails()[0].text).toMatch(/no máximo um aviso por hora/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > chave do aviso: mesma hora (UTC) = mesma chave; hora seguinte = chave nova
+TypeError: ownerDoubtHourKey is not a function
+ ❯ tests/db/support-product.test.ts:115:12
+    113| 
+    114|   it("chave do aviso: mesma hora (UTC) = mesma chave; hora seguinte = …
+    115|     expect(ownerDoubtHourKey(new Date("2026-10-28T10:00:00.000Z"))).to…
+       |            ^
+    116|     expect(ownerDoubtHourKey(new Date("2026-10-28T10:59:59.999Z"))).no…
+    117|     expect(ownerDoubtHourKey(new Date("2026-10-28T10:30:00.000Z"))).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 10 passed (13)
+   Start at  11:24:21
+   Duration  39.64s (transform 5.44s, setup 220ms, collect 14.21s, tests 21.90s, environment 1ms, prepare 1.33s)
+

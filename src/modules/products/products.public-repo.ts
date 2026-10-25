@@ -28,6 +28,14 @@ export async function findPublicProductBySlug(slug: string) {
   return db.product.findFirst({ where: { slug, ...publicWhere }, select: PUBLIC_PRODUCT_SELECT });
 }
 
+/**
+ * Referência mínima de um produto PUBLICADO para ligar uma conversa do Atendimento ("Tire sua dúvida sobre este produto").
+ * Só id (uso interno do serviço, nunca vai ao navegador), nome e código — nada de preço, estoque ou custo.
+ */
+export async function findPublicProductRef(slug: string) {
+  return db.product.findFirst({ where: { slug, ...publicWhere }, select: { id: true, name: true, sku: true, slug: true } });
+}
+
 export async function listPublicProducts(opts: { categoryId?: string; take?: number; skip?: number; featured?: boolean } = {}) {
   return db.product.findMany({
     where: { ...publicWhere, ...(opts.categoryId ? { categoryId: opts.categoryId } : {}), ...(opts.featured ? { isFeatured: true } : {}) },

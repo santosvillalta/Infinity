@@ -23,8 +23,9 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[] }) {
   const attendance = whatsappUrl ?? "/institucional/contato";
   const external = whatsappUrl ? { target: "_blank", rel: "noopener noreferrer" } : {};
-  const defaultOffer = p.offers.find((o) => o.isDefault) ?? p.offers[0];
-  const confirmHref = p.demo || !defaultOffer ? "/orcamento" : `/orcamento?produto=${defaultOffer.id}`;
+  // "Tire sua dúvida sobre este produto" (PR 1): conversa PARTICULAR do Atendimento já ligada ao produto (sem conta, o login volta
+  // para ela). Na página de exemplo (dev) não existe produto de verdade: o botão leva ao contato.
+  const askHref = p.demo ? "/institucional/contato" : `/minha-conta/suporte/novo?produto=${p.slug}`;
   const facts = [
     p.warrantyText ? { icon: ShieldCheck, text: `Garantia: ${p.warrantyText}` } : null,
     p.returnPolicyText ? { icon: Undo2, text: `Trocas: ${p.returnPolicyText}` } : null,
@@ -55,7 +56,7 @@ export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; w
 
         <div className="mt-8 border-t border-st-line pt-8">
           <PurchasePanel offers={p.offers} baseUnit={p.baseUnit} purchasable={p.purchasable} availabilityLabel={p.availabilityLabel}
-            leadTimeDays={p.leadTimeDays} whatsappUrl={whatsappUrl} productName={p.name} demo={p.demo} />
+            leadTimeDays={p.leadTimeDays} whatsappUrl={whatsappUrl} productName={p.name} demo={p.demo} askHref={askHref} />
         </div>
 
         {/* direito de arrependimento — discreto, logo abaixo da compra/frete; a página da política já existe */}
@@ -107,7 +108,7 @@ export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; w
           <p className="mt-2 max-w-xl leading-relaxed text-st-muted">Envie o código impresso na peça que você tem, o modelo ou o pitch do painel e onde ela é usada. A Infinity confere antes de você comprar — e, se o painel estiver com defeito, avalia o reparo.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-          <Link href={confirmHref} className="st-btn st-btn-primary">Pedir ajuda<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
+          <Link href={askHref} className="st-btn st-btn-brand whitespace-normal py-2 text-center"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
           <Link href={MAINTENANCE_HREF} className="st-btn st-btn-secondary"><Wrench className="h-4 w-4" aria-hidden />Manutenção</Link>
           <Link href={attendance} {...external} className="st-btn text-st-ink hover:bg-st-soft"><MessageCircle className="h-4 w-4" aria-hidden />{whatsappUrl ? "WhatsApp" : "Atendimento"}</Link>
         </div>
