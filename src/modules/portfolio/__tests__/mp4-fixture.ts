@@ -45,6 +45,9 @@ const seg = (m: number, p: Buffer) => { const h = Buffer.alloc(4); h[0] = 0xff; 
 const sof = (w: number, h: number) => { const p = Buffer.alloc(15); p[0] = 8; p.writeUInt16BE(h, 1); p.writeUInt16BE(w, 3); p[5] = 3; return seg(0xc0, p); };
 export const jpeg = (w = 640, h = 480) => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from("JFIF\0\x01\x01", "latin1")),
   seg(0xe1, Buffer.from(`Exif\0\0GPS${GPS}`, "latin1")), sof(w, h), seg(0xda, Buffer.from([1, 2, 3])), Buffer.from([0x11, 0x22]), Buffer.from([0xff, 0xd9])]);
+/** foto de celular (M-1 da revisão do #128): 2ª imagem com GPS e um vídeo emendados DEPOIS do fim do JPEG (EOI) */
+export const TAIL_VIDEO = "ftypmp42";
+export const jpegWithTail = (w = 640, h = 480) => Buffer.concat([jpeg(w, h), jpeg(w, h), Buffer.from(`\0\0\0\x18${TAIL_VIDEO} GPS${GPS}`, "latin1")]);
 
 /**
  * Monta ftyp + moov + mdat com as amostras da trilha de vídeo apontando para o começo do mdat (o offset depende do tamanho do moov,

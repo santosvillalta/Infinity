@@ -7,7 +7,7 @@ import type { SessionUser } from "@/modules/auth/rbac";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { createCase } from "@/modules/portfolio/portfolio.service";
 import { handlePortfolioUpload } from "@/lib/portfolio-upload-route";
-import { jpeg, phoneVideo } from "../../src/modules/portfolio/__tests__/mp4-fixture";
+import { GPS, jpeg, jpegWithTail, phoneVideo, TAIL_VIDEO } from "../../src/modules/portfolio/__tests__/mp4-fixture";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000000e1", email: "adm@x", name: "Adm", roles: ["admin"], permissions: [...roles.admin] };
 const estoque: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000000e2", roles: ["estoque"], permissions: [...roles.estoque] };
@@ -79,5 +79,16 @@ describe("POST /api/painel/trabalhos/[id]/midia", () => {
     expect(v.status).toBe(200);
     expect(await db.portfolioMedia.count({ where: { caseId } })).toBe(2);
     expect(v.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("M-1: foto de celular com 2ª imagem (GPS) e vídeo emendados depois do fim → o arquivo GUARDADO não traz nada disso", async () => {
+    const r = await handlePortfolioUpload(req(form({ phase: "before", file: blob(jpegWithTail(), "image/jpeg") })), admin, caseId);
+    expect(r.status).toBe(200);
+    const { id } = await r.json() as { id: string };
+    const row = await db.portfolioMedia.findUniqueOrThrow({ where: { id } });
+    const guardado = (await getPrivateFileStorage().get(row.storageKey))!.toString("latin1");
+    expect(guardado).not.toContain(GPS);
+    expect(guardado).not.toContain(TAIL_VIDEO);
+    expect(guardado.endsWith("\xff\xd9")).toBe(true);
   });
 });
