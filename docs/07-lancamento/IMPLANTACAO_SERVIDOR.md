@@ -244,19 +244,40 @@ reescrevê-lo — o React compara o HTML com o payload do servidor e, se não ba
 Servidor de origem → mTLS por zona; nginx com `ssl_client_certificate` + `ssl_verify_client on`). Sem isso, qualquer cliente do
 Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *Origin Rules*, falar com o app sem passar pelo
 WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não resolve: é o mesmo para todos os clientes). Na fase
-0 a senha de porta cobre isso. Registrado no `NEXT_STEPS.md` (fase 3).
+0 a senha de porta cobre isso. Registrado no [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md) (fase 3).
 
 **Como abrir (sem editar script):**
-1. AOP: o dono roda `sudo bash /opt/infinity/bin/aop-certificado.sh` (`ssh -t`), que grava só a CA em
-   `/etc/ssl/infinity/aop-ca.pem` e mostra o certificado e a chave do cliente uma vez na tela dele.
-2. O dono sobe esse certificado e essa chave no Cloudflare (Authenticated Origin Pulls → Zone-level) e liga o AOP da zona.
-3. O técnico roda `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>`, ainda fechado: com a CA presente, o
-   `nginx-fase.sh --aop` exige o certificado de cliente.
-4. Conferir que o site continua abrindo pelo Cloudflare e que `curl -k https://<IP>/ -H 'Host: <domínio>'` é recusado.
-5. Abertura: `sudo bash /opt/infinity/bin/05-proxy.sh <domínio> --aberto`. O `nginx-fase.sh --aberto` tira a FASE 0
-   (`auth_basic` do `location /`, `X-Robots-Tag`, `/robots.txt` fixo) e só aceita junto com o AOP. Depois, o
-   `pagamento.sh abertura` confere o pagamento.
-6. Voltar a fechar: rodar o `05-proxy.sh <domínio>` sem `--aberto`.
+1. **Gerar o certificado do AOP.** O dono roda `sudo bash /opt/infinity/bin/aop-certificado.sh` (`ssh -t`).
+   - Grava só a CA, em `/etc/ssl/infinity/aop-ca.pem`.
+   - Mostra o certificado e a chave do cliente (folha, clientAuth) uma vez, na tela dele.
+2. **Subir no Cloudflare:** SSL/TLS → Servidor de origem → Authenticated Origin Pulls.
+   - Na seção **Zone-level**: **Upload certificate** com o certificado e a chave.
+   - Ligar a chave **da seção Zone-level** e conferir o certificado como **Active**.
+   - **NUNCA** usar só a chave global. Ela apresenta o certificado COMPARTILHADO do Cloudflare: com a nossa CA no nginx, todo
+     o site responde 400, inclusive o webhook do Mercado Pago e o `/api/health`.
+   - O Cloudflare só aceita certificado folha no upload. Se o dono colar a CA por engano, o upload falha: rodar o script de
+     novo.
+3. **Ligar o AOP com a loja ainda fechada:** `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>`.
+   - Com a CA presente, o `nginx-fase.sh --aop` exige o certificado de cliente.
+   - **Depois do reload, o próprio script confere `https://<domínio>/api/health` pelo Cloudflare.** Se falhar, ele volta os
+     arquivos anteriores e recarrega.
+4. **Provar o AOP:** `curl -sk --resolve <domínio>:443:<IP> https://<domínio>/api/health -o /dev/null -w '%{http_code}'`
+   tem de dar **400** (nginx: "No required SSL certificate was sent"); sem AOP dá 200.
+   - `curl https://<IP>` com cabeçalho `Host` **não** prova nada: sem SNI, ele cai no `ssl_reject_handshake` desde a fase 0.
+5. **Abertura:** `sudo bash /opt/infinity/bin/05-proxy.sh <domínio> --aberto`.
+   - O `nginx-fase.sh --aberto` tira a FASE 0: `auth_basic` do `location /`, `X-Robots-Tag` e `/robots.txt` fixo.
+   - Ele só aceita junto com o AOP. Depois, o `pagamento.sh abertura` confere o pagamento.
+6. **Voltar a fechar:** rodar o `05-proxy.sh <domínio>` sem `--aberto`.
+   - Sem rede para baixar as faixas do Cloudflare, ele segue com a lista já aplicada.
+7. **Desligar o AOP no servidor** (ex.: o site caiu com o AOP): `sudo mv /etc/ssl/infinity/aop-ca.pem
+   /etc/ssl/infinity/aop-ca.pem.desligado` e rodar o `05-proxy.sh <domínio>` de novo. Depois, o dono pode desligar a chave
+   Zone-level no Cloudflare.
+8. **Botão de pânico, sem rede e sem script:** `sudo rm /etc/nginx/sites-enabled/infinity && sudo nginx -t && sudo systemctl
+   reload nginx`.
+   - O domínio fica sem site: só o servidor padrão, que fecha a conexão.
+   - É pior que fechado, mas nunca aberto.
+   - Volta: rodar o `05-proxy.sh`.
+   - Pausar o Cloudflare **não** serve: expõe o IP.
 Para abrir ao Google: no `.env.production`, `SEARCH_INDEXING=on` (o padrão é `off`; **ligar só na abertura**), recriar só o app e conferir
 `robots.txt`, `meta robots` e `sitemap.xml` — roteiro e conferências do gate G-SEO em [`SEO.md`](../03-funcionalidades/SEO.md) §3 e em
 `LAUNCH_READINESS.md`. Voltar atrás: `SEARCH_INDEXING=off` e recriar o app.

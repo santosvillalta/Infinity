@@ -11,7 +11,8 @@ set -euo pipefail
 [ -t 1 ] || [ -n "${AOP_SEM_TERMINAL:-}" ] || { echo "rode num terminal (ssh -t): o certificado e a chave aparecem só na sua tela"; exit 1; }
 DIR="${AOP_DIR:-/etc/ssl/infinity}"
 install -d -m 755 "$DIR"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; chmod 700 "$T"
+# revisão do #155 (B-1): as chaves ficam em memória (/dev/shm) enquanto o script roda; AOP_SEM_TERMINAL é só para o teste
+T="$(mktemp -d -p /dev/shm 2>/dev/null || mktemp -d)"; trap 'rm -rf "$T"' EXIT; chmod 700 "$T"
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Infinity AOP CA" -keyout "$T/ca.key" -out "$T/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=Cloudflare AOP Infinity" -keyout "$T/cliente.key" -out "$T/cliente.csr" 2>/dev/null
 printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=clientAuth\n' > "$T/ext"
@@ -19,10 +20,12 @@ openssl x509 -req -in "$T/cliente.csr" -CA "$T/ca.pem" -CAkey "$T/ca.key" -CAcre
 openssl verify -CAfile "$T/ca.pem" "$T/cliente.pem" >/dev/null || { echo "o certificado do cliente não conferiu com a CA — nada foi gravado"; exit 1; }
 install -m 644 "$T/ca.pem" "$DIR/aop-ca.pem"
 echo "CA gravada em $DIR/aop-ca.pem (pública). Agora, no Cloudflare: SSL/TLS → Servidor de origem → Authenticated Origin Pulls"
-echo "→ Zone-level → Upload certificate. Cole o CERTIFICADO e a CHAVE abaixo (cada um com as linhas BEGIN/END). A chave NÃO fica"
-echo "no servidor e não aparece de novo. Não mande nada disto pelo chat."
+echo "→ seção ZONE-LEVEL → Upload certificate. Cole o CERTIFICADO e a CHAVE abaixo (cada um com as linhas BEGIN/END). Depois ligue"
+echo "a chave da seção ZONE-LEVEL e confira o certificado como Active. NÃO use a chave global (certificado do Cloudflare): com"
+echo "ela o site cai. A chave NÃO fica no servidor e não aparece de novo. Não mande nada disto pelo chat."
 echo; echo "===== CERTIFICADO (Certificate) ====="; cat "$T/cliente.pem"
 echo "===== CHAVE (Private key) ====="; cat "$T/cliente.key"
 echo "===== fim ====="
-echo "Depois de subir e LIGAR o Authenticated Origin Pulls da zona, avise o técnico: ele roda o 05-proxy.sh (ainda fechado) e"
-echo "confere que o site continua abrindo pelo Cloudflare e que o acesso direto ao IP é recusado."
+echo "Depois de subir e LIGAR o AOP Zone-level, avise o técnico: ele roda o 05-proxy.sh (ainda fechado; ele mesmo confere pelo"
+echo "Cloudflare e volta atrás se falhar) e prova o AOP com: curl -sk --resolve <domínio>:443:<IP> https://<domínio>/api/health ⇒ 400."
+echo "Antes de fechar a janela, digite clear (ou cls) para limpar a tela."

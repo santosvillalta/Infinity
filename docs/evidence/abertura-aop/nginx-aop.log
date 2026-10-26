@@ -1,0 +1,19 @@
+# Prova do nginx com AOP e loja ABERTA (revisão do #155, M-3) — 2026-10-25T23:28:35-03:00; contêiner nginx:1.27, site do próprio 05-proxy.sh + nginx-fase.sh; roteiro: prova.sh
+debconf: delaying package configuration, since apt-utils is not installed
+site ajustado: fase 0 (fechado), com Authenticated Origin Pulls
+== FECHADO + AOP (05-proxy.sh <dom> com a CA)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+sem certificado de cliente (outro cliente do Cloudflare) 400
+certificado de OUTRA CA                                 400
+certificado da NOSSA CA (Cloudflare da zona)            502
+/ com o certificado da zona (senha de porta?)           401
+X-Robots-Tag no /api/health                             1
+site ajustado: ABERTO (sem senha de porta, indexável), com Authenticated Origin Pulls
+== ABERTO + AOP (05-proxy.sh <dom> --aberto)
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+sem certificado de cliente (outro cliente do Cloudflare) 400
+certificado de OUTRA CA                                 400
+certificado da NOSSA CA (Cloudflare da zona)            502
+/ com o certificado da zona (senha de porta?)           502
+X-Robots-Tag no /api/health                             0
+(400 = barrado pelo nginx sem chegar ao app; 502 = passou do nginx e não há app atrás nesta prova; 401 = senha de porta)

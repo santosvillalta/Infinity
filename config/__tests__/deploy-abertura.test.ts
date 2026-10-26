@@ -65,10 +65,14 @@ describe.skipIf(!TEM)("nginx-fase.sh — fase do site gerado pelo 05-proxy.sh", 
     ["CA inexistente", ["--aop", "/nao/existe.pem", "--aberto"]],
     ["CA que não é certificado", ["--aop", "__SITE__"]],
     ["opção desconhecida", ["--abrir"]],
+    ["certificado que NÃO é CA (ex.: o origin.pem copiado por engano)", ["--aop", "__FOLHA__"]],
   ] as const) {
     it(`recusa (${caso}) ⇒ código ≠ 0 e o site fica INTACTO`, () => {
       const antes = readFileSync(site, "utf8");
-      const r = fase(...args.map((a) => (a === "__SITE__" ? site : a)));
+      const folha = path.join(dir, "folha.pem");
+      spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=folha", "-addext", "basicConstraints=critical,CA:FALSE",
+        "-keyout", path.join(dir, "folha.key"), "-out", folha]);
+      const r = fase(...args.map((a) => (a === "__SITE__" ? site : a === "__FOLHA__" ? folha : a)));
       expect(r.code, r.out).not.toBe(0);
       expect(readFileSync(site, "utf8")).toBe(antes);
     });
@@ -107,8 +111,17 @@ describe.skipIf(!TEM)("aop-certificado.sh — CA própria da zona + certificado 
     expect(spawnSync("openssl", ["verify", "-CAfile", path.join(out, "aop-ca.pem"), path.join(dir, "cli.pem")]).status).toBe(0);
     expect(existsSync(path.join(out, "cliente.key"))).toBe(false);
   });
-  it("sem root ⇒ recusa; sem terminal ⇒ recusa (a chave só aparece na tela do dono)", () => {
-    expect(sh([D("aop-certificado.sh")], { AOP_DIR: path.join(dir, "x") }).code).toBe(1);
+  it("sem root ⇒ recusa; com root mas sem terminal ⇒ recusa (a chave só aparece na tela do dono) — revisão do #155 (M-3)", () => {
+    const bin = path.join(dir, "bin2"); mkdirSync(bin);
+    const id = (u: number) => { writeFileSync(path.join(bin, "id"), `#!/usr/bin/env bash\n[ "$1" = "-u" ] && { echo ${u}; exit 0; }\nexec /usr/bin/id "$@"\n`); chmodSync(path.join(bin, "id"), 0o755); };
+    const P = { PATH: `${bin}${path.delimiter}${process.env.PATH}`, AOP_DIR: path.join(dir, "x") };
+    id(1000);
+    const a = sh([D("aop-certificado.sh")], P);
+    expect(a.code).toBe(1); expect(a.out).toContain("sudo");
+    id(0);
+    const b = sh([D("aop-certificado.sh")], P);
+    expect(b.code).toBe(1); expect(b.out).toContain("terminal");
+    expect(existsSync(path.join(dir, "x"))).toBe(false);
   });
 });
 
@@ -122,6 +135,14 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
     expect(exige).toBeLessThan(proxy.indexOf("cat > /etc/nginx/conf.d/00-infinity-base.conf"));
     expect(faseI).toBeLessThan(pag);
     expect(pag).toBeLessThan(proxy.indexOf("if ! nginx -t; then"));
+  });
+  it("revisão do #155: argumento a mais recusa; sem rede usa a lista do Cloudflare já aplicada; confere pelo Cloudflare DEPOIS do reload e volta atrás", () => {
+    expect(proxy).toContain('[ "$#" -le 2 ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }');
+    expect(proxy).toMatch(/bash "\$DIR\/cloudflare-ips\.sh" \\\n\s+\|\| \{ \[ -s \/etc\/nginx\/snippets\/cloudflare-real-ip\.conf \]/);
+    const reload = proxy.indexOf("systemctl reload nginx\n");
+    const conf = proxy.indexOf('curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health"');
+    expect(conf).toBeGreaterThan(reload);
+    expect(proxy.slice(conf, conf + 900)).toMatch(/cp -p "\$ANT/);
   });
   it("os dois scripts novos são instalados e conferidos pelo instalar-comandos.sh", () => {
     expect(readFileSync(D("instalar-comandos.sh"), "utf8")).toMatch(/nginx-fase\.sh aop-certificado\.sh\)/);

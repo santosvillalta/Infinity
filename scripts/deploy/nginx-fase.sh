@@ -21,6 +21,9 @@ done
 if [ -n "$AOP" ]; then
   [ -r "$AOP" ] && openssl x509 -in "$AOP" -noout >/dev/null 2>&1 || { echo "CA do AOP ilegível ou inválida ($AOP): recusado"; exit 1; }
   [[ "$AOP" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "caminho da CA do AOP com caracteres estranhos: recusado"; exit 1; }
+  # revisão do #155 (B-2): tem de ser uma CA (ex.: o origin.pem copiado por engano derrubaria o site)
+  openssl x509 -in "$AOP" -noout -ext basicConstraints 2>/dev/null | grep -q 'CA:TRUE' \
+    || { echo "o arquivo do AOP ($AOP) não é uma CA (basicConstraints CA:TRUE): recusado"; exit 1; }
 fi
 tmp="$(mktemp "$SITE.XXXXXX")"; trap 'rm -f "$tmp"' EXIT
 AOP="$AOP" ABERTO="$ABERTO" awk '
