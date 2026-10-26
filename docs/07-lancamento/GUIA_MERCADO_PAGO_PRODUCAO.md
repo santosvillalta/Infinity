@@ -275,6 +275,22 @@ Ela prova o cartão, que é outra forma de pagamento.
   3. Sem `MP_HOMOLOGATED_AT`, exige a **senha da porta** ligada e deixa o `ALERTA-pagamento-producao-teste`: é a compra-teste
      com Pix (roteiro `roteiro-pix-modo-producao.md`, na pasta da coordenação).
   4. Volta: `infinity-pagamento desligar`.
+- **Depois da compra com Pix: como e quando o `MP_HOMOLOGATED_AT` é gravado** (sem ele a loja não abre, §12.4):
+  1. A compra com Pix é feita, o dono estorna pelo painel e roda `infinity-pagamento desligar`. O ALERTA de compra-teste
+     some.
+  2. O técnico confere só lendo: cobrança Pix ligada, pedido pago, webhook válido, estorno visto. Grava a evidência num PR
+     de docs.
+  3. A coordenação escreve o relatório da homologação (Pix, cartão de crédito, saldo, webhook, estorno pelo painel; K5,
+     a conciliação por relatório, segue pendente e anotada), e o dono o aprova por escrito.
+  4. Com a autorização escrita do dono no chat do técnico, o técnico grava `MP_HOMOLOGATED_AT='AAAA-MM-DD'` (a data da
+     aprovação) no `.env.production`, à mão, na linha que já existe.
+     - Não vai pelo `infinity-segredo`: não é segredo, e a lista dele é fechada.
+     - Ao gravar: conferir que a linha ficou uma só, no formato `NOME='valor'`.
+     - Depois, reiniciar: `infinity-compose up -d --no-build app worker backup`.
+  5. `infinity-pagamento producao`, agora com a palavra `PRODUCAO`: sem exigir a senha da porta e sem ALERTA.
+     `infinity-pagamento estado` deve dizer PRODUÇÃO sem o aviso "NÃO pode ser aberta".
+  6. Só então a abertura (`IMPLANTACAO_SERVIDOR.md` §10). O `05-proxy.sh` confere tudo isso sozinho e recusa o site aberto se
+     faltar algo.
 - Na prontidão (`infinity-prontidao`), até lá é **normal** ver `PAYMENT_HOMOLOGATION` como BLOCKED, e `RUNTIME` também
   enquanto a homologação estiver ligada. `CHECKOUT_PRO` e `MP_CREDENTIALS` também aparecem BLOCKED. O `MP_CREDENTIALS` fala em
   "credencial de conta de TESTE" mesmo com a conta real, porque o ambiente esperado continua `homologation` depois do
@@ -307,7 +323,8 @@ Ela prova o cartão, que é outra forma de pagamento.
 2. O comentário novo do bloco segue a regra dos heredocs sem aspas (sem crase nem `$(`), conferida para todos os
    `scripts/deploy/*.sh` pelo `config/__tests__/deploy-heredocs.test.ts` (#117/#118; a mesma armadilha apareceu na prova do
    nginx deste PR, gerando o site da `main` antiga: `nginx-teste.log`).
-3. `scripts/deploy/pagamento.sh` → comando `infinity-pagamento estado|homologacao|desligar` (instalado e conferido por sha256
+3. `scripts/deploy/pagamento.sh` → comando `infinity-pagamento estado|homologacao|producao|desligar`, mais `abertura <site>`
+   (chamado pelo `05-proxy.sh`), instalado e conferido por sha256
    pelo `instalar-comandos.sh`):
    - `homologacao`: põe `CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'` e `APP_ENV='homologation'`.
      Exige `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` e `MP_EXPECTED_ACCOUNT_ID` numérico. Recusa se já estiver em produção, com
@@ -331,12 +348,18 @@ Ela prova o cartão, que é outra forma de pagamento.
      chaves sem segredo): arquivo trocado sem reinício ⇒ "ATENÇÃO — na loja RODANDO: …".
    - Falha FECHADA: cada linha tem de existir **uma vez**, no formato `NOME='valor'` (as outras formas que o compose lê —
      `NOME: v`, `export NOME=`, `NOME` sozinho, repetida, espaço, comentário no fim, CRLF — recusam); argumento a mais
-     recusa; com `sudo` (root) recusa; sem terminal recusa; a palavra (`HOMOLOGAR`/`DESLIGAR`)
+     recusa; com `sudo` (root) recusa; sem terminal recusa; a palavra (`HOMOLOGAR`/`PRODUCAO-TESTE`/`PRODUCAO`/`DESLIGAR`)
      tem de bater; a troca é feita num arquivo 600 novo, com o mesmo número de linhas, **conferida** e só então substitui
      (Ctrl+C e queda do SSH apagam o temporário); mesma trava (`flock`) do `infinity-atualizar` e do **reinício** do
      `infinity-segredo`; registro em `/opt/infinity/pagamento.log` (data, ação, usuário, sem valor); reinício de
      `app worker backup` e espera do `/api/health`. Recusa ou falha no `desligar` diz "o pagamento CONTINUA LIGADO".
-   - Não existe `producao`: ele depende do PR de K1/K6 (§10).
+   - `producao` (PR #152, depois do K1/K6 do #151):
+     - só parte do DESLIGADO e recusa um `ALERTA-pagamento-homologacao` sobrando;
+     - exige `APP_USR-` e roda e imprime a prontidão com o modo produção simulado, exigindo "Checkout Pro READY — ligado em
+       production (conta <a esperada>)";
+     - grava `APP_ENV` vazio;
+     - sem `MP_HOMOLOGATED_AT`: exige a senha de porta, a palavra `PRODUCAO-TESTE` e grava o `ALERTA-pagamento-producao-teste`;
+     - "já está em produção" só com o arquivo E a loja rodando em produção.
 4. Documentos: este guia, `IMPLANTACAO_SERVIDOR.md` §5, §8, §10 e §12.
 
 **O que NÃO muda:** nenhum código da loja, schema, migration, regra de pagamento, estorno ou estoque. O app já recusava
@@ -375,9 +398,13 @@ de qualquer efeito (o corpo nunca decide).
   de quantidade **não** têm trava técnica: ficam na autorização e na disciplina. Os pedidos, cobranças e estornos de teste ficam
   no banco de produção (histórico, financeiro, indicadores). Registrado como **R-145** no `RISK_REGISTER` (número
   reservado pela coordenação em 24/10).
-- Abrir a loja (fase 3) com o modo homologação ligado: o `homologacao` recusa com o site aberto, mas o caminho inverso (tirar a
-  senha de porta com a homologação já ligada) depende do roteiro: o `IMPLANTACAO_SERVIDOR.md` §10 põe "`infinity-pagamento
-  estado` sem HOMOLOGAÇÃO" como condição.
+- **Abrir a loja (fase 3) só com o pagamento DESLIGADO, ou em PRODUÇÃO com `MP_HOMOLOGATED_AT` preenchido, e sem nenhum
+  `ALERTA-pagamento-*`** (revisão do #152, A-1).
+  - Escrito no `IMPLANTACAO_SERVIDOR.md` §10.
+  - **Barrado no código:** o `05-proxy.sh` chama `infinity-pagamento abertura` com o site gerado, antes do `nginx -t`. Site sem
+    a senha de porta e pagamento em homologação, ou em produção sem a data, ou com ALERTA ⇒ recusa e volta os arquivos
+    anteriores.
+  - O `homologacao` e o `producao` sem a data recusam ligar com o site aberto, e o caminho inverso também está barrado.
 - `infinity-segredo` grava o `.env.production` **sem** a trava (ela só cobre o reinício dele). Rodá-lo ao mesmo tempo que o
   `infinity-pagamento` pode perder uma das gravações (o último `mv` vence). O guia manda um comando por vez; travar o
   `definir-segredo.sh` antes do `mktemp` é um acompanhamento.

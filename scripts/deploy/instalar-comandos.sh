@@ -6,7 +6,7 @@
 #   infinity-segredo        o dono põe um segredo com entrada escondida (definir-segredo.sh)
 #   infinity-senha-porta    o dono escolhe a senha da porta do site — com sudo (definir-senha-porta.sh)
 #   infinity-criar-admin    o dono cria o 1º administrador e vê a senha só na tela dele (criar-admin.sh)
-#   infinity-pagamento      o dono liga a homologação ou desliga o pagamento online (pagamento.sh; palavra de confirmação)
+#   infinity-pagamento      o dono liga a homologação ou a produção, ou desliga o pagamento online (pagamento.sh; palavra de confirmação)
 #   infinity-prontidao      pnpm ops:readiness dentro do contêiner de ferramentas
 # Uso: sudo bash instalar-comandos.sh <commit> [--antes-do-merge]
 #   <commit> é OBRIGATÓRIO: os scripts desta pasta têm de ser idênticos (sha256) aos de scripts/deploy/ naquele commit do clone

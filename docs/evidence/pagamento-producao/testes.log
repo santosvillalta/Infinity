@@ -28,3 +28,27 @@
 # --- Revisão do #151 (M-2), 2026-10-25T21:09:07-03:00: prontidão impressa, PRODUCAO-TESTE sem MP_HOMOLOGATED_AT, APP_ENV nunca homologation
  Test Files  2 passed (2)
       Tests  74 passed | 1 skipped (75)
+
+# --- Revisão do #152 (Fable, d57df06: 0 BLOQ, 1 ALTA, 3 MÉDIA, 6 BAIXA), 2026-10-25T21:20:58-03:00
+## ANTES (testes novos com o script de 0fd4158): falham
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao: token de TESTE (TEST-…) ⇒ recusa antes da prontidão (M-1) 385ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao: linha READY do Checkout Pro DESLIGADO (o -e não valeu) ou de outra conta ⇒ recusa (M-1) 359ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao: arquivo diz PRODUÇÃO mas a loja RODANDO não ⇒ não sai com 'já está em produção' (código 1,
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao: arquivo em produção COM a cobrança direta ligada ⇒ recusa (MISTURADO), nunca 'já está em produ
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao com ALERTA de homologação sobrando ⇒ recusa e manda desligar até ele sumir (B-3) 372ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > estado em PRODUÇÃO sem MP_HOMOLOGATED_AT ⇒ avisa que a loja NÃO pode ser aberta (B-6) 136ms
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site FECHADO ⇒ sempre pode (nada a conferi
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com o pagamento desligado e sem 
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e ALERTA de compra-teste em prod
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e ALERTA de homologação ⇒ RE
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e produção ligada SEM MP_HOMOL
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e homologação ligada ⇒ RECUS
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e arquivo ilegível ⇒ RECUSA (
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOL
+   × revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > 05-proxy.sh chama a conferência de abertura
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  15 failed | 76 passed | 1 skipped (92)
+## DEPOIS (A-1 abertura + 05-proxy, M-1 APP_USR-/detalhe da linha, M-2 'já está' confere a loja rodando, B-3, B-4, B-6)
+ Test Files  2 passed (2)
+      Tests  91 passed | 1 skipped (92)
+## bash -n pagamento.sh e 05-proxy.sh: ok
