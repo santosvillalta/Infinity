@@ -1,0 +1,47 @@
+# Servidor de produção na main c69627f (#151 K1/K6 + #152 infinity-pagamento producao) — 25/10/2026 ~22:25 (Brasília)
+# Autorizado (dono, chat do Arquiteto 9): "Autorizo atualizar o servidor da loja para a main c69627f e reinstalar os comandos do servidor. O pagamento continua DESLIGADO."
+# Sem IP, senha, chave ou token.
+
+## Antes / comandos / início
+antes: e9720dcb8d6c comandos 9b7c59b3a457 ALERTAs: 
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+origin/main: c69627f8
+comandos instalados e conferidos (sha256) contra c69627f8091b
+deploy: 1 windows (created Sun Oct 25 22:25:18 2026)
+
+## infinity-atualizar c69627f
+em produção: e9720dc  →  novo: c69627f
+backup do banco (migrations em /opt/infinity/backups/de-e9720dc-para-c69627f-20261025-222520.dump.migrations): /opt/infinity/backups/de-e9720dc-para-c69627f-20261025-222520.dump 
+No pending migrations to apply.
+esperando /api/health. OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+
+## De fora
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":8,"time":"2026-10-26T01:27:52.166Z"} [20
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## Por dentro
+commit: c69627f8091b ALERTAs: 
+app running backup running db running worker running 
+worker: 14 ok, 0 erro
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+✖ BLOCKED Forma de pagamento (só Checkout Pro) [R-06] — nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambien
+✔ READY   Checkout Pro (Mercado Pago) [R-06] — desligado (padrão) — contratos pendentes: K2, K3, K4, K5, K7, K8
+✔ READY   Migrations aplicadas — 51 aplicada(s)
+! WARNING Checkout Pro sem pendências — 1 sessão(ões) com criação não confirmada (pode existir link pagável — não ofereça outro); 1 cobrança(s) RETIDA
+Resultado: BLOCKED FOR PRODUCTION
