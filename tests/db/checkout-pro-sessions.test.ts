@@ -32,8 +32,10 @@ const parkOthers = (keep: string) => db.$executeRaw`UPDATE checkout_sessions SET
 beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
 beforeEach(() => {
   fake = new FakeCheckoutPro();
-  CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED });
+  CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
 });
+/** Contratos como eram antes da prova de K1/K6 (25/10/2026): o BLOQUEIO sem prova continua testado. */
+const UNPROVEN = Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: false }])) as never;
 afterAll(async () => { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); await truncateAll(); await db.$disconnect(); });
 
 describe("1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1)", () => {
@@ -56,7 +58,7 @@ describe("1 — desligado por padrão; ligar exige configuração explícita; se
     CS.setCheckoutProForTests({ gateway: null });
     const o = await order();
     await expect(CS.openCheckoutSession(o.orderId)).rejects.toMatchObject({ reason: "gateway_not_configured" });
-    CS.setCheckoutProForTests({ env: { ...ON, MP_EXPECTED_ENVIRONMENT: "production" } });
+    CS.setCheckoutProForTests({ env: { ...ON, MP_EXPECTED_ENVIRONMENT: "production" }, contracts: UNPROVEN });
     await expect(CS.openCheckoutSession(o.orderId)).rejects.toMatchObject({ reason: "production_blocked:K1,K6" });
     expect(() => CS.checkoutProGatewayFor("production")).toThrow(CS.ExternalContractNotProvenError);
     expect(CS.contractAllows("K1", "homologation")).toBe(true);           // a homologação existe para comprovar K1/K6
@@ -78,9 +80,13 @@ describe("1 — desligado por padrão; ligar exige configuração explícita; se
       expect(CS.checkoutProGatewayFor("homologation").id).toBe("fixture");
     } finally { setEnv("NODE_ENV", saved.NODE_ENV); setEnv("APP_ENV", saved.APP_ENV); }
   });
-  it("todos os contratos externos continuam NÃO comprovados; encerramento comprovado bloqueado por K2", async () => {
-    expect(Object.values(EXTERNAL_CONTRACTS).every((c) => !c.proven)).toBe(true);
-    expect(checkoutProConfig.observedByEnvironment).toEqual({ homologation: { liveMode: null, isTest: null }, production: { liveMode: null, isTest: null } });
+  it("K1 e K6 comprovados com o MP real (25/10/2026, K1_K6_COMPROVADOS.md); os outros contratos NÃO; encerramento comprovado bloqueado por K2", async () => {
+    expect(Object.entries(EXTERNAL_CONTRACTS).filter(([, c]) => c.proven).map(([k]) => k)).toEqual(["K1", "K6"]);
+    // valores observados com a credencial de PRODUÇÃO (a única da loja); homologação com contas de teste nunca observada
+    expect(checkoutProConfig.observedByEnvironment).toEqual({ homologation: { liveMode: null, isTest: null }, production: { liveMode: true, isTest: false } });
+    expect(CS.productionBlockers("production", EXTERNAL_CONTRACTS, checkoutProConfig.observedByEnvironment)).toEqual([]);
+    expect(CS.productionBlockers("production", UNPROVEN, checkoutProConfig.observedByEnvironment)).toEqual(["K1", "K6"]);
+    expect(CS.productionBlockers("production", EXTERNAL_CONTRACTS, { ...checkoutProConfig.observedByEnvironment, production: { liveMode: true, isTest: null } })).toEqual(["K6_values"]);
     const err = await CS.closeCheckoutSessionProven().catch((e) => e);
     expect(err).toBeInstanceOf(CS.ExternalContractNotProvenError);
     expect(err.contract).toBe("K2");
@@ -302,13 +308,18 @@ describe("4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS"
     expect(CS.evaluatePreference(hom, pref(false), homTrue)).toEqual({ check: "mismatch", detail: "live_mode_mismatch" });
     expect(CS.evaluatePreference(prod, pref(false), SIM_OBSERVED)).toEqual({ check: "mismatch", detail: "live_mode_mismatch" });
     expect(CS.evaluatePreference(prod, pref(null), SIM_OBSERVED)).toEqual({ check: "match", detail: "ok" });   // campo ausente no recurso
-    expect(CS.evaluatePreference(prod, pref(true), checkoutProConfig.observedByEnvironment)).toEqual({ check: "unverified", detail: "live_mode_not_homologated" });
+    expect(CS.evaluatePreference(prod, pref(true), checkoutProConfig.observedByEnvironment)).toEqual({ check: "match", detail: "ok" });
+    expect(CS.evaluatePreference(prod, pref(false), checkoutProConfig.observedByEnvironment)).toEqual({ check: "mismatch", detail: "live_mode_mismatch" });
     expect(CS.evaluatePreference(prod, { collectorId: null, siteId: "MLB", liveMode: true }, SIM_OBSERVED)).toEqual({ check: "unverified", detail: "collector_missing" });
     expect(CS.evaluatePreference(prod, { collectorId: "1", siteId: "MLB", liveMode: null }, SIM_OBSERVED)).toEqual({ check: "mismatch", detail: "collector_mismatch" });
     // observação de cobrança/merchant order: sem valor homologado, só a homologação aceita (registrado, nunca adotado)
     expect(CS.evaluateObservedEnvironment("homologation", { liveMode: true, isTest: true }, checkoutProConfig.observedByEnvironment))
       .toMatchObject({ check: "unverified", allowed: true, detail: "live_mode_not_homologated,is_test_not_homologated" });
-    expect(CS.evaluateObservedEnvironment("production", { liveMode: true }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "unverified", allowed: false });
+    // produção com os valores comprovados: só live_mode=true e is_test=false liga; outro valor ou ausente = retido
+    expect(CS.evaluateObservedEnvironment("production", { liveMode: true, isTest: false }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "match", allowed: true });
+    expect(CS.evaluateObservedEnvironment("production", { liveMode: false }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "mismatch", allowed: false });
+    expect(CS.evaluateObservedEnvironment("production", { isTest: true }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "mismatch", allowed: false });
+    expect(CS.evaluateObservedEnvironment("production", { liveMode: null }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "unverified", allowed: false });
     expect(CS.evaluateObservedEnvironment("production", { liveMode: true, isTest: true }, SIM_OBSERVED)).toMatchObject({ check: "mismatch", allowed: false, detail: "is_test_mismatch" });
     expect(CS.evaluateObservedEnvironment("homologation", { liveMode: true }, SIM_OBSERVED)).toMatchObject({ check: "mismatch", allowed: false });
     expect(CS.evaluateAccount(hom, { accountId: ACCOUNT, siteId: "MLA" })).toEqual({ check: "mismatch", detail: "site_mismatch" });

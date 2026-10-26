@@ -139,6 +139,16 @@ proxy_read_timeout 120s;
 proxy_buffering on;
 EOF
 
+# revisão do #152 (A-1): abrir a loja (site sem a senha de porta no `location /`) só com o pagamento DESLIGADO, ou em PRODUÇÃO
+# com a homologação registrada (MP_HOMOLOGATED_AT), e sem ALERTA-pagamento-*: quem confere é o pagamento.sh; recusa ⇒ volta os
+# arquivos anteriores (nada recarregado). Site ainda fechado (fase 0) passa sem conferir nada.
+if ! bash "$DIR/pagamento.sh" abertura /etc/nginx/sites-available/infinity; then
+  echo "site novo RECUSADO pela conferência do pagamento (acima) — voltando os arquivos anteriores; nada recarregado"
+  for f in "${GERADOS[@]}"; do
+    if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
+  done
+  exit 1
+fi
 ln -sf /etc/nginx/sites-available/infinity /etc/nginx/sites-enabled/infinity
 TINHA_DEFAULT=""; [ -e /etc/nginx/sites-enabled/default ] && TINHA_DEFAULT=1
 rm -f /etc/nginx/sites-enabled/default

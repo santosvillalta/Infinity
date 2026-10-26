@@ -151,7 +151,7 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 - **Observado:** `/users/me` (`id`, `site_id`) antes de cada POST; `collector_id`/`site_id` da preferência; `live_mode` da
   BUSCA de preferências e de cada cobrança; `is_test` da merchant order. São campos DIFERENTES; nenhum é deduzido de outro nem do
   ambiente esperado. Observação nunca altera a configuração.
-- **Valores homologados (K6)** ficam em `checkoutProConfig.observedByEnvironment` (hoje `null` nos dois ambientes) e só mudam por
+- **Valores homologados (K6)** ficam em `checkoutProConfig.observedByEnvironment` (desde 25/10/2026: `production` = `live_mode` true / `is_test` false, observados com a credencial de produção nas compras-teste reais — [`K1_K6_COMPROVADOS.md`](K1_K6_COMPROVADOS.md); `homologation` continua `null`) e só mudam por
   código revisado com a evidência da homologação.
 - **Homologação** (`homologation`): K1 e K6 são o que a homologação existe para comprovar → o adapter real roda; sem valor
   homologado, `live_mode`/`is_test` observados são REGISTRADOS (`ok_homologation_…`) e não bloqueiam. Readiness `WARNING`;
@@ -161,16 +161,16 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 - **Produção** (`production`): abrir sessão exige K1 e K6 comprovados e os valores de K6 preenchidos; sem isso
   `production_blocked` (readiness `BLOCKED`) e o adapter real nem é construído.
 
-## 6. Contratos externos ainda NÃO comprovados
+## 6. Contratos externos (K1 e K6 COMPROVADOS em 25/10/2026 — [`K1_K6_COMPROVADOS.md`](K1_K6_COMPROVADOS.md); os demais ainda NÃO)
 
 | # | Contrato | Comportamento até comprovar |
 |---|---|---|
-| K1 | Pagamento herda o `external_reference` exato; buscas por referência/preferência consistentes | Homologação: roda para provar. Produção: bloqueada. Ausência na busca nunca encerra nada; descoberta usa também a merchant order da preferência |
+| K1 | **Comprovado (25/10/2026).** Pagamento herda o `external_reference` exato; buscas por referência/preferência consistentes | Homologação e produção: roda (produção desde a prova de 25/10/2026). Ausência na busca nunca encerra nada; descoberta usa também a merchant order da preferência |
 | K2 | Prazo vencido / `PUT` de expiração impedem pagamento novo (inclusive Pix gerado); efeito do `date_of_expiration` | `term_elapsed` continua bloqueando; `closeCheckoutSessionProven` lança K2; o cancelamento só PEDE o fim da vigência (`expire_requested_at`) |
 | K3 | Assinatura de notificações sem `x-request-id`; se `merchant_order`/contestação vêm assinadas | Notificação sem assinatura válida continua recusada (401); `merchant_order` assinada → consulta controlada; descoberta periódica cobre o resto. **Não** se usa `notification_url` (notificações vêm da configuração de Webhooks da aplicação) |
 | K4 | `charged_back` × `status_detail`/`coverage_applied` | Disputa: sem mudança de status, expedição bloqueada, revisão humana |
 | K5 | Relatórios "Dinheiro em conta"/"Liberações": campos (id, `external_reference`), cobertura | Conciliação por relatório NÃO implementada (nenhum relatório lista pendentes/recusados) |
-| K6 | `live_mode`/`is_test` observados com a conta esperada em cada ambiente | §5 |
+| K6 | **Comprovado para `production` (25/10/2026).** `live_mode`/`is_test` observados com a conta esperada em cada ambiente | §5 |
 | K7 | `transaction_amount` = valor da preferência, inclusive parcelado com juros do comprador | Divergência = `held_amount` |
 | K8 | Meios exibidos com `excluded_payment_types` (a lista longa `[ticket, debit_card, prepaid_card, account_money]` deu **HTTP 400** na compra-teste real de 25/10/2026; voltou a `["ticket"]` pelo CP-06 — [`CP06_PREFERENCIA_400.md`](CP06_PREFERENCIA_400.md)). Com só `ticket`, o MP real ofereceu saldo (compra-teste de 25/10/2026, pedido nº 2). Desde o CP-07 ([`CP07_SALDO_E_DEBITO.md`](CP07_SALDO_E_DEBITO.md)) saldo e débito pagam o pedido | Pré-pago, Linha de Crédito ou meio desconhecido = `held_method` |
 

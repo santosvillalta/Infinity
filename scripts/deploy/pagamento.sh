@@ -3,6 +3,7 @@
 # Roteiro: docs/07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md. Uso (no PowerShell do PC do dono):
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento estado
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento homologacao   # digita HOMOLOGAR
+#   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento producao      # digita PRODUCAO-TESTE (sem MP_HOMOLOGATED_AT) ou PRODUCAO
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento desligar      # digita DESLIGAR
 # - `homologacao`: CHECKOUT_PRO_ENABLED='true', MP_EXPECTED_ENVIRONMENT='homologation', APP_ENV='homologation' — a compra-teste
 #   REAL no servidor de PRODUÇÃO com a loja FECHADA (decisão do dono, guia §1.1; o código só abre o link em `production` depois de
@@ -13,7 +14,12 @@
 #   MP_EXPECTED_ENVIRONMENT FICAM: a loja continua acompanhando (webhook e consulta periódica) o pagamento que já estava em
 #   andamento. Nenhum link NOVO; link aberto há menos de 30 min ainda aparece e pode ser pago (acompanhado). Apagar o token é
 #   passo do técnico, depois de conferir que não há pagamento em aberto.
-# - Não existe `producao` aqui: o modo produção vem depois do PR que grava os valores observados (K1/K6), em passo próprio.
+# - `producao`: CHECKOUT_PRO_ENABLED='true', MP_EXPECTED_ENVIRONMENT='production', APP_ENV='' — só depois de K1/K6 comprovados
+#   (PR #151, docs/04-pagamentos/K1_K6_COMPROVADOS.md). Parte do pagamento DESLIGADO (homologação ligada ⇒ desligar antes).
+#   ANTES de pedir a palavra, roda a prontidão do código instalado com a configuração NOVA simulada e exige "Checkout Pro" READY
+#   (código sem K1/K6 ⇒ recusa). Sem MP_HOMOLOGATED_AT (R-06 não registrada), venda real só com a loja FECHADA (senha de porta),
+#   com o ALERTA-pagamento-producao-teste até o desligar — é a compra-teste com Pix do roteiro; com a data registrada, liga sem
+#   essa trava (abertura). Volta: `desligar` (o ambiente `production` fica gravado; `homologacao` depois disso recusa).
 # Falha FECHADA: linha fora do formato NOME='valor' (ou repetida, ou em outra forma que o compose também lê), segredo
 # faltando, sem terminal ou palavra errada ⇒ nada muda. Nunca mostra segredo. Teste: config/__tests__/deploy-pagamento.test.ts.
 set -euo pipefail
@@ -22,15 +28,18 @@ APP="${APP_DIR:-$BASE/app}"
 ARQ="$APP/.env.production"
 INCOMPLETO="$BASE/alertas/ALERTA-deploy-incompleto"
 ALERTA_HOM="$BASE/alertas/ALERTA-pagamento-homologacao"
+ALERTA_PROD="$BASE/alertas/ALERTA-pagamento-producao-teste"
 LOCK="$BASE/.atualizar.lock"
 REG="$BASE/pagamento.log"
 SITE_NGINX="${NGINX_SITE:-/etc/nginx/sites-available/infinity}"
 DC=(docker compose --env-file .env.production -f docker-compose.prod.yml)
 ACAO="${1:-}"
-case "$ACAO" in estado|homologacao|desligar) ;; *) echo "uso: infinity-pagamento estado | homologacao | desligar"; exit 2;; esac
-[ "$#" -eq 1 ] || { echo "uso: infinity-pagamento estado | homologacao | desligar"; exit 2; }
+uso() { echo "uso: infinity-pagamento estado | homologacao | producao | desligar   (técnico, no 05-proxy.sh: abertura <site do nginx>)"; exit 2; }
+case "$ACAO" in estado|homologacao|producao|desligar) [ "$#" -eq 1 ] || uso;; abertura) [ "$#" -eq 2 ] || uso;; *) uso;; esac
 NADA="nada mudou"; [ "$ACAO" = "desligar" ] && NADA="nada mudou: o pagamento CONTINUA LIGADO — rode de novo daqui a pouco ou chame o técnico"
-[ -r "$ARQ" ] || { echo "não achei $ARQ — $NADA"; exit 1; }
+[ "$ACAO" = "abertura" ] && NADA="ABERTURA RECUSADA"
+# `abertura` com o site ainda fechado não precisa do .env.production (no 1º 05-proxy.sh ele nem existe)
+[ "$ACAO" = "abertura" ] || [ -r "$ARQ" ] || { echo "não achei $ARQ — $NADA"; exit 1; }
 
 # Lê NOME de um arquivo: exatamente UMA linha, no formato NOME='valor' que o 06-env.sh escreve. O leitor do compose também
 # aceita `NOME: valor`, `export NOME=…` e `NOME` sozinho, e vale a ÚLTIMA repetida: qualquer uma dessas ⇒ recusa (não dá para
@@ -85,14 +94,40 @@ mostrar() {
   ler MP_HOMOLOGATED_AT; hom="$V"
   conferir_rodando
   echo "No arquivo: $ARQ_MSG"
+  if [ "$ARQ_MSG" = "PRODUÇÃO" ] && [ -z "$hom" ]; then
+    echo "  ATENÇÃO: PRODUÇÃO sem a homologação registrada (MP_HOMOLOGATED_AT vazio): só compra-teste — a loja NÃO pode ser aberta"
+  fi
   echo "$RODANDO_MSG"
   for n in MP_ACCESS_TOKEN MP_PUBLIC_KEY MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID; do ler "$n"; echo "  $n: $(tem "$V")"; done
   echo "  MP_HOMOLOGATED_AT: ${hom:-VAZIO}"
   [ -e "$ALERTA_HOM" ] && echo "  ALERTA-pagamento-homologacao: presente (some no desligar)"
+  [ -e "$ALERTA_PROD" ] && echo "  ALERTA-pagamento-producao-teste: presente (some no desligar)"
   return 0
 }
 
 if [ "$ACAO" = "estado" ]; then mostrar; exit 0; fi
+
+# `abertura <site>` (revisão do #152, A-1; chamado pelo 05-proxy.sh com o site GERADO, antes do nginx -t): o site sem a senha de
+# porta no `location /` (loja aberta) só passa com o pagamento DESLIGADO, ou em PRODUÇÃO com a homologação registrada
+# (MP_HOMOLOGATED_AT), e sem nenhum ALERTA-pagamento-*. Só lê; código 1 = o 05-proxy.sh volta os arquivos anteriores.
+if [ "$ACAO" = "abertura" ]; then
+  SITE_NGINX="$2"
+  [ -r "$SITE_NGINX" ] || { echo "ABERTURA RECUSADA: não consegui ler o site novo ($SITE_NGINX)"; exit 1; }
+  porta_fechada && exit 0                         # o site novo ainda pede a senha de porta: nada a conferir
+  for a in "$ALERTA_HOM" "$ALERTA_PROD"; do
+    [ -e "$a" ] && { echo "ABERTURA RECUSADA: existe o $(basename "$a") — rode infinity-pagamento desligar até ele sumir, antes de abrir a loja"; exit 1; }
+  done
+  [ -r "$ARQ" ] || { echo "ABERTURA RECUSADA: não consegui ler $ARQ (o .env.production) para conferir o pagamento"; exit 1; }
+  ler CHECKOUT_PRO_ENABLED; on="$V"; ler MP_EXPECTED_ENVIRONMENT; amb="$V"; ler APP_ENV; appenv="$V"
+  ler PAYMENT_DIRECT_CHARGE_ENABLED; direta="$V"; ler MP_HOMOLOGATED_AT; hom="$V"
+  m="$(modo "$on" "$amb" "$appenv" "$direta")"
+  case "$m" in
+    DESLIGADO*) exit 0 ;;
+    PRODUÇÃO) [ -n "$hom" ] && exit 0
+      echo "ABERTURA RECUSADA: o pagamento está em PRODUÇÃO sem a homologação registrada (MP_HOMOLOGATED_AT vazio) — rode infinity-pagamento desligar, ou registre a data (GUIA_MERCADO_PAGO_PRODUCAO.md §12.4) antes de abrir"; exit 1 ;;
+    *) echo "ABERTURA RECUSADA: o pagamento está em $m — rode infinity-pagamento desligar antes de abrir a loja"; exit 1 ;;
+  esac
+fi
 
 # com sudo, o arquivo novo nasceria do root (600) e a loja (usuário infinity) não o leria mais
 [ "$(id -u)" -ne 0 ] || { echo "rode sem sudo (como o usuário infinity): com sudo o .env.production ficaria do root — $NADA"; exit 2; }
@@ -122,10 +157,66 @@ if [ "$ACAO" = "homologacao" ]; then
   TROCA="CHECKOUT_PRO_ENABLED=true MP_EXPECTED_ENVIRONMENT=homologation APP_ENV=homologation"
   echo "Vai LIGAR o pagamento no modo homologação: o site passa a abrir o pagamento do Mercado Pago (DINHEIRO DE VERDADE)"
   echo "para quem passar pela senha da porta. Use só para a compra-teste do guia; depois rode: infinity-pagamento desligar"
+elif [ "$ACAO" = "producao" ]; then
+  ler MP_EXPECTED_ENVIRONMENT; AMB="$V"; ler MP_HOMOLOGATED_AT; HOM="$V"
+  ler MP_ACCESS_TOKEN; TOKEN="$V"; ler MP_WEBHOOK_SECRET; SEG="$V"; ler MP_EXPECTED_ACCOUNT_ID; CONTA="$V"
+  # revisão do #152 (B-3): ALERTA de homologação sobrando = um desligar que não confirmou a loja rodando
+  [ -e "$ALERTA_HOM" ] && { echo "existe o ALERTA-pagamento-homologacao: rode infinity-pagamento desligar até ele sumir — nada mudou"; exit 1; }
+  [ "$DIRETA" = "false" ] || { echo "PAYMENT_DIRECT_CHARGE_ENABLED não está 'false' (a cobrança direta fica sempre desligada, R-86) — nada mudou; chame o técnico"; exit 1; }
+  [ -z "$APPENV" ] || [ "$APPENV" = "homologation" ] || { echo "APP_ENV='$APPENV' não é o da produção nem o da homologação — nada mudou (chame o técnico)"; exit 1; }
+  [ -z "$AMB" ] || [ "$AMB" = "homologation" ] || [ "$AMB" = "production" ] || { echo "MP_EXPECTED_ENVIRONMENT com valor estranho — nada mudou (chame o técnico)"; exit 1; }
+  # revisão do #152 (M-2): "já está" só com o arquivo E a loja rodando em produção
+  if [ "$ON" = "true" ] && [ "$AMB" = "production" ] && [ -z "$APPENV" ]; then
+    conferir_rodando
+    if [ -n "$IGUAL" ]; then echo "já está em produção — nada mudou"; exit 0; fi
+    echo "$RODANDO_MSG"
+    echo "o arquivo diz PRODUÇÃO, mas a loja rodando não: rode infinity-pagamento desligar e depois producao de novo (ou chame o técnico) — nada mudou"; exit 1
+  fi
+  [ "$ON" = "false" ] || { echo "o pagamento não está desligado (homologação ligada?): rode antes infinity-pagamento desligar — nada mudou"; exit 1; }
+  [ -n "$TOKEN" ] || { echo "falta MP_ACCESS_TOKEN (infinity-segredo MP_ACCESS_TOKEN) — nada mudou"; exit 1; }
+  # revisão do #152 (M-1): só a credencial de PRODUÇÃO (a mesma regra da prontidão MP_CREDENTIALS); o valor nunca aparece
+  [[ "$TOKEN" == APP_USR-* ]] || { echo "MP_ACCESS_TOKEN não começa com APP_USR- (credencial de TESTE ou colada errada): o modo produção usa só a credencial de produção — nada mudou"; exit 1; }
+  [ -n "$SEG" ] || { echo "falta MP_WEBHOOK_SECRET (infinity-segredo MP_WEBHOOK_SECRET) — sem ele nenhum aviso do Mercado Pago é aceito; nada mudou"; exit 1; }
+  [[ "$CONTA" =~ ^[0-9]{1,20}$ ]] || { echo "MP_EXPECTED_ACCOUNT_ID vazio ou não numérico (é o número da conta, só dígitos: infinity-segredo MP_EXPECTED_ACCOUNT_ID) — nada mudou"; exit 1; }
+  unset TOKEN SEG
+  # sem a homologação registrada (R-06), venda real só com a loja FECHADA: é a compra-teste do roteiro
+  if [ -z "$HOM" ]; then
+    porta_fechada \
+      || { echo "a senha de porta do site não está ligada (ou não consegui ler $SITE_NGINX) e MP_HOMOLOGATED_AT está vazio: sem a homologação registrada o modo produção só liga com a loja fechada — nada mudou"; exit 1; }
+  fi
+  [ -e "$INCOMPLETO" ] && { echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou; resolva antes (IMPLANTACAO_SERVIDOR.md §9)"; exit 1; }
+  # prontidão do código INSTALADO com a configuração nova simulada: o Checkout Pro tem de dar READY (K1/K6 comprovados,
+  # valores observados e conta). A prontidão geral pode estar BLOCKED por outros itens: só a linha do Checkout Pro decide
+  echo "Conferindo a prontidão do Checkout Pro com o modo produção (leva alguns segundos)…"
+  PRONTO="$(cd "$APP" && "${DC[@]}" run --rm -T -e CHECKOUT_PRO_ENABLED=true -e MP_EXPECTED_ENVIRONMENT=production -e APP_ENV= \
+    -e UPLOAD_DIR=/data/uploads -e PRIVATE_UPLOAD_DIR=/data/private migrate pnpm ops:readiness 2>/dev/null || true)"
+  LINHA="$(printf '%s\n' "$PRONTO" | grep -F 'Checkout Pro (Mercado Pago)' | head -n 1 || true)"
+  # READY e o detalhe "ligado em production (conta <a esperada>)" — revisão do #152 (M-1): a linha do Checkout Pro DESLIGADO
+  # também diz READY, e só conta se o `-e` de fato ligou a produção com a conta deste arquivo
+  if ! printf '%s\n' "$LINHA" | grep -Eq 'READY[[:space:]]+Checkout Pro \(Mercado Pago\)' \
+     || ! printf '%s\n' "$LINHA" | grep -Fq "ligado em production (conta $CONTA)"; then
+    echo "a prontidão do Checkout Pro NÃO está READY com o modo produção — nada mudou; chame o técnico"
+    echo "  ${LINHA:-(a prontidão não respondeu)}" | sed 's/ (conta [0-9]*)//'; exit 1
+  fi
+  # a prontidão é IMPRESSA (revisão do #151, M-2): a homologação do R-06 e o resultado geral, além do Checkout Pro (sem a conta)
+  echo "  $LINHA" | sed 's/ (conta [0-9]*)//'
+  printf '%s\n' "$PRONTO" | grep -E 'Homologação real do Mercado Pago|^Resultado:' | sed 's/^/  /' || true
+  # APP_ENV vai VAZIO (nunca `homologation` no modo produção: R-84 e a conferência das credenciais ficariam incoerentes)
+  TROCA="CHECKOUT_PRO_ENABLED=true MP_EXPECTED_ENVIRONMENT=production APP_ENV="
+  echo "Vai LIGAR o pagamento no MODO PRODUÇÃO: o site passa a abrir o pagamento do Mercado Pago (DINHEIRO DE VERDADE)."
+  if [ -z "$HOM" ]; then
+    # sem a homologação registrada a prontidão segue BLOCKED FOR PRODUCTION (PAYMENT_HOMOLOGATION): confirmação explícita de TESTE
+    PALAVRA_CERTA=PRODUCAO-TESTE
+    echo "A homologação NÃO está registrada (MP_HOMOLOGATED_AT vazio): a prontidão continua BLOCKED FOR PRODUCTION por ela."
+    echo "A loja continua fechada pela senha da porta: só para a compra-teste do roteiro; depois rode: infinity-pagamento desligar"
+  else
+    PALAVRA_CERTA=PRODUCAO
+    echo "MP_HOMOLOGATED_AT=$HOM: qualquer cliente que entrar no site pode pagar."
+  fi
 else
   PALAVRA_CERTA=DESLIGAR
   TROCA="CHECKOUT_PRO_ENABLED=false PAYMENT_DIRECT_CHARGE_ENABLED=false APP_ENV="
-  if [ "$ON" = "false" ] && [ -z "$APPENV" ] && [ "$DIRETA" = "false" ] && [ ! -e "$ALERTA_HOM" ]; then
+  if [ "$ON" = "false" ] && [ -z "$APPENV" ] && [ "$DIRETA" = "false" ] && [ ! -e "$ALERTA_HOM" ] && [ ! -e "$ALERTA_PROD" ]; then
     # o arquivo já diz desligado; só sai se a loja RODANDO também disser (arquivo trocado sem reinício = ainda vende)
     conferir_rodando
     if [ -n "$IGUAL" ]; then echo "o pagamento online já está desligado — nada mudou"; exit 0; fi
@@ -160,7 +251,7 @@ PALAVRA="${PALAVRA%$'\r'}"
 exec 9>>"$LOCK"
 flock -n 9 || { echo "há uma atualização (ou troca de segredo) rodando — $NADA"; exit 1; }
 # de novo, já com a trava: uma atualização pode ter falhado enquanto a palavra era digitada
-if [ "$ACAO" = "homologacao" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
+if [ "$ACAO" != "desligar" ] && [ -e "$INCOMPLETO" ]; then echo "há uma atualização que NÃO terminou (ALERTA) — nada mudou"; exit 1; fi
 
 # troca as linhas num arquivo novo 600, confere o resultado e só então substitui (Ctrl+C ou queda do SSH no meio apaga o temporário)
 tmp="$(umask 077; mktemp "$APP/.env.production.XXXXXX")" || { echo "não consegui criar o arquivo temporário — $NADA; chame o técnico"; exit 1; }
@@ -175,6 +266,9 @@ for par in $TROCA; do ler "${par%%=*}" "$tmp"; [ "$V" = "${par#*=}" ] || { echo 
 if [ "$ACAO" = "homologacao" ]; then
   { mkdir -p "$(dirname "$ALERTA_HOM")" && printf 'pagamento online em HOMOLOGAÇÃO (venda REAL com a loja fechada) desde %s — ao terminar a compra-teste: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_HOM"; } 2>/dev/null \
     || { echo "não consegui gravar o ALERTA ($ALERTA_HOM) — nada mudou (chame o técnico)"; exit 1; }
+elif [ "$ACAO" = "producao" ] && [ -z "$HOM" ]; then
+  { mkdir -p "$(dirname "$ALERTA_PROD")" && printf 'pagamento online em PRODUÇÃO sem a homologação registrada (compra-teste REAL com a loja fechada) desde %s — ao terminar: infinity-pagamento desligar\n' "$(date -Iseconds)" > "$ALERTA_PROD"; } 2>/dev/null \
+    || { echo "não consegui gravar o ALERTA ($ALERTA_PROD) — nada mudou (chame o técnico)"; exit 1; }
 fi
 mv "$tmp" "$ARQ" || { echo "não consegui trocar o .env.production — $NADA; se o ALERTA ficou, rode infinity-pagamento desligar"; exit 1; }
 echo "gravado."
@@ -197,7 +291,7 @@ for _ in $(seq 1 "${HEALTH_TENTATIVAS:-30}"); do
   sleep "${HEALTH_INTERVALO:-3}"
 done
 if [ -z "$ok" ]; then
-  if [ "$ACAO" = "homologacao" ]; then echo "a loja não respondeu depois do reinício — rode infinity-pagamento desligar e chame o técnico"
+  if [ "$ACAO" != "desligar" ]; then echo "a loja não respondeu depois do reinício — rode infinity-pagamento desligar e chame o técnico"
   else echo "a loja não respondeu depois do reinício (ela está fora do ar, então ninguém paga por ela) — chame o técnico"; fi
   exit 1
 fi
@@ -206,6 +300,6 @@ if [ "$ACAO" = "desligar" ]; then
   # o ALERTA só some quando a loja RODANDO confirma o desligamento
   conferir_rodando
   # apaga o ALERTA só se o arquivo (relido agora) E a loja rodando estão DESLIGADOS
-  if [ -n "$IGUAL" ] && [[ "$ARQ_MSG" == DESLIGADO* ]]; then rm -f "$ALERTA_HOM"; else mostrar; echo "o pagamento CONTINUA LIGADO na loja rodando (ou não deu para confirmar) — chame o técnico"; exit 1; fi
+  if [ -n "$IGUAL" ] && [[ "$ARQ_MSG" == DESLIGADO* ]]; then rm -f "$ALERTA_HOM" "$ALERTA_PROD"; else mostrar; echo "o pagamento CONTINUA LIGADO na loja rodando (ou não deu para confirmar) — chame o técnico"; exit 1; fi
 fi
 mostrar

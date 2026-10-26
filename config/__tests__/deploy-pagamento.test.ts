@@ -1,7 +1,8 @@
 /**
  * Homologação real do Mercado Pago (R-06; `docs/07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md`):
  *  - o nginx da fase 0 deixa SÓ o POST do webhook do Mercado Pago fora da senha de porta (`scripts/deploy/05-proxy.sh`);
- *  - `scripts/deploy/pagamento.sh` (`infinity-pagamento`) liga o modo homologação e desliga o pagamento sem editar o
+ *  - `scripts/deploy/pagamento.sh` (`infinity-pagamento`) liga o modo homologação ou o modo produção (`producao`, depois de
+ *    K1/K6) e desliga o pagamento; `abertura` diz se o site pode abrir (sem senha de porta) — sem editar o
  *    `.env.production` à mão — com um `docker` FALSO no PATH (nunca o de verdade). Falha FECHADA: linha fora do formato,
  *    segredo faltando, ambiente de produção, homologação já registrada, `APP_ENV` estranho, sem terminal ou palavra errada
  *    ⇒ nada muda. `desligar` só põe `CHECKOUT_PRO_ENABLED='false'`: o token e o ambiente esperado ficam, para a loja
@@ -35,6 +36,9 @@ const BASE_ENV: Record<string, string> = {
 const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/docker.calls"
 case "$*" in
+  # a prontidão: a linha do Checkout Pro vem de FAKE_READINESS quando FAKE_READINESS_SET (sem chaves: o String.raw interpolaria)
+  *"ops:readiness"*) if [ -n "$FAKE_READINESS_SET" ]; then echo "$FAKE_READINESS"; else echo "✔ READY   Checkout Pro (Mercado Pago) [R-06] — ligado em production (conta 123456789)"; fi
+    echo "✖ BLOCKED Homologação real do Mercado Pago [R-06] — não registrada"; echo "Resultado: BLOCKED FOR PRODUCTION"; exit 0;;
   *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; touch "$FAKE_DIR/subiu"
     # FAKE_UP_RELIGA: no reinício, outra sessão regrava a homologação no arquivo (e a loja sobe assim)
     [ -z "$FAKE_UP_RELIGA" ] || cp "$FAKE_DIR/ligado.env" "$APP_DIR/.env.production"
@@ -82,6 +86,7 @@ const registro = () => (existsSync(path.join(base, "pagamento.log")) ? readFileS
 const env = (e: Record<string, string> = {}) => ({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, INFINITY_HOME: base, APP_DIR: app,
   FAKE_DIR: dir, NGINX_SITE: path.join(dir, "nginx-site"), HEALTH_INTERVALO: "0", HEALTH_TENTATIVAS: "2", ...e });
 const alertaHom = () => existsSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"));
+const alertaProd = () => existsSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"));
 const LIGADO = { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" };
 /** Estado "homologação ligada e loja rodando assim" (como depois de um `homologacao` que deu certo). */
 function ligado() {
@@ -130,10 +135,10 @@ describe("05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta", 
 describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", () => {
   it("ação desconhecida ⇒ código 2, nada muda", () => {
     const antes = envFile();
-    for (const a of [[], ["producao"], ["ligar"], ["homologacao;rm"], ["HOMOLOGACAO"]]) {
+    for (const a of [[], ["produção"], ["PRODUCAO"], ["ligar"], ["homologacao;rm"], ["HOMOLOGACAO"]]) {
       const r = run(a);
       expect(r.code, r.out).toBe(2);
-      expect(r.out).toContain("infinity-pagamento estado | homologacao | desligar");
+      expect(r.out).toContain("infinity-pagamento estado | homologacao | producao | desligar");
     }
     expect(envFile()).toBe(antes); expect(calls()).toBe("");
   });
@@ -185,7 +190,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     for (const a of [["estado", "x"], ["desligar", "--forcar"], ["homologacao", ""], ["estado "], [" desligar"], ["desligar homologacao"]]) {
       const r = run(a);
       expect(r.code, `${JSON.stringify(a)}: ${r.out}`).toBe(2);
-      expect(r.out).toContain("infinity-pagamento estado | homologacao | desligar");
+      expect(r.out).toContain("infinity-pagamento estado | homologacao | producao | desligar");
     }
     expect(envFile()).toBe(antes); expect(calls()).toBe("");
   });
@@ -526,6 +531,248 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(calls()).toContain("exec -T app printenv");
       expect(calls()).not.toContain("up -d");
     });
+
+    // ---------------------------------------------------------------- producao (K1/K6 comprovados — PR #151)
+    it("producao sem MP_HOMOLOGATED_AT com PRODUCAO-TESTE ⇒ confere e IMPRIME a prontidão ANTES, liga as três chaves (APP_ENV vazio), preserva o resto, ALERTA de compra-teste, reinicia", () => {
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
+      expect(r.code, r.out).toBe(0);
+      // revisão do #151 (M-2): a prontidão aparece (homologação do R-06 e resultado geral) e a confirmação é de TESTE
+      expect(r.out).toContain("Homologação real do Mercado Pago");
+      expect(r.out).toContain("Resultado: BLOCKED FOR PRODUCTION");
+      expect(r.out).toContain("digite PRODUCAO-TESTE");
+      expect(envFile()).not.toContain("APP_ENV='homologation'");
+      const depois = envFile();
+      expect(depois).toContain("CHECKOUT_PRO_ENABLED='true'");
+      expect(depois).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(depois).toContain("APP_ENV=''");
+      const resto = (t: string) => t.split("\n").filter((l) => !/^(CHECKOUT_PRO_ENABLED|MP_EXPECTED_ENVIRONMENT|APP_ENV)=/.test(l));
+      expect(resto(depois)).toEqual(resto(antes));
+      expect(statSync(path.join(app, ".env.production")).mode & 0o777).toBe(0o600);
+      // a prontidão roda com a configuração NOVA simulada, antes do reinício
+      const c = calls();
+      expect(c).toMatch(/run --rm -T -e CHECKOUT_PRO_ENABLED=true -e MP_EXPECTED_ENVIRONMENT=production -e APP_ENV= .*migrate pnpm ops:readiness/);
+      expect(c.indexOf("ops:readiness")).toBeLessThan(c.indexOf("up -d"));
+      expect(c).toContain("up -d --no-build app worker backup");
+      expect(alertaProd()).toBe(true);
+      expect(registro()).toMatch(/producao/);
+      for (const x of [TOKEN, SEGREDO, CHAVE_PUB]) { expect(registro()).not.toContain(x); expect(r.out).not.toContain(x); }
+      expect(r.out).toContain("No arquivo: PRODUÇÃO");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+    });
+
+    it("producao: prontidão do Checkout Pro NÃO está READY (ex.: código sem K1/K6) ⇒ recusa, nada muda, nem pergunta a palavra", () => {
+      for (const linha of ["✖ BLOCKED Checkout Pro (Mercado Pago) [R-06] — produção bloqueada até comprovar: K1, K6", "", "✔ READY   Outra coisa"]) {
+        const antes = envFile();
+        const r = runTty(["producao"], "PRODUCAO\n", { FAKE_READINESS: linha, FAKE_READINESS_SET: "1" });
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("prontidão");
+        expect(r.out).not.toContain("digite PRODUCAO");
+        expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d"); expect(alertaProd()).toBe(false);
+      }
+    });
+
+    for (const [caso, mudanca, msg] of [
+      ["homologação ligada", { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" }, "desligar"],
+      ["token vazio", { MP_ACCESS_TOKEN: "" }, "MP_ACCESS_TOKEN"],
+      ["segredo do webhook vazio", { MP_WEBHOOK_SECRET: "" }, "MP_WEBHOOK_SECRET"],
+      ["conta esperada não numérica", { MP_EXPECTED_ACCOUNT_ID: "APP_USR-123" }, "MP_EXPECTED_ACCOUNT_ID"],
+      ["cobrança direta ligada", { PAYMENT_DIRECT_CHARGE_ENABLED: "true" }, "PAYMENT_DIRECT_CHARGE_ENABLED"],
+      ["APP_ENV estranho", { APP_ENV: "staging-demo" }, "APP_ENV"],
+      ["ambiente esperado estranho", { MP_EXPECTED_ENVIRONMENT: "sandbox" }, "MP_EXPECTED_ENVIRONMENT"],
+    ] as const) {
+      it(`producao recusada (${caso}) ⇒ nada muda, nem pergunta a palavra`, () => {
+        setEnv(mudanca);
+        const antes = envFile();
+        const r = runTty(["producao"], "PRODUCAO\n");
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain(msg);
+        expect(r.out).not.toContain("digite PRODUCAO");
+        expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+        expect(calls()).not.toContain("ops:readiness");
+      });
+    }
+
+    it("producao SEM MP_HOMOLOGATED_AT e com a loja ABERTA ⇒ recusa (venda real sem homologação registrada só com a loja fechada)", () => {
+      writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO);
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("senha de porta");
+      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+    });
+
+    it("producao COM MP_HOMOLOGATED_AT e a loja aberta ⇒ liga, sem ALERTA de compra-teste", () => {
+      setEnv({ MP_HOMOLOGATED_AT: "2026-10-26" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO);
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(0);
+      expect(envFile()).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(alertaProd()).toBe(false);
+    });
+
+    it("producao com a palavra errada (sim, producao minúsculo, PRODUÇÃO, vazio) ⇒ nada muda", () => {
+      const antes = envFile();
+      // sem MP_HOMOLOGATED_AT a palavra é PRODUCAO-TESTE: "PRODUCAO" sozinho também não serve
+      for (const w of ["sim\n", "producao\n", "PRODUÇÃO\n", "PRODUCAO\n", "producao-teste\n", "\n"]) {
+        const r = runTty(["producao"], w);
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("nada mudou");
+      }
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d"); expect(registro()).toBe(""); expect(alertaProd()).toBe(false);
+    });
+
+    it("producao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-deploy-incompleto"), "x");
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("NÃO terminou");
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+    });
+
+    it("já em produção (arquivo E loja rodando) ⇒ nada muda", () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain("já está em produção");
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+    });
+
+    it("desligar depois da produção ⇒ flag 'false', APP_ENV vazio, ambiente/token/conta FICAM, ALERTA de compra-teste some; homologacao depois RECUSA", () => {
+      expect(runTty(["producao"], "PRODUCAO-TESTE\n").code).toBe(0);
+      expect(alertaProd()).toBe(true);
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      const t = envFile();
+      expect(t).toContain("CHECKOUT_PRO_ENABLED='false'");
+      expect(t).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(t).toContain(`MP_ACCESS_TOKEN='${TOKEN}'`);
+      expect(alertaProd()).toBe(false);
+      expect(r.out).toContain("No arquivo: DESLIGADO");
+      const h = runTty(["homologacao"], "HOMOLOGAR\n");
+      expect(h.code, h.out).toBe(1);
+      expect(h.out).toContain("produção");
+    });
+
+    it("desligar com só o ALERTA de compra-teste sobrando (arquivo e loja desligados) ⇒ regrava, reinicia e apaga o ALERTA", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"), "x");
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      expect(calls()).toContain("up -d");
+      expect(alertaProd()).toBe(false);
+    });
+
+    // ---------------------------------------------------------------- revisão do #152
+    it("producao: token de TESTE (TEST-…) ⇒ recusa antes da prontidão (M-1)", () => {
+      setEnv({ MP_ACCESS_TOKEN: "TEST-0000-token-de-teste" });
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("APP_USR-");
+      expect(r.out).not.toContain("TEST-0000");
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("ops:readiness");
+    });
+
+    it("producao: linha READY do Checkout Pro DESLIGADO (o -e não valeu) ou de outra conta ⇒ recusa (M-1)", () => {
+      for (const linha of ["✔ READY   Checkout Pro (Mercado Pago) [R-06] — desligado (padrão) — contratos pendentes: K2",
+        "✔ READY   Checkout Pro (Mercado Pago) [R-06] — ligado em production (conta 999) — contratos pendentes: K2"]) {
+        const antes = envFile();
+        const r = runTty(["producao"], "PRODUCAO-TESTE\n", { FAKE_READINESS: linha, FAKE_READINESS_SET: "1" });
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("prontidão");
+        expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+      }
+    });
+
+    it("producao: arquivo diz PRODUÇÃO mas a loja RODANDO não ⇒ não sai com 'já está em produção' (código 1, manda desligar) (M-2)", () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "" });   // "rodando" segue desligado
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).not.toContain("já está em produção — nada mudou");
+      expect(r.out).toContain("desligar");
+      expect(calls()).not.toContain("up -d");
+    });
+
+    it("producao: arquivo em produção COM a cobrança direta ligada ⇒ recusa (MISTURADO), nunca 'já está em produção' (M-2)", () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "", PAYMENT_DIRECT_CHARGE_ENABLED: "true" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("PAYMENT_DIRECT_CHARGE_ENABLED");
+    });
+
+    it("producao com ALERTA de homologação sobrando ⇒ recusa e manda desligar até ele sumir (B-3)", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"), "x");
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("ALERTA-pagamento-homologacao");
+      expect(calls()).not.toContain("ops:readiness");
+    });
+
+    it("producao: o reinício falha ⇒ código 1, arquivo trocado, ALERTA fica; o desligar recupera (B-5)", () => {
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n", { FAKE_UP_RC: "1" });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("FOI trocado");
+      expect(envFile()).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(alertaProd()).toBe(true);
+      const d = runTty(["desligar"], "DESLIGAR\n");
+      expect(d.code, d.out).toBe(0);
+      expect(envFile()).toContain("CHECKOUT_PRO_ENABLED='false'");
+      expect(alertaProd()).toBe(false);
+    });
+
+    it("estado em PRODUÇÃO sem MP_HOMOLOGATED_AT ⇒ avisa que a loja NÃO pode ser aberta (B-6)", () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      const r = run(["estado"]);
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain("No arquivo: PRODUÇÃO");
+      expect(r.out).toContain("a loja NÃO pode ser aberta");
+    });
   });
 });
 
+describe("revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-*", () => {
+  const site = (aberto: boolean) => { const p = path.join(dir, "site-novo"); writeFileSync(p, aberto ? SITE_ABERTO : SITE_FECHADO); return p; };
+  it("site FECHADO ⇒ sempre pode (nada a conferir), mesmo com ALERTA", () => {
+    writeFileSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"), "x");
+    expect(run(["abertura", site(false)]).code).toBe(0);
+  });
+  it("site ABERTO com o pagamento desligado e sem ALERTA ⇒ pode", () => {
+    const r = run(["abertura", site(true)]);
+    expect(r.code, r.out).toBe(0);
+  });
+  for (const [caso, preparar, msg] of [
+    ["ALERTA de compra-teste em produção", () => writeFileSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"), "x"), "ALERTA-pagamento-producao-teste"],
+    ["ALERTA de homologação", () => writeFileSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"), "x"), "ALERTA-pagamento-homologacao"],
+    ["produção ligada SEM MP_HOMOLOGATED_AT", () => setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "" }), "MP_HOMOLOGATED_AT"],
+    ["homologação ligada", () => setEnv(LIGADO), "HOMOLOGAÇÃO"],
+    ["arquivo ilegível", () => rmSync(path.join(app, ".env.production")), ".env.production"],
+  ] as const) {
+    it(`site ABERTO e ${caso} ⇒ RECUSA (código 1)`, () => {
+      preparar();
+      const r = run(["abertura", site(true)]);
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain(msg);
+    });
+  }
+  it("site ABERTO com produção ligada e MP_HOMOLOGATED_AT preenchido, sem ALERTA ⇒ pode", () => {
+    setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "", MP_HOMOLOGATED_AT: "2026-10-27" });
+    expect(run(["abertura", site(true)]).code).toBe(0);
+  });
+  it("abertura sem o arquivo do site, ou com argumento a mais ⇒ código 2", () => {
+    expect(run(["abertura"]).code).toBe(2);
+    expect(run(["abertura", site(true), "x"]).code).toBe(2);
+  });
+  it("05-proxy.sh chama a conferência de abertura com o site GERADO antes do nginx -t, e volta os arquivos se ela recusar", () => {
+    const proxy = readFileSync(PROXY, "utf8");
+    const i = proxy.indexOf('pagamento.sh" abertura /etc/nginx/sites-available/infinity');
+    expect(i, "conferência de abertura ausente no 05-proxy.sh").toBeGreaterThan(-1);
+    expect(i).toBeLessThan(proxy.indexOf("if ! nginx -t; then"));
+    expect(proxy.slice(i, i + 600)).toMatch(/cp -p "\$ANT/);
+  });
+});

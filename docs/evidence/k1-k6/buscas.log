@@ -1,0 +1,26 @@
+# K1/K6 — buscas SÓ LEITURA no Mercado Pago real com a credencial de produção da loja (a única)
+# Autorizado em 25/10/2026, frase escrita do dono no chat do Arquiteto 9: "Autorizo o técnico a fazer consultas só de leitura no Mercado Pago (busca de pagamentos, de preferências e de pedidos) sobre as compras-teste nº 2, 3 e 4, para comprovar o funcionamento."
+# Coletado em 25/10/2026 ~20:10 (Brasília), de dentro do contêiner app do servidor (node fetch). Sem token, sem dado de comprador; conta = <conta esperada> quando igual a MP_EXPECTED_ACCOUNT_ID; prefixo numérico das preferências trocado por <conta>.
+### pedido nº 2 — external_reference INFS-2-91ef… — preferência <conta>-9366…
+GET /v1/payments/search?external_reference=… → HTTP 200, paging.total=2
+  pagamento 1850…945 | status rejected/cc_rejected_bad_filled_card_number | tipo credit_card/master | valor 11.94 | external_reference igual: true | live_mode true | collector <conta esperada>
+  pagamento 1850…239 | status refunded/refunded | tipo account_money/account_money | valor 11.94 | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /checkout/preferences/search?external_reference=… → HTTP 200, total=1
+  preferência <conta>-9366… | igual à da sessão: true | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /merchant_orders/search?preference_id=… → HTTP 200, total=1
+  merchant order 4558…00 | preference igual: true | external_reference igual: true | is_test false | status closed/reverted | pagamentos [1850…945:rejected, 1850…239:refunded] | collector <conta esperada>
+### pedido nº 3 — external_reference INFS-3-c386… — preferência <conta>-a07b…
+GET /v1/payments/search?external_reference=… → HTTP 200, paging.total=1
+  pagamento 1850…187 | status refunded/refunded | tipo account_money/account_money | valor 2 | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /checkout/preferences/search?external_reference=… → HTTP 200, total=1
+  preferência <conta>-a07b… | igual à da sessão: true | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /merchant_orders/search?preference_id=… → HTTP 200, total=1
+  merchant order 4558…92 | preference igual: true | external_reference igual: true | is_test false | status closed/reverted | pagamentos [1850…187:refunded] | collector <conta esperada>
+### pedido nº 4 — external_reference INFS-4-aa18… — preferência <conta>-2a0d…
+GET /v1/payments/search?external_reference=… → HTTP 200, paging.total=1
+  pagamento 1850…665 | status refunded/refunded | tipo credit_card/master | valor 11.94 | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /checkout/preferences/search?external_reference=… → HTTP 200, total=1
+  preferência <conta>-2a0d… | igual à da sessão: true | external_reference igual: true | live_mode true | collector <conta esperada>
+GET /merchant_orders/search?preference_id=… → HTTP 200, total=1
+  merchant order 4555…01 | preference igual: true | external_reference igual: true | is_test false | status closed/reverted | pagamentos [1850…665:refunded] | collector <conta esperada>
+# (revisão do #151, B-1: ids de pagamento, merchant order, preferência e external_reference truncados — a prova se sustenta)
