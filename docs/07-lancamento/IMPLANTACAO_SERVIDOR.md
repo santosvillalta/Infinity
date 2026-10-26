@@ -252,7 +252,7 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
    - Mostra o certificado e a chave do cliente (folha, clientAuth) uma vez, na tela dele.
 2. **Subir no Cloudflare:** SSL/TLS → Servidor de origem → Authenticated Origin Pulls.
    - Na seção **Zone-level**: **Upload certificate** com o certificado e a chave.
-   - Ligar a chave **da seção Zone-level** e conferir o certificado como **Active**.
+   - Ligar a chave **da seção Zone-level** e conferir o certificado como **Active**. Esperar 1–2 minutos antes do passo 3.
    - **NUNCA** usar só a chave global. Ela apresenta o certificado COMPARTILHADO do Cloudflare: com a nossa CA no nginx, todo
      o site responde 400, inclusive o webhook do Mercado Pago e o `/api/health`.
    - O Cloudflare só aceita certificado folha no upload. Se o dono colar a CA por engano, o upload falha: rodar o script de
@@ -261,7 +261,8 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
    - Com a CA presente, o `nginx-fase.sh --aop` exige o certificado de cliente.
    - **Depois do reload, o próprio script confere `https://<domínio>/api/health` pelo Cloudflare.** Se falhar, ele volta os
      arquivos anteriores e recarrega.
-4. **Provar o AOP:** `curl -sk --resolve <domínio>:443:<IP> https://<domínio>/api/health -o /dev/null -w '%{http_code}'`
+4. **Provar o AOP, NO SERVIDOR** (de fora o firewall só deixa o Cloudflare chegar à 443, e o curl dá timeout):
+   `curl -sk --resolve <domínio>:443:127.0.0.1 https://<domínio>/api/health -o /dev/null -w '%{http_code}'`
    tem de dar **400** (nginx: "No required SSL certificate was sent"); sem AOP dá 200.
    - `curl https://<IP>` com cabeçalho `Host` **não** prova nada: sem SNI, ele cai no `ssl_reject_handshake` desde a fase 0.
 5. **Abertura:** `sudo bash /opt/infinity/bin/05-proxy.sh <domínio> --aberto`.
@@ -272,11 +273,11 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
 7. **Desligar o AOP no servidor** (ex.: o site caiu com o AOP): `sudo mv /etc/ssl/infinity/aop-ca.pem
    /etc/ssl/infinity/aop-ca.pem.desligado` e rodar o `05-proxy.sh <domínio>` de novo. Depois, o dono pode desligar a chave
    Zone-level no Cloudflare.
-8. **Botão de pânico, sem rede e sem script:** `sudo rm /etc/nginx/sites-enabled/infinity && sudo nginx -t && sudo systemctl
-   reload nginx`.
-   - O domínio fica sem site: só o servidor padrão, que fecha a conexão.
+8. **Botão de pânico, sem rede e sem script:** `sudo systemctl stop nginx` (o técnico; o usuário `infinity` tem `sudo`).
+   - Nada responde nas portas 80/443: o Cloudflare mostra o erro 521.
    - É pior que fechado, mas nunca aberto.
-   - Volta: rodar o `05-proxy.sh`.
+   - Volta: rodar o `05-proxy.sh <domínio>` (sem `--aberto`, ele volta FECHADO) e `sudo systemctl start nginx`.
+   - Revisão do #155 (N-1): numa rodada sem `--aberto`, a conferência pós-reload nunca volta para um site anterior ABERTO.
    - Pausar o Cloudflare **não** serve: expõe o IP.
 Para abrir ao Google: no `.env.production`, `SEARCH_INDEXING=on` (o padrão é `off`; **ligar só na abertura**), recriar só o app e conferir
 `robots.txt`, `meta robots` e `sitemap.xml` — roteiro e conferências do gate G-SEO em [`SEO.md`](../03-funcionalidades/SEO.md) §3 e em

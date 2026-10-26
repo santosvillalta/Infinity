@@ -190,11 +190,17 @@ if [ -e "$ANT/infinity" ]; then
   ok=""
   for _ in 1 2 3; do curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health" && { ok=1; break; }; sleep 5; done
   if [ -z "$ok" ]; then
-    echo "o site NÃO respondeu pelo Cloudflare (https://$DOMINIO/api/health) depois do reload — voltando os arquivos anteriores"
+    echo "o site NÃO respondeu pelo Cloudflare (https://$DOMINIO/api/health) depois do reload (AOP no Cloudflare, app/banco fora ou desafio do Cloudflare)"
+    # revisão do #155 (N-1): numa rodada que FECHA (sem --aberto), nunca voltar para um site ANTERIOR ABERTO (sem senha de
+    # porta no location /) — fechar não pode reabrir a loja; o site novo (fechado) fica, e o técnico investiga
+    if [ -z "$ABRIR" ] && ! awk '/^[[:space:]]*location \/ \{/{d=1;n++} d&&/^[[:space:]]*auth_basic[[:space:]]+"/{s=1} d&&/^[[:space:]]*\}/{d=0} END{exit !(n>0&&s)}' "$ANT/infinity"; then
+      echo "o site anterior era ABERTO: NÃO volto para ele — o site novo (FECHADO) fica no ar. Chame o técnico"; exit 1
+    fi
+    echo "voltando os arquivos anteriores"
     for f in "${GERADOS[@]}"; do
       if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
     done
-    if nginx -t -q; then systemctl reload nginx; echo "configuração anterior de volta e recarregada — confira o AOP no Cloudflare (chave Zone-level) e chame o técnico"
+    if nginx -t -q; then systemctl reload nginx; echo "configuração anterior de volta e recarregada — confira o app (infinity-compose ps), o AOP no Cloudflare (chave Zone-level) e desafios do Cloudflare; chame o técnico"
     else echo "ATENÇÃO: a configuração anterior não passa no nginx -t — chame o técnico"; fi
     exit 1
   fi

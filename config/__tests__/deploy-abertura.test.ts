@@ -70,7 +70,7 @@ describe.skipIf(!TEM)("nginx-fase.sh — fase do site gerado pelo 05-proxy.sh", 
     it(`recusa (${caso}) ⇒ código ≠ 0 e o site fica INTACTO`, () => {
       const antes = readFileSync(site, "utf8");
       const folha = path.join(dir, "folha.pem");
-      spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=folha", "-addext", "basicConstraints=critical,CA:FALSE",
+      if (args.includes("__FOLHA__" as never)) spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=folha", "-addext", "basicConstraints=critical,CA:FALSE",
         "-keyout", path.join(dir, "folha.key"), "-out", folha]);
       const r = fase(...args.map((a) => (a === "__SITE__" ? site : a === "__FOLHA__" ? folha : a)));
       expect(r.code, r.out).not.toBe(0);
@@ -142,7 +142,22 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
     const reload = proxy.indexOf("systemctl reload nginx\n");
     const conf = proxy.indexOf('curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health"');
     expect(conf).toBeGreaterThan(reload);
-    expect(proxy.slice(conf, conf + 900)).toMatch(/cp -p "\$ANT/);
+    expect(proxy.slice(conf, conf + 1600)).toMatch(/cp -p "\$ANT/);
+  });
+  it("revisão do #155 (N-1): numa rodada que FECHA, a volta pós-reload NUNCA restaura um site anterior ABERTO (fechar não reabre)", () => {
+    const conf = proxy.indexOf('curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health"');
+    const guarda = proxy.indexOf('if [ -z "$ABRIR" ] && ! awk', conf);
+    const volta = proxy.indexOf('cp -p "$ANT/$(basename "$f")" "$f"', conf);
+    expect(guarda).toBeGreaterThan(conf);
+    expect(guarda).toBeLessThan(volta);                                     // a guarda vem ANTES de copiar o anterior
+    expect(proxy.slice(guarda, volta)).toMatch(/auth_basic\[\[:space:\]\]\+"[\s\S]*"\$ANT\/infinity"[\s\S]*exit 1/);
+    // a mesma regra do awk, aplicada a um site aberto e a um fechado do PRÓPRIO 05-proxy.sh
+    if (!TEM) return;
+    const regra = proxy.slice(proxy.indexOf("awk '", guarda) + 5, proxy.indexOf("' \"$ANT/infinity\"", guarda));
+    const fechado = sh(["-c", `awk '${regra}' "$1"`, "x", site]).code;
+    expect(fechado).toBe(0);
+    expect(fase("--aop", ca, "--aberto").code).toBe(0);
+    expect(sh(["-c", `awk '${regra}' "$1"`, "x", site]).code).toBe(1);   // aberto ⇒ a guarda NÃO restaura
   });
   it("os dois scripts novos são instalados e conferidos pelo instalar-comandos.sh", () => {
     expect(readFileSync(D("instalar-comandos.sh"), "utf8")).toMatch(/nginx-fase\.sh aop-certificado\.sh\)/);
