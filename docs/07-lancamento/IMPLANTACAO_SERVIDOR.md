@@ -261,6 +261,12 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
    - Com a CA presente, o `nginx-fase.sh --aop` exige o certificado de cliente.
    - **Depois do reload, o próprio script confere `https://<domínio>/api/health` pelo Cloudflare.** Se falhar, ele volta os
      arquivos anteriores e recarrega.
+   - Incidente de 26/10/2026: logo depois do reload, os workers ANTIGOS do nginx ainda atendiam e a conferência passou com
+     o site já caído. Agora o script espera 10 s e exige 3 acertos SEGUIDOS (5 s entre eles, até 6 rodadas): `/api/health`
+     = 200 E `GET /api/webhooks/mercadopago` = 403 (o nginx só aceita POST ali: 403 = chegou ao site; 400 = o Cloudflare não
+     mandou o certificado do AOP). Mesmo assim, confira À MÃO, de fora, depois de 30 s (o passo 4 e o webhook).
+   - Volta atrás manual (se o site cair depois do script): `sudo mv /etc/ssl/infinity/aop-ca.pem /etc/ssl/infinity/aop-ca.pem.off`
+     e `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>` (sem a CA, o site volta sem exigir o certificado do Cloudflare).
 4. **Provar o AOP, NO SERVIDOR** (de fora o firewall só deixa o Cloudflare chegar à 443, e o curl dá timeout):
    `curl -sk --resolve <domínio>:443:127.0.0.1 https://<domínio>/api/health -o /dev/null -w '%{http_code}'`
    tem de dar **400** (nginx: "No required SSL certificate was sent"); sem AOP dá 200.
