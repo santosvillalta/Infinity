@@ -36,7 +36,8 @@ const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/docker.calls"
 case "$*" in
   # a prontidão: a linha do Checkout Pro vem de FAKE_READINESS quando FAKE_READINESS_SET (sem chaves: o String.raw interpolaria)
-  *"ops:readiness"*) if [ -n "$FAKE_READINESS_SET" ]; then echo "$FAKE_READINESS"; else echo "✔ READY   Checkout Pro (Mercado Pago) [R-06] — ligado em production (conta 123456789)"; fi; exit 0;;
+  *"ops:readiness"*) if [ -n "$FAKE_READINESS_SET" ]; then echo "$FAKE_READINESS"; else echo "✔ READY   Checkout Pro (Mercado Pago) [R-06] — ligado em production (conta 123456789)"; fi
+    echo "✖ BLOCKED Homologação real do Mercado Pago [R-06] — não registrada"; echo "Resultado: BLOCKED FOR PRODUCTION"; exit 0;;
   *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; touch "$FAKE_DIR/subiu"
     # FAKE_UP_RELIGA: no reinício, outra sessão regrava a homologação no arquivo (e a loja sobe assim)
     [ -z "$FAKE_UP_RELIGA" ] || cp "$FAKE_DIR/ligado.env" "$APP_DIR/.env.production"
@@ -531,10 +532,15 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     });
 
     // ---------------------------------------------------------------- producao (K1/K6 comprovados — PR #151)
-    it("producao com PRODUCAO ⇒ confere a prontidão ANTES, liga as três chaves (APP_ENV vazio), preserva o resto, ALERTA de compra-teste (sem MP_HOMOLOGATED_AT), reinicia", () => {
+    it("producao sem MP_HOMOLOGATED_AT com PRODUCAO-TESTE ⇒ confere e IMPRIME a prontidão ANTES, liga as três chaves (APP_ENV vazio), preserva o resto, ALERTA de compra-teste, reinicia", () => {
       const antes = envFile();
-      const r = runTty(["producao"], "PRODUCAO\n");
+      const r = runTty(["producao"], "PRODUCAO-TESTE\n");
       expect(r.code, r.out).toBe(0);
+      // revisão do #151 (M-2): a prontidão aparece (homologação do R-06 e resultado geral) e a confirmação é de TESTE
+      expect(r.out).toContain("Homologação real do Mercado Pago");
+      expect(r.out).toContain("Resultado: BLOCKED FOR PRODUCTION");
+      expect(r.out).toContain("digite PRODUCAO-TESTE");
+      expect(envFile()).not.toContain("APP_ENV='homologation'");
       const depois = envFile();
       expect(depois).toContain("CHECKOUT_PRO_ENABLED='true'");
       expect(depois).toContain("MP_EXPECTED_ENVIRONMENT='production'");
@@ -606,7 +612,8 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
 
     it("producao com a palavra errada (sim, producao minúsculo, PRODUÇÃO, vazio) ⇒ nada muda", () => {
       const antes = envFile();
-      for (const w of ["sim\n", "producao\n", "PRODUÇÃO\n", "\n"]) {
+      // sem MP_HOMOLOGATED_AT a palavra é PRODUCAO-TESTE: "PRODUCAO" sozinho também não serve
+      for (const w of ["sim\n", "producao\n", "PRODUÇÃO\n", "PRODUCAO\n", "producao-teste\n", "\n"]) {
         const r = runTty(["producao"], w);
         expect(r.code, r.out).toBe(1);
         expect(r.out).toContain("nada mudou");
@@ -633,7 +640,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     });
 
     it("desligar depois da produção ⇒ flag 'false', APP_ENV vazio, ambiente/token/conta FICAM, ALERTA de compra-teste some; homologacao depois RECUSA", () => {
-      expect(runTty(["producao"], "PRODUCAO\n").code).toBe(0);
+      expect(runTty(["producao"], "PRODUCAO-TESTE\n").code).toBe(0);
       expect(alertaProd()).toBe(true);
       const r = runTty(["desligar"], "DESLIGAR\n");
       expect(r.code, r.out).toBe(0);

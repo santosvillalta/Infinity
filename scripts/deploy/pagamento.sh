@@ -3,7 +3,7 @@
 # Roteiro: docs/07-lancamento/GUIA_MERCADO_PAGO_PRODUCAO.md. Uso (no PowerShell do PC do dono):
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento estado
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento homologacao   # digita HOMOLOGAR
-#   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento producao      # digita PRODUCAO
+#   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento producao      # digita PRODUCAO-TESTE (sem MP_HOMOLOGATED_AT) ou PRODUCAO
 #   ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP> infinity-pagamento desligar      # digita DESLIGAR
 # - `homologacao`: CHECKOUT_PRO_ENABLED='true', MP_EXPECTED_ENVIRONMENT='homologation', APP_ENV='homologation' — a compra-teste
 #   REAL no servidor de PRODUÇÃO com a loja FECHADA (decisão do dono, guia §1.1; o código só abre o link em `production` depois de
@@ -158,12 +158,21 @@ elif [ "$ACAO" = "producao" ]; then
     echo "a prontidão do Checkout Pro NÃO está READY com o modo produção — nada mudou; chame o técnico"
     echo "  ${LINHA:-(a prontidão não respondeu)}"; exit 1
   fi
+  # a prontidão é IMPRESSA (revisão do #151, M-2): a homologação do R-06 e o resultado geral, além do Checkout Pro
   echo "  $LINHA"
-  PALAVRA_CERTA=PRODUCAO
+  printf '%s\n' "$PRONTO" | grep -E 'Homologação real do Mercado Pago|^Resultado:' | sed 's/^/  /' || true
+  # APP_ENV vai VAZIO (nunca `homologation` no modo produção: R-84 e a conferência das credenciais ficariam incoerentes)
   TROCA="CHECKOUT_PRO_ENABLED=true MP_EXPECTED_ENVIRONMENT=production APP_ENV="
   echo "Vai LIGAR o pagamento no MODO PRODUÇÃO: o site passa a abrir o pagamento do Mercado Pago (DINHEIRO DE VERDADE)."
-  if [ -z "$HOM" ]; then echo "A loja continua fechada pela senha da porta: só para a compra-teste do roteiro; depois rode: infinity-pagamento desligar"
-  else echo "MP_HOMOLOGATED_AT=$HOM: qualquer cliente que entrar no site pode pagar."; fi
+  if [ -z "$HOM" ]; then
+    # sem a homologação registrada a prontidão segue BLOCKED FOR PRODUCTION (PAYMENT_HOMOLOGATION): confirmação explícita de TESTE
+    PALAVRA_CERTA=PRODUCAO-TESTE
+    echo "A homologação NÃO está registrada (MP_HOMOLOGATED_AT vazio): a prontidão continua BLOCKED FOR PRODUCTION por ela."
+    echo "A loja continua fechada pela senha da porta: só para a compra-teste do roteiro; depois rode: infinity-pagamento desligar"
+  else
+    PALAVRA_CERTA=PRODUCAO
+    echo "MP_HOMOLOGATED_AT=$HOM: qualquer cliente que entrar no site pode pagar."
+  fi
 else
   PALAVRA_CERTA=DESLIGAR
   TROCA="CHECKOUT_PRO_ENABLED=false PAYMENT_DIRECT_CHARGE_ENABLED=false APP_ENV="
