@@ -252,9 +252,10 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
    - Mostra o certificado e a chave do cliente (folha, clientAuth) uma vez, na tela dele.
 2. **Subir no Cloudflare:** SSL/TLS → Servidor de origem → Authenticated Origin Pulls.
    - Na seção **Zone-level**: **Upload certificate** com o certificado e a chave.
-   - Ligar a chave **da seção Zone-level** e conferir o certificado como **Active**. Esperar 1–2 minutos antes do passo 3.
-   - **NUNCA** usar só a chave global. Ela apresenta o certificado COMPARTILHADO do Cloudflare: com a nossa CA no nginx, todo
-     o site responde 400, inclusive o webhook do Mercado Pago e o `/api/health`.
+   - Conferir o certificado como **Active** na seção Zone-level **e** LIGAR o interruptor **Authenticated Origin Pulls** da zona
+     (`tls_client_auth` = on). Sem o interruptor ligado, o Cloudflare não apresenta certificado nenhum, e o nginx com a nossa CA
+     responde "400 No required SSL certificate was sent" em tudo (incidente de 26/10/2026). O modo SSL tem de ser **Full (strict)**.
+   - Esperar 1–2 minutos antes do passo 3. Depois do passo 3, conferir também À MÃO, de fora, depois de 30 s.
    - O Cloudflare só aceita certificado folha no upload. Se o dono colar a CA por engano, o upload falha: rodar o script de
      novo.
 3. **Ligar o AOP com a loja ainda fechada:** `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>`.
