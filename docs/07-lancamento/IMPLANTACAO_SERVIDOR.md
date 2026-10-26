@@ -145,7 +145,9 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
 - `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
 - Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`, `APP_ENV`) **não** estão
   na lista: ligam em passo próprio, revisado (homologação R-06; guia do Google).
-- `infinity-pagamento estado|homologacao|desligar` (`pagamento.sh`): o passo próprio do pagamento online. `homologacao` liga a
+- `infinity-pagamento estado|homologacao|producao|desligar` (`pagamento.sh`): o passo próprio do pagamento online. `producao`
+  (digita `PRODUCAO`, só a partir do desligado) confere antes a prontidão do Checkout Pro com o modo produção simulado; sem
+  `MP_HOMOLOGATED_AT` exige a senha de porta e deixa o `ALERTA-pagamento-producao-teste` até o `desligar`. `homologacao` liga a
   compra-teste real com a loja fechada (`CHECKOUT_PRO_ENABLED='true'`, `MP_EXPECTED_ENVIRONMENT='homologation'`,
   `APP_ENV='homologation'`; exige token, segredo do webhook, conta esperada e a **senha de porta ativa** no nginx; deixa o
   `ALERTA-pagamento-homologacao`); `desligar` põe `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e

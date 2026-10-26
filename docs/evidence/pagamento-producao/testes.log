@@ -1,0 +1,26 @@
+# infinity-pagamento producao — testes (contêiner node:22-bookworm, util-linux `script` para os casos com terminal), 2026-10-25T20:58:46-03:00
+## ANTES (testes novos com o pagamento.sh da base #151): falham
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 26ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > argumento a mais, vazio ou com espaço ⇒ código 2, nada muda 16ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao com PRODUCAO ⇒ confere a prontidão ANTES, liga as três chaves (APP_ENV vazio), preserva o resto, A
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao: prontidão do Checkout Pro NÃO está READY (ex.: código sem K1/K6) ⇒ recusa, nada muda, nem pergu
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (homologação ligada) ⇒ nada muda, nem pergunta a palavra 2023ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (token vazio) ⇒ nada muda, nem pergunta a palavra 2029ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (segredo do webhook vazio) ⇒ nada muda, nem pergunta a palavra 2024ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (conta esperada não numérica) ⇒ nada muda, nem pergunta a palavra 2024ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (cobrança direta ligada) ⇒ nada muda, nem pergunta a palavra 2026ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (APP_ENV estranho) ⇒ nada muda, nem pergunta a palavra 2025ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao recusada (ambiente esperado estranho) ⇒ nada muda, nem pergunta a palavra 2027ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao SEM MP_HOMOLOGATED_AT e com a loja ABERTA ⇒ recusa (venda real sem homologação registrada só com 
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao COM MP_HOMOLOGATED_AT e a loja aberta ⇒ liga, sem ALERTA de compra-teste 2024ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao com a palavra errada (sim, producao minúsculo, PRODUÇÃO, vazio) ⇒ nada muda 2026ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > producao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer 2025ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > já em produção (arquivo) ⇒ nada muda 2022ms
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar depois da produção ⇒ flag 'false', APP_ENV vazio, ambiente/token/conta FICAM, ALERTA de compra-tes
+   × pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > com terminal > desligar com só o ALERTA de compra-teste sobrando (arquivo e loja desligados) ⇒ regrava, reinicia e apaga o 
+⎯⎯⎯⎯⎯⎯ Failed Tests 18 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  18 failed | 56 passed | 1 skipped (75)
+## DEPOIS (deploy-pagamento + deploy-heredocs)
+ Test Files  2 passed (2)
+      Tests  74 passed | 1 skipped (75)
+## bash -n scripts/deploy/pagamento.sh: ok

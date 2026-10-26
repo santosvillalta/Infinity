@@ -269,6 +269,12 @@ Ela prova o cartão, que é outra forma de pagamento.
 - Um PR pequeno grava esses valores e marca K1/K6 como provados, com revisão independente.
 - Aí vem o comando de **modo produção** (passo próprio, revisado). Só depois disso, e com o relatório assinado por você, entra
   a data da homologação (`MP_HOMOLOGATED_AT`). **Não preencha essa data antes.**
+- **Feito em 25/10/2026:** K1/K6 comprovados (PR #151) e o comando `infinity-pagamento producao` (digita `PRODUCAO`):
+  1. Ele só aceita partir do pagamento **desligado**.
+  2. Antes de pedir a palavra, roda a prontidão com o modo produção simulado e só segue se o "Checkout Pro" estiver READY.
+  3. Sem `MP_HOMOLOGATED_AT`, exige a **senha da porta** ligada e deixa o `ALERTA-pagamento-producao-teste`: é a compra-teste
+     com Pix (roteiro `roteiro-pix-modo-producao.md`, na pasta da coordenação).
+  4. Volta: `infinity-pagamento desligar`.
 - Na prontidão (`infinity-prontidao`), até lá é **normal** ver `PAYMENT_HOMOLOGATION` como BLOCKED, e `RUNTIME` também
   enquanto a homologação estiver ligada. `CHECKOUT_PRO` e `MP_CREDENTIALS` também aparecem BLOCKED. O `MP_CREDENTIALS` fala em
   "credencial de conta de TESTE" mesmo com a conta real, porque o ambiente esperado continua `homologation` depois do

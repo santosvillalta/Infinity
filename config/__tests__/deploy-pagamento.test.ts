@@ -35,6 +35,8 @@ const BASE_ENV: Record<string, string> = {
 const FAKE_DOCKER = String.raw`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/docker.calls"
 case "$*" in
+  # a prontidão: a linha do Checkout Pro vem de FAKE_READINESS quando FAKE_READINESS_SET (sem chaves: o String.raw interpolaria)
+  *"ops:readiness"*) if [ -n "$FAKE_READINESS_SET" ]; then echo "$FAKE_READINESS"; else echo "✔ READY   Checkout Pro (Mercado Pago) [R-06] — ligado em production (conta 123456789)"; fi; exit 0;;
   *"up -d"*) [ -z "$FAKE_UP_RC" ] || exit "$FAKE_UP_RC"; touch "$FAKE_DIR/subiu"
     # FAKE_UP_RELIGA: no reinício, outra sessão regrava a homologação no arquivo (e a loja sobe assim)
     [ -z "$FAKE_UP_RELIGA" ] || cp "$FAKE_DIR/ligado.env" "$APP_DIR/.env.production"
@@ -82,6 +84,7 @@ const registro = () => (existsSync(path.join(base, "pagamento.log")) ? readFileS
 const env = (e: Record<string, string> = {}) => ({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, INFINITY_HOME: base, APP_DIR: app,
   FAKE_DIR: dir, NGINX_SITE: path.join(dir, "nginx-site"), HEALTH_INTERVALO: "0", HEALTH_TENTATIVAS: "2", ...e });
 const alertaHom = () => existsSync(path.join(base, "alertas/ALERTA-pagamento-homologacao"));
+const alertaProd = () => existsSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"));
 const LIGADO = { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" };
 /** Estado "homologação ligada e loja rodando assim" (como depois de um `homologacao` que deu certo). */
 function ligado() {
@@ -130,10 +133,10 @@ describe("05-proxy.sh — só o webhook do Mercado Pago sai da senha de porta", 
 describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", () => {
   it("ação desconhecida ⇒ código 2, nada muda", () => {
     const antes = envFile();
-    for (const a of [[], ["producao"], ["ligar"], ["homologacao;rm"], ["HOMOLOGACAO"]]) {
+    for (const a of [[], ["produção"], ["PRODUCAO"], ["ligar"], ["homologacao;rm"], ["HOMOLOGACAO"]]) {
       const r = run(a);
       expect(r.code, r.out).toBe(2);
-      expect(r.out).toContain("infinity-pagamento estado | homologacao | desligar");
+      expect(r.out).toContain("infinity-pagamento estado | homologacao | producao | desligar");
     }
     expect(envFile()).toBe(antes); expect(calls()).toBe("");
   });
@@ -185,7 +188,7 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
     for (const a of [["estado", "x"], ["desligar", "--forcar"], ["homologacao", ""], ["estado "], [" desligar"], ["desligar homologacao"]]) {
       const r = run(a);
       expect(r.code, `${JSON.stringify(a)}: ${r.out}`).toBe(2);
-      expect(r.out).toContain("infinity-pagamento estado | homologacao | desligar");
+      expect(r.out).toContain("infinity-pagamento estado | homologacao | producao | desligar");
     }
     expect(envFile()).toBe(antes); expect(calls()).toBe("");
   });
@@ -526,6 +529,131 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(calls()).toContain("exec -T app printenv");
       expect(calls()).not.toContain("up -d");
     });
+
+    // ---------------------------------------------------------------- producao (K1/K6 comprovados — PR #151)
+    it("producao com PRODUCAO ⇒ confere a prontidão ANTES, liga as três chaves (APP_ENV vazio), preserva o resto, ALERTA de compra-teste (sem MP_HOMOLOGATED_AT), reinicia", () => {
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(0);
+      const depois = envFile();
+      expect(depois).toContain("CHECKOUT_PRO_ENABLED='true'");
+      expect(depois).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(depois).toContain("APP_ENV=''");
+      const resto = (t: string) => t.split("\n").filter((l) => !/^(CHECKOUT_PRO_ENABLED|MP_EXPECTED_ENVIRONMENT|APP_ENV)=/.test(l));
+      expect(resto(depois)).toEqual(resto(antes));
+      expect(statSync(path.join(app, ".env.production")).mode & 0o777).toBe(0o600);
+      // a prontidão roda com a configuração NOVA simulada, antes do reinício
+      const c = calls();
+      expect(c).toMatch(/run --rm -T -e CHECKOUT_PRO_ENABLED=true -e MP_EXPECTED_ENVIRONMENT=production -e APP_ENV= .*migrate pnpm ops:readiness/);
+      expect(c.indexOf("ops:readiness")).toBeLessThan(c.indexOf("up -d"));
+      expect(c).toContain("up -d --no-build app worker backup");
+      expect(alertaProd()).toBe(true);
+      expect(registro()).toMatch(/producao/);
+      for (const x of [TOKEN, SEGREDO, CHAVE_PUB]) { expect(registro()).not.toContain(x); expect(r.out).not.toContain(x); }
+      expect(r.out).toContain("No arquivo: PRODUÇÃO");
+      expect(r.out).toContain("Na loja rodando: igual ao arquivo");
+    });
+
+    it("producao: prontidão do Checkout Pro NÃO está READY (ex.: código sem K1/K6) ⇒ recusa, nada muda, nem pergunta a palavra", () => {
+      for (const linha of ["✖ BLOCKED Checkout Pro (Mercado Pago) [R-06] — produção bloqueada até comprovar: K1, K6", "", "✔ READY   Outra coisa"]) {
+        const antes = envFile();
+        const r = runTty(["producao"], "PRODUCAO\n", { FAKE_READINESS: linha, FAKE_READINESS_SET: "1" });
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("prontidão");
+        expect(r.out).not.toContain("digite PRODUCAO");
+        expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d"); expect(alertaProd()).toBe(false);
+      }
+    });
+
+    for (const [caso, mudanca, msg] of [
+      ["homologação ligada", { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", APP_ENV: "homologation" }, "desligar"],
+      ["token vazio", { MP_ACCESS_TOKEN: "" }, "MP_ACCESS_TOKEN"],
+      ["segredo do webhook vazio", { MP_WEBHOOK_SECRET: "" }, "MP_WEBHOOK_SECRET"],
+      ["conta esperada não numérica", { MP_EXPECTED_ACCOUNT_ID: "APP_USR-123" }, "MP_EXPECTED_ACCOUNT_ID"],
+      ["cobrança direta ligada", { PAYMENT_DIRECT_CHARGE_ENABLED: "true" }, "PAYMENT_DIRECT_CHARGE_ENABLED"],
+      ["APP_ENV estranho", { APP_ENV: "staging-demo" }, "APP_ENV"],
+      ["ambiente esperado estranho", { MP_EXPECTED_ENVIRONMENT: "sandbox" }, "MP_EXPECTED_ENVIRONMENT"],
+    ] as const) {
+      it(`producao recusada (${caso}) ⇒ nada muda, nem pergunta a palavra`, () => {
+        setEnv(mudanca);
+        const antes = envFile();
+        const r = runTty(["producao"], "PRODUCAO\n");
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain(msg);
+        expect(r.out).not.toContain("digite PRODUCAO");
+        expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+      });
+    }
+
+    it("producao SEM MP_HOMOLOGATED_AT e com a loja ABERTA ⇒ recusa (venda real sem homologação registrada só com a loja fechada)", () => {
+      writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO);
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("senha de porta");
+      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+    });
+
+    it("producao COM MP_HOMOLOGATED_AT e a loja aberta ⇒ liga, sem ALERTA de compra-teste", () => {
+      setEnv({ MP_HOMOLOGATED_AT: "2026-10-26" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO);
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(0);
+      expect(envFile()).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(alertaProd()).toBe(false);
+    });
+
+    it("producao com a palavra errada (sim, producao minúsculo, PRODUÇÃO, vazio) ⇒ nada muda", () => {
+      const antes = envFile();
+      for (const w of ["sim\n", "producao\n", "PRODUÇÃO\n", "\n"]) {
+        const r = runTty(["producao"], w);
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain("nada mudou");
+      }
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d"); expect(registro()).toBe(""); expect(alertaProd()).toBe(false);
+    });
+
+    it("producao com atualização incompleta (ALERTA) ⇒ recusa antes de mexer", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-deploy-incompleto"), "x");
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("NÃO terminou");
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+    });
+
+    it("já em produção (arquivo) ⇒ nada muda", () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "" });
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain("já está em produção");
+      expect(envFile()).toBe(antes); expect(calls()).not.toContain("up -d");
+    });
+
+    it("desligar depois da produção ⇒ flag 'false', APP_ENV vazio, ambiente/token/conta FICAM, ALERTA de compra-teste some; homologacao depois RECUSA", () => {
+      expect(runTty(["producao"], "PRODUCAO\n").code).toBe(0);
+      expect(alertaProd()).toBe(true);
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      const t = envFile();
+      expect(t).toContain("CHECKOUT_PRO_ENABLED='false'");
+      expect(t).toContain("MP_EXPECTED_ENVIRONMENT='production'");
+      expect(t).toContain(`MP_ACCESS_TOKEN='${TOKEN}'`);
+      expect(alertaProd()).toBe(false);
+      expect(r.out).toContain("No arquivo: DESLIGADO");
+      const h = runTty(["homologacao"], "HOMOLOGAR\n");
+      expect(h.code, h.out).toBe(1);
+      expect(h.out).toContain("produção");
+    });
+
+    it("desligar com só o ALERTA de compra-teste sobrando (arquivo e loja desligados) ⇒ regrava, reinicia e apaga o ALERTA", () => {
+      writeFileSync(path.join(base, "alertas/ALERTA-pagamento-producao-teste"), "x");
+      const r = runTty(["desligar"], "DESLIGAR\n");
+      expect(r.code, r.out).toBe(0);
+      expect(calls()).toContain("up -d");
+      expect(alertaProd()).toBe(false);
+    });
   });
 });
-
