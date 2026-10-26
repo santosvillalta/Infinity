@@ -51,8 +51,8 @@ Esses valores são da conta e da credencial de **produção**, que são as únic
 - Efeito: `productionBlockers("production")` fica vazio. Com `MP_EXPECTED_ENVIRONMENT=production` e `CHECKOUT_PRO_ENABLED=true`,
   o Checkout Pro **pode** abrir sessão. Toda cobrança passa a exigir `live_mode=true` e `is_test=false`; outro valor vira
   `held_environment` (mismatch) e o valor ausente vira `unverified`, que em produção também é retido.
-- **Nada liga sozinho:** no servidor o pagamento continua DESLIGADO (`infinity-pagamento desligar`). Não existe comando
-  `producao` (`pagamento.sh` §16): ligar o modo produção é um passo próprio, depois deste PR, com autorização escrita do dono.
+- **Nada liga sozinho:** no servidor o pagamento continua DESLIGADO (`infinity-pagamento desligar`). Ligar o modo
+  produção é um passo próprio, com autorização escrita do dono: `infinity-pagamento producao` (PR #152, empilhado neste).
 - **Prontidão com a produção ligada (revisão do #151, M-2):**
   - `CHECKOUT_PRO` fica READY.
   - `pnpm ops:readiness` **continua** `BLOCKED FOR PRODUCTION` por `PAYMENT_HOMOLOGATION`, até o dono declarar
