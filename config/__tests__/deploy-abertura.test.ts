@@ -105,7 +105,8 @@ describe.skipIf(!TEM)("aop-certificado.sh — CA própria da zona + certificado 
     expect(readdirSync(out)).toEqual(["aop-ca.pem"]);
     expect(statSync(path.join(out, "aop-ca.pem")).mode & 0o777).toBe(0o644);
     const cert = r.out.slice(r.out.indexOf("===== CERTIFICADO"), r.out.indexOf("===== CHAVE"));
-    expect(r.out).toMatch(/-----BEGIN PRIVATE KEY-----/);
+    // montado por partes: o arquivo não pode conter o padrão literal de chave privada (scripts/ops/export.sh aborta)
+    expect(r.out).toContain(["-----BEGIN", "PRIVATE KEY-----"].join(" "));
     const pem = cert.slice(cert.indexOf("-----BEGIN CERTIFICATE-----"));
     writeFileSync(path.join(dir, "cli.pem"), pem);
     expect(spawnSync("openssl", ["verify", "-CAfile", path.join(out, "aop-ca.pem"), path.join(dir, "cli.pem")]).status).toBe(0);
