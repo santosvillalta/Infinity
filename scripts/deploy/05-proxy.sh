@@ -6,11 +6,16 @@
 #    Mercado Pago; `X-Robots-Tag: noindex` e /robots.txt
 #    com Disallow: / servidos pelo nginx (o app, com domínio real, liberaria a indexação). Sem senha definida = ninguém entra.
 #  - Host desconhecido (outro domínio apontado para este IP) = conexão fechada sem resposta.
-# Uso: sudo bash 05-proxy.sh <dominio>   — exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
+# Uso: sudo bash 05-proxy.sh <dominio> [--aberto]   — --aberto só na abertura (§10); exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
 # /etc/ssl/infinity/origin.pem (o certificado que o Cloudflare devolveu, colado num arquivo).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
-DOMINIO="${1:?uso: $0 <dominio>}"
+DOMINIO="${1:?uso: $0 <dominio> [--aberto]}"
+# --aberto = abertura ao público (fase 3, IMPLANTACAO_SERVIDOR.md §10): sem senha de porta, indexável; exige a CA do
+# Authenticated Origin Pulls (aop-certificado.sh) e o pagamento em condição de abrir (pagamento.sh abertura)
+ABRIR="${2:-}"; [ -z "$ABRIR" ] || [ "$ABRIR" = "--aberto" ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }
+AOP_CA=/etc/ssl/infinity/aop-ca.pem
+[ -z "$ABRIR" ] || [ -r "$AOP_CA" ] || { echo "abrir exige o Authenticated Origin Pulls: falta $AOP_CA (aop-certificado.sh) — nada mudou"; exit 1; }
 [[ "$DOMINIO" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || { echo "domínio inválido"; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 C=/etc/ssl/infinity
@@ -139,6 +144,15 @@ proxy_read_timeout 120s;
 proxy_buffering on;
 EOF
 
+# fase do site (nginx-fase.sh): AOP quando a CA existe (fechado ou aberto); --aberto tira a FASE 0. Recusa ⇒ volta os anteriores
+FASE=(); [ -r "$AOP_CA" ] && FASE+=(--aop "$AOP_CA"); [ -n "$ABRIR" ] && FASE+=(--aberto)
+if ! bash "$DIR/nginx-fase.sh" /etc/nginx/sites-available/infinity "${FASE[@]}"; then
+  echo "ajuste da fase do site RECUSADO (acima) — voltando os arquivos anteriores; nada recarregado"
+  for f in "${GERADOS[@]}"; do
+    if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
+  done
+  exit 1
+fi
 # revisão do #152 (A-1): abrir a loja (site sem a senha de porta no `location /`) só com o pagamento DESLIGADO, ou em PRODUÇÃO
 # com a homologação registrada (MP_HOMOLOGATED_AT), e sem ALERTA-pagamento-*: quem confere é o pagamento.sh; recusa ⇒ volta os
 # arquivos anteriores (nada recarregado). Site ainda fechado (fase 0) passa sem conferir nada.

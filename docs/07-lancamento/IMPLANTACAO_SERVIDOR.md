@@ -246,8 +246,17 @@ Cloudflare pode apontar um domínio dele para este IP e, trocando Host/SNI com *
 WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não resolve: é o mesmo para todos os clientes). Na fase
 0 a senha de porta cobre isso. Registrado no `NEXT_STEPS.md` (fase 3).
 
-Depois: remover do site `infinity` do nginx (em `05-proxy.sh`) o bloco "FASE 0": `auth_basic`, `X-Robots-Tag` e o
-`/robots.txt` fixo; rodar o script de novo.
+**Como abrir (sem editar script):**
+1. AOP: o dono roda `sudo bash /opt/infinity/bin/aop-certificado.sh` (`ssh -t`), que grava só a CA em
+   `/etc/ssl/infinity/aop-ca.pem` e mostra o certificado e a chave do cliente uma vez na tela dele.
+2. O dono sobe esse certificado e essa chave no Cloudflare (Authenticated Origin Pulls → Zone-level) e liga o AOP da zona.
+3. O técnico roda `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>`, ainda fechado: com a CA presente, o
+   `nginx-fase.sh --aop` exige o certificado de cliente.
+4. Conferir que o site continua abrindo pelo Cloudflare e que `curl -k https://<IP>/ -H 'Host: <domínio>'` é recusado.
+5. Abertura: `sudo bash /opt/infinity/bin/05-proxy.sh <domínio> --aberto`. O `nginx-fase.sh --aberto` tira a FASE 0
+   (`auth_basic` do `location /`, `X-Robots-Tag`, `/robots.txt` fixo) e só aceita junto com o AOP. Depois, o
+   `pagamento.sh abertura` confere o pagamento.
+6. Voltar a fechar: rodar o `05-proxy.sh <domínio>` sem `--aberto`.
 Para abrir ao Google: no `.env.production`, `SEARCH_INDEXING=on` (o padrão é `off`; **ligar só na abertura**), recriar só o app e conferir
 `robots.txt`, `meta robots` e `sitemap.xml` — roteiro e conferências do gate G-SEO em [`SEO.md`](../03-funcionalidades/SEO.md) §3 e em
 `LAUNCH_READINESS.md`. Voltar atrás: `SEARCH_INDEXING=off` e recriar o app.

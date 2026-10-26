@@ -39,7 +39,8 @@ if [ -s "$BIN/.commit" ]; then
   fi
 fi
 SCRIPTS=(01-endurecer.sh 02-ssh-so-chave.sh 03-docker.sh 04-certificado-csr.sh 05-proxy.sh 06-env.sh cloudflare-ips.sh
-  atualizar.sh banco-do-app.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh pagamento.sh instalar-comandos.sh)
+  atualizar.sh banco-do-app.sh definir-segredo.sh definir-senha-porta.sh criar-admin.sh pagamento.sh instalar-comandos.sh
+  nginx-fase.sh aop-certificado.sh)
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # conteúdo de cada script NO COMMIT (falha do git show = para tudo, nunca "hash vazio")
 for s in "${SCRIPTS[@]}"; do "${G[@]}" show "$SHA:scripts/deploy/$s" > "$TMP/$s"; done
