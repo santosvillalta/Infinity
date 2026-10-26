@@ -657,11 +657,14 @@ describe("8 — notificação de merchant order, prontidão e job", () => {
     expect(checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "1", NODE_ENV: "test" })).toMatchObject({ status: "WARNING" });
     // sem a prova de K1/K6 (contratos como antes de 25/10/2026): bloqueado; com a configuração atual (K1/K6 comprovados): não
     CS.setCheckoutProForTests({ contracts: Object.fromEntries(["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"].map((k) => [k, { proven: false }])) as never });
-    const prod = checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "1" });
-    expect(prod).toMatchObject({ status: "BLOCKED" });
-    expect(prod.detail).toMatch(/K1, K6/);
-    CS.setCheckoutProForTests({ contracts: null });
-    expect(checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "1" }).detail).not.toMatch(/K1|K6/);
+    try {
+      const prod = checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "1" });
+      expect(prod).toMatchObject({ status: "BLOCKED" });
+      expect(prod.detail).toMatch(/K1, K6/);
+    } finally { CS.setCheckoutProForTests({ contracts: null }); }
+    const agora = checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "1" });
+    expect(agora).toMatchObject({ status: "READY" });
+    expect(agora.detail).not.toMatch(/K1|K6/);
   });
   it("job registrado no worker (trava própria) e sem sessões devidas não consulta o gateway", async () => {
     const { JOBS } = await import("@/jobs/runner");

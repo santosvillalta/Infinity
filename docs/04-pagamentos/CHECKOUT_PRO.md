@@ -165,7 +165,7 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 
 | # | Contrato | Comportamento até comprovar |
 |---|---|---|
-| K1 | **Comprovado (25/10/2026).** Pagamento herda o `external_reference` exato; buscas por referência/preferência consistentes | Homologação: roda para provar. Produção: bloqueada. Ausência na busca nunca encerra nada; descoberta usa também a merchant order da preferência |
+| K1 | **Comprovado (25/10/2026).** Pagamento herda o `external_reference` exato; buscas por referência/preferência consistentes | Homologação e produção: roda (produção desde a prova de 25/10/2026). Ausência na busca nunca encerra nada; descoberta usa também a merchant order da preferência |
 | K2 | Prazo vencido / `PUT` de expiração impedem pagamento novo (inclusive Pix gerado); efeito do `date_of_expiration` | `term_elapsed` continua bloqueando; `closeCheckoutSessionProven` lança K2; o cancelamento só PEDE o fim da vigência (`expire_requested_at`) |
 | K3 | Assinatura de notificações sem `x-request-id`; se `merchant_order`/contestação vêm assinadas | Notificação sem assinatura válida continua recusada (401); `merchant_order` assinada → consulta controlada; descoberta periódica cobre o resto. **Não** se usa `notification_url` (notificações vêm da configuração de Webhooks da aplicação) |
 | K4 | `charged_back` × `status_detail`/`coverage_applied` | Disputa: sem mudança de status, expedição bloqueada, revisão humana |

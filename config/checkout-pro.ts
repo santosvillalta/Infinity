@@ -1,7 +1,8 @@
 /**
  * Checkout Pro (checkout HOSPEDADO pelo Mercado Pago, Preferences API) — a ÚNICA forma de pagamento (decisão do dono,
  * 10/10/2026; cobrança direta desligada por `PAYMENT_DIRECT_CHARGE_ENABLED`). Desligado até ser configurado
- * (`CHECKOUT_PRO_ENABLED`) e bloqueado em produção até K1/K6 serem provados na homologação.
+ * (`CHECKOUT_PRO_ENABLED`). K1/K6 comprovados com o MP real em 25/10/2026 (K1_K6_COMPROVADOS.md): em produção a sessão pode
+ * abrir; ligar o modo produção é passo do servidor (`infinity-pagamento producao`), com autorização do dono.
  * Decisões fixadas: cartão + Pix; boleto excluído; reserva de estoque de 30 min SEM extensão automática; `binary_mode=false`;
  * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/04-pagamentos/CHECKOUT_PRO.md.
  */

@@ -36,6 +36,15 @@ Esses valores são da conta e da credencial de **produção**, que são as únic
 `observedByEnvironment.homologation` fica `null`: o ambiente `homologation` com contas de TESTE do MP nunca foi observado, e
 `null` mantém o que ele faz hoje (observa e registra, `ok_homologation_…`).
 
+**Não exercitado (revisão do #151, B-5), para a compra com Pix cobrir:**
+- as buscas foram feitas horas depois das cobranças, sobre merchant orders já `closed`: a consistência "logo após o pagamento"
+  não foi demonstrada (o código tolera: `not_found_yet` e descoberta repetível);
+- a adoção real de uma sessão `unknown` pela busca de preferências (`attachPreference`, `source: "reconcile"`) nunca aconteceu
+  no MP real; só a busca foi provada consistente;
+- `K6.proven` é global, mas só há valor para `production`; o código só usa `K6.proven` em `productionBlockers`, então é inócuo.
+- Pré-existente (B-3): quando a cobrança não traz `order.id`, `is_test` não entra na conferência e sobra `live_mode`, que não
+  separa teste de produção (`HOMOLOGACAO_R06.md`). Quem cobre é a conferência do `collector_id` (conta esperada).
+
 ## 2. O que muda no código
 - `EXTERNAL_CONTRACTS.K1.proven` e `K6.proven` passam a `true`, com a evidência citada no texto.
 - `checkoutProConfig.observedByEnvironment.production = { liveMode: true, isTest: false }`.
@@ -44,6 +53,12 @@ Esses valores são da conta e da credencial de **produção**, que são as únic
   `held_environment` (mismatch) e o valor ausente vira `unverified`, que em produção também é retido.
 - **Nada liga sozinho:** no servidor o pagamento continua DESLIGADO (`infinity-pagamento desligar`). Não existe comando
   `producao` (`pagamento.sh` §16): ligar o modo produção é um passo próprio, depois deste PR, com autorização escrita do dono.
+- **Prontidão com a produção ligada (revisão do #151, M-2):**
+  - `CHECKOUT_PRO` fica READY.
+  - `pnpm ops:readiness` **continua** `BLOCKED FOR PRODUCTION` por `PAYMENT_HOMOLOGATION`, até o dono declarar
+    `MP_HOMOLOGATED_AT` (R-06: Pix e conciliação ainda não provados).
+  - O app não consulta a prontidão para vender. Quem segura é o comando `producao`: imprime a prontidão, exige a senha de porta
+    e uma confirmação explícita de compra-teste enquanto a data faltar.
 
 ## 3. O que NÃO muda
 - K2, K3, K4, K5, K7 e K8 seguem não comprovados, com as mesmas travas:
@@ -64,12 +79,18 @@ Esses valores são da conta e da credencial de **produção**, que são as únic
 - **Resposta perdida, duplicidade, concorrência, provedor fora:** caminhos inalterados (uma linha por id, lock do pedido,
   descoberta repetível).
 
-## 5. Rollback
-Reverter este PR (só `config/checkout-pro.ts`, testes e docs; sem migration) volta `productionBlockers` a `K1, K6, K6_values`.
-O Checkout Pro em produção para de abrir sessões novas. Sessões e cobranças existentes continuam sendo observadas: a observação
-não passa pelo bloqueio, mas o gateway real exige K1 permitido no ambiente da sessão. Por isso, **antes** de reverter com o modo
-produção ligado, rode `infinity-pagamento desligar`. Sessões de produção já abertas ficam sem consulta automática até religar,
-e o dono confere no painel do MP.
+## 5. Rollback (revisão do #151, M-1)
+- **Padrão: reverter SÓ `observedByEnvironment.production` para `null`** e manter `K1.proven = true`.
+  - Sessão nova em produção fica bloqueada (`K6_values`).
+  - Cobranças de produção continuam sendo OBSERVADAS: viram `held_environment`, registradas e visíveis no painel, sem efeito.
+  - O gateway real segue construído, porque K1 continua permitido. Descoberta, webhook e consulta por id continuam vendo o
+    dinheiro.
+- Antes de reverter, com o modo produção ligado: `infinity-pagamento desligar`.
+- **Nunca reverter o PR inteiro com sessões de produção abertas.** Com `K1.proven = false`, `checkoutProGatewayFor("production")`
+  lança erro: a descoberta devolve `gateway_unavailable`, a observação por id devolve `not_configured` e o webhook cai no fluxo
+  da cobrança direta. Um Pix pago nesse intervalo não aparece na loja até religar.
+- Reverter K1 só se a busca por referência se mostrar inconsistente no MP real, e com o dono conferindo o painel do MP.
+- Sem migration.
 
 ## 6. Testes (escritos antes da mudança)
 - `tests/db/checkout-pro-sessions.test.ts`:
