@@ -6,11 +6,17 @@
 #    Mercado Pago; `X-Robots-Tag: noindex` e /robots.txt
 #    com Disallow: / servidos pelo nginx (o app, com domínio real, liberaria a indexação). Sem senha definida = ninguém entra.
 #  - Host desconhecido (outro domínio apontado para este IP) = conexão fechada sem resposta.
-# Uso: sudo bash 05-proxy.sh <dominio>   — exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
+# Uso: sudo bash 05-proxy.sh <dominio> [--aberto]   — --aberto só na abertura (§10); exige /etc/ssl/infinity/origin.key (04-certificado-csr.sh) e
 # /etc/ssl/infinity/origin.pem (o certificado que o Cloudflare devolveu, colado num arquivo).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode como root (sudo)"; exit 1; }
-DOMINIO="${1:?uso: $0 <dominio>}"
+DOMINIO="${1:?uso: $0 <dominio> [--aberto]}"
+# --aberto = abertura ao público (fase 3, IMPLANTACAO_SERVIDOR.md §10): sem senha de porta, indexável; exige a CA do
+# Authenticated Origin Pulls (aop-certificado.sh) e o pagamento em condição de abrir (pagamento.sh abertura)
+[ "$#" -le 2 ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }
+ABRIR="${2:-}"; [ -z "$ABRIR" ] || [ "$ABRIR" = "--aberto" ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }
+AOP_CA=/etc/ssl/infinity/aop-ca.pem
+[ -z "$ABRIR" ] || [ -r "$AOP_CA" ] || { echo "abrir exige o Authenticated Origin Pulls: falta $AOP_CA (aop-certificado.sh) — nada mudou"; exit 1; }
 [[ "$DOMINIO" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || { echo "domínio inválido"; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 C=/etc/ssl/infinity
@@ -26,7 +32,11 @@ chmod 644 "$C/origin.pem"; chmod 600 "$C/origin.key"
 
 export DEBIAN_FRONTEND=noninteractive
 dpkg -s nginx >/dev/null 2>&1 || apt-get -y -q install nginx
-bash "$DIR/cloudflare-ips.sh"   # gera snippets/cloudflare-real-ip.conf
+# gera snippets/cloudflare-real-ip.conf. Revisão do #155 (M-2): sem rede para baixar a lista, segue com a lista JÁ aplicada —
+# fechar a loja (rodar sem --aberto) não pode depender do site do Cloudflare
+bash "$DIR/cloudflare-ips.sh" \
+  || { [ -s /etc/nginx/snippets/cloudflare-real-ip.conf ] && echo "AVISO: lista do Cloudflare não atualizada — usando a já aplicada"; } \
+  || { echo "sem a lista de IPs do Cloudflare (nem a anterior) — nada mudou"; exit 1; }
 # porta fechada até o dono escolher a senha (definir-senha-porta.sh): arquivo vazio = toda senha recusada
 [ -e /etc/nginx/infinity-porta.htpasswd ] || install -m 640 -o root -g www-data /dev/null /etc/nginx/infinity-porta.htpasswd
 
@@ -139,6 +149,15 @@ proxy_read_timeout 120s;
 proxy_buffering on;
 EOF
 
+# fase do site (nginx-fase.sh): AOP quando a CA existe (fechado ou aberto); --aberto tira a FASE 0. Recusa ⇒ volta os anteriores
+FASE=(); [ -r "$AOP_CA" ] && FASE+=(--aop "$AOP_CA"); [ -n "$ABRIR" ] && FASE+=(--aberto)
+if ! bash "$DIR/nginx-fase.sh" /etc/nginx/sites-available/infinity "${FASE[@]}"; then
+  echo "ajuste da fase do site RECUSADO (acima) — voltando os arquivos anteriores; nada recarregado"
+  for f in "${GERADOS[@]}"; do
+    if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
+  done
+  exit 1
+fi
 # revisão do #152 (A-1): abrir a loja (site sem a senha de porta no `location /`) só com o pagamento DESLIGADO, ou em PRODUÇÃO
 # com a homologação registrada (MP_HOMOLOGATED_AT), e sem ALERTA-pagamento-*: quem confere é o pagamento.sh; recusa ⇒ volta os
 # arquivos anteriores (nada recarregado). Site ainda fechado (fase 0) passa sem conferir nada.
@@ -165,6 +184,28 @@ if ! nginx -t; then
 fi
 systemctl enable --now nginx
 systemctl reload nginx
+# revisão do #155 (M-1): conferência DEPOIS do reload, pelo Cloudflare (o caminho real, com o certificado AOP da zona). Falhou e
+# havia site anterior ⇒ volta os arquivos anteriores e recarrega (ex.: AOP ligado com a chave errada no Cloudflare)
+if [ -e "$ANT/infinity" ]; then
+  ok=""
+  for _ in 1 2 3; do curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health" && { ok=1; break; }; sleep 5; done
+  if [ -z "$ok" ]; then
+    echo "o site NÃO respondeu pelo Cloudflare (https://$DOMINIO/api/health) depois do reload (AOP no Cloudflare, app/banco fora ou desafio do Cloudflare)"
+    # revisão do #155 (N-1): numa rodada que FECHA (sem --aberto), nunca voltar para um site ANTERIOR ABERTO (sem senha de
+    # porta no location /) — fechar não pode reabrir a loja; o site novo (fechado) fica, e o técnico investiga
+    if [ -z "$ABRIR" ] && ! awk '/^[[:space:]]*location \/ \{/{d=1;n++} d&&/^[[:space:]]*auth_basic[[:space:]]+"/{s=1} d&&/^[[:space:]]*\}/{d=0} END{exit !(n>0&&s)}' "$ANT/infinity"; then
+      echo "o site anterior era ABERTO: NÃO volto para ele — o site novo (FECHADO) fica no ar. Chame o técnico"; exit 1
+    fi
+    echo "voltando os arquivos anteriores"
+    for f in "${GERADOS[@]}"; do
+      if [ -e "$ANT/$(basename "$f")" ]; then cp -p "$ANT/$(basename "$f")" "$f"; else rm -f "$f"; fi
+    done
+    if nginx -t -q; then systemctl reload nginx; echo "configuração anterior de volta e recarregada — confira o app (infinity-compose ps), o AOP no Cloudflare (chave Zone-level) e desafios do Cloudflare; chame o técnico"
+    else echo "ATENÇÃO: a configuração anterior não passa no nginx -t — chame o técnico"; fi
+    exit 1
+  fi
+  echo "conferido pelo Cloudflare: https://$DOMINIO/api/health responde"
+fi
 # revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior e deixa ALERTA). O comando
 # /usr/local/sbin/infinity-cloudflare-ips é instalado e conferido (sha256) pelo instalar-comandos.sh — não daqui.
 [ -x /usr/local/sbin/infinity-cloudflare-ips ] || echo "AVISO: rode o instalar-comandos.sh (falta o infinity-cloudflare-ips do cron)"
