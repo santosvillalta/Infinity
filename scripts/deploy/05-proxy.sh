@@ -187,8 +187,19 @@ systemctl reload nginx
 # revisão do #155 (M-1): conferência DEPOIS do reload, pelo Cloudflare (o caminho real, com o certificado AOP da zona). Falhou e
 # havia site anterior ⇒ volta os arquivos anteriores e recarrega (ex.: AOP ligado com a chave errada no Cloudflare)
 if [ -e "$ANT/infinity" ]; then
-  ok=""
-  for _ in 1 2 3; do curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health" && { ok=1; break; }; sleep 5; done
+  # incidente de 26/10/2026 (AOP): logo depois do reload os workers ANTIGOS ainda atendem e a conferência passava com o site
+  # já caído. Espera o reload valer e exige 3 acertos SEGUIDOS (5 s entre eles) no /api/health (200) E no webhook do Mercado
+  # Pago (GET ⇒ 403 do nginx: chegou ao site; 400 = o Cloudflare não apresentou o certificado do AOP)
+  sleep "${CONFERE_ESPERA:-10}"
+  seguidos=0
+  for _ in 1 2 3 4 5 6; do
+    h="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/health" || true)"
+    w="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/webhooks/mercadopago" || true)"
+    if [ "$h" = 200 ] && [ "$w" = 403 ]; then seguidos=$((seguidos + 1)); else seguidos=0; echo "conferência: /api/health=$h webhook=$w"; fi
+    [ "$seguidos" -ge 3 ] && break
+    sleep 5
+  done
+  ok=""; [ "$seguidos" -ge 3 ] && ok=1
   if [ -z "$ok" ]; then
     echo "o site NÃO respondeu pelo Cloudflare (https://$DOMINIO/api/health) depois do reload (AOP no Cloudflare, app/banco fora ou desafio do Cloudflare)"
     # revisão do #155 (N-1): numa rodada que FECHA (sem --aberto), nunca voltar para um site ANTERIOR ABERTO (sem senha de
@@ -204,7 +215,7 @@ if [ -e "$ANT/infinity" ]; then
     else echo "ATENÇÃO: a configuração anterior não passa no nginx -t — chame o técnico"; fi
     exit 1
   fi
-  echo "conferido pelo Cloudflare: https://$DOMINIO/api/health responde"
+  echo "conferido pelo Cloudflare (3 vezes seguidas): https://$DOMINIO/api/health responde e o webhook chega ao site"
 fi
 # revisão semanal das faixas do Cloudflare (falha = mantém a lista anterior e deixa ALERTA). O comando
 # /usr/local/sbin/infinity-cloudflare-ips é instalado e conferido (sha256) pelo instalar-comandos.sh — não daqui.

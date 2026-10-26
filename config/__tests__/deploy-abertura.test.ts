@@ -141,12 +141,12 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
     expect(proxy).toContain('[ "$#" -le 2 ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }');
     expect(proxy).toMatch(/bash "\$DIR\/cloudflare-ips\.sh" \\\n\s+\|\| \{ \[ -s \/etc\/nginx\/snippets\/cloudflare-real-ip\.conf \]/);
     const reload = proxy.indexOf("systemctl reload nginx\n");
-    const conf = proxy.indexOf('curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health"');
+    const conf = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
     expect(conf).toBeGreaterThan(reload);
     expect(proxy.slice(conf, conf + 1600)).toMatch(/cp -p "\$ANT/);
   });
   it("revisão do #155 (N-1): numa rodada que FECHA, a volta pós-reload NUNCA restaura um site anterior ABERTO (fechar não reabre)", () => {
-    const conf = proxy.indexOf('curl -fsS --max-time 10 -o /dev/null "https://$DOMINIO/api/health"');
+    const conf = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
     const guarda = proxy.indexOf('if [ -z "$ABRIR" ] && ! awk', conf);
     const volta = proxy.indexOf('cp -p "$ANT/$(basename "$f")" "$f"', conf);
     expect(guarda).toBeGreaterThan(conf);
@@ -162,5 +162,42 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
   });
   it("os dois scripts novos são instalados e conferidos pelo instalar-comandos.sh", () => {
     expect(readFileSync(D("instalar-comandos.sh"), "utf8")).toMatch(/nginx-fase\.sh aop-certificado\.sh\)/);
+  });
+});
+
+describe.skipIf(!TEM)("05-proxy.sh — conferência pós-reload espera o reload valer (incidente do AOP, 26/10/2026)", () => {
+  // o trecho REAL da conferência, rodado com curl e sleep FALSOS: o curl lê as respostas de um arquivo, uma por chamada
+  const proxy = readFileSync(D("05-proxy.sh"), "utf8");
+  const ini = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
+  const fim = proxy.indexOf('ok=""; [ "$seguidos" -ge 3 ] && ok=1');
+  const trecho = proxy.slice(ini, fim) + 'ok=""; [ "$seguidos" -ge 3 ] && ok=1\necho "OK=$ok"\n';
+  const roda = (respostas: string[]) => {
+    const bin = path.join(dir, "binc"); mkdirSync(bin, { recursive: true });
+    writeFileSync(path.join(dir, "respostas"), respostas.join("\n") + "\n");
+    writeFileSync(path.join(bin, "curl"), `#!/usr/bin/env bash\necho "curl" >> "${dir}/ordem"\nn=$(wc -l < "${dir}/chamadas" 2>/dev/null || echo 0); echo x >> "${dir}/chamadas"\nsed -n "$((n+1))p" "${dir}/respostas" | tr -d '\\n'\n`);
+    writeFileSync(path.join(bin, "sleep"), `#!/usr/bin/env bash\necho "sleep $1" >> "${dir}/ordem"\n`);
+    chmodSync(path.join(bin, "curl"), 0o755); chmodSync(path.join(bin, "sleep"), 0o755);
+    const r = spawnSync("bash", ["-c", `set -euo pipefail; DOMINIO=exemplo.test\n${trecho}`], { encoding: "utf8", env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+    return { out: `${r.stdout}${r.stderr}`, ordem: readFileSync(path.join(dir, "ordem"), "utf8").trim().split("\n") };
+  };
+  it("a primeira coisa é ESPERAR (sleep 10), antes de qualquer curl", () => {
+    expect(ini).toBeGreaterThan(proxy.indexOf("systemctl reload nginx\n"));
+    const r = roda(Array(12).fill("").map((_, i) => (i % 2 ? "403" : "200")));
+    expect(r.ordem[0]).toBe("sleep 10");
+    expect(r.out).toContain("OK=1");
+  });
+  it("respondeu certo e DEPOIS caiu (workers antigos e depois o AOP valendo) ⇒ NÃO aprova", () => {
+    const r = roda(["200", "403", "400", "400", "400", "400", "400", "400", "400", "400", "400", "400"]);
+    expect(r.out).toContain("OK=\n");
+  });
+  it("exige 3 acertos SEGUIDOS: uma falha no meio zera a contagem", () => {
+    const r = roda(["200", "403", "200", "403", "200", "400", "200", "403", "200", "403", "200", "403"]);
+    expect(r.out).toContain("OK=1");                                          // aprova só com os 3 seguidos do fim
+    const r2 = roda(["200", "403", "200", "403", "200", "400", "200", "403", "200", "403", "500", "403"]);
+    expect(r2.out).toContain("OK=\n");
+  });
+  it("o webhook tem de responder 403 do nginx (chegou ao site); 400 = Cloudflare sem o certificado do AOP ⇒ NÃO aprova", () => {
+    const r = roda(Array(12).fill("").map((_, i) => (i % 2 ? "400" : "200")));
+    expect(r.out).toContain("OK=\n");
   });
 });
