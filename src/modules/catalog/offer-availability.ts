@@ -24,3 +24,17 @@ export function offerAvailability(i: OfferStockInput): OfferAvailability {
 
 /** Comprável pela página: tem preço, não é só orçamento e há estoque (ou encomenda permitida). */
 export const offerPurchasable = (a: OfferAvailability) => a === "in_stock" || a === "backorder";
+
+/**
+ * Faixa pública do PRODUTO — cartão da vitrine e selo da página (Arquiteto 13). Mesma conta de `offerAvailability`: há estoque se
+ * o disponível (`getStock`, kit pelas peças) cobre a menor compra válida de ALGUMA oferta ativa. "Poucas unidades" quando o
+ * disponível está no mínimo do produto (ou em até 3). Preço não entra aqui: quem não tem preço já não é comprável no cartão.
+ */
+export type ProductAvailability = "in_stock" | "low_stock" | "out_of_stock" | "backorder" | "quote_only";
+export function productAvailability(i: { availableBaseUnits: number; saleMode: string; allowBackorder: boolean; stockMin: number;
+  offers: { packQty: number; minQty: number }[] }): ProductAvailability {
+  if (i.saleMode === "quote") return "quote_only";
+  const smallest = i.offers.length ? Math.min(...i.offers.map((o) => Math.max(1, o.minQty) * Math.max(1, o.packQty))) : 1;
+  if (i.availableBaseUnits < smallest) return i.allowBackorder ? "backorder" : "out_of_stock";
+  return i.availableBaseUnits <= Math.max(i.stockMin, 3) ? "low_stock" : "in_stock";
+}

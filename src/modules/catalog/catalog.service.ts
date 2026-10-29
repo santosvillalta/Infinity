@@ -12,7 +12,7 @@ import { realOrNull, toParagraphs } from "@/lib/text";
 import { baseUnitLabels, publicAvailabilityLabels } from "@config/labels";
 import { productPage } from "@config/storefront";
 import type { CatalogSort } from "./catalog.query";
-import { offerAvailability, offerPurchasable, type OfferAvailability } from "./offer-availability";
+import { offerAvailability, offerPurchasable, productAvailability, type OfferAvailability } from "./offer-availability";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { searchProducts, type SearchOutcome } from "@/modules/search/search.service";
 
@@ -258,14 +258,16 @@ export async function getPublicProductPage(slug: string) {
   const p = await findPublicProductBySlug(slug);
   if (!p) return null;
   // estoque e "aceita encomenda" são INTERNOS: usados só para derivar o estado de cada oferta (mesma fonte do carrinho)
-  const [stock, internal] = await Promise.all([getStock(p.id), db.product.findUnique({ where: { id: p.id }, select: { allowBackorder: true } })]);
+  const [stock, internal] = await Promise.all([getStock(p.id), db.product.findUnique({ where: { id: p.id }, select: { allowBackorder: true, stockMin: true } })]);
   const offers: PublicOffer[] = await Promise.all(p.offers.map(async (o) => {
     const price = await publicOfferPrice(o.id);
     const availability = offerAvailability({ availableBaseUnits: stock.available, saleMode: p.saleMode, allowBackorder: internal?.allowBackorder ?? false,
       offer: { packQty: o.packQty, minQty: o.minQty, isActive: true }, hasPrice: price !== null });
     return { id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, isDefault: o.isDefault, price, availability, purchasable: offerPurchasable(availability) };
   }));
-  const availability = await publicAvailability(p.id);
+  // selo da página: a MESMA regra do cartão (`publicAvailability`), com o mesmo retrato do estoque das ofertas acima
+  const availability = productAvailability({ availableBaseUnits: stock.available, saleMode: p.saleMode, allowBackorder: internal?.allowBackorder ?? false,
+    stockMin: internal?.stockMin ?? 0, offers: p.offers });
   const purchasableOffers = offers.filter((o) => o.price !== null);
   const leadTimeFallback = await getSetting<number>("shipping.default_lead_time_days", 0);
   return {

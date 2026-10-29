@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { getStock } from "@/modules/inventory/inventory.service";
+import { productAvailability, type ProductAvailability } from "@/modules/catalog/offer-availability";
 
 /**
  * Acesso PÚBLICO (loja). `select` explícito — NUNCA adicionar aqui: custos, margem, estoque exato,
@@ -44,11 +46,16 @@ export async function listPublicProducts(opts: { categoryId?: string; take?: num
 }
 
 /** Disponibilidade pública em FAIXA — nunca o número exato (regra 2). */
-export type PublicAvailability = "in_stock" | "low_stock" | "out_of_stock" | "backorder" | "quote_only";
+export type PublicAvailability = ProductAvailability;
+/**
+ * Fonte única do cartão (vitrine, catálogo, busca, relacionados) e do selo da página: o estoque de `getStock` — o mesmo do
+ * carrinho e da reserva; kit montado pelas peças conta pelas peças — e a regra de `productAvailability` (Arquiteto 13: antes lia o
+ * cache de estoque do próprio produto, sempre 0 no kit, e mostrava "Indisponível" com estoque).
+ */
 export async function publicAvailability(productId: string): Promise<PublicAvailability> {
-  const p = await db.product.findFirst({ where: { id: productId, ...publicWhere }, select: { saleMode: true, allowBackorder: true, stockOnHandCached: true, stockReservedCached: true, stockMin: true } });
+  const p = await db.product.findFirst({ where: { id: productId, ...publicWhere }, select: { saleMode: true, allowBackorder: true, stockMin: true,
+    offers: { where: { isActive: true }, select: { packQty: true, minQty: true } } } });
   if (!p || p.saleMode === "quote") return "quote_only";
-  const available = p.stockOnHandCached - p.stockReservedCached;
-  if (available <= 0) return p.allowBackorder ? "backorder" : "out_of_stock";
-  return available <= Math.max(p.stockMin, 3) ? "low_stock" : "in_stock";
+  const { available } = await getStock(productId);
+  return productAvailability({ availableBaseUnits: available, saleMode: p.saleMode, allowBackorder: p.allowBackorder, stockMin: p.stockMin, offers: p.offers });
 }
