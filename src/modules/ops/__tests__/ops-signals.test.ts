@@ -64,7 +64,7 @@ describe("quem dispara", () => {
       const p = new MelhorEnvioProvider("token-falso", false, (async () => new Response("{}", { status })) as unknown as typeof fetch, "Loja <no-reply@exemplo.com>");
       expect(await p.quote(input as never)).toEqual([]);
     }
-    expect(writes.map((w) => [w.action, w.after.status])).toEqual([["ops.shipping_auth_failed", 401]]);   // o 403 caiu na mesma janela de 5 min
+    await vi.waitFor(() => expect(writes.map((w) => [w.action, w.after.status])).toEqual([["ops.shipping_auth_failed", 401]]));   // o 403 caiu na mesma janela de 5 min
   });
   it("webhook: 401 (assinatura) → ops.webhook_rejected; exceção → ops.webhook_error; respostas ao Mercado Pago iguais", async () => {
     const { handleWebhook } = await import("@/modules/payments/payments.service");
@@ -77,14 +77,36 @@ describe("quem dispara", () => {
     expect((await POST(req())).status).toBe(401);
     expect((await POST(req())).status).toBe(200);
     expect((await POST(req())).status).toBe(500);
-    expect(writes.map((w) => w.action)).toEqual(["ops.webhook_rejected", "ops.webhook_error"]);
+    // o sinal é gravado SEM a resposta esperar (M-1 do #163): espera a gravação acontecer
+    await vi.waitFor(() => expect(writes.map((w) => w.action)).toEqual(["ops.webhook_rejected", "ops.webhook_error"]));
   });
+  it("revisão do #163, M-1: com o banco TRAVADO (auditoria que nunca responde), webhook, Melhor Envio e o gancho do Next NÃO esperam o sinal", async () => {
+    const { audit } = await import("@/modules/audit/audit.service");
+    vi.mocked(audit).mockImplementation(() => new Promise<never>(() => undefined));   // banco fora: a gravação nunca termina
+    const { handleWebhook } = await import("@/modules/payments/payments.service");
+    vi.mocked(handleWebhook).mockResolvedValueOnce({ accepted: false, duplicated: false, processed: false, reason: "assinatura inválida", httpStatus: 401 } as never)
+      .mockRejectedValueOnce(new Error("banco"));
+    const { POST } = await import("@/app/api/webhooks/mercadopago/route");
+    const { NextRequest } = await import("next/server");
+    const { MelhorEnvioProvider } = await import("@/integrations/shipping/melhorenvio/melhorenvio-provider");
+    const { onRequestError } = await import("@/instrumentation");
+    const req = () => new NextRequest("https://loja.exemplo.com/api/webhooks/mercadopago?data.id=1&type=payment", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<"TRAVOU">((r) => setTimeout(() => r("TRAVOU"), 3000))]);
+    expect(((await within(POST(req()))) as Response).status).toBe(401);
+    expect(((await within(POST(req()))) as Response).status).toBe(500);
+    const p = new MelhorEnvioProvider("token-falso", false, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch, "Loja <no-reply@exemplo.com>");
+    expect(await within(p.quote({ originZip: "01001000", destinationZip: "20040002", packages: [] } as never))).toEqual([]);
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    expect(await within(onRequestError(new Error("x"), { path: "/", method: "GET", headers: {} }, { routePath: "/", routeType: "render" }))).toBeUndefined();
+    vi.unstubAllEnvs();
+    vi.mocked(audit).mockImplementation(async (i: { action: string; after: Record<string, unknown> }) => { writes.push({ action: i.action, after: i.after }); return "id"; });
+  }, 30_000);
   it("Next: erro de requisição → ops.http_5xx com a ROTA-PADRÃO (nunca o endereço real)", async () => {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     const { onRequestError } = await import("@/instrumentation");
     await onRequestError(new Error("boom"), { path: "/produto/abajur-led?cupom=SEGREDO", method: "GET", headers: {} }, { routerKind: "App Router", routePath: "/produto/[slug]", routeType: "render", renderSource: "react-server-components", revalidateReason: undefined, renderType: "dynamic" });
     vi.unstubAllEnvs();
-    expect(writes.map((w) => [w.action, w.after.key])).toEqual([["ops.http_5xx", "/produto/[slug]"]]);
+    await vi.waitFor(() => expect(writes.map((w) => [w.action, w.after.key])).toEqual([["ops.http_5xx", "/produto/[slug]"]]));
     expect(JSON.stringify(writes)).not.toContain("SEGREDO");
   });
 });

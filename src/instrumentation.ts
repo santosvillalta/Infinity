@@ -14,7 +14,8 @@ export async function onRequestError(_error: unknown, _request: { path: string; 
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   try {
     const { recordOpsSignal } = await import("./modules/ops/ops-signals");
-    await recordOpsSignal("http_5xx", { key: typeof context?.routePath === "string" ? context.routePath : "?" });
+    // revisão do #163, M-1: `void` — não espera a gravação (banco fora = timeout do Prisma); o sinal nunca lança
+    void recordOpsSignal("http_5xx", { key: typeof context?.routePath === "string" ? context.routePath : "?" });
   } catch { /* o alerta nunca derruba a resposta */ }
 }
 

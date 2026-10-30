@@ -171,6 +171,9 @@ Barato: sem serviço novo, sem custo, sem migration. Loja no ar desde 26/10 só 
 3. **Contra enxurrada** (`src/modules/ops/ops-signals.ts`): cada sinal `ops.*` grava **uma** linha de auditoria por sinal e chave (job, rota)
    a cada **5 min por processo**, com a contagem do que veio no meio (`after.count`). Um robô martelando o webhook ou um erro em laço nunca
    enche a auditoria; o e-mail soma as contagens. Nunca lança: falha ao gravar (banco fora) só some — o UptimeRobot cobre a loja inteira fora.
+   **Nunca é esperado** no caminho do cliente (revisão do #163, M-1): o webhook, a cotação do Melhor Envio e o gancho de erro do Next
+   chamam com `void` — com o banco fora, a resposta ao Mercado Pago não espera o timeout do Prisma (teste com a auditoria travada). Só o
+   worker (job com erro) e o serviço de backup esperam, fora de qualquer resposta.
 
 **O que o e-mail leva.** Só o resumo "N × motivo", a hora e, por linha, o nome do job ou a rota-padrão e o código HTTP — nada de corpo
 de pedido, e-mail, IP, token, mensagem de erro crua (pode ter dado de cliente). Botão: **Status da loja** (`/admin/status`).
@@ -192,8 +195,9 @@ do Melhor Envio (só registra no 401/403; o resultado continua `[]`). Sem migrat
 
 **Conferir depois do deploy (antes de gravar `ALERTS_CONFIGURED_AT`).** Com o destino dos alertas preenchido em Empresa: de fora, mandar
 avisos falsos ao webhook (sem assinatura: o Mercado Pago não é tocado, a loja responde 401 como sempre), com o comando abaixo — **duas
-vezes agora e uma terceira 5 minutos depois** (a 1ª grava a linha; as do meio só contam e entram na linha seguinte, que só sai depois de
-5 min — é a trava contra enxurrada):
+vezes agora e uma terceira pelo menos 5 minutos CRAVADOS depois da 1ª** (marque no relógio; na dúvida, espere 6 min — com 4 min 59 s a
+terceira só conta e não grava, e o e-mail não vem). A 1ª grava a linha; as do meio só contam e entram na linha seguinte, que só sai
+depois de 5 min — é a trava contra enxurrada:
 `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "https://<domínio>/api/webhooks/mercadopago?type=payment&data.id=1"`
 (cada vez imprime `401`). Em até ~2 min depois da terceira, chega o e-mail "Atenção na operação da loja" com "aviso do Mercado Pago
 recusado" (3 na soma). Junto com o UptimeRobot (V-60) e os alertas de segurança, isso cobre a lista do R-23; aí o técnico grava

@@ -58,7 +58,8 @@ export class MelhorEnvioProvider implements ShippingProvider {
       if (!res.ok) {
         // token vencido ou apagado (401/403): antes caía em silêncio para a tabela/retirada — agora vira o alerta de operação (R-23, §9).
         // Provedor fora (5xx) não é token: segue só o fallback. O sinal nunca lança e grava no máximo 1 linha a cada 5 min.
-        if (res.status === 401 || res.status === 403) await recordOpsSignal("shipping_auth_failed", { key: "melhorenvio", status: res.status });
+        // `void` (revisão do #163, M-1): a cotação do checkout nunca espera a gravação do sinal
+        if (res.status === 401 || res.status === 403) void recordOpsSignal("shipping_auth_failed", { key: "melhorenvio", status: res.status });
         return [];
       }
       const data = (await res.json()) as ApiService[];

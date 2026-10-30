@@ -27,13 +27,14 @@ export async function POST(req: NextRequest) {
     const r = await handleWebhook("mercadopago", headers, rawBody, query);
     if (!r.accepted) console.warn(`webhook mercadopago recusado: ${r.reason ?? "?"}`);
     // R-23 (ALERTAS_SEGURANCA_EMAIL.md §9): assinatura recusada vira sinal de operação (chave secreta errada = pagamentos sem aviso);
-    // só o fato e o código — a resposta ao Mercado Pago não muda. O sinal nunca lança e grava no máximo 1 linha a cada 5 min
-    if (r.httpStatus === 401) await recordOpsSignal("webhook_rejected", { key: "mercadopago", status: 401 });
+    // só o fato e o código — a resposta ao Mercado Pago não muda nem ESPERA (revisão do #163, M-1: `void`; com o banco fora a gravação
+    // esperaria o timeout do Prisma). O sinal nunca lança e grava no máximo 1 linha a cada 5 min
+    if (r.httpStatus === 401) void recordOpsSignal("webhook_rejected", { key: "mercadopago", status: 401 });
     const { httpStatus, ...body } = r;
     return NextResponse.json({ accepted: body.accepted, duplicated: body.duplicated, processed: body.processed, ...(body.reason ? { reason: body.reason } : {}) }, { status: httpStatus });
   } catch (e) {
     console.error(`webhook mercadopago: falha ao processar (${e instanceof Error ? e.name : "erro"})`);
-    await recordOpsSignal("webhook_error", { key: "mercadopago", status: 500 });
+    void recordOpsSignal("webhook_error", { key: "mercadopago", status: 500 });   // aqui o banco provavelmente está fora: nunca esperar
     return NextResponse.json({ accepted: false }, { status: 500 });
   }
 }
