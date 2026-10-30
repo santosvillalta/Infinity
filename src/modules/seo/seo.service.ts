@@ -75,6 +75,8 @@ export function clamp(text: string | null | undefined, max: number) {
 
 // ------------------------------------------------------------------ metadata
 /** Imagem de compartilhamento PADRÃO (1200×630, logo oficial sobre o fundo da marca): usada quando a página não tem foto própria. */
+/** Logo quadrado (512×512, zona segura) da Organization no JSON-LD quando o painel não define `seo.logo_url`. */
+export const DEFAULT_LOGO_PATH = "/brand/icon-512.png";
 export const DEFAULT_OG_IMAGE = { url: "/brand/og-infinity.png", alt: "Infinity Technology" } as const;
 
 type PageMetaInput = {
@@ -278,7 +280,7 @@ export function organizationFromData(d: OrganizationData): Json {
     name: d.name, url: absoluteUrl("/"),
     legalName: d.legalName, taxID: d.cnpj, address, email: d.email,
     telephone: d.whatsappDigits ? `+${e164Br(d.whatsappDigits)}` : null,
-    logo: logoUrl(d.logoUrl),
+    logo: logoUrl(d.logoUrl) ?? absoluteUrl(DEFAULT_LOGO_PATH),   // `seo.logo_url` (painel) sobrescreve; vazia/inválida cai no ícone quadrado da marca
     areaServed: d.areasServed, sameAs: d.sameAs,
   });
 }

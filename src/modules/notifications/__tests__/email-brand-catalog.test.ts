@@ -28,7 +28,7 @@ const links = (html: string) => [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)]
 /** O que TODO e-mail da loja precisa ter. */
 function expectBranded(label: string, e: RenderedEmail, contacts = true) {
   expect(e.subject, label).toBeTruthy();
-  for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(e.html, `${label} faixa RGB`).toContain(c);
+  for (const c of ["#ff3355", "#1fe07a", "#2d6bff"]) expect(e.html, `${label} faixa RGB`).toContain(c);
   expect(e.html, `${label} nome da marca`).toContain("Infinity");
   expect(e.html, `${label} modo escuro`).toContain("prefers-color-scheme: dark");
   expect(e.html, `${label} 600 px`).toContain("max-width:600px");
@@ -73,7 +73,7 @@ describe("pedido: os seis avisos", () => {
     for (const kind of ["order_refunded", "order_cancelled"] as const) {
       const e = orderEmail(kind, order, channels, brand);
       expect(e.html + e.text, kind).not.toMatch(contacts);
-      expect(e.html, kind).toContain("#ff4a5a");                             // o layout sai igual: só os contatos somem
+      expect(e.html, kind).toContain("#ff3355");                             // o layout sai igual: só os contatos somem
       expect(e.text, kind).toContain("Infinity Technology");
       const semMarca = orderEmail(kind, order, channels);                     // caminho sem marca explícita: o canal dos parâmetros também não entra
       expect(semMarca.html + semMarca.text, kind).not.toMatch(contacts);
@@ -146,7 +146,7 @@ describe("código de acesso e segurança da conta", () => {
       expect(await p).toBe(true);
       expect(contactReads.n).toBe(0);
       expect(captured.at(-1)!.subject).toBe(subject);
-      expect(captured.at(-1)!.html).toContain("#19c37d");
+      expect(captured.at(-1)!.html).toContain("#1fe07a");
       expect(captured.at(-1)!.html + captured.at(-1)!.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
     });
   }

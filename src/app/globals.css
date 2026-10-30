@@ -151,6 +151,7 @@ body { background: var(--background); color: var(--foreground); }
   --st-r: #ff3355;
   --st-g: #1fe07a;
   --st-b: #2d6bff;
+  --st-g-ui: #0f7a4f;   /* verde de INTERFACE (indicadores, etapas, selo "Disponível"): ≥ 3:1 sobre o claro; o verde vivo #1fe07a fica na logo e na linha RGB */
   --st-rgb: linear-gradient(90deg, var(--st-r), var(--st-g) 50%, var(--st-b));
   --st-shadow: 0 1px 2px rgb(22 24 29 / 0.04), 0 12px 32px -12px rgb(22 24 29 / 0.18);
   --st-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -167,6 +168,7 @@ body { background: var(--background); color: var(--foreground); }
     --st-muted: #a2a6ae;
     --st-line: #26282e;
     --st-line-strong: #383b43;
+    --st-g-ui: #1fe07a;
     --st-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
   }
 }

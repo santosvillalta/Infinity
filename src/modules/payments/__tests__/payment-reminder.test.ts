@@ -102,7 +102,7 @@ describe("texto do e-mail", () => {
   it("layout único da marca (identidade dos e-mails): botão para o pedido, frases e ordem de antes no texto, contatos de Empresa no rodapé, só links do site", () => {
     const brand = buildBrand({ name: "Infinity Technology", whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000", email: "contato@loja.exemplo.com" }, base.site);
     const conta = paymentReminderEmail({ ...base, inAccount: true, brand });
-    for (const c of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-scheme: dark", "max-width:600px"]) expect(conta.html, c).toContain(c);
+    for (const c of ["#ff3355", "#1fe07a", "#2d6bff", "prefers-color-scheme: dark", "max-width:600px"]) expect(conta.html, c).toContain(c);
     expect(conta.html).toMatch(/<a href="https:\/\/loja\.exemplo\.com\/minha-conta\/pedidos\/1234"[^>]*>Pagar pedido<\/a>/);
     expect(conta.text).toContain(["Para pagar, abra o pedido na sua conta:", "https://loja.exemplo.com/minha-conta/pedidos/1234"].join("\n"));
     expect(conta.text.indexOf("Olá, Maria!")).toBeLessThan(conta.text.indexOf("Seus itens estão separados"));

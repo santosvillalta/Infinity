@@ -73,3 +73,21 @@ describe("componente BrandLogo", () => {
     expect(read("src/components/store/brand.tsx")).not.toMatch(/linearGradient|BrandMark|BrandName/);
   });
 });
+
+describe("cores de interface (verde da marca só na logo)", () => {
+  const css = read("src/app/globals.css");
+  const lum = (hex: string) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  it("--st-g-ui: ≥ 3:1 (elemento gráfico) e ✓ branco ≥ 4,5:1 no claro; ≥ 3:1 no escuro; o verde vivo não serve (1,75:1)", () => {
+    expect(css).toMatch(/--st-g-ui: #0f7a4f;/); expect(css).toMatch(/--st-g-ui: #1fe07a;/);
+    expect(ratio("#0f7a4f", "#ffffff")).toBeGreaterThanOrEqual(4.5); expect(ratio("#0f7a4f", "#f6f6f3")).toBeGreaterThanOrEqual(3);
+    expect(ratio("#1fe07a", "#16171b")).toBeGreaterThanOrEqual(3);
+    expect(ratio("#1fe07a", "#ffffff")).toBeLessThan(3);
+  });
+  it("nenhum indicador de interface usa o verde vivo (--st-g) direto: etapas, ✓, ponto \"Disponível\", ícones de sucesso", () => {
+    for (const f of ["src/components/store/account/order-ui.tsx", "src/components/store/checkout/checkout-flow.tsx", "src/components/store/guided-form.tsx", "src/components/store/maintenance/maintenance-wizard.tsx",
+      "src/components/store/product/purchase-panel.tsx", "src/components/store/product-tile.tsx", "src/components/store/quote/quote-request-wizard.tsx", "src/app/(storefront)/carrinho/page.tsx"])
+      expect(read(f), f).not.toMatch(/var(--st-g)/);
+  });
+  it("e-mails na paleta da marca", () => { expect(read("src/modules/notifications/email-layout.ts")).toContain('r: "#ff3355", g: "#1fe07a", b: "#2d6bff"'); });
+});

@@ -12,11 +12,11 @@ import { ItemThumb } from "./item-thumb";
 const TONE: Record<Tone, string> = {
   neutral: "bg-st-soft text-st-ink",
   info: "bg-[color-mix(in_srgb,var(--st-b)_14%,transparent)] text-st-ink",
-  success: "bg-[color-mix(in_srgb,var(--st-g)_18%,transparent)] text-st-ink",
+  success: "bg-[color-mix(in_srgb,var(--st-g-ui)_18%,transparent)] text-st-ink",
   warning: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   danger: "bg-red-100 text-red-950 dark:bg-red-950 dark:text-red-100",
 };
-const DOT: Record<Tone, string> = { neutral: "bg-st-line-strong", info: "bg-[var(--st-b)]", success: "bg-[var(--st-g)]", warning: "bg-amber-500", danger: "bg-red-600" };
+const DOT: Record<Tone, string> = { neutral: "bg-st-line-strong", info: "bg-[var(--st-b)]", success: "bg-[var(--st-g-ui)]", warning: "bg-amber-500", danger: "bg-red-600" };
 
 export const dateBR = (d: Date, withTime = false) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: withTime ? "short" : "medium", ...(withTime ? { timeStyle: "short" } : {}) });
 
@@ -77,7 +77,7 @@ export function OrderCard({ o, headingLevel = 3 }: { o: CustomerOrderSummaryDTO;
 export function OrderSteps({ steps }: { steps: CustomerOrderDetailDTO["steps"] }) {
   return (<ol className="grid gap-3 sm:grid-cols-5 sm:gap-2">
     {steps.map((s) => (<li key={s.key} className="flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
-      <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${s.state === "done" ? "border-[var(--st-g)] bg-[var(--st-g)] text-white" : s.state === "current" ? "border-st-ink text-st-ink" : "border-st-line text-st-muted"}`}>
+      <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${s.state === "done" ? "border-[var(--st-g-ui)] bg-[var(--st-g-ui)] text-white" : s.state === "current" ? "border-st-ink text-st-ink" : "border-st-line text-st-muted"}`}>
         {s.state === "done" ? <Check className="h-4 w-4" strokeWidth={3} /> : s.state === "current" ? <CircleDot className="h-4 w-4" /> : s.state === "stopped" ? <X className="h-4 w-4" /> : null}</span>
       <span className="text-sm leading-tight"><span className={`block ${s.state === "todo" || s.state === "stopped" ? "text-st-muted" : "font-medium"}`}>{s.label}</span>
         <span className="block text-xs text-st-muted">{s.state === "done" ? (s.detail ?? "Concluído") : s.state === "current" ? (s.detail ?? "Em andamento") : s.state === "stopped" ? "Interrompido" : "Aguardando"}</span></span>

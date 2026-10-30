@@ -114,7 +114,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
   const marca = (compact: boolean) => (
     <Link href="/admin" className={cn("flex min-w-0 items-center gap-2", compact && "sr-only")}>
       {/* prévia UI/UX: mesma marca da loja (∞ com traço RGB) em vez do "∞" em texto */}
-      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ad-raised ring-1 ring-ad-line"><BrandLogo variant="simbolo" className="h-auto w-6" /></span>
+      <span aria-hidden="true" className="grid h-8 w-11 shrink-0 place-items-center rounded-lg bg-ad-raised ring-1 ring-ad-line"><BrandLogo variant="simbolo" className="h-auto w-9" /></span>
       <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{storeName}</span><span className="block text-[11px] text-ad-muted">Painel</span></span>
     </Link>
   );

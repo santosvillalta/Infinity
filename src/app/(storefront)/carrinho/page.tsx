@@ -15,7 +15,7 @@ import { SafeImg } from "@/components/store/safe-img";
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
 export const metadata = { title: "Carrinho", robots: { index: false } };
 
-const DOT: Record<CartLine["availabilityLabel"], string> = { "Disponível": "bg-[var(--st-g)]", "Poucas unidades": "bg-amber-500", "Indisponível": "bg-amber-600", "Sob encomenda": "bg-st-line-strong", "Sob consulta": "bg-st-line-strong" };
+const DOT: Record<CartLine["availabilityLabel"], string> = { "Disponível": "bg-[var(--st-g-ui)]", "Poucas unidades": "bg-amber-500", "Indisponível": "bg-amber-600", "Sob encomenda": "bg-st-line-strong", "Sob consulta": "bg-st-line-strong" };
 
 /**
  * Carrinho (24B.1). Tudo vem de `getCart` (recalculado no servidor a cada leitura): preço, subtotal, cupom,

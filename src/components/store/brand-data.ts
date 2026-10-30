@@ -1,4 +1,4 @@
-/** GERADO a partir do SVG oficial da marca (public/brand/*.svg). Não editar à mão: refazer os números deste arquivo = redesenhar a marca. */
+/** GERADO por scripts/dev/generate-brand-assets.mjs a partir do SVG oficial da marca (scripts/dev/brand-source). Não editar à mão: rode o gerador. */
 export type BrandTone = "r" | "g" | "b" | "ink" | "tech";
 export type BrandPath = { d: string; c: BrandTone; t?: string; w?: number };
 export const BRAND_COLORS = {"r":"#FF3355","g":"#1FE07A","b":"#2D6BFF"} as const;

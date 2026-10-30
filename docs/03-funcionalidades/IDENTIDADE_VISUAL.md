@@ -1,6 +1,6 @@
 # Identidade visual — logo oficial (Visual 4)
 
-Nota: `scripts/dev/generate-email-mark.mjs` gerava o selo antigo do e-mail e NÃO foi alterado (fora do escopo); o selo novo vem do SVG oficial.
+Gerador: `node scripts/dev/generate-brand-assets.mjs` refaz TODOS os arquivos abaixo a partir do SVG oficial guardado em `scripts/dev/brand-source/` (substitui o antigo `generate-email-mark.mjs`).
 
 Fonte: SVG oficial do dono (`infinity-horizontal-fundo-claro.svg`) e a folha de referência dele. A marca **não foi redesenhada**: as
 variações recompõem os mesmos grupos do oficial (símbolo ∞ com contorno vermelho/verde/azul, "infinity" com os três pingos,
@@ -21,14 +21,16 @@ Cores da marca: `#FF3355`, `#1FE07A`, `#2D6BFF`.
 | Selo do e-mail (80×50 = 2× de 40×25) | `public/email/infinity-mark.png` — mesmo caminho de antes (regra do nginx `/email/*.png` e teste R-112 intactos) |
 
 ## Onde a marca aparece
-Topo (claro e escuro; `compacta`), rodapé (`horizontal`), 404 raiz, tela de entrada do painel (`horizontal`), cabeçalho do painel
-(`simbolo`), e-mails (selo escuro com o ∞ + nome em texto, legível no e-mail claro e no escuro).
+Topo (claro e escuro; `compacta`), rodapé (`compacta`: o "technology" da versão horizontal fica ilegível abaixo de ~56 px de altura), 404 raiz, tela de entrada do painel (`horizontal`), cabeçalho do painel
+(`simbolo`), JSON-LD `Organization.logo` (padrão `/brand/icon-512.png`; `seo.logo_url` do painel sobrescreve), e-mails (selo escuro com o ∞ + nome em texto, legível no e-mail claro e no escuro).
 Acessibilidade: `role="img"` + `aria-label="Infinity Technology"`; no topo o link tem `aria-label` "<nome> — início".
 
 ## Cores de destaque
-`--st-r/g/b` (loja) e `--ad-rgb` (painel) passaram para as três cores da marca (linha RGB, pontinhos, ponto "Disponível"). Nenhum texto
-depende delas além do ícone `st-brand-icon` (azul, contraste melhor que o anterior). Os ícones verdes fixos (`#19c37d`) da página de
-Manutenção ficaram como estavam.
+`--st-r/g/b` (loja) e `--ad-rgb` (painel) passaram para as três cores da marca: ficam na logo, na linha RGB, nos pontinhos decorativos e no
+azul do ícone `st-brand-icon` (4,5:1, melhor que o anterior). **Verde de interface:** o verde vivo `#1FE07A` dá só 1,75:1 sobre o claro,
+então indicadores (etapas concluídas, ✓ do pedido, ponto "Disponível", ícones de sucesso) usam `--st-g-ui` (`#0F7A4F` no claro, ≥ 5:1;
+`#1FE07A` no escuro). E-mails: faixa RGB e "∞" de reserva na mesma paleta (`email-layout.ts`). Os ícones verdes fixos (`#19c37d`) da página de
+Manutenção e do cartão de trabalhos ficaram como estavam.
 
 ## Rollback
 Reverter o commit: volta `brand.tsx`, o CSS, os ícones e a imagem do e-mail. Sem banco, sem migration. E-mails já enviados apontam
@@ -36,4 +38,4 @@ para o mesmo `/email/infinity-mark.png` (passam a mostrar a imagem vigente).
 
 ## Não coberto
 Versão com slogan (usa fonte monoespaçada que não está no SVG oficial — precisa do arquivo/fonte do designer); manifesto PWA;
-`seo.logo_url` (configuração do painel para o JSON-LD, continua vazia até o dono preencher — pode apontar para `/brand/icon-512.png`).
+Plano white-label (pós-lançamento): o vetor da marca é fixo "Infinity Technology"; `contact.name` continua só no `aria-label`/título. Para outra loja, regerar os arquivos com o SVG do cliente.

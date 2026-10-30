@@ -54,7 +54,7 @@ export function ProductTile({ item }: { item: TileItem }) {
       <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pt-3">
         {item.demo ? <span className="text-sm text-st-muted">Preço a definir</span> : <Price cents={item.priceCents} regular={item.regularCents} onSale={item.onSale} />}
         {item.availabilityLabel && <span className="inline-flex items-center gap-1.5 text-xs text-st-muted">
-          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${item.purchasable ? "bg-[var(--st-g)]" : "bg-st-line-strong"}`} />{item.availabilityLabel}</span>}
+          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${item.purchasable ? "bg-[var(--st-g-ui)]" : "bg-st-line-strong"}`} />{item.availabilityLabel}</span>}
       </div>
     </div>
   </Link>);
