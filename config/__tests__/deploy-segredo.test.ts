@@ -71,6 +71,32 @@ describe("definir-segredo.sh — lista fechada", () => {
       expect(envFile()).toContain("ME_SANDBOX='true'");
     });
 
+    // R-04 §13 (backup no Google Drive): os comandos do PC mostram "NOME=valor"; colar a linha inteira ou o valor errado só falharia de madrugada
+    const PUB = `infbk1pub:${"A".repeat(43)}`;
+    for (const [nome, ruim, msg] of [
+      ["BACKUP_PUBLIC_KEY", `BACKUP_PUBLIC_KEY=${PUB}`, "cole só o valor"],
+      ["BACKUP_GDRIVE_REFRESH_TOKEN", "BACKUP_GDRIVE_REFRESH_TOKEN=1//0token-falso", "cole só o valor"],
+      ["BACKUP_PUBLIC_KEY", "infbk1pub:curta", "começa com infbk1pub:"],
+      // montado por partes (como no #155): o literal inteiro casa com o padrão de credencial do export.sh, que aborta
+      ["BACKUP_PUBLIC_KEY", ["-----BEGIN", "PRIVATE KEY-----"].join(" "), "começa com infbk1pub:"],
+      ["BACKUP_GDRIVE_FOLDER_ID", "https://drive.google.com/drive/folders/abc123", "sem endereço"],
+      ["BACKUP_GDRIVE_CLIENT_ID", "GOCSPX-isto-e-a-chave-secreta", "googleusercontent"],
+    ] as const) {
+      it(`${nome}='${ruim.slice(0, 30)}…' ⇒ recusa, nada muda`, () => {
+        const r = runTty(nome, ruim);
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toContain(msg);
+        expect(envFile()).toBe(BASE);
+      });
+    }
+    it("valores certos do backup no Drive são gravados", () => {
+      for (const [nome, ok] of [["BACKUP_PUBLIC_KEY", PUB], ["BACKUP_GDRIVE_FOLDER_ID", "1AbC_dEf-123"], ["BACKUP_GDRIVE_CLIENT_ID", "123-abc.apps.googleusercontent.com"]] as const) {
+        const r = runTty(nome, ok);
+        expect(r.code, r.out).toBe(0);
+        expect(envFile()).toContain(`${nome}='${ok}'`);
+      }
+    });
+
     for (const ruim of ["False", "FALSE", "nao", "0", "off", "falso"]) {
       it(`ME_SANDBOX='${ruim}' ⇒ recusa, nada muda (o app só entende true/false)`, () => {
         const r = runTty("ME_SANDBOX", ruim);

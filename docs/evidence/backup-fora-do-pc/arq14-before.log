@@ -1,0 +1,21 @@
+# R-04 §13 (Arquiteto 14) — ANTES da correção, em c6586131 + só o teste novo
+      Tests  6 failed (6)
+     → createBackupFolder is not a function
+     → exchangeCodeForTokens is not a function
+     → oauthClientFrom is not a function
+   × G-1 — a troca do código devolve também o token de acesso (para criar a pasta) > devolve refresh + access; escopo diferente de drive.file continua recusado 10ms
+   × G-1 — createBackupFolder: a pasta é criada PELO APP (senão o drive.file não a enxerga) > cria uma pasta (mimeType de pasta), com o token de acesso, e devolve o id 1ms
+   × G-1 — createBackupFolder: a pasta é criada PELO APP (senão o drive.file não a enxerga) > resposta sem id válido ou erro do Google → falha clara, sem vazar o token 1ms
+   × G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > com as variáveis: usa as variáveis e não pergunta 1ms
+   × G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > sem as variáveis e com terminal: pergunta o ID (visível) e o segredo (sem eco) 1ms
+   × G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > sem as variáveis e sem terminal (ou resposta vazia): recusa com o que falta 1ms
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-1 — a troca do código devolve também o token de acesso (para criar a pasta) > devolve refresh + access; escopo diferente de drive.file continua recusado
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-1 — createBackupFolder: a pasta é criada PELO APP (senão o drive.file não a enxerga) > cria uma pasta (mimeType de pasta), com o token de acesso, e devolve o id
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-1 — createBackupFolder: a pasta é criada PELO APP (senão o drive.file não a enxerga) > resposta sem id válido ou erro do Google → falha clara, sem vazar o token
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > com as variáveis: usa as variáveis e não pergunta
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > sem as variáveis e com terminal: pergunta o ID (visível) e o segredo (sem eco)
+ FAIL  src/integrations/backup/__tests__/gdrive-first-use.test.ts > G-2 — credenciais do cliente OAuth sem passar pelo histórico do PowerShell > sem as variáveis e sem terminal (ou resposta vazia): recusa com o que falta
+TypeError: createBackupFolder is not a function
+TypeError: exchangeCodeForTokens is not a function
+TypeError: oauthClientFrom is not a function
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯

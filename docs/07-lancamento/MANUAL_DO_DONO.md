@@ -489,9 +489,12 @@ O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `
    "gravação condicional" (o técnico confere; por exemplo AWS S3 ou Cloudflare R2). Alternativa mais simples: uma pasta no **seu
    Google Drive** — mas o Drive **não tem** bloqueio de objeto: quem invadir o servidor consegue apagar as cópias que o sistema criou
    (elas vão para a lixeira, e o invasor também pode esvaziá-la). Com o Drive, a prontidão fica em **aviso**, não em verde.
-2. **Se for o Google Drive:** o técnico cria um aplicativo do tipo **"App para computador"** no Google Cloud (só com a permissão de
-   arquivos criados pelo app), roda no computador dele `pnpm ops:backup-gdrive-auth`, **você** entra na sua conta Google e autoriza,
-   e o comando mostra o código (`BACKUP_GDRIVE_REFRESH_TOKEN`) que vai para o servidor. Se alguém autorizar com acesso ao Drive
+2. **Se for o Google Drive** (a sua escolha de 26/10; passo a passo clique a clique em
+   [`GUIA_BACKUP_GOOGLE_DRIVE.md`](GUIA_BACKUP_GOOGLE_DRIVE.md)): cria-se um aplicativo do tipo **"App para computador"** no Google
+   Cloud (só com a permissão de arquivos criados pelo app, **publicado** — em "teste" a autorização vence em 7 dias), roda-se no seu
+   computador `pnpm ops:backup-gdrive-auth`, **você** entra na sua conta Google e autoriza, e o comando **cria a pasta** do backup no seu
+   Drive e mostra o código (`BACKUP_GDRIVE_REFRESH_TOKEN`) e o número da pasta (`BACKUP_GDRIVE_FOLDER_ID`) que vão para o servidor.
+   A pasta tem de ser a que o comando criou: uma pasta feita à mão o sistema não enxerga. Se alguém autorizar com acesso ao Drive
    inteiro, o servidor recusa.
 3. **Gerar a chave no SEU computador** (nunca no servidor), **fora da pasta do projeto** — por exemplo em Documentos ou num pendrive:
    o técnico roda `pnpm ops:backup-keygen <Documentos>\infinity-backup`. O comando **gera a senha** e a mostra **uma vez**: anote
@@ -505,7 +508,8 @@ O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `
 
 **Todo dia (você não faz nada).** Na tela de prontidão, "Backup do dia fora do servidor" fica verde. Se ficar vermelho (mais de 36 horas
 sem cópia, cópia sem os arquivos, ou a chave pública do servidor trocada sem ninguém ter pedido), avise o técnico — chave trocada sem
-pedido é sinal de invasão.
+pedido é sinal de invasão. **Essa tela não avisa sozinha:** o técnico olha a prontidão (`infinity-prontidao`) toda segunda-feira. Com o
+alerta de operação por e-mail (R-23) no ar, uma falha do backup também chega no seu e-mail — mesmo assim, mantenha a olhada semanal.
 
 **A cada 3 meses: o teste de restauração (com o técnico, no computador DELE ou no seu — nunca no servidor; cerca de 30 minutos).**
 1. Pegue a cópia mais recente do cofre (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.

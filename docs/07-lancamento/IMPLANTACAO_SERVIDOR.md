@@ -140,7 +140,9 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
 
 - `infinity-segredo NOME`: entrada escondida; só nomes de uma **lista fechada** (Mercado Pago, Resend, Google, backup, inclusive
   `BACKUP_TARGET` = `s3` ou `gdrive`; Melhor Envio: `ME_CLIENT_SECRET` e `ME_SANDBOX` = `true` ou `false` —
-  [`GUIA_MELHOR_ENVIO.md`](GUIA_MELHOR_ENVIO.md)), comparados literalmente; recusa vazio, aspas simples e quebra de linha; mostra só o
+  [`GUIA_MELHOR_ENVIO.md`](GUIA_MELHOR_ENVIO.md)), comparados literalmente; recusa vazio, aspas simples e quebra de linha, valor que
+  começa com `NOME=` e, no backup, chave pública, id da pasta e id do cliente fora do formato
+  ([`GUIA_BACKUP_GOOGLE_DRIVE.md`](GUIA_BACKUP_GOOGLE_DRIVE.md)); mostra só o
   tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
 - `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
 - Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`, `APP_ENV`) **não** estão
