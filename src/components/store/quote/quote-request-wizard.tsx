@@ -103,7 +103,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
 
   // ===================================================== enviado
   if (done) return (<section aria-labelledby="orc-ok" className="rounded-[1.5rem] border border-st-line bg-st-surface p-6 text-center sm:p-12">
-    <CircleCheck className="mx-auto h-12 w-12 text-[var(--st-g)]" aria-hidden />
+    <CircleCheck className="mx-auto h-12 w-12 text-[var(--st-g-ui)]" aria-hidden />
     <h2 id="orc-ok" ref={headRef} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">Recebemos seu pedido de orçamento.</h2>
     <p className="mt-3 text-st-muted">Número do pedido de orçamento</p>
     <p className="text-3xl font-semibold tabular-nums" data-quote-number={done}>#{done}</p>

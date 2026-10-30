@@ -612,6 +612,17 @@ describe("pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro)", ()
       expect(alertaProd()).toBe(false);
     });
 
+    it("producao com MP_HOMOLOGATED_AT fora de AAAA-MM-DD ('27/10/2026') e a loja aberta ⇒ recusa, nada muda (conferência do #152, M-4)", () => {
+      setEnv({ MP_HOMOLOGATED_AT: "27/10/2026" });
+      writeFileSync(path.join(dir, "rodando"), envFile());
+      writeFileSync(path.join(dir, "nginx-site"), SITE_ABERTO);
+      const antes = envFile();
+      const r = runTty(["producao"], "PRODUCAO\n");
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("fora do formato AAAA-MM-DD");
+      expect(envFile()).toBe(antes); expect(calls()).toBe("");
+    });
+
     it("producao com a palavra errada (sim, producao minúsculo, PRODUÇÃO, vazio) ⇒ nada muda", () => {
       const antes = envFile();
       // sem MP_HOMOLOGATED_AT a palavra é PRODUCAO-TESTE: "PRODUCAO" sozinho também não serve
@@ -758,6 +769,15 @@ describe("revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só 
       const r = run(["abertura", site(true)]);
       expect(r.code, r.out).toBe(1);
       expect(r.out).toContain(msg);
+    });
+  }
+  // conferência do #152, M-4: a data é gravada À MÃO; qualquer valor não vazio valia como "homologação registrada"
+  for (const ruim of ["27/10/2026", "sim", "2026-10-27 ", "x2026-10-27"]) {
+    it(`site ABERTO com produção ligada e MP_HOMOLOGATED_AT='${ruim}' (fora de AAAA-MM-DD) ⇒ RECUSA, nunca vale como registrada`, () => {
+      setEnv({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", APP_ENV: "", MP_HOMOLOGATED_AT: ruim });
+      const r = run(["abertura", site(true)]);
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain("fora do formato AAAA-MM-DD");
     });
   }
   it("site ABERTO com produção ligada e MP_HOMOLOGATED_AT preenchido, sem ALERTA ⇒ pode", () => {

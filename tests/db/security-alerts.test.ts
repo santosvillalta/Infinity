@@ -55,7 +55,7 @@ describe("destino e uma vez só", () => {
     expect(r.enqueued).toBe(1);
     expect(toOwner()).toHaveLength(1);
     expect(toOwner()[0]!.subject).toBe("Alerta de segurança: tentativas de login erradas no painel");
-    expect(toOwner()[0]!.html).toContain("#19c37d");                         // layout único da marca
+    expect(toOwner()[0]!.html).toContain("#1fe07a");                         // layout único da marca
     for (let i = 0; i < 3; i++) await scanSecurityAlerts(min(i + 1));
     expect(await deliveries()).toHaveLength(1);
     expect(toOwner()).toHaveLength(1);

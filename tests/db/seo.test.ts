@@ -65,15 +65,15 @@ describe("Etapa 19 — SEO", () => {
     expect(m.robots).toMatchObject({ index: true });
   });
 
-  it("sem descrição e sem imagem: a descrição usa só fatos do cadastro e a imagem é omitida (nada é inventado)", async () => {
+  it("sem descrição e sem imagem: a descrição usa só fatos do cadastro e a imagem é a da MARCA (nunca uma foto inventada)", async () => {
     await db.product.update({ where: { id: inativo }, data: { shortDescription: null, seoDescription: null, descriptionHtml: null } });
     await db.productImage.deleteMany({ where: { productId: inativo } });
     const d = (await seoData("pcb-modulo-led-p3-9"))!;
     const m = await Seo.productMetadata(d.p);
     expect(m.description).toContain("Peças para painéis de LED");   // frase montada com nome/categoria/preço reais, sem adjetivo inventado
     expect(m.description).not.toMatch(/melhor|qualidade|garantid|líder/i);
-    expect((m.openGraph as { images?: unknown[] }).images).toBeUndefined();
-    expect(m.twitter).toMatchObject({ card: "summary" });
+    expect((m.openGraph as { images?: { url: string; alt?: string }[] }).images).toEqual([{ url: Seo.absoluteUrl("/brand/og-infinity.png"), alt: "Infinity Technology" }]);   // sem foto própria: imagem padrão da marca
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: [Seo.absoluteUrl("/brand/og-infinity.png")] });
     expect(m.keywords).toBeUndefined();
   });
 

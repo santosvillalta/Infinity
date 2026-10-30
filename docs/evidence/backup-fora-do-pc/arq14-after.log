@@ -1,0 +1,6 @@
+# R-04 §13 (Arquiteto 14) — DEPOIS da correção (testes do backup ligados ao comando de autorização)
+ ✓ src/integrations/backup/__tests__/destinations-review.test.ts (8 tests) 114ms
+ ✓ src/integrations/backup/__tests__/gdrive-first-use.test.ts (6 tests) 43ms
+ ✓ config/__tests__/backup-infra.test.ts (7 tests) 22ms
+ Test Files  3 passed (3)
+      Tests  21 passed (21)

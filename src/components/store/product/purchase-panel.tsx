@@ -111,7 +111,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
           : shown != null ? <span className="text-[2.4rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2.9rem]">{formatBRL(shown)}</span>
           : <span className="text-[2.1rem] font-semibold leading-none tracking-tight sm:text-[2.5rem]">Sob consulta</span>}
         {price?.onSale && <span className="text-base text-st-muted line-through tabular-nums">{formatBRL(qty > 1 ? price.regularPriceCents * qty : price.regularPriceCents)}</span>}
-        {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">−{save}%</span>}
+        {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g-ui)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">−{save}%</span>}
         {pricing && <Loader2 className="h-5 w-5 animate-spin text-st-muted" aria-label="Atualizando preço" />}
       </div>
       <p className="mt-2 text-sm text-st-muted">
@@ -143,7 +143,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {/* ===== 3. Disponibilidade e prazo ===== */}
     <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {/* estado do PACK selecionado (derivado no servidor), não do produto inteiro */}
-      <li className="inline-flex items-center gap-2"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${offer.availability === "in_stock" ? "bg-[var(--st-g)]" : offer.availability === "out_of_stock" ? "bg-amber-500" : "bg-st-line-strong"}`} />
+      <li className="inline-flex items-center gap-2"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${offer.availability === "in_stock" ? "bg-[var(--st-g-ui)]" : offer.availability === "out_of_stock" ? "bg-amber-500" : "bg-st-line-strong"}`} />
         <span className="font-medium">{offerStatus}{demo ? " (exemplo)" : ""}</span></li>
       {leadTimeDays != null && <li className="inline-flex items-center gap-2 text-st-muted"><Clock className="h-4 w-4" aria-hidden />Envio em até {leadTimeDays} {leadTimeDays === 1 ? "dia útil" : "dias úteis"}</li>}
     </ul>
@@ -187,7 +187,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         <p className="mt-0.5 text-xs text-st-muted">{offer.minQty > 1 ? `Mínimo de ${offer.minQty} ${quantityNoun(offer.minQty, offer.packQty, baseUnit)}` : ""}{offer.qtyStep > 1 ? `${offer.minQty > 1 ? ", " : ""}de ${offer.qtyStep} em ${offer.qtyStep}` : ""}</p>
       </div>
       <div id={ids.cartMsg} aria-live="polite">
-        {cart.ok && <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-[color-mix(in_srgb,var(--st-g)_12%,transparent)] px-3.5 py-2.5 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado ao carrinho. <Link href="/carrinho" className="ui-link">Ver carrinho</Link></p>}
+        {cart.ok && <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-[color-mix(in_srgb,var(--st-g-ui)_12%,transparent)] px-3.5 py-2.5 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado ao carrinho. <Link href="/carrinho" className="ui-link">Ver carrinho</Link></p>}
         {cart.error && <p role="alert" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{cart.error}</p>}
       </div>
     </div>

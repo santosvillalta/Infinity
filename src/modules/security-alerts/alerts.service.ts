@@ -57,6 +57,7 @@ const FILTERS = (() => {
     role_change: { action: { in: [...c.roleActions] } },
     company_change: { action: c.settingAction, entityId: { in: [...c.companyKeys] } },
     mfa: { action: { in: [...c.mfaActions, c.secondFactorFailedAction] } },
+    ops_failure: { OR: [{ action: { in: [...c.opsActions] } }, { action: { startsWith: c.opsPrefix } }] },
   } satisfies Record<AlertKind, object>;
 })();
 

@@ -24,7 +24,7 @@ describe("templates transacionais", () => {
 
   it("identidade da marca na API antiga (renderEmail sem marca explícita): faixa RGB, escuro, 600 px, versão texto", () => {
     const e = renderEmail({ subject: "s", title: "Título", paragraphs: ["Olá"] });
-    for (const c of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-scheme: dark", "max-width:600px", "Infinity"]) expect(e.html, c).toContain(c);
+    for (const c of ["#ff3355", "#1fe07a", "#2d6bff", "prefers-color-scheme: dark", "max-width:600px", "Infinity"]) expect(e.html, c).toContain(c);
     expect(e.text).toContain("Título");
   });
 

@@ -1,0 +1,11 @@
+# DEPOIS — deploy-abertura, deploy-pagamento, deploy-heredocs (Windows: casos com terminal/openssl só no CI Linux)
+      Tests  39 passed | 81 skipped (120)
+ Test Files  3 passed (3)
+
+# MÉDIA-1 (#157) — harness em bash com o trecho real do 05-proxy.sh, contador zerado por rodada
+## script atual
+r1: OK=1   (esperado OK=1)
+r2: OK=   (esperado OK= — só passa se a falha do meio ZERA)
+## mutação (sem seguidos=0): o r2 passa a aprovar => o teste quebra
+r1: OK=1   (esperado OK=1)
+r2: OK=1   (esperado OK= — só passa se a falha do meio ZERA)

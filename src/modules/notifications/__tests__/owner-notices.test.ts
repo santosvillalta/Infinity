@@ -53,7 +53,7 @@ describe("aviso de venda", () => {
   });
   it("layout único do #68 e sem os contatos de Empresa no rodapé; nada de HTML cru nem link de fora do site", () => {
     const m = saleNoticeEmail(sale, brand);
-    expect(m.html).toContain("#ff4a5a");                                          // a marca (barra de cores do layout)
+    expect(m.html).toContain("#ff3355");                                          // a marca (barra de cores do layout)
     expect(m.html + m.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);
     expect(m.text).toContain("Infinity Technology — aviso automático de venda para a loja. Dados do cliente ficam no painel.");
     for (const l of links(m.html)) expect(l.startsWith(SITE), l).toBe(true);
@@ -61,7 +61,7 @@ describe("aviso de venda", () => {
   it("sem a marca informada, o aviso sai igualmente sem contatos (padrão seguro)", () => {
     const m = saleNoticeEmail(sale);
     expect(m.html + m.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
-    expect(m.html).toContain("#ff4a5a");
+    expect(m.html).toContain("#ff3355");
   });
 });
 

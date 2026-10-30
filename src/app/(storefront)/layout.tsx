@@ -9,7 +9,7 @@ import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
 import { WhatsAppFab } from "@/components/store/whatsapp-fab";
-import { BrandMark, BrandName } from "@/components/store/brand";
+import { BrandLogo } from "@/components/store/brand";
 import { FocusAware } from "@/components/store/focus-aware";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
@@ -46,7 +46,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <footer className="mt-16 border-t border-st-line bg-st-surface text-sm st-footer">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
           <div>
-            <div className="flex items-center gap-2.5"><BrandMark id="marca-rodape" /><BrandName name={contact.name} /></div>
+            <BrandLogo variant="compacta" className="h-10 w-auto" />
             <p className="mt-3 max-w-xs text-st-muted">Peças e manutenção de painéis de LED</p>
             {(contact.legalName || contact.cnpj || contact.address) && <address className="mt-4 not-italic text-xs leading-relaxed text-st-muted">
               {contact.legalName && <div>{contact.legalName}</div>}{contact.cnpj && <div>CNPJ {contact.cnpj}</div>}{contact.address && <div>{contact.address}</div>}</address>}

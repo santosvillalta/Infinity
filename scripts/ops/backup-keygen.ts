@@ -34,8 +34,9 @@ async function main() {
   console.log("Guarde DUAS cópias do arquivo fora do servidor e fora da pasta do projeto (ex.: um pendrive guardado em casa e outro lugar");
   console.log("que NÃO seja a mesma conta dos backups nem o seu e-mail). Sem o arquivo E a senha, nenhum backup abre — nem para você.");
   console.log("");
-  console.log("Chave PÚBLICA — esta (e só esta) vai para o .env.production do servidor:");
-  console.log(`BACKUP_PUBLIC_KEY=${k.publicKey}`);
+  // sozinha na linha (R-04 §13): o dono copia a linha inteira para o `infinity-segredo BACKUP_PUBLIC_KEY`, que recusa "NOME=valor"
+  console.log("Chave PÚBLICA (BACKUP_PUBLIC_KEY) — esta, e só esta, vai para o servidor. Copie a linha de baixo inteira:");
+  console.log(k.publicKey);
 }
 
 main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); });

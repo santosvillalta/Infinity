@@ -2,7 +2,7 @@
  * Alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md): janelas, limites e sinais.
  * Os limiares moram AQUI (fonte única); só o limite de estorno tem override opcional na tabela `settings`.
  */
-export const ALERT_KINDS = ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as const;
+export const ALERT_KINDS = ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa", "ops_failure"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export const alertConfig = {
@@ -15,7 +15,7 @@ export const alertConfig = {
   /** alerta de dinheiro: de quantas ocorrências (as mais recentes) o e-mail descobre o pedido; o resto entra só na contagem */
   maxOrderLookups: 200,
   /** no máximo 1 e-mail por tipo por janela; o seguinte cobre tudo desde o anterior */
-  windowMinutes: { login_failures: 30, new_device: 5, refunds: 30, payment_anomaly: 15, role_change: 5, company_change: 5, mfa: 5 } satisfies Record<AlertKind, number>,
+  windowMinutes: { login_failures: 30, new_device: 5, refunds: 30, payment_anomaly: 15, role_change: 5, company_change: 5, mfa: 5, ops_failure: 60 } satisfies Record<AlertKind, number>,
   login: { perAccount: 5, total: 10, spanMinutes: 15 },
   refunds: { limitCents: 100_000, burstCount: 3, burstMinutes: 60 },
   /** destino: o campo PRÓPRIO dos alertas e, vazio/inválido, o e-mail de avisos de venda (PR #64); limite de estorno opcional */
@@ -28,7 +28,9 @@ export const alertConfig = {
   /** sinais de "atenção no dinheiro" (ação da auditoria) */
   paymentActions: ["payment.webhook.amount_mismatch", "checkout_session.failed_but_charged", "checkout_charge.orphan", "checkout_session.create.unknown", "refund.provider_amount_divergence",
     // M-4 da revisão do #70 (todas já auditadas pelo sistema): divergência na conferência, conta/ambiente inesperado, estorno sem liquidação, disputa, cobrança retida
-    "payment.attach.amount_mismatch", "checkout_session.env_mismatch", "payment.refunded.without_settlement", "checkout_charge.dispute_open", "checkout_charge.held", "payment.refund_effects_held"],
+    "payment.attach.amount_mismatch", "checkout_session.env_mismatch", "payment.refunded.without_settlement", "checkout_charge.dispute_open", "checkout_charge.held", "payment.refund_effects_held",
+    // R-23 completo (ALERTAS_SEGURANCA_EMAIL.md §9): estorno recusado pelo provedor, com resultado desconhecido ou recusado na conferência
+    "refund.failed", "refund.unknown", "refund.reconciled.failed"],
   paymentExceptionPrefix: "payment.exception.opened.",
   loginActions: ["auth.login.failed", "auth.login.rate_limited"],
   newDeviceAction: "auth.login.new_device",
@@ -42,6 +44,14 @@ export const alertConfig = {
   refundAction: "refund.requested",
   roleActions: ["user.roles.changed", "user.created", "user.password.reset", "user.deactivated", "user.activated"],
   settingAction: "setting.updated",
+  /**
+   * R-23 completo (§9): OPERAÇÃO — o que já é auditado (e-mail ao cliente que não saiu, Mercado Pago recusando criar o pagamento, backup)
+   * e os sinais `ops.*` (`src/modules/ops/ops-signals.ts`: 5xx, job com erro, webhook, token do Melhor Envio), com a contagem em `after.count`
+   */
+  opsActions: ["email.failed", "checkout_session.create.failed", "backup.offsite.failed", "backup.retention.failed"],
+  opsPrefix: "ops.",
+  /** webhook recusado por assinatura só alerta a partir de N na janela (soma das contagens): um robô isolado não acorda o dono */
+  webhookRejectedMin: 3,
 } as const;
 
 /** template da fila de avisos de cada tipo (`notification_deliveries.template`) */

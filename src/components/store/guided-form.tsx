@@ -39,7 +39,7 @@ export function StepProgress({ steps, step, visited, onGo, label, locked }: { st
   return (<ol aria-label={label} className="mb-8 grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
     {steps.map((s) => { const cur = s.n === step; const reach = s.n <= visited && !cur && !locked;
       return (<li key={s.n}><button type="button" disabled={!reach} onClick={() => reach && onGo(s.n)} aria-current={cur ? "step" : undefined}
-        className={`flex w-full flex-col items-start gap-1.5 rounded-xl border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < step || reach ? "border-[var(--st-g)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
+        className={`flex w-full flex-col items-start gap-1.5 rounded-xl border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < step || reach ? "border-[var(--st-g-ui)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
         <span className="tabular-nums text-st-muted">Etapa {s.n}</span><span className="leading-tight">{s.label}{s.n < visited && !cur && <Check className="ml-1 inline h-3.5 w-3.5" aria-label="(concluída)" />}</span></button></li>); })}
   </ol>);
 }

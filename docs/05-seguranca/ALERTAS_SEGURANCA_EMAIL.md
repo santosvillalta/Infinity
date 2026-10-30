@@ -148,3 +148,62 @@ independente obrigatória (segurança/acesso/dinheiro: `infinity-reviewer`, `inf
 auditoria; sem destino nada sai), **R-123** (ataque lento abaixo dos limiares não alerta), **R-124** (destino único; troca fora da tela
 não avisa). Além dos e-mails, a tela Empresa ganha a seção "Alertas de segurança por e-mail" (capturas em
 `coordenacao\capturas\alertas\10-tela-empresa`).
+
+## 9. R-23 completo: alertas de OPERAÇÃO (Arquiteto 14, 30/10/2026) — desenho ANTES do código
+
+Pedido: fechar o R-23 / G-OBSERVABILITY (`R-83_R-86_BLOQUEIOS_PRODUCAO.md` §R-83, `IMPLANTACAO_SERVIDOR.md` §11: "alertas por e-mail são o
+R-23") pelo **mesmo caminho** destes alertas — auditoria → job `security-alerts` (60 s) → fila de avisos → e-mail ao destino dos alertas.
+Barato: sem serviço novo, sem custo, sem migration. Loja no ar desde 26/10 só com o UptimeRobot (aceite escrito do dono).
+
+**O que muda.**
+1. **Dinheiro** (`payment_anomaly`, janela de 15 min): entram `refund.failed` (o provedor recusou o estorno), `refund.unknown` (resultado
+   desconhecido) e `refund.reconciled.failed` (a conferência achou o estorno recusado). Já são gravados pelo `refunds.service`.
+2. **Tipo novo `ops_failure`** — "Atenção na operação da loja", janela de **60 min** (no máximo um e-mail por hora; o seguinte cobre tudo):
+   | Sinal | De onde vem |
+   |---|---|
+   | erro 5xx em página, ação ou rota | `onRequestError` do Next (`src/instrumentation.ts`) → `ops.http_5xx` com a **rota-padrão** (ex.: `/produto/[slug]`), nunca o endereço real |
+   | checkout falhando | `checkout_session.create.failed` (já gravado: o Mercado Pago recusou criar o pagamento); 5xx do checkout entram pelo item acima |
+   | webhook recusado ou com falha nossa | rota do webhook: resposta 401 (assinatura) → `ops.webhook_rejected`; exceção (500) → `ops.webhook_error`. Recusa de assinatura só alerta a partir de **3** na janela (um robô isolado não acorda o dono) |
+   | `email.failed` | já gravado pelos avisos ao cliente (os alertas usam a fila de avisos e não gravam `email.failed`: sem laço) |
+   | tarefa automática (job) com erro | `src/jobs/runner.ts`: `job.error` → `ops.job_failed` com o nome do job |
+   | backup fora do servidor | `backup.offsite.failed` e `backup.retention.failed` (já gravados); e, pedido da revisão do #161 (ALTA-1), a **configuração inválida** com `BACKUP_TARGET` já escolhido (`ops.backup_config_invalid`, do serviço `backup`; antes só ia para o log). Sem `BACKUP_TARGET` o backup ainda não foi configurado e nada alerta. Serviço `backup` parado não grava nada (R-122): a olhada semanal na prontidão continua (guia do backup, Parte 6) |
+   | token do Melhor Envio vencido/apagado | resposta 401/403 da cotação → `ops.shipping_auth_failed` (hoje a cotação cai para a tabela/retirada **em silêncio** — pendência do lançamento) |
+3. **Contra enxurrada** (`src/modules/ops/ops-signals.ts`): cada sinal `ops.*` grava **uma** linha de auditoria por sinal e chave (job, rota)
+   a cada **5 min por processo**, com a contagem do que veio no meio (`after.count`). Um robô martelando o webhook ou um erro em laço nunca
+   enche a auditoria; o e-mail soma as contagens. Nunca lança: falha ao gravar (banco fora) só some — o UptimeRobot cobre a loja inteira fora.
+   **Nunca é esperado** no caminho do cliente (revisão do #163, M-1): o webhook, a cotação do Melhor Envio e o gancho de erro do Next
+   chamam com `void` — com o banco fora, a resposta ao Mercado Pago não espera o timeout do Prisma (teste com a auditoria travada). Só o
+   worker (job com erro) e o serviço de backup esperam, fora de qualquer resposta.
+
+**O que o e-mail leva.** Só o resumo "N × motivo", a hora e, por linha, o nome do job ou a rota-padrão e o código HTTP — nada de corpo
+de pedido, e-mail, IP, token, mensagem de erro crua (pode ter dado de cliente). Botão: **Status da loja** (`/admin/status`).
+
+**Cenários de falha.** Banco fora → nem o sinal nem o alerta saem (R-122; o monitor externo avisa). Worker parado → nenhum alerta
+(R-122, inalterado). Resend fora → o alerta fica na fila e o reenvio tenta de novo (como os outros). Muitos processos → no máximo uma
+linha por processo a cada 5 min. Robô com assinatura falsa → até 1 linha/5 min e alerta só com 3+; o 401 continua como antes (nada
+muda na resposta ao Mercado Pago). Erro dentro do próprio gravador → engolido; a resposta da loja não muda. Acesso de outra pessoa: o
+alerta vai só ao destino já configurado em Empresa (sem campo novo).
+
+**Impacto.** `config/security-alerts.ts` (tipo e janela novos), `alert-rules.ts`, `alerts.service.ts` (filtro), `alert-email.ts`
+(textos), `src/instrumentation.ts` (gancho de erro), `src/jobs/runner.ts`, a rota do webhook (só registra; resposta igual) e o provedor
+do Melhor Envio (só registra no 401/403; o resultado continua `[]`). Sem migration, sem tela nova. A prontidão (`ALERTS`) continua uma
+**declaração**: depois do deploy e de conferir um alerta de teste, o dono grava `ALERTS_CONFIGURED_AT` (passo do técnico, à mão, como o
+`MP_HOMOLOGATED_AT`).
+**Rollback:** reverter o commit; as linhas `ops.*` já gravadas ficam na auditoria (inofensivas; nenhum tipo antigo as lê).
+**Testes primeiro:** `src/modules/security-alerts/__tests__/ops-alerts.test.ts` e `src/modules/ops/__tests__/ops-signals.test.ts`
+(antes/depois em `docs/evidence/alertas-seguranca/arq14-*.log`).
+
+**Conferir depois do deploy (antes de gravar `ALERTS_CONFIGURED_AT`).** Com o destino dos alertas preenchido em Empresa: de fora, mandar
+avisos falsos ao webhook (sem assinatura: o Mercado Pago não é tocado, a loja responde 401 como sempre), com o comando abaixo — **duas
+vezes agora e uma terceira pelo menos 5 minutos CRAVADOS depois da 1ª** (marque no relógio; na dúvida, espere 6 min — com 4 min 59 s a
+terceira só conta e não grava, e o e-mail não vem). A 1ª grava a linha; as do meio só contam e entram na linha seguinte, que só sai
+depois de 5 min — é a trava contra enxurrada:
+`curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "https://<domínio>/api/webhooks/mercadopago?type=payment&data.id=1"`
+(cada vez imprime `401`). Em até ~2 min depois da terceira, chega o e-mail "Atenção na operação da loja" com "aviso do Mercado Pago
+recusado" (3 na soma). Junto com o UptimeRobot (V-60) e os alertas de segurança, isso cobre a lista do R-23; aí o técnico grava
+`ALERTS_CONFIGURED_AT='AAAA-MM-DD'` à mão, com a autorização escrita do dono (usuário `infinity`, sem `sudo`, conferir uma linha e o
+600 — mesmo roteiro do `GUIA_BACKUP_GOOGLE_DRIVE.md` Parte 5). Se o e-mail não vier, olhar `infinity-compose logs --tail 50 worker`
+(job `security-alerts`). Limite conhecido da trava: as ocorrências contadas no fim de uma rajada só aparecem quando vier uma depois de
+5 min (a primeira de cada rajada sempre grava e já alerta, menos o webhook recusado, que precisa de 3).
+**Fica de fora (resíduo, R-122):** worker parado não avisa (nem o próprio alerta sai) e falha definitiva de aviso da fila
+(`notification_deliveries` com `failed`) não vira `email.failed`.

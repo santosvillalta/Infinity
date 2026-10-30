@@ -36,6 +36,6 @@ export default async function StockDetailPage({ params, searchParams }: { params
     <Section title="Histórico (imutável)"><table className="w-full text-sm"><thead><tr className="text-left opacity-70"><th>Data</th><th>Tipo</th><th>Qtd</th><th>Ref.</th><th>Obs.</th><th></th></tr></thead><tbody>
       {movements.map((m) => <tr key={m.id} className="border-t border-black/5"><td className="py-1 text-xs">{m.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td><td>{m.type}</td><td className={m.quantity < 0 ? "text-red-700" : "text-green-700"}>{m.quantity > 0 ? "+" : ""}{m.quantity}</td><td className="text-xs opacity-60">{m.referenceType ?? ""}</td><td className="text-xs">{m.note}</td>
         <td>{canWrite && !["sale", "cancellation"].includes(m.type) && <form action={reverseAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="movementId" value={m.id} /><input type="hidden" name="note" value="estorno pelo painel" /><button className="text-xs underline">estornar</button></form>}</td></tr>)}
-      {movements.length === 0 && <tr><td colSpan={6} className="py-2 text-sm opacity-60">Nenhum movimento — estoque físico ainda não informado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A8).</td></tr>}
+      {movements.length === 0 && <tr><td colSpan={6} className="py-2 text-sm opacity-60">Nenhum movimento ainda. Faça uma entrada para informar o estoque.</td></tr>}
     </tbody></table></Section></div>);
 }

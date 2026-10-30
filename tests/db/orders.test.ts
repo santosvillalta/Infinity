@@ -212,13 +212,13 @@ describe("Etapa 15 — pedidos", () => {
     try {
       await novoPedido("marca-ok@exemplo.com", false);
       const m = last("marca-ok@exemplo.com");
-      for (const s of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-scheme: dark", "max-width:600px", "(11) 91234-5678", 'href="https://wa.me/5511912345678"', 'href="mailto:atendimento@exemplo.com"']) expect(m.html, s).toContain(s);
+      for (const s of ["#ff3355", "#1fe07a", "#2d6bff", "prefers-color-scheme: dark", "max-width:600px", "(11) 91234-5678", 'href="https://wa.me/5511912345678"', 'href="mailto:atendimento@exemplo.com"']) expect(m.html, s).toContain(s);
       expect(m.text).toContain("WhatsApp: https://wa.me/5511912345678");
       expect(m.text).toContain("E-mail: atendimento@exemplo.com");
       contactDown.on = true;
       const o = await novoPedido("marca-fora@exemplo.com", false);
       const f = last("marca-fora@exemplo.com");
-      expect(f.html).toContain("#ff4a5a");                                                 // o layout sai igual
+      expect(f.html).toContain("#ff3355");                                                 // o layout sai igual
       expect(f.html + f.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);             // só os contatos somem
       expect(await db.auditLog.count({ where: { entityId: o.orderId, action: "email.sent.order_placed" } })).toBe(1);
     } finally {
