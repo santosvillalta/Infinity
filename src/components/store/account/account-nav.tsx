@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { FileLock2, Headset, LayoutGrid, LogOut, Package, ShieldCheck, UserRound } from "lucide-react";
+import { FileLock2, Headset, LayoutGrid, LogOut, MessageSquareText, Package, ShieldCheck, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
 
 const ITEMS = [
   { href: "/minha-conta", label: "Visão geral", Icon: LayoutGrid, match: (p: string) => p === "/minha-conta" },
   { href: "/minha-conta/pedidos", label: "Meus pedidos", Icon: Package, match: (p: string) => p.startsWith("/minha-conta/pedidos") },
   { href: "/minha-conta/suporte", label: "Atendimento", Icon: Headset, match: (p: string) => p.startsWith("/minha-conta/suporte") },
+  // PR 2: as perguntas públicas que a pessoa fez nos produtos (ver a resposta e apagar)
+  { href: "/minha-conta/perguntas", label: "Perguntas", Icon: MessageSquareText, match: (p: string) => p.startsWith("/minha-conta/perguntas") },
   { href: "/minha-conta/dados", label: "Meus dados", Icon: UserRound, match: (p: string) => p.startsWith("/minha-conta/dados") },
   { href: "/minha-conta/seguranca", label: "Segurança", Icon: ShieldCheck, match: (p: string) => p.startsWith("/minha-conta/seguranca") },
   // LGPD, PR-L3 (R-08 §15): baixar os dados, trocar o e-mail, excluir a conta

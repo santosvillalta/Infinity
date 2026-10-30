@@ -25,6 +25,8 @@ export const adminNav: AdminMenuGroup[] = [
   { group: "Clientes", items: [
     { label: "Atendimento", href: "/admin/atendimento", permission: "support.read", description: "Conversas com clientes: fila, respostas e notas internas", stage: 26 },
     { label: "Pós-venda", href: "/admin/pos-venda", permission: "orders.read", description: "Solicitações de cancelamento e devolução dos clientes", stage: 24 },
+    // PR 2 (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2): perguntas públicas da página do produto, antes de irem à loja
+    { label: "Perguntas", href: "/admin/perguntas", permission: "product_feedback.moderate", description: "Perguntas públicas dos produtos: responder, publicar ou recusar", stage: 29 },
     { label: "Cadastro de clientes", href: "/admin/clientes", permission: "customers.read", stage: 15, implemented: false },
     // LGPD, PR-L4 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3): registro dos pedidos do titular — só o Administrador (D-8)
     { label: "Pedidos de privacidade", href: "/admin/privacidade", permission: "privacy.manage", description: "Pedidos de dados e de exclusão (LGPD): prazo de 15 dias e situação", stage: 27 },
@@ -93,6 +95,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/operacao", permission: "orders.read" },
   { href: "/admin/pos-venda", permission: "orders.read" },
   { href: "/admin/atendimento", permission: "support.read" },
+  { href: "/admin/perguntas", permission: "product_feedback.moderate" },
   { href: "/admin/privacidade", permission: "privacy.manage" },
   { href: "/admin/indicadores", permission: "finance.read" },
   { href: "/admin/analytics", permission: "finance.read" },

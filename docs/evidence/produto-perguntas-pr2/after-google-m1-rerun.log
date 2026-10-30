@@ -1,0 +1,24 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-m1-domain.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/google-m1-domain.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/google-m1-domain.test.ts > B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500 > transação derrubada → reason 'provider', nenhuma sessão
+[google] falha ao entrar: Error
+
+ ✓ tests/db/google-m1-domain.test.ts (16 tests) 14738ms
+   ✓ M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > conta comprovada: nenhuma sessão, nada muda; o código vai para o próprio e-mail e só vale neste navegador 316ms
+   ✓ M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > anonimizado entre a volta e o código: o código pendente morre com a anonimização (PR-L2 apaga os códigos do e-mail); entrar de novo abre uma conta NOVA, vazia 545ms
+   ✓ B-1: titular anonimizado (PR-L2) → Google com o e-mail antigo = conta NOVA, vazia > id novo, created: true, nada antigo visível, e o limite do cupom continua contando o uso antigo 1390ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  20:55:07
+   Duration  25.26s (transform 3.63s, setup 110ms, collect 9.18s, tests 14.74s, environment 1ms, prepare 509ms)
+

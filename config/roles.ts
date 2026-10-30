@@ -15,6 +15,9 @@ export const permissions = [
   // Trabalhos (portfólio: fotos e vídeos de antes e depois que vão para a loja) — só o Administrador (D-1,
   // docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §3). Não dá acesso a cliente, pedido, estoque nem dinheiro.
   "portfolio.write",
+  // Perguntas públicas e avaliações da página do produto (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.2): responder/publicar,
+  // recusar com motivo, levar ao particular, tirar da loja. Administrador e Atendimento. Não dá acesso a dinheiro, estoque nem pedido.
+  "product_feedback.moderate",
 ] as const;
 export type Permission = (typeof permissions)[number];
 
@@ -22,5 +25,5 @@ export const roles: Record<"admin" | "financeiro" | "estoque" | "atendimento", r
   admin: permissions,
   financeiro: ["finance.read", "costs.read", "costs.write", "orders.read", "audit.read", "attention.write", "refunds.execute"],
   estoque: ["products.read", "products.write", "inventory.write", "costs.read"],
-  atendimento: ["customers.read", "customers.write", "orders.read", "orders.status", "quotes.write", "support.read", "support.reply", "support.manage"],
+  atendimento: ["customers.read", "customers.write", "orders.read", "orders.status", "quotes.write", "support.read", "support.reply", "support.manage", "product_feedback.moderate"],
 };

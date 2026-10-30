@@ -112,6 +112,22 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 
 ### 3.2 PR 2 — `product_questions`
 
+> **Implementado (30/10/2026, branch `claude/produto-perguntas-publicas`, base `f1f3f29`).** Migration `20261031100000_product_questions`
+> (a data mudou: a `main` já tinha `20261031090000`). Diferenças em relação à tabela abaixo, decididas na implementação:
+> - **sem `pii_flags`**: tudo o que a checagem acha é **recusado no envio**, então não sobra marca para guardar (o painel não precisa dela);
+> - coluna nova **`decided_at`** (quando saiu de `pending`): base do prazo de guarda de 90 dias — data do evento, nunca `updated_at` (V-57);
+> - aviso ao dono: template `owner_product_question`, `event_key` `owner.product_question:<AAAA-MM-DDTHH>` (no máximo 1 por hora);
+>   avisos ao cliente `product_question_answered` / `product_question_rejected` (`product-feedback/question-notices.ts`), sem texto;
+> - "Responder em particular" cria a conversa (origem `product`, a pergunta como 1ª mensagem do cliente) e leva a equipe para ela no
+>   Atendimento; a resposta é dada lá, com as ferramentas de sempre;
+> - interruptor: **Painel → Perguntas → "Ligar perguntas na loja"** (`settings.write`; chave `storefront.product_questions`, desligada por
+>   padrão). Ligar só depois de colar a Política de Privacidade nova (`coordenacao/pronto-para-colar/politica-privacidade-perguntas-avaliacoes.txt`);
+> - conta do cliente: aba **"Perguntas"** (`/minha-conta/perguntas`) para ver a resposta e apagar; o login volta para a página do produto
+>   (`safeBack` aceita `/p/<slug>`);
+> - guarda: categoria nova `productQuestions` na limpeza automática (`privacy-retention.service.ts`).
+> Testes: `tests/db/product-questions.test.ts` (17), `src/modules/product-feedback/__tests__/text-guard.test.ts` (8), `safe-back-product.test.ts` (+1);
+> evidência em `docs/evidence/produto-perguntas-pr2/`.
+
 | Coluna | Regra |
 |---|---|
 | `id` uuid, `number` serial público | o painel e o link usam o número |

@@ -29,6 +29,7 @@ const PERMISSAO_ANTES: Record<string, string | null> = {
   "/admin/usuarios": "users.write",
   // item NOVO depois da reorganização (Trabalhos — só o Administrador, D-1)
   "/admin/trabalhos": "portfolio.write",
+  "/admin/perguntas": "product_feedback.moderate",
   "/admin/pacotes": "settings.write",
 };
 

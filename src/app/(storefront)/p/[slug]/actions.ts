@@ -36,3 +36,26 @@ export async function shippingForAction(zip: string, offerId: string, quantity: 
     console.error(e); return { ok: false, field: "offer", message: "Não foi possível calcular o frete agora." };
   }
 }
+
+export type AskQuestionState = { ok?: boolean; error?: string; field?: string; key?: number };
+
+/**
+ * Pergunta PÚBLICA (PR 2 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.1): só com a conta (D-4). O serviço confere
+ * tudo (interruptor, produto publicado, texto público sem dado pessoal, limites, idempotência); aqui só a sessão e a resposta da tela.
+ * Nunca registra o texto em log.
+ */
+export async function askQuestionAction(_: AskQuestionState, fd: FormData): Promise<AskQuestionState> {
+  const { currentCustomer } = await import("@/lib/customer-session");
+  const me = await currentCustomer();
+  if (!me) return { error: "Sua sessão expirou. Entre na sua conta para perguntar — seu texto continua aqui.", field: "body" };
+  try {
+    const { askProductQuestion } = await import("@/modules/product-feedback/questions.service");
+    await askProductQuestion(me.id, { productSlug: String(fd.get("productSlug") ?? ""), body: String(fd.get("body") ?? ""), createKey: String(fd.get("createKey") ?? "") });
+    return { ok: true, key: Date.now() };
+  } catch (e) {
+    if (e instanceof ZodError) return { error: `Escreva a pergunta com até 500 caracteres.`, field: "body" };
+    if (e instanceof DomainError) return { error: e.code === "not_found" ? "Este produto não está mais à venda." : e.message, field: e.field ?? "body" };
+    console.error("[perguntas] envio", (e as Error)?.name ?? "erro");
+    return { error: "Não foi possível enviar agora. Sua pergunta continua aqui — tente de novo em instantes.", field: "body" };
+  }
+}
