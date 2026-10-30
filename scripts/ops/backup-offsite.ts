@@ -8,7 +8,7 @@
 import { db } from "@/lib/db";
 import { runOffsiteBackup, type BackupRunResult } from "@/modules/backup/backup.service";
 import { backupDue, todayBackupStatus } from "@/modules/backup/scheduler";
-import { backupHour, backupSetupFromEnv, BackupConfigError } from "@/modules/backup/setup";
+import { backupHour, backupSetupFromEnv, BackupConfigError, signalBackupConfigInvalid } from "@/modules/backup/setup";
 
 const log = (event: string, data: Record<string, unknown> = {}) =>
   process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), component: "backup", event, ...data })}\n`);
@@ -30,7 +30,10 @@ async function scheduled() {
       if (backupDue({ now, hour: backupHour(), ...(await todayBackupStatus(now)) })) await once();
     } catch (e) {
       // configuração errada não derruba o serviço (a prontidão já bloqueia e diz o quê); avisa no log uma vez por hora
-      if (e instanceof BackupConfigError) { if (Date.now() - lastConfigLog > 3_600_000) { log("backup.config_invalid", { reason: e.message }); lastConfigLog = Date.now(); } }
+      if (e instanceof BackupConfigError) {
+        if (Date.now() - lastConfigLog > 3_600_000) { log("backup.config_invalid", { reason: e.message }); lastConfigLog = Date.now(); }
+        await signalBackupConfigInvalid();   // R-23: com o destino escolhido, vira o alerta de operação por e-mail (nunca lança)
+      }
       else log("backup.error", { reason: String((e as Error)?.message ?? e).slice(0, 200) });
     }
     for (let i = 0; i < 600 && !stopping; i++) await new Promise((r) => setTimeout(r, 1000));

@@ -166,7 +166,7 @@ Barato: sem serviço novo, sem custo, sem migration. Loja no ar desde 26/10 só 
    | webhook recusado ou com falha nossa | rota do webhook: resposta 401 (assinatura) → `ops.webhook_rejected`; exceção (500) → `ops.webhook_error`. Recusa de assinatura só alerta a partir de **3** na janela (um robô isolado não acorda o dono) |
    | `email.failed` | já gravado pelos avisos ao cliente (os alertas usam a fila de avisos e não gravam `email.failed`: sem laço) |
    | tarefa automática (job) com erro | `src/jobs/runner.ts`: `job.error` → `ops.job_failed` com o nome do job |
-   | backup fora do servidor | `backup.offsite.failed` e `backup.retention.failed` (já gravados) |
+   | backup fora do servidor | `backup.offsite.failed` e `backup.retention.failed` (já gravados); e, pedido da revisão do #161 (ALTA-1), a **configuração inválida** com `BACKUP_TARGET` já escolhido (`ops.backup_config_invalid`, do serviço `backup`; antes só ia para o log). Sem `BACKUP_TARGET` o backup ainda não foi configurado e nada alerta. Serviço `backup` parado não grava nada (R-122): a olhada semanal na prontidão continua (guia do backup, Parte 6) |
    | token do Melhor Envio vencido/apagado | resposta 401/403 da cotação → `ops.shipping_auth_failed` (hoje a cotação cai para a tabela/retirada **em silêncio** — pendência do lançamento) |
 3. **Contra enxurrada** (`src/modules/ops/ops-signals.ts`): cada sinal `ops.*` grava **uma** linha de auditoria por sinal e chave (job, rota)
    a cada **5 min por processo**, com a contagem do que veio no meio (`after.count`). Um robô martelando o webhook ou um erro em laço nunca

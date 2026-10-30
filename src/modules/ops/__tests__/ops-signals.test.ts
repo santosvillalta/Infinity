@@ -41,6 +41,15 @@ describe("recordOpsSignal — contra enxurrada", () => {
 });
 
 describe("quem dispara", () => {
+  it("backup: configuração inválida com BACKUP_TARGET escolhido → ops.backup_config_invalid; sem destino (ainda não configurado) → nada (revisão do #161, ALTA-1)", async () => {
+    const { signalBackupConfigInvalid } = await import("@/modules/backup/setup");
+    expect(await signalBackupConfigInvalid({})).toBe(false);
+    expect(await signalBackupConfigInvalid({ BACKUP_TARGET: "  " })).toBe(false);
+    expect(await signalBackupConfigInvalid({ BACKUP_TARGET: "gdrive" })).toBe(true);
+    expect(writes.map((w) => w.action)).toEqual(["ops.backup_config_invalid"]);
+    const { alertKindOf } = await import("@/modules/security-alerts/alert-rules");
+    expect(alertKindOf("ops.backup_config_invalid", null)).toBe("ops_failure");
+  }, 30_000);
   it("runner: job com erro → ops.job_failed com o nome do job", async () => {
     const { reportJobResult } = await import("@/jobs/runner");
     await reportJobResult({ name: "poll-payments" }, { status: "error", error: "Error: algo com dado", ms: 3 });

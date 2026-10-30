@@ -58,6 +58,16 @@ export function backupSetupFromEnv(env: Env = process.env): BackupRunOptions {
     minFreeBytes: minFreeMb(env) * 1024 * 1024 };
 }
 
+/**
+ * R-23 (ALERTAS_SEGURANCA_EMAIL.md §9; revisão do #161, ALTA-1): configuração do backup ERRADA com o destino já escolhido vira sinal de
+ * operação (o serviço só escrevia no log). Sem `BACKUP_TARGET` o backup ainda não foi configurado: nada (senão alertaria toda hora).
+ */
+export async function signalBackupConfigInvalid(env: Env = process.env) {
+  if (!v(env, "BACKUP_TARGET")) return false;
+  const { recordOpsSignal } = await import("@/modules/ops/ops-signals");
+  return recordOpsSignal("backup_config_invalid", { key: "backup" });
+}
+
 /** Folga mínima (MB) que tem de sobrar no disco dos temporários depois do backup (revisão M-6). Padrão 2048. */
 export function minFreeMb(env: Env = process.env) {
   const n = Number.parseInt(v(env, "BACKUP_MIN_FREE_MB"), 10);
