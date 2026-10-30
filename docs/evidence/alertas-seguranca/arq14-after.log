@@ -1,0 +1,27 @@
+# R-23 completo (Arquiteto 14) — DEPOIS, head com a M-1 do #163 (void no caminho do cliente) e o config_invalid do backup
+# DATABASE_URL fictício: nada toca banco; a auditoria é simulada (inclusive TRAVADA no caso M-1)
+      Tests  17 passed (17)
+ Test Files  2 passed (2)
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > Melhor Envio: 401/403 → ops.shipping_auth_failed; 500 não (provedor fora não é token vencido); o resultado continua []
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > Next: erro de requisição → ops.http_5xx com a ROTA-PADRÃO (nunca o endereço real)
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > backup: configuração inválida com BACKUP_TARGET escolhido → ops.backup_config_invalid; sem destino (ainda não configurado) → nada (revisão do #161, ALTA-1)
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > revisão do #163, M-1: com o banco TRAVADO (auditoria que nunca responde), webhook, Melhor Envio e o gancho do Next NÃO esperam o sinal
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > runner: job com erro → ops.job_failed com o nome do job
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > quem dispara > webhook: 401 (assinatura) → ops.webhook_rejected; exceção → ops.webhook_error; respostas ao Mercado Pago iguais
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > recordOpsSignal — contra enxurrada > 1ª grava; dentro de 5 min só conta; depois grava com a contagem acumulada
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > recordOpsSignal — contra enxurrada > chaves diferentes (outro job) gravam separado
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > recordOpsSignal — contra enxurrada > falha ao gravar nunca lança
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts > recordOpsSignal — contra enxurrada > só dado seguro: chave curta numa linha, código HTTP número
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > alerta de operação: quando avisar > no máximo um e-mail por hora
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > alerta de operação: quando avisar > um job com erro já alerta
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > alerta de operação: quando avisar > webhook recusado (assinatura): 1 ou 2 não alertam; 3 na soma das contagens, sim
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > de qual alerta é cada sinal novo > 5xx, checkout, webhook, e-mail, job, backup e Melhor Envio → operação
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > de qual alerta é cada sinal novo > estorno recusado, desconhecido ou recusado na conferência → dinheiro
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > e-mail do alerta de operação > estorno recusado entra no alerta de dinheiro com rótulo próprio
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts > e-mail do alerta de operação > resume por motivo, soma as contagens, cita job e rota-padrão e leva ao Status da loja
+
+# ANTES da M-1 (head 7779854 + só o teste novo): a resposta travava
+   × quem dispara > revisão do #163, M-1: com o banco TRAVADO (auditoria que nunca responde), webhook, Melhor Envio e o gancho do Next NÃO esperam o sinal
+     → expected undefined to be 401 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 9 skipped (10)

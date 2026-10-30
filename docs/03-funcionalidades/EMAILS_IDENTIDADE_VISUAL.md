@@ -118,7 +118,7 @@ quando WhatsApp/e-mail de Empresa mudarem estar em produção (PR dos alertas de
   (`renderEmail` passa a usar o layout; mesma assinatura + `blocks`, `brand`), `notifications.service.ts` (cada `send*` monta o
   modelo em vez de HTML cru; construtores puros exportados: `orderEmail`, `accessCodeEmail`, `accountSecurityMail`,
   `afterSalesEmail`, `orderNoticeEmail`, `followUp`), `deliveries.service.ts` (marca para o atendimento), `quote-notice.ts`
-  (`quoteNoticeEmail`), `public/email/infinity-mark.png` (novo; `scripts/dev/generate-email-mark.mjs` o gera).
+  (`quoteNoticeEmail`), `public/email/infinity-mark.png` (novo; `scripts/dev/generate-brand-assets.mjs` o gera, a partir do SVG oficial).
 - **Ferramentas de teste (só desenvolvimento/prévia):** `/dev/caixa-de-saida/<id>` (HTML do e-mail como o cliente vê; 404 em
   produção ou sem `EMAIL_TRANSPORT=outbox`; id fora do formato `<epoch>-<8 hex>` = 404; a rota declara uma CSP restritiva, mas o
   `next.config.ts` aplica a global a `/:path*` e **pode sobrescrevê-la** (B-1) — por isso a proteção real é o escape do layout e a

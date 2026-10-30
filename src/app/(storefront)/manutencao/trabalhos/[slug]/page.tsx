@@ -60,7 +60,7 @@ export default async function PortfolioCasePage({ params }: Props) {
     </div>
     <div className="mt-9 grid gap-8 lg:grid-cols-2">
       {PORTFOLIO_PHASES.map((p) => (<section key={p} aria-labelledby={`fase-${p}`}>
-        <h2 id={`fase-${p}`} className="mb-3.5 flex items-center gap-2.5 text-xl font-semibold"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${p === "before" ? "bg-[var(--st-r)]" : "bg-[var(--st-g)]"}`} />{PORTFOLIO_PHASE_LABEL[p]}</h2>
+        <h2 id={`fase-${p}`} className="mb-3.5 flex items-center gap-2.5 text-xl font-semibold"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${p === "before" ? "bg-[var(--st-r)]" : "bg-[var(--st-g-ui)]"}`} />{PORTFOLIO_PHASE_LABEL[p]}</h2>
         <div className="grid gap-3.5">{c.media.filter((m) => m.phase === p).map((m) => <Media key={m.id} m={m} />)}</div>
       </section>))}
     </div>

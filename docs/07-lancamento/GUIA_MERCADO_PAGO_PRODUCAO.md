@@ -285,8 +285,12 @@ Ela prova o cartão, que é outra forma de pagamento.
   4. Com a autorização escrita do dono no chat do técnico, o técnico grava `MP_HOMOLOGATED_AT='AAAA-MM-DD'` (a data da
      aprovação) no `.env.production`, à mão, na linha que já existe.
      - Não vai pelo `infinity-segredo`: não é segredo, e a lista dele é fechada.
-     - Ao gravar: conferir que a linha ficou uma só, no formato `NOME='valor'`.
-     - Depois, reiniciar: `infinity-compose up -d --no-build app worker backup`.
+     - **Como o usuário `infinity`, sem `sudo`** (com `sudo` + editor ou `sed -i` o arquivo pode virar do root ou perder o 600, e a
+       loja e o `infinity-pagamento` deixam de lê-lo): `cd /opt/infinity/app && sed -i "s/^MP_HOMOLOGATED_AT=.*/MP_HOMOLOGATED_AT='AAAA-MM-DD'/" .env.production`.
+     - Ao gravar: conferir que a linha ficou uma só, no formato `NOME='valor'` e com a data em **AAAA-MM-DD** (outro formato o
+       `infinity-pagamento` recusa — conferência do #152, M-4): `grep -n '^MP_HOMOLOGATED_AT=' .env.production`; e `ls -l
+       .env.production` (`-rw-------`, dono `infinity`); `infinity-pagamento estado` sem o aviso "fora do formato".
+     - Não precisa reiniciar aqui: o `producao` do passo 5 reinicia.
   5. `infinity-pagamento producao`, agora com a palavra `PRODUCAO`: sem exigir a senha da porta e sem ALERTA.
      `infinity-pagamento estado` deve dizer PRODUÇÃO sem o aviso "NÃO pode ser aberta".
   6. Só então a abertura (`IMPLANTACAO_SERVIDOR.md` §10). O `05-proxy.sh` confere tudo isso sozinho e recusa o site aberto se

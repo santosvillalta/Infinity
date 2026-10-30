@@ -21,7 +21,7 @@ describe("CheckoutProBox", () => {
   it("sem sessão e ligado: botão 'Pagar com Mercado Pago' com o valor do pedido; cartão e Pix; nada de dado de cartão na loja", () => {
     const h = html(null);
     expect(h).toMatch(/Pagar R\$\s?123,45 com Mercado Pago/);
-    expect(h).toMatch(/cartão de crédito \(à vista ou parcelado\) ou Pix, conforme disponível/);
+    expect(h).toMatch(/cartão de crédito \(à vista ou parcelado\), cartão de débito, saldo do Mercado Pago ou Pix, conforme disponível/);
     expect(h).not.toMatch(/boleto/i);
     expect(h).not.toMatch(/name="(cardNumber|cvv|securityCode)"/);
   });

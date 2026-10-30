@@ -183,7 +183,7 @@ describe("orçamento, atendimento e lembrete", () => {
     for (const [kind, afterSalesType] of [["quote", undefined], ["order", undefined], ["after_sales", "cancel"], ["after_sales", "return"]] as const) for (const viaCode of [false, true]) {
       const e = staffConversationEmail({ kind, number: "9", link: `${SITE}/minha-conta/suporte/3`, viaCode, afterSalesType, brand: semContatos });
       if (afterSalesType) has(e, `a sua solicitação de ${afterSalesType === "cancel" ? "cancelamento" : "devolução"} do pedido nº 9`);
-      expect(e.html, "layout da marca").toContain("#ff4a5a");
+      expect(e.html, "layout da marca").toContain("#ff3355");
       has(e, "Por que você recebeu este e-mail?", "Por segurança, a mensagem não vai neste e-mail", "Se você não esperava esta mensagem", "acesse o site digitando o endereço", "A Infinity nunca pede sua senha nem dados de cartão por e-mail");
       if (viaCode) has(e, "a página pede um código que enviamos para este e-mail");
       // M-1 da revisão do PR #79: a conversa da solicitação é o canal natural do estorno — o e-mail diz o que a Infinity NÃO faz nele

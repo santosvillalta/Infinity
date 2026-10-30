@@ -140,3 +140,13 @@ o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na 
   - B-5: "Verificar agora" sem sessão, em pedido antigo da cobrança direta.
   - N-5: ressalva do prazo em "cartão recusado → o link volta", ressalva do K2 sobre o Pix e evidência de lint por rodada.
   - Passar o "Continuar" por uma ação do servidor (resíduo da página já carregada).
+
+## Extensão — conta do cliente (Arquiteto 15, PR #160)
+
+A regra de "cobrança retida" também é lida pela área do cliente (`minha-conta`: lista, visão geral e detalhe do pedido) para nunca
+oferecer "Ver e pagar" / "Pagar este pedido" com cobrança retida. **Dois pontos de leitura, uma regra:** `chargeInProgress` (um pedido)
+e `orderIdsWithHeldCharge` (vários, uma consulta) usam a MESMA cláusula `heldChargeWhere` em `checkout-sessions.service.ts` —
+alterar a regra de retida é alterar essa função. Na conta, o pedido retido aparece como "Pagamento em conferência" com o texto
+aprovado da página do pedido ("Identificamos um pagamento deste pedido que a nossa equipe precisa conferir. Não pague de novo.") —
+nunca "estamos confirmando" (retida por meio não vira pagamento do pedido, R-101). Só leitura; sem migration. O resíduo do R-112 (retida
+já devolvida no Mercado Pago continua retida) vale também para essas telas.

@@ -225,7 +225,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
       <ol aria-label="Etapas do checkout" id={ids.steps} className="mb-7 grid grid-cols-4 gap-2">
         {CHECKOUT_STEPS.map((s) => { const cur = s.n === step; const reach = s.n <= visited && !cur;
           return (<li key={s.n}><button type="button" disabled={!reach || submitting} onClick={() => reach && go(s.n)} aria-current={cur ? "step" : undefined}
-            className={`flex min-h-11 w-full flex-col items-start gap-1 border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < visited || reach ? "border-[var(--st-g)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
+            className={`flex min-h-11 w-full flex-col items-start gap-1 border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < visited || reach ? "border-[var(--st-g-ui)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
             <span className="tabular-nums text-st-muted">{s.n}</span><span className="leading-tight">{s.label}{s.n < visited && !cur && <Check className="ml-1 inline h-3.5 w-3.5" aria-label="(concluída)" />}</span></button></li>); })}
       </ol>
 
@@ -239,7 +239,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
       {step === 1 && <section aria-labelledby="co-passo">
         <StepHead refEl={headRef} title="Seus dados" hint="Para enviar a confirmação do pedido e falar com você sobre a entrega." />
         {account
-          ? <p className="mb-5 flex items-start gap-2.5 rounded-xl bg-[color-mix(in_srgb,var(--st-g)_12%,transparent)] px-3.5 py-3 text-sm"><UserRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          ? <p className="mb-5 flex items-start gap-2.5 rounded-xl bg-[color-mix(in_srgb,var(--st-g-ui)_12%,transparent)] px-3.5 py-3 text-sm"><UserRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>Você está comprando com a sua conta. O pedido aparece em <b>Minha conta</b> e as atualizações vão para <b>{account.email}</b>.</span></p>
           // decisão do dono (10/10): o convite para entrar continua em destaque; quem segue sem conta vê, antes de preencher,
           // como vai acompanhar o pedido — só o que existe de fato (e-mails do pedido, consulta com código, conta para pós-venda)

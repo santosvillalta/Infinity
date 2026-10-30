@@ -9,10 +9,6 @@ import { db } from "@/lib/db";
 import * as P from "@/modules/products/products.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
-import { getFileStorage, MAX_IMAGE_BYTES } from "@/modules/storage/storage.service";
-import { InvalidImageError, sanitizeImage, type SanitizedImage } from "@/modules/quotes/image-sanitize";
-import { requirePermission } from "@/modules/auth/rbac";
-import { uuid } from "@/modules/products/products.schema";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
 
@@ -20,6 +16,8 @@ const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
 const back = (id: string, tab: string, r: { error?: string }, ok: string) => {
   revalidatePath(`/admin/produtos/${id}`); revalidatePath("/admin/produtos");
+  // a loja (início e catálogo guardam a página por 60 s) se renova na hora: estoque, kit, preço e publicação mudam os cartões (Arquiteto 13)
+  revalidatePath("/", "layout");
   backWith(`/admin/produtos/${id}?aba=${tab}`, r, ok);
 };
 const tabOf = (fd: FormData, fallback: string) => String(fd.get("$tab") || fallback);
@@ -149,31 +147,6 @@ export async function removeAliasAction(fd: FormData) {
   back(id, "seo", r, "Identificador externo removido.");
 }
 
-/**
- * Envio de uma ou várias fotos (arrastar e soltar ou escolher). R-10: o tipo vem do CONTEÚDO (`sanitizeImage`, a mesma
- * dos anexos de cliente), nunca do `file.type` do navegador; EXIF/GPS e textos embutidos saem; a extensão e o
- * Content-Type seguem o tipo detectado. O lote inteiro é conferido antes de gravar qualquer arquivo.
- */
-export async function uploadImageAction(fd: FormData) {
-  const id = String(fd.get("$id"));
-  const r = await runAdminAction(async (u) => {
-    requirePermission(u, "products.write");                           // antes de gravar: `P.addImage` só confere DEPOIS do arquivo no ar
-    if (!uuid.safeParse(id).success) return { error: "Produto não encontrado." };   // o id vira prefixo da chave no armazenamento
-    const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-    if (files.length === 0) return { error: "Selecione ao menos uma foto." };
-    for (const file of files) if (file.size > MAX_IMAGE_BYTES) return { error: `“${file.name}” tem mais de 5 MB.` };
-    const images: SanitizedImage[] = [];
-    for (const file of files) {
-      try { images.push(sanitizeImage(Buffer.from(await file.arrayBuffer()))); }
-      catch (e) { if (e instanceof InvalidImageError) return { error: `“${file.name}”: ${e.message}` }; throw e; }
-    }
-    for (const img of images) {
-      const { url } = await getFileStorage().put(`products/${id}/${crypto.randomUUID()}.${img.ext}`, img.data, img.type);
-      await P.addImage(u, id, { url, alt: String(fd.get("alt") ?? "") || null });
-    }
-  });
-  back(id, "fotos", r, "Envio de fotos concluído.");
-}
 async function imageBelongs(imageId: string, productId: string) {
   return (await db.productImage.findUnique({ where: { id: imageId }, select: { productId: true } }))?.productId === productId;
 }

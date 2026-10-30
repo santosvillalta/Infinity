@@ -68,7 +68,7 @@ describe("aviso de venda — no ponto em que o pedido vira pago", () => {
       await orderFor(b.id, b.email, "paid");
       const m = sales().slice(before)[0]!;
       expect(m, "aviso de venda").toBeTruthy();
-      expect(m.html).toContain("#ff4a5a");                                              // layout único (barra de cores da marca)
+      expect(m.html).toContain("#ff3355");                                              // layout único (barra de cores da marca)
       expect(m.html + m.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:|contato@r121venda|91234-5678|11912345678/);
       for (const t of ["O que fazer agora:", "Por que o cliente não aparece aqui?", "Ver pedido no painel"]) expect(m.text, t).toContain(t);
     } finally { await db.setting.deleteMany({ where: { key: { in: ["store.whatsapp_number", "store.email"] } } }); }

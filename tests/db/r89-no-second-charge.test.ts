@@ -11,6 +11,7 @@ import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import * as CC from "@/modules/payments/checkout-charges.service";
+import * as Acc from "@/modules/customers/customer-account.service";
 
 const A = { id: "", email: "r89.cliente@exemplo.com" };
 const ACCOUNT = "123456";
@@ -76,6 +77,31 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     await discover(o.sessionId);
     expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", paymentId: null });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
+    await noLink(o.orderId, o.sessionId, "held");
+  });
+
+  it("conta do cliente (CP-07): pedido com cobrança RETIDA mostra 'Confirmando', sem ação de pagar (lista e detalhe); sem cobrança, o convite normal continua", async () => {
+    const livre = await opened();
+    const retido = await opened();
+    fake.pay(retido.pref, { method: "prepaid" });
+    await discover(retido.sessionId);
+    const lista = (await Acc.listCustomerOrderSummaries(A.id, 1)).items;
+    expect(lista.find((i) => i.number === retido.orderNumber)).toMatchObject({ action: null, chargeHeld: true, headline: { label: "Pagamento em conferência" } });
+    expect(lista.find((i) => i.number === livre.orderNumber)?.action).toMatchObject({ label: "Pagamento pendente" });
+    const det = await Acc.getCustomerOrderDetail(A.id, retido.orderNumber);
+    expect(det).toMatchObject({ action: null, chargeHeld: true, nextInfo: expect.stringMatching(/nossa equipe precisa conferir. Não pague de novo./) });
+    expect(det?.nextInfo).not.toMatch(/confirmando/i);
+    expect((await Acc.getCustomerOrderDetail(A.id, livre.orderNumber))?.action).not.toBeNull();
+    expect((await Acc.getCustomerOrderDetail(A.id, livre.orderNumber))?.chargeHeld).toBe(false);
+  });
+
+  it("M-1 do #160: pedido feito SEM conta com cobrança retida — o detalhe da conta sinaliza `chargeHeld` (a página esconde 'Pagar este pedido'); a página do pedido segue sem link", async () => {
+    const o = await opened();
+    await db.order.update({ where: { id: o.orderId }, data: { placedWithoutAccount: true } });
+    fake.pay(o.pref, { method: "prepaid" });
+    await discover(o.sessionId);
+    const det = await Acc.getCustomerOrderDetail(A.id, o.orderNumber);
+    expect(det).toMatchObject({ placedWithoutAccount: true, orderStatus: "awaiting_payment", chargeHeld: true, action: null });
     await noLink(o.orderId, o.sessionId, "held");
   });
 

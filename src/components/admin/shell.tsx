@@ -8,7 +8,7 @@ import {
   Upload, Plug, Activity, Building2, ScrollText, UserCog, ShieldCheck, Images, ClipboardList, Circle, type LucideIcon,
 } from "lucide-react";
 import { cn } from "./ui/cn";
-import { BrandMark } from "@/components/store/brand";
+import { BrandLogo } from "@/components/store/brand";
 import type { AdminMenuGroup } from "@config/admin-menu";
 
 /** Ícone por rota (só apresentação; a autorização é do servidor). */
@@ -111,10 +111,10 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
     </div>
   );
 
-  const marca = (compact: boolean, place: string) => (
+  const marca = (compact: boolean) => (
     <Link href="/admin" className={cn("flex min-w-0 items-center gap-2", compact && "sr-only")}>
       {/* prévia UI/UX: mesma marca da loja (∞ com traço RGB) em vez do "∞" em texto */}
-      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ad-raised ring-1 ring-ad-line"><BrandMark id={`marca-painel-${place}`} className="h-5 w-6" /></span>
+      <span className="grid h-8 w-11 shrink-0 place-items-center rounded-lg bg-ad-raised ring-1 ring-ad-line"><BrandLogo variant="simbolo" className="h-auto w-9" label="Logotipo" /></span>
       <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{storeName}</span><span className="block text-[11px] text-ad-muted">Painel</span></span>
     </Link>
   );
@@ -130,7 +130,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
             className="grid h-11 w-11 place-items-center rounded-lg hover:bg-ad-subtle">
             <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
-          {marca(false, "topo")}
+          {marca(false)}
         </div>
         <div aria-hidden="true" className="adm-linha-rgb opacity-70" />
       </div>
@@ -139,7 +139,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
         {/* sidebar desktop */}
         <aside id="menu-lateral" className={cn("sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ad-line bg-ad-subtle md:flex", collapsed ? "z-20 w-16" : "w-64")}>
           <div className={cn("flex min-h-14 items-center justify-between gap-2 border-b border-ad-line px-3", collapsed && "justify-center")}>
-            {marca(collapsed, "lateral")}
+            {marca(collapsed)}
             <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} title={collapsed ? "Expandir menu" : "Recolher menu"}
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ad-muted hover:bg-ad-raised hover:text-ad-ink">
               {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <PanelLeftClose aria-hidden="true" className="h-4 w-4" />}
@@ -155,7 +155,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
             <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} aria-hidden="true" />
             <div role="dialog" aria-modal="true" aria-label="Menu do painel" className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col bg-ad-subtle shadow-xl">
               <div className="flex min-h-14 items-center justify-between gap-2 border-b border-ad-line px-3">
-                {marca(false, "gaveta")}
+                {marca(false)}
                 <button type="button" onClick={() => setDrawer(false)} aria-label="Fechar menu" autoFocus
                   className="grid h-11 w-11 place-items-center rounded-lg hover:bg-ad-raised">
                   <X aria-hidden="true" className="h-5 w-5" />

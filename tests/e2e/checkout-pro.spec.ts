@@ -54,7 +54,7 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await page.goto(`/pedido/${o.orderId}`);
       const b = box(page);
       await expect(b).toHaveAttribute("data-payment-state", "checkout-pro-new");
-      await expect(b.getByText(/cartão de crédito \(à vista ou parcelado\) ou Pix, conforme disponível/)).toBeVisible();
+      await expect(b.getByText(/cartão de crédito \(à vista ou parcelado\), cartão de débito, saldo do Mercado Pago ou Pix, conforme disponível/)).toBeVisible();
       await expect(b.getByText(/boleto/i)).toHaveCount(0);
       await noOverflow(page);
       await page.screenshot({ path: `${SHOTS}/cliente-pagar-${label}.png`, fullPage: true });

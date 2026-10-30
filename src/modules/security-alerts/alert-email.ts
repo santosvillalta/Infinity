@@ -7,7 +7,7 @@
 import { formatBRL } from "@/lib/money";
 import { alertConfig, type AlertKind } from "@config/security-alerts";
 import { renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
-import { accountOf, asUuid, orderRefOf, refundCents, type AuditRow } from "./alert-rules";
+import { accountOf, asUuid, occurrencesOf, orderRefOf, refundCents, type AuditRow } from "./alert-rules";
 import { deviceLabel, maskAccount, maskCompanyValue, maskIp, plainLine } from "./mask";
 
 const SUBJECT: Record<AlertKind, string> = {
@@ -18,16 +18,19 @@ const SUBJECT: Record<AlertKind, string> = {
   role_change: "Alerta de segurança: acesso de usuário do painel mudou",
   company_change: "Alerta de segurança: dados da empresa mudaram",
   mfa: "Alerta de segurança: segundo fator (2FA) do painel",
+  ops_failure: "Alerta: atenção na operação da loja (algo falhou)",
 };
 const TITLE: Record<AlertKind, string> = {
   login_failures: "Tentativas de login erradas no painel", new_device: "Login novo no painel", refunds: "Estornos fora do normal",
   payment_anomaly: "Atenção no dinheiro (pagamento ou webhook)", role_change: "Acesso de usuário do painel mudou", company_change: "Dados da empresa mudaram", mfa: "Segundo fator (2FA) do painel",
+  ops_failure: "Atenção na operação da loja",
 };
 const CTA: Record<AlertKind, { label: string; path: string }> = {
   login_failures: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, new_device: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
   refunds: { label: "Ver pedidos", path: "/admin/pedidos" }, payment_anomaly: { label: "Abrir Pedidos", path: "/admin/pedidos" },   // sem pedido achado; com pedido, o botão abre o pedido (abaixo). Pedidos, e não o Status da loja: este exige permissão de configuração
   role_change: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, company_change: { label: "Ver dados da empresa", path: "/admin/empresa" },
   mfa: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
+  ops_failure: { label: "Ver o Status da loja", path: "/admin/status" },
 };
 const IF_NOT_YOU: Record<AlertKind, string> = {
   login_failures: "Se não foi você ou sua equipe, troque as senhas do painel e confira quem tem acesso.",
@@ -37,6 +40,16 @@ const IF_NOT_YOU: Record<AlertKind, string> = {
   role_change: "Se não foi você, troque as senhas do painel e confira quem tem acesso.",
   company_change: "Se não foi você ou alguém da sua equipe, troque as senhas do painel e confira os dados da empresa agora.",
   mfa: "Bloqueio por erros de código = alguém acertou a senha e errou o segundo fator: troque a senha dessa conta. Se não foi você ou sua equipe, confira quem tem acesso.",
+  ops_failure: "Não é, por si só, sinal de invasão: alguma parte da loja falhou. Se o aviso se repetir, chame o técnico (ele vê o motivo nos registros do servidor).",
+};
+/** R-23 completo (ALERTAS_SEGURANCA_EMAIL.md §9): o que cada sinal de operação quer dizer, em linguagem simples */
+const OPS_LABEL: Record<string, string> = {
+  "ops.http_5xx": "erro no servidor (uma página ou ação respondeu erro)", "ops.job_failed": "tarefa automática com erro",
+  "ops.webhook_rejected": "aviso do Mercado Pago recusado (assinatura inválida — se repetir, confira a chave secreta do webhook)",
+  "ops.webhook_error": "falha nossa ao tratar um aviso do Mercado Pago (ele manda de novo)",
+  "ops.shipping_auth_failed": "o Melhor Envio recusou o token (vencido ou apagado?) — o frete caiu para a tabela própria ou a retirada",
+  "email.failed": "e-mail ao cliente que não saiu", "checkout_session.create.failed": "o Mercado Pago recusou criar um pagamento no checkout",
+  "backup.offsite.failed": "backup fora do servidor falhou", "ops.backup_config_invalid": "configuração do backup fora do servidor inválida (o backup não roda)", "backup.retention.failed": "limpeza dos backups antigos falhou",
 };
 const FIELD_LABEL: Record<string, string> = {
   "store.whatsapp_number": "WhatsApp", "store.email": "E-mail de contato", "store.address": "Endereço", "store.pickup_address": "Endereço de retirada",
@@ -52,6 +65,8 @@ const PAYMENT_LABEL: Record<string, string> = {
   "payment.attach.amount_mismatch": "divergência de valor ao conferir a cobrança", "checkout_session.env_mismatch": "cobrança de conta ou ambiente inesperado do Mercado Pago",
   "payment.refunded.without_settlement": "estorno sem a liquidação esperada", "checkout_charge.dispute_open": "cobrança em disputa",
   "checkout_charge.held": "cobrança retida na conferência", "payment.refund_effects_held": "estorno com efeitos retidos para conferência",
+  "refund.failed": "estorno recusado pelo provedor de pagamento (o cliente NÃO recebeu)", "refund.unknown": "estorno com resultado desconhecido (conferir no Mercado Pago)",
+  "refund.reconciled.failed": "estorno recusado na conferência com o provedor",
 };
 
 const ORDER_NUMBER = /^\d{1,19}$/;
@@ -149,6 +164,20 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
     const where = (g: (typeof all)[number]) => (g.state === "found" ? `Pedido #${g.order!.number}` : g.state === "unknown" ? "Pedido não identificado — procure em Pedidos" : "Sem pedido ligado (veja o Status da loja)");
     blocks.push({ kind: "p", text: count }, { kind: "p", text: [...byReason.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} × ${l}`).join("\n") },
       { kind: "p", text: shown.map((g) => `${brt(g.last)} — ${where(g)}: ${g.label}${g.n > 1 ? ` (${g.n} ocorrências)` : ""}.`).join("\n") });
+  } else if (kind === "ops_failure") {
+    // resumo "N × motivo" sobre TODAS as ocorrências (somando a contagem dos sinais `ops.*`) e uma linha por ocorrência listada, com o
+    // nome do job ou a rota-padrão e o código HTTP — nunca a mensagem de erro (pode ter dado de cliente)
+    const labelOf = (e: AuditRow) => OPS_LABEL[e.action] ?? "falha na operação";
+    const byReason = new Map<string, number>(); let occ = 0;
+    for (const e of events) { const n = occurrencesOf(e); occ += n; byReason.set(labelOf(e), (byReason.get(labelOf(e)) ?? 0) + n); }
+    const extra = (e: AuditRow) => {
+      if (!e.action.startsWith(alertConfig.opsPrefix)) return "";
+      const a = obj(e.after); const key = plainLine(a.key); const st = typeof a.status === "number" && Number.isInteger(a.status) ? a.status : null; const n = occurrencesOf(e);
+      return [key, st !== null ? `código ${st}` : "", n > 1 ? `${n} vezes` : ""].filter(Boolean).join(" · ");
+    };
+    blocks.push({ kind: "p", text: occ === 1 ? `Houve 1 ocorrência em ${since} (horário de Brasília).` : `Foram ${thousands(occ)}${i.capped ? " ou mais" : ""} ocorrências desde ${since} (horário de Brasília).` },
+      { kind: "p", text: [...byReason.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} × ${l}`).join("\n") },
+      { kind: "p", text: listed.map((e) => { const x = extra(e); return `${brt(e.createdAt)} — ${labelOf(e)}${x ? ` (${x})` : ""}.`; }).join("\n") });
   } else if (kind === "role_change") {
     blocks.push({ kind: "p", text: count }, { kind: "p", text: listed.map((e) => {
       const who = name(e.actorId, "um usuário do painel"); const after = obj(e.after); const before = obj(e.before);
@@ -173,7 +202,7 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   }
   // tipos com lista (aparelho, papéis, Empresa): o que passou do limite listado; tipos resumidos (login, estorno, dinheiro): o que
   // ficou fora da contagem detalhada (varredura limitada pelo teto de linhas)
-  const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change" || kind === "mfa";
+  const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change" || kind === "mfa" || kind === "ops_failure";
   const rest = total - (kind === "payment_anomaly" ? moneyShown : itemized ? listed.length : events.length);
   if (rest > 0 && !i.capped) blocks.push({ kind: "p", text: `… e mais ${plural(rest, "ocorrência", "ocorrências")} (veja o histórico no painel).` });
   if (i.capped) blocks.push({ kind: "p", text: "A lista foi cortada pelo limite de leitura: houve pelo menos esta quantidade (veja o histórico completo no painel)." });

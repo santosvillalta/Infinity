@@ -74,6 +74,11 @@ export function clamp(text: string | null | undefined, max: number) {
 }
 
 // ------------------------------------------------------------------ metadata
+/** Imagem de compartilhamento PADRÃO (1200×630, logo oficial sobre o fundo da marca): usada quando a página não tem foto própria. */
+/** Logo quadrado (512×512, zona segura) da Organization no JSON-LD quando o painel não define `seo.logo_url`. */
+export const DEFAULT_LOGO_PATH = "/brand/icon-512.png";
+export const DEFAULT_OG_IMAGE = { url: "/brand/og-infinity.png", alt: "Infinity Technology" } as const;
+
 type PageMetaInput = {
   /** título da página (o layout raiz acrescenta " | Nome da loja"); `absolute` ignora o modelo */
   title: string; absoluteTitle?: boolean; description?: string | null; path: string;
@@ -90,13 +95,13 @@ export async function pageMetadata(i: PageMetaInput): Promise<Metadata> {
   const url = absoluteUrl(i.path);
   const description = clamp(i.description, 160);
   const ogTitle = i.absoluteTitle ? i.title : `${i.title} | ${storeName}`;
-  const images = i.images?.length ? i.images.map((m) => ({ url: absoluteUrl(m.url), ...(m.alt ? { alt: m.alt } : {}) })) : undefined;
+  const images = (i.images?.length ? i.images : [DEFAULT_OG_IMAGE]).map((m) => ({ url: absoluteUrl(m.url), ...(m.alt ? { alt: m.alt } : {}) }));
   return {
     title: i.absoluteTitle ? { absolute: i.title } : i.title,
     ...(description ? { description } : {}),
     ...(i.canonical !== false ? { alternates: { canonical: url } } : {}),
-    openGraph: { type: "website", url, title: ogTitle, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), ...(images ? { images } : {}) },
-    twitter: { card: images ? "summary_large_image" : "summary", title: ogTitle, ...(description ? { description } : {}), ...(images ? { images: images.map((m) => m.url) } : {}) },
+    openGraph: { type: "website", url, title: ogTitle, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), images },
+    twitter: { card: "summary_large_image", title: ogTitle, ...(description ? { description } : {}), images: images.map((m) => m.url) },
     robots: robotsMeta(i.index, i.follow ?? true),
   };
 }
@@ -130,14 +135,14 @@ export async function productMetadata(p: PublicProductForSeo): Promise<Metadata>
   const description = productDescription(p, storeName);
   const canonical = productCanonical(p);
   const image = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
-  const images = image ? [{ url: absoluteUrl(image.url), alt: image.alt ?? p.name }] : undefined;
+  const images = [image ? { url: absoluteUrl(image.url), alt: image.alt ?? p.name } : { url: absoluteUrl(DEFAULT_OG_IMAGE.url), alt: DEFAULT_OG_IMAGE.alt }];
   return {
     title,
     ...(description ? { description } : {}),
     ...(p.seoKeywords ? { keywords: p.seoKeywords } : {}),
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), ...(images ? { images } : {}) },
-    twitter: { card: images ? "summary_large_image" : "summary", title, ...(description ? { description } : {}), ...(images ? { images: images.map((i) => i.url) } : {}) },
+    openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), images },
+    twitter: { card: "summary_large_image", title, ...(description ? { description } : {}), images: images.map((i) => i.url) },
     robots: robotsMeta(true),
   };
 }
@@ -150,8 +155,8 @@ export async function categoryMetadata(c: { name: string; slug: string; descript
   return {
     title, ...(description ? { description } : {}),
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}) },
-    twitter: { card: "summary", title, ...(description ? { description } : {}) },
+    openGraph: { type: "website", url: canonical, title, siteName: storeName, locale: "pt_BR", ...(description ? { description } : {}), images: [{ url: absoluteUrl(DEFAULT_OG_IMAGE.url), alt: DEFAULT_OG_IMAGE.alt }] },
+    twitter: { card: "summary_large_image", title, ...(description ? { description } : {}), images: [absoluteUrl(DEFAULT_OG_IMAGE.url)] },
     robots: robotsMeta(true),
   };
 }
@@ -275,7 +280,7 @@ export function organizationFromData(d: OrganizationData): Json {
     name: d.name, url: absoluteUrl("/"),
     legalName: d.legalName, taxID: d.cnpj, address, email: d.email,
     telephone: d.whatsappDigits ? `+${e164Br(d.whatsappDigits)}` : null,
-    logo: logoUrl(d.logoUrl),
+    logo: logoUrl(d.logoUrl) ?? absoluteUrl(DEFAULT_LOGO_PATH),   // `seo.logo_url` (painel) sobrescreve; vazia/inválida cai no ícone quadrado da marca
     areaServed: d.areasServed, sameAs: d.sameAs,
   });
 }

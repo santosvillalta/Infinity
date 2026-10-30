@@ -53,7 +53,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
       <p className="font-medium">Pedido feito sem entrar na conta, com o e-mail desta conta.</p>
       <p className="mt-1 text-st-muted">Por segurança, o endereço, a observação e a nota fiscal não aparecem aqui. O pagamento é feito pela página do pedido, aberta com um código enviado ao e-mail da compra. Cancelamento e devolução continuam disponíveis abaixo.</p>
       {/* revisão do PR #38 (M-1): caminho para pagar — a sessão não abre a página do pedido marcado; o código abre */}
-      {o.orderStatus === "awaiting_payment" && <Link href={`/meus-pedidos?numero=${o.number}`} className="st-btn st-btn-primary mt-3 min-h-11">Pagar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
+      {o.orderStatus === "awaiting_payment" && !o.chargeHeld && <Link href={`/meus-pedidos?numero=${o.number}`} className="st-btn st-btn-primary mt-3 min-h-11">Pagar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
     </div>}
 
     {o.action && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100">

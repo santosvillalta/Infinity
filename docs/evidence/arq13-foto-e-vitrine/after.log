@@ -1,0 +1,28 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/regression/r10-product-image-upload.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/regression/r10-product-image-upload.test.ts (10 tests) 59ms
+stdout | tests/regression/arq13-product-photo-route.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/regression/arq13-product-photo-route.test.ts (11 tests) 171ms
+stdout | tests/db/arq13-vitrine-disponibilidade.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests) 8812ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > kit montado pelas peças, COM peças em estoque → 'Disponível' no cartão (início e catálogo), como na página 402ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > peça do kit acabou → 'Indisponível' no cartão e na página 348ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 557ms
+
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Start at  20:00:35
+   Duration  18.54s (transform 2.80s, setup 74ms, collect 7.56s, tests 9.04s, environment 1ms, prepare 818ms)
+

@@ -18,6 +18,15 @@ export function askSecret(question: string): Promise<string> {
   });
 }
 
+/** Pergunta COM eco (o que não é segredo, como o ID do cliente OAuth). Ctrl+C = cancelar. */
+export function askLine(question: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl.on("SIGINT", () => { rl.close(); process.stdout.write("\n"); reject(new CancelledError("Cancelado (Ctrl+C) — nada foi feito.")); });
+    rl.question(question, (a) => { rl.close(); resolve(a); });
+  });
+}
+
 const interactive = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 /**
