@@ -121,10 +121,11 @@ describe("metadata de página", () => {
     expect(m.description).toBe("Conte o que está acontecendo.");
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
     expect(m.openGraph).toMatchObject({ type: "website", locale: "pt_BR", siteName: "Infinity Technology", title: "Manutenção de painéis de LED | Infinity Technology", url: "https://infinityled.com.br/manutencao" });
-    expect(m.twitter).toMatchObject({ card: "summary" });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
     const sem = await Seo.pageMetadata({ title: "X", path: "/x", index: true });
     expect(sem).not.toHaveProperty("description");
-    expect((sem.openGraph as object)).not.toHaveProperty("images");
+    // sem foto própria, a página compartilha com a imagem da marca (logo oficial 1200×630), nunca sem imagem
+    expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
   });
   it("título absoluto ignora o modelo e a imagem vira summary_large_image com URL absoluta", async () => {
     const m = await Seo.pageMetadata({ title: "Infinity | Peças", absoluteTitle: true, path: "/", index: true, images: [{ url: "/uploads/a.jpg", alt: "A" }] });
@@ -167,6 +168,12 @@ describe("metadata de produto e categoria", () => {
     const m = await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null });
     expect(m.description).toBe("Fontes: produtos para painéis de LED na Infinity Technology.");
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/c/fontes");
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png" }] });
+  });
+  it("produto sem foto compartilha com a imagem da marca", async () => {
+    const m = await Seo.productMetadata(product());
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
   });
 });
 

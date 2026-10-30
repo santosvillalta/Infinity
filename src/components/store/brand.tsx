@@ -1,15 +1,29 @@
-/** Marca Infinity: símbolo ∞ com traço RGB (único ponto de cor forte da identidade) + nome. */
-export function BrandMark({ id, className = "h-7 w-7" }: { id: string; className?: string }) {
-  return (<svg viewBox="0 0 32 20" className={className} aria-hidden="true" focusable="false">
-    <defs><linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-      {/* cores com reserva: a marca também aparece fora de `.store` (painel/login), onde as variáveis da loja não existem */}
-      <stop offset="0" stopColor="var(--st-r, #ff4a5a)" /><stop offset="0.5" stopColor="var(--st-g, #19c37d)" /><stop offset="1" stopColor="var(--st-b, #3b7bff)" /></linearGradient></defs>
-    <path d="M16 10c-2.6-3.4-5.2-5.5-8-5.5a5.5 5.5 0 0 0 0 11c2.8 0 5.4-2.1 8-5.5Zm0 0c2.6 3.4 5.2 5.5 8 5.5a5.5 5.5 0 0 0 0-11c-2.8 0-5.4 2.1-8 5.5Z"
-      fill="none" stroke={`url(#${id})`} strokeWidth="2.6" strokeLinecap="round" />
-  </svg>);
+import { BRAND_COLORS, BRAND_PARTS, BRAND_VARIANTS, type BrandPath, type BrandVariantName } from "./brand-data";
+
+/**
+ * Marca Infinity Technology (logo oficial do dono, ver docs/03-funcionalidades/IDENTIDADE_VISUAL.md). Desenha o MESMO vetor de
+ * `public/brand/*.svg` em linha (sem pedido extra e sem piscar ao trocar de tema): o símbolo ∞ e os pingos levam as três cores
+ * da marca; a tinta do nome ("infinity") e o cinza do "technology" vêm do tema — escuros no claro, branco/cinza-claro no escuro
+ * (`--brand-ink` e `--brand-tech` em globals.css, com reserva para telas fora do tema da loja).
+ *
+ * Variações: `horizontal` (símbolo + nome + technology), `compacta` (símbolo + nome; topo do site), `empilhado`, `nome`
+ * (só o nome, sem símbolo) e `simbolo` (só o ∞). Altura/largura vêm do `className`; a proporção é a do desenho.
+ */
+const NEUTRAL = { ink: "var(--brand-ink, #0b1220)", tech: "var(--brand-tech, #5b6475)" } as const;
+
+function Piece({ part }: { part: "symbol" | "word" | "tech" }) {
+  return (<>{BRAND_PARTS[part].map((p: BrandPath, i) => {
+    const colored = p.c === "r" || p.c === "g" || p.c === "b";
+    const color = colored ? BRAND_COLORS[p.c as "r" | "g" | "b"] : undefined;
+    return part === "symbol"
+      ? <path key={i} transform={p.t ? `translate(${p.t})` : undefined} d={p.d} fill="none" stroke={color} style={color ? undefined : { stroke: NEUTRAL[p.c as "ink" | "tech"] }} strokeWidth={p.w} strokeLinecap="round" />
+      : <path key={i} d={p.d} fill={color} style={color ? undefined : { fill: NEUTRAL[p.c as "ink" | "tech"] }} />;
+  })}</>);
 }
 
-export function BrandName({ name }: { name: string }) {
-  const [first, ...rest] = name.split(" ");
-  return (<span className="text-[1.05rem] font-semibold tracking-tight">{first}{rest.length > 0 && <span className="font-normal text-st-muted"> {rest.join(" ")}</span>}</span>);
+export function BrandLogo({ variant = "compacta", className = "h-8 w-auto", label = "Infinity Technology" }: { variant?: BrandVariantName; className?: string; label?: string }) {
+  const v = BRAND_VARIANTS[variant];
+  return (<svg viewBox={v.viewBox} className={className} role="img" aria-label={label} focusable="false">
+    {v.placed.map(([part, x, y, s], i) => <g key={i} transform={`translate(${x} ${y})${s ? ` scale(${s})` : ""}`}><Piece part={part} /></g>)}
+  </svg>);
 }

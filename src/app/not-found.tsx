@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandMark, BrandName } from "@/components/store/brand";
+import { BrandLogo } from "@/components/store/brand";
 import { storeDefaults } from "@config/store";
 import StoreNotFound from "./(storefront)/not-found";
 
@@ -21,7 +21,7 @@ export default function NotFound() {
     <div className="store flex min-h-screen flex-col">
       <header className="border-b border-st-line bg-st-surface">
         <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 md:px-6 lg:px-8">
-          <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label={`${storeDefaults.name} — início`}><BrandMark id="marca-404" /><BrandName name={storeDefaults.name} /></Link>
+          <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label={`${storeDefaults.name} — início`}><BrandLogo variant="compacta" className="h-7 w-auto md:h-8" /></Link>
           <nav aria-label="Principal" className="flex flex-wrap gap-x-5">
             {NAV.map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-11 items-center text-[0.95rem] font-medium text-st-muted hover:text-st-ink"><span className="st-link py-0.5">{l.label}</span></Link>)}
           </nav>

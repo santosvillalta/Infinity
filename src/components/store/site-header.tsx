@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Lock, LogOut, Menu, MessageCircle, ShoppingBag, UserRound, X } from "lucide-react";
-import { BrandMark, BrandName } from "./brand";
+import { BrandLogo } from "./brand";
 import { SearchCombobox } from "./search-combobox";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
 
@@ -67,7 +67,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
     <div aria-hidden className="absolute inset-0 -z-10 bg-st-surface/85 backdrop-blur-md supports-[backdrop-filter]:bg-st-surface/75" />
     <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-st-ink focus:px-4 focus:py-2 focus:text-st-bg">Ir para o conteúdo</a>
     <div className="mx-auto flex h-16 w-full max-w-[72rem] items-center justify-between gap-3 px-4">
-      <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg" aria-label={`${name} — início`}><BrandMark id="marca-topo" /><BrandName name={name} /></Link>
+      <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg" aria-label={`${name} — início`}><BrandLogo variant="compacta" className="h-7 w-auto md:h-8" /></Link>
       <span className="inline-flex items-center gap-1.5 text-sm text-st-muted"><Lock className="h-4 w-4" aria-hidden />Compra segura</span>
     </div>
     <div className="st-rgb-line opacity-70" aria-hidden />
@@ -86,7 +86,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
       </button>
 
       <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg" aria-label={`${name} — início`}>
-        <BrandMark id="marca-topo" /><BrandName name={name} />
+        <BrandLogo variant="compacta" className="h-7 w-auto md:h-8" />
       </Link>
 
       <nav aria-label="Navegação principal" className="ml-4 hidden items-center gap-7 lg:flex">
