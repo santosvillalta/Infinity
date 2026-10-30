@@ -1,0 +1,7 @@
+# R-23 completo (Arquiteto 14) — DEPOIS (DATABASE_URL fictício: nada toca banco; a auditoria é simulada)
+      Tests  15 passed (15)
+   ✓ quem dispara > runner: job com erro → ops.job_failed com o nome do job 10694ms
+   ✓ quem dispara > webhook: 401 (assinatura) → ops.webhook_rejected; exceção → ops.webhook_error; respostas ao Mercado Pago iguais 590ms
+ Test Files  2 passed (2)
+ ✓ src/modules/ops/__tests__/ops-signals.test.ts (8 tests) 11535ms
+ ✓ src/modules/security-alerts/__tests__/ops-alerts.test.ts (7 tests) 147ms

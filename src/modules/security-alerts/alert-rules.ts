@@ -24,6 +24,7 @@ export function alertKindOf(action: string, entityId: string | null): AlertKind 
   if ((c.paymentActions as readonly string[]).includes(action) || action.startsWith(c.paymentExceptionPrefix)) return "payment_anomaly";
   if ((c.roleActions as readonly string[]).includes(action)) return "role_change";
   if (action === c.settingAction && entityId && (c.companyKeys as readonly string[]).includes(entityId)) return "company_change";
+  if ((c.opsActions as readonly string[]).includes(action) || action.startsWith(c.opsPrefix)) return "ops_failure";
   return null;
 }
 
@@ -70,6 +71,15 @@ export const refundCents = (r: AuditRow): number | null => { const v = asObj(r.a
 /** Conta (e-mail) de uma tentativa de login na auditoria, minúscula; ausente → "?". */
 export const accountOf = (r: AuditRow): string => { const v = asObj(r.after).email; return typeof v === "string" && v ? v.trim().toLowerCase() : "?"; };
 
+/**
+ * Quantas ocorrências uma linha representa: os sinais `ops.*` gravam uma linha a cada 5 min com a contagem do meio (`after.count`,
+ * ALERTAS_SEGURANCA_EMAIL.md §9); as outras linhas valem 1. Contagem estranha → 1.
+ */
+export const occurrencesOf = (r: Pick<AuditRow, "after">): number => {
+  const n = asObj(r.after).count;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 1;
+};
+
 /** Maior quantidade de itens dentro de UMA janela deslizante de `spanMs` (tempos em ms, qualquer ordem). */
 export function maxInSpan(times: number[], spanMs: number): number {
   const t = [...times].sort((a, b) => a - b); let best = 0; let lo = 0;
@@ -93,6 +103,11 @@ function triggered(kind: AlertKind, events: AuditRow[], refundLimitCents: number
   }
   // código do 2FA errado na entrada: um erro é engano; N erros (ou qualquer outro sinal do 2FA junto) é sinal
   if (kind === "mfa") return events.some((e) => e.action !== alertConfig.secondFactorFailedAction) || events.length >= alertConfig.secondFactorFailedMin;
+  // operação: qualquer sinal alerta, menos o webhook recusado por assinatura sozinho, que precisa de N (soma das contagens) — robô isolado
+  if (kind === "ops_failure") {
+    const rejected = `${alertConfig.opsPrefix}webhook_rejected`;
+    return events.some((e) => e.action !== rejected) || events.reduce((s, e) => s + occurrencesOf(e), 0) >= alertConfig.webhookRejectedMin;
+  }
   return events.length > 0;
 }
 

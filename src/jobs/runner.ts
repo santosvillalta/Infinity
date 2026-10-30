@@ -21,6 +21,7 @@ import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
 import { purgeAccessCodeFailures } from "@/modules/customers/customer-auth.service";
+import { recordOpsSignal } from "@/modules/ops/ops-signals";
 import { isEntrypoint } from "./entrypoint";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
@@ -75,6 +76,14 @@ export async function runWithLock(job: JobDef): Promise<{ status: "ok" | "skippe
   }, { timeout: 10 * 60_000, maxWait: 10_000 });
 }
 
+type RunResult = { status: "ok" | "skipped" | "error"; result?: unknown; error?: string; ms: number };
+
+/** Log de uma rodada e, com erro, o sinal de operação do alerta por e-mail (R-23 completo, §9) — só o NOME do job, nunca a mensagem. */
+export async function reportJobResult(job: Pick<JobDef, "name">, r: RunResult) {
+  log(`job.${r.status}`, { job: job.name, ms: r.ms, ...(r.status === "ok" ? { result: r.result } : {}), ...(r.status === "error" ? { error: r.error } : {}) });
+  if (r.status === "error") await recordOpsSignal("job_failed", { key: job.name });
+}
+
 async function loop() {
   let stopping = false;
   const stop = (sig: string) => { log("shutdown.requested", { signal: sig }); stopping = true; };
@@ -87,7 +96,7 @@ async function loop() {
       if (Date.now() - (lastRun.get(job.name) ?? 0) < job.everySeconds * 1000) continue;
       lastRun.set(job.name, Date.now());
       const r = await runWithLock(job).catch((e) => ({ status: "error" as const, error: String(e).slice(0, 200), ms: 0 }));
-      log(`job.${r.status}`, { job: job.name, ms: r.ms, ...(r.status === "ok" ? { result: r.result } : {}), ...(r.status === "error" ? { error: r.error } : {}) });
+      await reportJobResult(job, r);
     }
     for (let i = 0; i < 10 && !stopping; i++) await new Promise((res) => setTimeout(res, 1000));
   }
@@ -97,7 +106,7 @@ async function loop() {
 
 /** `--once`: roda cada job uma vez e sai (útil para cron externo ou verificação pós-deploy). */
 async function once() {
-  for (const job of JOBS) { const r = await runWithLock(job); log(`job.${r.status}`, { job: job.name, ms: r.ms, ...(r.status === "ok" ? { result: r.result } : {}), ...(r.status === "error" ? { error: r.error } : {}) }); }
+  for (const job of JOBS) await reportJobResult(job, await runWithLock(job));
   await db.$disconnect();
 }
 

@@ -3,6 +3,7 @@ import { env } from "@config/env";
 import { shippingConfig } from "@config/shipping";
 import { getSetting } from "@/modules/settings/settings.service";
 import { isProductionRuntime } from "@/lib/runtime-env";
+import { recordOpsSignal } from "@/modules/ops/ops-signals";
 
 /**
  * Melhor Envio — cotação real (`POST /api/v2/me/shipment/calculate`, docs oficiais consultadas na Etapa 2).
@@ -54,7 +55,12 @@ export class MelhorEnvioProvider implements ShippingProvider {
           products: input.packages.map((p, i) => ({ id: String(i), width: p.widthMm / 10, height: p.heightMm / 10, length: p.lengthMm / 10, weight: p.weightGrams / 1000, insurance_value: p.unitPriceCents / 100, quantity: p.quantity })),
         }),
       });
-      if (!res.ok) return [];
+      if (!res.ok) {
+        // token vencido ou apagado (401/403): antes caía em silêncio para a tabela/retirada — agora vira o alerta de operação (R-23, §9).
+        // Provedor fora (5xx) não é token: segue só o fallback. O sinal nunca lança e grava no máximo 1 linha a cada 5 min.
+        if (res.status === 401 || res.status === 403) await recordOpsSignal("shipping_auth_failed", { key: "melhorenvio", status: res.status });
+        return [];
+      }
       const data = (await res.json()) as ApiService[];
       if (!Array.isArray(data)) return [];
       return data.filter((s) => !s.error && (s.price ?? s.custom_price) != null).map((s) => {

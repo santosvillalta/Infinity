@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { handleWebhook } from "@/modules/payments/payments.service";
 import { isAcceptableContentType, readLimitedBody, WebhookBodyTooLargeError, WEBHOOK_MAX_BYTES } from "@/modules/payments/webhook-guard";
+import { recordOpsSignal } from "@/modules/ops/ops-signals";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,14 @@ export async function POST(req: NextRequest) {
   try {
     const r = await handleWebhook("mercadopago", headers, rawBody, query);
     if (!r.accepted) console.warn(`webhook mercadopago recusado: ${r.reason ?? "?"}`);
+    // R-23 (ALERTAS_SEGURANCA_EMAIL.md §9): assinatura recusada vira sinal de operação (chave secreta errada = pagamentos sem aviso);
+    // só o fato e o código — a resposta ao Mercado Pago não muda. O sinal nunca lança e grava no máximo 1 linha a cada 5 min
+    if (r.httpStatus === 401) await recordOpsSignal("webhook_rejected", { key: "mercadopago", status: 401 });
     const { httpStatus, ...body } = r;
     return NextResponse.json({ accepted: body.accepted, duplicated: body.duplicated, processed: body.processed, ...(body.reason ? { reason: body.reason } : {}) }, { status: httpStatus });
   } catch (e) {
     console.error(`webhook mercadopago: falha ao processar (${e instanceof Error ? e.name : "erro"})`);
+    await recordOpsSignal("webhook_error", { key: "mercadopago", status: 500 });
     return NextResponse.json({ accepted: false }, { status: 500 });
   }
 }
