@@ -68,7 +68,7 @@ describe("R-121 — e-mails do estorno sem os contatos de Empresa", () => {
     for (const re of [/estornado/i, /reembolso iniciado/i, /reembolso concluído/i]) {
       const m = novos.find((x) => re.test(x.subject));
       expect(m, `e-mail ${re}`).toBeTruthy();
-      expect(m!.html, `${re} layout`).toContain("#ff4a5a");                       // o layout é o mesmo: só os contatos somem
+      expect(m!.html, `${re} layout`).toContain("#ff3355");                       // o layout é o mesmo: só os contatos somem
       expect(m!.html + m!.text, `${re} contatos`).not.toMatch(CONTACTS);
       expect(m!.html + m!.text, `${re} página de contato`).not.toMatch(SEM_PAGINA_DE_CONTATO);
       expect(m!.text, `${re} ajuda pelo pedido`).toContain("Peça ajuda pela página do pedido");
@@ -83,7 +83,7 @@ describe("R-121 — e-mails do estorno sem os contatos de Empresa", () => {
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("cancelled");
     const m = mine().slice(antes).find((x) => /cancelado/i.test(x.subject));
     expect(m, "e-mail de pedido cancelado").toBeTruthy();
-    expect(m!.html).toContain("#ff4a5a");
+    expect(m!.html).toContain("#ff3355");
     expect(m!.html + m!.text).not.toMatch(CONTACTS);
     expect(m!.html + m!.text).not.toMatch(SEM_PAGINA_DE_CONTATO);
     expect(m!.text).not.toMatch(SEM_PROMESSA_DE_OUTRO_EMAIL);
