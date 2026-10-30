@@ -99,7 +99,7 @@ describe("quem dispara", () => {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     expect(await within(onRequestError(new Error("x"), { path: "/", method: "GET", headers: {} }, { routePath: "/", routeType: "render" }))).toBeUndefined();
     vi.unstubAllEnvs();
-    vi.mocked(audit).mockImplementation(async (i: { action: string; after: Record<string, unknown> }) => { writes.push({ action: i.action, after: i.after }); return "id"; });
+    vi.mocked(audit).mockImplementation(async (i) => { writes.push({ action: i.action, after: i.after as Record<string, unknown> }); return "id"; });
   }, 30_000);
   it("Next: erro de requisição → ops.http_5xx com a ROTA-PADRÃO (nunca o endereço real)", async () => {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
