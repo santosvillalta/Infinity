@@ -70,7 +70,6 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "produtos/removeBundleComponentAction": ["bundle.change"],
   "produtos/addAliasAction": ["alias.change"],
   "produtos/removeAliasAction": ["alias.change"],
-  "produtos/uploadImageAction": APRESENTACAO,
   "produtos/removeImageAction": APRESENTACAO,
   "produtos/setPrimaryImageAction": APRESENTACAO,
   "produtos/moveImageAction": APRESENTACAO,

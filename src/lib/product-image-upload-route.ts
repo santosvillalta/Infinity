@@ -17,6 +17,8 @@ import { InvalidImageError, sanitizeImage } from "@/modules/quotes/image-sanitiz
 /** envios por pessoa do painel (instância única — ver lib/rate-limit); folgado para o cadastro de um catálogo inteiro */
 export const PRODUCT_IMAGE_RATE = { max: 120, windowMs: 10 * 60_000 };
 const limiter = createRateLimiter(PRODUCT_IMAGE_RATE);
+/** descrição da foto (atributo `alt` na loja): curta; sem teto, o envio de 5,5 MB levaria megabytes de texto ao banco (B-1 da revisão do #159) */
+export const ALT_MAX = 300;
 const TOO_BIG = "A foto tem mais de 5 MB. Diminua a foto (ou tire uma captura da tela) e envie de novo.";
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const isFile = (v: FormDataEntryValue): v is File => typeof v === "object" && v !== null && "arrayBuffer" in v;
@@ -41,11 +43,13 @@ export async function handleProductImageUpload(req: Request, user: SessionUser, 
   const files = form.getAll("file").filter(isFile).filter((f) => f.size > 0);
   if (files.length !== 1) return json(400, { error: files.length ? "Envie uma foto por vez." : "Escolha uma foto." });
   const file = files[0];
+  const alt = String(form.get("alt") ?? "").trim();
+  if (alt.length > ALT_MAX) return json(400, { error: `A descrição da foto pode ter até ${ALT_MAX} caracteres.`, field: "alt" });
   if (file.size > MAX_IMAGE_BYTES) return json(413, { error: `“${file.name}” tem mais de 5 MB. Diminua a foto e envie de novo.` });
   try {
     const img = sanitizeImage(Buffer.from(await file.arrayBuffer()));
     const { url } = await getFileStorage().put(`products/${productId}/${crypto.randomUUID()}.${img.ext}`, img.data, img.type);
-    await P.addImage(user, productId, { url, alt: String(form.get("alt") ?? "").trim() || null });
+    await P.addImage(user, productId, { url, alt: alt || null });
     return json(200, { ok: true });
   } catch (e) {
     if (e instanceof InvalidImageError) return json(400, { error: `“${file.name}”: ${e.message}` });

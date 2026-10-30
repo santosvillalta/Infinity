@@ -78,7 +78,7 @@ export function ImageDropzone({ productId }: { productId: string }) {
       {erro && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erro}</p>}
       {aviso && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{aviso}</p>}
       <label className="block text-sm"><span className="font-medium">Descrição da foto (opcional)</span>
-        <input ref={alt} name="alt" className="mt-1 h-9 w-full rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950" placeholder="Ex.: pixel P3.9 visto de frente" /></label>
+        <input ref={alt} name="alt" maxLength={300} className="mt-1 h-9 w-full rounded-md border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950" placeholder="Ex.: pixel P3.9 visto de frente" /></label>
       <Button type="button" disabled={busy || prontas.length === 0} onClick={() => void enviar()}>
         {busy ? "Enviando…" : prontas.length === 1 ? "Enviar foto" : prontas.length > 1 ? `Enviar ${plural(prontas.length, "foto", "fotos")}` : "Enviar fotos"}
       </Button>

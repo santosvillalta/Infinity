@@ -29,7 +29,7 @@ vi.mock("@/modules/storage/storage.service", async (orig) => ({
   getFileStorage: () => ({ id: "local", put: async (key: string, body: Buffer, contentType: string) => { h.puts.push({ key, body, contentType }); return { url: `/uploads/${key}`, key }; }, delete: async () => undefined }),
 }));
 
-const { handleProductImageUpload, PRODUCT_IMAGE_RATE } = await import("@/lib/product-image-upload-route");
+const { handleProductImageUpload, PRODUCT_IMAGE_RATE, ALT_MAX } = await import("@/lib/product-image-upload-route");
 const { MAX_IMAGE_BYTES, MAX_IMAGE_REQUEST_BYTES } = await import("@/modules/storage/storage.service");
 
 const seg = (m: number, p: Buffer) => { const b = Buffer.alloc(4); b[0] = 0xff; b[1] = m; b.writeUInt16BE(p.length + 2, 2); return Buffer.concat([b, p]); };
@@ -103,6 +103,12 @@ describe("Arq13 — defesas antes de ler o corpo", () => {
     const r = await enviar([{ body: Buffer.from("<html><script>alert(1)</script></html>"), name: "foto.jpg" }]);
     expect(r.status).toBe(400); expect(r.body.error).toContain("foto.jpg");
     expect(h.puts).toHaveLength(0);
+  });
+  it("descrição da foto acima do teto → 400, nada gravado (B-1 da revisão do #159)", async () => {
+    const r = await enviar(foto(), { alt: "x".repeat(ALT_MAX + 1) });
+    expect(r.status).toBe(400); expect(r.body.error).toContain(`${ALT_MAX} caracteres`);
+    expect(h.puts).toHaveLength(0);
+    expect((await enviar(foto(), { alt: "x".repeat(ALT_MAX) })).status).toBe(200);
   });
   it("muitos envios seguidos da mesma pessoa → 429", async () => {
     const quem = user(["products.write"], "00000000-0000-4000-8000-0000000013b3");
