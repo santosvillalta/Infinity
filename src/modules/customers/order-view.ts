@@ -12,6 +12,8 @@ export type ViewInput = {
   shippingSelected: { displayName?: string; etaDays?: number | null; priceStatus?: string } | null;
   /** R-37: dinheiro recebido fora do fluxo normal (exceção aberta) — mensagem humana, sem prometer envio. */
   attention?: "stock_review" | "paid_on_cancelled" | null;
+  /** Cobrança vista no Mercado Pago e RETIDA pela conferência (ex.: `held_method`, CP-07): o dinheiro pode já ter saído — o cliente nunca é convidado a pagar de novo. */
+  chargeHeld?: boolean;
 };
 
 /** Tipo de exceção aberta → situação mostrada ao cliente (pura; a leitura vem do serviço). */
@@ -20,7 +22,7 @@ export function attentionOf(open: { kind: string }[] | undefined): ViewInput["at
   if (open?.some((e) => e.kind === "paid_on_cancelled_order")) return "paid_on_cancelled";
   return null;
 }
-const confirming = (o: ViewInput) => o.status === "awaiting_payment" && (o.payment?.creationStatus === "requesting" || o.payment?.creationStatus === "unknown");
+const confirming = (o: ViewInput) => o.status === "awaiting_payment" && (o.payment?.creationStatus === "requesting" || o.payment?.creationStatus === "unknown" || o.chargeHeld === true);
 const STOCK_REVIEW_TEXT = "Recebemos seu pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio.";
 const PAID_ON_CANCELLED_TEXT = "Recebemos um pagamento para este pedido cancelado. Nossa equipe vai entrar em contato para resolver.";
 export type Step = { key: "placed" | "payment" | "preparing" | "shipped" | "delivered"; label: string; state: "done" | "current" | "todo" | "stopped"; detail: string | null };

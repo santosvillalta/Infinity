@@ -206,6 +206,20 @@ export async function chargeInProgress(orderId: string, client: Prisma.Transacti
   return (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) ? "live" : null;
 }
 
+/**
+ * Dos pedidos dados, quais têm cobrança RETIDA pela conferência (a mesma regra do `held` acima, em UMA consulta — a lista da
+ * conta não faz uma ida ao banco por pedido). Só lê o banco local.
+ */
+export async function orderIdsWithHeldCharge(orderIds: string[], client: Prisma.TransactionClient | typeof db = db): Promise<Set<string>> {
+  if (!orderIds.length) return new Set();
+  const rows = await client.checkoutChargeObservation.findMany({ where: { verdict: { not: "linked" },
+    AND: [{ OR: [{ orderId: { in: orderIds } }, { session: { orderId: { in: orderIds } } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] },
+    select: { orderId: true, session: { select: { orderId: true } } } });
+  const wanted = new Set(orderIds), out = new Set<string>();
+  for (const r of rows) for (const id of [r.orderId, r.session?.orderId]) if (id && wanted.has(id)) out.add(id);
+  return out;
+}
+
 /** Link só é entregue com sessão `open`, conferida, dentro do prazo e com host aceito. Fora disso: estado sem link. */
 export function deliverableUrl(s: Pick<SessionRow, "state" | "envCheck" | "checkoutUrl" | "termEndsAt">, now = new Date()) {
   return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt && isAllowedCheckoutUrl(s.checkoutUrl) ? s.checkoutUrl : null;

@@ -71,6 +71,18 @@ describe("R-37 — pagamento sendo confirmado / recebido fora do fluxo normal (c
     expect(nextInfo(o)).toMatch(/entrar em contato/);
     expect(attentionOf([{ kind: "unmatched_provider_payment" }])).toBeNull();          // cobrança sem vínculo é assunto interno
   });
+  it("cobrança RETIDA pela conferência (held_method / CP-07): sem 'Pagamento pendente' nem ação de pagar — 'Ver detalhes', nunca convite a pagar de novo", () => {
+    const o: ViewInput = { ...base, payment: { status: "rejected", method: "credit_card", creationStatus: "created" }, chargeHeld: true };
+    expect(pendingAction(o)).toBeNull();
+    expect(headline(o).label).toBe("Confirmando pagamento");
+    expect(nextInfo(o)).toMatch(/Não é preciso pagar de novo/);
+    expect(paymentLabel(o).label).toBe("Confirmando");
+    // sem cobrança retida, o comportamento de sempre
+    expect(pendingAction({ ...base, chargeHeld: false })?.label).toBe("Pagamento pendente");
+    // retida só vale enquanto aguarda pagamento: pedido pago não muda
+    const paid: ViewInput = { ...base, status: "paid", paidAt: at(1), payment: { status: "approved", method: "pix" }, chargeHeld: true };
+    expect(headline(paid).label).not.toBe("Confirmando pagamento");
+  });
   it("tentativa recusada (cartão): o pedido segue aguardando e o cliente pode tentar de novo", () => {
     const o: ViewInput = { ...base, payment: { status: "rejected", method: "credit_card", creationStatus: "created" } };
     expect(headline(o).label).toBe("Aguardando pagamento");

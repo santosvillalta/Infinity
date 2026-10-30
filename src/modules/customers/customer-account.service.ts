@@ -12,6 +12,7 @@ import { hasControlChars } from "@/lib/text";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { audit } from "@/modules/audit/audit.service";
 import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment } from "@/modules/payments/payment-identity";
+import { orderIdsWithHeldCharge } from "@/modules/payments/checkout-sessions.service";
 import { attentionOf, deadlineText, deliveryLabel, headline, isActive, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "./order-view";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { afterSalesBanner, canRequest, trackingUrl } from "@/modules/after-sales/after-sales-model";
@@ -41,8 +42,14 @@ const ORDER_SELECT = {
   // 24B.3: solicitação de pós-venda ATIVA mais recente — no mesmo SELECT da lista (sem N+1)
   afterSales: { where: { status: { in: [...ACTIVE_AFTER_SALES] as string[] } }, select: { type: true, status: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
 } as const;
-type OrderRow = Awaited<ReturnType<typeof findRows>>[number];
-const findRows = (where: object, take: number, skip = 0) => db.order.findMany({ where, select: ORDER_SELECT, orderBy: { placedAt: "desc" }, take, skip });
+const selectRows = (where: object, take: number, skip = 0) => db.order.findMany({ where, select: ORDER_SELECT, orderBy: { placedAt: "desc" }, take, skip });
+type OrderRow = Awaited<ReturnType<typeof selectRows>>[number] & { chargeHeld: boolean };
+/** Cobrança RETIDA pela conferência (CP-07): uma consulta para todos os pedidos que ainda aguardam pagamento — a conta não convida a pagar de novo. */
+async function withHeld<T extends { id: string; status: string }>(rows: T[]): Promise<(T & { chargeHeld: boolean })[]> {
+  const held = await orderIdsWithHeldCharge(rows.filter((r) => r.status === "awaiting_payment").map((r) => r.id));
+  return rows.map((r) => ({ ...r, chargeHeld: held.has(r.id) }));
+}
+const findRows = async (where: object, take: number, skip = 0) => withHeld(await selectRows(where, take, skip));
 
 /** Documentos de fixture de teste nunca chegam ao cliente em produção. */
 const visibleSources = () => (isProductionRuntime() ? ["fiscal_provider"] : ["fiscal_provider", "test_fixture"]);
@@ -54,7 +61,7 @@ const pick = (o: OrderRow) => {
 function toInput(o: OrderRow): ViewInput {
   const sel = (o.shippingSelected ?? null) as ViewInput["shippingSelected"];
   return { status: o.status, placedAt: o.placedAt, paidAt: o.paidAt, shippedAt: o.shippedAt, deliveredAt: o.deliveredAt, cancelledAt: o.cancelledAt,
-    payment: pick(o), shipment: o.shipments[0] ?? null, shippingSelected: sel, attention: attentionOf(o.paymentExceptions) };
+    payment: pick(o), shipment: o.shipments[0] ?? null, shippingSelected: sel, attention: attentionOf(o.paymentExceptions), chargeHeld: o.chargeHeld };
 }
 
 export type CustomerOrderSummaryDTO = ReturnType<typeof toSummary>;
@@ -98,10 +105,11 @@ export type CustomerOrderDetailDTO = NonNullable<Awaited<ReturnType<typeof getCu
 export async function getCustomerOrderDetail(customerId: string, rawNumber: unknown) {
   const num = z.string().regex(/^\d{1,12}$/).safeParse(String(rawNumber ?? ""));
   if (!num.success) return null;
-  const o = await db.order.findFirst({ where: { number: BigInt(num.data), customerId },
+  const found = await db.order.findFirst({ where: { number: BigInt(num.data), customerId },
     select: { ...ORDER_SELECT, shippingAddress: true, notesCustomer: true,
       documents: { where: { source: { in: visibleSources() } }, select: { id: true, kind: true, title: true, number: true, issuedAt: true, source: true }, orderBy: { createdAt: "asc" } } } });
-  if (!o) return null;
+  if (!found) return null;
+  const [o] = await withHeld([found]);
   const v = toInput(o);
   const shp = o.shipments[0] ?? null;
   // Etapa 25 — tudo com o DONO no where; eventos só normalizados; sem ids internos/operador/nota no DTO

@@ -11,6 +11,7 @@ import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import * as CC from "@/modules/payments/checkout-charges.service";
+import * as Acc from "@/modules/customers/customer-account.service";
 
 const A = { id: "", email: "r89.cliente@exemplo.com" };
 const ACCOUNT = "123456";
@@ -77,6 +78,19 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", paymentId: null });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
     await noLink(o.orderId, o.sessionId, "held");
+  });
+
+  it("conta do cliente (CP-07): pedido com cobrança RETIDA mostra 'Confirmando', sem ação de pagar (lista e detalhe); sem cobrança, o convite normal continua", async () => {
+    const livre = await opened();
+    const retido = await opened();
+    fake.pay(retido.pref, { method: "prepaid" });
+    await discover(retido.sessionId);
+    const lista = (await Acc.listCustomerOrderSummaries(A.id, 1)).items;
+    expect(lista.find((i) => i.number === retido.orderNumber)).toMatchObject({ action: null, headline: { label: "Confirmando pagamento" } });
+    expect(lista.find((i) => i.number === livre.orderNumber)?.action).toMatchObject({ label: "Pagamento pendente" });
+    const det = await Acc.getCustomerOrderDetail(A.id, retido.orderNumber);
+    expect(det).toMatchObject({ action: null, nextInfo: expect.stringMatching(/Não é preciso pagar de novo/) });
+    expect((await Acc.getCustomerOrderDetail(A.id, livre.orderNumber))?.action).not.toBeNull();
   });
 
   it("conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não \"pode pagar pelo Pix\")", async () => {
