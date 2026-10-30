@@ -109,7 +109,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
 
   // ===================================================== enviado
   if (done) return (<section aria-labelledby="man-ok" className="rounded-[1.5rem] border border-st-line bg-st-surface p-6 text-center sm:p-12">
-    <CircleCheck className="mx-auto h-12 w-12 text-[var(--st-g)]" aria-hidden />
+    <CircleCheck className="mx-auto h-12 w-12 text-[var(--st-g-ui)]" aria-hidden />
     <h2 id="man-ok" ref={headRef} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">Recebemos sua solicitação.</h2>
     <p className="mt-3 text-st-muted">Número da solicitação</p>
     <p className="text-3xl font-semibold tabular-nums">#{done}</p>
@@ -157,7 +157,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
     <ol aria-label="Etapas da solicitação" className="mb-8 grid grid-cols-4 gap-2">
       {STEPS.map((s) => { const cur = s.n === step; const reach = s.n <= visited && !cur;
         return (<li key={s.n}><button type="button" disabled={!reach} onClick={() => reach && go(s.n as Step)} aria-current={cur ? "step" : undefined}
-          className={`flex w-full flex-col items-start gap-1.5 rounded-xl border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < step || reach ? "border-[var(--st-g)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
+          className={`flex w-full flex-col items-start gap-1.5 rounded-xl border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < step || reach ? "border-[var(--st-g-ui)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
           <span className="tabular-nums text-st-muted">Etapa {s.n}</span><span className="leading-tight">{s.label}{s.n < visited && !cur && <Check className="ml-1 inline h-3.5 w-3.5" aria-label="(concluída)" />}</span></button></li>); })}
     </ol>
 

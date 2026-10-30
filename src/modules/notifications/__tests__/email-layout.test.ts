@@ -29,7 +29,7 @@ describe("estrutura do layout", () => {
 
   it("marca: faixa RGB, nome da loja em TEXTO (cabeçalho legível sem imagem) e ∞", () => {
     const { html } = mail();
-    for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(html).toContain(c);
+    for (const c of ["#ff3355", "#1fe07a", "#2d6bff"]) expect(html).toContain(c);
     expect(html).toContain("Infinity");
     expect(html).toContain("Technology");
     expect(html).toContain('alt=""');                                     // imagem decorativa: o nome da loja já está em texto ao lado (WCAG 1.1.1)

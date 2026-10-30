@@ -121,10 +121,11 @@ describe("metadata de página", () => {
     expect(m.description).toBe("Conte o que está acontecendo.");
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
     expect(m.openGraph).toMatchObject({ type: "website", locale: "pt_BR", siteName: "Infinity Technology", title: "Manutenção de painéis de LED | Infinity Technology", url: "https://infinityled.com.br/manutencao" });
-    expect(m.twitter).toMatchObject({ card: "summary" });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
     const sem = await Seo.pageMetadata({ title: "X", path: "/x", index: true });
     expect(sem).not.toHaveProperty("description");
-    expect((sem.openGraph as object)).not.toHaveProperty("images");
+    // sem foto própria, a página compartilha com a imagem da marca (logo oficial 1200×630), nunca sem imagem
+    expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
   });
   it("título absoluto ignora o modelo e a imagem vira summary_large_image com URL absoluta", async () => {
     const m = await Seo.pageMetadata({ title: "Infinity | Peças", absoluteTitle: true, path: "/", index: true, images: [{ url: "/uploads/a.jpg", alt: "A" }] });
@@ -167,17 +168,24 @@ describe("metadata de produto e categoria", () => {
     const m = await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null });
     expect(m.description).toBe("Fontes: produtos para painéis de LED na Infinity Technology.");
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/c/fontes");
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png" }] });
+  });
+  it("produto sem foto compartilha com a imagem da marca", async () => {
+    const m = await Seo.productMetadata(product());
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
   });
 });
 
 describe("JSON-LD", () => {
   it("Organization sem nenhum dado: só nome e URL", async () => {
-    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" });
+    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/", logo: "https://infinityled.com.br/brand/icon-512.png" });
   });
   it("placeholders [CONFIGURAR_…] e valores vazios não saem", async () => {
     h.settings = { "seo.locality": "[CONFIGURAR_CIDADE]", "seo.same_as": "[CONFIGURAR_LINKS]", "seo.areas_served": "  ", "seo.logo_url": "" };
     const o = await Seo.organizationJsonLd();
-    for (const k of ["address", "areaServed", "sameAs", "logo"]) expect(o).not.toHaveProperty(k);
+    for (const k of ["address", "areaServed", "sameAs"]) expect(o).not.toHaveProperty(k);
+    expect(o.logo).toBe("https://infinityled.com.br/brand/icon-512.png");      // chave vazia → ícone da marca
     expect(o["@type"]).toBe("Organization");
   });
   it("com endereço e cidade vira LocalBusiness; cidades atendidas e links oficiais saem limpos", async () => {
@@ -204,14 +212,14 @@ describe("JSON-LD", () => {
     expect(w).toMatchObject({ "@type": "WebSite", inLanguage: "pt-BR" });
     expect(w).not.toHaveProperty("potentialAction");
   });
-  it("telefone: WhatsApp sem o país ganha +55; com o país não duplica; logo só https ou caminho do site", async () => {
+  it("telefone: WhatsApp sem o país ganha +55; com o país não duplica; logo só https ou caminho do site (senão, o ícone da marca)", async () => {
     h.contact = { ...h.contact, whatsappDigits: "11912345678" };
     expect((await Seo.organizationJsonLd()).telephone).toBe("+5511912345678");
     h.contact = { ...h.contact, whatsappDigits: "5511912345678" };
     expect((await Seo.organizationJsonLd()).telephone).toBe("+5511912345678");
     for (const ruim of ["http://x.com/l.png", "javascript:alert(1)", "//evil.com/l.png", "logo"]) {
       h.settings = { "seo.logo_url": ruim };
-      expect(await Seo.organizationJsonLd(), ruim).not.toHaveProperty("logo");
+      expect((await Seo.organizationJsonLd()).logo, ruim).toBe("https://infinityled.com.br/brand/icon-512.png");   // inválido não sai: volta ao ícone da marca
     }
     h.settings = { "seo.logo_url": "https://cdn.exemplo.com/l.png" };
     expect((await Seo.organizationJsonLd()).logo).toBe("https://cdn.exemplo.com/l.png");

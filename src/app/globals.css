@@ -1,6 +1,9 @@
 @import "tailwindcss";
 :root { --background: #ffffff; --foreground: #111827; }
 @media (prefers-color-scheme: dark) { :root { --background: #0b1220; --foreground: #e5e7eb; } }
+/* Marca (logo oficial): a tinta do nome e o cinza do "technology" seguem o tema; símbolo e pingos têm cor fixa (components/store/brand.tsx) */
+:root { --brand-ink: #0b1220; --brand-tech: #5b6475; }
+@media (prefers-color-scheme: dark) { :root { --brand-ink: #ffffff; --brand-tech: #a9b2c3; } }
 body { background: var(--background); color: var(--foreground); }
 
 /* ===== Loja pública — fundação visual (Etapa 24A.1) =====
@@ -50,7 +53,7 @@ body { background: var(--background); color: var(--foreground); }
   --ad-line: #e2e2dd; --ad-line-strong: #c8c8c2;
   /* ação principal = grafite; foco = azul do RGB (sempre visível) */
   --ad-accent: #17181c; --ad-on-accent: #f5f5f2; --ad-focus: #2f6fed;
-  --ad-rgb: linear-gradient(90deg, #ff4a5a, #19c37d 50%, #3b7bff);
+  --ad-rgb: linear-gradient(90deg, #ff3355, #1fe07a 50%, #2d6bff);
   /* situação — cor nunca sozinha: sempre com texto */
   --ad-success: #106b45; --ad-success-bg: #e6f4ec;
   --ad-warning: #8a5300; --ad-warning-bg: #fbf0db;
@@ -145,9 +148,10 @@ body { background: var(--background); color: var(--foreground); }
   --st-muted: #5b606a;
   --st-line: #e3e3de;
   --st-line-strong: #c9c9c3;
-  --st-r: #ff4a5a;
-  --st-g: #19c37d;
-  --st-b: #3b7bff;
+  --st-r: #ff3355;
+  --st-g: #1fe07a;
+  --st-b: #2d6bff;
+  --st-g-ui: #0f7a4f;   /* verde de INTERFACE (indicadores, etapas, selo "Disponível"): ≥ 3:1 sobre o claro; o verde vivo #1fe07a fica na logo e na linha RGB */
   --st-rgb: linear-gradient(90deg, var(--st-r), var(--st-g) 50%, var(--st-b));
   --st-shadow: 0 1px 2px rgb(22 24 29 / 0.04), 0 12px 32px -12px rgb(22 24 29 / 0.18);
   --st-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -164,6 +168,7 @@ body { background: var(--background); color: var(--foreground); }
     --st-muted: #a2a6ae;
     --st-line: #26282e;
     --st-line-strong: #383b43;
+    --st-g-ui: #1fe07a;
     --st-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
   }
 }
