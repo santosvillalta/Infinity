@@ -79,9 +79,23 @@ Uma fonte só: `getStock` (a mesma do carrinho e da reserva) + uma regra pura `p
 compra válida de alguma oferta ativa). `publicAvailability` passa a usá-las; a página usa a mesma regra com o mesmo retrato do
 estoque. Nada de número sai para o cliente (continua em faixa).
 
-Atualização da vitrine: as páginas de início e catálogo seguem com `revalidate = 60` (pedido pago, reserva que vence); além disso,
-toda ação salva na tela do produto (estoque, composição do kit, preço, publicação, fotos), a tela Estoque (lançamento, contagem,
-estorno) e o envio de foto passam a pedir a renovação da loja na hora (`revalidatePath("/", "layout")`).
+Atualização da vitrine: o layout da loja lê `cookies()` e `headers()` (carrinho, conta, faixa de estatística), então TODA página da
+loja é montada a cada visita — o `revalidate = 60` de início e catálogo não guarda cópia no servidor, e o "Indisponível" nunca foi
+cache velho: era a conta errada. Ainda assim, depois de uma ação do painel que DEU CERTO e muda a loja (estoque, composição do kit,
+preço, publicação, fotos, textos), `revalidateStore()` (`src/lib/store-revalidate.ts`) renova só as páginas da loja (início,
+catálogo, categoria, produto): limpa o cache de navegação do próprio navegador e protege o dia em que alguma delas virar estática.
+Ação que falhou, ou que não aparece na loja (identificador externo), não renova nada (M-3 da revisão do #159).
+
+### Arq. 13-b — desempenho e duplicação (revisão do #159, M-1 a M-3)
+
+- **M-1:** as defesas antes de ler o corpo (origem, tamanho declarado, permissão, multipart, limite por pessoa) ficam num guarda só,
+  `src/lib/panel-upload-guard.ts`, usado pela rota de foto de produto e pela de Trabalhos. Mesmo comportamento; um teste impede que
+  as rotas voltem a repetir a checagem de origem ou de tamanho.
+- **M-2:** a vitrine calcula o estoque de TODOS os cartões de uma vez (`getStockMany` no `inventory.service`, `publicAvailabilityMany`
+  no `products.public-repo`): 4 consultas por lista, em vez de ~4 por cartão. Mesma regra; o teste compara item a item com `getStock`
+  (produto com reserva, kit pelas peças, kit sem composição, sem movimento, inexistente, fora da loja).
+- **M-3:** ver o parágrafo acima.
+- Rollback: reverter o commit do 13-b. Sem migration nem dado novo.
 
 ### Cenários de falha
 
@@ -92,8 +106,8 @@ estorno) e o envio de foto passam a pedir a renovação da loja na hora (`revali
 | Kit sem composição | "Indisponível" (como a página; a reserva já recusa) |
 | Pacote maior que o estoque | cartão e página "Indisponível" |
 | Produto comum | igual a antes (mesma soma de movimentos − reservas, agora sem passar pelo cache) |
-| Pedido pago / reserva vence | a vitrine acompanha em até 60 s (como antes) |
-| Banco lento | uma consulta a mais por cartão (agregação de movimentos e reservas, com índice por produto); listagem limitada a 48 cartões |
+| Pedido pago / reserva vence | a vitrine acompanha na próxima visita (a página é montada a cada visita) |
+| Banco lento | estoque de todos os cartões em 4 consultas por lista (13-b), com índice por produto; listagem limitada a 48 cartões |
 
 Não muda: reserva, carrinho, checkout, a trava de "só vende o que há" (R-135, R-37/R-40) — elas já usavam `getStock`.
 

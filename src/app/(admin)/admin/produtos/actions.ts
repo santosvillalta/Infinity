@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireStepUp } from "@/modules/auth/step-up";
 import { runAdminAction, formToObject, type ActionState } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { fromDecimal } from "@/lib/money";
 import { db } from "@/lib/db";
 import * as P from "@/modules/products/products.service";
@@ -14,10 +15,10 @@ import { productStatusLabels } from "@config/labels";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
-const back = (id: string, tab: string, r: { error?: string }, ok: string) => {
+/** `loja`: a ação muda o que a loja mostra (estoque, kit, preço, publicação, fotos, textos) — renova as páginas da loja SÓ se deu certo. */
+const back = (id: string, tab: string, r: { error?: string }, ok: string, loja = true) => {
   revalidatePath(`/admin/produtos/${id}`); revalidatePath("/admin/produtos");
-  // a loja (início e catálogo guardam a página por 60 s) se renova na hora: estoque, kit, preço e publicação mudam os cartões (Arquiteto 13)
-  revalidatePath("/", "layout");
+  if (loja && !r.error) revalidateStore();
   backWith(`/admin/produtos/${id}?aba=${tab}`, r, ok);
 };
 const tabOf = (fd: FormData, fallback: string) => String(fd.get("$tab") || fallback);
@@ -71,6 +72,7 @@ export async function quickProductAction(fd: FormData) {
     else if (op === "feature") await P.updateProduct(u, id, { isFeatured: fd.get("value") === "true" });
   });
   revalidatePath("/admin/produtos");
+  if (!r.error) revalidateStore();                                       // publicar, tirar da loja ou destacar muda a vitrine
   const nome = (await db.product.findUnique({ where: { id }, select: { name: true } }))?.name ?? "Produto";
   backWith(`/admin/produtos${String(fd.get("$qs") ?? "")}`, r, op === "publish" ? `“${nome}” publicado.` : op === "unpublish" ? `“${nome}” saiu da loja.` : `Destaque de “${nome}” atualizado.`);
 }
@@ -139,12 +141,12 @@ export async function removeBundleComponentAction(fd: FormData) {
 export async function addAliasAction(fd: FormData) {
   const id = String(fd.get("$id"));
   const r = await runAdminAction(async (u) => { await P.addAlias(u, id, formToObject(fd)); });
-  back(id, "seo", r, "Identificador externo adicionado.");
+  back(id, "seo", r, "Identificador externo adicionado.", false);                // alias é interno: não aparece na loja
 }
 export async function removeAliasAction(fd: FormData) {
   const id = String(fd.get("$id"));
   const r = await runAdminAction(async (u) => { await P.removeAlias(u, String(fd.get("alias"))); });
-  back(id, "seo", r, "Identificador externo removido.");
+  back(id, "seo", r, "Identificador externo removido.", false);
 }
 
 async function imageBelongs(imageId: string, productId: string) {

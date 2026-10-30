@@ -51,6 +51,37 @@ export async function getStock(productId: string, tx: Tx | Db = db): Promise<Sto
   return { productId, ...(await ownStock(tx, productId)), source: "own" };
 }
 
+/**
+ * `getStock` de VÁRIOS produtos com 3 consultas no total (vitrine: um cartão por produto — M-2 da revisão do #159). Mesma conta, item
+ * a item; o teste `tests/db/arq13b-stock-many.test.ts` compara com `getStock`. Só leitura (sem trava): para reservar, `reserve`.
+ * Produto inexistente fica de fora do mapa.
+ */
+export async function getStockMany(productIds: string[], tx: Tx | Db = db): Promise<Map<string, StockSnapshot>> {
+  const out = new Map<string, StockSnapshot>();
+  if (productIds.length === 0) return out;
+  const products = await tx.product.findMany({ where: { id: { in: productIds } }, select: { id: true, kind: true, bundleStockMode: true,
+    bundleItems: { select: { componentProductId: true, quantity: true, component: { select: { sku: true } } } } } });
+  const fromComponents = (p: (typeof products)[number]) => p.kind === "bundle" && p.bundleStockMode === "from_components";
+  const ids = [...new Set(products.flatMap((p) => (fromComponents(p) ? p.bundleItems.map((b) => b.componentProductId) : [p.id])))];
+  const [moves, holds] = ids.length ? await Promise.all([
+    tx.inventoryMovement.groupBy({ by: ["productId"], where: { productId: { in: ids } }, _sum: { quantity: true } }),
+    tx.stockReservation.groupBy({ by: ["productId"], where: { productId: { in: ids }, status: ReservationStatus.active }, _sum: { quantity: true } }),
+  ]) : [[], []];
+  const onHandOf = new Map(moves.map((m) => [m.productId, m._sum.quantity ?? 0]));
+  const reservedOf = new Map(holds.map((r) => [r.productId, r._sum.quantity ?? 0]));
+  const own = (id: string) => { const onHand = onHandOf.get(id) ?? 0; const reserved = reservedOf.get(id) ?? 0; return { onHand, reserved, available: onHand - reserved }; };
+  for (const p of products) {
+    if (!fromComponents(p)) { out.set(p.id, { productId: p.id, ...own(p.id), source: "own" }); continue; }
+    if (p.bundleItems.length === 0) { out.set(p.id, { productId: p.id, onHand: 0, reserved: 0, available: 0, source: "from_components", components: [] }); continue; }
+    const comps = p.bundleItems.map((b) => ({ productId: b.componentProductId, sku: b.component.sku, quantityPerKit: b.quantity, ...own(b.componentProductId) }));
+    const available = Math.min(...comps.map((c) => Math.floor(c.available / c.quantityPerKit)));
+    const onHand = Math.min(...comps.map((c) => Math.floor(c.onHand / c.quantityPerKit)));
+    out.set(p.id, { productId: p.id, onHand, reserved: onHand - available, available, source: "from_components",
+      components: comps.map(({ productId, sku, quantityPerKit, available }) => ({ productId, sku, quantityPerKit, available })) });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ reserva
 export const reserveSchema = z.object({
   productId: z.string().uuid(),

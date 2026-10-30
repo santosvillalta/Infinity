@@ -1,0 +1,175 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/arq13b-stock-many.test.ts
+◇ injected env (4) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (69) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/arq13b-stock-many.test.ts (3 tests | 3 failed) 8629ms
+   × Arq13-b — estoque em lote = estoque produto a produto > getStockMany devolve, para cada produto, exatamente o retrato de getStock 12ms
+     → getStockMany is not a function
+   × Arq13-b — estoque em lote = estoque produto a produto > produto inexistente fica de fora (quem chama decide); lista vazia não consulta nada 1ms
+     → getStockMany is not a function
+   × Arq13-b — estoque em lote = estoque produto a produto > publicAvailabilityMany = publicAvailability de cada um (inclusive fora da loja → quote_only) 1ms
+     → publicAvailabilityMany is not a function
+stdout | tests/regression/arq13b-panel-upload-guard.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (69) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/regression/arq13b-panel-upload-guard.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/regression/arq13b-panel-upload-guard.test.ts [ tests/regression/arq13b-panel-upload-guard.test.ts ]
+Error: Cannot find module '@/lib/panel-upload-guard' imported from '<worktree>/tests/regression/arq13b-panel-upload-guard.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/regression/arq13b-panel-upload-guard.test.ts:12:30
+     10| import { createRateLimiter } from "@/lib/rate-limit";
+     11| 
+     12| const { guardPanelUpload } = await import("@/lib/panel-upload-guard");
+       |                              ^
+     13| const HOST = "loja.test";
+     14| const user = (permissions: string[] = ["products.write"], id = "000000…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq13b-stock-many.test.ts > Arq13-b — estoque em lote = estoque produto a produto > getStockMany devolve, para cada produto, exatamente o retrato de getStock
+TypeError: getStockMany is not a function
+ ❯ tests/db/arq13b-stock-many.test.ts:39:24
+     37| describe("Arq13-b — estoque em lote = estoque produto a produto", () =…
+     38|   it("getStockMany devolve, para cada produto, exatamente o retrato de…
+     39|     const many = await getStockMany(ids);
+       |                        ^
+     40|     for (const p of ids) expect(many.get(p), p).toEqual(await getStock…
+     41|     expect(many.get(ids[0])!.available).toBe(17);                     …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/arq13b-stock-many.test.ts > Arq13-b — estoque em lote = estoque produto a produto > produto inexistente fica de fora (quem chama decide); lista vazia não consulta nada
+TypeError: getStockMany is not a function
+ ❯ tests/db/arq13b-stock-many.test.ts:46:24
+     44|   });
+     45|   it("produto inexistente fica de fora (quem chama decide); lista vazi…
+     46|     const many = await getStockMany([ids[0], "00000000-0000-4000-8000-…
+       |                        ^
+     47|     expect([...many.keys()]).toEqual([ids[0]]);
+     48|     expect((await getStockMany([])).size).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/arq13b-stock-many.test.ts > Arq13-b — estoque em lote = estoque produto a produto > publicAvailabilityMany = publicAvailability de cada um (inclusive fora da loja → quote_only)
+TypeError: publicAvailabilityMany is not a function
+ ❯ tests/db/arq13b-stock-many.test.ts:51:24
+     49|   });
+     50|   it("publicAvailabilityMany = publicAvailability de cada um (inclusiv…
+     51|     const many = await publicAvailabilityMany(ids);
+       |                        ^
+     52|     for (const p of ids) expect(many.get(p), p).toBe(await publicAvail…
+     53|     expect(many.get(ids[1])).toBe("quote_only");                      …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  2 failed (2)
+      Tests  3 failed (3)
+   Start at  02:11:05
+   Duration  17.59s (transform 2.27s, setup 137ms, collect 6.25s, tests 8.63s, environment 1ms, prepare 1.03s)
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/regression/arq13b-store-revalidate.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (69) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/regression/arq13b-store-revalidate.test.ts (4 tests | 4 failed) 48ms
+   × Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > ajuste de estoque pela tela do produto: deu certo → renova a loja; falhou → não 28ms
+     → expected true to be false // Object.is equality
+   × Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > tela Estoque: lançamento que falhou não renova a loja; o que deu certo renova 9ms
+     → expected true to be false // Object.is equality
+   × Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > identificador externo (alias) não aparece na loja: não renova 2ms
+     → expected true to be false // Object.is equality
+   × Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > renovação da loja = só as páginas da loja (início, catálogo, produto), não o layout raiz de tudo 7ms
+     → expected [ …(3) ] to not include '/|layout'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/regression/arq13b-store-revalidate.test.ts > Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > ajuste de estoque pela tela do produto: deu certo → renova a loja; falhou → não
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/regression/arq13b-store-revalidate.test.ts:34:28
+     32|     h.paths.length = 0; h.fail = true;
+     33|     await roda(produtos.adjustStockAction(fd({ $id: PID, kind: "entrad…
+     34|     expect(lojaRenovada()).toBe(false);
+       |                            ^
+     35|     expect(h.paths).toContain(`/admin/produtos/${PID}`);              …
+     36|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/regression/arq13b-store-revalidate.test.ts > Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > tela Estoque: lançamento que falhou não renova a loja; o que deu certo renova
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/regression/arq13b-store-revalidate.test.ts:40:28
+     38|     h.fail = true;
+     39|     await roda(estoque.movementAction(fd({ productId: PID, type: "in_"…
+     40|     expect(lojaRenovada()).toBe(false);
+       |                            ^
+     41|     h.fail = false;
+     42|     await roda(estoque.movementAction(fd({ productId: PID, type: "in_"…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/regression/arq13b-store-revalidate.test.ts > Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > identificador externo (alias) não aparece na loja: não renova
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/regression/arq13b-store-revalidate.test.ts:48:28
+     46|     await roda(produtos.addAliasAction(fd({ $id: PID, alias: "MLB123" …
+     47|     await roda(produtos.removeAliasAction(fd({ $id: PID, alias: "MLB12…
+     48|     expect(lojaRenovada()).toBe(false);
+       |                            ^
+     49|   });
+     50|   it("renovação da loja = só as páginas da loja (início, catálogo, pro…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/regression/arq13b-store-revalidate.test.ts > Arq13-b — a loja só é renovada quando a ação deu certo e muda o que ela mostra > renovação da loja = só as páginas da loja (início, catálogo, produto), não o layout raiz de tudo
+AssertionError: expected [ …(3) ] to not include '/|layout'
+ ❯ tests/regression/arq13b-store-revalidate.test.ts:52:25
+     50|   it("renovação da loja = só as páginas da loja (início, catálogo, pro…
+     51|     await roda(produtos.adjustStockAction(fd({ $id: PID, kind: "entrad…
+     52|     expect(h.paths).not.toContain("/|layout");
+       |                         ^
+     53|     expect(h.paths).toEqual(expect.arrayContaining(["/", "/c", "/c/[sl…
+     54|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  02:19:02
+   Duration  7.32s (transform 2.37s, setup 70ms, collect 6.20s, tests 48ms, environment 0ms, prepare 398ms)
+

@@ -1,5 +1,5 @@
-import { revalidatePath } from "next/cache";
 import { currentUser } from "@/lib/auth";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { handleProductImageUpload } from "@/lib/product-image-upload-route";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const user = await currentUser();
   if (!user) return Response.json({ error: "Sua sessão terminou. Entre de novo e repita o envio." }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
   const res = await handleProductImageUpload(req, user, (await params).id);
-  if (res.ok) revalidatePath("/", "layout");                                // a foto nova aparece na loja na hora (início e catálogo: 60 s)
+  if (res.ok) revalidateStore();                                             // a foto nova aparece na loja na hora
   return res;
 }
