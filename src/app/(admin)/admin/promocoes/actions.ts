@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { runAdminAction } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import { requireStepUp } from "@/modules/auth/step-up";
@@ -29,26 +30,33 @@ export async function savePromotionAction(payload: unknown): Promise<SaveState> 
   const r = await runAdminAction(async (u) => { await requireStepUp(u, typeof stepUpCode === "string" ? stepUpCode : null, "promotion.publish"); out = await savePromotion(u, rest); });
   if (r.error) return { error: r.error, field: r.field };
   revalidatePath("/admin/promocoes");
+  revalidateStore();                                                      // promoção muda o preço na loja (B-3 da revisão do #166)
   return { ok: true, id: out!.id, status: out!.status };
 }
 
 const back = (fd: FormData) => `/admin/promocoes/${String(fd.get("id") ?? "").replace(/[^0-9a-f-]/gi, "")}`;
 const idv = (fd: FormData) => ({ id: String(fd.get("id") ?? ""), version: String(fd.get("version") ?? "") });
+/** pausar, encerrar, desagendar e reativar mudam o preço na loja: renova as páginas dela só quando deu certo (B-3 da revisão do #166) */
+const doneStore = (r: { error?: string }) => { if (!r.error) revalidateStore(); };
 
 export async function pausePromotionAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await pausePromotion(u, idv(fd)); });
+  doneStore(r);
   backWith(back(fd), r, "Promoção pausada: o preço sem promoção voltou a valer na loja.");
 }
 export async function endPromotionAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await endPromotion(u, idv(fd)); });
+  doneStore(r);
   backWith(back(fd), r, "Promoção encerrada. Para repetir, use “Duplicar”.");
 }
 export async function unschedulePromotionAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await unschedulePromotion(u, idv(fd)); });
+  doneStore(r);
   backWith(back(fd), r, "Agendamento cancelado: a promoção voltou a ser rascunho.");
 }
 export async function resumePromotionAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "promotion.resume"); await resumePromotion(u, { ...idv(fd), fingerprint: String(fd.get("fingerprint") ?? ""), ack: fd.getAll("ack").map(String) }); });
+  doneStore(r);
   backWith(back(fd), r, `Promoção reativada: status “${PROMOTION_STATUS.active.label}”.`);
 }
 export async function discardDraftAction(fd: FormData) {

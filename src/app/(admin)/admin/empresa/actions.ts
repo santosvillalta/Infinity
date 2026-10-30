@@ -10,7 +10,8 @@ export async function saveCompanyAction(fd: FormData) {
   let changed: string[] = [];
   // B1: dados da empresa (inclui o WhatsApp da loja) = ação crítica; o campo do código não entra nos dados salvos
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.company"); const { stepUpCode: _c, ...data } = formToObject(fd); void _c; changed = (await updateCompany(u, data)).changed; });
-  revalidatePath("/", "layout");
+  // aqui o layout RAIZ é o certo: nome, contato e WhatsApp aparecem em TODO o site (cabeçalho, rodapé, JSON-LD); só quando salvou (B-3 do #166)
+  if (!r.error) revalidatePath("/", "layout");
   backWith("/admin/empresa", r, changed.length ? `Salvo: ${changed.join(", ")}.` : "Nada mudou — os dados já estavam assim.");
 }
 /** Seção "Avisos por e-mail para a loja" (aviso de venda e de novo pedido de orçamento/manutenção). */

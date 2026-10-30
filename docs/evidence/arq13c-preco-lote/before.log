@@ -1,0 +1,59 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/arq13c-price-many.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/arq13c-price-many.test.ts (3 tests | 3 failed) 10587ms
+   × Arq13-c — preço da vitrine em lote = preço oferta a oferta > cada oferta: o valor escrito à mão, e igual ao de publicOfferPrice 32ms
+     → publicOfferPriceMany is not a function
+   × Arq13-c — preço da vitrine em lote = preço oferta a oferta > produto sem categoria recebe as promoções de categoria — comportamento de HOJE, preservado (achado reportado à coordenação) 132ms
+     → publicOfferPriceMany is not a function
+   × Arq13-c — preço da vitrine em lote = preço oferta a oferta > lista vazia não consulta nada; oferta repetida não muda o resultado 3ms
+     → publicOfferPriceMany is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq13c-price-many.test.ts > Arq13-c — preço da vitrine em lote = preço oferta a oferta > cada oferta: o valor escrito à mão, e igual ao de publicOfferPrice
+TypeError: publicOfferPriceMany is not a function
+ ❯ tests/db/arq13c-price-many.test.ts:77:24
+     75|   it("cada oferta: o valor escrito à mão, e igual ao de publicOfferPri…
+     76|     const ids = [...esperado.keys()];
+     77|     const many = await publicOfferPriceMany(ids, "site", AT);
+       |                        ^
+     78|     for (const id of ids) {
+     79|       expect(many.get(id) ?? null, id).toEqual(esperado.get(id));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/arq13c-price-many.test.ts > Arq13-c — preço da vitrine em lote = preço oferta a oferta > produto sem categoria recebe as promoções de categoria — comportamento de HOJE, preservado (achado reportado à coordenação)
+TypeError: publicOfferPriceMany is not a function
+ ❯ tests/db/arq13c-price-many.test.ts:88:19
+     86|     const um = await publicOfferPrice(o.id, "site", AT);
+     87|     expect(um).toEqual({ unitPriceCents: 29500, regularPriceCents: 300…
+     88|     expect((await publicOfferPriceMany([o.id], "site", AT)).get(o.id))…
+       |                   ^
+     89|   });
+     90|   it("lista vazia não consulta nada; oferta repetida não muda o result…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/arq13c-price-many.test.ts > Arq13-c — preço da vitrine em lote = preço oferta a oferta > lista vazia não consulta nada; oferta repetida não muda o resultado
+TypeError: publicOfferPriceMany is not a function
+ ❯ tests/db/arq13c-price-many.test.ts:91:19
+     89|   });
+     90|   it("lista vazia não consulta nada; oferta repetida não muda o result…
+     91|     expect((await publicOfferPriceMany([], "site", AT)).size).toBe(0);
+       |                   ^
+     92|     const d = await offer("PCB-P39");
+     93|     const m = await publicOfferPriceMany([d.id, d.id], "site", AT);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  16:47:49
+   Duration  26.72s (transform 7.43s, setup 150ms, collect 14.73s, tests 10.59s, environment 1ms, prepare 576ms)
+

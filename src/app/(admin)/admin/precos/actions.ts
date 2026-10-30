@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { requireStepUp } from "@/modules/auth/step-up";
@@ -9,7 +10,8 @@ import { db } from "@/lib/db";
 
 const money = (v: FormDataEntryValue | null) => (v && String(v).trim() ? fromDecimal(String(v)) : null);
 const date = (v: FormDataEntryValue | null) => (v && String(v).trim() ? new Date(`${v}:00-03:00`) : null); // datetime-local em horário de SP
-const back = (offerId: string, r: { error?: string }) => { revalidatePath("/admin/precos"); revalidatePath(`/admin/precos/${offerId}`); redirect(`/admin/precos/${offerId}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
+// preço muda o cartão e a página do produto: a loja se renova só quando salvou (B-3 da revisão do #166)
+const back = (offerId: string, r: { error?: string }) => { revalidatePath("/admin/precos"); revalidatePath(`/admin/precos/${offerId}`); if (!r.error) revalidateStore(); redirect(`/admin/precos/${offerId}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
 
 /** Tela simples: só o novo preço. O sistema decide canal (site), vigência, histórico, auditoria. */
 export async function quickPriceAction(fd: FormData) {

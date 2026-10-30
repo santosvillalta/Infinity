@@ -5,8 +5,8 @@ import { CatalogView } from "@/components/store/catalog/catalog-view";
 import { categoryMetadata, breadcrumbJsonLd, filteredListingMetadata, categoryPath } from "@/modules/seo/seo.service";
 import { hasQuery, loadCatalog } from "../load-catalog";
 
-/** Preço, estoque e disponibilidade mudam: nada de HTML estático servindo preço velho. */
-export const revalidate = 60;
+/** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
+export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 

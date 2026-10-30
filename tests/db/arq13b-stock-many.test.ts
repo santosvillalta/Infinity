@@ -49,9 +49,17 @@ describe("Arq13-b — estoque em lote = estoque produto a produto", () => {
     expect([...many.keys()]).toEqual([ids[0]]);
     expect((await getStockMany([])).size).toBe(0);
   });
-  it("publicAvailabilityMany = publicAvailability de cada um (inclusive fora da loja → quote_only)", async () => {
+  // B-4 da revisão do #166: valores escritos à mão (antes comparava a função com ela mesma — `publicAvailability` usa a de lista)
+  it("publicAvailabilityMany: faixa esperada de cada um (inclusive fora da loja → quote_only)", async () => {
     const many = await publicAvailabilityMany(ids);
-    for (const p of ids) expect(many.get(p), p).toBe(await publicAvailability(p));
-    expect(many.get(ids[1])).toBe("quote_only");                                // RCV-MRV412 é rascunho no seed: fora da loja
+    expect(ids.map((p) => many.get(p))).toEqual([
+      "in_stock",      // PCB: 17 disponíveis (20 − 3 reservadas)
+      "quote_only",    // RCV-MRV412: rascunho no seed, fora da loja
+      "quote_only",    // PIX-P39-OUT: rascunho no seed
+      "low_stock",     // kit pelas peças: 2 kits (≤ 3)
+      "out_of_stock",  // kit sem composição
+      "quote_only",    // RCV-DH7508: rascunho no seed
+    ]);
+    expect(await publicAvailability(ids[3])).toBe("low_stock");                 // a de um produto só usa a mesma conta
   });
 });
