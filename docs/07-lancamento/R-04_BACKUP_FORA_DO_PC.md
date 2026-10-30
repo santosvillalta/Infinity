@@ -346,8 +346,11 @@ como o usuário `infinity`, com a autorização escrita do dono; `ops:backup-pro
 tudo só no fim; rodar de novo é seguro: o token antigo continua válido até ser revogado; uma pasta vazia pode sobrar). Escopo
 diferente de `drive.file` → recusa antes de criar a pasta (como antes). Dono roda duas vezes → duas pastas: vale a do último
 `BACKUP_GDRIVE_FOLDER_ID` colado; a outra fica vazia (pode ir para a lixeira). Dono colou o id errado → o backup falha no envio
-(`backup.offsite.failed`, prontidão BLOQUEADA em 36 h) e o alerta de operação avisa (R-23). Token revogado ou vencido → idem;
-`--sem-criar-pasta` renova sem trocar a pasta. Acesso de outra pessoa: o segredo e o token só aparecem no terminal do dono (o
+(`backup.offsite.failed`, prontidão BLOQUEADA em 36 h). **Quem avisa:** neste PR, ninguém sozinho — a prontidão só roda à mão e no
+`infinity-atualizar`; por isso o guia manda o técnico rodar `infinity-prontidao` toda semana (revisão do #161, ALTA-1). O e-mail ao dono
+vem do PR dos alertas de operação (R-23, `docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md` §9), que lê `backup.offsite.failed`,
+`backup.retention.failed` e a configuração inválida. Token revogado ou vencido → idem;
+`--sem-criar-pasta` renova sem trocar a pasta (sem a flag, o comando cria outra pasta e avisa na tela para não colar o id novo numa renovação). Acesso de outra pessoa: o segredo e o token só aparecem no terminal do dono (o
 guia manda rodar na janela dele, nunca pelo chat); a pasta é privada da conta do dono.
 
 **Impacto.** Os comandos do PC do dono (`backup-gdrive-auth.ts`, `backup-keygen.ts`), a biblioteca da autorização

@@ -508,7 +508,8 @@ O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `
 
 **Todo dia (você não faz nada).** Na tela de prontidão, "Backup do dia fora do servidor" fica verde. Se ficar vermelho (mais de 36 horas
 sem cópia, cópia sem os arquivos, ou a chave pública do servidor trocada sem ninguém ter pedido), avise o técnico — chave trocada sem
-pedido é sinal de invasão.
+pedido é sinal de invasão. **Essa tela não avisa sozinha:** o técnico olha a prontidão (`infinity-prontidao`) toda segunda-feira. Com o
+alerta de operação por e-mail (R-23) no ar, uma falha do backup também chega no seu e-mail — mesmo assim, mantenha a olhada semanal.
 
 **A cada 3 meses: o teste de restauração (com o técnico, no computador DELE ou no seu — nunca no servidor; cerca de 30 minutos).**
 1. Pegue a cópia mais recente do cofre (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.

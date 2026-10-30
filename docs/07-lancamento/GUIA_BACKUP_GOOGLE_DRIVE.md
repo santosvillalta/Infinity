@@ -120,15 +120,22 @@ tem bloqueio de cópia"**.
 - `BACKUP_PROTECTION_DECLARED_AT='AAAA-MM-DD'` (a data do "sim") e `BACKUP_PROTECTION_DECLARED_BY='Eduardo Villalta (dono)'` — a sua
   ciência de que o Drive não tem bloqueio de cópia. Sem elas, a prontidão **bloqueia**.
 
-Como o técnico grava (no servidor, **como o usuário `infinity`, sem `sudo`**, para o arquivo continuar dele e com permissão 600):
+Como o técnico grava (no servidor, **como o usuário `infinity`, sem `sudo`**, para o arquivo continuar dele e com permissão 600).
+Primeiro, cole esta função (ela não grava nada sozinha): troca a linha se ela existe **uma** vez, acrescenta se não existe, **para com
+ERRO** se aparecer mais de uma vez, e no fim mostra a linha — nunca um `sed` que "não casou" em silêncio:
 ```bash
 cd /opt/infinity/app
-grep -c '^BACKUP_KEEP_MONTHLY=' .env.production                 # 0 = a linha não existe (o normal): acrescentar
-printf '%s\n' "BACKUP_KEEP_MONTHLY='11'" >> .env.production
-grep -c '^BACKUP_PROTECTION_DECLARED_AT=' .env.production       # 1 = a linha existe (vazia): trocar; 0 = acrescentar com printf, como acima
-sed -i "s/^BACKUP_PROTECTION_DECLARED_AT=.*/BACKUP_PROTECTION_DECLARED_AT='AAAA-MM-DD'/" .env.production
-sed -i "s/^BACKUP_PROTECTION_DECLARED_BY=.*/BACKUP_PROTECTION_DECLARED_BY='Eduardo Villalta (dono)'/" .env.production
-grep -n '^BACKUP_KEEP_MONTHLY=\|^BACKUP_PROTECTION_DECLARED_' .env.production   # UMA linha de cada, no formato NOME='valor'
+grava() { local n; n="$(grep -c "^$1=" .env.production || true)"
+  if [ "$n" = 0 ]; then [ -z "$(tail -c1 .env.production)" ] || echo >> .env.production; printf '%s\n' "$1='$2'" >> .env.production
+  elif [ "$n" = 1 ]; then sed -i "s|^$1=.*|$1='$2'|" .env.production
+  else echo "ERRO: $1 aparece $n vezes no .env.production — nada gravado; chame o técnico"; return 1; fi
+  echo "agora: $(grep -c "^$1=" .env.production) linha(s) →"; grep -n "^$1=" .env.production; }
+```
+Depois, uma por vez (cada uma tem de terminar com `agora: 1 linha(s)` e a linha `NOME='valor'` certa):
+```bash
+grava BACKUP_KEEP_MONTHLY 11
+grava BACKUP_PROTECTION_DECLARED_AT AAAA-MM-DD
+grava BACKUP_PROTECTION_DECLARED_BY 'Eduardo Villalta (dono)'
 ls -l .env.production                                            # -rw------- infinity infinity
 ```
 (`AAAA-MM-DD` = a data do "sim", por exemplo `2026-10-31`. Data no futuro ou em outro formato a prontidão recusa.)
@@ -145,8 +152,13 @@ Digite `gdrive` (minúsculas) → **Enter**. Desta vez, em "Reiniciar a loja ago
 - No servidor: `infinity-compose logs --tail 30 backup` → tem de aparecer `backup.succeeded` (com `files` e `bytes`). Se aparecer
   `backup.config_invalid` ou `backup.failed`, o motivo vem junto (sem segredo): chame o técnico.
 - No seu Google Drive, na pasta **"Infinity - backups (não apague)"**, aparece um arquivo `infinity-AAAAMMDDT…….ibk`.
-- Na prontidão (`infinity-prontidao`): "Backup fora do servidor" fica em **aviso** (Drive) e "Backup do dia fora do servidor" fica
-  **bloqueado** até a prova da Parte 7 — é o esperado.
+- Na prontidão (`infinity-prontidao`): "Backup fora do servidor" **e** "Backup do dia fora do servidor" ficam os dois **bloqueados**
+  até a Parte 7 (falta a data da prova, `BACKUP_RESTORE_PROVEN_AT`) — é o esperado. **Não** declare a data antes da prova para "ficar
+  igual ao guia". Depois da Parte 7: "Backup do dia…" verde e "Backup fora do servidor", **aviso** (é o Drive).
+- **Quem avisa se o backup falhar?** Com o PR dos alertas de operação (R-23, `ALERTAS_SEGURANCA_EMAIL.md` §9) no ar, chega um e-mail
+  "Atenção na operação da loja" quando o backup falha ou a configuração dele está errada. **Até esse PR estar no servidor, ninguém avisa
+  sozinho:** o técnico roda `infinity-prontidao` **toda segunda-feira** (e depois de cada atualização) e olha "Backup do dia fora do
+  servidor". Mesmo com o alerta, faça essa olhada semanal: se o próprio serviço de backup estiver parado, nenhum alerta sai.
 
 ## Parte 7 — A prova de que a cópia abre (você faz, com o técnico ao lado, ~30 min; repetir a cada 3 meses)
 Faça **no seu PC**, nunca no servidor. A cópia restaurada tem dados de clientes: no fim, **apague tudo** (passo 7).
@@ -183,12 +195,15 @@ Faça **no seu PC**, nunca no servidor. A cópia restaurada tem dados de cliente
    ssh -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-compose run --rm -T migrate pnpm ops:backup-proof <recibo>
    ```
    Tem de responder `Prova gravada (backup.restore.verified)` e `Declare no .env.production: BACKUP_RESTORE_PROVEN_AT=AAAA-MM-DD`. O
-   recibo **não** abre nenhuma cópia (pode ir ao técnico); o servidor só o aceita se for de uma cópia que a própria loja gravou e se
-   trouxer a marca que só existe dentro dela.
-6. **O técnico grava a data** que o comando mostrou, como na Parte 5 (usuário `infinity`, sem `sudo`, conferir uma linha e o 600):
+   recibo **não** abre nenhuma cópia; o servidor só o aceita se for de uma cópia que a própria loja gravou e se trouxer a marca que só
+   existe dentro dela. Mesmo assim, rode você mesmo e evite mandá-lo por chat ou e-mail: ele vale 7 dias (quem o copiar pode regravar a
+   prova nesse prazo).
+6. **O técnico grava a data** que o comando mostrou, com a mesma função `grava` da Parte 5 (usuário `infinity`, sem `sudo`; cole a
+   função de novo se for outra sessão do terminal). Tem de terminar com `agora: 1 linha(s)`:
    ```bash
-   cd /opt/infinity/app && sed -i "s/^BACKUP_RESTORE_PROVEN_AT=.*/BACKUP_RESTORE_PROVEN_AT='AAAA-MM-DD'/" .env.production
-   grep -n '^BACKUP_RESTORE_PROVEN_AT=' .env.production && ls -l .env.production
+   cd /opt/infinity/app
+   grava BACKUP_RESTORE_PROVEN_AT AAAA-MM-DD
+   ls -l .env.production                                         # -rw------- infinity infinity
    infinity-compose up -d --no-build app worker backup
    ```
    Depois, na prontidão, "Backup do dia fora do servidor" fica **verde** e "Backup fora do servidor", **aviso** (é o Drive).
@@ -204,10 +219,13 @@ Faça **no seu PC**, nunca no servidor. A cópia restaurada tem dados de cliente
 ainda tem o arquivo da chave e a senha.
 
 ## Parte 8 — Se algo der errado
-- **O backup parou** (prontidão vermelha, ou o alerta por e-mail de operação avisou "backup fora do servidor falhou"): o motivo está em
+- **O backup parou** (a olhada semanal na prontidão deu vermelho ou — depois do PR dos alertas de operação estar no ar — chegou o
+  e-mail "Atenção na operação da loja" com "backup fora do servidor falhou"): o motivo está em
   `infinity-compose logs --tail 50 backup`. "Google recusou a autorização" = o token venceu ou foi revogado → rode
-  `pnpm ops:backup-gdrive-auth --sem-criar-pasta` no seu PC (Parte 3; ele **não** cria pasta nova) e cole **só** o
-  `BACKUP_GDRIVE_REFRESH_TOKEN` (Parte 4, linha 4, respondendo **s** para reiniciar). A pasta continua a mesma.
+  `pnpm ops:backup-gdrive-auth --sem-criar-pasta` no seu PC (Parte 3). **Não esqueça o `--sem-criar-pasta`:** sem ele o comando cria
+  uma pasta nova e vazia e mostra outro número de pasta — se você colasse esse número, as cópias novas iriam para a pasta nova e as
+  antigas ficariam na outra. Cole **só** o `BACKUP_GDRIVE_REFRESH_TOKEN` (Parte 4, linha 4, respondendo **s** para reiniciar).
+  A pasta continua a mesma.
 - **Vazou a chave secreta do Google ou o token:** em [myaccount.google.com/permissions](https://myaccount.google.com/permissions),
   remova o acesso do "Infinity Backup"; no Google Cloud, **Clientes** → abra `Backup no PC` → crie uma **nova chave secreta** e apague
   a antiga; refaça as Partes 3 e 4 (linhas 3 e 4) com `--sem-criar-pasta`.
@@ -234,5 +252,9 @@ ainda tem o arquivo da chave e a senha.
 - No PC, a restauração usa o `pg_restore` do contêiner descartável (`BACKUP_PG_DOCKER_CONTAINER`, recusado em produção) e o banco
   `_teste` com papel comum `NOCREATEROLE`; extensões do schema (`pg_trgm`, `pgcrypto`, `unaccent`) são "confiáveis" no PostgreSQL 16
   e o dono do banco as cria.
+- **Aviso de falha:** a auditoria grava `backup.offsite.failed`/`backup.retention.failed`; o e-mail ao dono vem do alerta de operação do
+  PR dos alertas (R-23, `ALERTAS_SEGURANCA_EMAIL.md` §9 — inclui a configuração inválida com `BACKUP_TARGET` preenchido). Sem esse PR no
+  servidor, o único aviso é a prontidão (`BACKUP_OFFSITE` BLOQUEADO em 36 h): olhada semanal obrigatória. Serviço `backup` parado não
+  grava nada — nem o alerta sai (resíduo do R-122).
 - **Não testado com conta Google real** (não temos credencial): o primeiro uso do dono é o teste. Se o Google mudar a tela ou um
   passo falhar, anote o erro exato (sem segredo) e corrija este guia.

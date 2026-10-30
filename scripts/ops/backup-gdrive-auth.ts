@@ -49,7 +49,11 @@ async function main() {
   console.log("Cole no servidor com o infinity-segredo (guia, Parte 4) — os valores abaixo NÃO vão para o chat:\n");
   console.log("BACKUP_GDRIVE_REFRESH_TOKEN — copie a linha de baixo inteira:");
   console.log(tokens.refreshToken);
-  if (folderId) { console.log("\nBACKUP_GDRIVE_FOLDER_ID — copie a linha de baixo inteira:"); console.log(folderId); }
+  if (folderId) {
+    // revisão do #161, BAIXA-1: numa RENOVAÇÃO o id novo mandaria as cópias para uma pasta vazia (as antigas ficam na outra)
+    console.log("\nBACKUP_GDRIVE_FOLDER_ID — copie a linha de baixo inteira (SÓ na primeira vez; se está renovando, NÃO cole este — rode de novo com --sem-criar-pasta):");
+    console.log(folderId);
+  }
   else console.log("\n(sem pasta nova: continue com o BACKUP_GDRIVE_FOLDER_ID que já está no servidor)");
   return 0;
 }
