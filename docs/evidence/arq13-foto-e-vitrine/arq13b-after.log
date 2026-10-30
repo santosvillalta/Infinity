@@ -9,7 +9,7 @@ stdout | tests/db/admin-ops.test.ts
 stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\src\modules\inventory\inventory.service.ts:348:42
+<worktree>\src\modules\inventory\inventory.service.ts:348:42
 
   345 return db.$transaction(async (tx) => {
   346   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -106,7 +106,7 @@ stdout | tests/db/inventory.test.ts
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\src\modules\inventory\inventory.service.ts:348:42
+<worktree>\src\modules\inventory\inventory.service.ts:348:42
 
   345 return db.$transaction(async (tx) => {
   346   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -118,7 +118,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:50:39
+<worktree>\tests\db\inventory.test.ts:50:39
 
   47 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
@@ -130,7 +130,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.delete()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:51:39
+<worktree>\tests\db\inventory.test.ts:51:39
 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
   49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
@@ -142,7 +142,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
 prisma:error 
 Invalid `expect(db.stockReservation.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:75:38
+<worktree>\tests\db\inventory.test.ts:75:38
 
   72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
   73 expect((await I.getStock(pcb)).reserved).toBe(6);
@@ -153,7 +153,7 @@ Unique constraint failed on the fields: (`order_id`,`product_id`)
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
 prisma:error 
 Invalid `expect(db.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:96:39
+<worktree>\tests\db\inventory.test.ts:96:39
 
   93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
   94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
