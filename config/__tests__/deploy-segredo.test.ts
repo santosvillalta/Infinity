@@ -77,7 +77,8 @@ describe("definir-segredo.sh — lista fechada", () => {
       ["BACKUP_PUBLIC_KEY", `BACKUP_PUBLIC_KEY=${PUB}`, "cole só o valor"],
       ["BACKUP_GDRIVE_REFRESH_TOKEN", "BACKUP_GDRIVE_REFRESH_TOKEN=1//0token-falso", "cole só o valor"],
       ["BACKUP_PUBLIC_KEY", "infbk1pub:curta", "começa com infbk1pub:"],
-      ["BACKUP_PUBLIC_KEY", "-----BEGIN PRIVATE KEY-----", "começa com infbk1pub:"],
+      // montado por partes (como no #155): o literal inteiro casa com o padrão de credencial do export.sh, que aborta
+      ["BACKUP_PUBLIC_KEY", ["-----BEGIN", "PRIVATE KEY-----"].join(" "), "começa com infbk1pub:"],
       ["BACKUP_GDRIVE_FOLDER_ID", "https://drive.google.com/drive/folders/abc123", "sem endereço"],
       ["BACKUP_GDRIVE_CLIENT_ID", "GOCSPX-isto-e-a-chave-secreta", "googleusercontent"],
     ] as const) {
