@@ -155,7 +155,8 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
   `ALERTA-pagamento-homologacao`); `desligar` põe `CHECKOUT_PRO_ENABLED='false'`, `PAYMENT_DIRECT_CHARGE_ENABLED='false'` e
   `APP_ENV=''` (token, conta e ambiente esperado ficam, para acompanhar o que já estava em andamento). `estado` compara o
   arquivo com a loja rodando. Palavra de confirmação (`HOMOLOGAR`/`PRODUCAO-TESTE`/`PRODUCAO`/`DESLIGAR`), mesma trava do `infinity-atualizar`, registro
-  em `/opt/infinity/pagamento.log`, falha fechada. Não há `producao`: vem depois do PR de K1/K6. Roteiro do dono:
+  em `/opt/infinity/pagamento.log`, falha fechada. `producao` existe desde o PR #152 (GUIA §10); `MP_HOMOLOGATED_AT` só vale no formato `AAAA-MM-DD` — outro
+  valor não vazio é recusado na `abertura`, no `producao` e avisado no `estado` (conferência do #152, M-4). Roteiro do dono:
   [`GUIA_MERCADO_PAGO_PRODUCAO.md`](GUIA_MERCADO_PAGO_PRODUCAO.md) (§12: o desvio do roteiro isolado, por decisão do dono).
 - Declarações (`FISCAL_*`, `BACKUP_RESTORE_PROVEN_AT`, `ALERTS_CONFIGURED_AT`) seguem os comandos próprios do projeto
   (`pnpm ops:fiscal-declare`, `ops:backup-proof`) — **agente nunca preenche declaração**.
@@ -264,11 +265,13 @@ WAF e pelos limites da nossa zona (o certificado *global* do Cloudflare não res
    - **Depois do reload, o próprio script confere `https://<domínio>/api/health` pelo Cloudflare.** Se falhar, ele volta os
      arquivos anteriores e recarrega.
    - Incidente de 26/10/2026: logo depois do reload, os workers ANTIGOS do nginx ainda atendiam e a conferência passou com
-     o site já caído. Agora o script espera 10 s e exige 3 acertos SEGUIDOS (5 s entre eles, até 6 rodadas): `/api/health`
-     = 200 E `GET /api/webhooks/mercadopago` = 403 (o nginx só aceita POST ali: 403 = chegou ao site; 400 = o Cloudflare não
-     mandou o certificado do AOP). Mesmo assim, confira À MÃO, de fora, depois de 30 s (o passo 4 e o webhook).
-   - Volta atrás manual (se o site cair depois do script): `sudo mv /etc/ssl/infinity/aop-ca.pem /etc/ssl/infinity/aop-ca.pem.off`
-     e `sudo bash /opt/infinity/bin/05-proxy.sh <domínio>` (sem a CA, o site volta sem exigir o certificado do Cloudflare).
+     o site já caído. Agora o script espera 10 s (fixo) e exige 3 acertos SEGUIDOS (5 s entre eles, até 6 rodadas, cada
+     consulta com teto de 5 s): `/api/health` = 200 E `GET /api/webhooks/mercadopago` = 403 (o nginx só aceita POST ali: 403
+     **junto com o `/api/health` = 200** = chegou ao site — um 403 sozinho pode ser desafio do Cloudflare; 400 = o Cloudflare não
+     mandou o certificado do AOP). Os códigos de cada rodada ruim aparecem na tela. Mesmo assim, depois de 30 s, confira o
+     passo 4 (**no servidor**) e, de fora, o site e o webhook.
+   - Volta atrás manual (se o site cair depois do script): é o **passo 7**. Atenção: sem `--aberto`, o site volta **FECHADO**
+     (fase 0, senha de porta) — direção segura; para reabrir, depois de resolver, rode o passo 5.
 4. **Provar o AOP, NO SERVIDOR** (de fora o firewall só deixa o Cloudflare chegar à 443, e o curl dá timeout):
    `curl -sk --resolve <domínio>:443:127.0.0.1 https://<domínio>/api/health -o /dev/null -w '%{http_code}'`
    tem de dar **400** (nginx: "No required SSL certificate was sent"); sem AOP dá 200.

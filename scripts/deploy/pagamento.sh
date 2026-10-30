@@ -54,6 +54,10 @@ ler() {
   V="${BASH_REMATCH[1]}"
 }
 tem() { [ -n "$1" ] && echo "definido" || echo "VAZIO"; }
+# conferência do #152, M-4: MP_HOMOLOGATED_AT é gravada À MÃO — só AAAA-MM-DD vale como "homologação registrada"; outro valor não
+# vazio ('27/10/2026', 'sim', espaço) é RECUSADO nos três pontos (abertura, producao, estado), nunca tratado como vazio nem como data
+hom_ok() { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; }
+HOM_RUIM="MP_HOMOLOGATED_AT fora do formato AAAA-MM-DD — chame o técnico"
 # A loja está FECHADA? Todo `location / {` do site gerado pelo 05-proxy.sh (o resto do site) tem de ter `auth_basic "…"`
 # dentro dele, e tem de haver ao menos um. Um auth_basic em OUTRO bloco não vale. Linha comentada não conta. Bloco aninhado
 # dentro do `location /` encerra a leitura antes da hora ⇒ recusa (lado seguro). Arquivo ilegível ⇒ recusa.
@@ -96,6 +100,8 @@ mostrar() {
   echo "No arquivo: $ARQ_MSG"
   if [ "$ARQ_MSG" = "PRODUÇÃO" ] && [ -z "$hom" ]; then
     echo "  ATENÇÃO: PRODUÇÃO sem a homologação registrada (MP_HOMOLOGATED_AT vazio): só compra-teste — a loja NÃO pode ser aberta"
+  elif [ -n "$hom" ] && ! hom_ok "$hom"; then
+    echo "  ATENÇÃO: $HOM_RUIM (não vale como homologação registrada: a abertura e o modo produção recusam)"
   fi
   echo "$RODANDO_MSG"
   for n in MP_ACCESS_TOKEN MP_PUBLIC_KEY MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID; do ler "$n"; echo "  $n: $(tem "$V")"; done
@@ -123,7 +129,8 @@ if [ "$ACAO" = "abertura" ]; then
   m="$(modo "$on" "$amb" "$appenv" "$direta")"
   case "$m" in
     DESLIGADO*) exit 0 ;;
-    PRODUÇÃO) [ -n "$hom" ] && exit 0
+    PRODUÇÃO) [ -n "$hom" ] && ! hom_ok "$hom" && { echo "ABERTURA RECUSADA: $HOM_RUIM antes de abrir"; exit 1; }
+      [ -n "$hom" ] && exit 0
       echo "ABERTURA RECUSADA: o pagamento está em PRODUÇÃO sem a homologação registrada (MP_HOMOLOGATED_AT vazio) — rode infinity-pagamento desligar, ou registre a data (GUIA_MERCADO_PAGO_PRODUCAO.md §12.4) antes de abrir"; exit 1 ;;
     *) echo "ABERTURA RECUSADA: o pagamento está em $m — rode infinity-pagamento desligar antes de abrir a loja"; exit 1 ;;
   esac
@@ -162,6 +169,8 @@ elif [ "$ACAO" = "producao" ]; then
   ler MP_ACCESS_TOKEN; TOKEN="$V"; ler MP_WEBHOOK_SECRET; SEG="$V"; ler MP_EXPECTED_ACCOUNT_ID; CONTA="$V"
   # revisão do #152 (B-3): ALERTA de homologação sobrando = um desligar que não confirmou a loja rodando
   [ -e "$ALERTA_HOM" ] && { echo "existe o ALERTA-pagamento-homologacao: rode infinity-pagamento desligar até ele sumir — nada mudou"; exit 1; }
+  # M-4: data malformada nunca libera a palavra PRODUCAO sem senha de porta (os dois `[ -z "$HOM" ]` abaixo)
+  [ -z "$HOM" ] || hom_ok "$HOM" || { echo "$HOM_RUIM — nada mudou"; exit 1; }
   [ "$DIRETA" = "false" ] || { echo "PAYMENT_DIRECT_CHARGE_ENABLED não está 'false' (a cobrança direta fica sempre desligada, R-86) — nada mudou; chame o técnico"; exit 1; }
   [ -z "$APPENV" ] || [ "$APPENV" = "homologation" ] || { echo "APP_ENV='$APPENV' não é o da produção nem o da homologação — nada mudou (chame o técnico)"; exit 1; }
   [ -z "$AMB" ] || [ "$AMB" = "homologation" ] || [ "$AMB" = "production" ] || { echo "MP_EXPECTED_ENVIRONMENT com valor estranho — nada mudou (chame o técnico)"; exit 1; }

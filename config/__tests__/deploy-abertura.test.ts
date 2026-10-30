@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../..");
 const D = (s: string) => path.join(ROOT, "scripts/deploy", s);
+// marcador da espera pós-reload do 05-proxy.sh (conferência do #157, BAIXA-1: espera FIXA, sem botão por variável de ambiente)
+const ESPERA = "sleep 10   # espera o reload valer";
 const GERAR = path.join(ROOT, "docs/evidence/mercadopago-homologacao/gerar.sh");
 const TEM = process.platform !== "win32" && spawnSync("bash", ["-c", "command -v openssl"]).status === 0;
 
@@ -141,12 +143,12 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
     expect(proxy).toContain('[ "$#" -le 2 ] || { echo "uso: $0 <dominio> [--aberto]"; exit 1; }');
     expect(proxy).toMatch(/bash "\$DIR\/cloudflare-ips\.sh" \\\n\s+\|\| \{ \[ -s \/etc\/nginx\/snippets\/cloudflare-real-ip\.conf \]/);
     const reload = proxy.indexOf("systemctl reload nginx\n");
-    const conf = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
+    const conf = proxy.indexOf(ESPERA);
     expect(conf).toBeGreaterThan(reload);
     expect(proxy.slice(conf, conf + 1600)).toMatch(/cp -p "\$ANT/);
   });
   it("revisão do #155 (N-1): numa rodada que FECHA, a volta pós-reload NUNCA restaura um site anterior ABERTO (fechar não reabre)", () => {
-    const conf = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
+    const conf = proxy.indexOf(ESPERA);
     const guarda = proxy.indexOf('if [ -z "$ABRIR" ] && ! awk', conf);
     const volta = proxy.indexOf('cp -p "$ANT/$(basename "$f")" "$f"', conf);
     expect(guarda).toBeGreaterThan(conf);
@@ -168,13 +170,15 @@ describe("05-proxy.sh — chama a fase do site e a conferência do pagamento ANT
 describe.skipIf(!TEM)("05-proxy.sh — conferência pós-reload espera o reload valer (incidente do AOP, 26/10/2026)", () => {
   // o trecho REAL da conferência, rodado com curl e sleep FALSOS: o curl lê as respostas de um arquivo, uma por chamada
   const proxy = readFileSync(D("05-proxy.sh"), "utf8");
-  const ini = proxy.indexOf('sleep "${CONFERE_ESPERA:-10}"');
+  const ini = proxy.indexOf(ESPERA);
   const fim = proxy.indexOf('ok=""; [ "$seguidos" -ge 3 ] && ok=1');
   const trecho = proxy.slice(ini, fim) + 'ok=""; [ "$seguidos" -ge 3 ] && ok=1\necho "OK=$ok"\n';
   const roda = (respostas: string[]) => {
     const bin = path.join(dir, "binc"); mkdirSync(bin, { recursive: true });
+    // conferência do #157, MÉDIA-1: contador e ordem são POR chamada (antes só se acrescentava: o 2º roda() do mesmo `it` lia respostas vazias)
+    rmSync(path.join(dir, "chamadas"), { force: true }); rmSync(path.join(dir, "ordem"), { force: true });
     writeFileSync(path.join(dir, "respostas"), respostas.join("\n") + "\n");
-    writeFileSync(path.join(bin, "curl"), `#!/usr/bin/env bash\necho "curl" >> "${dir}/ordem"\nn=$(wc -l < "${dir}/chamadas" 2>/dev/null || echo 0); echo x >> "${dir}/chamadas"\nsed -n "$((n+1))p" "${dir}/respostas" | tr -d '\\n'\n`);
+    writeFileSync(path.join(bin, "curl"), `#!/usr/bin/env bash\necho "curl" >> "${dir}/ordem"\nn=0; [ -f "${dir}/chamadas" ] && n=$(wc -l < "${dir}/chamadas"); echo x >> "${dir}/chamadas"\nsed -n "$((n+1))p" "${dir}/respostas" | tr -d '\\n'\n`);
     writeFileSync(path.join(bin, "sleep"), `#!/usr/bin/env bash\necho "sleep $1" >> "${dir}/ordem"\n`);
     chmodSync(path.join(bin, "curl"), 0o755); chmodSync(path.join(bin, "sleep"), 0o755);
     const r = spawnSync("bash", ["-c", `set -euo pipefail; DOMINIO=exemplo.test\n${trecho}`], { encoding: "utf8", env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
@@ -199,5 +203,23 @@ describe.skipIf(!TEM)("05-proxy.sh — conferência pós-reload espera o reload 
   it("o webhook tem de responder 403 do nginx (chegou ao site); 400 = Cloudflare sem o certificado do AOP ⇒ NÃO aprova", () => {
     const r = roda(Array(12).fill("").map((_, i) => (i % 2 ? "400" : "200")));
     expect(r.out).toContain("OK=\n");
+  });
+  it("conferência do #157, BAIXA-2: as 6 rodadas ruins dormem 5 s só ENTRE elas (a 6ª não espera à toa); curl com teto de 5 s", () => {
+    const r = roda(Array(12).fill("400"));
+    expect(r.out).toContain("OK=\n");
+    expect(r.ordem.filter((x) => x === "sleep 5")).toHaveLength(5);
+    expect(r.ordem.at(-1)).toBe("curl");
+    expect(trecho).toContain("--max-time 5"); expect(trecho).not.toContain("--max-time 10");
+  });
+});
+
+describe("conferência do #157 (BAIXA-1, BAIXA-3)", () => {
+  const proxy = readFileSync(D("05-proxy.sh"), "utf8");
+  it("a espera pós-reload é fixa: sem CONFERE_ESPERA (com sudo, um valor ruim encerrava o script logo depois do reload, sem volta)", () => {
+    expect(proxy).not.toContain("CONFERE_ESPERA");
+    expect(proxy).toContain(ESPERA);
+  });
+  it("a mensagem de falha manda ver os códigos de cada rodada (não cita só o /api/health)", () => {
+    expect(proxy).toMatch(/NÃO respondeu pelo Cloudflare[^\n]*veja os códigos acima/);
   });
 });
