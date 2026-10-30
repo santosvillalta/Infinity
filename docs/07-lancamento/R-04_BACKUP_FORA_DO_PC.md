@@ -322,3 +322,38 @@ fica.
 
 **Impacto.** Sem mudança de formato nem de auditoria. Quem restaura com `--objeto` precisa da credencial de leitura com as quatro
 permissões (ou usa `--arquivo`). **Rollback:** reverter os commits; sem migration.
+
+## 13. Primeiro uso real: Google Drive (Arquiteto 14, 30/10/2026) — desenho ANTES do código
+
+Decisão do dono (26/10): destino `gdrive`. Ao escrever o passo a passo clique a clique
+([`GUIA_BACKUP_GOOGLE_DRIVE.md`](GUIA_BACKUP_GOOGLE_DRIVE.md)), cada comando foi conferido no código. Dois furos impediam ou
+atrapalhavam o fluxo:
+
+| Furo | Por quê | Correção |
+|---|---|---|
+| **G-1 (impede o backup)** a pasta do Drive | Com o escopo `drive.file`, o app só enxerga o que **ele mesmo** criou. Uma pasta criada à mão pelo dono no site do Drive é invisível para o app: gravar dentro dela dá 404 ("File not found") e o backup falha todo dia. O Manual mandava o dono informar o id de uma pasta, sem dizer quem a cria. | `pnpm ops:backup-gdrive-auth` passa a **criar a pasta** com a própria autorização (dona: a conta do dono; criada pelo app: visível para ele) e mostra `BACKUP_GDRIVE_FOLDER_ID=…` junto com o token. `--sem-criar-pasta`: só renova a autorização (a pasta antiga continua acessível — a permissão é do aplicativo OAuth, não do token). A pasta é conferida (id no formato que o destino aceita). |
+| **G-2 (vaza o segredo no PC)** o segredo do cliente OAuth | O comando só lia `BACKUP_GDRIVE_CLIENT_ID/SECRET` do ambiente: no PowerShell, `$env:…="…"` fica gravado no histórico do PSReadLine (arquivo em texto no perfil do Windows). | Sem as variáveis e com terminal, o comando **pergunta**: o ID visível, o segredo **sem eco** (a mesma pergunta da senha da chave). As variáveis continuam valendo (ensaio). |
+| **G-3 (erro de cópia só aparece de madrugada)** colar no `infinity-segredo` | Os comandos do PC mostravam `NOME=valor`; colar a linha inteira (ou a linha errada) gravava um valor que o backup recusa só na hora de rodar. | `ops:backup-keygen` e `ops:backup-gdrive-auth` mostram cada valor **sozinho** na linha; o `infinity-segredo` recusa valor que começa com `NOME=` e confere o formato de `BACKUP_PUBLIC_KEY` (`infbk1pub:` + 43), `BACKUP_GDRIVE_FOLDER_ID` (o do destino) e `BACKUP_GDRIVE_CLIENT_ID` (`….apps.googleusercontent.com`) — "nada mudou", como o `ME_SANDBOX`. Muda `scripts/deploy/`: reinstalar os comandos (`IMPLANTACAO_SERVIDOR.md` §8) antes da Parte 4 do guia. |
+
+Achados que **não** são código (vão no guia): o app do Google Cloud tem de ser **publicado** ("Em produção") — em "Em teste" o
+Google faz o token de atualização **vencer em 7 dias** e o backup para sozinho; a **API do Google Drive** tem de ser ativada no
+projeto; `BACKUP_KEEP_MONTHLY='11'` não existe no `.env.production` (o `06-env.sh` não cria a linha) e as declarações
+(`BACKUP_PROTECTION_DECLARED_AT/BY`, `BACKUP_RESTORE_PROVEN_AT`) seguem o modelo do `MP_HOMOLOGATED_AT`: o técnico grava à mão,
+como o usuário `infinity`, com a autorização escrita do dono; `ops:backup-proof` roda no servidor por
+`infinity-compose run --rm -T migrate pnpm ops:backup-proof <recibo>`.
+
+**Cenários de falha.** Google fora / rede caída na criação da pasta → o comando falha e **não** mostra o token pela metade (mostra
+tudo só no fim; rodar de novo é seguro: o token antigo continua válido até ser revogado; uma pasta vazia pode sobrar). Escopo
+diferente de `drive.file` → recusa antes de criar a pasta (como antes). Dono roda duas vezes → duas pastas: vale a do último
+`BACKUP_GDRIVE_FOLDER_ID` colado; a outra fica vazia (pode ir para a lixeira). Dono colou o id errado → o backup falha no envio
+(`backup.offsite.failed`, prontidão BLOQUEADA em 36 h) e o alerta de operação avisa (R-23). Token revogado ou vencido → idem;
+`--sem-criar-pasta` renova sem trocar a pasta. Acesso de outra pessoa: o segredo e o token só aparecem no terminal do dono (o
+guia manda rodar na janela dele, nunca pelo chat); a pasta é privada da conta do dono.
+
+**Impacto.** Os comandos do PC do dono (`backup-gdrive-auth.ts`, `backup-keygen.ts`), a biblioteca da autorização
+(`gdrive-auth.ts`) e as conferências de formato do `infinity-segredo` (`definir-segredo.sh`, só para 3 nomes do backup e o prefixo
+`NOME=`): nada muda no backup diário, no formato, na auditoria nem na prontidão. Sem migration.
+**Rollback:** reverter o commit (e reinstalar os comandos do servidor); quem já autorizou continua com o token e a pasta (são do
+Google, não do código). Testes: `src/integrations/backup/__tests__/gdrive-first-use.test.ts` (antes/depois em
+`docs/evidence/backup-fora-do-pc/arq14-*.log`) e os casos novos de `config/__tests__/deploy-segredo.test.ts` (com terminal: só no CI
+Linux, como os do `ME_SANDBOX`).

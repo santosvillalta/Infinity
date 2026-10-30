@@ -34,6 +34,18 @@ fi
 if [ "$NOME" = "ME_SANDBOX" ] && [ "$VALOR" != "true" ] && [ "$VALOR" != "false" ]; then
   echo "ME_SANDBOX só aceita true ou false (minúsculas) — nada mudou"; exit 1
 fi
+# backup no Google Drive (R-04 §13; GUIA_BACKUP_GOOGLE_DRIVE.md): os comandos do PC mostram "NOME=valor" — colar a linha inteira
+# gravaria um valor que o backup recusa (e ele só falharia de madrugada). Formato conferido aqui, falha fechada.
+case "$VALOR" in "$NOME="*) echo "cole só o valor, sem o \"$NOME=\" do começo — nada mudou"; exit 1;; esac
+if [ "$NOME" = "BACKUP_PUBLIC_KEY" ] && ! [[ "$VALOR" =~ ^infbk1pub:[A-Za-z0-9_-]{43}$ ]]; then
+  echo "BACKUP_PUBLIC_KEY tem de ser a chave PÚBLICA que o ops:backup-keygen mostrou (começa com infbk1pub:) — nada mudou"; exit 1
+fi
+if [ "$NOME" = "BACKUP_GDRIVE_FOLDER_ID" ] && ! [[ "$VALOR" =~ ^[A-Za-z0-9_-]{5,200}$ ]]; then
+  echo "BACKUP_GDRIVE_FOLDER_ID é só o identificador que o ops:backup-gdrive-auth mostrou (sem endereço) — nada mudou"; exit 1
+fi
+if [ "$NOME" = "BACKUP_GDRIVE_CLIENT_ID" ] && ! [[ "$VALOR" =~ ^[A-Za-z0-9_.-]+\.apps\.googleusercontent\.com$ ]]; then
+  echo "BACKUP_GDRIVE_CLIENT_ID termina em .apps.googleusercontent.com — nada mudou"; exit 1
+fi
 
 # troca a linha NOME='...' (ou acrescenta) num arquivo novo 600 e substitui de uma vez; o valor passa por variável de ambiente.
 # Interrupção no meio (Ctrl+C) apaga o temporário, que teria os segredos.

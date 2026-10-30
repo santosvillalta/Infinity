@@ -1,17 +1,26 @@
 /**
- * R-04 (revisão M-3) — autoriza o Google Drive do dono para o backup, com o escopo FIXO `drive.file`. Rode NO COMPUTADOR DO TÉCNICO
- * (não no servidor), com o aplicativo OAuth do tipo "App para computador" criado no Google Cloud (passo a passo no Manual, cap. 10):
- *   BACKUP_GDRIVE_CLIENT_ID=… BACKUP_GDRIVE_CLIENT_SECRET=… pnpm ops:backup-gdrive-auth
- * Mostra um endereço para abrir no navegador (o dono entra na conta Google dele e autoriza); o Google volta para uma porta local
- * (127.0.0.1) e o comando mostra a linha BACKUP_GDRIVE_REFRESH_TOKEN=… para o .env.production do servidor.
+ * R-04 (revisão M-3; §13) — autoriza o Google Drive do dono para o backup, com o escopo FIXO `drive.file`, e CRIA a pasta do backup.
+ * Rode NO COMPUTADOR DO DONO (não no servidor), na janela dele — o token aparece na tela —, com o aplicativo OAuth do tipo
+ * "App para computador" criado no Google Cloud (passo a passo: docs/07-lancamento/GUIA_BACKUP_GOOGLE_DRIVE.md):
+ *   pnpm ops:backup-gdrive-auth                      → pergunta o ID e a chave secreta do cliente (a chave sem aparecer)
+ *   pnpm ops:backup-gdrive-auth --sem-criar-pasta    → só renova a autorização (a pasta que já existe continua valendo)
+ * (BACKUP_GDRIVE_CLIENT_ID/SECRET no ambiente também valem — ensaio.) Mostra um endereço para abrir no navegador (o dono entra na
+ * conta Google dele e autoriza); o Google volta para uma porta local (127.0.0.1); o comando cria a pasta COM a autorização do app
+ * (§13, G-1: com `drive.file` o app não enxerga pasta criada à mão) e mostra, só no fim, BACKUP_GDRIVE_REFRESH_TOKEN e
+ * BACKUP_GDRIVE_FOLDER_ID para o .env.production do servidor (pelo `infinity-segredo`).
  */
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { buildAuthUrl, exchangeCode, pkcePair } from "@/integrations/backup/gdrive/gdrive-auth";
+import { buildAuthUrl, createBackupFolder, exchangeCodeForTokens, oauthClientFrom, pkcePair } from "@/integrations/backup/gdrive/gdrive-auth";
+import { askLine, askSecret, isInteractive } from "./backup-tty";
 
 async function main() {
-  const clientId = (process.env.BACKUP_GDRIVE_CLIENT_ID ?? "").trim(), clientSecret = (process.env.BACKUP_GDRIVE_CLIENT_SECRET ?? "").trim();
-  if (!clientId || !clientSecret) { console.error("Defina BACKUP_GDRIVE_CLIENT_ID e BACKUP_GDRIVE_CLIENT_SECRET (aplicativo OAuth \"App para computador\")."); return 2; }
+  const known = new Set(["--sem-criar-pasta"]);
+  const bad = process.argv.slice(2).find((a) => !known.has(a));
+  if (bad) { console.error("Uso: pnpm ops:backup-gdrive-auth [--sem-criar-pasta]"); return 2; }
+  const client = await oauthClientFrom(process.env, { interactive: isInteractive(), ask: askLine, askSecret });
+  if ("error" in client) { console.error(client.error); return 2; }
+  const { clientId, clientSecret } = client;
   const state = randomBytes(16).toString("base64url"); const { verifier, challenge } = pkcePair();
   const code = await new Promise<{ code: string; redirectUri: string }>((resolve, reject) => {
     const server = createServer((req, res) => {
@@ -31,9 +40,17 @@ async function main() {
     });
     setTimeout(() => { server.close(); reject(new Error("tempo esgotado (10 min) — rode de novo")); }, 600_000).unref();
   });
-  const refresh = await exchangeCode({ clientId, clientSecret, code: code.code, codeVerifier: verifier, redirectUri: code.redirectUri });
-  console.log("\nAutorização conferida (escopo drive.file). Coloque no .env.production do servidor, junto com o id da pasta:");
-  console.log(`BACKUP_GDRIVE_REFRESH_TOKEN=${refresh}`);
+  const tokens = await exchangeCodeForTokens({ clientId, clientSecret, code: code.code, codeVerifier: verifier, redirectUri: code.redirectUri });
+  // a pasta é criada ANTES de mostrar qualquer coisa: se falhar, nada sai pela metade (rodar de novo é seguro)
+  const folderId = process.argv.includes("--sem-criar-pasta") ? null : await createBackupFolder({ accessToken: tokens.accessToken });
+  console.log("\nAutorização conferida (escopo drive.file).");
+  if (folderId) console.log("Pasta \"Infinity - backups (não apague)\" criada no seu Google Drive (Meu Drive). Não apague essa pasta nem a mude de lugar.");
+  // cada valor SOZINHO na linha (o dono copia a linha inteira; o infinity-segredo recusa "NOME=valor")
+  console.log("Cole no servidor com o infinity-segredo (guia, Parte 4) — os valores abaixo NÃO vão para o chat:\n");
+  console.log("BACKUP_GDRIVE_REFRESH_TOKEN — copie a linha de baixo inteira:");
+  console.log(tokens.refreshToken);
+  if (folderId) { console.log("\nBACKUP_GDRIVE_FOLDER_ID — copie a linha de baixo inteira:"); console.log(folderId); }
+  else console.log("\n(sem pasta nova: continue com o BACKUP_GDRIVE_FOLDER_ID que já está no servidor)");
   return 0;
 }
 
