@@ -80,6 +80,7 @@ describe("Arq13 — defesas antes de ler o corpo", () => {
   it("outra origem ou sem origem (CSRF) → 403", async () => {
     expect((await enviar(foto(), { origin: "https://ataque.example" })).status).toBe(403);
     expect((await enviar(foto(), { origin: null })).status).toBe(403);
+    expect((await enviar(foto(), { origin: "null" })).status).toBe(403);                // Origin "null" (iframe/arquivo local): 403, sem exceção
     expect(h.puts).toHaveLength(0);
   });
   it("sem Content-Length → 413", async () => {

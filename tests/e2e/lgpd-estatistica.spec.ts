@@ -80,12 +80,21 @@ test.describe("celular, página de produto (com a barra fixa de compra)", () => 
   test("a faixa fica acima da barra de compra e abaixo do botão de WhatsApp (não cobre nenhum dos dois)", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.goto("/c");
+    // rede lenta na ida ao produto: sem esperar a página, a faixa seria medida ainda no catálogo (corrida que o CI do #159 pegou)
+    await page.route((u) => u.pathname.startsWith("/p/") && u.searchParams.has("_rsc"), async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
     await page.locator('a[href^="/p/"]').first().click();
-    await page.waitForLoadState("load");
+    // a navegação é do lado do cliente (o "load" já passou): espera a página do produto, e não só a faixa, que vem do layout
+    await page.waitForURL(/\/p\//);
+    await expect(page.locator("h1").first()).toBeVisible();
+    const barra = page.locator(".st-buybar");
+    // a barra nasce DEPOIS que a página mede o bloco de compra (IntersectionObserver). Com o bloco abaixo da tela, ela tem de
+    // aparecer: espera por ela antes de medir a faixa (CI do #159: a faixa era medida antes de a barra existir — corrida do teste)
+    const blocoAbaixo = await page.locator("#form-carrinho").evaluateAll((els) => {
+      const bloco = els[0]?.closest(".grid.gap-3"); return !!bloco && bloco.getBoundingClientRect().top >= window.innerHeight; });
+    if (blocoAbaixo) await expect(barra.first()).toBeVisible();
     const f = faixa(page);
     await expect(f).toBeVisible();
     const fb = (await f.boundingBox())!;
-    const barra = page.locator(".st-buybar");
     if (await barra.count() && await barra.first().isVisible()) {
       const b = (await barra.first().boundingBox())!;
       expect(fb.y + fb.height).toBeLessThanOrEqual(b.y + 0.5);                      // acima da barra de compra
