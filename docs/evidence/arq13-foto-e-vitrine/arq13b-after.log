@@ -1,0 +1,220 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\src\modules\inventory\inventory.service.ts:348:42
+
+  345 return db.$transaction(async (tx) => {
+  346   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  347   const before = await ownStock(tx, input.productId);
+→ 348   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 93916b31-11ab-437a-bced-f6b45f3a0f73 (atual 1, movimento -4)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 10948ms
+   ✓ 23B — ajuste de estoque > entrada, saída e correção criam movimentos novos (nunca UPDATE de saldo) e auditoria 311ms
+   ✓ 23B — dados da empresa e políticas > status da loja separa comercial de técnico e aponta a tela que resolve 514ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 429ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 399ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1668ms
+stdout | tests/db/portfolio.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/portfolio.test.ts (20 tests) 6582ms
+   ✓ mídias e publicação > limite por trabalho: o arquivo gravado é apagado quando o banco recusa (nada órfão) 371ms
+   ✓ mídias e publicação > concorrência: dois envios ao mesmo tempo com 1 vaga → só um entra 384ms
+stdout | tests/db/r135-kit-reservation.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada)
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r135-kit-reservation.test.ts (10 tests) 17389ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 876ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido 404ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada) 305ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > site: a última peça segura por outra reserva ainda não confirmada → a compra do kit é recusada; nunca acima do estoque 484ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque 954ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > M-1: uma peça entra no kit NO MEIO da compra → a compra é recusada (a composição é relida sob a trava); nada reservado 387ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 773ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > B-2: o kit vende sem estoque mas a PEÇA não → recusado com 'estoque insuficiente' (nunca o erro cru do banco) 1082ms
+stdout | tests/db/search-insights.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/search-insights.test.ts (16 tests) 14529ms
+   ✓ 24B.2.5 — detectores (cenários controlados) > tudo entra no motor de insights e no Centro de Atenção — um item POR CONSULTA 695ms
+   ✓ 24B.2.5 — ação de alias (ferramenta tipada, confirmação humana, auditoria, verificação) > adiciona, verifica a busca, é idempotente (Cartão RX = CARTAO rx), detecta conflito e desfaz com histórico 489ms
+stdout | tests/db/cart.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/cart.test.ts (13 tests) 13127ms
+   ✓ Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor 1103ms
+   ✓ Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas 692ms
+   ✓ Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque 343ms
+   ✓ Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 740ms
+   ✓ Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado 355ms
+   ✓ Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade 319ms
+   ✓ Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 795ms
+   ✓ Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística 511ms
+stdout | tests/db/seo.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/seo.test.ts (12 tests) 8501ms
+stdout | tests/db/inventory.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\src\modules\inventory\inventory.service.ts:348:42
+
+  345 return db.$transaction(async (tx) => {
+  346   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  347   const before = await ownStock(tx, input.productId);
+→ 348   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto e1fe2e19-392a-43e8-9fa8-95f1f2647f6f (atual 10, movimento -11)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.update()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:50:39
+
+  47 
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+→ 50   await expect(db.inventoryMovement.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.delete()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:51:39
+
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+  50   await expect(db.inventoryMovement.update({ where: { id: wrong.id }, data: { quantity: 3 } })).rejects.toThrow(/imutável/);
+→ 51   await expect(db.inventoryMovement.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
+prisma:error 
+Invalid `expect(db.stockReservation.create()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:75:38
+
+  72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
+  73 expect((await I.getStock(pcb)).reserved).toBe(6);
+  74 // tentativa direta de segunda reserva ativa para o mesmo par é barrada pelo índice único parcial
+→ 75 await expect(db.stockReservation.create(
+Unique constraint failed on the fields: (`order_id`,`product_id`)
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\arq13-bugs-ccafda\tests\db\inventory.test.ts:96:39
+
+  93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
+  94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
+  95 expect(await db.inventoryMovement.count({ where: { referenceId: o.id, type: "sale" } })).toBe(1);
+→ 96 await expect(db.inventoryMovement.create(
+Unique constraint failed on the fields: (`reference_id`)
+
+ ✓ tests/db/inventory.test.ts (14 tests) 8594ms
+   ✓ Etapa 8 — estoque (área crítica) > duas reservas concorrentes contra o mesmo estoque: nunca overselling (disponível 4 → 3 e 3 → só uma passa) 494ms
+   ✓ Etapa 8 — estoque (área crítica) > bundle from_components: sem BOM não reserva (composição pendente — nada inventado); com BOM, disponível = min(componentes) e reserva/consumo atingem os componentes 344ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/product-page.test.ts (17 tests) 10516ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 354ms
+stdout | tests/db/catalog.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/catalog.test.ts (12 tests) 12023ms
+   ✓ Etapa 10 — catálogo público > produto ativo aparece; draft/inactive/archived e sem preço não aparecem como compráveis 535ms
+   ✓ Etapa 10 — catálogo público > quantidade com faixa válida muda o preço; promoção vigente aparece com o regular riscado 341ms
+   ✓ Etapa 10 — catálogo público > busca: por nome, por SKU e por alias — sem expor o alias; tolera erro de digitação; injeção não quebra 443ms
+   ✓ Etapa 10 — catálogo público > filtros: categoria, marca, faixa de preço, só disponíveis; ordenação por preço 406ms
+stdout | tests/db/catalog-listing.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/catalog-listing.test.ts (13 tests) 10253ms
+   ✓ 24A.3A — busca > por código, por tipo de peça (nome da categoria) e por nome 654ms
+   ✓ 24A.3A — categoria e filtros > atributo filtrável: número aceita ponto ou vírgula; texto sem diferenciar maiúsculas 439ms
+stdout | tests/db/products.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/products.test.ts (9 tests) 10488ms
+   ✓ Etapa 7 — produtos > ativação bloqueada sem preço/imagem/dimensões; passa quando os requisitos existem; bundle sem BOM nunca ativa 357ms
+   ✓ Etapa 7 — produtos > público: só produto active aparece; chaves internas nunca são retornadas; disponibilidade em faixa 325ms
+   ✓ Etapa 7 — produtos > categorias: ciclo e exclusão com produtos bloqueados; árvore pública só ativas 360ms
+stdout | tests/db/arq13-vitrine-disponibilidade.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests) 10999ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > kit montado pelas peças, COM peças em estoque → 'Disponível' no cartão (início e catálogo), como na página 344ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > peça do kit acabou → 'Indisponível' no cartão e na página 369ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 574ms
+stdout | tests/db/portfolio-upload-route.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/portfolio-upload-route.test.ts (8 tests) 5612ms
+stdout | tests/db/arq13b-stock-many.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/arq13b-stock-many.test.ts (3 tests) 7383ms
+
+ Test Files  14 passed (14)
+      Tests  179 passed (179)
+   Start at  03:02:22
+   Duration  186.65s (transform 3.85s, setup 317ms, collect 27.04s, tests 146.94s, environment 7ms, prepare 5.54s)
+
