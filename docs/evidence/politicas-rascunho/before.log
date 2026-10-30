@@ -1,4 +1,4 @@
-# Políticas: rascunho vazava para outra política — ANTES (main e3a0436)
+# Políticas: rascunho vazava para outra política — ANTES (main c6586131; o arquivo da tela é idêntico ao de e3a0436, onde o teste foi executado — `git log e3a0436..c6586131` não toca page.tsx nem o spec)
 # <repo>: E2E_BASE_URL=<servidor local _test> npx playwright test tests/e2e/politicas-trocar.spec.ts
     Error: Timed out 5000ms waiting for expect(locator).not.toHaveValue(expected)
     Expected pattern: not /RASCUNHO-DE-TROCAS/

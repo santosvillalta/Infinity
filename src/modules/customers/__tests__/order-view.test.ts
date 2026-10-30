@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CHARGE_IN_PROGRESS_TEXT } from "@config/checkout-pro";
 import { attentionOf, deadlineText, deliveryLabel, headline, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "../order-view";
 
 const T0 = new Date("2026-09-10T12:00:00Z");
@@ -74,14 +75,17 @@ describe("R-37 — pagamento sendo confirmado / recebido fora do fluxo normal (c
   it("cobrança RETIDA pela conferência (held_method / CP-07): sem 'Pagamento pendente' nem ação de pagar — 'Ver detalhes', nunca convite a pagar de novo", () => {
     const o: ViewInput = { ...base, payment: { status: "rejected", method: "credit_card", creationStatus: "created" }, chargeHeld: true };
     expect(pendingAction(o)).toBeNull();
-    expect(headline(o).label).toBe("Confirmando pagamento");
-    expect(nextInfo(o)).toMatch(/Não é preciso pagar de novo/);
-    expect(paymentLabel(o).label).toBe("Confirmando");
+    // M-2 da revisão do #160: texto aprovado da página do pedido (a equipe confere) — NUNCA "estamos confirmando" (retida por meio não vira pagamento)
+    expect(headline(o).label).toBe("Pagamento em conferência");
+    expect(nextInfo(o)).toBe(`${CHARGE_IN_PROGRESS_TEXT.held.title} Não pague de novo.`);
+    expect(nextInfo(o)).not.toMatch(/confirmando/i);
+    expect(paymentLabel(o).label).toBe("Em conferência");
+    expect(steps(o).find((s) => s.key === "payment")?.detail).toBe("Em conferência");
     // sem cobrança retida, o comportamento de sempre
     expect(pendingAction({ ...base, chargeHeld: false })?.label).toBe("Pagamento pendente");
     // retida só vale enquanto aguarda pagamento: pedido pago não muda
     const paid: ViewInput = { ...base, status: "paid", paidAt: at(1), payment: { status: "approved", method: "pix" }, chargeHeld: true };
-    expect(headline(paid).label).not.toBe("Confirmando pagamento");
+    expect(headline(paid).label).toBe("Pagamento confirmado");
   });
   it("tentativa recusada (cartão): o pedido segue aguardando e o cliente pode tentar de novo", () => {
     const o: ViewInput = { ...base, payment: { status: "rejected", method: "credit_card", creationStatus: "created" } };

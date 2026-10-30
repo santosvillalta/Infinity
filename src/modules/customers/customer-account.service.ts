@@ -71,7 +71,7 @@ function toSummary(o: OrderRow) {
   return {
     number: String(o.number), placedAt: o.placedAt, headline: headline(v), payment: paymentLabel(v), delivery: deliveryLabel(v),
     // R-87: pedido feito sem entrar na conta — quem paga é quem comprou (pela página do pedido); a conta não oferece "Pagar"
-    placedWithoutAccount: o.placedWithoutAccount, action: o.placedWithoutAccount ? null : pendingAction(v), deadline: deadlineText(v), active: isActive(v),
+    placedWithoutAccount: o.placedWithoutAccount, chargeHeld: o.chargeHeld, action: o.placedWithoutAccount ? null : pendingAction(v), deadline: deadlineText(v), active: isActive(v),
     trackingCode: o.shipments[0]?.trackingCode ?? null, carrier: o.shipments[0] ? `${o.shipments[0].provider} · ${o.shipments[0].serviceName}` : null,
     afterSales: afterSalesBanner(o.afterSales[0] ?? null), itemsCount: o.items.length,
     items: items.slice(0, 2), moreItems: Math.max(0, items.length - 2), totalCents: o.totalCents, shippingCents: o.shippingCents,

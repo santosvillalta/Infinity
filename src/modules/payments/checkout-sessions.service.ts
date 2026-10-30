@@ -193,6 +193,13 @@ export type CheckoutSessionView = { sessionId: string; state: CheckoutSessionSta
 /** Situações do provedor em que a cobrança retida NÃO está em andamento (nada saiu nem vai sair). */
 const CHARGE_NOT_IN_PROGRESS = ["rejected", "cancelled"];
 /**
+ * A regra ÚNICA da cobrança RETIDA (R-89), usada por `chargeInProgress` (um pedido) e `orderIdsWithHeldCharge` (vários, na conta do
+ * cliente): conferência não vinculou (`verdict != linked`) E a situação no Mercado Pago não é recusada/cancelada (nula conta: lado seguro).
+ * `orders` diz DE QUE pedido(s) é a observação. Alterar a regra aqui vale para as duas leituras.
+ */
+const heldChargeWhere = (orders: Prisma.CheckoutChargeObservationWhereInput): Prisma.CheckoutChargeObservationWhereInput =>
+  ({ verdict: { not: "linked" }, AND: [orders, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] });
+/**
  * R-89: cobrança deste pedido EM ANDAMENTO — pagamento vivo (`LIVE_ATTEMPT`: em criação/desconhecido ou pendente/em análise/
  * aprovado, inclusive o Pix gerado e o cartão em análise da sessão) ou cobrança vista no Mercado Pago e RETIDA pela conferência
  * que não esteja recusada/cancelada (situação desconhecida conta: lado seguro). Enquanto houver, o link do Mercado Pago não é
@@ -200,8 +207,7 @@ const CHARGE_NOT_IN_PROGRESS = ["rejected", "cancelled"];
  */
 export async function chargeInProgress(orderId: string, client: Prisma.TransactionClient | typeof db = db): Promise<ChargeInProgress | null> {
   // a RETIDA vem primeiro (conferência do delta do PR #49, N-1): com as duas, o dinheiro pode já ter saído e só a equipe resolve
-  const held = await client.checkoutChargeObservation.findFirst({ where: { verdict: { not: "linked" },
-    AND: [{ OR: [{ orderId }, { session: { orderId } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] }, select: { id: true } });
+  const held = await client.checkoutChargeObservation.findFirst({ where: heldChargeWhere({ OR: [{ orderId }, { session: { orderId } }] }), select: { id: true } });
   if (held) return "held";
   return (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) ? "live" : null;
 }
@@ -212,8 +218,7 @@ export async function chargeInProgress(orderId: string, client: Prisma.Transacti
  */
 export async function orderIdsWithHeldCharge(orderIds: string[], client: Prisma.TransactionClient | typeof db = db): Promise<Set<string>> {
   if (!orderIds.length) return new Set();
-  const rows = await client.checkoutChargeObservation.findMany({ where: { verdict: { not: "linked" },
-    AND: [{ OR: [{ orderId: { in: orderIds } }, { session: { orderId: { in: orderIds } } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] },
+  const rows = await client.checkoutChargeObservation.findMany({ where: heldChargeWhere({ OR: [{ orderId: { in: orderIds } }, { session: { orderId: { in: orderIds } } }] }),
     select: { orderId: true, session: { select: { orderId: true } } } });
   const wanted = new Set(orderIds), out = new Set<string>();
   for (const r of rows) for (const id of [r.orderId, r.session?.orderId]) if (id && wanted.has(id)) out.add(id);

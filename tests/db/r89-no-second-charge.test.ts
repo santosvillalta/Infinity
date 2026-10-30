@@ -86,11 +86,23 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     fake.pay(retido.pref, { method: "prepaid" });
     await discover(retido.sessionId);
     const lista = (await Acc.listCustomerOrderSummaries(A.id, 1)).items;
-    expect(lista.find((i) => i.number === retido.orderNumber)).toMatchObject({ action: null, headline: { label: "Confirmando pagamento" } });
+    expect(lista.find((i) => i.number === retido.orderNumber)).toMatchObject({ action: null, chargeHeld: true, headline: { label: "Pagamento em conferência" } });
     expect(lista.find((i) => i.number === livre.orderNumber)?.action).toMatchObject({ label: "Pagamento pendente" });
     const det = await Acc.getCustomerOrderDetail(A.id, retido.orderNumber);
-    expect(det).toMatchObject({ action: null, nextInfo: expect.stringMatching(/Não é preciso pagar de novo/) });
+    expect(det).toMatchObject({ action: null, chargeHeld: true, nextInfo: expect.stringMatching(/nossa equipe precisa conferir. Não pague de novo./) });
+    expect(det?.nextInfo).not.toMatch(/confirmando/i);
     expect((await Acc.getCustomerOrderDetail(A.id, livre.orderNumber))?.action).not.toBeNull();
+    expect((await Acc.getCustomerOrderDetail(A.id, livre.orderNumber))?.chargeHeld).toBe(false);
+  });
+
+  it("M-1 do #160: pedido feito SEM conta com cobrança retida — o detalhe da conta sinaliza `chargeHeld` (a página esconde 'Pagar este pedido'); a página do pedido segue sem link", async () => {
+    const o = await opened();
+    await db.order.update({ where: { id: o.orderId }, data: { placedWithoutAccount: true } });
+    fake.pay(o.pref, { method: "prepaid" });
+    await discover(o.sessionId);
+    const det = await Acc.getCustomerOrderDetail(A.id, o.orderNumber);
+    expect(det).toMatchObject({ placedWithoutAccount: true, orderStatus: "awaiting_payment", chargeHeld: true, action: null });
+    await noLink(o.orderId, o.sessionId, "held");
   });
 
   it("conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não \"pode pagar pelo Pix\")", async () => {
