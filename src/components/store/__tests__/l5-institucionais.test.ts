@@ -28,6 +28,11 @@ describe("institucionais", () => {
     expect(src).toContain('data-testid="canal-privacidade"');
     expect(src).toMatch(/policyParagraphs\(content\)/);
   });
+  it("Sobre: mostra o texto do painel quando houver; sem texto, o aviso de hoje (só 'sobre' tem esse aviso)", () => {
+    expect(src).toMatch(/policyParagraphs\(content\)\.length \? \(/);
+    expect(src.indexOf("policyParagraphs(content).length")).toBeLessThan(src.indexOf('slug === "sobre"'));   // texto publicado vence o aviso
+    expect(src).toContain('slug === "sobre"');
+  });
   it("Contato: os quatro blocos são cartões e o WhatsApp é botão com ícone", () => {
     expect((src.match(/rounded-xl border border-st-line (?:bg-st-surface )?p-4/g) ?? []).length).toBeGreaterThanOrEqual(4);
     expect(src).toMatch(/<MessageCircle[^>]*aria-hidden/);
