@@ -29,7 +29,9 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
           </Link>))}
       </nav>
       <Section title={atual.label} className="mt-0" description={atual.pending ? "Ainda sem texto: a página pública informa que a política está em elaboração." : `Publicada em /institucional/${atual.slug}`}>
-        <form action={savePolicyAction} className="space-y-3">
+        {/* `key` por política (bug relatado pelo dono, 25/10): trocar de política é navegação no navegador (mesma página, outro `?p=`);
+            sem a chave o React reaproveitava a caixa, e o texto digitado numa política aparecia na outra — risco de publicar no lugar errado */}
+        <form key={atual.key} action={savePolicyAction} className="space-y-3">
           <ImpactPanel action="store.policy" compact />
           <input type="hidden" name="key" value={atual.key} /><input type="hidden" name="$label" value={atual.label} />
           <label htmlFor="texto-politica" className="sr-only">Texto de {atual.label}</label>

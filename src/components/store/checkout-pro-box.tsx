@@ -8,7 +8,7 @@ import { CHARGE_IN_PROGRESS_TEXT, type ChargeInProgress } from "@config/checkout
 export type CheckoutProSession = { state: string; checkoutUrl: string | null; termEndsAt: Date } | null;
 
 /**
- * Checkout Pro — pagamento na página do Mercado Pago (cartão à vista/parcelado e Pix; boleto fora). O valor é SEMPRE o do
+ * Checkout Pro — pagamento na página do Mercado Pago (cartão de crédito à vista/parcelado, cartão de débito, saldo do Mercado Pago e Pix; boleto fora). O valor é SEMPRE o do
  * pedido (servidor) e nenhum dado de cartão passa pela loja. Regras de exibição:
  *  - sem sessão → "Pagar com Mercado Pago" (abre a sessão no servidor e NAVEGA para o link devolvido);
  *  - cobrança EM ANDAMENTO (R-89) → nenhum link nem "Pagar" (vem antes de tudo — mesmo que chegasse um link): viva (Pix gerado,
@@ -41,7 +41,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
         {chargeInProgress === "live" && verifyForm}
       </div>)
     : session?.checkoutUrl ? (<div>
-        <p className="mb-3">Seu pagamento está aberto no Mercado Pago (cartão em até 12x ou Pix, conforme disponível). Continue de onde parou — é o mesmo pagamento, não gera outro.</p>
+        <p className="mb-3">Seu pagamento está aberto no Mercado Pago (cartão de crédito ou débito, saldo do Mercado Pago ou Pix, conforme disponível). Continue de onde parou — é o mesmo pagamento, não gera outro.</p>
         <a href={session.checkoutUrl} rel="noopener noreferrer" className="st-btn st-btn-primary min-h-12 w-full sm:w-auto"><ExternalLink className="h-4 w-4" aria-hidden />Continuar no Mercado Pago</a>
         <p className="mt-2 text-xs text-st-muted">Itens separados até {until}.</p>
         {verifyForm}
@@ -54,7 +54,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
     : enabled ? (<form action={open} className="grid gap-3">
         <input type="hidden" name="orderId" value={orderId} />
         {lastAttemptFailed && <p>Não foi possível abrir o pagamento antes e nada foi cobrado. Tente novamente.</p>}
-        <p>Você será levado à página segura do Mercado Pago para pagar com cartão de crédito (à vista ou parcelado) ou Pix, conforme disponível. Os dados do cartão são digitados lá, não nesta loja.</p>
+        <p>Você será levado à página segura do Mercado Pago para pagar com cartão de crédito (à vista ou parcelado), cartão de débito, saldo do Mercado Pago ou Pix, conforme disponível. Os dados do cartão são digitados lá, não nesta loja.</p>
         <button disabled={opening || !!state.url} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
           {opening || state.url ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Abrindo o Mercado Pago…</> : <><Lock className="h-4 w-4" aria-hidden />Pagar {formatBRL(totalCents)} com Mercado Pago</>}</button>
         {state.state && !state.url && <p role="status" className="text-st-muted">Estamos confirmando a abertura do pagamento. Não é preciso clicar de novo.</p>}
