@@ -189,19 +189,21 @@ systemctl reload nginx
 if [ -e "$ANT/infinity" ]; then
   # incidente de 26/10/2026 (AOP): logo depois do reload os workers ANTIGOS ainda atendem e a conferência passava com o site
   # já caído. Espera o reload valer e exige 3 acertos SEGUIDOS (5 s entre eles) no /api/health (200) E no webhook do Mercado
-  # Pago (GET ⇒ 403 do nginx: chegou ao site; 400 = o Cloudflare não apresentou o certificado do AOP)
-  sleep "${CONFERE_ESPERA:-10}"
+  # Pago (GET ⇒ 403 do nginx, junto com o /api/health = 200: chegou ao site; 400 = o Cloudflare não apresentou o certificado do AOP).
+  # Conferência do #157: espera FIXA (BAIXA-1: o antigo botão por variável de ambiente, com valor ruim, encerrava o script logo depois do reload, sem
+  # volta); curl com teto de 5 s e sem dormir depois da última rodada (BAIXA-2: pior caso de ~160 s para ~70 s)
+  sleep 10   # espera o reload valer
   seguidos=0
-  for _ in 1 2 3 4 5 6; do
-    h="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/health" || true)"
-    w="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/webhooks/mercadopago" || true)"
+  for i in 1 2 3 4 5 6; do
+    h="$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/health" || true)"
+    w="$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "https://$DOMINIO/api/webhooks/mercadopago" || true)"
     if [ "$h" = 200 ] && [ "$w" = 403 ]; then seguidos=$((seguidos + 1)); else seguidos=0; echo "conferência: /api/health=$h webhook=$w"; fi
     [ "$seguidos" -ge 3 ] && break
-    sleep 5
+    if [ "$i" -lt 6 ]; then sleep 5; fi
   done
   ok=""; [ "$seguidos" -ge 3 ] && ok=1
   if [ -z "$ok" ]; then
-    echo "o site NÃO respondeu pelo Cloudflare (https://$DOMINIO/api/health) depois do reload (AOP no Cloudflare, app/banco fora ou desafio do Cloudflare)"
+    echo "o site NÃO respondeu pelo Cloudflare depois do reload — veja os códigos acima (/api/health tem de dar 200 e o webhook 403; 400 = AOP no Cloudflare; 5xx/000 = app, banco ou rede; 403 no health = desafio do Cloudflare)"
     # revisão do #155 (N-1): numa rodada que FECHA (sem --aberto), nunca voltar para um site ANTERIOR ABERTO (sem senha de
     # porta no location /) — fechar não pode reabrir a loja; o site novo (fechado) fica, e o técnico investiga
     if [ -z "$ABRIR" ] && ! awk '/^[[:space:]]*location \/ \{/{d=1;n++} d&&/^[[:space:]]*auth_basic[[:space:]]+"/{s=1} d&&/^[[:space:]]*\}/{d=0} END{exit !(n>0&&s)}' "$ANT/infinity"; then
