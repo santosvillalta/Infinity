@@ -309,7 +309,7 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await page.getByRole("navigation", { name: "Seções do produto" }).getByRole("link", { name: "Fotos" }).click();
     await page.locator('input[type="file"][name="file"]').setInputFiles({ name: "pcb.png", mimeType: "image/png", buffer: PNG });
     await page.getByRole("button", { name: "Enviar foto", exact: true }).click();   // L4: 1 arquivo → "Enviar foto"
-    await expect(page.getByText("Envio de fotos concluído.")).toBeVisible();          // L4: mensagem sem "(s)"
+    await expect(page.getByText("1 foto enviada.")).toBeVisible();                   // L4: plural certo; Arquiteto 13: rota própria, uma por vez
     await expect(page.getByText("Principal", { exact: true })).toBeVisible();
 
     // tudo resolvido: publicar e conferir na loja

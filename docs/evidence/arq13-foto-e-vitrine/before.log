@@ -1,0 +1,103 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/regression/arq13-product-photo-route.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/regression/arq13-product-photo-route.test.ts (0 test)
+stdout | tests/db/arq13-vitrine-disponibilidade.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests | 4 failed) 10884ms
+   × Arq13 — vitrine e página do produto dizem a mesma coisa > kit montado pelas peças, COM peças em estoque → 'Disponível' no cartão (início e catálogo), como na página 322ms
+     → expected 'out_of_stock' to be 'in_stock' // Object.is equality
+   × Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 196ms
+     → expected 'in_stock' to be 'out_of_stock' // Object.is equality
+   × Arq13 — regra pura da faixa do produto (a mesma conta das ofertas) > faixas 1ms
+     → productAvailability is not a function
+   × Arq13 — regra pura da faixa do produto (a mesma conta das ofertas) > pacote: o disponível precisa cobrir a menor compra válida de ALGUMA oferta ativa (mínimo × pacote) 1ms
+     → productAvailability is not a function
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/regression/arq13-product-photo-route.test.ts [ tests/regression/arq13-product-photo-route.test.ts ]
+Error: Cannot find module '@/lib/product-image-upload-route' imported from '<worktree>/tests/regression/arq13-product-photo-route.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/regression/arq13-product-photo-route.test.ts:31:58
+     29| }));
+     30| 
+     31| const { handleProductImageUpload, PRODUCT_IMAGE_RATE } = await import(…
+       |                                                          ^
+     32| const { MAX_IMAGE_BYTES, MAX_IMAGE_REQUEST_BYTES } = await import("@/m…
+     33| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq13-vitrine-disponibilidade.test.ts > Arq13 — vitrine e página do produto dizem a mesma coisa > kit montado pelas peças, COM peças em estoque → 'Disponível' no cartão (início e catálogo), como na página
+AssertionError: expected 'out_of_stock' to be 'in_stock' // Object.is equality
+
+Expected: "in_stock"
+Received: "out_of_stock"
+
+ ❯ tests/db/arq13-vitrine-disponibilidade.test.ts:64:33
+     62|     expect(pagina.offers[0].availability).toBe("in_stock");
+     63|     for (const card of [naHome, noCatalogo]) {
+     64|       expect(card.availability).toBe("in_stock");              // ante…
+       |                                 ^
+     65|       expect(card.purchasable).toBe(true);
+     66|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/arq13-vitrine-disponibilidade.test.ts > Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende
+AssertionError: expected 'in_stock' to be 'out_of_stock' // Object.is equality
+
+Expected: "out_of_stock"
+Received: "in_stock"
+
+ ❯ tests/db/arq13-vitrine-disponibilidade.test.ts:82:74
+     80|     const { naHome, noCatalogo, pagina } = await vitrineEPagina(pixSlu…
+     81|     expect(pagina.purchasable).toBe(false);
+     82|     for (const card of [naHome, noCatalogo]) { expect(card.availabilit…
+       |                                                                          ^
+     83|     await recordMovement(admin, { productId: pix, type: "in_", quantit…
+     84|     const depois = await vitrineEPagina(pixSlug);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/arq13-vitrine-disponibilidade.test.ts > Arq13 — regra pura da faixa do produto (a mesma conta das ofertas) > faixas
+TypeError: productAvailability is not a function
+ ❯ tests/db/arq13-vitrine-disponibilidade.test.ts:93:12
+     91|   const base = { saleMode: "direct", allowBackorder: false, stockMin: …
+     92|   it("faixas", () => {
+     93|     expect(productAvailability({ ...base, availableBaseUnits: 10 })).t…
+       |            ^
+     94|     expect(productAvailability({ ...base, availableBaseUnits: 3 })).to…
+     95|     expect(productAvailability({ ...base, availableBaseUnits: 0 })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/arq13-vitrine-disponibilidade.test.ts > Arq13 — regra pura da faixa do produto (a mesma conta das ofertas) > pacote: o disponível precisa cobrir a menor compra válida de ALGUMA oferta ativa (mínimo × pacote)
+TypeError: productAvailability is not a function
+ ❯ tests/db/arq13-vitrine-disponibilidade.test.ts:101:12
+     99|   it("pacote: o disponível precisa cobrir a menor compra válida de ALG…
+    100|     const packs = { ...base, offers: [{ packQty: 100, minQty: 1 }, { p…
+    101|     expect(productAvailability({ ...packs, availableBaseUnits: 29 })).…
+       |            ^
+    102|     expect(productAvailability({ ...packs, availableBaseUnits: 30 })).…
+    103|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 1 passed (5)
+   Start at  19:56:30
+   Duration  29.68s (transform 3.89s, setup 238ms, collect 13.66s, tests 10.88s, environment 2ms, prepare 2.65s)
+

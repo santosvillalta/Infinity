@@ -30,3 +30,9 @@ export function setPrivateFileStorageForTests(s: PrivateFileStorage | null) {
 
 /** Foto de produto: o tipo e a extensão vêm do conteúdo (`sanitizeImage`, R-10), não de uma lista de tipos declarados. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/**
+ * Corpo de UM envio de foto de produto (`/api/painel/produtos/[id]/fotos`): a foto + folga do multipart. Camadas, do menor para o
+ * maior: 5 MB < este < middleware do painel 10 MB < nginx 30 MB (`scripts/deploy/05-proxy.sh`) < Cloudflare 100 MB. O teste
+ * `tests/regression/arq13-product-photo-route.test.ts` falha se o nginx ficar abaixo deste número.
+ */
+export const MAX_IMAGE_REQUEST_BYTES = MAX_IMAGE_BYTES + 512 * 1024;

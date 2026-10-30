@@ -1,9 +1,10 @@
 /**
- * R-10 — foto de PRODUTO enviada pelo painel (`uploadImageAction`), como o Next chama a Server Action.
+ * R-10 — foto de PRODUTO enviada pelo painel: rota `POST /api/painel/produtos/[id]/fotos` (Arquiteto 13; antes, a Server Action
+ * `uploadImageAction`, que o Next corta em 1 MB — `tests/regression/arq13-product-photo-route.test.ts`).
  * Antes: o tipo vinha do `file.type` declarado pelo navegador; o conteúdo não era conferido e o EXIF (GPS de quem
  * fotografou) ia público. Depois: `sanitizeImage` (a mesma dos anexos de cliente) — tipo pelo conteúdo, estrutura
  * percorrida, metadados fora, extensão e Content-Type da chave pelo tipo DETECTADO.
- * Substituídos: `next/*`, a sessão, o banco, o service de produtos (só registra a foto) e o armazenamento (guarda em memória).
+ * Substituídos: o banco (só "o produto existe"), o service de produtos (só registra a foto) e o armazenamento (guarda em memória).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,11 +16,11 @@ const h = vi.hoisted(() => ({
 const PID = "00000000-0000-4000-8000-0000000010a1";
 const user = () => ({ id: "00000000-0000-4000-8000-0000000010a2", email: "a@x", name: "a", roles: ["x"], permissions: h.permissions });
 
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` }); } }));
-vi.mock("@/lib/auth", () => ({ currentUser: async () => user() }));
-// o envio não consulta o banco (roda sem DATABASE_URL); `Prisma` é importado por módulos vizinhos no carregamento
-vi.mock("@/lib/db", async () => ({ db: {}, Prisma: (await import("@/generated/prisma/client")).Prisma }));
+// o envio só pergunta ao banco se o produto existe; `Prisma` é importado por módulos vizinhos no carregamento
+vi.mock("@/lib/db", async () => ({
+  db: { product: { findFirst: async ({ where }: { where: { id: string } }) => (where.id === PID ? { id: PID } : null) } },
+  Prisma: (await import("@/generated/prisma/client")).Prisma,
+}));
 vi.mock("@/modules/products/products.service", () => ({
   addImage: async (_u: unknown, productId: string, img: { url: string }) => { h.added.push({ productId, url: img.url }); return { id: "img" }; },
 }));
@@ -28,11 +29,18 @@ vi.mock("@/modules/storage/storage.service", async (orig) => ({
   getFileStorage: () => ({ id: "local", put: async (key: string, body: Buffer, contentType: string) => { h.puts.push({ key, body, contentType }); return { url: `/uploads/${key}`, key }; }, delete: async () => undefined }),
 }));
 
-const { uploadImageAction } = await import("@/app/(admin)/admin/produtos/actions");
+const { handleProductImageUpload } = await import("@/lib/product-image-upload-route");
 
-/** roda a action e devolve a URL do redirect (toda ação do painel termina em redirect) */
-const redirectOf = async (p: Promise<unknown>) => { try { await p; return ""; } catch (e) { return decodeURIComponent((String((e as { digest?: string }).digest ?? "").split(";")[2] ?? "").replace(/\+/g, " ")); } };
-const enviarPara = (pid: string, ...files: File[]) => { const fd = new FormData(); fd.set("$id", pid); for (const f of files) fd.append("file", f); return redirectOf(uploadImageAction(fd)); };
+/** envia pela rota (mesma origem, tamanho declarado) e devolve "msg=…" no sucesso ou "erro=<mensagem>" na recusa */
+async function enviarPara(pid: string, ...files: File[]) {
+  const fd = new FormData(); for (const f of files) fd.append("file", f);
+  const r = new Request(`http://loja.test/api/painel/produtos/${pid}/fotos`, { method: "POST", body: fd });
+  const hd = new Headers(r.headers); hd.set("host", "loja.test"); hd.set("origin", "http://loja.test");
+  hd.set("content-length", String(files.reduce((s, f) => s + f.size, 0) + 1024));
+  const res = await handleProductImageUpload(new Request(r.url, { method: "POST", headers: hd, body: r.body, duplex: "half" } as RequestInit), user() as never, pid);
+  const body = (await res.json()) as { ok?: boolean; error?: string };
+  return res.status === 200 ? "msg=ok" : `erro=${body.error}`;
+}
 const enviar = (...files: File[]) => enviarPara(PID, ...files);
 
 const seg = (marker: number, payload: Buffer) => { const b = Buffer.alloc(4); b[0] = 0xff; b[1] = marker; b.writeUInt16BE(payload.length + 2, 2); return Buffer.concat([b, payload]); };
@@ -50,14 +58,13 @@ describe("R-10 — foto de produto: o tipo vem do conteúdo, não do navegador",
   it("HTML renomeado para .jpg (e declarado image/jpeg) → recusado; nada gravado nem registrado", async () => {
     const html = new File(["<html><body><script>alert(document.cookie)</script></body></html>"], "foto.jpg", { type: "image/jpeg" });
     const url = await enviar(html);
-    expect(url).toContain(`/admin/produtos/${PID}?aba=fotos`);
     expect(url).toContain("erro=");
     expect(url).toContain("foto.jpg");
     expect(h.puts).toHaveLength(0);
     expect(h.added).toHaveLength(0);
   });
 
-  it("lote com uma foto boa e uma falsa → recusa o lote inteiro antes de gravar qualquer arquivo", async () => {
+  it("duas fotos no mesmo envio (uma boa e uma falsa) → recusado antes de gravar qualquer arquivo (uma por envio)", async () => {
     const boa = new File([png()], "boa.png", { type: "image/png" });
     const falsa = new File(["%PDF-1.7 nao sou foto"], "falsa.webp", { type: "image/webp" });
     expect(await enviar(boa, falsa)).toContain("erro=");
@@ -98,10 +105,10 @@ describe("R-10 — foto de produto: o tipo vem do conteúdo, não do navegador",
 });
 
 describe("R-10 (revisão independente) — nada é gravado antes da permissão e do produto válido", () => {
-  it("sessão SEM products.write (ex.: financeiro) chamando a ação direto → recusa e NENHUM arquivo gravado", async () => {
+  it("sessão SEM products.write (ex.: financeiro) chamando a rota direto → recusa e NENHUM arquivo gravado", async () => {
     h.permissions = ["orders.read"];
     const url = await enviar(new File([png()], "boa.png", { type: "image/png" }));
-    expect(url).toContain("erro=Permissão necessária: products.write");
+    expect(url).toContain("erro=Sem permissão");
     expect(h.puts).toHaveLength(0);
   });
   it("`$id` que não é um id de produto (prefixo de caminho) → recusa e NENHUM arquivo gravado", async () => {

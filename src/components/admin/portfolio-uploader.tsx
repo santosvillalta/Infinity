@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { compressPhoto, PhotoError } from "@/components/store/maintenance/photo-compress";
 import { Button } from "./ui";
+import { sendUpload } from "./upload-xhr";
 import { cn } from "./ui/cn";
 
 /**
@@ -42,21 +43,6 @@ function posterFrom(file: File): Promise<Blob | null> {
   });
 }
 
-function send(url: string, fd: FormData, onPct: (n: number) => void): Promise<{ ok: boolean; error?: string; field?: string }> {
-  return new Promise((resolve) => {
-    const x = new XMLHttpRequest();
-    x.open("POST", url);
-    x.upload.onprogress = (e) => { if (e.lengthComputable) onPct(Math.round((e.loaded / e.total) * 100)); };
-    x.onload = () => {
-      let body: { error?: string; field?: string } = {}; try { body = JSON.parse(x.responseText); } catch { /* resposta não-JSON */ }
-      if (x.status === 200) resolve({ ok: true });
-      else if (x.status === 401) resolve({ ok: false, error: "Sua sessão terminou. Entre de novo e repita o envio." });
-      else resolve({ ok: false, error: body.error ?? "Não foi possível enviar agora. Tente de novo.", field: body.field });
-    };
-    x.onerror = () => resolve({ ok: false, error: "A conexão caiu durante o envio. Tente de novo." });
-    x.send(fd);
-  });
-}
 
 export function PortfolioUploader({ caseId, phase, label, published = false }: { caseId: string; phase: "before" | "after"; label: string; published?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
@@ -76,7 +62,7 @@ export function PortfolioUploader({ caseId, phase, label, published = false }: {
     if (poster) fd.set("poster", poster, "capa.jpg");
     if (published) fd.set("confirmPrivacy", "on");
     patch(key, { state: "sending", pct: 0, error: undefined });
-    const r = await send(`/api/painel/trabalhos/${caseId}/midia`, fd, (pct) => patch(key, { pct }));
+    const r = await sendUpload(`/api/painel/trabalhos/${caseId}/midia`, fd, (pct) => patch(key, { pct }));
     if (r.ok) { patch(key, { state: "done", pct: 100 }); return true; }
     if (!poster && r.field === "file" && /capa/.test(r.error ?? "")) { pending.current.set(key, file); patch(key, { state: "poster", error: undefined }); return false; }
     patch(key, { state: "error", error: r.error }); return false;

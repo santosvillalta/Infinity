@@ -148,7 +148,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {canWrite && <form action={A.removeImageAction} className="mt-1"><H /><input type="hidden" name="imageId" value={img.id} /><ConfirmButton size="sm" message="Remover esta foto?">Remover</ConfirmButton></form>}
           </li>))}
       </ul>
-      {canWrite && <ImageDropzone action={A.uploadImageAction} productId={p.id} />}
+      {canWrite && <ImageDropzone productId={p.id} />}
     </Section>}
 
     {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete.">

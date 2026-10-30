@@ -65,7 +65,8 @@ formulário isso volta ao navegador como erro 500 genérico). O próprio reposit
 
 Consequência: o limite anunciado de **5 MB** por foto é falso — qualquer envio cujo corpo total passe de ~1 MB (uma foto
 comum de celular, ou várias pequenas juntas) falha antes de a ação rodar, com a tela de erro genérica e sem mensagem útil.
-**Não é falha de segurança** (falha fechada: nada é gravado), é falha de uso. O proxy (`scripts/deploy/05-proxy.sh`) aceita
+**Não é falha de segurança** (falha fechada: nada é gravado), é falha de uso. **Resolvido pelo Arquiteto 13 (29/10/2026):** rota própria
+`POST /api/painel/produtos/[id]/fotos`, uma foto por envio — `docs/03-funcionalidades/ARQ13_FOTO_GRANDE_E_VITRINE.md`. O proxy (`scripts/deploy/05-proxy.sh`) aceita
 até 30 MB, então quem corta é o Next.
 
 **Saída proposta (fora deste PR, que fica pequeno):** mover o envio de fotos de produto para uma **rota própria**, no mesmo
