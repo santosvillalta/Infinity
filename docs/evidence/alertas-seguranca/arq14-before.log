@@ -1,0 +1,18 @@
+# R-23 completo (Arquiteto 14) — ANTES do código, em c6586131 + só os testes novos
+      Tests  14 failed (14)
+   × alerta de operação: quando avisar > no máximo um e-mail por hora 2ms
+   × alerta de operação: quando avisar > um job com erro já alerta 5ms
+   × alerta de operação: quando avisar > webhook recusado (assinatura): 1 ou 2 não alertam; 3 na soma das contagens, sim 3ms
+   × de qual alerta é cada sinal novo > 5xx, checkout, webhook, e-mail, job, backup e Melhor Envio → operação 1ms
+   × de qual alerta é cada sinal novo > estorno recusado, desconhecido ou recusado na conferência → dinheiro 11ms
+   × e-mail do alerta de operação > estorno recusado entra no alerta de dinheiro com rótulo próprio 7ms
+   × e-mail do alerta de operação > resume por motivo, soma as contagens, cita job e rota-padrão e leva ao Status da loja 31ms
+   × quem dispara > Melhor Envio: 401/403 → ops.shipping_auth_failed; 500 não (provedor fora não é token vencido); o resultado continua [] 2ms
+   × quem dispara > Next: erro de requisição → ops.http_5xx com a ROTA-PADRÃO (nunca o endereço real) 3ms
+   × quem dispara > runner: job com erro → ops.job_failed com o nome do job 2ms
+   × recordOpsSignal — contra enxurrada > 1ª grava; dentro de 5 min só conta; depois grava com a contagem acumulada 14ms
+   × recordOpsSignal — contra enxurrada > chaves diferentes (outro job) gravam separado 3ms
+   × recordOpsSignal — contra enxurrada > falha ao gravar nunca lança 2ms
+   × recordOpsSignal — contra enxurrada > só dado seguro: chave curta numa linha, código HTTP número 2ms
+ Test Files  2 failed (2)
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
