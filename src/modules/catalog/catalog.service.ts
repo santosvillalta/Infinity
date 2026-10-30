@@ -5,7 +5,7 @@
  * Nada aqui lê planilha nem consulta outro canal.
  */
 import { db, Prisma } from "@/lib/db";
-import { findPublicProductBySlug, listPublicProducts, publicAvailability, PUBLIC_PRODUCT_SELECT, type PublicAvailability } from "@/modules/products/products.public-repo";
+import { findPublicProductBySlug, listPublicProducts, publicAvailabilityMany, PUBLIC_PRODUCT_SELECT, type PublicAvailability } from "@/modules/products/products.public-repo";
 import { publicOfferPrice } from "@/modules/pricing/pricing.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { realOrNull, toParagraphs } from "@/lib/text";
@@ -32,11 +32,17 @@ export type PublicCard = {
   availability: PublicAvailability; purchasable: boolean; quoteOnly: boolean;
 };
 
-async function toCard(p: Awaited<ReturnType<typeof listPublicProducts>>[number]): Promise<PublicCard> {
+type CardRow = Awaited<ReturnType<typeof listPublicProducts>>[number];
+/** Cartões de uma lista: a disponibilidade de TODOS vem de uma vez (`publicAvailabilityMany`, M-2 da revisão do #159). */
+async function toCards(rows: CardRow[]): Promise<PublicCard[]> {
+  const availabilityOf = await publicAvailabilityMany(rows.map((p) => p.id));
+  return Promise.all(rows.map((p) => toCard(p, availabilityOf.get(p.id) ?? "quote_only")));
+}
+
+async function toCard(p: CardRow, availability: PublicAvailability): Promise<PublicCard> {
   const prices = await Promise.all(p.offers.map((o) => publicOfferPrice(o.id)));
   const priced = prices.filter((x): x is NonNullable<typeof x> => x !== null);
   const best = priced.length ? priced.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a)) : null;
-  const availability = await publicAvailability(p.id);
   const img = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   return {
     id: p.id, sku: p.sku, name: p.name, slug: p.slug, imageUrl: img?.url ?? null, imageAlt: img?.alt ?? null,
@@ -101,15 +107,15 @@ async function runBrowse(f: CatalogFilter, rankedIds: string[] | null) {
       const pageIds = matching.slice((page - 1) * pageSize, page * pageSize);
       const rows = pageIds.length ? await db.product.findMany({ where: { ...where, id: { in: pageIds } }, select: PUBLIC_PRODUCT_SELECT }) : [];
       rows.sort((a, b) => rank(a.id) - rank(b.id));
-      return { items: await Promise.all(rows.map(toCard)), total: matching.length, page, pageSize };
+      return { items: await toCards(rows), total: matching.length, page, pageSize };
     }
     const [total, rows] = await Promise.all([db.product.count({ where }),
       db.product.findMany({ where, select: PUBLIC_PRODUCT_SELECT, orderBy, skip: (page - 1) * pageSize, take: pageSize })]);
-    return { items: await Promise.all(rows.map(toCard)), total, page, pageSize };
+    return { items: await toCards(rows), total, page, pageSize };
   }
 
   const products = await db.product.findMany({ where, select: PUBLIC_PRODUCT_SELECT, orderBy });
-  let cards = await Promise.all(products.map(toCard));
+  let cards = await toCards(products);
   if (byRank) { const rank = rankOf(rankedIds!); cards.sort((a, b) => rank(a.id) - rank(b.id)); }
   if (f.minCents != null) cards = cards.filter((c) => c.fromPriceCents != null && c.fromPriceCents >= f.minCents!);
   if (f.maxCents != null) cards = cards.filter((c) => c.fromPriceCents != null && c.fromPriceCents <= f.maxCents!);
@@ -246,7 +252,7 @@ export async function relatedProducts(slug: string, limit = 4): Promise<PublicCa
   if (!self?.categoryId) return [];
   const rows = await db.product.findMany({ where: { ...PUBLIC_WHERE, categoryId: self.categoryId, id: { not: self.id } }, select: PUBLIC_PRODUCT_SELECT,
     orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }, { id: "asc" }], take: limit });
-  return Promise.all(rows.map(toCard));
+  return toCards(rows);
 }
 
 /** Categoria ativa por slug (título/descrição da página). */
@@ -301,8 +307,8 @@ export async function quoteOfferPrice(offerId: string, quantity: number) {
 
 export async function homeData() {
   const [featured, latest, categories] = await Promise.all([
-    listPublicProducts({ featured: true, take: 8 }).then((ps) => Promise.all(ps.map(toCard))),
-    listPublicProducts({ take: 8 }).then((ps) => Promise.all(ps.map(toCard))),
+    listPublicProducts({ featured: true, take: 8 }).then(toCards),
+    listPublicProducts({ take: 8 }).then(toCards),
     db.category.findMany({ where: { isActive: true, deletedAt: null, parentId: null, products: { some: { status: "active", deletedAt: null } } }, select: { name: true, slug: true, imageUrl: true }, orderBy: { sortOrder: "asc" } }),
   ]);
   return { featured, latest: latest.filter((l) => !featured.some((f) => f.id === l.id)), categories };

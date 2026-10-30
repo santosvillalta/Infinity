@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getStock } from "@/modules/inventory/inventory.service";
+import { getStockMany } from "@/modules/inventory/inventory.service";
 import { productAvailability, type ProductAvailability } from "@/modules/catalog/offer-availability";
 
 /**
@@ -53,9 +53,23 @@ export type PublicAvailability = ProductAvailability;
  * cache de estoque do próprio produto, sempre 0 no kit, e mostrava "Indisponível" com estoque).
  */
 export async function publicAvailability(productId: string): Promise<PublicAvailability> {
-  const p = await db.product.findFirst({ where: { id: productId, ...publicWhere }, select: { saleMode: true, allowBackorder: true, stockMin: true,
+  return (await publicAvailabilityMany([productId])).get(productId) ?? "quote_only";
+}
+
+/**
+ * `publicAvailability` de uma LISTA (cartões da vitrine, do catálogo e da busca) com 4 consultas no total, em vez de 4 por cartão
+ * (M-2 da revisão do #159). Mesma regra; fora da loja ou inexistente → "quote_only". Estoque mínimo e "aceita encomenda" são
+ * internos: lidos aqui e nunca devolvidos.
+ */
+export async function publicAvailabilityMany(productIds: string[]): Promise<Map<string, PublicAvailability>> {
+  const out = new Map<string, PublicAvailability>(productIds.map((id) => [id, "quote_only"]));
+  if (productIds.length === 0) return out;
+  const rows = await db.product.findMany({ where: { id: { in: productIds }, ...publicWhere }, select: { id: true, saleMode: true, allowBackorder: true, stockMin: true,
     offers: { where: { isActive: true }, select: { packQty: true, minQty: true } } } });
-  if (!p || p.saleMode === "quote") return "quote_only";
-  const { available } = await getStock(productId);
-  return productAvailability({ availableBaseUnits: available, saleMode: p.saleMode, allowBackorder: p.allowBackorder, stockMin: p.stockMin, offers: p.offers });
+  const stock = await getStockMany(rows.filter((p) => p.saleMode !== "quote").map((p) => p.id));
+  for (const p of rows) {
+    const s = stock.get(p.id); if (!s) continue;
+    out.set(p.id, productAvailability({ availableBaseUnits: s.available, saleMode: p.saleMode, allowBackorder: p.allowBackorder, stockMin: p.stockMin, offers: p.offers }));
+  }
+  return out;
 }
