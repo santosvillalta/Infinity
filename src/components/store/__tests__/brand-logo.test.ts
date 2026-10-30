@@ -87,7 +87,7 @@ describe("cores de interface (verde da marca só na logo)", () => {
   it("nenhum indicador de interface usa o verde vivo (--st-g) direto: etapas, ✓, ponto \"Disponível\", ícones de sucesso", () => {
     for (const f of ["src/components/store/account/order-ui.tsx", "src/components/store/checkout/checkout-flow.tsx", "src/components/store/guided-form.tsx", "src/components/store/maintenance/maintenance-wizard.tsx",
       "src/components/store/product/purchase-panel.tsx", "src/components/store/product-tile.tsx", "src/components/store/quote/quote-request-wizard.tsx", "src/app/(storefront)/carrinho/page.tsx"])
-      expect(read(f), f).not.toMatch(/var(--st-g)/);
+      expect(read(f), f).not.toMatch(/var\(--st-g\)/);
   });
   it("e-mails na paleta da marca", () => { expect(read("src/modules/notifications/email-layout.ts")).toContain('r: "#ff3355", g: "#1fe07a", b: "#2d6bff"'); });
 });
