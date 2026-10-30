@@ -85,11 +85,11 @@ describe("Arq13-c — preço da vitrine em lote = preço oferta a oferta", () =>
       expect(many.get(id) ?? null, id).toEqual(await publicOfferPrice(id, "site", AT));
     }
   });
-  it("produto sem categoria recebe as promoções de categoria — comportamento de HOJE, preservado (achado reportado à coordenação)", async () => {
+  it("produto sem categoria NÃO recebe promoção de categoria (R-157; antes recebia todas) — igual no lote e no individual", async () => {
     const o = await offer("RCV-MRV412");
     await db.product.update({ where: { id: o.product.id }, data: { categoryId: null } });
     const um = await publicOfferPrice(o.id, "site", AT);
-    expect(um).toEqual({ unitPriceCents: 29500, regularPriceCents: 30000, source: "promotion", onSale: true });
+    expect(um).toEqual({ unitPriceCents: 30000, regularPriceCents: 30000, source: "regular", onSale: false });   // antes: 29500
     expect((await publicOfferPriceMany([o.id], "site", AT)).get(o.id)).toEqual(um);
   });
   it("lista vazia não consulta nada; oferta repetida não muda o resultado", async () => {

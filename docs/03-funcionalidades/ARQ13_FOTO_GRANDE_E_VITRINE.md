@@ -92,7 +92,7 @@ Ação que falhou, ou que não aparece na loja (identificador externo), não ren
   `src/lib/panel-upload-guard.ts`, usado pela rota de foto de produto e pela de Trabalhos. Mesmo comportamento; um teste impede que
   as rotas voltem a repetir a checagem de origem ou de tamanho.
 - **M-2:** a vitrine calcula o estoque de TODOS os cartões de uma vez (`getStockMany` no `inventory.service`, `publicAvailabilityMany`
-  no `products.public-repo`): 4 consultas DE ESTOQUE por lista, em vez de ~4 por cartão (o preço em lote veio depois, no 13-c:
+  no `products.public-repo`): um número fixo de consultas DE ESTOQUE por lista (~7), em vez de ~4 por cartão (o preço em lote veio depois, no 13-c:
   `ARQ13C_VITRINE_RAPIDA_PRECO_EM_LOTE.md`). Mesma regra; o teste compara item a item com `getStock`
   (produto com reserva, kit pelas peças, kit sem composição, sem movimento, inexistente, fora da loja).
 - **M-3:** ver o parágrafo acima.
@@ -108,7 +108,7 @@ Ação que falhou, ou que não aparece na loja (identificador externo), não ren
 | Pacote maior que o estoque | cartão e página "Indisponível" |
 | Produto comum | igual a antes (mesma soma de movimentos − reservas, agora sem passar pelo cache) |
 | Pedido pago / reserva vence | a vitrine acompanha na próxima visita (a página é montada a cada visita) |
-| Banco lento | estoque de todos os cartões em 4 consultas por lista (13-b) e preço em mais 4 (13-c), com índice por produto; listagem limitada a 48 cartões |
+| Banco lento | estoque e preço de todos os cartões num número fixo de consultas por lista (13-b e 13-c), com índice por produto; listagem limitada a 48 cartões |
 
 Não muda: reserva, carrinho, checkout, a trava de "só vende o que há" (R-135, R-37/R-40) — elas já usavam `getStock`.
 

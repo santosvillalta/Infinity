@@ -57,7 +57,8 @@ export async function publicAvailability(productId: string): Promise<PublicAvail
 }
 
 /**
- * `publicAvailability` de uma LISTA (cartões da vitrine, do catálogo e da busca) com 4 consultas no total, em vez de 4 por cartão
+ * `publicAvailability` de uma LISTA (cartões da vitrine, do catálogo e da busca) com um número FIXO de consultas (~7, cada relação do Prisma é uma consulta),
+ * em vez de ~4 por cartão
  * (M-2 da revisão do #159). Mesma regra; fora da loja ou inexistente → "quote_only". Estoque mínimo e "aceita encomenda" são
  * internos: lidos aqui e nunca devolvidos.
  */
