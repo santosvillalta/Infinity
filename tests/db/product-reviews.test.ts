@@ -150,6 +150,19 @@ describe("PR 3 — loja, Google e a equipe", () => {
     expect((await publicReviews(slug)).items[0]!.body).toBe("Péssimo, me liga no fixo da firma.");
   });
 
+  it("texto oculto NÃO volta só por salvar de novo com o mesmo texto (mudando a nota); volta quando o cliente troca o texto", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 2, body: "Fala com o João da loja do centro." });
+    let row = await byNumber(r.number);
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 3, body: "  Fala com o João da loja do centro.  ", version: row.version });
+    expect(await byNumber(r.number)).toMatchObject({ rating: 3, textHiddenReason: "off_topic" });
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ rating: 3, body: null });
+    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 3, body: "A peça chegou certa.", version: row.version });
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ body: "A peça chegou certa.", hiddenReason: null });
+  });
+
   it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
     const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
     await expect(db.productReview.update({ where: { number: BigInt(r.number) }, data: { rating: 5 } })).rejects.toThrow(/só muda pela edição do próprio cliente/);
@@ -192,6 +205,18 @@ describe("PR 3 — o cliente, o convite e a LGPD", () => {
     await setFlag(true); await R.sendReviewInvites(new Date()); await R.sendReviewInvites(new Date());
     const inv = mail.sent.filter((m) => /Como foi sua compra/.test(m.subject));
     expect(inv.map((m) => m.to)).toEqual([a.email]);
+  });
+
+  it("convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos)", async () => {
+    const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
+    const emails: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const b = await buyer(); const o = await delivered(b); emails.push(b.email);
+      await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: old } });
+    }
+    for (let i = 0; i < 20 && (await R.sendReviewInvites(new Date(), 1)).invited; i++);
+    const to = new Set(mail.sent.filter((m) => /Como foi sua compra/.test(m.subject)).map((m) => m.to));
+    expect(emails.filter((e) => !to.has(e))).toEqual([]);
   });
 
   it("exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui", async () => {

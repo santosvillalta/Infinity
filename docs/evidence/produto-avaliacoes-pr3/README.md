@@ -30,3 +30,11 @@ Resultado (`after.log`): 67 arquivos, 657 testes verdes, 8 falhas — nenhuma do
   `ops.test.ts` é a lista de jobs (`review-invites`), e esse teste passou;
 - 1 do teste de caminhos locais (logs ainda sem limpeza) → limpo depois.
 `tsc --noEmit` e lint dos arquivos alterados: limpos.
+
+## Autorrevisão (Opus) antes da entrega — 2 correções, teste antes
+| Arquivo | O quê |
+|---|---|
+| `autorrevisao-before.log` | (A) **falha**: o cliente salvava de novo o MESMO texto (só mudando a nota) e o texto que a equipe ocultou voltava a aparecer — furava o ocultar |
+| `autorrevisao-before-convite.log` | (B) **falha** (lote de 1): o job lia só os `lote × 4` pedidos mais antigos da janela; os já convidados ficavam lá e tapavam os mais novos (convite atrasado ou perdido com loja movimentada) |
+| `autorrevisao-after.log` | depois: só desfaz o ocultar quando o TEXTO muda; o job percorre a janela em páginas — **19/19** |
+`tsc --noEmit` e lint: limpos.

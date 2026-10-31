@@ -158,8 +158,9 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 > Decisões da implementação:
 > - a nota só muda pela edição do próprio cliente: o trigger `product_reviews_rating_guard` recusa UPDATE de `rating` sem `edited_at` novo;
 > - `text_hidden_at`/`text_hidden_by_id` guardam quem ocultou e quando (base da guarda de 24 meses — data do evento);
-> - editar a avaliação mostra o texto de novo (o cliente corrigiu o que motivou o ocultar; o texto passa de novo pela checagem e a equipe
->   pode ocultar outra vez);
+> - editar a avaliação TROCANDO O TEXTO mostra o texto de novo (o cliente corrigiu o que motivou o ocultar; o texto passa de novo pela
+>   checagem e a equipe pode ocultar outra vez); salvar de novo o MESMO texto (só mudando a nota ou o nome) não desfaz o ocultar;
+> - convite: o job percorre a janela em páginas, para os pedidos já convidados não taparem os mais novos;
 > - limite: 10 escritas (criar + editar) por dia, contadas na auditoria (banco), + rajada em memória;
 > - convite: job `review-invites` (a cada hora, trava 22_040), só entregas entre 7 e 30 dias atrás (não convida compras antigas de uma vez);
 > - interruptor: **Painel → Avaliações → "Ligar avaliações na loja"** (`storefront.product_reviews`, desligado por padrão); desligado = nada na

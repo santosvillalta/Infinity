@@ -132,7 +132,7 @@ const editSchema = z.object({ number: z.string().regex(/^\d{1,12}$/), rating: z.
   anonymous: z.literal("1").optional(), version: z.coerce.number().int().min(1) }).strict();
 
 /** Editar a PRÓPRIA (nota, texto, nome). Marca `edited_at` (a loja mostra "editada" quando foi depois da resposta). O texto novo passa de novo pela
- *  checagem e volta a aparecer (o cliente corrigiu o que motivou o ocultar); a equipe pode ocultar de novo, com motivo. */
+ *  checagem e, se o TEXTO mudou, volta a aparecer (o cliente corrigiu o que motivou o ocultar); a equipe pode ocultar de novo, com motivo. */
 export async function editMyReview(customerId: string, raw: unknown) {
   const i = editSchema.parse(raw);
   const [r] = await db.$queryRaw<{ id: string }[]>`SELECT id::text FROM product_reviews WHERE number = ${BigInt(i.number)} AND customer_id = ${customerId}::uuid AND status = 'published'`;
@@ -142,11 +142,13 @@ export async function editMyReview(customerId: string, raw: unknown) {
   await checkLimits(customerId, now);
   const me = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true } });
   await db.$transaction(async (tx) => {
-    const [cur] = await tx.$queryRaw<{ version: number; status: string }[]>`SELECT version, status FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ version: number; status: string; body: string | null }[]>`SELECT version, status, body FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
     if (!cur || cur.status !== "published") throw new NotFoundError("Avaliação");
     if (cur.version !== i.version) throw new ConflictError("A avaliação mudou desde que você abriu a página. Recarregue e tente de novo.", "version");
+    // o texto oculto só volta quando o TEXTO muda; salvar de novo o mesmo texto (só mudando a nota ou o nome) não desfaz o ocultar da equipe
+    const unhide = body !== cur.body ? { textHiddenReason: null, textHiddenAt: null, textHiddenById: null } : {};
     await tx.productReview.update({ where: { id: r.id }, data: { rating: i.rating, body, displayName: reviewDisplayName(me.name, !!i.anonymous), editedAt: now,
-      textHiddenReason: null, textHiddenAt: null, textHiddenById: null, version: { increment: 1 }, updatedAt: now } });
+      ...unhide, version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "customer", actorId: customerId, action: "product_review.edited", entityType: "product_review", entityId: r.id, after: { rating: i.rating, hasText: !!body } }, tx);
   });
 }
@@ -304,26 +306,31 @@ export async function reviewsForJsonLd(slug: string) {
  * antigas de uma vez). Só pedido da conta, não cancelado, de conta não excluída, com algum produto ainda sem avaliação da pessoa.
  * `event_key` único = nunca duplica.
  */
-export async function sendReviewInvites(now = new Date()) {
+export async function sendReviewInvites(now = new Date(), batch: number = cfg.inviteBatch) {
   if (!(await productReviewsEnabled())) return { invited: 0 };
   const latest = new Date(now.getTime() - cfg.inviteAfterDays * DAY); const earliest = new Date(now.getTime() - 30 * DAY);
-  const orders = await db.order.findMany({ where: { placedWithoutAccount: false, status: { not: "cancelled" }, customer: { is: { deletedAt: null } },
-      OR: [{ deliveredAt: { gte: earliest, lte: latest } }, { shipments: { some: { deliveredAt: { gte: earliest, lte: latest } } } }] },
-    orderBy: { placedAt: "asc" }, take: cfg.inviteBatch * 4,
-    select: { id: true, customerId: true, deliveredAt: true, shipments: { select: { deliveredAt: true } }, items: { select: { productId: true } } } });
-  const keys = orders.map((o) => `review.invite:${o.id}`);
-  const sent = new Set((await db.notificationDelivery.findMany({ where: { eventKey: { in: keys } }, select: { eventKey: true } })).map((d) => d.eventKey));
+  const page = batch * 4;
   let invited = 0;
-  for (const o of orders) {
-    if (invited >= cfg.inviteBatch) break;
-    const key = `review.invite:${o.id}`;
-    if (sent.has(key) || !o.customerId) continue;
-    const at = knownDeliveryAt(o.deliveredAt, o.shipments);
-    if (!at || at > latest || at < earliest) continue;
-    const reviewed = await db.productReview.count({ where: { customerId: o.customerId, status: "published", productId: { in: o.items.map((i) => i.productId) } } });
-    if (reviewed >= new Set(o.items.map((i) => i.productId)).size) continue;
-    await db.$transaction((tx) => enqueue(tx, key, "review_invite", "order", o.id, now));
-    await deliverKey(key); invited++;
+  // percorre a janela em páginas: os pedidos já convidados continuam na janela e não podem tapar os mais novos
+  for (let skip = 0; invited < batch; skip += page) {
+    const orders = await db.order.findMany({ where: { placedWithoutAccount: false, status: { not: "cancelled" }, customer: { is: { deletedAt: null } },
+        OR: [{ deliveredAt: { gte: earliest, lte: latest } }, { shipments: { some: { deliveredAt: { gte: earliest, lte: latest } } } }] },
+      orderBy: [{ placedAt: "asc" }, { id: "asc" }], skip, take: page,
+      select: { id: true, customerId: true, deliveredAt: true, shipments: { select: { deliveredAt: true } }, items: { select: { productId: true } } } });
+    const keys = orders.map((o) => `review.invite:${o.id}`);
+    const sent = new Set((await db.notificationDelivery.findMany({ where: { eventKey: { in: keys } }, select: { eventKey: true } })).map((d) => d.eventKey));
+    for (const o of orders) {
+      if (invited >= batch) break;
+      const key = `review.invite:${o.id}`;
+      if (sent.has(key) || !o.customerId) continue;
+      const at = knownDeliveryAt(o.deliveredAt, o.shipments);
+      if (!at || at > latest || at < earliest) continue;
+      const reviewed = await db.productReview.count({ where: { customerId: o.customerId, status: "published", productId: { in: o.items.map((i) => i.productId) } } });
+      if (reviewed >= new Set(o.items.map((i) => i.productId)).size) continue;
+      await db.$transaction((tx) => enqueue(tx, key, "review_invite", "order", o.id, now));
+      await deliverKey(key); invited++;
+    }
+    if (orders.length < page) break;
   }
   return { invited };
 }
