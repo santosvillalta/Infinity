@@ -922,6 +922,9 @@ model StockReservation {
   quantity   Int
   status     ReservationStatus @default(active)
   expiresAt  DateTime          @map("expires_at") @db.Timestamptz
+  /// R-178 (RG-7): vendida sob encomenda? Carimbada pelo banco ao nascer (trigger) com o "vender sem estoque" do produto NAQUELE momento;
+  /// a baixa e a realocação decidem por ela, não pela configuração na hora da aprovação.
+  allowBackorder Boolean       @default(false) @map("allow_backorder")
   createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   product    Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
