@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "../purchase-model";
+import { availableText, etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "../purchase-model";
 
 describe("página de produto — quantidade (ajuda; o servidor é a autoridade)", () => {
   it("ajusta ao mínimo e ao passo", () => {
@@ -59,5 +59,38 @@ describe("página de produto — preço e frete", () => {
     expect(etaLabel(5, true)).toBe("até 5 dias úteis (estimativa)");
     expect(formatZipInput("01310100")).toBe("01310-100");
     expect(formatZipInput("0131a0-1009999")).toBe("01310-100");
+  });
+});
+
+describe("quantidade limitada ao estoque (o cliente não escolhe o que não existe)", () => {
+  it("digitar mais do que há leva ao máximo válido (3 em estoque, digitou 7 → 3)", () => {
+    expect(snapQuantity(7, 1, 1, 3)).toBe(3);
+    expect(snapQuantity(2, 1, 1, 3)).toBe(2);
+    expect(snapQuantity(10 ** 6, 1, 1, 3)).toBe(3);
+  });
+  it("com mínimo/passo, o teto é o último valor válido que cabe", () => {
+    expect(snapQuantity(99, 2, 2, 6)).toBe(6);
+    expect(snapQuantity(99, 2, 2, 7)).toBe(6);       // teto 7 não é válido (2,4,6) → 6
+    expect(snapQuantity(99, 5, 5, 12)).toBe(10);
+  });
+  it("o botão + para no máximo e não passa dele", () => {
+    expect(stepQuantity(2, 1, 1, 1, 3)).toBe(3);
+    expect(stepQuantity(3, 1, 1, 1, 3)).toBe(3);
+    expect(stepQuantity(4, 1, 1, 1, 3)).toBe(3);     // já estava acima (estoque caiu): volta ao teto
+    expect(stepQuantity(3, -1, 1, 1, 3)).toBe(2);
+    expect(stepQuantity(6, 1, 2, 2, 7)).toBe(6);
+  });
+  it("sem teto (encomenda) tudo como antes", () => {
+    expect(snapQuantity(7, 1, 1, null)).toBe(7);
+    expect(stepQuantity(7, 1, 1, 1, null)).toBe(8);
+  });
+  it("texto curto de quantas há: unidades ou pacotes, singular/plural", () => {
+    const un = { one: "unidade", many: "unidades" };
+    expect(availableText(3, 1, un)).toBe("3 unidades disponíveis");
+    expect(availableText(1, 1, un)).toBe("1 unidade disponível");
+    expect(availableText(7, 100, un)).toBe("7 pacotes disponíveis");
+    expect(availableText(1, 500, un)).toBe("1 pacote disponível");
+    expect(availableText(12450, 1, un)).toBe("12.450 unidades disponíveis");
+    expect(availableText(null, 1, un)).toBeNull();
   });
 });

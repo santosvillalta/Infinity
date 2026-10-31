@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactLine, itemsLabel, physicalText, quantityText, unitPriceText } from "../cart-model";
+import { compactLine, itemsLabel, physicalText, quantityText, stockAdjustment, unitPriceText } from "../cart-model";
 
 const un = { one: "unidade", many: "unidades" };
 const pack = { quantity: 2, packQty: 500, baseUnit: un, unitPriceCents: 18573, offerLabel: "500 unidades" };
@@ -21,5 +21,18 @@ describe("24B.1 — linha do carrinho sem ambiguidade", () => {
   });
   it("resumo conta itens (linhas), não mistura pacotes com unidades", () => {
     expect(itemsLabel(1)).toBe("1 item"); expect(itemsLabel(2)).toBe("2 itens");
+  });
+});
+
+describe("estoque caiu com o item no carrinho — ajuste automático", () => {
+  it("acima do máximo (e o máximo é comprável): ajusta para o máximo", () => {
+    expect(stockAdjustment({ quantity: 7, maxQuantity: 3, minQty: 1 })).toBe(3);
+    expect(stockAdjustment({ quantity: 10, maxQuantity: 6, minQty: 2 })).toBe(6);
+  });
+  it("dentro do estoque, sem teto (encomenda) ou sem unidade suficiente para o mínimo: não mexe (o servidor/linha avisam)", () => {
+    expect(stockAdjustment({ quantity: 3, maxQuantity: 3, minQty: 1 })).toBeNull();
+    expect(stockAdjustment({ quantity: 2, maxQuantity: 5, minQty: 1 })).toBeNull();
+    expect(stockAdjustment({ quantity: 9, maxQuantity: null, minQty: 1 })).toBeNull();
+    expect(stockAdjustment({ quantity: 9, maxQuantity: 0, minQty: 1 })).toBeNull();          // sem estoque: continua o aviso "sem estoque"; nada é apagado em silêncio
   });
 });

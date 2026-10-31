@@ -61,7 +61,7 @@ describe("24A.3B — DTO público", () => {
     // só as ofertas têm id (necessário para comprar); produto/categoria/marca não expõem ids internos
     expect(json).not.toMatch(/"(productId|categoryId|brandId)"/);
     expect(Object.keys(v.category!).sort()).toEqual(["name", "slug"]);
-    expect(Object.keys(v.offers[0]).sort()).toEqual(["availability", "id", "isDefault", "label", "minQty", "packQty", "price", "purchasable", "qtyStep"]);
+    expect(Object.keys(v.offers[0]).sort()).toEqual(["availability", "id", "isDefault", "label", "maxQuantity", "minQty", "packQty", "price", "purchasable", "qtyStep"]);
     expect(v.offers.map((o) => o.label)).toEqual(["100 unidades", "500 unidades", "1.000 unidades"]);
   });
   it("compatibilidade (atributos configurados) × especificações (demais + embalagens, unidade, medidas, peso) — só o que existe", async () => {
@@ -144,10 +144,12 @@ describe("24A.3B — disponibilidade por pack (estoque do produto em unidade bas
       .toEqual([["in_stock", true], ["in_stock", true], ["out_of_stock", false]]);
     expect(v.purchasable).toBe(true);                                   // ao menos um pack comprável
   });
-  it("nenhuma quantidade exata sai no DTO (nem estoque, nem máximo por pack)", async () => {
-    const json = JSON.stringify(await productPageView(pixSlug));
-    expect(json).not.toMatch(new RegExp(`[:\\[,]${AVAIL}[,\\]}]`));
-    expect(json).not.toMatch(/"(stock|available|max|onHand|reserved)[A-Za-z]*"\s*:/i);
+  it("único número de estoque no DTO (pedido do dono, 30/10): `maxQuantity` por oferta, em OFERTAS — nunca o estoque bruto em unidade base", async () => {
+    const v = (await productPageView(pixSlug))!;
+    const json = JSON.stringify(v);
+    expect(json).not.toMatch(new RegExp(`[:\\[,]${AVAIL}[,\\]}]`));                                  // 700 unidades base não aparece
+    expect(json).not.toMatch(/"(stock|available|onHand|reserved)[A-Za-z]*"\s*:/i);
+    expect(v.offers.map((o) => [o.label, o.maxQuantity])).toEqual([["100 unidades", 7], ["500 unidades", 1], ["1.000 unidades", 0]]);   // floor(700 ÷ pack)
   });
   it("mínimo do pack entra na conta: 500 × mínimo 2 = 1.000 > disponível → indisponível", async () => {
     const off500 = await offerOf("PIX-P39-OUT", 500);
