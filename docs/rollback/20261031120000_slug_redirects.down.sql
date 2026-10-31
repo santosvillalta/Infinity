@@ -5,4 +5,6 @@
 -- Efeito: links antigos que redirecionavam voltam a dar "página não encontrada" (como antes do PR). Sem perda de dado comercial.
 BEGIN;
 DROP TABLE IF EXISTS "slug_redirects";
+-- sem esta linha o `prisma migrate deploy` acharia a migration aplicada e NÃO recriaria a tabela quando o PR voltar (convenção dos outros rollbacks)
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261031120000_slug_redirects';
 COMMIT;

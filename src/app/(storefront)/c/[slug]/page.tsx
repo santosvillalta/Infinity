@@ -1,5 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation";
-import { resolveSlugRedirect } from "@/modules/catalog/slug-redirects";
+import { queryString, resolveSlugRedirect } from "@/modules/catalog/slug-redirects";
 import { publicCategory } from "@/modules/catalog/catalog.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { CatalogView } from "@/components/store/catalog/catalog-view";
@@ -26,7 +26,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) {
     // RG-9: o endereço da categoria mudou? vai para o atual (permanente), mantendo filtros/página; senão, 404 como sempre
     const to = await resolveSlugRedirect("category", slug);
-    if (to) { const qs = new URLSearchParams(Object.entries(await searchParams).filter((e): e is [string, string] => typeof e[1] === "string")).toString(); permanentRedirect(`/c/${to}${qs ? `?${qs}` : ""}`); }
+    if (to) { const qs = queryString(await searchParams); permanentRedirect(`/c/${to}${qs ? `?${qs}` : ""}`); }
     notFound();
   }
   const { state, result } = await loadCatalog(await searchParams, slug);

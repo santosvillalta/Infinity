@@ -88,6 +88,25 @@ describe("RG-9 — produto: o endereço antigo redireciona para o atual", () => 
   });
 });
 
+describe("RG-9 (M-2 da revisão do #187) — slug legado fora do padrão não derruba a troca", () => {
+  it("slug antigo com MAIÚSCULA: a troca funciona e o histórico guarda a versão minúscula (o redirecionamento acha)", async () => {
+    await db.$executeRaw`UPDATE products SET slug = 'Legado-ABC' WHERE id = ${pix}::uuid`;      // dado anterior à regra do zod
+    await expect(updateProduct(admin, pix, { slug: "legado-novo" })).resolves.toBeTruthy();
+    expect(await resolveSlugRedirect("product", "Legado-ABC")).toBe("legado-novo");
+    expect(await resolveSlugRedirect("product", "legado-abc")).toBe("legado-novo");
+    await updateProduct(admin, pix, { slug: pixSlug });
+  });
+  it("slug antigo que não vira padrão nem em minúsculas (sublinhado, acento): a troca FUNCIONA, só não guarda histórico (a troca nunca depende do histórico)", async () => {
+    await db.$executeRaw`UPDATE products SET slug = 'legado_com_underscore' WHERE id = ${pix}::uuid`;
+    await expect(updateProduct(admin, pix, { slug: "legado-ok" })).resolves.toBeTruthy();
+    expect(await db.slugRedirect.count({ where: { productId: pix, oldSlug: { in: ["legado_com_underscore", "Legado_Com_Underscore"] } } })).toBe(0);
+    await updateProduct(admin, pix, { slug: pixSlug });
+    const cat = await createCategory(admin, { name: "Categoria legada", slug: "cat-legada" });
+    await db.$executeRaw`UPDATE categories SET slug = 'Cat_Legada' WHERE id = ${cat.id}::uuid`;
+    await expect(updateCategory(admin, cat.id, { slug: "cat-moderna" })).resolves.toBeTruthy();
+  });
+});
+
 describe("RG-9 — categoria: o mesmo comportamento", () => {
   it("trocar o slug da categoria guarda o antigo e redireciona; categoria inativa/excluída não", async () => {
     const c = await createCategory(admin, { name: "Cabos de teste", slug: "cabos-teste" });

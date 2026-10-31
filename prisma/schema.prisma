@@ -2449,7 +2449,8 @@ model ProductReview {
 
 /// ENDEREÇO ANTIGO (slug) de produto ou categoria que mudou (Revisor Geral RG-9 / R-184): `/p/<antigo>` e `/c/<antigo>` respondem com redirecionamento
 /// PERMANENTE para o endereço atual em vez de 404 (Google, WhatsApp, ML e o convite de avaliação não quebram). Exatamente UM dos dois ids; a linha
-/// some com o produto/categoria (CASCADE). Regras no SQL da migration 20261031120000_slug_redirects.
+/// some com o produto/categoria (CASCADE). Regras no SQL da migration 20261031120000_slug_redirects: UNIQUE PARCIAL POR TIPO (o mesmo texto pode ser antigo de um
+/// produto E de uma categoria — NÃO adicione @unique em oldSlug) e CHECKs (exatamente um alvo; formato do slug) que o Prisma não enxerga.
 model SlugRedirect {
   id         String    @id @default(uuid()) @db.Uuid
   oldSlug    String    @map("old_slug")
