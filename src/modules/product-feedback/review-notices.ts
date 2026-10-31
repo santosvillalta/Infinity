@@ -33,7 +33,7 @@ export async function renderReviewNotice(template: ReviewTemplate, entityId: str
   return { to: r.customer.email, mail: renderEmail({
     subject: "O texto da sua avaliação foi ocultado", title: "O texto da sua avaliação foi ocultado", brand: await loadEmailBrand(),
     paragraphs: [`O texto da avaliação que você fez sobre ${r.product.name} foi ocultado na loja.`, `Motivo: ${hideReasonLabel(r.textHiddenReason)}.`,
-      "A sua nota continua valendo e aparecendo. Se quiser, edite o texto em \"Avaliações\" na sua conta."],
+      "A sua nota continua valendo e aparecendo. Se quiser, edite o texto em \"Avaliações\" na sua conta: a equipe confere o texto novo antes de mostrar de novo."],
     cta: { label: "Ver minhas avaliações", href: `${base}/minha-conta/avaliacoes` },
     footer: "Infinity Technology — aviso automático sobre a sua avaliação. O texto não vai no e-mail." }) };
 }

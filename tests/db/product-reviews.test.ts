@@ -21,6 +21,11 @@ import { productJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.servi
 import { getPublicProductPage } from "@/modules/catalog/catalog.service";
 import { PRODUCT_REVIEWS_SETTING, productReviews as cfg, REVIEW_ANON_NAME } from "@config/product-feedback";
 import type { SessionUser } from "@/modules/auth/rbac";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { JsonLd } from "@/components/store/json-ld";
+const { createElement } = React;
+(globalThis as unknown as { React: typeof React }).React = React;
 
 let agent: SessionUser; let slug = "";
 const mail = new RecordingSender();
@@ -150,17 +155,68 @@ describe("PR 3 — loja, Google e a equipe", () => {
     expect((await publicReviews(slug)).items[0]!.body).toBe("Péssimo, me liga no fixo da firma.");
   });
 
-  it("texto oculto NÃO volta só por salvar de novo com o mesmo texto (mudando a nota); volta quando o cliente troca o texto", async () => {
+  it("r175 M-1: texto oculto CONTINUA oculto quando o cliente edita (mesmo trocando o texto) até a equipe mostrar; a equipe fica sabendo", async () => {
     const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 2, body: "Fala com o João da loja do centro." });
     let row = await byNumber(r.number);
     await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    expect(await R.hiddenTextEditedCount()).toBe(0);
+    // só a nota (mesmo texto): continua oculto e NÃO acende o aviso da equipe (nada novo para conferir)
     row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
-    await R.editMyReview(a.id, { number: r.number, rating: 3, body: "  Fala com o João da loja do centro.  ", version: row.version });
+    await R.editMyReview(a.id, { number: r.number, rating: 1, body: "Fala com o João da loja do centro.", version: row.version });
+    expect(await R.hiddenTextEditedCount()).toBe(0);
+    expect((await R.listReviewsForStaff(agent, { ver: "texto-oculto" })).items.find((i) => i.id === row.id)).toMatchObject({ editedAfterHidden: false });
+    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 3, body: "Fala com o João da loja do centro. Atualizei.", version: row.version });
     expect(await byNumber(r.number)).toMatchObject({ rating: 3, textHiddenReason: "off_topic" });
-    expect((await publicReviews(slug)).items[0]).toMatchObject({ rating: 3, body: null });
-    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
-    await R.editMyReview(a.id, { number: r.number, rating: 3, body: "A peça chegou certa.", version: row.version });
-    expect((await publicReviews(slug)).items[0]).toMatchObject({ body: "A peça chegou certa.", hiddenReason: null });
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ rating: 3, body: null });                      // a nota editada vale na hora
+    const log = await db.auditLog.findFirst({ where: { action: "product_review.edited", entityId: row.id }, orderBy: { createdAt: "desc" } });
+    expect(log?.after).toMatchObject({ textChangedWhileHidden: true });
+    expect(JSON.stringify(log?.after)).not.toContain("João");                                                    // auditoria sem o texto
+    expect(await R.hiddenTextEditedCount()).toBe(1);
+    const item = (await R.listReviewsForStaff(agent, { ver: "texto-oculto" })).items.find((i) => i.id === row.id)!;
+    expect(item).toMatchObject({ editedAfterHidden: true, body: "Fala com o João da loja do centro. Atualizei." });
+    // "Manter oculto…": a equipe conferiu e ocultou de novo → o aviso apaga e o cliente recebe o motivo outra vez
+    const before = mail.sent.length;
+    row = await byNumber(r.number);
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    expect(await R.hiddenTextEditedCount()).toBe(0);
+    expect(mail.sent.slice(before).filter((x) => x.to === a.email && /ocultado/.test(x.subject))).toHaveLength(1);
+    row = await byNumber(r.number);
+    await R.showReviewText(agent, { id: row.id, version: row.version });
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ body: "Fala com o João da loja do centro. Atualizei.", hiddenReason: null });
+    expect(await R.hiddenTextEditedCount()).toBe(0);
+  });
+
+  it("r175 M-2: nome exibido passa pela checagem do texto público; caiu em alguma regra = 'Cliente da Infinity' (loja e Google)", async () => {
+    expect(R.reviewDisplayName("Caralho Silva", false)).toBe(REVIEW_ANON_NAME);
+    expect(R.reviewDisplayName("Ana Maria da Silva", false)).toBe("Ana S.");
+    const a = await buyer("Porra Souza"); await delivered(a); const r = await review(a.id);
+    expect((await byNumber(r.number)).displayName).toBe(REVIEW_ANON_NAME);
+  });
+
+  it("dados do Google: sem nome não entra na lista de avaliações (conta na média); depois de ocultar, o texto não vai e a nota fica", async () => {
+    const a = await buyer(); await delivered(a); const ra = await review(a.id, { rating: 4, body: "Texto com nome escolhido." });
+    const b = await buyer(); await delivered(b); await review(b.id, { rating: 2, body: "Texto sem nome.", anonymous: "1" });
+    let ld = await jsonLd();
+    expect(ld.aggregateRating).toMatchObject({ ratingCount: 2 });
+    expect((ld.review as { author: { name: string } }[]).map((x) => x.author.name)).toEqual(["Marcos T."]);
+    const row = await byNumber(ra.number);
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    ld = await jsonLd();
+    expect(ld.aggregateRating).toMatchObject({ ratingCount: 2, ratingValue: "3.0" });
+    expect(ld.review).toBeUndefined();
+    expect(JSON.stringify(ld)).not.toContain("Texto com nome escolhido");
+  });
+
+  it("dados do Google: texto com </script> não escapa do bloco JSON-LD", async () => {
+    const a = await buyer(); await delivered(a);
+    await review(a.id, { body: "Bom </script><script>alert(1)</script> produto" });
+    const html = renderToStaticMarkup(createElement(JsonLd, { data: await jsonLd() }));
+    expect(html.match(/<\/script>/gi)).toHaveLength(1);
+    expect(html).not.toMatch(/<script>alert/i);
+    // o componente sozinho, com o texto cru (sem a limpeza do serviço de SEO): o "<" vira <
+    const raw = renderToStaticMarkup(createElement(JsonLd, { data: { reviewBody: "</script><script>alert(1)</script>" } }));
+    expect(raw.match(/<\/script>/gi)).toHaveLength(1);
   });
 
   it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {

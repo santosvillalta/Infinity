@@ -38,3 +38,13 @@ Resultado (`after.log`): 67 arquivos, 657 testes verdes, 8 falhas — nenhuma do
 | `autorrevisao-before-convite.log` | (B) **falha** (lote de 1): o job lia só os `lote × 4` pedidos mais antigos da janela; os já convidados ficavam lá e tapavam os mais novos (convite atrasado ou perdido com loja movimentada) |
 | `autorrevisao-after.log` | depois: só desfaz o ocultar quando o TEXTO muda; o job percorre a janela em páginas — **19/19** |
 `tsc --noEmit` e lint: limpos.
+
+## Antes de ligar — revisão r175 (branch `claude/produto-avaliacoes-ligar`, empilhada sobre o #175)
+Plano, impacto e rollback escritos antes no desenho (§3.3, "Antes de ligar"). Sem migration; rollback = reverter o commit.
+| Arquivo | O quê |
+|---|---|
+| `r175-before.log` | 5 testes novos **falham** antes: M-1 (editar o texto desfazia o ocultar), M-2 (nome com palavrão ia à loja/Google), JSON-LD sem nome na lista `review`, JSON-LD depois de ocultar, `</script>` (o teste também montava o componente), telefone com barra/letra |
+| `r175-autorrevisao-before.log` | autorrevisão: mudar SÓ a nota de avaliação oculta acendia o aviso da equipe (ruído) — **falha** antes |
+| `r175-after.log` | depois: avaliações 22, checagem de texto, perguntas e contador do menu — **68/68** |
+| `r175-vizinhos.log` | página do produto, SEO (dados do Google), impacto das ações do painel e contador — **131/131** |
+`tsc --noEmit` e lint dos arquivos alterados: limpos.

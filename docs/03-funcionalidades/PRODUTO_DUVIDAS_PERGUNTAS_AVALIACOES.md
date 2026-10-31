@@ -158,8 +158,8 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 > Decisões da implementação:
 > - a nota só muda pela edição do próprio cliente: o trigger `product_reviews_rating_guard` recusa UPDATE de `rating` sem `edited_at` novo;
 > - `text_hidden_at`/`text_hidden_by_id` guardam quem ocultou e quando (base da guarda de 24 meses — data do evento);
-> - editar a avaliação TROCANDO O TEXTO mostra o texto de novo (o cliente corrigiu o que motivou o ocultar; o texto passa de novo pela
->   checagem e a equipe pode ocultar outra vez); salvar de novo o MESMO texto (só mudando a nota ou o nome) não desfaz o ocultar;
+> - texto oculto **continua oculto** quando o cliente edita (mesmo trocando o texto) até a equipe clicar "Mostrar o texto de novo"
+>   (r175 M-1, abaixo); a nota editada vale na hora;
 > - convite: o job percorre a janela em páginas, para os pedidos já convidados não taparem os mais novos;
 > - limite: 10 escritas (criar + editar) por dia, contadas na auditoria (banco), + rajada em memória;
 > - convite: job `review-invites` (a cada hora, trava 22_040), só entregas entre 7 e 30 dias atrás (não convida compras antigas de uma vez);
@@ -169,6 +169,23 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 > - fora deste PR (fica para depois, sem prejuízo): o link "Avaliar os produtos" no detalhe do pedido entregue — o convite por e-mail e a aba
 >   "Avaliações" da conta cobrem o caminho.
 > Testes: `tests/db/product-reviews.test.ts` (17); evidência em `docs/evidence/produto-avaliacoes-pr3/`.
+>
+> **Antes de ligar (revisão r175, 30/10/2026 — branch `claude/produto-avaliacoes-ligar`, empilhada sobre o PR 3).** Sem migration.
+> - **M-1** — o texto oculto pela equipe só volta quando a EQUIPE clica "Mostrar o texto de novo". Editar (nota, nome ou texto) nunca
+>   desfaz o ocultar. Se o cliente trocar o texto de uma avaliação oculta: auditoria `product_review.edited` com
+>   `after.textChangedWhileHidden` (sem o texto), aviso "o cliente editou depois de ocultado" no painel e entra no contador do menu
+>   (Avaliações) — mudar só a nota não acende. A equipe confere: "Mostrar o texto de novo" ou "Manter oculto…" (renova o ocultar, apaga o
+>   aviso e o cliente recebe o motivo de novo). O cliente vê, na tela de editar e no e-mail, que a equipe confere antes. Lado seguro: um texto ofensivo
+>   ou com dado de terceiro não reaparece sozinho; a nota (o que o CDC protege) nunca some.
+> - **M-2** — o nome exibido ("Marcos T.") passa pela mesma checagem do texto público; se cair em qualquer regra (palavrão etc.), a
+>   avaliação sai como "Cliente da Infinity" (no site e nos dados do Google).
+> - **Dados do Google** — avaliação sem nome ("Cliente da Infinity") não entra na lista `review` do JSON-LD (o Google pede nome de
+>   pessoa); continua contando na média (`aggregateRating`). Testes: texto com `</script>` não escapa do bloco; depois de ocultar, o
+>   texto oculto não vai ao Google e a nota continua na média.
+> - **Telefone disfarçado** — o filtro passa a pegar telefone com barra no meio ("11 9876/54321": 10 ou 11 dígitos — data e medida têm no
+>   máximo 8) e com letra no lugar de número entre dígitos ("11o98765o4321": o/i/l entre dois dígitos).
+> - Impacto: só serviço de avaliações, checagem de texto, telas de avaliação e o contador do menu; nada de pedido, pagamento, estoque ou
+>   acesso. Rollback: reverter o commit (nenhum dado muda de formato; avaliações já ocultas continuam ocultas).
 
 | Coluna | Regra |
 |---|---|

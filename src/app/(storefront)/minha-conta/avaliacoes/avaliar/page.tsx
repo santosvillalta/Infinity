@@ -28,6 +28,8 @@ export default async function ReviewFormPage({ searchParams }: { searchParams: P
     <section className="grid gap-5 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-6">
       <div className="flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-bg p-3"><ItemThumb thumb={card.thumb} size="md" />
         <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{card.name}</p><p className="text-sm text-st-muted">{card.sub}</p></div></div>
+      {editing?.hiddenReason && <p role="note" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        O texto está oculto na loja (motivo: {editing.hiddenReason}). Se você mudar o texto, a equipe confere antes de mostrar de novo. A nota vale na hora.</p>}
       <ReviewForm productSlug={editing ? editing.productSlug ?? "" : target!.productSlug} number={editing?.number} version={editing?.version}
         initial={editing ? { rating: editing.rating, body: editing.body ?? "", anonymous: editing.anonymous } : undefined}
         labels={RATING_LABELS} nameExample={nameExample} max={cfg.bodyMax} />

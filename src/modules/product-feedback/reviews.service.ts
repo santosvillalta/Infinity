@@ -34,14 +34,16 @@ const limiter = createRateLimiter(cfg.rate.perHour);
 export function resetReviewLimitersForTests(customerId: string) { limiter.reset(`avaliacoes:${customerId}`); }
 const isP2002 = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-/** "Marcos Teixeira" → "Marcos T."; um nome só → ele; sem nome → "Cliente da Infinity" (D-9). Só letras, nada de e-mail. */
+/** "Marcos Teixeira" → "Marcos T."; um nome só → ele; sem nome → "Cliente da Infinity" (D-9). Só letras, nada de e-mail.
+ *  r175 M-2: o nome vai à loja e ao Google — passa pela mesma checagem do texto público; caiu em alguma regra → "Cliente da Infinity". */
 export function reviewDisplayName(fullName: string | null | undefined, anonymous: boolean): string {
   if (anonymous) return REVIEW_ANON_NAME;
   const parts = String(fullName ?? "").normalize("NFC").replace(/[^\p{L}\s'-]/gu, " ").split(/\s+/).filter(Boolean);
   if (!parts.length) return REVIEW_ANON_NAME;
   const first = parts[0]!.slice(0, 30);
   const last = parts.length > 1 ? parts[parts.length - 1]![0]!.toUpperCase() : null;
-  return last ? `${first} ${last}.` : first;
+  const name = last ? `${first} ${last}.` : first;
+  return guardPublicText(name).flags.length ? REVIEW_ANON_NAME : name;
 }
 
 async function enqueue(tx: Tx, eventKey: string, template: string, entityType: string, entityId: string, now: Date) {
@@ -132,7 +134,8 @@ const editSchema = z.object({ number: z.string().regex(/^\d{1,12}$/), rating: z.
   anonymous: z.literal("1").optional(), version: z.coerce.number().int().min(1) }).strict();
 
 /** Editar a PRÓPRIA (nota, texto, nome). Marca `edited_at` (a loja mostra "editada" quando foi depois da resposta). O texto novo passa de novo pela
- *  checagem e, se o TEXTO mudou, volta a aparecer (o cliente corrigiu o que motivou o ocultar); a equipe pode ocultar de novo, com motivo. */
+ *  checagem. r175 M-1: texto OCULTO continua oculto — só a equipe mostra de novo ("Mostrar o texto de novo"); se o texto mudou, a auditoria
+ *  registra e o painel avisa (`hiddenTextEditedCount`). A nota editada vale na hora (é o que o CDC protege). */
 export async function editMyReview(customerId: string, raw: unknown) {
   const i = editSchema.parse(raw);
   const [r] = await db.$queryRaw<{ id: string }[]>`SELECT id::text FROM product_reviews WHERE number = ${BigInt(i.number)} AND customer_id = ${customerId}::uuid AND status = 'published'`;
@@ -142,14 +145,14 @@ export async function editMyReview(customerId: string, raw: unknown) {
   await checkLimits(customerId, now);
   const me = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true } });
   await db.$transaction(async (tx) => {
-    const [cur] = await tx.$queryRaw<{ version: number; status: string; body: string | null }[]>`SELECT version, status, body FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ version: number; status: string; body: string | null; text_hidden_reason: string | null }[]>`SELECT version, status, body, text_hidden_reason FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
     if (!cur || cur.status !== "published") throw new NotFoundError("Avaliação");
     if (cur.version !== i.version) throw new ConflictError("A avaliação mudou desde que você abriu a página. Recarregue e tente de novo.", "version");
-    // o texto oculto só volta quando o TEXTO muda; salvar de novo o mesmo texto (só mudando a nota ou o nome) não desfaz o ocultar da equipe
-    const unhide = body !== cur.body ? { textHiddenReason: null, textHiddenAt: null, textHiddenById: null } : {};
+    const textChangedWhileHidden = !!cur.text_hidden_reason && body !== cur.body;
     await tx.productReview.update({ where: { id: r.id }, data: { rating: i.rating, body, displayName: reviewDisplayName(me.name, !!i.anonymous), editedAt: now,
-      ...unhide, version: { increment: 1 }, updatedAt: now } });
-    await audit({ actorType: "customer", actorId: customerId, action: "product_review.edited", entityType: "product_review", entityId: r.id, after: { rating: i.rating, hasText: !!body } }, tx);
+      version: { increment: 1 }, updatedAt: now } });
+    await audit({ actorType: "customer", actorId: customerId, action: "product_review.edited", entityType: "product_review", entityId: r.id,
+      after: { rating: i.rating, hasText: !!body, ...(textChangedWhileHidden ? { textChangedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}) } }, tx);
   });
 }
 
@@ -268,15 +271,35 @@ export async function listReviewsForStaff(user: SessionUser, raw: unknown) {
         createdAt: true, customerId: true, order: { select: { number: true } }, textHiddenBy: { select: { name: true } },
         product: { select: { name: true, sku: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } } } }),
   ]);
+  const edited = await textEditedAfterHidden(rows);
   return { filter: f, total, pages: Math.max(1, Math.ceil(total / cfg.queuePageSize)), counts: Object.fromEntries(counts) as Record<keyof typeof TAB, number>,
     items: rows.map((r) => ({ id: r.id, number: String(r.number), rating: r.rating, body: r.body, displayName: r.displayName, hiddenReason: hideReasonLabel(r.textHiddenReason),
       hiddenAt: r.textHiddenAt, hiddenBy: r.textHiddenBy?.name ?? null, reply: r.replyBody, replyAt: r.replyAt, edited: !!r.editedAt, version: r.version, createdAt: r.createdAt,
+      editedAfterHidden: edited.has(r.id),
       orderNumber: r.order ? String(r.order.number) : null, hasCustomer: !!r.customerId,
       product: { name: r.product.name, sku: r.product.sku, slug: r.product.status === publicWhere.status && !r.product.deletedAt ? r.product.slug : null, thumb: toThumb(r.product) } })) };
 }
 
 /** Contador do menu: avaliações com nota 1 ou 2 ainda sem resposta (o que pede atenção). */
 export const lowRatingsWithoutReply = () => db.productReview.count({ where: { status: "published", rating: { lte: 2 }, replyBody: null } });
+
+/** r175 M-1 — contador do menu: texto oculto cujo TEXTO o cliente mudou depois de ocultado (a equipe confere: mostra de novo ou mantém
+ *  oculto, o que renova `text_hidden_at`). A fonte é a auditoria da edição (`textChangedWhileHidden`): mudar só a nota não acende. */
+export async function hiddenTextEditedCount() {
+  const [r] = await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM product_reviews pr WHERE pr.status = 'published' AND pr.text_hidden_reason IS NOT NULL
+    AND EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type = 'product_review' AND a.entity_id = pr.id::text AND a.action = 'product_review.edited'
+      AND a.after->>'textChangedWhileHidden' = 'true' AND a.created_at > pr.text_hidden_at)`;
+  return Number(r?.n ?? 0);
+}
+/** ids (entre os dados) com o texto mudado depois de ocultado — mesma regra do contador */
+async function textEditedAfterHidden(rows: { id: string; textHiddenReason: string | null; textHiddenAt: Date | null }[]) {
+  const hidden = rows.filter((r) => r.textHiddenReason && r.textHiddenAt);
+  if (!hidden.length) return new Set<string>();
+  const logs = await db.auditLog.findMany({ where: { entityType: "product_review", entityId: { in: hidden.map((r) => r.id) }, action: "product_review.edited",
+    after: { path: ["textChangedWhileHidden"], equals: true } }, select: { entityId: true, createdAt: true } });
+  const at = new Map(hidden.map((r) => [r.id, r.textHiddenAt!.getTime()]));
+  return new Set(logs.filter((l) => l.entityId && l.createdAt.getTime() > (at.get(l.entityId) ?? Infinity)).map((l) => l.entityId!));
+}
 
 /** Ligar/desligar as avaliações na loja (Administrador: `settings.write`). Registrado na auditoria. */
 export async function setProductReviewsEnabled(user: SessionUser, on: boolean) {
@@ -295,7 +318,8 @@ export async function setProductReviewsEnabled(user: SessionUser, on: boolean) {
 export async function reviewsForJsonLd(slug: string) {
   const s = await reviewSummary(slug);
   if (!s.enabled || s.count === 0 || s.average === null) return null;
-  const rows = await db.productReview.findMany({ where: { status: "published", textHiddenReason: null, body: { not: null }, product: { slug, ...publicWhere } },
+  // sem nome ("Cliente da Infinity") fica fora da lista `review` — o Google pede nome de pessoa — e continua na média (r175)
+  const rows = await db.productReview.findMany({ where: { status: "published", textHiddenReason: null, body: { not: null }, displayName: { not: REVIEW_ANON_NAME }, product: { slug, ...publicWhere } },
     orderBy: { createdAt: "desc" }, take: cfg.jsonLdReviews, select: { rating: true, body: true, displayName: true, createdAt: true } });
   return { average: s.average, count: s.count, reviews: rows.filter((r) => r.body && r.body !== REMOVED_TEXT).map((r) => ({ rating: r.rating, body: r.body!, author: r.displayName, date: r.createdAt })) };
 }

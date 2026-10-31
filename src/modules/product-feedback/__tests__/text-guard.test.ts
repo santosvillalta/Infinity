@@ -19,6 +19,12 @@ describe("guardPublicText", () => {
       "Funciona em 1920/1080 e 3840/2160?", "Varredura 1/16 com 320/160 mm de módulo?", "Pedido de 30/10/2026 às 14:30."])
       expect(flags(ok), ok).not.toContain("phone");
   });
+  it("r175: telefone disfarçado com barra no meio ou letra no lugar de número também é pego", () => {
+    for (const t of ["me chama no 11 9876/54321", "11/98765/4321", "fone 11o98765o4321", "liga 1l9876l5432", "11 9876i5432"])
+      expect(flags(t), t).toContain("phone");
+    for (const ok of ["Fiquei em 1o lugar com ele", "Funciona em 1920/1080?", "Chegou em 30/10/2026 às 10h", "Módulo P2.5 de 320/160 mm, 64x32"])
+      expect(flags(ok), ok).not.toContain("phone");
+  });
   it("telefone: com DDD, com espaço, ponto, traço, parênteses, +55, e palavras como zap/whats", () => {
     for (const t of ["me chama no 11 98765-4321", "(11) 98765 4321", "11987654321", "+55 11 9 8765.4321", "liga 3456-7890", "chama no zap", "meu whats é esse", "whatsapp"])
       expect(flags(t), t).toContain("phone");

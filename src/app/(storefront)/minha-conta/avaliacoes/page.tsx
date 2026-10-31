@@ -38,7 +38,7 @@ export default async function MyReviewsPage({ searchParams }: { searchParams: Pr
             <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{r.productSlug ? <Link href={`/p/${r.productSlug}#avaliacoes`} className="ui-link">{r.productName}</Link> : r.productName}</p>
               <p className="flex flex-wrap items-center gap-2 text-sm text-st-muted"><Stars value={r.rating} size="sm" /> Publicada em {dateBR(r.createdAt)}{r.anonymous ? " · como Cliente da Infinity" : ""}{r.reply ? " · com resposta da Infinity" : ""}</p></div></div>
           {r.body && <p className="whitespace-pre-line text-[0.95rem] [overflow-wrap:anywhere]">{r.body}</p>}
-          {r.hiddenReason && <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">O texto está oculto na loja. Motivo: {r.hiddenReason}. A nota continua valendo; se quiser, edite o texto.</p>}
+          {r.hiddenReason && <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">O texto está oculto na loja. Motivo: {r.hiddenReason}. A nota continua valendo; se quiser, edite o texto — a equipe confere o texto novo antes de mostrar de novo.</p>}
           <div className="flex flex-wrap gap-2">
             <Link href={`/minha-conta/avaliacoes/avaliar?editar=${r.number}`} className="st-btn st-btn-secondary min-h-11">Editar</Link>
             <details className="w-full sm:w-auto"><summary className="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium text-st-muted">Apagar…</summary>
