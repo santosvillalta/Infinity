@@ -15,6 +15,7 @@ import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
 import { validateCoupon } from "@/modules/coupons/coupons.service";
 import { getStock } from "@/modules/inventory/inventory.service";
+import { maxOrderableQuantity } from "@/modules/catalog/offer-availability";
 import { getSetting } from "@/modules/settings/settings.service";
 import { baseUnitLabels } from "@config/labels";
 
@@ -29,6 +30,8 @@ export type CartLine = {
   quantity: number; unitPriceCents: number | null; regularUnitPriceCents: number | null; onSale: boolean; lineTotalCents: number;
   minQty: number; qtyStep: number; availabilityLabel: "Disponível" | "Poucas unidades" | "Indisponível" | "Sob encomenda" | "Sob consulta";
   purchasable: boolean; problems: CartProblem[];
+  /** Teto do seletor (mesma conta do servidor, com reservas e kit pelas peças); null = sem teto (encomenda). */
+  maxQuantity: number | null;
   /** Apresentação (24B.1): `quantity` conta ofertas — pacotes quando packQty > 1; unidades físicas = quantity × packQty. */
   packQty: number; baseUnit: { one: string; many: string };
 };
@@ -98,6 +101,7 @@ export async function getCart(token: string, customerId: string | null = null): 
       quantity: item.quantity, unitPriceCents, regularUnitPriceCents: regular, onSale: unitPriceCents !== null && regular !== null && unitPriceCents < regular,
       lineTotalCents: purchasable ? unitPriceCents! * item.quantity : 0,
       minQty: offer.minQty, qtyStep: offer.qtyStep, availabilityLabel, purchasable, problems,
+      maxQuantity: maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: offer.packQty, minQty: offer.minQty, qtyStep: offer.qtyStep, allowBackorder: p.allowBackorder }),
       packQty: offer.packQty, baseUnit: baseUnitLabels[p.baseUnit] ?? baseUnitLabels.un,
     });
   }

@@ -1,12 +1,15 @@
 "use client";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { removeCartLineAction, updateCartQuantityAction } from "@/app/(storefront)/carrinho/actions";
-import { quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
+import { availableText, quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
+import { stockAdjustment } from "./cart-model";
 
 type Props = {
   offerId: string; productName: string; quantity: number; minQty: number; qtyStep: number; packQty: number;
   baseUnit: { one: string; many: string }; suggestedQuantity: number | null;
+  /** teto do seletor: o estoque disponível (mesma conta do servidor); null = sem teto (encomenda) */
+  maxQuantity: number | null;
 };
 
 /**
@@ -14,15 +17,42 @@ type Props = {
  * O servidor revalida tudo (oferta, mínimo, passo, estoque, preço) e a página é recalculada por ele —
  * o valor aqui é só o pedido do cliente. Erro fica na própria linha, sem apagar nada.
  */
-export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity }: Props) {
+export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity, maxQuantity }: Props) {
   const [text, setText] = useState(String(quantity));
   const [error, setError] = useState<string | null>(null);
+  /** aviso fixo (não some sozinho): o estoque diminuiu e ajustamos, ou o cliente tentou acima do estoque. A linha é remontada quando a
+   *  quantidade muda (`key` da página), então o aviso também fica no `sessionStorage` do item por alguns minutos (sem ele, falha em silêncio). */
+  const [notice, setNoticeState] = useState<string | null>(null);
+  const storeKey = `infinity:aviso-carrinho:${offerId}`;
+  const setNotice = (msg: string | null) => {
+    setNoticeState(msg);
+    try { if (msg) sessionStorage.setItem(storeKey, JSON.stringify({ msg, at: Date.now() })); else sessionStorage.removeItem(storeKey); } catch { /* sem armazenamento: o aviso vale só nesta tela */ }
+  };
+  useEffect(() => {
+    try { const raw = sessionStorage.getItem(storeKey); if (!raw) return; const v = JSON.parse(raw) as { msg?: string; at?: number };
+      if (typeof v.msg === "string" && typeof v.at === "number" && Date.now() - v.at < 10 * 60_000) setNoticeState(v.msg); else sessionStorage.removeItem(storeKey); } catch { /* idem */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [pending, start] = useTransition();
   const ids = { qty: useId(), msg: useId() };
   const pack = packQty > 1;
+  const only = (n: number) => `${n.toLocaleString("pt-BR")} ${quantityNoun(n, packQty, baseUnit)}`;
+
+  // o estoque caiu com o item já no carrinho: ajusta para o máximo e avisa (uma vez por valor; o servidor revalida na mesma chamada)
+  const target = stockAdjustment({ quantity, maxQuantity, minQty });
+  const tried = useRef<number | null>(null);
+  useEffect(() => {
+    if (target == null || tried.current === target) return;
+    tried.current = target;
+    setNotice(`O estoque diminuiu: ajustamos ${productName} para ${only(target)} (você tinha ${only(quantity)}).`);
+    setText(String(target));
+    start(async () => { const r = await updateCartQuantityAction(offerId, target); if (r.error) setError(r.error); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
 
   const save = (q: number) => {
-    const valid = snapQuantity(q, minQty, qtyStep);
+    const valid = snapQuantity(q, minQty, qtyStep, maxQuantity);
+    if (maxQuantity != null && q > maxQuantity) setNotice(`Só temos ${only(maxQuantity)} em estoque; ajustamos a quantidade.`); else setNotice(null);
     setText(String(valid));
     if (valid === quantity) { setError(null); return; }
     start(async () => {
@@ -47,15 +77,17 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
               className="h-full bg-transparent text-right text-base font-semibold tabular-nums outline-none disabled:opacity-60" />
             <span aria-hidden className="text-sm text-st-muted">{quantityNoun(Number(text) || quantity, packQty, baseUnit)}</span>
           </span>
-          <button type="button" aria-label={`Aumentar quantidade de ${productName}`} disabled={pending} onClick={() => save(stepQuantity(quantity, 1, minQty, qtyStep))}
+          <button type="button" aria-label={`Aumentar quantidade de ${productName}`} disabled={pending || (maxQuantity != null && quantity >= maxQuantity)} onClick={() => save(stepQuantity(quantity, 1, minQty, qtyStep, maxQuantity))}
             className="st-icon-btn h-11 w-11 disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden /></button>
         </div>
       </div>
       <button type="button" onClick={remove} disabled={pending} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm text-st-muted hover:text-st-ink disabled:opacity-50">
         {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}Remover<span className="sr-only"> {productName}</span></button>
     </div>
+    {availableText(maxQuantity, packQty, baseUnit) && <p className="text-sm font-medium" data-testid="estoque-disponivel">{availableText(maxQuantity, packQty, baseUnit)}</p>}
     {(minQty > 1 || qtyStep > 1) && <p className="text-xs text-st-muted">{minQty > 1 ? `Mínimo de ${minQty} ${quantityNoun(minQty, packQty, baseUnit)}` : ""}{qtyStep > 1 ? `${minQty > 1 ? ", " : ""}de ${qtyStep} em ${qtyStep}` : ""}</p>}
     <div aria-live="polite">
+      {notice && <p role="status" className="mb-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{notice}</p>}
       {error && <p id={ids.msg} role="alert" className="text-sm text-amber-700 dark:text-amber-300">{error}</p>}
       {suggestedQuantity != null && suggestedQuantity !== quantity && !pending && <button type="button" onClick={() => save(suggestedQuantity)} className="st-btn st-btn-secondary mt-1 min-h-10 px-3.5 text-sm">
         Ajustar para {suggestedQuantity.toLocaleString("pt-BR")} {quantityNoun(suggestedQuantity, packQty, baseUnit)}</button>}
