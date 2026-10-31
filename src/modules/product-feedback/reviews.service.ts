@@ -32,6 +32,8 @@ type Tx = Prisma.TransactionClient;
 const DAY = 86_400_000;
 const limiter = createRateLimiter(cfg.rate.perHour);
 export function resetReviewLimitersForTests(customerId: string) { limiter.reset(`avaliacoes:${customerId}`); }
+/** M-2 da revisão do #180: motivo de ocultar só aparece quando há texto de fato (o cliente pode ter apagado o texto oculto). */
+const hasText = (b: string | null) => !!b && b !== REMOVED_TEXT;
 const isP2002 = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** "Marcos Teixeira" → "Marcos T."; um nome só → ele; sem nome → "Cliente da Infinity" (D-9). Só letras, nada de e-mail.
@@ -153,11 +155,12 @@ export async function editMyReview(customerId: string, raw: unknown) {
     const [cur] = await tx.$queryRaw<{ version: number; status: string; body: string | null; text_hidden_reason: string | null }[]>`SELECT version, status, body, text_hidden_reason FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
     if (!cur || cur.status !== "published") throw new NotFoundError("Avaliação");
     if (cur.version !== i.version) throw new ConflictError("A avaliação mudou desde que você abriu a página. Recarregue e tente de novo.", "version");
-    // B-1 da revisão do #176: apagou o texto de uma avaliação oculta → não há mais o que esconder: o ocultar é desfeito (sem aviso pendurado)
+    // B-1 da revisão do #176 + M-2 da do #180: apagar o texto oculto NÃO desfaz o ocultar (só a equipe desfaz) — senão "apagar e escrever de
+    // novo" poria o texto no ar sem ninguém ver. O motivo sem texto não aparece em lugar nenhum (a leitura só mostra motivo quando há texto).
     const textRemovedWhileHidden = !!cur.text_hidden_reason && body === null;
     const textChangedWhileHidden = !!cur.text_hidden_reason && body !== null && body !== cur.body;
     await tx.productReview.update({ where: { id: r.id }, data: { rating: i.rating, body, displayName: reviewDisplayName(me.name, !!i.anonymous), editedAt: now,
-      ...(textRemovedWhileHidden ? { textHiddenReason: null, textHiddenAt: null, textHiddenById: null } : {}), version: { increment: 1 }, updatedAt: now } });
+      version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "customer", actorId: customerId, action: "product_review.edited", entityType: "product_review", entityId: r.id,
       after: { rating: i.rating, hasText: !!body, ...(textChangedWhileHidden ? { textChangedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}),
         ...(textRemovedWhileHidden ? { textRemovedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}) } }, tx);
@@ -203,7 +206,7 @@ export async function listMyReviews(customerId: string) {
     select: { number: true, rating: true, body: true, displayName: true, textHiddenReason: true, replyBody: true, version: true, createdAt: true,
       product: { select: { name: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } } } });
   return rows.map((r) => ({ number: String(r.number), rating: r.rating, body: r.body, anonymous: r.displayName === REVIEW_ANON_NAME, version: r.version, createdAt: r.createdAt,
-    hiddenReason: hideReasonLabel(r.textHiddenReason), reply: r.replyBody, productName: r.product.name, thumb: toThumb(r.product),
+    hiddenReason: hasText(r.body) ? hideReasonLabel(r.textHiddenReason) : null, reply: r.replyBody, productName: r.product.name, thumb: toThumb(r.product),
     productSlug: r.product.status === publicWhere.status && !r.product.deletedAt ? r.product.slug : null }));
 }
 
@@ -267,7 +270,7 @@ export const reviewQueueFilter = z.object({
 });
 const TAB: Record<"todas" | "sem-resposta" | "notas-baixas" | "texto-oculto", Prisma.ProductReviewWhereInput> = {
   todas: { status: "published" }, "sem-resposta": { status: "published", replyBody: null }, "notas-baixas": { status: "published", rating: { lte: 2 } },
-  "texto-oculto": { status: "published", textHiddenReason: { not: null } },
+  "texto-oculto": { status: "published", textHiddenReason: { not: null }, AND: [{ body: { not: null } }, { body: { not: REMOVED_TEXT } }] },
 };
 
 export async function listReviewsForStaff(user: SessionUser, raw: unknown) {
@@ -283,7 +286,7 @@ export async function listReviewsForStaff(user: SessionUser, raw: unknown) {
   ]);
   const edited = await textEditedAfterHidden(rows);
   return { filter: f, total, pages: Math.max(1, Math.ceil(total / cfg.queuePageSize)), counts: Object.fromEntries(counts) as Record<keyof typeof TAB, number>,
-    items: rows.map((r) => ({ id: r.id, number: String(r.number), rating: r.rating, body: r.body, displayName: r.displayName, hiddenReason: hideReasonLabel(r.textHiddenReason),
+    items: rows.map((r) => ({ id: r.id, number: String(r.number), rating: r.rating, body: r.body, displayName: r.displayName, hiddenReason: hasText(r.body) ? hideReasonLabel(r.textHiddenReason) : null,
       hiddenAt: r.textHiddenAt, hiddenBy: r.textHiddenBy?.name ?? null, reply: r.replyBody, replyAt: r.replyAt, edited: !!r.editedAt, version: r.version, createdAt: r.createdAt,
       editedAfterHidden: edited.has(r.id),
       orderNumber: r.order ? String(r.order.number) : null, hasCustomer: !!r.customerId,
@@ -372,11 +375,13 @@ export async function sendReviewInvites(now = new Date(), batch: number = cfg.in
 }
 
 // =============================================================================================== LGPD
-/** Tira o nome (completo e o primeiro, palavra inteira, sem diferenciar maiúsculas) de um texto — B-5 da revisão do #175. Linear (V-52). */
+/** Tira o nome (completo, o primeiro e os sobrenomes, palavra inteira, sem diferenciar maiúsculas) de um texto — B-5 da revisão do #175. Linear (V-52). */
 export function scrubName(text: string, fullName: string | null | undefined): string {
   const full = String(fullName ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
   let out = text.normalize("NFC");
-  for (const n of [full, full.split(" ")[0] ?? ""]) {
+  // completo, primeiro nome e sobrenomes com 4+ letras (B-2 da revisão do #180: "Dona Souza"; "da", "dos" ficam de fora)
+  const parts = full.split(" ");
+  for (const n of [full, parts[0] ?? "", ...parts.slice(1).filter((p) => p.length >= 4)]) {
     if (n.length < 3) continue;
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "giu"), "cliente");

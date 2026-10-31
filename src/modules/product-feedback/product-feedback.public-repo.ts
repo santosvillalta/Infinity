@@ -58,6 +58,6 @@ export async function publicReviews(slug: string, o: { stars?: number; all?: boo
     db.productReview.findMany({ where, orderBy: [{ createdAt: "desc" }, { number: "desc" }], skip: o.all ? (page - 1) * take : 0, take,
       select: { rating: true, body: true, textHiddenReason: true, displayName: true, createdAt: true, editedAt: true, replyBody: true, replyAt: true } }),
   ]);
-  return { total, enabled: true, items: rows.map((r) => ({ rating: r.rating, body: r.textHiddenReason || r.body === REMOVED_TEXT ? null : r.body, hiddenReason: hideReasonPublic(r.textHiddenReason),
+  return { total, enabled: true, items: rows.map((r) => ({ rating: r.rating, body: r.textHiddenReason || r.body === REMOVED_TEXT ? null : r.body, hiddenReason: r.body && r.body !== REMOVED_TEXT ? hideReasonPublic(r.textHiddenReason) : null,   // M-2 r180: sem texto, sem motivo
     displayName: r.displayName, createdAt: r.createdAt, edited: !!(r.editedAt && r.replyAt && r.editedAt > r.replyAt), reply: r.replyBody, replyAt: r.replyAt })) };
 }

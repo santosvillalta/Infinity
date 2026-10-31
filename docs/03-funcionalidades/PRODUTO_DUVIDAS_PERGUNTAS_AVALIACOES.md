@@ -197,11 +197,17 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 >   (B-2); avaliação apagada pelo cliente perde o vínculo (conta, pedido, nome) 90 dias depois (guarda, categoria `reviewHiddenText`) (B-4);
 >   na exclusão da conta, o nome do titular é tirado da resposta da loja (vira "cliente") e o painel orienta a não escrever o nome (B-5).
 >   Kit (B-3, decisão): avalia-se o produto vendido no pedido (o kit), não os componentes.
-> - Avaliações (r176): cliente que apaga o texto de uma avaliação oculta → o ocultar é desfeito (não há o que esconder) e a auditoria registra
->   (B-1); a 2ª passagem do telefone (com barra) só vale quando a sequência começa com DDD (2 dígitos) ou com 5+ dígitos — "1920/1080 60Hz",
+> - Avaliações (r176): cliente que apaga o texto de uma avaliação oculta → o ocultar **continua** (só a equipe desfaz; M-2 da revisão do #180:
+>   desfazer abria o atalho "apagar e escrever de novo" para pôr o texto no ar), mas a loja, a conta e o painel só mostram motivo quando há
+>   texto — sem aviso pendurado; a auditoria registra `textRemovedWhileHidden` e o texto novo cai no aviso da equipe (B-1); a 2ª passagem do telefone (com barra) só vale quando a sequência começa com DDD (2 dígitos) ou com 5+ dígitos — "1920/1080 60Hz",
 >   "100/100 1000" e "1/2025 10/2025" passam (B-2); B-3 conferido sem mudança: a hora do ocultar e o `created_at` da auditoria já vêm do
 >   mesmo relógio (o do app — o Prisma preenche `@default(now())` no processo), travado por teste; `reviewCount` do
->   Google = avaliações com texto visível, `ratingCount` = todas as notas (B-4).
+>   Google = avaliações com texto visível, `ratingCount` = todas as notas, sem `reviewCount` quando é 0 (B-4).
+> - Revisão do #180: separadores seguidos ("11 - 98765 - 4321", espaço duplo, "(11) 9876/54321") continuam a sequência do telefone, como na
+>   `main` (M-1); na exclusão, também os sobrenomes (4+ letras) saem da resposta da loja e o comando mostra quantas respostas perderam o nome
+>   (B-2). Residuais aceitos: (1) disfarce com barra e grupo inicial de 3–4 dígitos ("119/8765/4321") escapa da 2ª passagem — é o preço de
+>   não recusar medidas e fica com a moderação (R-150) (B-4); (2) a guarda da avaliação apagada usa `updated_at` (não há `removed_at`): nenhuma
+>   rotina pode "tocar" uma linha `removed` com vínculo, ou os 90 dias recomeçam — criar `removed_at` na próxima migration desta tabela (B-3).
 > - Impacto: módulos de perguntas e avaliações, checagem de texto, guarda (só a categoria `reviewHiddenText`) e anonimização (só o texto da
 >   resposta da loja). Nada de pedido, pagamento, estoque ou acesso. Rollback: reverter o commit; o que a guarda já desvinculou ou o texto já
 >   tirado da pergunta particular não volta (e não precisa: a conversa guarda o texto; a avaliação apagada não aparece em lugar nenhum).
@@ -258,7 +264,8 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
   - **pergunta e texto de avaliação com dado pessoal ou link: recusa no envio**, com a explicação junto ao botão e
     o texto mantido;
   - palavrão: recusa no envio também;
-  - o que escapar (nome de rua por extenso, por exemplo) fica com o dono, que recusa a pergunta ou oculta o texto
+  - o que escapar (nome de rua por extenso, por exemplo, ou telefone disfarçado com barra como "119/8765/4321") fica com o dono, que recusa
+    a pergunta ou oculta o texto (residual de R-150)
     da avaliação.
 
   As expressões regulares não podem travar o servidor (sem quantificador sobre alternativas que se sobrepõem) e têm

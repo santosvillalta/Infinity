@@ -31,7 +31,8 @@ function digitRuns(s: string, slash = false): number[][] {
     if (isDigit(ch) || ("oil".includes(ch) && isDigit(s[k - 1]) && isDigit(s[k + 1]))) { cur++; continue; }
     // M-1 da revisão do #171: "/" NÃO continua a sequência normal — data (30/10/2026) e medida (1000/1000) usam barra.
     // O CNPJ com barra tem regex própria (CNPJ).
-    if (cur && seps.includes(ch)) { groups.push(cur); cur = 0; continue; }
+    // M-1 da revisão do #180: separadores SEGUIDOS ("11 - 98765", espaço duplo, ") ") continuam a sequência, sem criar grupo vazio
+    if (seps.includes(ch) && (cur || groups.length)) { if (cur) { groups.push(cur); cur = 0; } continue; }
     if (cur) groups.push(cur);
     if (groups.length) runs.push(groups);
     groups = []; cur = 0;

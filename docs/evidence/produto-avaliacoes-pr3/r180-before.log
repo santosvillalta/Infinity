@@ -1,0 +1,141 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados
+prisma:error 
+Invalid `tx.productReview.create()` invocation in
+<repo>\src\modules\product-feedback\reviews.service.ts:122:40
+
+  119 const id = randomUUID();
+  120 try {
+  121   const number = await db.$transaction(async (tx) => {
+→ 122     const r = await tx.productReview.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação
+prisma:error 
+Invalid `expect(db.productReview.update()` invocation in
+<repo>\tests\db\product-reviews.test.ts:232:35
+
+  229 
+  230 it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+  231   const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+→ 232   await expect(db.productReview.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "product_reviews: a nota só muda pela edição do próprio cliente", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ❯ tests/db/product-reviews.test.ts (29 tests | 2 failed) 32990ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 955ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 1129ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1179ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 1113ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 585ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 750ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 2888ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 685ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 704ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-1: texto oculto CONTINUA oculto quando o cliente edita (mesmo trocando o texto) até a equipe mostrar; a equipe fica sabendo 818ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-2: nome exibido passa pela checagem do texto público; caiu em alguma regra = 'Cliente da Infinity' (loja e Google) 605ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: sem nome não entra na lista de avaliações (conta na média); depois de ocultar, o texto não vai e a nota fica 2050ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: texto com </script> não escapa do bloco JSON-LD 646ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 553ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 615ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 587ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 676ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 1088ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos) 3813ms
+   × PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 778ms
+     → expected { status: 'done', …(4) } to match object { status: 'done', counts: { …(1) } }
+(10 matching properties omitted from actual)
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 1321ms
+   × Acompanhamento — baixas das revisões r175 e r176 > B-1 r176 + M-2 r180: cliente APAGA o texto oculto → sem motivo pendurado na loja/conta/painel; ESCREVER de novo continua oculto e avisa a equipe 611ms
+     → expected { …(21) } to match object { body: null, …(1) }
+(19 matching properties omitted from actual)
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-3 r176 (conferido): a hora do ocultar e a da auditoria vêm do MESMO relógio (o do app) — o aviso compara as duas sem desvio 552ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-4 r175: avaliação apagada pelo cliente perde conta, pedido e nome 90 dias depois (guarda); a recente e a publicada ficam 1768ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-9 r175 (a): produto despublicado — loja, resumo e Google não mostram as avaliações dele 580ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-9 r175 (e, f): convite não vai a conta excluída nem a pedido feito sem conta; o e-mail não leva nome, e-mail nem texto 1620ms
+stdout | src/modules/product-feedback/__tests__/text-guard.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/product-feedback/__tests__/text-guard.test.ts (10 tests | 1 failed) 31ms
+   × guardPublicText > r175: telefone disfarçado com barra no meio ou letra no lugar de número também é pego 8ms
+     → 11 - 98765 - 4321: expected [] to include 'phone'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/product-feedback/__tests__/text-guard.test.ts > guardPublicText > r175: telefone disfarçado com barra no meio ou letra no lugar de número também é pego
+AssertionError: 11 - 98765 - 4321: expected [] to include 'phone'
+ ❯ src/modules/product-feedback/__tests__/text-guard.test.ts:28:27
+     26|     for (const t of ["11 - 98765 - 4321", "11 - 3456 - 7890", "11  987…
+     27|       "(11) 9876/54321", "11 9876 / 54321"])
+     28|       expect(flags(t), t).toContain("phone");
+       |                           ^
+     29|     for (const ok of ["Fiquei em 1o lugar com ele", "Funciona em 1920/…
+     30|       // B-2 da revisão do #176: medida com barra seguida de número so…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui
+AssertionError: expected { status: 'done', …(4) } to match object { status: 'done', counts: { …(1) } }
+(10 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "counts": Object {
+-     "respostasSemNome": 1,
++     "arquivos": 0,
++     "auditoriasTrocadas": 4,
++     "conversas": 0,
++     "estatisticasApagadas": 1,
++     "orcamentos": 0,
++     "pedidos": 1,
++     "posVendas": 0,
+    },
+    "status": "done",
+  }
+
+ ❯ tests/db/product-reviews.test.ts:297:142
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/product-reviews.test.ts > Acompanhamento — baixas das revisões r175 e r176 > B-1 r176 + M-2 r180: cliente APAGA o texto oculto → sem motivo pendurado na loja/conta/painel; ESCREVER de novo continua oculto e avisa a equipe
+AssertionError: expected { …(21) } to match object { body: null, …(1) }
+(19 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "body": null,
+-   "textHiddenReason": "off_topic",
++   "textHiddenReason": null,
+  }
+
+ ❯ tests/db/product-reviews.test.ts:332:38
+    330|     await R.editMyReview(a.id, { number: r.number, rating: 2, body: ""…
+    331|     // o ocultar CONTINUA no banco (só a equipe desfaz); a leitura não…
+    332|     expect(await byNumber(r.number)).toMatchObject({ body: null, textH…
+       |                                      ^
+    333|     expect(await R.hiddenTextEditedCount()).toBe(0);
+    334|     expect((await publicReviews(slug)).items[0]).toMatchObject({ body:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 36 passed (39)
+   Start at  01:29:26
+   Duration  43.51s (transform 3.61s, setup 55ms, collect 9.35s, tests 33.02s, environment 0ms, prepare 448ms)
+
