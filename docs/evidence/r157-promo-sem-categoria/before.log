@@ -1,0 +1,42 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/r157-promo-sem-categoria.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/r157-promo-sem-categoria.test.ts (3 tests | 1 failed) 10989ms
+   × R-157 — promoção de categoria só para produto da categoria > só promoção de categoria: o produto da categoria recebe; o SEM categoria paga o preço normal (carrinho, página e vitrine) 335ms
+     → expected { cents: 25370, source: 'promotion' } to deeply equal { cents: 26370, source: 'regular' }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r157-promo-sem-categoria.test.ts > R-157 — promoção de categoria só para produto da categoria > só promoção de categoria: o produto da categoria recebe; o SEM categoria paga o preço normal (carrinho, página e vitrine)
+AssertionError: expected { cents: 25370, source: 'promotion' } to deeply equal { cents: 26370, source: 'regular' }
+
+- Expected
++ Received
+
+  Object {
+-   "cents": 26370,
+-   "source": "regular",
++   "cents": 25370,
++   "source": "promotion",
+  }
+
+ ❯ tests/db/r157-promo-sem-categoria.test.ts:52:40
+     50|   it("só promoção de categoria: o produto da categoria recebe; o SEM c…
+     51|     expect(await precoNosTres(comCat)).toEqual({ cents: 29000, source:…
+     52|     expect(await precoNosTres(semCat)).toEqual({ cents: 26370, source:…
+       |                                        ^
+     53|   });
+     54|   it("promoção para TODOS continua valendo para quem não tem categoria…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  20:16:17
+   Duration  19.65s (transform 2.75s, setup 69ms, collect 7.24s, tests 10.99s, environment 0ms, prepare 589ms)
+

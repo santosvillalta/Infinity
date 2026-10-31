@@ -8,7 +8,8 @@ Toca PREÇO (só o que a loja MOSTRA), por isso segue o rito de dinheiro do `CLA
 - **Preço em lote (B-1).** Cada cartão de início, catálogo, categoria, busca e relacionados pedia o preço oferta por oferta
   (`publicOfferPrice` → `resolveUnitPrice`: oferta, canal, preço do canal, promoções ≈ 5 consultas por oferta). Na ordenação por preço,
   nos filtros de faixa de preço e em "só disponíveis" isso valia para TODOS os produtos ativos, a cada visita. Agora a lista pede todos
-  os preços de uma vez: `publicOfferPriceMany` (`src/modules/pricing/pricing.service.ts`), 4 consultas por lista. Junto com o estoque
+  os preços de uma vez: `publicOfferPriceMany` (`src/modules/pricing/pricing.service.ts`), um número fixo de consultas por lista (~7: o Prisma busca cada
+  relação — produto, faixas, itens da promoção — numa consulta à parte; B-1 da revisão do #169). Junto com o estoque
   em lote do 13-b, uma lista custa ~9 consultas, independente do número de cartões.
 - **Uma regra só.** A escolha do preço (precedência de `config/pricing.ts`: promoção > faixa > atacado > preço promocional > regular)
   saiu de dentro de `resolveUnitPrice` para a função pura `pickUnitPrice`, com o mesmo texto. `resolveUnitPrice` (carrinho, checkout,
@@ -19,7 +20,7 @@ Toca PREÇO (só o que a loja MOSTRA), por isso segue o rito de dinheiro do `CLA
 - **B-4:** o teste `arq13b-stock-many` tem valores esperados escritos à mão.
 - **B-5:** a ação rápida da lista com `op` desconhecido volta com "Ação desconhecida." (antes: nada acontecia e o painel dizia
   "Destaque atualizado").
-- **B-6:** este documento e o do #159 dizem que o "4 consultas" do 13-b era só de estoque; o de preço é este.
+- **B-6:** este documento e o do #159 dizem que o lote do 13-b era só de estoque; o de preço é este.
 
 ## Cenários de falha
 
@@ -33,17 +34,20 @@ Toca PREÇO (só o que a loja MOSTRA), por isso segue o rito de dinheiro do `CLA
 | Kit | igual (mesma regra; kit é oferta comum para preço) |
 | Oferta inativa, produto excluído, sem preço no site, preço desativado, oferta inexistente | sem preço no cartão (null), igual |
 | Preço por cliente | não existe no sistema hoje |
-| Banco lento | 4 consultas por lista em vez de ~5 por oferta |
+| Banco lento | número fixo de consultas por lista (~7) em vez de ~5 por oferta |
 | Promoção muda entre a vitrine e o carrinho | o carrinho recalcula por `resolveUnitPrice` (como antes); o lote só mostra |
 
-## Achado (pré-existente, NÃO corrigido aqui — reportado à coordenação para número de risco)
+## Achado (pré-existente) — virou o R-157, corrigido no PR seguinte
+
+Correção e decisão: `docs/05-seguranca/R-157_PROMOCAO_SEM_CATEGORIA.md`. O texto abaixo descreve o estado do #169, que preservou o
+comportamento de propósito.
 
 **Produto sem categoria recebe TODAS as promoções de categoria.** Em `resolveUnitPrice`, o filtro é
 `{ scope: "category", categoryId: offer.product.categoryId ?? undefined }`; com a categoria vazia, o Prisma ignora o `undefined` e a
 condição vira "qualquer promoção de categoria". Vale para a vitrine E para o carrinho/checkout: o cliente paga o preço com o desconto de
 uma categoria que não é a do produto. Categoria não é obrigatória para publicar (`publicationChecklist`: `required: false`). O lote
 preserva o comportamento de hoje de propósito (o pedido era preço idêntico), e o teste `arq13c-price-many` trava o valor atual. A
-correção muda preço cobrado e precisa de decisão e número de risco.
+correção muda preço cobrado: virou o **R-157** (decisão da coordenação: corrigir num PR separado).
 
 ## Rollback
 
