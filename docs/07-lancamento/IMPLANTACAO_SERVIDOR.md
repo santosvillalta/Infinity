@@ -144,6 +144,13 @@ o aviso dos `ALERTA-*` de `/opt/infinity/alertas/` no login — que também apar
   começa com `NOME=` e, no backup, chave pública, id da pasta e id do cliente fora do formato
   ([`GUIA_BACKUP_GOOGLE_DRIVE.md`](GUIA_BACKUP_GOOGLE_DRIVE.md)); mostra só o
   tamanho; troca a linha num arquivo novo 600 (apagado se interrompido) e oferece reiniciar.
+- **Reiniciar depois de trocar uma variável À MÃO** (declaração, chave de ligar/desligar, linha apagada): use
+  `infinity-compose up -d --no-build --no-deps app worker backup`. O serviço `db` também lê o `.env.production` (`env_file`): sem
+  `--no-deps`, qualquer mudança no arquivo faz o compose **recriar o banco** junto (aconteceu em 30/10/2026, ao ligar o
+  `CUSTOMER_GOOGLE_SIGNIN`; o banco volta, mas a loja fica fora mais tempo e conexões em andamento caem). `--no-deps` também não roda o
+  `migrate` — certo para trocar uma variável, **errado depois de atualizar o código** (aí é o `infinity-atualizar`). Resíduo: o
+  reinício que o próprio `infinity-segredo` e o `infinity-pagamento` oferecem ainda é sem `--no-deps` (troca nos scripts fica para um PR
+  com testes); se o banco for recriado por eles, ele volta sozinho em segundos.
 - `infinity-senha-porta`: 16+ caracteres; o servidor guarda só o resumo SHA-512.
 - Chaves de ligar/desligar (`CHECKOUT_PRO_ENABLED`, `CUSTOMER_GOOGLE_SIGNIN`, `MP_EXPECTED_ENVIRONMENT`, `APP_ENV`) **não** estão
   na lista: ligam em passo próprio, revisado (homologação R-06; guia do Google).

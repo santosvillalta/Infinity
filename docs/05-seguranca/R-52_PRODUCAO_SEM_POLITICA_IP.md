@@ -26,7 +26,9 @@ roda sem nenhum limite por IP sem que ninguém perceba.
     `x-forwarded-for` nem `x-real-ip` (ausente, vazia, `none` ou outro valor), ou quando `TRUSTED_PROXY_HOPS` é inválido
     (o mesmo critério de `config/env.ts`: vazio = padrão 1; senão inteiro de 1 a 5 — inválido faria o app subir respondendo
     500, achado da revisão do #30); fora de produção, ou com política válida, devolve `null`.
-- **Gancho de inicialização:** `src/instrumentation.ts` (`register()`, convenção do Next). No runtime Node, se a regra
+- **Gancho de inicialização:** `src/instrumentation.ts` (`register()`, convenção do Next), que chama `registerNode()` de
+  `src/instrumentation-node.ts` só dentro de `if (process.env.NEXT_RUNTIME === "nodejs")` (#172: o código só de Node fica fora do
+  pacote edge). No runtime Node, se a regra
   devolver mensagem, escreve a mensagem no log de erro e encerra o processo com código 1, antes de atender qualquer
   requisição.
   - Por que encerrar o processo e não só lançar erro: no Next 15.5, o `register()` roda na inicialização porque o construtor

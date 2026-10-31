@@ -1,0 +1,69 @@
+# Atualização do servidor de produção para a main e9720dc (#149 CP-07: saldo do Mercado Pago e cartão de débito pagam o pedido; held_method persistente) — 25/10/2026
+# Autorizado em 25/10/2026, frase escrita do dono no chat do Arquiteto 9: "Autorizo atualizar o servidor da loja para a main e9720dc (aceitar saldo do Mercado Pago e cartão de débito). O pagamento continua DESLIGADO."
+# Coletado em 25/10/2026, ~18:45–18:55 (Brasília). scripts/deploy sem mudança desde 9b7c59b (comandos NÃO reinstalados); 1 migration nova aditiva (20261031090000_payment_method_account_money).
+# Sem IP, senha, chave ou token neste arquivo.
+
+## 0. Antes (leitura)
+commit em produção: 9b7c59b3a457
+comandos de: 9b7c59b3a457
+ALERTAs: 
+no server running on /tmp/tmux-1000/default
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+observações do pedido nº 2:
+185032438945 | linked | ok_homologation_live_mode_not_homologated,is_test_not_homologated | rejected | t
+185032688239 | held_method | account_money:account_money | refunded | f
+
+## 1. infinity-atualizar e9720dc (em tmux; linhas principais)
+em produção: 9b7c59b  →  novo: e9720dc
+backup do banco (migrations em /opt/infinity/backups/de-9b7c59b-para-e9720dc-20261025-184541.dump.migrations): /opt/infinity/backups/de-9b7c59b-para-e9720dc-20261025-184541.dump 
+51 migrations found in prisma/migrations
+Applying migration `20261031090000_payment_method_account_money`
+The following migration(s) have been applied:
+migrations/
+    └─ migration.sql
+All migrations have been successfully applied.
+esperando /api/health. OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+
+## 2. De fora (pelo Cloudflare)
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":11,"time":"2026-10-25T21:48:50.977Z"} [2
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## 3. Por dentro
+commit em produção: e9720dcb8d6c
+ALERTAs: 
+app running Up 29 seconds (healthy)
+backup running Up 29 seconds
+db running Up 2 hours (healthy)
+worker running Up 30 seconds
+worker: 14 job.ok, 0 job.error
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+no server running on /tmp/tmux-1000/default
+enum: pix,credit_card,debit_card,boleto,account_money
+obs 185032438945 | linked | ok_homologation_live_mode_not_homologated,is_test_not_homologated | rejected | t
+obs 185032688239 | held_method | account_money:account_money | refunded | f
+pedido 1 | awaiting_payment
+pedido 2 | cancelled
+pagamentos: 1
+✔ READY   Melhor Envio — produção
+✔ READY   Migrations aplicadas — 51 aplicada(s)
+! WARNING Checkout Pro sem pendências — 1 sessão(ões) com criação não confirmada (pode existir link pagável — não ofereça outro); 1 cobrança(s) RETIDA(S) sem efeito (iden
+Resultado: BLOCKED FOR PRODUCTION
+
+# Pedido nº 2 (compra-teste 1): a cobrança de saldo 185032688239 segue held_method SEM pagamento ligado (provider_status refunded = o dono estornou no painel do MP); nenhum pagamento novo; pedido cancelado (reserva vencida). A trava held_sticky_method só aparece se a cobrança for consultada de novo e a regra nova a ligaria — com o pedido cancelado e a cobrança estornada, nada a ligar.

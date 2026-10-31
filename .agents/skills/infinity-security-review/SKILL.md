@@ -30,9 +30,9 @@ a revisão parte de **todos** os objetivos do atacante (§2.1).
 | `docs/06-riscos-e-bugs/RISK_REGISTER.md` | R-xx abertos e mitigados — o estado real |
 | `docs/07-lancamento/LAUNCH_READINESS.md` | o que trava o lançamento |
 | `config/roles.ts`, `config/admin-actions.ts`, `config/admin-action-impact.ts` | papéis e permissões; catálogo de ações (`ADMIN_ACTIONS`: textos, classe, permissão); registro `ACTION_IMPACT` (toda server action do painel classificada) |
-| `config/security-headers.ts`, `config/env.ts`, `src/lib/runtime-env.ts`, `src/instrumentation.ts` | cabeçalhos/CSP; presença dos segredos (`env.ts`); recusa de segredo fraco/público no boot (`runtime-env.ts` + `instrumentation.ts`, R-85) |
+| `config/security-headers.ts`, `config/env.ts`, `src/lib/runtime-env.ts`, `src/instrumentation.ts` + `src/instrumentation-node.ts` (código só de Node, importado só dentro de `if (process.env.NEXT_RUNTIME === "nodejs")` — #172) | cabeçalhos/CSP; presença dos segredos (`env.ts`); recusa de segredo fraco/público no boot (`runtime-env.ts` + `instrumentation.ts`, R-85) |
 | `src/lib/rate-limit.ts`, `src/lib/client-ip.ts`, `src/lib/crypto.ts` | limites, IP confiável, cifra e assinaturas |
-| `src/modules/ops/readiness.ts` | relatório de prontidão (`pnpm ops:readiness`, gate do procedimento de lançamento); o que impede o app de subir sozinho é o `instrumentation.ts` |
+| `src/modules/ops/readiness.ts` | relatório de prontidão (`pnpm ops:readiness`, gate do procedimento de lançamento); o que impede o app de subir sozinho é o `instrumentation.ts` (via `registerNode()` do `instrumentation-node.ts`) |
 
 ## 2. "Se o atacante conseguir X, até onde ele chega?"
 
@@ -60,7 +60,7 @@ prova**. "Deveria" não é resposta. Se não houver teste, isso é achado.
 | a **senha de um funcionário** | limite de tentativas por conta e por IP confiável; papel mínimo; ações críticas pedem **reautenticação**; 2FA para administrador | `src/lib/auth.ts`, `config/roles.ts`, `src/lib/rate-limit.ts` | R-02 (sem 2FA); reautenticação nas ações críticas ainda não existe (R-15 cobre só conceder papel `admin`) |
 | o **painel aberto num PC** | sessão do painel expira; ações críticas pedem reautenticação; nada no painel mostra segredo | sessão do Auth.js (`src/lib/auth.ts`), `config/admin-action-impact.ts` | R-14 (sessão de 8 h sem revogação sob demanda), R-02 |
 | uma **sessão roubada** (cookie) | cookie `httpOnly`, `Secure`, `SameSite`; sessão revogável; "derrubar todas as sessões" existe e funciona | `src/lib/auth.ts`, `src/lib/customer-session.ts` | R-14 (sem "sair de todos" nem lista de aparelhos); comando de emergência |
-| o **servidor** | segredos só no env; produção recusa segredo fraco/público (R-85) e pagamento em modo teste | `src/lib/runtime-env.ts` + `src/instrumentation.ts` (recusa no boot), `config/env.ts` (presença) | R-77 (rotação), R-04 |
+| o **servidor** | segredos só no env; produção recusa segredo fraco/público (R-85) e pagamento em modo teste | `src/lib/runtime-env.ts` + `src/instrumentation.ts`/`src/instrumentation-node.ts` (recusa no boot), `config/env.ts` (presença) | R-77 (rotação), R-04 |
 | o **banco** | nenhum segredo de pagamento no banco; tokens de integração **cifrados** (AES-256-GCM em `integrations.config_encrypted`); senhas só com hash forte; códigos só como HMAC | `prisma/schema.prisma`, `src/lib/crypto.ts`, `marketplace.service.ts` | R-77 |
 | o **backup** | backup cifrado e fora do servidor; não contém o `MP_ACCESS_TOKEN` | R-04 no `RISK_REGISTER.md`, scripts de backup | R-04 |
 | **apagar ou sequestrar os dados** (cifrar o banco e pedir resgate) | backup fora do servidor, que o servidor não consegue apagar nem sobrescrever; **restauração testada** com data; painel sem "apagar em massa" sem reautenticação | R-04, plano de emergência | R-04, restauração testada |

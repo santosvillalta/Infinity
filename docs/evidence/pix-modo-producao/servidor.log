@@ -1,0 +1,14 @@
+# Compra-teste com Pix no MODO PRODUÇÃO (loja fechada pela senha da porta) — 25/10/2026, main c69627f
+# Autorizado (dono, chat do Arquiteto 9): "Autorizo ligar o pagamento no MODO PRODUÇÃO com a loja fechada pela senha da porta e fazer 1 compra-teste real de R$ 2,00 paga com Pix, com retirada, paga por mim, em 25/10/2026; depois estorno pelo painel do Mercado Pago e o pagamento volta a ficar desligado."
+# Só leitura do banco; sem token, sem dado do comprador. Id da cobrança truncado.
+
+- dono: infinity-pagamento producao (PRODUCAO-TESTE) → ALERTA-pagamento-producao-teste
+- 1ª tentativa (pedido nº 5): o MP travou 'Gerar código' com o comprador logado na conta da PRÓPRIA loja; o dono saiu da conta → pedido nº 5 ficou aguardando (vence sozinho)
+- pedido nº 6: R$ 2,00, retirada; sessão open, env_check=match (valores de produção K6); pago às 22:55:29
+- cobrança 1861…766: bank_transfer/pix, approved/accredited → linked; live_mode=true, is_test=false
+- técnico: infinity-pagamento desligar às ~22:57 → DESLIGADO (arquivo e loja rodando); ALERTA removido
+- dono estornou pelo painel do MP; às 23:01 (só leitura):
+  pedido 6 | refunded | linked | refunded | refunded | pix | 200 | t | f
+4 webhooks válidos
+
+Provado com o MP real e a credencial de produção: Pix (este), cartão de crédito e saldo (pedidos nº 3–4, modo homologação), webhook assinado, estorno pelo painel lido pela loja. K5 (conciliação por relatório) segue pendente.

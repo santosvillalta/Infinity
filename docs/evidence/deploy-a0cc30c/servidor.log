@@ -1,0 +1,48 @@
+# Servidor de produção na main a0cc30c (#155 abertura: nginx-fase.sh + aop-certificado.sh), loja FECHADA, sem AOP — 26/10/2026 ~01:55
+# Autorização condicional do dono (chat do Arquiteto 9): "Autorizo: depois que os testes do PR #155 passarem, a revisão não tiver nada grave e o PR entrar na main, atualizar o servidor para essa main e reinstalar os comandos. A loja continua FECHADA. Não abrir sem mim."
+# Condição conferida: CI 40268414321 (e2692f6) verify-db/static/e2e = success; árvore de código da main = a testada. Sem IP/segredo.
+
+antes: c69627f8091b comandos c69627f8091b ALERTAs: 
+No arquivo: PRODUÇÃO
+
+origin/main: a0cc30c4
+comandos instalados e conferidos (sha256) contra a0cc30c49f01
+deploy: 1 windows (created Mon Oct 26 01:55:16 2026)
+
+em produção: c69627f  →  novo: a0cc30c
+backup do banco (migrations em /opt/infinity/backups/de-c69627f-para-a0cc30c-20261026-015518.dump.migrations): /opt/infinity/backups/de-c69627f-para-a0cc30c-20261026-015518.dump 
+No pending migrations to apply.
+esperando /api/health OK
+esperando o worker (job.ok) OK (13 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+
+## De fora
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":7,"time":"2026-10-26T04:57:35.561Z"} [20
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## Por dentro (site: 1 linha auth_basic, 0 ssl_verify_client = fechado, sem AOP)
+commit: a0cc30c49f01 comandos a0cc30c49f01 ALERTAs: 
+aop-certificado.sh
+nginx-fase.sh
+1
+app running backup running db running worker running 
+No arquivo: PRODUÇÃO
+Na loja rodando: igual ao arquivo
+✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_TARGET ausente — configure o destino
+✖ BLOCKED Alertas de operação [R-23] — ALERTS_CONFIGURED_AT ausente — defina a data (AAAA-MM-DD) só depois de 
+✖ BLOCKED Backup do dia fora do servidor (banco + arquivos) [R-04] — nenhum backup fora do servidor registrado
+✖ BLOCKED Backups guardados no máximo 12 meses (LGPD) [R-08 D-11] — sem destino de backup configurado (BACKUP_
+Resultado: BLOCKED FOR PRODUCTION

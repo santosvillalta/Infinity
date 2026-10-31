@@ -43,4 +43,19 @@ describe("prontidão × política antes de ligar o Google (B-4 da auditoria de 2
     expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("READY");
     expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on", NEXT_PUBLIC_SITE_URL: "http://loja.exemplo.com.br" }))?.status).toBe("BLOCKED");
   });
+
+  // 31/10/2026: a política publicada passou a citar o Google DRIVE (cópias de segurança) — a palavra "Google" sozinha não prova
+  // que o parágrafo do LOGIN com o Google foi publicado
+  it("política que só cita o Google Drive (backup) → BLOCKED; a frase do login com o Google → READY", async () => {
+    await policy("As cópias de segurança são criptografadas e guardadas no Google Drive (Google). O Google guarda o arquivo, mas não consegue abri-lo.");
+    const d = await google({ CUSTOMER_GOOGLE_SIGNIN: "on" });
+    expect(d?.status).toBe("BLOCKED");
+    expect(d?.detail).toMatch(/login com o Google/);
+    await policy("Login com o Google: se você entrar com o Google, ele confirma o seu e-mail e nos envia esse e-mail e o seu nome.");
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("READY");
+    await policy("Você pode fazer login com o Google na página Minha conta.");
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("READY");
+    await policy("<p>Se você entrar com o&nbsp;<strong>Google</strong>, ele confirma o seu e-mail.</p>");   // HTML partindo a frase
+    expect((await google({ CUSTOMER_GOOGLE_SIGNIN: "on" }))?.status).toBe("READY");
+  });
 });
