@@ -202,6 +202,36 @@ describe("PR 2 — o cliente e a LGPD", () => {
     expect(JSON.stringify((eb!.arquivo as unknown as { perguntas: unknown[] }).perguntas)).not.toContain(A.email);
   });
 
+  it("M-2 da revisão do #171: pergunta PENDENTE sem decisão há mais de 90 dias (pelo created_at) é encerrada e o texto apagado; a recente fica", async () => {
+    const old = await ask(A.id, { body: "Pergunta esquecida na fila há muito tempo?" }); Q.resetQuestionLimitersForTests(A.id);
+    const fresh = await ask(A.id, { body: "Pergunta recente na fila de espera?" });
+    const long = new Date(Date.now() - (productQuestions.retentionDays + 10) * 86_400_000);
+    await db.productQuestion.update({ where: { number: BigInt(old.number) }, data: { createdAt: long, updatedAt: new Date() } });
+    const prev = process.env.PRIVACY_RETENTION; process.env.PRIVACY_RETENTION = "on";
+    try { await runRetention({}); } finally { process.env.PRIVACY_RETENTION = prev; }
+    const o = await byNumber(old.number);
+    expect(o).toMatchObject({ status: "removed", body: REMOVED_TEXT });
+    expect(o.decidedAt).toBeTruthy();
+    expect(await byNumber(fresh.number)).toMatchObject({ status: "pending", body: "Pergunta recente na fila de espera?" });
+    expect(await Q.pendingQuestionsCount()).toBe(1);
+  });
+
+  it("B-6 da revisão do #171: produto despublicado esconde a pergunta publicada; 'minhas perguntas' não traz as de outra pessoa", async () => {
+    const r = await ask(A.id, { body: "Pergunta publicada que deve sumir?" }); const q = await byNumber(r.number);
+    await Q.answerAndPublish(agent, { id: q.id, answer: "Resposta pública.", version: q.version });
+    expect((await publicQuestions(slug)).items.some((i) => i.question === "Pergunta publicada que deve sumir?")).toBe(true);
+    await db.product.update({ where: { id: ctx.productId }, data: { status: "draft" } });
+    try { expect((await publicQuestions(slug)).items.some((i) => i.question === "Pergunta publicada que deve sumir?")).toBe(false); }
+    finally { await db.product.update({ where: { id: ctx.productId }, data: { status: "active" } }); }
+    expect((await Q.listMyQuestions(B.id)).some((m) => m.number === r.number)).toBe(false);
+  });
+
+  it("B-6 da revisão do #171: 'responder em particular' exige também support.reply (só product_feedback.moderate não basta)", async () => {
+    const r = await ask(A.id); const q = await byNumber(r.number);
+    await expect(Q.moveQuestionToPrivate(withPerms(["product_feedback.moderate"]), { id: q.id, version: q.version })).rejects.toThrow();
+    expect((await byNumber(r.number)).status).toBe("pending");
+  });
+
   it("guarda (§6): texto recusado/levado ao particular sai 90 dias depois da DECISÃO; publicada e recente ficam", async () => {
     const r1 = await ask(A.id); Q.resetQuestionLimitersForTests(A.id); const r2 = await ask(A.id, { body: "Tem garantia de quanto tempo?" }); Q.resetQuestionLimitersForTests(A.id);
     const r3 = await ask(A.id, { body: "Aceita varredura de 1/16 também?" });

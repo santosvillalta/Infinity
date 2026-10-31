@@ -439,10 +439,15 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
       (lim) => db.$executeRaw`DELETE FROM customer_login_events WHERE id IN (SELECT id FROM customer_login_events WHERE created_at < ${c.loginIp} LIMIT ${lim})`);
     // perguntas públicas (sem arquivo): o texto de quem perguntou sai 90 dias depois da decisão (data do EVENTO `decided_at`, nunca updated_at — V-57).
     // A pergunta PUBLICADA não entra: fica na loja enquanto o produto existir (o cliente apaga quando quiser).
+    // M-2 da revisão do #171: a PENDENTE que nunca recebeu decisão também tem prazo — 90 dias pelo created_at (data do evento); ela é
+    // encerrada como "apagada" (nunca foi à loja) com o texto removido, e sai da fila do painel.
     await bulk(b, counts.productQuestions,
-      () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_questions WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion}`),
-      (lim) => db.$executeRaw`UPDATE product_questions SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_questions
-        WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion} LIMIT ${lim})`);
+      async () => (await n(db.$queryRaw`SELECT count(*)::int AS n FROM product_questions WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion}`))
+        + (await n(db.$queryRaw`SELECT count(*)::int AS n FROM product_questions WHERE status = 'pending' AND created_at < ${c.productQuestion}`)),
+      async (lim) => (await db.$executeRaw`UPDATE product_questions SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_questions
+        WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion} LIMIT ${lim})`)
+        + (await db.$executeRaw`UPDATE product_questions SET status = 'removed', body = ${REMOVED_TEXT}, decided_at = now(), version = version + 1, updated_at = now()
+          WHERE id IN (SELECT id FROM product_questions WHERE status = 'pending' AND created_at < ${c.productQuestion} LIMIT ${lim})`));
     // avaliações: texto OCULTO há mais de 24 meses (data do EVENTO `text_hidden_at`, nunca updated_at); nota e nome ficam
     await bulk(b, counts.reviewHiddenText,
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_reviews WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText}`),

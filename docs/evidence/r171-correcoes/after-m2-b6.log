@@ -1,0 +1,2 @@
+→ 82     const q = await tx.productQuestion.create(
+      Tests  20 passed (20)

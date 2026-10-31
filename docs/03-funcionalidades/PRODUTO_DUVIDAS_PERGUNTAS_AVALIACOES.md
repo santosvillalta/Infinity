@@ -276,6 +276,7 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
     bloqueia.
 - **Guarda** (`privacy-retention.service.ts`):
   - pergunta recusada ou levada ao particular: o texto é limpo depois de **90 dias**;
+  - pergunta que ficou **90 dias pendente** sem decisão (pelo `created_at`): é encerrada como apagada e o texto é limpo (M-2 da revisão do #171);
   - texto de avaliação oculto: limpo depois de **24 meses** (o mesmo prazo das conversas);
   - publicado: fica enquanto o produto existir.
 

@@ -22,7 +22,9 @@ function digitRuns(s: string): number[] {
   const runs: number[] = []; let digits = 0; let inRun = false;
   for (const ch of s) {
     if (ch >= "0" && ch <= "9") { digits++; inRun = true; continue; }
-    if (inRun && " .-()+/".includes(ch)) continue;
+    // M-1 da revisão do #171: "/" NÃO continua a sequência — telefone não usa barra, e data (30/10/2026) e medida (1000/1000) usam.
+    // O CNPJ com barra tem regex própria (CNPJ).
+    if (inRun && " .-()+".includes(ch)) continue;
     if (inRun) { runs.push(digits); digits = 0; inRun = false; }
   }
   if (inRun) runs.push(digits);

@@ -21,7 +21,7 @@ function ago(d: Date, now: Date) {
 }
 const STATUS: Record<QuestionStatus, { label: string; tone: "neutral" | "success" | "warning" | "info" | "danger" }> = {
   pending: { label: "Para responder", tone: "warning" }, published: { label: "Publicada", tone: "success" }, private: { label: "Respondida em particular", tone: "info" },
-  rejected: { label: "Recusada", tone: "neutral" }, removed: { label: "Apagada pelo cliente", tone: "neutral" }, unpublished: { label: "Tirada da loja", tone: "neutral" },
+  rejected: { label: "Recusada", tone: "neutral" }, removed: { label: "Apagada (pelo cliente ou pelo prazo)", tone: "neutral" }, unpublished: { label: "Tirada da loja", tone: "neutral" },
 };
 
 function Reasons({ name }: { name: string }) {

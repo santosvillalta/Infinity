@@ -1,0 +1,5 @@
+→ 82     const q = await tx.productQuestion.create(
+   × PR 2 — o cliente e a LGPD > M-2 da revisão do #171: pergunta PENDENTE sem decisão há mais de 90 dias (pelo created_at) é encerrada e o texto apagado; a recente fica 388ms
+     → expected { …(17) } to match object { status: 'removed', …(1) }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 19 passed (20)

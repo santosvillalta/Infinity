@@ -29,7 +29,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: P
 
     <section aria-labelledby="baixar-t" className={box}>
       <h2 id="baixar-t" className="flex items-center gap-2 text-lg font-semibold"><Download className="h-5 w-5" aria-hidden />Baixar meus dados</h2>
-      <p className="mb-5 mt-1 text-sm text-st-muted">Um arquivo com o que a sua conta mostra: cadastro, endereços, pedidos, orçamentos e conversas (o CPF/CNPJ só com o final). O texto é fácil de ler; o formato aberto serve para levar a outro lugar. Para baixar, mandamos um código ao seu e-mail, e um aviso sempre que o arquivo é baixado. O arquivo completo, com o documento inteiro e as anotações da equipe, é pedido pelo atendimento, que o confere antes de enviar.</p>
+      <p className="mb-5 mt-1 text-sm text-st-muted">Um arquivo com o que a sua conta mostra: cadastro, endereços, pedidos, orçamentos, conversas, as perguntas e as avaliações que você fez nos produtos (o CPF/CNPJ só com o final). O texto é fácil de ler; o formato aberto serve para levar a outro lugar. Para baixar, mandamos um código ao seu e-mail, e um aviso sempre que o arquivo é baixado. O arquivo completo, com o documento inteiro e as anotações da equipe, é pedido pelo atendimento, que o confere antes de enviar.</p>
       <DownloadDataForm notice={notice} />
     </section>
 
@@ -44,7 +44,8 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: P
       <h2 id="excluir-t" className="flex items-center gap-2 text-lg font-semibold"><Trash2 className="h-5 w-5" aria-hidden />Excluir minha conta</h2>
       <div className="mb-5 mt-1 grid gap-2 text-sm text-st-muted">
         <p>A exclusão acontece <strong className="text-st-ink">{privacyAccount.deletion.graceDays} dias</strong> depois do pedido. Até lá, você pode cancelar aqui ou pelo link que mandamos por e-mail.</p>
-        <p><strong className="text-st-ink">O que apagamos:</strong> do seu cadastro, o nome, o telefone, o CPF/CNPJ, os endereços salvos, a senha e o acesso pelo site. Suas mensagens viram “removido a pedido do titular”.</p>
+        <p><strong className="text-st-ink">O que apagamos:</strong> do seu cadastro, o nome, o telefone, o CPF/CNPJ, os endereços salvos, a senha e o acesso pelo site. Suas mensagens viram “removido a pedido do titular”, e as perguntas que ainda não tinham resposta são apagadas.</p>
+        <p><strong className="text-st-ink">O que continua na loja, sem o seu nome:</strong> as perguntas já respondidas e as avaliações que você publicou (a avaliação passa a aparecer como “Cliente da Infinity”), sem ligação com você ou com o pedido. Se não quiser que fiquem, apague cada uma em “Perguntas” e “Avaliações” antes de pedir a exclusão.</p>
         <p><strong className="text-st-ink">O que fica guardado:</strong> os pedidos e as notas fiscais, com o nome, o CPF/CNPJ e o endereço da compra, até o fim do 5º ano depois da compra, sem acesso pelo site, porque a lei exige.</p>
         <p>Com pedido em andamento, pagamento a confirmar, devolução ou conversa aberta, não dá para pedir a exclusão agora: quando tudo terminar (e passados 7 dias da entrega), peça aqui. Se algo começar durante os 7 dias, a exclusão não é feita e avisamos você.</p>
         {del?.lastBlockedAt && !del.pending && <p className="text-amber-900 dark:text-amber-200">O último pedido de exclusão, em {fmt(del.lastBlockedAt)}, não foi concluído porque havia algo em andamento. Você pode pedir de novo.</p>}
