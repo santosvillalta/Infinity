@@ -25,6 +25,7 @@ import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { guestShelfHoldExceeded } from "./guest-hold";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -147,6 +148,8 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   const { packages, subtotalCents } = await packagesForCart(cartToken);
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
   const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
+  // R-181: total ≤ 0 não vira pedido (o pagamento online não aceita R$ 0,00) — o cliente sabe aqui, antes de "Finalizar"
+  if (cart.subtotalCents - cart.discountCents + s.shippingCents <= 0) return { ...base, ready: false, issues: [...issues, NOTHING_TO_PAY], shipping: null, couponNotice: null, totalCents: null };
   return { ...base,
     shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
     // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
@@ -155,6 +158,8 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
 }
 
 export const FREE_SHIPPING_COUPON_NOT_QUOTED = "O frete grátis do cupom vale só para entregas com frete calculado no site. Nesta entrega, o frete é combinado depois.";
+/** R-181: pedido sem valor a pagar — recusado na revisão e no pedido, sem gastar o cupom nem reservar estoque. */
+export const NOTHING_TO_PAY = "O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.";
 
 /**
  * R-148: cupom de frete grátis — a MESMA conta na revisão e no pedido (o `expected` bate). Só frete COTADO vira zero e
@@ -288,6 +293,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (couponNotApplied) couponCode = null;
       const shippingCents = ship.shippingCents;
       const totalCents = subtotalCents - discountCents + shippingCents;
+      // R-181: R$ 0,00 não tem como ser pago (o Checkout Pro recusa) — recusa antes de gravar: o cupom não é gasto e nada é reservado
+      if (totalCents <= 0) throw new CheckoutBlockedError([NOTHING_TO_PAY]);
       // o cliente revisou valores do servidor; se algo mudou desde então, recusa (nada é gravado) em vez de cobrar diferente
       const changed = compareWithExpected(input.expected, { lines: items.map((i) => ({ offerId: i.offerId!, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), shippingCents, totalCents });
       if (changed) throw changed;
@@ -334,6 +341,11 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
         const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
         if (quantity > stock.available && !(allowBackorderAll && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
         await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
+      }
+      // R-180: sem conta, os pedidos não pagos seguram juntos só parte da prateleira (os produtos já estão travados; a soma inclui esta reserva)
+      if (!customerId) {
+        const over = await guestShelfHoldExceeded(tx, cart.items.map((c) => ({ productId: c.offer.productId, minQty: c.offer.minQty, packQty: c.offer.packQty })));
+        if (over.length) throw new CheckoutBlockedError(over.map((p) => `${p.name}: sem entrar na conta, dá para reservar só parte do estoque deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar esta quantidade.`));
       }
 
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
@@ -453,6 +465,8 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       && Array.isArray(snap.items) && snap.items.length === quote.items.length
       && quote.items.every((qi) => snap.items!.some((si) => si.id === qi.id && si.quantity === qi.quantity && si.unitPriceCents === qi.unitPriceCents));
     if (!same) throw new ValidationError("Os valores do orçamento não conferem com os aprovados pelo cliente. Reabra para análise e envie de novo para nova aprovação.", "status");
+    // R-181: total R$ 0,00 viraria pedido impagável (o Checkout Pro recusa valor 0) — nada é gravado
+    if (subtotalCents - discountCents + shippingCents <= 0) throw new ValidationError("O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.", "status");
     // R-102 (A2, decisão do dono): o frete do orçamento é um valor DEFINIDO pela equipe — 0 é retirada ou frete por conta do
     // cliente, nunca "Grátis". `quoted` mostra "R$ 0,00"; o frete grátis do checkout comum (`free`) não muda
     const shippingStatus = "quoted" as const;

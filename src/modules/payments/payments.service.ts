@@ -17,6 +17,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canTransition } from "@config/order-status";
 import { paymentsConfig, UNCONFIRMED_CREATION } from "@config/payments";
 import { releaseOrder, cancelOrderStock, allocateOrderStock } from "@/modules/inventory/inventory.service";
+import { guestReacquireExceeded } from "@/modules/checkout/guest-hold";
 import { openPaymentException, resolveExceptionsForRefundedPayment } from "./payment-exceptions.service";
 import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadopago-gateway";
 import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-gateway";
@@ -467,6 +468,8 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
     // estoque revalidado ANTES de cobrar: a reserva pode ter expirado desde o checkout (ou desde a tentativa recusada)
     const stock = await allocateOrderStock(tx, order.id, "reserve");
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
+    // R-180: a mesma regra da abertura do Checkout Pro — reserva vencida realocada de pedido sem conta respeita o teto do checkout
+    if (await guestReacquireExceeded(tx, order.id, stock.reacquired)) throw new StockUnavailableForPaymentError();
     if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
     const id = randomUUID();
     const payment = await tx.payment.create({ data: { id, orderId: order.id, gateway: gateway.id, method: input.method, status: "pending", amountCents: order.totalCents,

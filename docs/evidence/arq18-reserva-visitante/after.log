@@ -1,0 +1,57 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-reserva-visitante.test.ts
+◇ injected env (4) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar só parte do estoque deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar esta quantidade.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto
+R-180 2º visitante: CheckoutBlockedError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+R-180 concorrência: [ 'CheckoutBlockedError', 'aceito' ]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ✓ tests/db/arq18-reserva-visitante.test.ts (8 tests) 24438ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 1125ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 2586ms
+   ✓ R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 2484ms
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 1617ms
+   ✓ R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 2358ms
+   ✓ R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 1610ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 1103ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 798ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  19:07:55
+   Duration  38.42s (transform 5.48s, setup 138ms, collect 12.12s, tests 24.44s, environment 1ms, prepare 764ms)
+

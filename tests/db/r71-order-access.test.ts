@@ -47,7 +47,8 @@ beforeAll(async () => {
   await setChannelPrice(admin, { channelCode: "site", offerId: off100, regularPriceCents: 4975 });
   await addImage(admin, pix, { url: "/u.jpg" });
   await updateProduct(admin, pix, { weightGrams: 200, heightMm: 50, widthMm: 100, lengthMm: 150 });
-  await recordMovement(admin, { productId: pix, type: "in_", quantity: 1000 });
+  // R-180: vários pedidos SEM CONTA não pagos de 100 un.; o teto "sem conta" é metade do físico — estoque folgado para não esbarrar nele
+  await recordMovement(admin, { productId: pix, type: "in_", quantity: 100_000 });
   await setProductStatus(admin, pix, "active");
 });
 afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
