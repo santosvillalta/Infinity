@@ -12,8 +12,10 @@
 > **Decisões do dono de 31/10/2026** (D-1 a D-11) estão na §14 e já foram aplicadas no texto. A mais importante é a D-6: os
 > anúncios com 9.999 são de **revenda sob encomenda, sem estoque físico** → a Etapa 2 vale **só** para o que tem estoque
 > físico (§7.0).
-> Riscos novos: **R-158 a R-174** (§12), números reservados pela coordenação em 31/10/2026 (eram R-158 a 17, na
-> mesma ordem). As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
+> Riscos novos: **R-158 a R-174** (§12), números reservados pela coordenação em 31/10/2026 (eram R-PROVISÓRIO-1 a 17, na
+> mesma ordem).
+> **Revisão independente** (Fable 5.1, em `ae3105d3`): APROVADO COM RESSALVAS (0 bloqueante, 2 altas, 8 médias, 9 baixas).
+> As correções estão no texto, cada uma marcada com o código do achado (A-1, A-2, M-1…M-8, B-1…B-9); resumo na §17. As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
 
 ---
 
@@ -74,12 +76,18 @@ Lacunas que este plano fecha:
    logística. Para estoque isso é errado (§4).
 6. **Venda do ML não mexe no estoque da Infinity.** `applyMercadoLivreSales` cria `channel_orders` (Financeiro) mas **nenhum**
    movimento de estoque. Hoje isso é correto (os estoques são separados); na Etapa 2 deixa de ser.
-7. **Chave de idempotência dos pedidos pode não casar** entre a planilha antiga (número com `-A/-B`) e a API (`order.id` e
-   `pack_id`): a mesma venda pode entrar duas vezes no Financeiro (R-163).
+7. **Chave de idempotência dos pedidos pode não casar** entre a planilha antiga e a API. O sufixo `-A/-B` não é o problema
+   (`baseOrderId()` o tira nos dois caminhos); a dúvida é se o número da planilha é o `order.id` ou o `pack_id` do ML. Se for
+   o `pack_id`, a mesma venda pode entrar duas vezes no Financeiro (R-163).
 8. A importação pela API grava `imported_from = "spreadsheet"` (`imports.service.ts`), o que confunde a origem.
-9. O adapter usa o multiget **`/items?ids=`, em descontinuação desde 25/10/2026** (substituto `/items/bulk`), e lê o SKU de
-   `seller_custom_field`, quando o oficial é o atributo `SELLER_SKU` (§4.5). Mesmo a leitura de hoje pode já estar quebrada
-   ou vinculando errado (R-171).
+9. O adapter usa o multiget **`/items?ids=`, em descontinuação desde 25/10/2026** (substituto `/items/bulk`), e, nos
+   anúncios, lê o SKU **só** de `seller_custom_field`, quando o oficial é o atributo `SELLER_SKU` (§4.5; nos pedidos a ordem já
+   está certa: `seller_sku` antes). `seller_custom_field` continua documentado e pode ser o que o dono preencheu, então a
+   correção é `SELLER_SKU` **com reserva** em `seller_custom_field` e selo "código divergente" quando os dois existirem e
+   diferirem. Mesmo a leitura de hoje pode já estar falhando ou vinculando errado (R-171).
+10. Outros achados da revisão no adapter atual: chama `/users/me` **a cada página** (uma chamada a mais por página);
+    `listOrders` filtra por data de **criação**, então nunca veria um cancelamento ou pagamento posterior (o plano troca para
+    data de atualização — §5.2); a tela Integrações chama o ML a cada abertura (§5.4).
 
 O plano **reaproveita** tudo o que existe (porta, adapter, service, tabelas, telas) e acrescenta; não cria uma segunda fonte
 de verdade.
@@ -213,8 +221,9 @@ Base: `https://developers.mercadolivre.com.br/pt_br/…` (abreviado abaixo como 
   ao comprador. — [`…/pt_br/termos-e-condicoes`](https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes), [`…/pt_br/boas-praticas-para-usar-a-plataforma`](https://developers.mercadolivre.com.br/pt_br/boas-praticas-para-usar-a-plataforma)
 
 ### 4.9 Consequências para o desenho (resumo)
-1. Escopos: Etapa 1 com **leitura + `offline_access`**; **escrita** só quando a Etapa 2 for ligar (o dono reconecta e
-   autoriza o escopo novo — menos poder enquanto só se lê).
+1. Escopos: Etapa 1 com o app configurado só com **leitura + `offline_access`**; **escrita** só quando a Etapa 2 for ligar.
+   O escopo é **configuração do app no DevCenter**, não um parâmetro do pedido de autorização (não há `scope` por
+   requisição): ligar a escrita = editar o app e reconectar (B-9).
 2. Webhook só como aviso (§5.3); `missed_feeds` **a cada hora** (guarda 2 dias) e `poll` por **data de atualização** a cada
    10 min; cancelamentos conferidos por `GET /orders/{id}` dos pedidos abertos, porque a busca esconde cancelados.
 3. **No Brasil, sem multiorigem, não há escrita de estoque com controle de versão** (`selling_address` não é editável em
@@ -224,7 +233,36 @@ Base: `https://developers.mercadolivre.com.br/pt_br/…` (abreviado abaixo como 
    modelo antigo com variações: **sempre enviar todas as variações** relidas na hora, ou nenhuma.
 5. Preço: tratar "200 com preço ignorado" e `item.price.not_modifiable` como **não aplicado**; confirmar só relendo
    `/items/{id}/sale_price`.
-6. Adapter atual precisa migrar para `/items/bulk` e `SELLER_SKU` **antes** de qualquer uso (R-171).
+6. Adapter atual precisa migrar para `/items/bulk` e `SELLER_SKU` (com reserva em `seller_custom_field`) **antes** de
+   qualquer uso (R-171).
+7. **Quantidade "referencial"** (M-6): a página `itens-e-buscas` diz que, nos recursos **públicos**, `available_quantity` vem
+   em faixas (`RANGO_1_50` ⇒ 1, `RANGO_51_100` ⇒ 50…). **Não verificado** se, com o token do próprio vendedor, `/items/bulk`
+   devolve o número exato. Até provar: o teste de contrato do E1-b lê um anúncio próprio com quantidade 7 e confere se volta 7;
+   o espelho grava `external_stock_is_exact`; se vier em faixa, a conciliação e a confirmação de envio da Etapa 2 **não**
+   comparam números (só "zero × não zero") e o painel mostra "quantidade aproximada do ML".
+
+### 4.10 Conferência cruzada (pesquisador × revisão independente, B-8)
+
+Duas leituras independentes da documentação oficial em 31/10/2026: a do pesquisador deste plano e a da revisão (Fable 5.1,
+pelo navegador interno, 7 páginas).
+
+**Confirmadas pelas duas:** access token 6 h; refresh de uso único, novo a cada renovação, 6 meses; 4 meses sem chamada
+invalida; renovar o Secret invalida; administrador obrigatório (`invalid_operator_user_id`); PKCE opcional e obrigatório se
+ligado, S256; `redirect_uri` exato; `invalid_grant`; `/items?ids=` descontinuado (prazo 25/10/2026) e `/items/bulk`
+(`status_code`, `body.`); multiget máx. 20; `limit` máx. 100; `scan`/`scroll_id` 5 min; `SELLER_SKU` oficial em `/items` e
+`/orders`; PUT de variações apaga a não enviada; `x-version` (400 sem, 409 velho); `selling_address` editável só em MLA/MLC;
+`seller_warehouse` com `PUT /user-products/{id}/stock/type/seller_warehouse`; automatização de preço desde 18/03/2026 (400
+`item.price.not_modifiable`; 200 com `cause_id 502`); busca do vendedor filtra cancelados; pedidos por 12 meses; 206 +
+`X-Content-Missing`; `sale_fee`; `pack_id`; notificação: 200 obrigatório, retentativas por 1 hora, `missed_feeds` 2 dias,
+fila recomendada, IPs publicados.
+
+**Só o pesquisador achou (a revisão não reencontrou ou não leu a página) — tratar como "a reconferir" no PR que depender:**
+"200 em até 500 ms"; "o ML não valida o `state`" (a página **recomenda** que o app confira — a conclusão é inferência
+razoável); os tópicos `user_products`, `fbm_stock_operations`, `post_purchase`, `items_prices`; "o ML desconta o estoque no
+1º `confirmed`/`paid` (`date_closed`)"; "não concretizado = `confirmed` na API"; tag `fraud_risk_detected`; "só 1 aplicação
+por conta no Brasil"; "Secret agendado até 7 dias"; "sem sandbox / até 10 usuários de teste"; "campos de preço de `/items`
+serão descontinuados"; "`POST /items/{id}/prices/standard` ainda não disponível"; "preço abaixo de oferta ativa elimina a
+promoção". Nenhuma contradição foi encontrada; só itens não localizados.
 
 ---
 
@@ -266,30 +304,64 @@ Painel › Integrações › [Conectar com o Mercado Livre]      (admin, 2FA, re
   sem laço de tentativas (R-158).
 - Quem autoriza tem de ser **administrador** da conta do ML (§4.2). Renovar o Secret no ML, trocar a senha da conta ou
   ficar 4 meses sem chamar a API derruba a conexão: o painel mostra "Reconectar" (o job diário de anúncios mantém a conexão viva).
-- Escopos: Etapa 1 pede só **leitura + `offline_access`**; a escrita é pedida numa reconexão quando a Etapa 2 for ligada (§4.9).
+- Escopos: na Etapa 1 o **app é configurado** no DevCenter só com **leitura + `offline_access`** (o pedido de autorização não
+  escolhe escopo); para a Etapa 2 o dono marca a escrita no app e **reconecta** (§4.9, §13.2).
+- Prontidão: `MERCADO_LIVRE` hoje é sempre READY (correto enquanto só lê). Com qualquer escrita ligada (Etapa 2/3) e
+  `ML_EXPECTED_USER_ID` ausente ou diferente da conta conectada, passa a **BLOCKED**.
 - **Desconectar** apaga os tokens locais e orienta o dono a **revogar o app** no ML (Minha conta › Segurança › Aplicativos
   conectados — conferir o nome do menu no dia), porque apagar só do nosso lado não invalida o token no ML.
 - O botão antigo "colar token" é **removido** na Etapa 1 (o service continua aceitando só o callback).
 
-### 5.2 Fila e trabalhos (jobs)
+### 5.2 Fila e trabalhos (jobs) — revisto pela revisão independente (A-1)
 
-Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no Postgres). Trabalhos novos:
+**Como o worker é hoje (conferido):** `src/jobs/runner.ts` é uma lista fixa `JOBS[]` (`name`, `lockKey`, `everySeconds`),
+rodada **em sequência** num laço único, com `pg_try_advisory_lock` por job. Os jobs de dinheiro da loja (`expire-reservations`
+a cada 60 s, `payment-reminders` 60 s, `security-alerts` 60 s, `checkout-pro` e `reconcile-refunds` 120 s, `poll-payments`
+300 s) dependem de o laço não parar. A tabela `jobs` do schema **não tem consumidor** no código. Logo: **nenhum job do ML pode
+esperar o ML dentro do laço da loja.**
 
-| Job | Quando | O que faz |
+**Desenho escolhido:**
+
+1. **Processo próprio para o ML: `worker-ml`** — mesmo `runner` (mesmo formato `JobDef`, mesma trava, mesmos logs), outra lista
+   (`ML_JOBS`) e outro comando (`pnpm jobs:ml`), num serviço novo do `docker-compose.prod.yml`. Um ML lento ou fora do ar
+   **não atrasa** um segundo os jobs da loja. Custo: um serviço a mais no compose (checklist de deploy da skill
+   `infinity-secure-change` §3.1, smoke da imagem) e o balde de taxa passa a ser no banco (§5.4), porque agora há dois
+   processos falando com o ML (app e `worker-ml`). Alternativa, se a coordenação preferir não mexer no compose: os jobs do ML
+   no worker atual com **teto duro de 5 s por rodada** — funciona, mas a latência do ML vira a cadência do laço; não recomendo.
+2. **Nada dorme dentro do processo.** Cada job é um **tick** curto: pega um lote limitado (por quantidade **e** por tempo —
+   ex.: até 20 s por tick no `worker-ml`), processa e devolve. Espera é **dado**, não `sleep`: `429`/5xx/timeout gravam
+   `next_attempt_at` (backoff exponencial com variação: 30 s, 1 min, 2 min… até 15 min) na linha do item, e o tick seguinte
+   pula o que ainda não venceu.
+3. **Inbox e outbox são tabelas varridas a cada tick** (não a tabela `jobs`):
+   - `webhook_inbox` (provider `mercado_livre`, `processed_at IS NULL`, `next_attempt_at <= now()`);
+   - `marketplace_stock_pushes` (Etapa 2) e `marketplace_price_changes` (Etapa 3) com `status in ('queued','unknown')`;
+   - **coalescimento pela chave**: um índice único parcial `(variant_id) WHERE status = 'queued'` faz um evento novo
+     **atualizar** a linha pendente em vez de criar outra; o valor enviado é recalculado na hora do envio (§7.3). O "espera
+     5–10 s" do rascunho vira "a linha só é elegível 5 s depois de `updated_at`" — sem `sleep`.
+4. **Varredura em fatias.** `ml.listings.scan` lê uma página por tick, com o cursor em `marketplace_sync_state`. Como o
+   `scroll_id` vence em 5 min e não sobrevive a fatias, usa `offset`/`limit` (máx. 100) enquanto a conta tiver até 1.000
+   anúncios (o caso da loja: 18 hoje); acima disso, a fatia é um `scan` inteiro dentro de um tick com teto de tempo, e
+   se não couber, a varredura termina no dia seguinte (é só conferência).
+5. **Prioridade:** escrita (estoque, preço) > notificações > `poll` > varredura. A varredura não roda se houver escrita pendente.
+
+| Job (`ML_JOBS`) | `everySeconds` | O que faz por tick |
 |---|---|---|
-| `ml.notification.process` | a cada notificação recebida | busca o recurso na API e atualiza o espelho (§5.3) |
-| `ml.orders.poll` | a cada 10 min (Etapa 1+) | `orders/search` por **data de atualização** desde o último cursor − 15 min de folga; pega o que a notificação perdeu. Como a busca esconde cancelados (§4.4), também relê por `GET /orders/{id}` os pedidos ainda abertos no espelho |
-| `ml.missed_feeds` | a cada 1 h | pede ao ML as notificações que falharam (o ML guarda só 2 dias) e as reprocessa |
-| `ml.listings.scan` | 1×/dia (madrugada) | relê todos os anúncios e variações; marca divergências (§6.6, §7.6) |
-| `ml.stock.push` | Etapa 2: quando o disponível de um produto ligado muda | calcula e envia a quantidade (§7.3) |
-| `ml.price.push` | Etapa 3: quando o dono confirma um preço | envia e confere (§8.3) |
-| `ml.token.refresh` | quando faltar < 30 min para vencer | renova com a trava única |
+| `ml-inbox` | 15 | processa até N notificações elegíveis: busca o recurso na API e atualiza o espelho (§5.3) |
+| `ml-stock-push` | 15 | Etapa 2: envia até N quantidades elegíveis (§7.3) |
+| `ml-price-push` | 30 | Etapa 3: envia/relê até N preços (§8.3) |
+| `ml-orders-poll` | 600 | `orders/search` por **data de atualização** desde o cursor − 15 min; relê por `GET /orders/{id}` um lote dos pedidos ainda abertos no espelho (a busca esconde cancelados — §4.4) |
+| `ml-missed-feeds` | 3600 | pede ao ML as notificações que falharam (guardadas só 2 dias) e as grava na inbox |
+| `ml-listings-scan` | 300 | uma fatia da varredura diária (§6.6, §7.6) |
+| `ml-token-refresh` | 300 | renova se faltar < 30 min, com a trava única (§5.1) |
+
+Os nomes do rascunho (`ml.notification.process`, `ml.stock.push`…) citados mais abaixo correspondem a estes ticks.
 
 ### 5.3 Notificações (webhook) — recebimento e verificação
 
 - Rota: `POST /api/webhooks/mercadolivre` (fora do painel; precisa passar pela senha da porta da fase 0 como a do Mercado Pago —
   o `05-proxy.sh` ganha o caminho na Etapa 1).
-- Responde **200 rápido** (meta < 500 ms) depois de só **gravar** a notificação em `webhook_inbox` (`provider =
+- Responde **200 rápido** (o ML pede resposta imediata; o número "500 ms" veio da leitura do pesquisador e **não** foi
+  reencontrado pela revisão — tratar como meta interna, não como regra oficial) depois de só **gravar** a notificação em `webhook_inbox` (`provider =
   'mercado_livre'`, `external_id` = hash de `topic|resource|sent` para descartar repetição idêntica). Nenhuma chamada ao ML
   dentro da requisição.
 - **Verificação** (o ML não assina a notificação — §4): o corpo é tratado como **não confiável**.
@@ -301,6 +373,11 @@ Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no
   4. Limite por IP confiável (`CLIENT_IP_SOURCE`) para que uma enxurrada falsa não encha a fila; como o ML reenvia o que não
      recebeu e o `ml.orders.poll` cobre a lacuna, recusar em excesso não perde venda. A lista de IPs do ML **não** é usada
      para recusar (o próprio ML avisa que muda), só para marcar origem no registro.
+  5. **Teto global, independente de IP** (M-5): sem `CLIENT_IP_SOURCE` configurado, todos os limites por IP ficam desligados
+     (`readiness.ts`). Por isso há também um teto por minuto de notificações **não processadas** gravadas (ex.: 300/min); acima
+     dele, responde 200 e **não grava** (contando no sinal de operação `recordOpsSignal`). O `poll` cobre o que for descartado.
+  6. `webhook_inbox.signature_valid` é `NOT NULL`: para o ML grava-se sempre `false` (não há assinatura) e a coluna **nunca**
+     é usada como prova de nada para esse provedor.
 - Cuidado com a desativação: se a rota falhar muitas vezes (servidor fora, senha da porta barrando), o ML **desativa os
   tópicos** (§4.3). O painel mostra "avisos do ML parados" quando o `poll` acha venda que nenhuma notificação trouxe, e o guia
   do dono diz como reativar no DevCenter.
@@ -308,11 +385,17 @@ Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no
 
 ### 5.4 Limites de taxa do ML
 
-- Um "balde" por aplicação no worker (uma instância só — `CORE_PLATFORM_MAP` §4): teto configurável em
-  `config/channels.ts` (`mercadoLivre.rateLimitPerMinute`, começando conservador — 60/min — porque o ML **não publica**
-  números, §4.8; ajustar pelo que os 429 mostrarem).
-- `429` ⇒ respeita `Retry-After` (ou espera exponencial com variação aleatória: 30 s, 1 min, 2 min… até 15 min) e **não**
-  conta como falha do recurso. 5xx/timeout ⇒ mesma espera. Leituras em lote: `/items/bulk?ids=` (o `/items?ids=` está descontinuado; o tamanho máximo do
+- **Balde no banco, não na memória** (M-4): o app (callback do OAuth, ações do painel) e o `worker-ml` chamam o ML, então um
+  balde em memória não vê o outro processo (`CORE_PLATFORM_MAP`, item 4 dos acoplamentos: "rate limit e cache em memória
+  assumem uma instância"). Uma linha por provedor (`ml_rate_bucket (provider PK, tokens, refilled_at)`) consumida sob
+  `FOR UPDATE` antes de cada chamada; teto em `config/channels.ts` (`mercadoLivre.rateLimitPerMinute`, começando
+  conservador — 60/min — porque o ML **não publica** números, §4.8; ajustar pelo que os 429 mostrarem).
+- **O painel não chama o ML ao abrir página.** Hoje `getIntegrationStatus` chama `/users/me` a cada abertura de
+  Integrações; passa a mostrar o espelho (`last_checked_at`, estado gravado pelo `worker-ml`). O app só chama o ML no callback
+  do OAuth e em ações explícitas (que enfileiram, em vez de chamar direto, sempre que possível). O `user_id` vem da resposta do
+  token e fica guardado: acabam as chamadas a `/users/me` **a cada página** que o adapter atual faz.
+- `429` ⇒ respeita `Retry-After` (ou espera exponencial com variação aleatória: 30 s, 1 min, 2 min… até 15 min), gravada como
+  `next_attempt_at` (§5.2 — nunca `sleep`), e **não** conta como falha do recurso. 5xx/timeout ⇒ mesma espera. Leituras em lote: `/items/bulk?ids=` (o `/items?ids=` está descontinuado; o tamanho máximo do
   lote no `bulk` não está publicado — começar com 20).
 - Escrita (Etapas 2 e 3) tem prioridade sobre varredura: a varredura diária pausa se a fila de escrita tiver pendências.
 
@@ -335,7 +418,8 @@ Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no
 - Permissões: leitura e conexão continuam `integrations.write`; ligar estoque por anúncio exige também `inventory.write`;
   preço exige `products.write` + custo visível (`costs.read`) para mostrar a margem. **Reautenticação (stepUp)** em: conectar
   conta, ligar a sincronização de um anúncio, "zerar tudo no ML", mudar preço, pausar/reativar.
-- Auditoria na mesma transação (`02-ARQUITETURA.md` §3.8), **sem token** e sem dado pessoal do comprador.
+- Auditoria na mesma transação (`02-ARQUITETURA.md` §3, regra 8: "toda mutação relevante grava `audit_logs` dentro da mesma
+  transação"), **sem token** e sem dado pessoal do comprador.
 
 ### 5.7 Dados pessoais do comprador (LGPD)
 
@@ -346,6 +430,42 @@ Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no
 - A política de privacidade ganha a frase "vendas feitas no Mercado Livre são registradas no nosso sistema para estoque e
   contabilidade" (texto revisado pelo dono; conferido no código — skill `infinity-secure-change` §2).
 - Regras do ML sobre uso de dados do comprador: §4.
+
+### 5.8 Dinheiro das vendas do ML no Financeiro (revisão independente, A-2)
+
+O plano não movimenta dinheiro do ML, mas **registra** valores que o Financeiro soma em lucro e margem. Com o registro
+automático (D-4 = sim), um valor errado deixa de passar pela conferência humana — o mesmo tipo de buraco do R-130/R-131 na loja.
+Por isso, **antes do PR E1-c** (registro automático), valem estes campos, regras e fontes:
+
+**Campos do espelho (`marketplace_orders` / `marketplace_order_items`), todos em centavos; `null` = desconhecido, nunca zero:**
+
+| Campo | Fonte no ML | Situação da fonte |
+|---|---|---|
+| `items_gross_cents` (Σ `unit_price × quantity`) | `order_items` do pedido | confirmado (§4.4) |
+| `sale_fee_cents` por item | `order_items[].sale_fee` | confirmado (§4.4) |
+| `buyer_shipping_cents` (frete pago pelo **comprador**) | envio do pedido | campo exato **não verificado** — o adapter atual usa `shipping.cost`/`payments[0].shipping_cost`, que é do comprador |
+| `seller_shipping_cents` (custo do frete para o **vendedor**: frete grátis subsidiado, Flex) | recurso de custos do envio (`/shipments/{id}` e afins, com `x-format-new`) | **não verificado** qual campo; até confirmar: `null` |
+| `discounts` (jsonb: cupom/campanha/co-participação do ML) | `/orders/{id}/discounts` (citado pela página de pedidos, segundo a revisão) | **não verificado** nesta rodada |
+| `refunded_cents` | pagamentos do pedido (`partially_refunded`, `refunded`) | **não verificado** qual campo; até confirmar: `null` quando o status indicar estorno |
+| `settlement_status` (`unknown`/`matched`/`mismatch`) | relatórios de liquidação do ML | só se D-16 = sim |
+
+**Regras:**
+
+1. **Desconhecido ≠ zero.** `seller_shipping_cents`, `refunded_cents` ou `discounts` desconhecidos deixam o lucro daquela venda
+   **"estimado"** (mesma marcação do pacote financeiro, `PACOTE_FINANCEIRO.md`), nunca R$ 0 silencioso.
+2. O Financeiro só **registra** a venda (`channel_orders`) com status `paid` (§6.5); `confirmed` sem pagamento não é receita.
+3. **Cancelamento depois de registrado** e **`partially_refunded`**: nunca apagam o registro. Gravam um **ajuste** visível
+   (linha de ajuste ligada ao `channel_order`, com data, motivo e valor), e o lucro do período em que o ajuste aconteceu
+   mostra o abatimento. Estorno com valor desconhecido ⇒ lucro "estimado" até a fonte confirmar.
+4. Tarifa: vale a `sale_fee` do pedido; se o ML depois cobrar diferente (campanha, co-participação), só a conciliação (D-16)
+   corrige — até lá a tela diz "tarifa informada no pedido".
+5. As telas (§6.2) mostram cada valor com a sua origem ("frete pago pelo vendedor: desconhecido" em vez de inventar número).
+6. Todo o E1-c passa por `infinity-financial-review`; os testes reproduzem os casos: venda simples, frete grátis do vendedor
+   desconhecido, cancelamento depois de pago, estorno parcial, cupom do ML, pedido com `pack_id`.
+
+**Conciliação com o que o ML liquida:** fica **fora** do E1-c por padrão e vira decisão do dono (D-16): "quer conferir o
+repasse do ML dentro da Infinity, ou continua conferindo no próprio ML?". Se sim, é um PR próprio, depois de confirmar na
+documentação oficial os relatórios de faturamento/liquidação.
 
 ---
 
@@ -406,8 +526,8 @@ Período [Últimos 7 dias ▾]  Situação [Todas ▾]
 
 #2000014931446481 · 30/10 14:02 · Pago · Mercado Envios (a enviar)
   1 × Kit 1.000 Un Pixel P3.9 Outdoor → PIX-P39-OUT × 1.000 un · R$ 338,87
-  Tarifa ML R$ 54,22 · Frete pago pelo vendedor R$ 21,90
-  No Financeiro: ✔ registrado   (ou: [Registrar] se D-4 = não)     [abrir no ML ↗]
+  Tarifa informada no pedido R$ 54,22 · Frete pago pelo vendedor: desconhecido (lucro estimado) — §5.8
+  No Financeiro: ✔ registrado (pago)      [abrir no ML ↗]
 ⚠ #2000… · item sem produto da loja: "CI/IC Circuito Integrado" [vincular]
 ```
 
@@ -419,17 +539,21 @@ provisório: `20261101090000_ml_read_mirror`. Tudo **aditivo**.
 | Tabela / coluna | Para quê |
 |---|---|
 | `ml_oauth_states (state PK, code_verifier_encrypted bytea, user_id, admin_session_id, created_at, expires_at, used_at)` | `state` e PKCE de uso único |
-| `marketplace_listing_variants (id, listing_id FK, external_variation_id null, user_product_id null, seller_sku null, attributes_label, external_price_cents, external_stock, logistic_type, is_fulfillment bool, product_id null, offer_id null, needs_review, last_synced_at, raw_min jsonb)` — único `(listing_id, coalesce(external_variation_id,''))` | variação (ou a "variação única" do anúncio sem variações). É a unidade de vínculo e, na Etapa 2, de estoque |
+| `marketplace_listing_variants (id, listing_id FK, external_variation_id null, variation_key text NOT NULL, user_product_id null, seller_sku null, seller_custom_field null, sku_mismatch bool, attributes_label, external_price_cents, external_stock, external_stock_is_exact bool, logistic_type, stock_locations jsonb, product_id null, offer_id null, needs_review, last_synced_at, raw_min jsonb)` — único `(listing_id, variation_key)` (`variation_key` = id da variação ou `''`; coluna própria porque o Prisma não expressa índice único por expressão) | variação (ou a "variação única" do anúncio sem variações). É a unidade de vínculo e, na Etapa 2, de estoque. `stock_locations` guarda as locations lidas (`meli_facility`, `selling_address`, `seller_warehouse` e quantidades) — um anúncio pode ter **Full e estoque local ao mesmo tempo** ("convivência Full e Flex"), então não cabe num booleano (M-1). `seller_sku` vem do atributo `SELLER_SKU`; `seller_custom_field` fica como **reserva**, com `sku_mismatch` quando os dois existem e diferem |
 | `marketplace_listings`: `+ logistic_type`, `+ listing_type`, `+ user_product_id null`, `+ family_id null`, `+ has_variations bool` | dado externo do anúncio |
-| `marketplace_orders (id, channel_id, external_order_id, pack_id null, status, status_detail null, shipping_id null, logistic_type null, buyer_ref jsonb (lista fechada), total_cents, fee_cents, ordered_at, external_updated_at, last_fetched_at, channel_order_id null FK)` — único `(channel_id, external_order_id)` | **espelho** do pedido do ML (estado atual). `channel_order_id` liga ao registro do Financeiro |
-| `marketplace_order_items (id, marketplace_order_id FK, external_item_id, external_variation_id null, seller_sku null, title, quantity, unit_price_cents, sale_fee_cents, variant_id null FK)` | itens do espelho |
+| `marketplace_orders (id, channel_id, external_order_id, pack_id null, status, status_detail null, shipping_id null, logistic_type null, buyer_ref jsonb (lista fechada), items_gross_cents, buyer_shipping_cents null, seller_shipping_cents null, refunded_cents null, discounts jsonb null, settlement_status, ordered_at, paid_at null, external_updated_at, last_fetched_at, channel_order_id null FK)` — único `(channel_id, external_order_id)` | **espelho** do pedido do ML (estado atual). Campos de dinheiro e `null` = desconhecido: §5.8. `channel_order_id` liga ao registro do Financeiro |
+| `marketplace_order_items (id, marketplace_order_id FK, external_item_id, external_variation_id null, seller_sku null, title, quantity, unit_price_cents, sale_fee_cents, variant_id null FK, shipment_logistic_type null)` | itens do espelho; `shipment_logistic_type` decide a baixa na Etapa 2 (Full não baixa — §7.4) |
+| `channel_order_adjustments (id, channel_order_id FK, kind [cancellation/partial_refund/fee_correction], amount_cents null, reason, occurred_at, source)` | ajuste visível no Financeiro sem apagar o registro (§5.8, regra 3) |
+| `ml_rate_bucket (provider PK, tokens, refilled_at)` | balde de taxa compartilhado entre app e `worker-ml` (§5.4) |
+| inbox: `webhook_inbox` + `next_attempt_at`, `attempts`, `status` | ticks sem `sleep` (§5.2) |
 | `marketplace_sync_state (channel_id PK, orders_cursor timestamptz, last_missed_feeds_at, last_scan_at)` | cursores dos jobs |
 | `webhook_inbox` (existe) com `provider='mercado_livre'` + coluna `status` (`received/ignored/processed/failed`) se ainda não houver | caixa de entrada |
-| `channel_orders.imported_from` passa a gravar `api` quando vier da API (corrige a lacuna 8) | origem correta |
+| `channel_orders.imported_from` passa a gravar `api` quando vier da API (corrige a lacuna 8). O enum `ImportedFrom` **já tem** `spreadsheet` e `api` (`schema.prisma`): basta o service gravar o valor certo, sem migration | origem correta |
 
-Rollback da migration: `docs/rollback/20261101090000_ml_read_mirror.sql` (DROP das tabelas novas e das colunas novas, na
-ordem inversa; recusa se `marketplace_stock_effects` — Etapa 2 — existir), ensaiado num banco `_test` com log em
-`docs/evidence/ml-etapa1/`.
+Rollback da migration: `docs/rollback/20261101090000_ml_read_mirror.down.sql` (padrão `<timestamp>_<nome>.down.sql` do
+repositório; DROP das tabelas novas e das colunas novas, na ordem inversa; recusa se `marketplace_stock_effects` — Etapa 2 —
+existir). Se algum PR acrescentar valor de enum, o `.down.sql` **não** o remove (o Postgres não remove valor de enum sem
+recriar o tipo) e diz isso. Ensaiado num banco `_test` com log em `docs/evidence/ml-etapa1/`.
 
 ### 6.4 Porta e adapter
 
@@ -489,6 +613,10 @@ Só **mostrar**, nunca corrigir sozinho:
 
 - **Antes de corrigir** (falham no código atual): duas renovações simultâneas com refresh de uso único derrubam a conexão
   (R-158); conta diferente da esperada é aceita (R-159); anúncio com variações vira um item só.
+- Worker (A-1): ML lento/fora do ar (adapter `fixture` que demora ou responde 429) **não atrasa** `expire-reservations` nem
+  os demais jobs da loja; nenhum tick do `worker-ml` passa do teto de tempo; 429 grava `next_attempt_at` e o tick seguinte
+  pula o item; dois `worker-ml` (deploy sobreposto) nunca processam a mesma linha.
+- Balde (M-4): app e `worker-ml` juntos não passam do teto por minuto.
 - OAuth: `state` repetido, vencido, de outro usuário, ausente; `code` já usado; PKCE errado; callback com `error=access_denied`;
   conta de outro site (`MLA`); conta de teste em produção.
 - Webhook: corpo grande, JSON inválido, `resource` com caminho estranho (`/orders/../users`), `user_id` de outra conta,
@@ -612,12 +740,25 @@ Para cada variação ligada `v` (oferta com `pack_qty`, produto `p`):
 ```
 disponível_p   = getStock(p).available        // fonte única; kit pelas peças (R-135); já desconta reservas do site
 folga_p        = buffer configurado (padrão: config/channels.ts mercadoLivre.defaultSafetyBuffer, em unidades base)
-publicável_p   = max(0, disponível_p − folga_p − reservas_pendentes_ML_p)
+publicável_p   = max(0, disponível_p − folga_p − pendente_ML_p)
 quantidade_v   = floor(publicável_p / pack_qty_v)        (política `shared`)
-               = min(stock_offset_v, floor(publicável_p / pack_qty_v))  (política `fixed`: cota máxima por anúncio)
+               = min(cota_v, floor(publicável_p / pack_qty_v))  (política `fixed`: cota máxima por anúncio)
 ```
 
-- Anúncio Full, anúncio com variação sem vínculo, produto **sob encomenda** (`allow_backorder = true`, §7.0), produto com
+- **`pendente_ML_p`** (M-3), em unidades base do produto `p` (kit ⇒ peças):
+  `Σ units_base` dos efeitos com `status in ('waiting_reservation','oversold')` **+** `Σ quantity × pack_qty` dos itens de
+  pedidos do ML **conhecidos no espelho**, não cancelados e não enviados, cujo efeito **ainda não foi gravado** (pedido lido,
+  efeito na fila). É o oráculo do teste de concorrência da §7.9.
+- **Cota** (B-4): a coluna existente `stock_offset` (padrão 0) tem nome de deslocamento; o PR da Etapa 2 cria `stock_quota int
+  null` (ou renomeia, se ninguém usa — hoje ninguém usa) e exige valor > 0 ao escolher `fixed`.
+- **Limitação de `fixed` com User Products** (M-2): anúncios do **mesmo UP** recebem do ML a mesma quantidade por réplica, então
+  cotas diferentes entre eles **não funcionam** (a réplica sobrescreve). `fixed` só vale entre anúncios de UPs diferentes; o
+  painel recusa cotas diferentes no mesmo UP.
+
+- Anúncio **só Full** (todas as locations `meli_facility`) ⇒ não envia. Anúncio em **convivência** (Full + local) ⇒ só a parte
+  local é escrita, e só depois de o PR provar no teste de contrato que o `PUT /items` mexe apenas nela (hoje **não
+  verificado** — §15); até lá, convivência também não envia. O dono não usa Full hoje (D-2).
+- Anúncio com variação sem vínculo, produto **sob encomenda** (`allow_backorder = true`, §7.0), produto com
   estoque "desconhecido" (ex.: kit sem composição; kit com alguma peça sob encomenda) ⇒ **não envia** e mostra o motivo.
   Nunca envia número "de vitrine".
 - **Várias variações/anúncios do mesmo produto** mostram cada um o total publicável (política `shared`, padrão do ML para
@@ -631,8 +772,10 @@ Envio (`ml.stock.push`):
    vendida no ML que ainda não foi lida — R-162).
 3. Recalcula o número **na hora de enviar** (não na hora do evento) e envia o valor **absoluto**.
 4. **Como escrever** (§4.6, §4.9):
-   - vendedor no modelo **UP**: uma escrita por `user_product_id` (o ML replica para todos os anúncios daquele UP, de forma
-     assíncrona); a conferência espera a réplica antes de dizer `confirmed`;
+   - **Brasil sem multiorigem (caso do dono, D-3b)**, vendedor no modelo **UP**: `PUT /items/{id}` com `available_quantity`
+     em **um** anúncio do UP (não existe escrita por `/user-products/.../stock` para `selling_address` no Brasil — §4.6); o ML
+     replica, de forma assíncrona, para os outros anúncios do mesmo UP, e a conferência **espera a réplica** em todos antes de
+     dizer `confirmed` (M-2);
    - modelo antigo, anúncio **com variações**: relê o anúncio na hora e envia **todas** as variações (as ligadas com o número
      novo, as outras com o número que o ML já tem). Enviar só uma **apaga as outras** (R-172). Se a releitura falhar,
      não envia;
@@ -651,13 +794,19 @@ Envio (`ml.stock.push`):
 
 - Pedido do ML lido pela API (notificação ou `poll`) com item ligado ⇒ **na mesma transação**, sob `lockProductRows` das
   peças (R-135), grava um efeito único em `marketplace_stock_effects` e:
-  - no **primeiro** status `confirmed` ou `paid` (é quando o próprio ML desconta o estoque — §4.4; D-7): cria a saída
+  - no **primeiro** status `confirmed` ou `paid` (D-7 = sim; a afirmação de que é aí que o próprio ML desconta o estoque
+    veio da leitura do pesquisador e **não** foi reencontrada pela revisão — §4.10): cria a saída
     (`inventory_movements` tipo `sale`, `reference_type='marketplace_order_item'`) em unidades base (`quantity × pack_qty`;
     kit ⇒ peças). Status `invalid` ou cancelado antes de qualquer `confirmed/paid` não baixa nada;
   - tag `fraud_risk_detected`: a peça **continua segura** (baixada) e o pedido aparece com aviso "não enviar" até o ML
     cancelar — aí vale a regra de cancelamento abaixo;
-  - pegadinha oficial: pedido "não concretizado" aparece cancelado no site do ML mas `confirmed` na API. A Infinity **não
-    devolve** a peça por isso (não há prova); mostra "pedido parado em confirmado há mais de 3 dias" para o dono decidir;
+  - **pedido `confirmed` sem pagamento** (boleto/Pix não pago — M-7): a peça fica segura (é a D-7), mas **com prazo**: depois de
+    `mercadoLivre.unpaidHoldDays` (padrão proposto 3 dias; o dono decide na D-21) o efeito passa a `waiting_payment` e aparece
+    na lista "peças presas por pedido do ML sem pagamento", com o botão **"Liberar a peça"** (2FA, painel de impacto, auditoria).
+    Nada é liberado sozinho por tempo: liberar é decisão do dono (se o pedido for pago depois, o efeito volta a valer e, sem
+    estoque, vira `oversold`). Se o ML cancelar, vale a regra de cancelamento abaixo;
+  - pedido "não concretizado" (segundo o pesquisador, aparece cancelado no site do ML mas `confirmed` na API — **não
+    reencontrado** pela revisão, §4.10): cai no caso anterior (prazo + "Liberar a peça"); a Infinity não devolve por suposição;
   - a conta é feita sobre o **disponível** (físico − reservas do site), não só sobre o físico. Atenção: o gatilho do banco
     (`trg_movement_no_negative`, migration `20260917180002`) só barra o **físico** negativo; ele **não** vê reservas. Por isso a
     primeira barreira é o serviço, sob a trava das linhas do produto;
@@ -673,7 +822,10 @@ Envio (`ml.stock.push`):
   devolução que já existe (`ReturnItemDecision`). Movimento `cancellation` com a mesma chave (uma vez só).
 - **Sob encomenda** (§7.0): venda do ML de produto com `allow_backorder = true` **não** mexe no estoque (efeito
   `skipped_backorder`); entra só no Financeiro e na lista "Vendas do ML" com o selo "comprar do fornecedor".
-- **Full:** venda de anúncio Full **não** mexe no estoque da Infinity (a peça saiu do armazém do ML). Entra só no Financeiro.
+- **Full:** a decisão é **por item do pedido**, pelo tipo de envio (`shipment_logistic_type = fulfillment` ⇒ a peça saiu do
+  armazém do ML ⇒ **não** baixa; entra só no Financeiro). Não se decide pelo anúncio, porque em convivência a mesma venda pode
+  sair do Full ou do estoque local (M-1). Tipo de envio ainda desconhecido ⇒ baixa (lado seguro: segura a peça) e corrige com
+  um movimento de volta quando o envio disser `fulfillment`.
   Mandar peças para o Full = saída manual do estoque da loja ("enviado ao Full"), registrada pelo dono.
 - Mediação/devolução no ML: aparece na tela, mas estoque só volta pela decisão do dono (lado seguro: peça devolvida pode
   estar com defeito).
@@ -687,11 +839,11 @@ Nome provisório: `20261102090000_ml_stock_sync` (data real conforme START_HERE 
 | `marketplace_listing_variants`: `+ stock_sync_enabled bool default false`, `+ stock_sync_dry_run bool default true`, `+ last_pushed_qty`, `+ last_pushed_at`, `+ last_confirmed_qty`, `+ last_confirmed_at`, `+ external_stock_version text null` | interruptor por variação (desligado e em ensaio por padrão) |
 | `products`: `+ ml_safety_buffer int null` (null = padrão do `config`) — ou tabela `marketplace_stock_settings (product_id PK, safety_buffer)` para não tocar `products` (decidir na implementação) | folga por produto |
 | `marketplace_stock_pushes (id, variant_id, desired_qty, computed_from jsonb, status [queued/sending/sent/confirmed/unknown/rejected], attempt, http_status, error_kind, created_at, sent_at, confirmed_at)` | outbox do envio |
-| `marketplace_stock_effects (id, channel_id, external_order_id, external_item_id, external_variation_id, kind [sale/cancellation], units_base, status [applied/waiting_reservation/oversold/skipped_full/skipped_backorder/skipped_unlinked], movement_id null FK, created_at)` — único `(channel_id, external_order_id, external_item_id, coalesce(external_variation_id,''), kind)` | idempotência da baixa e da volta |
+| `marketplace_stock_effects (id, channel_id, external_order_id, external_item_id, external_variation_id, kind [sale/cancellation], units_base, status [applied/waiting_reservation/waiting_payment/oversold/skipped_full/skipped_backorder/skipped_unlinked], movement_id null FK, created_at)` — único `(channel_id, external_order_id, external_item_id, coalesce(external_variation_id,''), kind)` | idempotência da baixa e da volta |
 | `marketplace_exceptions (id, kind [oversold/push_unknown/divergence/unlinked_sale], status open/resolved, detail jsonb, opened_at, resolved_at, resolved_by, resolution)` — índice único parcial por `(kind, chave)` aberto | avisos visíveis; resolução só com ação registrada (como `payment_exceptions`) |
 | Gatilho de não-negativo (existe) | segunda barreira; a primeira é o serviço sob trava |
 
-Rollback: `docs/rollback/20261102090000_ml_stock_sync.sql`, **ensaiado** em `_test` (estoque) com log em
+Rollback: `docs/rollback/20261102090000_ml_stock_sync.down.sql`, **ensaiado** em `_test` (estoque) com log em
 `docs/evidence/ml-etapa2/`. O script **recusa** apagar `marketplace_stock_effects` com `movement_id` preenchido (os
 movimentos são vendas reais e ficam; ver §7.10).
 
@@ -827,7 +979,7 @@ Nome provisório: `20261103090000_ml_price_push`. Aditivo.
 | `marketplace_listing_variants`: `+ price_sync_mode [off/manual/follow_site] default off`, `+ follow_site_markup_bp int null` | interruptor por anúncio |
 | `marketplace_status_changes (id, listing_id, from, to, requested_by, status, …)` | pausar/reativar |
 
-Rollback: `docs/rollback/20261103090000_ml_price_push.sql`, ensaiado.
+Rollback: `docs/rollback/20261103090000_ml_price_push.down.sql`, ensaiado.
 
 ### 8.5 Porta de escrita (separada da leitura, de propósito)
 
@@ -926,16 +1078,16 @@ Nenhum teste chama o ML real no CI (como hoje para MP/ME).
 
 ## 12. Riscos novos (R-158 a R-174, reservados pela coordenação em 31/10/2026)
 
-| ID provisório | Sev. sugerida | Risco | Etapa | Mitigação planejada |
+| ID | Sev. sugerida | Risco | Etapa | Mitigação planejada |
 |---|---|---|---|---|
 | R-158 | MEDIUM | Renovação do token sem trava: com refresh de uso único, duas renovações simultâneas derrubam a conexão (código atual: `MercadoLivreChannel.accessToken`) | 1 | trava única por provedor, gravar antes de usar, estado "Reconectar" + alerta |
 | R-159 | MEDIUM | Conta errada aceita na conexão (pessoal, de teste ou de outro site) — hoje qualquer token vale | 1 | `ML_EXPECTED_USER_ID` + `site_id='MLB'` |
 | R-160 | MEDIUM | Notificação do ML sem assinatura: corpo forjado poderia induzir processamento | 1 | corpo nunca confiado; releitura pela API; conferência de `user_id`/`application_id`; formato de `resource` fechado; limite por IP |
 | R-161 | LOW | Tokens colados à mão no formulário atual (vazamento por chat/print/histórico) | 1 | OAuth com callback; formulário removido |
 | R-162 | HIGH | Envio absoluto de quantidade "ressuscita" unidade vendida no ML ainda não lida (corrida envio × venda) | 2 | drenar pedidos pendentes antes de enviar; `x-version` onde existir; folga; recálculo na hora do envio |
-| R-163 | MEDIUM | Mesma venda do ML entra 2× no Financeiro: planilha (número com `-A/-B`, possivelmente `pack_id`) × API (`order.id`) | 1 | mapear `pack_id`/`order.id` nos dois caminhos antes de ligar o registro automático; teste com venda já importada pela planilha |
+| R-163 | MEDIUM | Mesma venda do ML entra 2× no Financeiro se o número da planilha antiga for o `pack_id` e a API usar o `order.id` (o sufixo `-A/-B` já é tratado por `baseOrderId()` nos dois caminhos) | 1 | mapear `pack_id`/`order.id` nos dois caminhos antes de ligar o registro automático; teste com venda já importada pela planilha |
 | R-164 | HIGH | Venda dupla da última peça (site + ML na mesma janela) | 2 | trava por produto, efeito `oversold` visível, estoque nunca negativo, decisão humana; folga |
-| R-165 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `is_fulfillment` por variação; Full nunca envia nem baixa |
+| R-165 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `stock_locations` por variação (Full e local podem conviver); baixa decidida pelo tipo de envio de cada item; Full puro nunca envia; convivência só escreve a parte local depois de provada (M-1) |
 | R-166 | LOW | Dado pessoal do comprador do ML copiado além do necessário | 1 | lista fechada em `buyer_ref`, limpeza por prazo, política de privacidade |
 | R-167 | MEDIUM | Desligar a sincronização deixa o ML vendendo com o último número enquanto os estoques voltam a ser separados | 2 | "Parar e zerar" como padrão sugerido; aviso vermelho; guia do dono |
 | R-168 | MEDIUM | Produtos **sob encomenda** (revenda sem estoque físico, D-6 de 31/10): (a) se entrassem no estoque único, o ML iria a 0 e as vendas parariam; (b) fora dele, quando o fornecedor fica sem a peça, os dois canais continuam vendendo o que não existe | 2 | (a) o sistema recusa ligar estoque único em produto `allow_backorder`; (b) botão "Fornecedor sem a peça" (§7.0, D-13); cancelamento continua decisão do dono |
@@ -1059,6 +1211,17 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 | D-14 | Na Etapa 3, quer que o **prazo de despacho** do site também vá para o ML? | **Depois** — falta confirmar o campo na documentação do ML (§15) | sem resposta ainda |
 | D-15 | No site, os produtos de revenda estão marcados como **"Sob encomenda"** com o prazo de despacho certo? | A coordenação confere com você no painel (é dado de produção; este documento não viu) | sem resposta ainda. **Importante para a Etapa 2:** é essa marcação que separa peça de prateleira de revenda (§7.0); um produto de revenda **sem** a marcação seria tratado como estoque físico (e o sistema publicaria a quantidade contada, provavelmente 0) — por isso o PR E2-b só liga um anúncio depois de o dono confirmar o tipo do produto na prévia |
 
+### 14.2b Decisões que a revisão independente pediu (M-8, A-2) — em aberto
+
+| # | Pergunta (para o dono, em linguagem simples) | Recomendação | Quando precisa |
+|---|---|---|---|
+| D-16 | Quer **conferir o repasse do ML** (quanto o ML pagou de verdade, com tarifas e descontos) **dentro da Infinity**, ou continua conferindo no próprio ML? | **Continua no ML** por enquanto; a Infinity mostra o que o pedido informa e marca "estimado" quando falta dado (§5.8) | antes do E1-c |
+| D-17 | **Desde quando** a Infinity deve ler as vendas do ML? (o ML guarda 12 meses; as vendas antigas já vieram pela planilha) | **A partir do dia em que conectar** (ou do dia seguinte à última venda importada pela planilha), para não duplicar (R-163) | antes do E1-b |
+| D-18 | Algum anúncio seu é de **catálogo** (aquele em que vários vendedores disputam a mesma página do produto)? | — (só informar; nesses o preço é disputado e muda a Etapa 3) | antes da Etapa 3 |
+| D-19 | Depois da Etapa 1, a **importação por planilha** do ML fica como reserva ou sai do painel? | **Fica como reserva**, escondida num "avançado", para quando a conexão cair | antes do E1-b |
+| D-20 | Os avisos "Reconectar o ML" e "avisos do ML parados" vão para **qual e-mail**? | O **e-mail da loja já cadastrado em Empresa** (o mesmo dos alertas de segurança) | antes do E1-a |
+| D-21 | Na Etapa 2, pedido do ML **sem pagamento** prende a peça na loja **por quantos dias** antes de aparecer o botão "Liberar a peça"? (nada é liberado sozinho) | **3 dias** | antes do E2-a |
+
 ### 14.3 Perguntas originais (registro)
 
 | # | Pergunta | Recomendação |
@@ -1109,6 +1272,9 @@ que depende dele.
     não pesquisado nesta rodada.
 15. Quais produtos do dono estão marcados como "Sob encomenda" no servidor (D-15) e se a baixa de pedido sob encomenda pago no
     site funciona sem peça na prateleira (§7.0, ponto a conferir): leitura de código, sem teste.
+16. Se `available_quantity` lido com o token do próprio vendedor vem **exato** ou em faixa (`RANGO_*`) — M-6, §4.9 item 7.
+17. Campos exatos do **frete pago pelo vendedor**, dos **descontos** (`/orders/{id}/discounts`) e do **valor estornado** — §5.8.
+18. Se o `PUT /items` com quantidade, em anúncio de **convivência Full + local**, mexe só na parte local — M-1, §7.3.
 
 Nenhuma fonte não oficial (blog, fórum) foi usada.
 
@@ -1162,3 +1328,38 @@ Dúvidas que deixo para a revisão independente:
 - Registrar venda do ML no Financeiro só quando `paid` (§6.5) e baixar estoque já no `confirmed` (§7.4) são momentos
   diferentes de propósito (dinheiro só com prova; peça segura cedo). Confirmar que não confunde o Financeiro.
 - O tamanho da folga padrão (D-10) depende do volume de vendas, que ainda é pequeno; revisar depois de um mês.
+- *Resposta da revisão independente à 1ª dúvida (M-2):* `fixed` **não funciona** entre anúncios do mesmo User Product (a
+  réplica do ML iguala as quantidades); vale só entre UPs diferentes (§7.3).
+
+---
+
+## 17. Correções da revisão independente (`ae3105d3` → este commit)
+
+Revisão: Fable 5.1, 31/10/2026, relatório `coordenacao/r182-revisao.md` (fora do repositório). Veredito **APROVADO COM
+RESSALVAS** — 0 bloqueante, 2 altas, 8 médias, 9 baixas. As 4 afirmações da §2 sobre a Etapa 20 foram confirmadas no código.
+
+| Achado | O que mudou | Onde |
+|---|---|---|
+| **A-1** worker sequencial; tabela `jobs` sem consumidor | processo próprio `worker-ml` (mesmo `runner`, outra lista); nenhum `sleep` no processo (espera = `next_attempt_at`); inbox/outbox varridas por tick com teto de tempo; coalescimento por índice único parcial; varredura em fatias por `offset`; alternativa (teto de 5 s no worker atual) registrada e não recomendada | §5.2 |
+| **A-2** dinheiro do ML sem fonte nem regra | campos de dinheiro do espelho com `null` = desconhecido; lucro "estimado"; registro só com `paid`; ajustes visíveis (`channel_order_adjustments`) para cancelamento depois de pago e estorno parcial; conciliação com a liquidação vira D-16; tudo antes do E1-c, sob `infinity-financial-review` | §5.8, §6.2, §6.3 |
+| M-1 Full × Flex (convivência) | `stock_locations` em vez de booleano; baixa decidida pelo tipo de envio de cada item; convivência só escreve a parte local depois de provada | §6.3, §7.3, §7.4, R-165 |
+| M-2 "uma escrita por UP" | Brasil sem multiorigem: `PUT /items` em um anúncio do UP + esperar a réplica; `fixed` não vale no mesmo UP | §7.3 |
+| M-3 `reservas_pendentes_ML` | definido como `pendente_ML_p` (efeitos `waiting_reservation`/`oversold` + itens conhecidos ainda sem efeito) | §7.3 |
+| M-4 balde só no worker | balde no banco (`ml_rate_bucket`); painel lê o espelho e não chama o ML ao abrir página; `user_id` guardado (sem `/users/me` por página) | §5.4, §6.3 |
+| M-5 teto do webhook sem IP | teto global por minuto, independente de `CLIENT_IP_SOURCE`; `signature_valid` sempre `false` para o ML e nunca usado como prova | §5.3 |
+| M-6 `available_quantity` em faixa | marcado não verificado; teste de contrato com quantidade 7; `external_stock_is_exact`; sem número exato, compara só zero × não zero | §4.9, §6.3, §15 |
+| M-7 peça presa sem prazo | `waiting_payment` depois de `unpaidHoldDays` (D-21) + botão "Liberar a peça"; nada liberado sozinho por tempo | §7.4, §7.5 |
+| M-8 decisões que faltavam | D-16 a D-21 | §14.2b |
+| B-1 | texto "eram R-PROVISÓRIO-1 a 17"; cabeçalho da §12; linha do `docs/README.md` | topo, §12, README |
+| B-2 | rollback `.down.sql`; o enum `ImportedFrom` já tem `api` (sem migration) | §6.3, §7.5, §8.4 |
+| B-3 | `variation_key` em vez de índice por expressão | §6.3 |
+| B-4 | `stock_quota` em vez de reaproveitar `stock_offset` | §7.3 |
+| B-5 | `SELLER_SKU` com reserva em `seller_custom_field` e selo de divergência | §2, §4.9, §6.3 |
+| B-6 | R-163: o sufixo `-A/-B` já é tratado; a dúvida é `order.id` × `pack_id` | §2, §12 |
+| B-7 | citação "§3.8" corrigida para "§3, regra 8"; `CORE_PLATFORM_MAP` citado como "item 4" | §5.4, §5.6 |
+| B-8 | conferência cruzada confirmadas × só do pesquisador | §4.10, §5.3, §7.4 |
+| B-9 | escopo é configuração do app, não do pedido de autorização | §4.9, §5.1 |
+| extra (d) | prontidão `MERCADO_LIVRE` BLOCKED com escrita ligada e conta esperada ausente/diferente | §5.1 |
+
+A ordem recomendada pela revisão vale: **antes do E1-b** A-1, M-4, M-5, M-6 (e D-17, D-19); **antes do E1-c** A-2 e D-16;
+**antes do E2-a/E2-b** M-1, M-2, M-3, M-7 e D-21.
