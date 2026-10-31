@@ -219,7 +219,7 @@ const AVAILABILITY: Record<OfferSeo["availability"], string | null> = {
  * nunca quantidade. Sem avaliações (não temos), sem GTIN inventado, sem marca inventada.
  */
 /** Avaliações REAIS para o Google (PR 3, desenho §7): média e total iguais aos da página; sem avaliação = `null` (nada é emitido). */
-export type ReviewsSeo = { average: number; count: number; reviews: { rating: number; body: string; author: string; date: Date }[] } | null;
+export type ReviewsSeo = { average: number; count: number; textCount?: number; reviews: { rating: number; body: string; author: string; date: Date }[] } | null;
 
 export function productJsonLd(p: PublicProductForSeo, offer: OfferSeo | null, gtin: string | null, reviews: ReviewsSeo = null): Json {
   const image = p.images.map((i) => absoluteUrl(i.url));
@@ -237,7 +237,9 @@ export function productJsonLd(p: PublicProductForSeo, offer: OfferSeo | null, gt
       ? { offers: compact({ "@type": "Offer", url, priceCurrency: "BRL", price: (offer.priceCents / 100).toFixed(2), ...(availability ? { availability } : {}), itemCondition: "https://schema.org/NewCondition" }) }
       : {}),
     ...(reviews && reviews.count > 0 ? {
-      aggregateRating: { "@type": "AggregateRating", ratingValue: reviews.average.toFixed(1), ratingCount: reviews.count, reviewCount: reviews.count, bestRating: 5, worstRating: 1 },
+      aggregateRating: { "@type": "AggregateRating", ratingValue: reviews.average.toFixed(1), ratingCount: reviews.count,
+        // B-4 da revisão do #176: reviewCount = avaliações com texto visível; sem nenhuma, o campo some (nunca 0)
+        ...((reviews.textCount ?? reviews.count) > 0 ? { reviewCount: reviews.textCount ?? reviews.count } : {}), bestRating: 5, worstRating: 1 },
       ...(reviews.reviews.length ? { review: reviews.reviews.map((r) => ({ "@type": "Review", reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
         author: { "@type": "Person", name: r.author }, datePublished: r.date.toISOString().slice(0, 10), reviewBody: clamp(r.body, 500) })) } : {}),
     } : {}),

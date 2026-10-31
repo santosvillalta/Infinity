@@ -20,23 +20,27 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 const isDigit = (ch: string | undefined) => ch !== undefined && ch >= "0" && ch <= "9";
 
 /**
- * Sequências de dígitos com separadores de telefone/documento: quantos dígitos cada uma tem. Letra parecida com número (o, i, l) ENTRE
- * dois dígitos conta como dígito ("11o98765o4321" — r175). Com `slash`, a barra também continua a sequência.
+ * Sequências de dígitos com separadores de telefone/documento: para cada uma, os grupos de dígitos (entre separadores). Letra parecida com
+ * número (o, i, l) ENTRE dois dígitos conta como dígito ("11o98765o4321" — r175). Com `slash`, a barra também continua a sequência.
  */
-function digitRuns(s: string, slash = false): number[] {
+function digitRuns(s: string, slash = false): number[][] {
   const seps = slash ? " .-()+/" : " .-()+";
-  const runs: number[] = []; let digits = 0; let inRun = false;
+  const runs: number[][] = []; let groups: number[] = []; let cur = 0;
   for (let k = 0; k < s.length; k++) {
     const ch = s[k]!;
-    if (isDigit(ch) || ("oil".includes(ch) && isDigit(s[k - 1]) && isDigit(s[k + 1]))) { digits++; inRun = true; continue; }
+    if (isDigit(ch) || ("oil".includes(ch) && isDigit(s[k - 1]) && isDigit(s[k + 1]))) { cur++; continue; }
     // M-1 da revisão do #171: "/" NÃO continua a sequência normal — data (30/10/2026) e medida (1000/1000) usam barra.
     // O CNPJ com barra tem regex própria (CNPJ).
-    if (inRun && seps.includes(ch)) continue;
-    if (inRun) { runs.push(digits); digits = 0; inRun = false; }
+    if (cur && seps.includes(ch)) { groups.push(cur); cur = 0; continue; }
+    if (cur) groups.push(cur);
+    if (groups.length) runs.push(groups);
+    groups = []; cur = 0;
   }
-  if (inRun) runs.push(digits);
+  if (cur) groups.push(cur);
+  if (groups.length) runs.push(groups);
   return runs;
 }
+const total = (g: number[]) => g.reduce((a, b) => a + b, 0);
 
 function isLinkToken(tok: string): boolean {
   if (tok.startsWith("http:") || tok.startsWith("https:") || tok.startsWith("www.")) return true;
@@ -52,12 +56,13 @@ export function guardPublicText(raw: string): { flags: TextFlag[]; message: stri
   const wordSet = new Set(words);
   // telefone: 8+ dígitos numa sequência (com espaço, ponto, traço, parênteses, +) — exceto quando é documento com a palavra cpf/cnpj
   const docWord = wordSet.has("cpf") || wordSet.has("cnpj");
-  for (const n of digitRuns(text)) {
+  for (const n of digitRuns(text).map(total)) {
     if (n === 14 || ((n === 11) && docWord)) flags.add("document");
     else if (n >= 8) flags.add("phone");
   }
-  // r175: telefone com barra no meio ("11 9876/54321"): 10 ou 11 dígitos — data e medida com barra têm no máximo 8
-  if (digitRuns(text, true).some((n) => n === 10 || (n === 11 && !docWord))) flags.add("phone");
+  // r175: telefone com barra no meio ("11 9876/54321"): 10 ou 11 dígitos — data e medida com barra têm no máximo 8. B-2 da revisão do #176:
+  // só quando começa pelo DDD (2 dígitos) ou por 5+ dígitos — "1920/1080 60Hz", "100/100 1000" e "1/2025 10/2025" são medida/data
+  if (digitRuns(text, true).some((g) => { const n = total(g); return (n === 10 || (n === 11 && !docWord)) && (g[0] === 2 || g[0]! >= 5); })) flags.add("phone");
   if (CPF.test(text) || CNPJ.test(text)) flags.add("document");
   if (words.some((w) => PHONE_WORDS.has(w))) flags.add("phone");
   // e-mail, @usuário e link: por palavra separada por espaço (linear)

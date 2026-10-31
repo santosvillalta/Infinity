@@ -31,9 +31,10 @@ export default async function MyQuestionsPage({ searchParams }: { searchParams: 
             <p className="font-semibold [overflow-wrap:anywhere]">{q.productSlug ? <Link href={`/p/${q.productSlug}#perguntas`} className="ui-link">{q.productName}</Link> : q.productName}</p>
             <span className="text-xs text-st-muted">{dateBR(q.createdAt)}</span></div>
           <p className="text-sm"><span className="rounded-full bg-st-soft px-2.5 py-1 font-medium">{q.statusLabel}</span>{q.reasonLabel && <span className="ml-2 text-st-muted">Motivo: {q.reasonLabel}</span>}</p>
-          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{q.body}</p>
+          {q.body !== null && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{q.body}</p>}
           {q.answer && <p className="whitespace-pre-line rounded-xl border-l-4 border-st-line-strong bg-st-soft px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]"><b className="block text-xs">Resposta da Infinity</b>{q.answer}</p>}
-          {q.caseNumber && <p className="text-sm"><Link href={`/minha-conta/suporte/${q.caseNumber}`} className="ui-link">Ver a conversa particular</Link></p>}
+          {q.caseNumber && <p className="text-sm"><Link href={`/minha-conta/suporte/${q.caseNumber}`} className="ui-link">Ver a conversa particular</Link>
+            {q.status === "private" && <span className="text-st-muted"> — o texto da pergunta está lá e segue as regras do Atendimento.</span>}</p>}
           {q.canRemove && <details className="text-sm"><summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-st-muted">Apagar esta pergunta…</summary>
             <form action={removeMyQuestionAction} className="mt-2 grid gap-2 rounded-xl bg-st-soft p-3"><input type="hidden" name="numero" value={q.number} />
               <p>O texto é apagado de verdade e, se estiver publicada, sai da página do produto. Não dá para desfazer.</p>

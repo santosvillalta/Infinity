@@ -203,6 +203,8 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   } else marks = i.marks;   // B-M1: TODAS as da lista — a marca guarda o id do cupom, que pode não existir num backup antigo
   if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: i.tombstone.id })) });
 
+  // o nome, ANTES de o cadastro ser apagado: sai da resposta pública da loja às avaliações (B-5 da revisão do #175)
+  const reviewName = s.customerId ? (await tx.customer.findUnique({ where: { id: s.customerId }, select: { name: true } }))?.name ?? null : null;
   // o cadastro
   if (s.customerId) {
     await tx.customer.update({ where: { id: s.customerId }, data: { email: anonEmail, name: REMOVED_NAME, phone: null, document: null, documentType: null, companyName: null,
@@ -236,7 +238,7 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   // perguntas públicas (PR 2, D-8): pendente/recusada → texto removido; publicada fica na loja sem vínculo com a pessoa (nunca mostrou o nome)
   if (s.customerId) await anonymizeCustomerQuestions(tx, s.customerId, now);
   // avaliações (PR 3, D-8): ficam na loja e na média, sem vínculo com a pessoa nem com o pedido, como "Cliente da Infinity"
-  if (s.customerId) await anonymizeCustomerReviews(tx, s.customerId, now);
+  if (s.customerId) await anonymizeCustomerReviews(tx, s.customerId, now, reviewName);
 
   // auditoria: só o destinatário dos e-mails (G-16) e as impressões do e-mail — nunca o que o código lê como prova (refund.*, order.placed…)
   let auditoriasTrocadas = 0;

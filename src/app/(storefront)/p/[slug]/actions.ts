@@ -53,7 +53,7 @@ export async function askQuestionAction(_: AskQuestionState, fd: FormData): Prom
     await askProductQuestion(me.id, { productSlug: String(fd.get("productSlug") ?? ""), body: String(fd.get("body") ?? ""), createKey: String(fd.get("createKey") ?? "") });
     return { ok: true, key: Date.now() };
   } catch (e) {
-    if (e instanceof ZodError) return { error: `Escreva a pergunta com até 500 caracteres.`, field: "body" };
+    if (e instanceof ZodError) { const { askErrorMessage } = await import("@/modules/product-feedback/ask-errors"); return { error: askErrorMessage(e), field: "body" }; }
     if (e instanceof DomainError) return { error: e.code === "not_found" ? "Este produto não está mais à venda." : e.message, field: e.field ?? "body" };
     console.error("[perguntas] envio", (e as Error)?.name ?? "erro");
     return { error: "Não foi possível enviar agora. Sua pergunta continua aqui — tente de novo em instantes.", field: "body" };
