@@ -18,7 +18,7 @@ import { publicBaseUrl, renderEmail, type EmailBlock, type EmailBrand, type Rend
 
 export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
 /** `owner_product_doubt`: dúvida nova pela página do produto (enfileirada pelo Atendimento, na transação da conversa). */
-export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt"] as const;
+export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt", "owner_product_question"] as const;
 export type OwnerTemplate = (typeof OWNER_TEMPLATES)[number];
 export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLATES as readonly string[]).includes(t);
 
@@ -107,6 +107,22 @@ export function productDoubtNoticeEmail(v: ProductDoubtView, brand?: EmailBrand)
   });
 }
 
+/** Pergunta pública nova (PR 2): no máximo um aviso por hora; sem o texto e sem dado do cliente. */
+export function productQuestionNoticeEmail(v: { productName: string; sku: string; adminUrl: string }, brand?: EmailBrand): RenderedEmail {
+  return renderEmail({
+    subject: "Nova pergunta para responder na loja", title: "Nova pergunta para responder", brand,
+    blocks: [
+      para("Um cliente fez uma pergunta pública na página de um produto. Ela só aparece na loja depois que você responder."),
+      { kind: "facts", rows: [{ label: "Produto", value: v.productName }, { label: "Código", value: v.sku }] },
+      para(bold("O que fazer agora:"), " abra Perguntas no painel (botão abaixo), leia e escolha: responder e publicar, responder em particular ou recusar."),
+      para(bold("Chegaram outras?"), " Mandamos no máximo um aviso por hora. As outras perguntas desse tempo aparecem na mesma fila do painel, sem novo e-mail."),
+      para(bold("Por que a pergunta não aparece aqui?"), " Por segurança, o texto do cliente e os dados dele ficam só no painel."),
+    ],
+    cta: { label: "Ver perguntas no painel", href: v.adminUrl },
+    footer: NOTICE_FOOTER,
+  });
+}
+
 // ------------------------------------------------------------------ fila (uma vez por evento)
 async function enqueueOwner(eventKey: string, template: OwnerTemplate, entityType: "order" | "quote", entityId: string) {
   const now = new Date();
@@ -152,6 +168,11 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     return { to, mail: saleNoticeEmail({ number: String(o.number), deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
       city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,
       items: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, photoUrl: abs(toThumb(i.product).url) })) }, brand) };
+  }
+  if (template === "owner_product_question") {
+    const q = await db.productQuestion.findUnique({ where: { id: entityId }, select: { product: { select: { name: true, sku: true } } } });
+    if (!q) return { error: "entity_missing" };
+    return { to, mail: productQuestionNoticeEmail({ productName: q.product.name, sku: q.product.sku, adminUrl: `${base}/admin/perguntas` }, brand) };
   }
   if (template === "owner_product_doubt") {
     const c = await db.supportCase.findUnique({ where: { id: entityId }, select: { number: true, origin: true, product: { select: { name: true, sku: true } } } });

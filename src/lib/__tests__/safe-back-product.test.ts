@@ -16,6 +16,11 @@ describe("safeBack — volta da dúvida sobre produto", () => {
       "//evil.com/minha-conta/suporte/novo?produto=abc", "/minha-conta/suporte/novo?produto=abc\r\nSet-Cookie:x", `/minha-conta/suporte/novo?produto=${"a".repeat(121)}`])
       expect(safeBack(bad), bad).toBe("/minha-conta");
   });
+  it("PR 2: volta para a página do produto (fazer pergunta pública) — só /p/<slug>, nada mais", () => {
+    expect(safeBack("/p/pixel-led-p3-9-outdoor")).toBe("/p/pixel-led-p3-9-outdoor");
+    for (const bad of ["/p/", "/p/a", "/p/Pixel", "/p/abc/def", "/p/abc?x=1", "/p/abc#perguntas", "/p/../admin", "//p/abc", "/p/abc\n", `/p/${"a".repeat(121)}`])
+      expect(safeBack(bad), bad).toBe("/minha-conta");
+  });
   it("o que já valia continua valendo", () => {
     for (const ok of ["/minha-conta", "/minha-conta/suporte/novo", "/checkout", "/meus-pedidos"]) expect(safeBack(ok), ok).toBe(ok);
   });

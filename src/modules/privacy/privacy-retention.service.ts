@@ -36,6 +36,7 @@ export const RETENTION = {
   conversationMonths: 24,        // D-6: conversas, cancelamentos e devoluções (texto do cliente), depois de encerrados
   panelIpMonths: 6, panelIpExtraDays: 30,   // D-5: IP do login do painel
   loginIpMonths: 6,              // D-12: IP do login de cliente
+  productQuestionDays: 90,       // perguntas públicas (PR 2, desenho §6): texto recusado, tirado da loja, levado ao particular ou apagado
   fiscalYears: 5,                // D-3: até o fim do 5º ano depois do ano da venda (data mais tardia do pedido — M-1)
   marginDays: 7,                 // folga: nada sai no dia exato (e um relógio adiantado em até 7 dias não apaga antes)
   batch: 100,                    // itens por categoria por rodada (o resto fica para a próxima)
@@ -46,7 +47,7 @@ export const RETENTION = {
   itemTxMs: 30_000,              // teto da transação de um item
 } as const;
 
-export const CATEGORIES = ["guests", "quotes", "conversations", "afterSales", "fiscalOrders", "panelIp", "loginIp", "auditTo"] as const;
+export const CATEGORIES = ["guests", "quotes", "conversations", "afterSales", "fiscalOrders", "panelIp", "loginIp", "auditTo", "productQuestions"] as const;
 export type Category = (typeof CATEGORIES)[number];
 /** `errors`: itens que deram erro (contados; a rodada segue — A-B5) */
 export type CategoryCount = { done: number; deferred: number; remaining: number; errors: number };
@@ -76,6 +77,7 @@ export function retentionCutoffs(now: Date) {
     conversation: monthsBefore(base, RETENTION.conversationMonths),
     panelIp: new Date(monthsBefore(base, RETENTION.panelIpMonths).getTime() - RETENTION.panelIpExtraDays * DAY),
     loginIp: monthsBefore(base, RETENTION.loginIpMonths),
+    productQuestion: new Date(base.getTime() - RETENTION.productQuestionDays * DAY),
     // venda em 2026 (horário de Brasília) → guardada até 31/12/2031 → sai a partir de 01/01/2032 (+ folga): corte = 1º/jan do (ano − 5), 00h de Brasília
     fiscal: new Date(Date.UTC(spYear - RETENTION.fiscalYears, 0, 1) + SP_OFFSET_MS),
   };
@@ -433,6 +435,12 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
     await bulk(b, counts.loginIp,
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM customer_login_events WHERE created_at < ${c.loginIp}`),
       (lim) => db.$executeRaw`DELETE FROM customer_login_events WHERE id IN (SELECT id FROM customer_login_events WHERE created_at < ${c.loginIp} LIMIT ${lim})`);
+    // perguntas públicas (sem arquivo): o texto de quem perguntou sai 90 dias depois da decisão (data do EVENTO `decided_at`, nunca updated_at — V-57).
+    // A pergunta PUBLICADA não entra: fica na loja enquanto o produto existir (o cliente apaga quando quiser).
+    await bulk(b, counts.productQuestions,
+      () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_questions WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion}`),
+      (lim) => db.$executeRaw`UPDATE product_questions SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_questions
+        WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion} LIMIT ${lim})`);
     await bulk(b, counts.auditTo,
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM audit_logs WHERE ${fullTo}`),
       (lim) => db.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(regexp_replace(after->>'to', '^([^@[:space:]])[^@[:space:]]*@', '\\1***@')))

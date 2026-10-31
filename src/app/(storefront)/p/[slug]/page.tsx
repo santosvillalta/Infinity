@@ -5,11 +5,13 @@ import { TrackEvent } from "@/components/store/track-event";
 import { ProductView } from "@/components/store/product/product-view";
 import { tileFromCard } from "@/components/store/tile-model";
 import { productMetadata, productJsonLd, breadcrumbJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.service";
+import { publicQuestions } from "@/modules/product-feedback/product-feedback.public-repo";
+import { currentCustomer } from "@/lib/customer-session";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ perguntas?: string; pagina?: string }> };
 /** Menor preço público real entre as ofertas (Offer do schema só existe com preço). */
 const bestPrice = (offers: { price: { unitPriceCents: number } | null }[]) =>
   offers.map((o) => o.price).filter((x): x is NonNullable<typeof x> => x !== null).sort((a, b) => a.unitPriceCents - b.unitPriceCents)[0] ?? null;
@@ -22,9 +24,12 @@ export async function generateMetadata({ params }: Props) {
   return productMetadata(p as unknown as PublicProductForSeo);
 }
 
-export default async function ProductPage({ params }: Props) {
+export default async function ProductPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const [view, seo, gtin, related, contact] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact()]);
+  const sp = (await searchParams) ?? {};
+  const all = sp.perguntas === "todas"; const page = Math.max(1, Math.min(500, Number.parseInt(sp.pagina ?? "1", 10) || 1));
+  const [view, seo, gtin, related, contact, qs, me] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
+    publicQuestions(slug, { all, page }), currentCustomer()]);
   if (!view || !seo) notFound();
   const best = bestPrice(view.offers);
   const defaultOffer = view.offers.find((o) => o.isDefault) ?? view.offers[0];
@@ -35,6 +40,7 @@ export default async function ProductPage({ params }: Props) {
       productJsonLd(seo as unknown as PublicProductForSeo, best ? { priceCents: best.unitPriceCents, availability: view.availability } : null, gtin),
       breadcrumbJsonLd(crumbs),
     ]} />
-    <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} />
+    <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)}
+      questions={qs.enabled ? { items: qs.items, total: qs.total, all, page, loggedIn: !!me } : null} />
   </>);
 }
