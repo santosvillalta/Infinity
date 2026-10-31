@@ -9,7 +9,8 @@
 > pela revisão independente (`infinity-reviewer`; na Etapa 2 e na 3 também `infinity-financial-review`; nas três
 > `infinity-security-review`, porque há OAuth, webhook, segredo e dado pessoal do comprador).
 > Telas novas só com o "sim" do dono, item por item, depois de ver as prévias.
-> Riscos novos estão como **R-PROVISÓRIO-n** (§12): a coordenação reserva os números antes de entrarem no `RISK_REGISTER.md`.
+> Riscos novos: **R-158 a R-174** (§12), números reservados pela coordenação em 31/10/2026 (eram R-158 a 17, na
+> mesma ordem). As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
 
 ---
 
@@ -62,20 +63,20 @@ Lacunas que este plano fecha:
    alguém a tirar o token do ML na mão (e é por aí que token vaza para chat e print). → Etapa 1 troca por "Conectar com o
    Mercado Livre" (código de autorização + `state` + PKCE, §5.1).
 2. **Renovação do token sem trava.** Duas leituras ao mesmo tempo renovam o token ao mesmo tempo; como o ML troca o
-   refresh token a cada uso (§4), a segunda renovação pode **derrubar a conexão** (R-PROVISÓRIO-1).
+   refresh token a cada uso (§4), a segunda renovação pode **derrubar a conexão** (R-158).
 3. **Não confere de quem é a conta.** Qualquer conta autorizada vira "a conta da loja" (inclusive um usuário de teste ou
-   a conta pessoal). → `ML_EXPECTED_USER_ID`, como o `MP_EXPECTED_ACCOUNT_ID` do Mercado Pago (R-PROVISÓRIO-2).
+   a conta pessoal). → `ML_EXPECTED_USER_ID`, como o `MP_EXPECTED_ACCOUNT_ID` do Mercado Pago (R-159).
 4. **Sem notificações (webhook).** Tudo depende de clicar em "Buscar pedidos".
 5. **Sem variações nem "Full".** O adapter lê `available_quantity` do anúncio inteiro e ignora `variations[]` e o tipo de
    logística. Para estoque isso é errado (§4).
 6. **Venda do ML não mexe no estoque da Infinity.** `applyMercadoLivreSales` cria `channel_orders` (Financeiro) mas **nenhum**
    movimento de estoque. Hoje isso é correto (os estoques são separados); na Etapa 2 deixa de ser.
 7. **Chave de idempotência dos pedidos pode não casar** entre a planilha antiga (número com `-A/-B`) e a API (`order.id` e
-   `pack_id`): a mesma venda pode entrar duas vezes no Financeiro (R-PROVISÓRIO-6).
+   `pack_id`): a mesma venda pode entrar duas vezes no Financeiro (R-163).
 8. A importação pela API grava `imported_from = "spreadsheet"` (`imports.service.ts`), o que confunde a origem.
 9. O adapter usa o multiget **`/items?ids=`, em descontinuação desde 25/10/2026** (substituto `/items/bulk`), e lê o SKU de
    `seller_custom_field`, quando o oficial é o atributo `SELLER_SKU` (§4.5). Mesmo a leitura de hoje pode já estar quebrada
-   ou vinculando errado (R-PROVISÓRIO-14).
+   ou vinculando errado (R-171).
 
 O plano **reaproveita** tudo o que existe (porta, adapter, service, tabelas, telas) e acrescenta; não cria uma segunda fonte
 de verdade.
@@ -166,7 +167,7 @@ Base: `https://developers.mercadolivre.com.br/pt_br/…` (abreviado abaixo como 
   `search_type=scan` com `scroll_id` (expira em 5 min). — [`…/pt_br/itens-e-buscas`](https://developers.mercadolivre.com.br/pt_br/itens-e-buscas)
 - **`/items?ids=` (multiget, máx. 20) está em descontinuação**; o substituto é `/items/bulk?ids=` (muda `code`→`status_code`
   e os atributos ganham prefixo `body.`). **O prazo de migração era 25/10/2026 — já passou** e o adapter atual usa o antigo
-  (R-PROVISÓRIO-14). — mesma página.
+  (R-171). — mesma página.
 - SKU correto = **atributo `SELLER_SKU`** (aparece em /items e /orders); `seller_custom_field` é outro campo. O adapter atual
   lê `seller_custom_field` (lacuna). — [`…/pt_br/variacoes`](https://developers.mercadolivre.com.br/pt_br/variacoes)
 - Estados: `active`, `paused` (`out_of_stock` ou `paused_by_seller`), `closed`, `under_review`, `inactive`. Quantidade **0**
@@ -178,7 +179,7 @@ Base: `https://developers.mercadolivre.com.br/pt_br/…` (abreviado abaixo como 
 
 ### 4.6 Estoque
 - Anúncio simples: `PUT /items/{id}` com `available_quantity`. Modelo antigo com variações: `PUT` com `variations[]` — **as
-  variações não enviadas no PUT são apagadas** (R-PROVISÓRIO-15). — [`…/pt_br/variacoes`](https://developers.mercadolivre.com.br/pt_br/variacoes)
+  variações não enviadas no PUT são apagadas** (R-172). — [`…/pt_br/variacoes`](https://developers.mercadolivre.com.br/pt_br/variacoes)
 - Estoque distribuído: `GET /user-products/{id}/stock` devolve `locations[]` e o cabeçalho **`x-version`**, obrigatório nas
   escritas desse recurso (sem ele 400; versão velha **409** ⇒ reler). Locais: `meli_facility` (**Full — não editável pela
   API**), `selling_address` (editável **só na Argentina e no Chile**, não no Brasil), `seller_warehouse` (multiorigem). Sem
@@ -220,7 +221,7 @@ Base: `https://developers.mercadolivre.com.br/pt_br/…` (abreviado abaixo como 
    modelo antigo com variações: **sempre enviar todas as variações** relidas na hora, ou nenhuma.
 5. Preço: tratar "200 com preço ignorado" e `item.price.not_modifiable` como **não aplicado**; confirmar só relendo
    `/items/{id}/sale_price`.
-6. Adapter atual precisa migrar para `/items/bulk` e `SELLER_SKU` **antes** de qualquer uso (R-PROVISÓRIO-14).
+6. Adapter atual precisa migrar para `/items/bulk` e `SELLER_SKU` **antes** de qualquer uso (R-171).
 
 ---
 
@@ -259,7 +260,7 @@ Painel › Integrações › [Conectar com o Mercado Livre]      (admin, 2FA, re
 - **Renovação (refresh)** com **trava única** (`pg_advisory_xact_lock` por provedor): só um processo renova por vez; os outros
   esperam e releem o token novo. O token novo é **gravado antes** de ser usado. Resposta perdida na renovação: relê o banco;
   se o refresh antigo já não vale (`invalid_grant`), estado **"Reconectar"** visível no painel e alerta por e-mail ao dono —
-  sem laço de tentativas (R-PROVISÓRIO-1).
+  sem laço de tentativas (R-158).
 - Quem autoriza tem de ser **administrador** da conta do ML (§4.2). Renovar o Secret no ML, trocar a senha da conta ou
   ficar 4 meses sem chamar a API derruba a conexão: o painel mostra "Reconectar" (o job diário de anúncios mantém a conexão viva).
 - Escopos: Etapa 1 pede só **leitura + `offline_access`**; a escrita é pedida numa reconexão quando a Etapa 2 for ligada (§4.9).
@@ -322,7 +323,7 @@ Reaproveita o worker existente (`src/jobs/runner.ts`, tabela `jobs` com trava no
 | Volta de estoque por cancelamento (Etapa 2) | a mesma chave + `kind='cancellation'` | um movimento só |
 | Envio de quantidade (Etapa 2) | `(listing_variant_id, sequence)`; valor **absoluto** recalculado na hora de enviar | enviar 2× o mesmo número não muda nada |
 | Mudança de preço (Etapa 3) | `price_change_id` | relê antes de reenviar |
-| Registro no Financeiro | `channel_orders (channel_id, external_order_id)` — com a correção da chave do R-PROVISÓRIO-6 | ignorado |
+| Registro no Financeiro | `channel_orders (channel_id, external_order_id)` — com a correção da chave do R-163 | ignorado |
 
 ### 5.6 Auditoria, permissões e painel de impacto
 
@@ -484,7 +485,7 @@ Só **mostrar**, nunca corrigir sozinho:
 ### 6.8 Plano de testes (Etapa 1)
 
 - **Antes de corrigir** (falham no código atual): duas renovações simultâneas com refresh de uso único derrubam a conexão
-  (R-PROVISÓRIO-1); conta diferente da esperada é aceita (R-PROVISÓRIO-2); anúncio com variações vira um item só.
+  (R-158); conta diferente da esperada é aceita (R-159); anúncio com variações vira um item só.
 - OAuth: `state` repetido, vencido, de outro usuário, ausente; `code` já usado; PKCE errado; callback com `error=access_denied`;
   conta de outro site (`MLA`); conta de teste em produção.
 - Webhook: corpo grande, JSON inválido, `resource` com caminho estranho (`/orders/../users`), `user_id` de outra conta,
@@ -507,7 +508,7 @@ Só **mostrar**, nunca corrigir sozinho:
 
 ### 6.10 Riscos (Etapa 1)
 
-R-PROVISÓRIO-1, 2, 3, 4, 6, 9, 14 e 17 (§12).
+R-158, R-159, R-160, R-161, R-163, R-166, R-171 e R-174 (§12).
 
 ---
 
@@ -584,13 +585,13 @@ Envio (`ml.stock.push`):
 
 1. Um job por variação, **coalescido** (vários eventos seguidos geram um envio só; espera de 5–10 s).
 2. **Antes de enviar**, processa as notificações de pedido pendentes daquele produto (para não "ressuscitar" uma unidade
-   vendida no ML que ainda não foi lida — R-PROVISÓRIO-5).
+   vendida no ML que ainda não foi lida — R-162).
 3. Recalcula o número **na hora de enviar** (não na hora do evento) e envia o valor **absoluto**.
 4. **Como escrever** (§4.6, §4.9):
    - vendedor no modelo **UP**: uma escrita por `user_product_id` (o ML replica para todos os anúncios daquele UP, de forma
      assíncrona); a conferência espera a réplica antes de dizer `confirmed`;
    - modelo antigo, anúncio **com variações**: relê o anúncio na hora e envia **todas** as variações (as ligadas com o número
-     novo, as outras com o número que o ML já tem). Enviar só uma **apaga as outras** (R-PROVISÓRIO-15). Se a releitura falhar,
+     novo, as outras com o número que o ML já tem). Enviar só uma **apaga as outras** (R-172). Se a releitura falhar,
      não envia;
    - conta **multiorigem** (`seller_warehouse`): usa a API de estoque com `x-version` — escrita condicionada; 409 ⇒ relê
      pedidos e recalcula. **Sem multiorigem, no Brasil não há escrita com versão** (`selling_address` só é editável na
@@ -717,7 +718,7 @@ movimentos são vendas reais e ficam; ver §7.10).
 
 ### 7.11 Riscos (Etapa 2)
 
-R-PROVISÓRIO-5, 7, 8, 10, 11 e 15 (§12).
+R-162, R-164, R-165, R-167, R-168 e R-172 (§12).
 
 ---
 
@@ -814,7 +815,7 @@ que escreva no ML (mesmo princípio da porta só de leitura de hoje).
   grande esperando confirmação; auditoria e `price_history`; E2E das telas.
 - **Rollback:** desligar os interruptores; "voltar ao preço anterior" usa o histórico (um envio novo, com 2FA); código e
   migration como nas outras etapas. Vendas feitas no ML com o preço novo **mantêm** o preço pago (não volta).
-- **Riscos:** R-PROVISÓRIO-12, 13 e 16 (§12).
+- **Riscos:** R-169, R-170 e R-173 (§12).
 
 ---
 
@@ -849,7 +850,7 @@ Pior caso de cada etapa e a defesa:
    nomes do ML + guia do dono. *Revisão: reviewer + security.*
 2. **E1-b** Espelho de anúncios com variações e de pedidos, webhook, jobs, telas de leitura. *Revisão: reviewer + security +
    ux/visual (telas com "sim" do dono).*
-3. **E1-c** (se D-4 = sim) registro automático no Financeiro + correção da chave de pedido (R-PROVISÓRIO-6). *Revisão:
+3. **E1-c** (se D-4 = sim) registro automático no Financeiro + correção da chave de pedido (R-163). *Revisão:
    reviewer + financial.*
 4. **E2-a** Baixa de estoque por venda do ML (efeitos, avisos, Full ignorado) **sem** escrever no ML (o estoque já fica único
    num sentido). *Revisão: reviewer + financial (Fable na final, por ser estoque).*
@@ -874,27 +875,27 @@ Nenhum teste chama o ML real no CI (como hoje para MP/ME).
 
 ---
 
-## 12. Riscos novos (provisórios — a coordenação reserva os números; próximo livre informado: R-158)
+## 12. Riscos novos (R-158 a R-174, reservados pela coordenação em 31/10/2026)
 
 | ID provisório | Sev. sugerida | Risco | Etapa | Mitigação planejada |
 |---|---|---|---|---|
-| R-PROVISÓRIO-1 | MEDIUM | Renovação do token sem trava: com refresh de uso único, duas renovações simultâneas derrubam a conexão (código atual: `MercadoLivreChannel.accessToken`) | 1 | trava única por provedor, gravar antes de usar, estado "Reconectar" + alerta |
-| R-PROVISÓRIO-2 | MEDIUM | Conta errada aceita na conexão (pessoal, de teste ou de outro site) — hoje qualquer token vale | 1 | `ML_EXPECTED_USER_ID` + `site_id='MLB'` |
-| R-PROVISÓRIO-3 | MEDIUM | Notificação do ML sem assinatura: corpo forjado poderia induzir processamento | 1 | corpo nunca confiado; releitura pela API; conferência de `user_id`/`application_id`; formato de `resource` fechado; limite por IP |
-| R-PROVISÓRIO-4 | LOW | Tokens colados à mão no formulário atual (vazamento por chat/print/histórico) | 1 | OAuth com callback; formulário removido |
-| R-PROVISÓRIO-5 | HIGH | Envio absoluto de quantidade "ressuscita" unidade vendida no ML ainda não lida (corrida envio × venda) | 2 | drenar pedidos pendentes antes de enviar; `x-version` onde existir; folga; recálculo na hora do envio |
-| R-PROVISÓRIO-6 | MEDIUM | Mesma venda do ML entra 2× no Financeiro: planilha (número com `-A/-B`, possivelmente `pack_id`) × API (`order.id`) | 1 | mapear `pack_id`/`order.id` nos dois caminhos antes de ligar o registro automático; teste com venda já importada pela planilha |
-| R-PROVISÓRIO-7 | HIGH | Venda dupla da última peça (site + ML na mesma janela) | 2 | trava por produto, efeito `oversold` visível, estoque nunca negativo, decisão humana; folga |
-| R-PROVISÓRIO-8 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `is_fulfillment` por variação; Full nunca envia nem baixa |
-| R-PROVISÓRIO-9 | LOW | Dado pessoal do comprador do ML copiado além do necessário | 1 | lista fechada em `buyer_ref`, limpeza por prazo, política de privacidade |
-| R-PROVISÓRIO-10 | MEDIUM | Desligar a sincronização deixa o ML vendendo com o último número enquanto os estoques voltam a ser separados | 2 | "Parar e zerar" como padrão sugerido; aviso vermelho; guia do dono |
-| R-PROVISÓRIO-11 | MEDIUM | Quantidade "de vitrine" (9.999) de produtos sob encomenda vira número real e para as vendas no ML | 2 | ligar anúncio por anúncio; prévia "de 9.999 para 41"; decisão D-6 |
-| R-PROVISÓRIO-12 | HIGH | Preço errado enviado ao ML (vírgula, centavos, pacote × unidade) gera vendas com prejuízo | 3 | trava de margem, prévia em reais, 2FA, releitura, histórico para voltar |
-| R-PROVISÓRIO-13 | MEDIUM | Preço do ML mudado fora da Infinity (app do ML, promoção) sobrescrito pela Infinity | 3 | conciliação mostra e pergunta; nunca sobrescreve sozinha |
-| R-PROVISÓRIO-14 | MEDIUM | **Código atual** (`mercadolivre-channel.ts`): multiget `/items?ids=` descontinuado desde 25/10/2026 e SKU lido de `seller_custom_field` em vez do atributo `SELLER_SKU` — leitura pode falhar ou vincular anúncio ao produto errado (vale já hoje, se alguém conectar a conta antes da Etapa 1) | 1 (existente) | migrar para `/items/bulk` e `SELLER_SKU` no PR E1-b; até lá, não conectar a conta pela tela atual |
-| R-PROVISÓRIO-15 | HIGH | No modelo antigo de variações, `PUT /items` com `variations[]` **apaga** as variações não enviadas: enviar só a variação ligada destrói as outras no ML | 2 | sempre reler e enviar todas (ou nenhuma); preferir a escrita por UP; teste de contrato com anúncio de 3 variações |
-| R-PROVISÓRIO-16 | MEDIUM | Com a automatização de preços do ML ligada, o `PUT` pode responder **200 e ignorar o preço**: tratado como sucesso, o painel diria "preço mudado" sem ter mudado | 3 | enviar só o preço; aviso `cause_id 502` e `item.price.not_modifiable` = `rejected`; confirmar só pela releitura de `sale_price` |
-| R-PROVISÓRIO-17 | MEDIUM | O ML **desativa os tópicos** de notificação depois de falhas repetidas (servidor fora, senha da porta) e guarda as perdidas só 2 dias: vendas deixam de chegar em silêncio | 1 | `poll` de 10 min independente das notificações; aviso "avisos do ML parados"; guia para reativar; monitor externo do `/api/health` |
+| R-158 | MEDIUM | Renovação do token sem trava: com refresh de uso único, duas renovações simultâneas derrubam a conexão (código atual: `MercadoLivreChannel.accessToken`) | 1 | trava única por provedor, gravar antes de usar, estado "Reconectar" + alerta |
+| R-159 | MEDIUM | Conta errada aceita na conexão (pessoal, de teste ou de outro site) — hoje qualquer token vale | 1 | `ML_EXPECTED_USER_ID` + `site_id='MLB'` |
+| R-160 | MEDIUM | Notificação do ML sem assinatura: corpo forjado poderia induzir processamento | 1 | corpo nunca confiado; releitura pela API; conferência de `user_id`/`application_id`; formato de `resource` fechado; limite por IP |
+| R-161 | LOW | Tokens colados à mão no formulário atual (vazamento por chat/print/histórico) | 1 | OAuth com callback; formulário removido |
+| R-162 | HIGH | Envio absoluto de quantidade "ressuscita" unidade vendida no ML ainda não lida (corrida envio × venda) | 2 | drenar pedidos pendentes antes de enviar; `x-version` onde existir; folga; recálculo na hora do envio |
+| R-163 | MEDIUM | Mesma venda do ML entra 2× no Financeiro: planilha (número com `-A/-B`, possivelmente `pack_id`) × API (`order.id`) | 1 | mapear `pack_id`/`order.id` nos dois caminhos antes de ligar o registro automático; teste com venda já importada pela planilha |
+| R-164 | HIGH | Venda dupla da última peça (site + ML na mesma janela) | 2 | trava por produto, efeito `oversold` visível, estoque nunca negativo, decisão humana; folga |
+| R-165 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `is_fulfillment` por variação; Full nunca envia nem baixa |
+| R-166 | LOW | Dado pessoal do comprador do ML copiado além do necessário | 1 | lista fechada em `buyer_ref`, limpeza por prazo, política de privacidade |
+| R-167 | MEDIUM | Desligar a sincronização deixa o ML vendendo com o último número enquanto os estoques voltam a ser separados | 2 | "Parar e zerar" como padrão sugerido; aviso vermelho; guia do dono |
+| R-168 | MEDIUM | Quantidade "de vitrine" (9.999) de produtos sob encomenda vira número real e para as vendas no ML | 2 | ligar anúncio por anúncio; prévia "de 9.999 para 41"; decisão D-6 |
+| R-169 | HIGH | Preço errado enviado ao ML (vírgula, centavos, pacote × unidade) gera vendas com prejuízo | 3 | trava de margem, prévia em reais, 2FA, releitura, histórico para voltar |
+| R-170 | MEDIUM | Preço do ML mudado fora da Infinity (app do ML, promoção) sobrescrito pela Infinity | 3 | conciliação mostra e pergunta; nunca sobrescreve sozinha |
+| R-171 | MEDIUM | **Código atual** (`mercadolivre-channel.ts`): multiget `/items?ids=` descontinuado desde 25/10/2026 e SKU lido de `seller_custom_field` em vez do atributo `SELLER_SKU` — leitura pode falhar ou vincular anúncio ao produto errado (vale já hoje, se alguém conectar a conta antes da Etapa 1) | 1 (existente) | migrar para `/items/bulk` e `SELLER_SKU` no PR E1-b; até lá, não conectar a conta pela tela atual |
+| R-172 | HIGH | No modelo antigo de variações, `PUT /items` com `variations[]` **apaga** as variações não enviadas: enviar só a variação ligada destrói as outras no ML | 2 | sempre reler e enviar todas (ou nenhuma); preferir a escrita por UP; teste de contrato com anúncio de 3 variações |
+| R-173 | MEDIUM | Com a automatização de preços do ML ligada, o `PUT` pode responder **200 e ignorar o preço**: tratado como sucesso, o painel diria "preço mudado" sem ter mudado | 3 | enviar só o preço; aviso `cause_id 502` e `item.price.not_modifiable` = `rejected`; confirmar só pela releitura de `sale_price` |
+| R-174 | MEDIUM | O ML **desativa os tópicos** de notificação depois de falhas repetidas (servidor fora, senha da porta) e guarda as perdidas só 2 dias: vendas deixam de chegar em silêncio | 1 | `poll` de 10 min independente das notificações; aviso "avisos do ML parados"; guia para reativar; monitor externo do `/api/health` |
 
 ---
 
@@ -989,7 +990,7 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 | D-3 | A conta do ML que vende é **a mesma** do Mercado Pago da loja (CNPJ do MEI), e você entra nela como **administrador**? | — (só informar; o app deve ser criado na conta que vende) |
 | D-3b | Você usa **Flex** (entrega você mesmo) ou tem **mais de um endereço de estoque** (multiorigem) no ML? | — (só informar; muda como o estoque é escrito — §7.3) |
 | D-3c | Algum anúncio está com a **automatização de preços do ML** ligada (o ML ajusta o preço sozinho)? | — (só informar; nesses, a Etapa 3 não consegue mudar o preço — §8.3) |
-| D-4 | As vendas do ML devem entrar **sozinhas** no Financeiro (sem você confirmar cada leitura)? | **Sim**, depois de corrigir a chave do pedido (R-PROVISÓRIO-6) |
+| D-4 | As vendas do ML devem entrar **sozinhas** no Financeiro (sem você confirmar cada leitura)? | **Sim**, depois de corrigir a chave do pedido (R-163) |
 | D-5 | Quer **importar todos os anúncios atuais** e vincular de uma vez (o sistema sugere, você confere), em vez de vincular um por um? | **Sim** para ver/vincular; o estoque continua ligado **um a um** |
 | D-6 | Os anúncios com 9.999/10.000 de quantidade são de produto **sob encomenda** (você compra quando vende)? | Se sim, esses **não** entram no estoque único |
 | D-7 | Na Etapa 2, a peça deve ficar **segura na loja já quando o pedido aparece no ML**, mesmo antes de o ML dizer "pago"? | **Sim** (lado seguro: evita vender a mesma peça no site) |
@@ -1023,7 +1024,7 @@ que depende dele.
 11. O nome exato do menu, no site do ML, onde o vendedor **revoga** um aplicativo conectado.
 12. Se a conta do dono já está no modelo **User Products** (`user_product_seller`) — se confere pela API quando a Etapa 1
     ligar; muda a forma de escrever estoque (§7.3).
-13. Se os números da planilha antiga (`2000014931446481-B`) são `order.id` ou `pack_id` (R-PROVISÓRIO-6): só se confirma
+13. Se os números da planilha antiga (`2000014931446481-B`) são `order.id` ou `pack_id` (R-163): só se confirma
     comparando com a API depois de conectar.
 
 Nenhuma fonte não oficial (blog, fórum) foi usada.
@@ -1043,9 +1044,9 @@ O que a autorrevisão mudou no texto:
    `waiting_reservation` e a conta passou a ser sobre o disponível, sob a trava das peças.
 2. **`x-version` não resolve no Brasil.** O rascunho apoiava a corrida "envio × venda" no `x-version`. A documentação
    oficial diz que o local `selling_address` só é editável na Argentina e no Chile → no Brasil, sem multiorigem, não há escrita
-   condicionada. → §7.3 passou a depender de drenar os pedidos antes do envio + folga, e o R-PROVISÓRIO-5 ficou HIGH.
-3. **PUT com variações apaga as outras** (fato oficial) → regra "todas ou nenhuma" e R-PROVISÓRIO-15.
-4. **Preço ignorado com 200** (automatização de preços) → nunca confirmar sem reler `sale_price`; R-PROVISÓRIO-16.
+   condicionada. → §7.3 passou a depender de drenar os pedidos antes do envio + folga, e o R-162 ficou HIGH.
+3. **PUT com variações apaga as outras** (fato oficial) → regra "todas ou nenhuma" e R-172.
+4. **Preço ignorado com 200** (automatização de preços) → nunca confirmar sem reler `sale_price`; R-173.
 5. **Cancelados somem da busca do vendedor** → o `poll` relê os pedidos abertos um a um; sem isso, uma volta de estoque
    por cancelamento nunca aconteceria (lado seguro, mas peça presa para sempre).
 6. **Pedido "não concretizado" fica `confirmed` na API** → não devolve peça por isso (sem prova); aviso para o dono.
