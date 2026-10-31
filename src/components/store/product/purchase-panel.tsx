@@ -65,7 +65,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const commitQty = (q: number) => {
     if (!offer) return;
     const valid = snapQuantity(q, offer.minQty, offer.qtyStep, offer.maxQuantity);
-    setCapNote(offer.maxQuantity != null && q > offer.maxQuantity ? capMessage(offer) : null);
+    setCapNote(offer.purchasable && offer.maxQuantity != null && q > offer.maxQuantity ? capMessage(offer) : null);
     setQty(valid); setQtyText(String(valid));
     if (offer.price) refresh(offer.id, valid);
   };
@@ -73,7 +73,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     setQtyText(text.replace(/\D/g, "").slice(0, 6));
     if (debounce.current) clearTimeout(debounce.current);
     const n = Number(text);
-    if (offer && offer.maxQuantity != null && n > offer.maxQuantity) { setCapNote(capMessage(offer)); return; }   // acima do estoque: avisa já; ao sair do campo volta ao máximo
+    if (offer && offer.purchasable && offer.maxQuantity != null && n > offer.maxQuantity) { setCapNote(capMessage(offer)); return; }   // acima do estoque: avisa já; ao sair do campo volta ao máximo
     if (offer && Number.isInteger(n) && n >= offer.minQty && (n - offer.minQty) % offer.qtyStep === 0) {
       setQty(n);
       debounce.current = setTimeout(() => { if (offer.price) refresh(offer.id, n); }, 350);

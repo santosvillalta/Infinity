@@ -101,7 +101,9 @@ export async function getCart(token: string, customerId: string | null = null): 
       quantity: item.quantity, unitPriceCents, regularUnitPriceCents: regular, onSale: unitPriceCents !== null && regular !== null && unitPriceCents < regular,
       lineTotalCents: purchasable ? unitPriceCents! * item.quantity : 0,
       minQty: offer.minQty, qtyStep: offer.qtyStep, availabilityLabel, purchasable, problems,
-      maxQuantity: maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: offer.packQty, minQty: offer.minQty, qtyStep: offer.qtyStep, allowBackorder: p.allowBackorder }),
+      // só onde há compra: sob consulta, sem preço, produto/opção fora da loja → sem número (nem teto, nem "N disponíveis")
+      maxQuantity: p.saleMode === "quote" || unitPriceCents === null || problems.some((x) => x.code === "product_inactive" || x.code === "offer_inactive") ? null
+        : maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: offer.packQty, minQty: offer.minQty, qtyStep: offer.qtyStep, allowBackorder: p.allowBackorder }),
       packQty: offer.packQty, baseUnit: baseUnitLabels[p.baseUnit] ?? baseUnitLabels.un,
     });
   }

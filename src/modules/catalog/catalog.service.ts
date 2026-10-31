@@ -272,7 +272,8 @@ export async function getPublicProductPage(slug: string) {
     const price = await publicOfferPrice(o.id);
     const availability = offerAvailability({ availableBaseUnits: stock.available, saleMode: p.saleMode, allowBackorder: internal?.allowBackorder ?? false,
       offer: { packQty: o.packQty, minQty: o.minQty, isActive: true }, hasPrice: price !== null });
-    const maxQuantity = maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, allowBackorder: internal?.allowBackorder ?? false });
+    // só onde há compra: oferta sob consulta/sem preço/inativa não expõe número (estoque de item "sob consulta" é informação comercial)
+    const maxQuantity = availability === "quote_only" ? null : maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, allowBackorder: internal?.allowBackorder ?? false });
     return { id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, isDefault: o.isDefault, price, availability, purchasable: offerPurchasable(availability), maxQuantity };
   }));
   // selo da página: a MESMA regra do cartão (`publicAvailability`), com o mesmo retrato do estoque das ofertas acima

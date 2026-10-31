@@ -27,6 +27,15 @@ se ele preferir esconder números grandes, dá para mostrar só "Em estoque" aci
   carrinho; limitação aceita, mensagem clara do servidor).
 - Concorrência/clique duplo: o ajuste automático usa a mesma ação do "+/−" (idempotente: define a quantidade exata).
 
+## Limites conhecidos (revisão do #173)
+- **Defasagem de até 60 s na página do produto:** a página é regenerada a cada 60 s (`revalidate`) e movimentos de estoque/reserva não a
+  invalidam. O "N disponíveis" e o teto do "+" podem mostrar um número já vendido por até 1 min; o servidor recusa o excesso com a mensagem
+  de hoje (lado seguro). O carrinho não tem esse atraso (lido na hora).
+- **Ajuste automático é permanente:** uma reserva transitória de outro checkout (expira em minutos) pode baixar o disponível e o carrinho grava a
+  quantidade menor sem clique. É o comportamento pedido; a alternativa sem gravação automática seria só o botão "Ajustar para N" que já existia.
+- O aviso "ajustamos…" só é gravado depois que o servidor confirma o ajuste; se recusar, fica só a mensagem de erro.
+- O número só sai onde há compra: oferta sob consulta, sem preço ou inativa não expõe `maxQuantity` (página) nem "N disponíveis" (carrinho).
+
 ## Rollback
 Reverter o commit (nenhum dado persistido). O campo extra some do DTO; o carrinho volta a avisar só depois, como hoje.
 

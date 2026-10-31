@@ -34,8 +34,9 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [pending, start] = useTransition();
-  const ids = { qty: useId(), msg: useId() };
+  const ids = { qty: useId(), msg: useId(), avail: useId() };
   const pack = packQty > 1;
+  const availText = availableText(maxQuantity, packQty, baseUnit);   // "3 pacotes disponíveis" (null onde não há compra)
   const only = (n: number) => `${n.toLocaleString("pt-BR")} ${quantityNoun(n, packQty, baseUnit)}`;
 
   // o estoque caiu com o item já no carrinho: ajusta para o máximo e avisa (uma vez por valor; o servidor revalida na mesma chamada)
@@ -44,23 +45,25 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
   useEffect(() => {
     if (target == null || tried.current === target) return;
     tried.current = target;
-    setNotice(`O estoque diminuiu: ajustamos ${productName} para ${only(target)} (você tinha ${only(quantity)}).`);
+    const msg = `O estoque diminuiu: ajustamos ${productName} para ${only(target)} (você tinha ${only(quantity)}).`;
     setText(String(target));
-    start(async () => { const r = await updateCartQuantityAction(offerId, target); if (r.error) setError(r.error); });
+    // o aviso só vale depois que o servidor CONFIRMOU o ajuste (se recusar, fica só a mensagem de erro e nada é lembrado)
+    start(async () => { const r = await updateCartQuantityAction(offerId, target); if (r.error) { setError(r.error); setText(String(quantity)); setNotice(null); } else setNotice(msg); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
   const save = (q: number) => {
     const valid = snapQuantity(q, minQty, qtyStep, maxQuantity);
-    if (maxQuantity != null && q > maxQuantity) setNotice(`Só temos ${only(maxQuantity)} em estoque; ajustamos a quantidade.`); else setNotice(null);
+    // "ajustamos" só quando o cliente pediu mais do que há E há o que comprar (com 0 em estoque a linha já diz "sem estoque")
+    const msg = maxQuantity != null && maxQuantity >= Math.max(1, minQty) && q > maxQuantity ? `Só temos ${only(maxQuantity)} em estoque; ajustamos a quantidade.` : null;
     setText(String(valid));
-    if (valid === quantity) { setError(null); return; }
+    if (valid === quantity) { setError(null); setNotice(msg); return; }
     start(async () => {
       const r = await updateCartQuantityAction(offerId, valid);
-      if (r.error) { setError(r.error); setText(String(quantity)); } else setError(null);
+      if (r.error) { setError(r.error); setText(String(quantity)); setNotice(null); } else { setError(null); setNotice(msg); }
     });
   };
-  const remove = () => start(async () => { const r = await removeCartLineAction(offerId); if (r.error) setError(r.error); });
+  const remove = () => start(async () => { const r = await removeCartLineAction(offerId); if (r.error) setError(r.error); else setNotice(null); });
 
   return (<div className="grid gap-2">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -70,21 +73,21 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
           <button type="button" aria-label={`Diminuir quantidade de ${productName}`} disabled={pending || quantity <= minQty} onClick={() => save(stepQuantity(quantity, -1, minQty, qtyStep))}
             className="st-icon-btn h-11 w-11 disabled:cursor-not-allowed disabled:opacity-35"><Minus className="h-4 w-4" aria-hidden /></button>
           <span className="flex h-11 items-center gap-1.5 px-0.5">
-            <input id={ids.qty} inputMode="numeric" pattern="[0-9]*" value={text} disabled={pending} aria-describedby={error ? ids.msg : undefined}
+            <input id={ids.qty} inputMode="numeric" pattern="[0-9]*" value={text} disabled={pending} aria-describedby={[availText ? ids.avail : null, error ? ids.msg : null].filter(Boolean).join(" ") || undefined}
               onChange={(e) => setText(e.target.value.replace(/\D/g, "").slice(0, 6))}
               onBlur={() => save(Number(text))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(Number(text)); } }}
               style={{ width: `${Math.max(2, text.length) + 0.5}ch` }}
               className="h-full bg-transparent text-right text-base font-semibold tabular-nums outline-none disabled:opacity-60" />
             <span aria-hidden className="text-sm text-st-muted">{quantityNoun(Number(text) || quantity, packQty, baseUnit)}</span>
           </span>
-          <button type="button" aria-label={`Aumentar quantidade de ${productName}`} disabled={pending || (maxQuantity != null && quantity >= maxQuantity)} onClick={() => save(stepQuantity(quantity, 1, minQty, qtyStep, maxQuantity))}
-            className="st-icon-btn h-11 w-11 disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden /></button>
+          <button type="button" aria-label={`Aumentar quantidade de ${productName}`} disabled={pending || (maxQuantity != null && quantity >= maxQuantity)} aria-describedby={availText ? ids.avail : undefined} onClick={() => save(stepQuantity(quantity, 1, minQty, qtyStep, maxQuantity))}
+            className="st-icon-btn h-11 w-11 disabled:cursor-not-allowed disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden /></button>
         </div>
       </div>
       <button type="button" onClick={remove} disabled={pending} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm text-st-muted hover:text-st-ink disabled:opacity-50">
         {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}Remover<span className="sr-only"> {productName}</span></button>
     </div>
-    {availableText(maxQuantity, packQty, baseUnit) && <p className="text-sm font-medium" data-testid="estoque-disponivel">{availableText(maxQuantity, packQty, baseUnit)}</p>}
+    {availText && <p id={ids.avail} className="text-sm font-medium" data-testid="estoque-disponivel">{availText}</p>}
     {(minQty > 1 || qtyStep > 1) && <p className="text-xs text-st-muted">{minQty > 1 ? `Mínimo de ${minQty} ${quantityNoun(minQty, packQty, baseUnit)}` : ""}{qtyStep > 1 ? `${minQty > 1 ? ", " : ""}de ${qtyStep} em ${qtyStep}` : ""}</p>}
     <div aria-live="polite">
       {notice && <p role="status" className="mb-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{notice}</p>}

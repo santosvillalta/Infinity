@@ -60,9 +60,12 @@ test.describe("24B.1 — carrinho (desktop)", () => {
     const pixel = page.getByRole("listitem").filter({ hasText: "Pixel/lâmpada LED P3.9 outdoor" });
     await expect(pixel.getByText("1.000 unidades")).toBeVisible();                        // 2 pacotes de 500
     const qty = page.getByLabel(/Quantidade de Receiving card/);
+    // o cliente nem escolhe o que não há (pedido do dono, 30/10): a linha mostra quantas há e digitar além trava no teto com aviso
+    await expect(page.getByTestId("estoque-disponivel").filter({ hasText: "8 unidades disponíveis" })).toBeVisible();
     await qty.fill("999"); await qty.press("Enter");
-    await expect(page.getByRole("alert").filter({ hasText: "Esta quantidade não está disponível" })).toBeVisible();
-    await expect(qty).toHaveValue("1");                                                    // nada foi perdido
+    await expect(page.getByRole("status").filter({ hasText: "Só temos 8 unidades em estoque; ajustamos a quantidade." })).toBeVisible();
+    await expect(qty).toHaveValue("8");                                                    // travou no estoque (a recusa do servidor está em tests/db/qtd-limite-estoque)
+    await expect(page.getByRole("button", { name: /Aumentar quantidade de Receiving card/ })).toBeDisabled();
     await page.getByRole("button", { name: "Remover Receiving card DH7508" }).click();
     await expect(page.getByText("1 item").first()).toBeVisible();
   });

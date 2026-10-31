@@ -52,6 +52,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
+// Os `it` abaixo se encadeiam (a reserva e o kit de um valem para o seguinte): rode o arquivo inteiro, não um `it` isolado.
 describe("teto do seletor = o que o servidor aceita", () => {
   it("oferta unitária: 5 em estoque → teto 5 na página e no carrinho; 5 entra, 6 é recusado", async () => {
     expect(await pageMax(pcb, pcbOffer)).toBe(5);
@@ -85,6 +86,19 @@ describe("teto do seletor = o que o servidor aceita", () => {
       const t = T(); await Cart.addItem(t, null, pcbOffer, 9);
       expect((await Cart.getCart(t)).lines[0].maxQuantity).toBeNull();
     } finally { await db.product.update({ where: { id: pcb }, data: { allowBackorder: false } }); }
+  });
+});
+
+describe("o número só sai onde há compra (M-2 da revisão do #173)", () => {
+  it("oferta só sob consulta: maxQuantity null na página; produto fora da loja: null na linha do carrinho", async () => {
+    await db.product.update({ where: { id: pcb }, data: { saleMode: "quote" } });
+    try { expect(await pageMax(pcb, pcbOffer)).toBeNull(); } finally { await db.product.update({ where: { id: pcb }, data: { saleMode: "direct" } }); }
+    expect(await pageMax(pcb, pcbOffer)).not.toBeNull();                      // controle: vendável volta a ter número
+    const t = T(); await Cart.addItem(t, null, pcbOffer, 1);
+    expect((await Cart.getCart(t)).lines[0].maxQuantity).not.toBeNull();
+    await db.product.update({ where: { id: pcb }, data: { status: "draft" } });
+    try { expect((await Cart.getCart(t)).lines[0]).toMatchObject({ maxQuantity: null, purchasable: false }); }
+    finally { await db.product.update({ where: { id: pcb }, data: { status: "active" } }); }
   });
 });
 
