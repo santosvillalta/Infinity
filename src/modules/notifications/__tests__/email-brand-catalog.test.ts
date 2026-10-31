@@ -88,6 +88,13 @@ describe("pedido: os seis avisos", () => {
     const semWa = orderEmail("order_placed", order, { whatsappUrl: null, supportUrl: channels.supportUrl }, brand);
     expect(semWa.text).toContain(fiscalNotice.text({ whatsappUrl: null, supportUrl: channels.supportUrl }));
   });
+  it("R-183: pedido recebido repete o prazo do checkout — despacho + entrega; sem despacho, nenhuma linha de prazo", () => {
+    expect(orderEmail("order_placed", { ...order, dispatchDays: 15, etaDays: 3 }, channels, brand).text)
+      .toContain("Prazo: o pedido é despachado em até 15 dias úteis depois da confirmação do pagamento, e a entrega leva até 3 dias úteis depois do envio.");
+    expect(orderEmail("order_placed", { ...order, dispatchDays: 1, etaDays: null }, channels, brand).text)
+      .toContain("Prazo: o pedido é despachado em até 1 dia útil depois da confirmação do pagamento.");
+    expect(orderEmail("order_placed", { ...order, dispatchDays: null, etaDays: 3 }, channels, brand).text).not.toContain("Prazo:");
+  });
   it("sem rastreio no enviado: diz que o código ainda não foi informado (e não inventa um)", () => {
     const e = orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text;
     expect(e).toContain("Seu pedido foi enviado e está a caminho.");

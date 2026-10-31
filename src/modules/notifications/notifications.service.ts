@@ -22,6 +22,7 @@ import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 import { maskEmail, quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
 import { isAnonymizedEmail } from "@/lib/anonymized-email";
+import { dispatchDaysFor } from "@/modules/shipping/dispatch-days";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -87,18 +88,14 @@ export function orderEmailBody(kind: OrderEmailKind, o: Parameters<typeof orderE
 }
 
 /**
- * Prazo de despacho do pedido, em dias úteis: o MAIOR entre os itens — o do produto ou o padrão da loja
- * (`shipping.default_lead_time_days`), exatamente a regra da página do produto ("Envio em até N dias úteis"). Sem prazo → `null`
- * (o e-mail não cita número nenhum). Só é lido para o aviso de pagamento aprovado.
+ * Prazo de despacho do pedido para o e-mail: o que o checkout MOSTROU e gravou no pedido (`shippingSelected.dispatchDays`, R-183); pedido
+ * anterior a isso → a regra de hoje (`dispatchDaysFor`). Sem prazo, ou falha de leitura → `null` (o e-mail não cita número nenhum).
  */
-async function dispatchDaysFor(items: { productId: string }[]): Promise<number | null> {
-  try {
-    const ids = [...new Set(items.map((i) => i.productId))];
-    if (!ids.length) return null;
-    const [rows, fallback] = await Promise.all([db.product.findMany({ where: { id: { in: ids } }, select: { leadTimeDays: true } }), getSetting<number>("shipping.default_lead_time_days", 0)]);
-    const d = rows.map((r) => r.leadTimeDays ?? (fallback || null)).filter((x): x is number => typeof x === "number" && x > 0);
-    return d.length ? Math.max(...d) : null;
-  } catch { return null; }
+async function orderDispatchDays(shippingSelected: unknown, items: { productId: string }[]): Promise<number | null> {
+  const saved = (shippingSelected as { dispatchDays?: unknown } | null)?.dispatchDays;
+  if (typeof saved === "number" && Number.isFinite(saved) && saved > 0) return saved;
+  if (saved === null) return null;                          // o checkout gravou "sem prazo": não inventa outro
+  return dispatchDaysFor(items.map((i) => i.productId)).catch(() => null);
 }
 
 /**
@@ -125,7 +122,7 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const content = orderEmail(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items,
     tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider, service: order.shipments[0].serviceName } : null,
-    etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" ? await dispatchDaysFor(order.items) : null,
+    etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" || kind === "order_placed" ? await orderDispatchDays(order.shippingSelected, order.items) : null,
     follow: followUp(site, String(order.number), order) },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }, buildBrand(contact));
   const sender = getEmailSender();

@@ -25,6 +25,7 @@ import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { dispatchDaysFor, dispatchDaysForCart } from "@/modules/shipping/dispatch-days";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -122,6 +123,8 @@ export async function getCheckoutSummary(cartToken: string, customerId: string |
   const shippingOptions = quote?.options ?? [];
   return {
     shippingOptions: shippingOptions.map((o) => ({ ...o, id: optionId(o) })),
+    /** R-183: o prazo das opções é do transporte; o pedido é despachado em até `dispatchDays` dias úteis depois do pagamento */
+    dispatchDays: cart.lines.length ? await dispatchDaysForCart(cartToken) : null,
     shippingUnavailableReason: quote?.unavailableReason ?? (missingDimensions.length ? `Itens sem medidas cadastradas: ${missingDimensions.join(", ")}.` : null),
     shippingMissingDimensions: missingDimensions,
     lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents,
@@ -148,7 +151,9 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
   const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
   return { ...base,
-    shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
+    shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null,
+      // R-183: o prazo prometido é despacho (o maior dos itens, a regra da página do produto) + transporte — nunca só o da transportadora
+      dispatchDays: await dispatchDaysForCart(cartToken) },
     // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
     couponNotice: s.notApplied === "not_quoted" ? FREE_SHIPPING_COUPON_NOT_QUOTED : null,
     totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
@@ -305,6 +310,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
           shippingSelected: { provider: chosen.providerId, serviceCode: chosen.serviceCode, displayName: chosen.displayName, costCents: chosen.priceCents,
             /** "quoted" | "free" | "not_quoted": distingue frete grátis real de frete ainda não cotado. */
             priceStatus: ship.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted",
+            // R-183: prazo de despacho mostrado na revisão (mesma regra), gravado para a página do pedido e os e-mails
+            dispatchDays: await dispatchDaysFor(items.map((i) => i.productId), tx),
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
             ...(couponNotApplied ? { couponNotApplied } : {}) },

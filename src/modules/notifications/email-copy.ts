@@ -77,6 +77,8 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       before: [
         para(bold("Falta só o pagamento."), " Para pagar, abra o pedido pelo botão abaixo e escolha pagar com o Mercado Pago (cartão ou Pix): o pagamento acontece na página do Mercado Pago e a loja não recebe os dados do seu cartão."),
         para(bold("Por quanto tempo os itens ficam separados?"), ` Por ${checkoutConfig.reservationTtlMinutes} minutos a partir do pedido. Se esse prazo passar sem o pagamento, os itens voltam para a venda; se você pagar depois, conferimos se ainda temos tudo e, se faltar algum item, falamos com você antes de enviar.`),
+        // R-183: o prazo prometido no checkout é despacho + transporte — o e-mail repete os dois, nunca só o da transportadora
+        ...(o.dispatchDays ? [para(bold("Prazo:"), ` o pedido é despachado em até ${days(o.dispatchDays)} depois da confirmação do pagamento${o.etaDays != null ? (o.etaDays === 0 ? ", e a entrega é no mesmo dia do envio." : `, e a entrega leva até ${days(o.etaDays)} depois do envio.`) : "."}`)] : []),
       ],
       after: [para(bold("E depois?"), " Quando o pagamento for confirmado, você recebe um e-mail de confirmação, nós preparamos o pedido e avisamos de novo quando ele for enviado, com o código de rastreio."), help],
     };

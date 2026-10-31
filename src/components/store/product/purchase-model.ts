@@ -76,6 +76,19 @@ export function etaLabel(days: number | null, estimated: boolean): string | null
   return estimated ? `${base} (estimativa)` : base;
 }
 
+/**
+ * R-183: prazo PROMETIDO no checkout = despacho (o maior prazo dos itens) + transporte. Sem prazo de despacho, fica o do transporte
+ * (`etaLabel`, como antes). Texto em minúscula para compor ("Prazo: …"). Sem prazo nenhum → null (nada inventado).
+ */
+export function deliveryPromise(dispatchDays: number | null, etaDays: number | null, estimated: boolean, pickup = false): string | null {
+  if (!dispatchDays || dispatchDays <= 0) return etaLabel(etaDays, estimated);
+  const d = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
+  if (pickup) return `pronto para retirar em até ${d(dispatchDays)} depois do pagamento`;
+  if (etaDays == null) return `despacho em até ${d(dispatchDays)} depois do pagamento`;
+  const parts = `despacho em até ${d(dispatchDays)} + entrega ${etaDays === 0 ? "no mesmo dia do envio" : `em até ${d(etaDays)}`}`;
+  return `até ${d(dispatchDays + etaDays)} depois do pagamento (${parts})${estimated ? " — estimativa" : ""}`;
+}
+
 /** Máscara leve de CEP para digitação ("01310100" → "01310-100"). O servidor valida de verdade. */
 export function formatZipInput(v: string): string {
   const d = v.replace(/\D/g, "").slice(0, 8);

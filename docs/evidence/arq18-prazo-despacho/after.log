@@ -1,0 +1,48 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (25 tests) 180ms
+stdout | src/modules/customers/__tests__/order-view.test.ts
+◇ injected env (4) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/customers/__tests__/order-view.test.ts (10 tests) 31ms
+stdout | src/components/store/product/__tests__/purchase-model.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/store/product/__tests__/purchase-model.test.ts (13 tests) 27ms
+stdout | tests/db/arq18-prazo-despacho.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/arq18-prazo-despacho.test.ts > R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3
+R-183 passo entrega: { despacho: 15 } revisão: {
+  id: 'internal_table:table',
+  name: 'Envio (teste)',
+  priceCents: 2500,
+  priceStatus: 'quoted',
+  etaDays: 3,
+  estimated: true,
+  note: 'Valor de tabela — confirmamos o envio depois',
+  dispatchDays: 15
+}
+
+stdout | tests/db/arq18-prazo-despacho.test.ts > R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3
+R-183 pedido: { etaDays: 3, dispatchDays: 15 }
+
+ ✓ tests/db/arq18-prazo-despacho.test.ts (3 tests) 9220ms
+   ✓ R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3 1150ms
+   ✓ R-183 — prazo de despacho no checkout > carrinho com prateleira (padrão da loja, 2 dias) + encomenda (15) → o MAIOR 871ms
+   ✓ R-183 — prazo de despacho no checkout > sem prazo no produto e sem padrão da loja → nada inventado (null) 335ms
+
+ Test Files  4 passed (4)
+      Tests  51 passed (51)
+   Start at  20:43:20
+   Duration  24.82s (transform 3.15s, setup 135ms, collect 10.82s, tests 9.46s, environment 2ms, prepare 2.89s)
+
