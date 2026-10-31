@@ -23,7 +23,7 @@ export async function quickPriceAction(fd: FormData) {
     await setChannelPrice(u, { channelCode: "site", offerId, regularPriceCents: money(fd.get("price")), isActive: true,
       promoPriceCents: current?.promoPriceCents, promoStartsAt: current?.promoStartsAt, promoEndsAt: current?.promoEndsAt, wholesalePriceCents: current?.wholesalePriceCents, wholesaleMinQty: current?.wholesaleMinQty });
   });
-  back(offerId, r, r.error ? null : await zeroPriceWarning(offerId));
+  back(offerId, r, r.error ? null : await zeroPriceWarning(offerId).catch(() => null));
 }
 /** "Mais opções": promocional com período, atacado, ativo/inativo. */
 export async function advancedPriceAction(fd: FormData) {
@@ -33,7 +33,7 @@ export async function advancedPriceAction(fd: FormData) {
     await setChannelPrice(u, { channelCode: "site", offerId, regularPriceCents: money(fd.get("price")), promoPriceCents: money(fd.get("promo")), promoStartsAt: date(fd.get("promoStart")), promoEndsAt: date(fd.get("promoEnd")),
       wholesalePriceCents: money(fd.get("wholesale")), wholesaleMinQty: fd.get("wholesaleMin") ? Number(fd.get("wholesaleMin")) : null, isActive: fd.get("isActive") === "on" });
   });
-  back(offerId, r, r.error ? null : await zeroPriceWarning(offerId));
+  back(offerId, r, r.error ? null : await zeroPriceWarning(offerId).catch(() => null));
 }
 export async function tiersAction(fd: FormData) {
   const offerId = String(fd.get("offerId")); const channelPriceId = String(fd.get("channelPriceId"));

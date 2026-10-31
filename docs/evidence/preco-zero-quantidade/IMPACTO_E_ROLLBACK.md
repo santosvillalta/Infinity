@@ -36,6 +36,22 @@ promoção fixa + preço novo menor (resolvedor, página, vitrine em lote e carr
 preço 0 recusado em quatro campos sem gravar nada; aviso ao salvar; teto de linha entra / um passo acima recusado (adicionar e alterar) / caso
 R$ 350 × 100.000; preço sobe com item no carrinho; tetos da oferta.
 
+## Revisão do #184 (aprovado com ressalvas) — o que foi acrescentado
+- **A-1 (orçamento):** a MESMA conta (`src/modules/pricing/line-limits.ts`: preço > 0, teto de valor, teto de unidades) vale na criação e na edição do item
+  do orçamento (`quotes.service`) e na conversão em pedido (`placeOrderFromQuote`, **uma chamada** no laço dos itens, antes da conferência de estoque —
+  `checkout.service.ts`, área do Arq 13/R-175). Item **vazio** continua "a precificar" (não é R$ 0,00); brinde = desconto no total.
+- **M-2 (unidades):** `maxBaseUnitsPerLine = 10.000.000` (quantidade × pacote) no carrinho, no orçamento e na conversão: `order_items.base_units`, reservas e
+  movimentos são `int4`. Teto de quantidade em MOVIMENTO de estoque (inventário) segue com o Arq 13.
+- **M-1:** a página do produto mostra "Este item está sob consulta. Fale conosco para um orçamento." (nunca o nome da promoção).
+- **M-3 (inventário do que sai do ar no deploy):** `listZeroedOffers()` (mesma regra de preço, em lote) alimenta (a) a prontidão (`CATALOG_ZERO_PRICES`, WARNING,
+  lista os SKUs) e (b) as telas de Preços ("zerado pela promoção X" / "preço em R$ 0,00", em vez de "sem preço" com R$ 9,90 gravado). **Antes do deploy**, para o dono
+  saber o que sai da venda, rode no banco de produção (só leitura):
+  `SELECT p.sku, o.label, c.regular_price_cents, c.promo_price_cents, c.wholesale_price_cents FROM channel_prices c JOIN product_offers o ON o.id=c.offer_id JOIN products p ON p.id=o.product_id WHERE c.is_active AND (c.regular_price_cents<=0 OR c.promo_price_cents<=0 OR c.wholesale_price_cents<=0);` e
+  `SELECT t.* FROM price_tiers t WHERE t.unit_price_cents<=0;` — os zerados por promoção aparecem em Prontidão depois do deploy.
+- **B-1:** o aviso ao salvar preço também pega promoção **agendada** que zera ("a partir de DD/MM"). **B-2:** Produto → Venda mantém "Preço salvo, mas atenção: …".
+  **B-3:** faixa a R$ 0,00 com mensagem limpa. **B-4:** o aviso nunca derruba a tela (falha de leitura vira "sem aviso"). **B-7:** preço unitário acima de R$ 1.000.000,00
+  recusado com mensagem. **B-6** (trava própria no checkout do site) segue com o Arq 13: `placeOrder` já recusa pelo `getCart` (problema `over_limit`).
+
 ## Rollback
 Reverter o commit: o piso, os tetos e os avisos somem; nenhum dado persistido foi criado nem alterado. Preços/ofertas gravados dentro dos novos
 limites continuam válidos.

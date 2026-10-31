@@ -108,7 +108,7 @@ export async function setOfferPriceAction(fd: FormData) {
       wholesalePriceCents: current?.wholesalePriceCents, wholesaleMinQty: current?.wholesaleMinQty });
   });
   // RG-3: promoção vigente que zera o preço salvo = aviso (a opção sai da venda, sob consulta)
-  back(id, "venda", r, "Preço salvo. O histórico de preços foi registrado.", true, r.error ? undefined : (await zeroPriceWarning(offerId)) ?? undefined);
+  back(id, "venda", r, "Preço salvo. O histórico de preços foi registrado.", true, r.error ? undefined : await zeroPriceWarning(offerId).then((w) => (w ? `Preço salvo, mas atenção: ${w}` : undefined), () => undefined));
 }
 
 export async function adjustStockAction(fd: FormData) {

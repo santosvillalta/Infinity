@@ -19,7 +19,7 @@ import { maxOrderableQuantity } from "@/modules/catalog/offer-availability";
 import { getSetting } from "@/modules/settings/settings.service";
 import { baseUnitLabels } from "@config/labels";
 import { quantityLimits } from "@config/quantity-limits";
-import { formatBRL } from "@/lib/money";
+import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -45,8 +45,6 @@ export type CartView = {
 };
 
 const quantitySchema = z.number().int().positive().max(quantityLimits.maxPerLine);
-/** RG-5: o valor de UMA linha cabe no inteiro do banco (e em 50 linhas cheias) — mensagem clara em vez de erro cru no pedido. */
-const overLineLimitMessage = () => `Esta compra passa do valor máximo para uma linha do pedido online (${formatBRL(quantityLimits.maxLineTotalCents)}). Para quantidades assim, peça um orçamento.`;
 /** "pacote(s)" em pack, "unidade(s)" em oferta unitária — a mesma contagem de `cart_items.quantity`. */
 const offerNoun = (packQty: number, n: number) => (packQty > 1 ? (n === 1 ? "pacote" : "pacotes") : n === 1 ? "unidade" : "unidades");
 const offerIdSchema = z.string().uuid();
@@ -88,7 +86,9 @@ export async function getCart(token: string, customerId: string | null = null): 
       if (!problems.some((x) => x.code === "below_min" || x.code === "step_mismatch" || x.code === "offer_inactive")) problems.push({ code: "no_price", message: "Este item está sob consulta no momento. Fale conosco para um orçamento." });
     }
 
-    if (unitPriceCents !== null && unitPriceCents * item.quantity > quantityLimits.maxLineTotalCents) problems.push({ code: "over_limit", message: overLineLimitMessage() });
+    // RG-5 (valor e unidades da linha cabem no inteiro do banco — a MESMA conta do orçamento): mensagem clara em vez de erro cru no pedido
+    const overLimit = unitPriceCents !== null ? lineLimitProblem({ unitPriceCents, quantity: item.quantity, packQty: offer.packQty }) : null;
+    if (overLimit) problems.push({ code: "over_limit", message: overLimit });
 
     const stock = await getStock(p.id);
     const needed = item.quantity * offer.packQty;
@@ -139,7 +139,8 @@ async function assertAddable(offerId: string, quantity: number) {
   let priced;
   try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }); }
   catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
-  if (priced.unitPriceCents * quantity > quantityLimits.maxLineTotalCents) throw new ValidationError(overLineLimitMessage(), "quantity");
+  const overLimit = lineLimitProblem({ unitPriceCents: priced.unitPriceCents, quantity, packQty: offer.packQty });
+  if (overLimit) throw new ValidationError(overLimit, "quantity");
   if (!offer.product.allowBackorder) {
     const stock = await getStock(offer.product.id);
     const max = Math.floor(stock.available / offer.packQty);
