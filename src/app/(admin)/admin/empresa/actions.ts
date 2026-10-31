@@ -33,5 +33,5 @@ export async function savePolicyAction(fd: FormData) {
   // revisão do #69 (P-11): política publicada na loja ("pague por Pix na chave X") = golpe em nome da loja se for sessão roubada
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.policy"); pending = (await updatePolicy(u, key, fd.get("text"))).pending; });
   revalidatePath("/institucional", "layout");
-  backWith(`/admin/politicas?p=${encodeURIComponent(key)}`, r, pending ? `${label}: texto apagado — a política voltou a ficar pendente.` : `${label} publicada na loja.`);
+  backWith(`/admin/politicas?p=${encodeURIComponent(key)}`, r, pending ? `${label}: texto apagado — voltou a ficar pendente.` : `${label} publicada na loja.`);
 }
