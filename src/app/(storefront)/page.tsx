@@ -12,8 +12,8 @@ import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
 import { DEMO_CASES, DEMO_ENABLED, DEMO_PRODUCTS } from "@/components/store/home-demo";
 import { pageMetadata } from "@/modules/seo/seo.service";
 
-/** Preço, estoque e disponibilidade mudam: nada de HTML estático servindo preço velho. */
-export const revalidate = 60;
+/** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
   const { name } = await storeContact();
