@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
+import { recordSlugChange } from "@/modules/catalog/slug-redirects";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -44,6 +45,7 @@ export async function updateCategory(user: SessionUser, id: string, raw: unknown
   }
   return db.$transaction(async (tx) => {
     const c = await tx.category.update({ where: { id }, data: input });
+    await recordSlugChange(tx, "category", id, before.slug, c.slug);                  // RG-9: o endereço antigo redireciona para o atual
     await audit({ actorType: "user", actorId: user.id, action: "category.updated", entityType: "category", entityId: id, before, after: input }, tx);
     return c;
   });
