@@ -1,0 +1,13 @@
+# Ensaio do rollback da migration 20261031120000_slug_redirects (banco _test descartável)
+# antes: tabela existe
+slug_redirects
+BEGIN
+DROP TABLE
+COMMIT
+# depois do down: tabela some, produtos/categorias intactos
+|f|f
+CREATE INDEX
+ALTER TABLE
+ALTER TABLE
+# migration reaplicada
+slug_redirects
