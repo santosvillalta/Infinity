@@ -93,6 +93,7 @@
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; resumo gerado por `pnpm risk:summary` | vivo — **fonte de verdade dos riscos** |
 | | [`RESERVAS.md`](06-riscos-e-bugs/RESERVAS.md) | regra de numeração, blocos e reservas de R-xx/B-xx (próximo livre) | vivo — **só a coordenação edita** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
+| | [`REVISAO_GERAL_2026-10-31.md`](06-riscos-e-bugs/REVISAO_GERAL_2026-10-31.md) | revisão geral independente de dinheiro, estoque e site inteiro (main `59a31be4`): achados R-176 – R-187 com cenário, prova e correção sugerida; o que foi conferido e está OK | registro (correções em andamento) |
 | | [`BAIXOS_DINHEIRO_ACESSO.md`](06-riscos-e-bugs/BAIXOS_DINHEIRO_ACESSO.md) | PR dos baixos (parte 1): R-91, R-92, R-96, R-98 — cancelar × abrir Checkout Pro, notificação sem efeito, "Sair" e permissões, ordem de subida | vivo |
 | | [`BAIXOS_TEXTOS_TESTES.md`](06-riscos-e-bugs/BAIXOS_TEXTOS_TESTES.md) | PR dos baixos (parte 2a): B7 (orçamento aberto no painel não grava fora da trava), textos e testes das revisões dos PRs #33, #36, #37, #47 | vivo |
 | | [`BAIXOS_PARTE_3.md`](06-riscos-e-bugs/BAIXOS_PARTE_3.md) | baixos, parte 3: sobras das revisões de #43, #48, #49 e #54 e da revisão do #57 (rodada 1) e de #51, #52 e #53 (rodada 2) | vivo até o merge |
