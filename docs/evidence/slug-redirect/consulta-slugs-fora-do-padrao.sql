@@ -9,3 +9,5 @@ SELECT 'categoria', slug, length(slug), (slug = lower(slug))
   FROM categories WHERE slug !~ '^[a-z0-9-]+$' OR length(slug) > 120
 ORDER BY 1, 2;
 -- resultado vazio = nenhum slug legado fora do padrão: todo item novo-trocado terá histórico.
+--
+-- RESULTADO EM PRODUÇÃO: AINDA NÃO RODOU (pendente: Arq 19, com a autorização do dono, antes/no deploy do #187). Anote aqui a data e o resultado.

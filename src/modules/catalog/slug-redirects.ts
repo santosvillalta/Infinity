@@ -64,15 +64,11 @@ export async function resolveSlugRedirect(kind: SlugKind, slug: string): Promise
   const lower = wanted.toLowerCase();
   if (kind === "product") {
     if (lower !== wanted) { const p = await db.product.findFirst({ where: { slug: lower, ...publicWhere }, select: { slug: true } }); if (p) return p.slug; }
-    const r = await db.slugRedirect.findFirst({ where: { productId: { not: null }, oldSlug: lower }, select: { product: { select: { id: true, slug: true } } } });
-    if (!r?.product || r.product.slug === wanted) return null;
-    // a MESMA regra de publicação da loja (uma só), aplicada ao alvo
-    const live = await db.product.findFirst({ where: { id: r.product.id, ...publicWhere }, select: { slug: true } });
-    return live?.slug ?? null;
+    // a MESMA regra de publicação da loja (uma só), aplicada ao alvo NA MESMA consulta
+    const r = await db.slugRedirect.findFirst({ where: { productId: { not: null }, oldSlug: lower, product: { is: publicWhere } }, select: { product: { select: { slug: true } } } });
+    return r?.product && r.product.slug !== wanted ? r.product.slug : null;
   }
   if (lower !== wanted) { const c = await db.category.findFirst({ where: { slug: lower, ...publicCategoryWhere }, select: { slug: true } }); if (c) return c.slug; }
-  const r = await db.slugRedirect.findFirst({ where: { categoryId: { not: null }, oldSlug: lower }, select: { category: { select: { id: true, slug: true } } } });
-  if (!r?.category || r.category.slug === wanted) return null;
-  const live = await db.category.findFirst({ where: { id: r.category.id, ...publicCategoryWhere }, select: { slug: true } });
-  return live?.slug ?? null;
+  const r = await db.slugRedirect.findFirst({ where: { categoryId: { not: null }, oldSlug: lower, category: { is: publicCategoryWhere } }, select: { category: { select: { slug: true } } } });
+  return r?.category && r.category.slug !== wanted ? r.category.slug : null;
 }

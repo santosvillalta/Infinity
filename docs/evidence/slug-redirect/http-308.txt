@@ -1,4 +1,5 @@
-# Prova do HTTP real (curl -sI, sem seguir redirecionamento) — servidor local (next dev), banco _test; 2026-10-31T22:14Z
+# Prova do HTTP real (curl -sI, sem seguir redirecionamento) — servidor local (next dev), banco _test; 2026-10-31T22:33Z
+# (estado do CI: PCB-P39 já PUBLICADO por outro spec; o rascunho do teste é o PIX-P5, nunca publicado)
 
 $ curl -sI "http://<loja>/p/pixel-led-p3-9-outdoor?pagina=2&perguntas=todas"
 HTTP/1.1 308 Permanent Redirect
@@ -11,7 +12,7 @@ location: /p/pixel-led-p3-9-novo-endereco
 $ curl -sI "http://<loja>/p/pixel-led-p3-9-novo-endereco"
 HTTP/1.1 200 OK
 
-$ curl -sI "http://<loja>/p/pcb-modulo-led-p3-9"
+$ curl -sI "http://<loja>/p/pixel-led-p5"
 HTTP/1.1 404 Not Found
 
 $ curl -sI "http://<loja>/p/nao-existe-mesmo-xyz"
