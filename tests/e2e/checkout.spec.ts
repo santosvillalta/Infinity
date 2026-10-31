@@ -61,10 +61,15 @@ test.describe("24B.1 — carrinho (desktop)", () => {
     await expect(pixel.getByText("1.000 unidades")).toBeVisible();                        // 2 pacotes de 500
     const qty = page.getByLabel(/Quantidade de Receiving card/);
     // o cliente nem escolhe o que não há (pedido do dono, 30/10): a linha mostra quantas há e digitar além trava no teto com aviso
-    await expect(page.getByTestId("estoque-disponivel").filter({ hasText: "8 unidades disponíveis" })).toBeVisible();
+    // o N vem da própria linha: as fixtures anteriores (contas, pós-compra) já reservam peças desta receptora, então o disponível não é fixo
+    const receptora = page.getByRole("listitem").filter({ hasText: "Receiving card DH7508" });
+    const avail = receptora.getByTestId("estoque-disponivel");
+    await expect(avail).toBeVisible();
+    const N = Number(/^(\d+)/.exec((await avail.textContent()) ?? "")?.[1]);
+    expect(N).toBeGreaterThanOrEqual(1);
     await qty.fill("999"); await qty.press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: "Só temos 8 unidades em estoque; ajustamos a quantidade." })).toBeVisible();
-    await expect(qty).toHaveValue("8");                                                    // travou no estoque (a recusa do servidor está em tests/db/qtd-limite-estoque)
+    await expect(receptora.getByRole("status").filter({ hasText: `Só temos ${N} ${N === 1 ? "unidade" : "unidades"} em estoque; ajustamos a quantidade.` })).toBeVisible();
+    await expect(qty).toHaveValue(String(N));                                              // travou no estoque (a recusa do servidor está em tests/db/qtd-limite-estoque)
     await expect(page.getByRole("button", { name: /Aumentar quantidade de Receiving card/ })).toBeDisabled();
     await page.getByRole("button", { name: "Remover Receiving card DH7508" }).click();
     await expect(page.getByText("1 item").first()).toBeVisible();
