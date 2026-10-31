@@ -16,7 +16,6 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { REMOVED_TEXT } from "@/lib/anonymized-email";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { audit } from "@/modules/audit/audit.service";
-import { getSetting } from "@/modules/settings/settings.service";
 import { findPublicProductRef } from "@/modules/products/products.public-repo";
 import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { deliver } from "@/modules/notifications/deliveries.service";
@@ -32,9 +31,8 @@ const isP2002 = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestErro
 const DAY = 86_400_000;
 
 /** Interruptor (§12): ligado só quando o dono liga no painel. */
-export async function productQuestionsEnabled(): Promise<boolean> {
-  return (await getSetting<unknown>(PRODUCT_QUESTIONS_SETTING, false)) === true;
-}
+export { productQuestionsEnabled } from "./flags";
+import { productQuestionsEnabled } from "./flags";
 
 /** Chave do aviso ao dono: uma por hora (UTC). As perguntas seguintes da hora ficam só na fila do painel. */
 export const ownerQuestionHourKey = (now: Date) => `owner.product_question:${now.toISOString().slice(0, 13)}`;

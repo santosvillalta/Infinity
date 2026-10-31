@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { FileLock2, Headset, LayoutGrid, LogOut, MessageSquareText, Package, ShieldCheck, UserRound } from "lucide-react";
+import { FileLock2, Headset, LayoutGrid, LogOut, MessageSquareText, Package, ShieldCheck, Star, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
 
 const ITEMS = [
@@ -10,6 +10,8 @@ const ITEMS = [
   { href: "/minha-conta/pedidos", label: "Meus pedidos", Icon: Package, match: (p: string) => p.startsWith("/minha-conta/pedidos") },
   { href: "/minha-conta/suporte", label: "Atendimento", Icon: Headset, match: (p: string) => p.startsWith("/minha-conta/suporte") },
   // PR 2: as perguntas públicas que a pessoa fez nos produtos (ver a resposta e apagar)
+  // PR 3: avaliar os produtos recebidos e editar/apagar as próprias avaliações
+  { href: "/minha-conta/avaliacoes", label: "Avaliações", Icon: Star, match: (p: string) => p.startsWith("/minha-conta/avaliacoes") },
   { href: "/minha-conta/perguntas", label: "Perguntas", Icon: MessageSquareText, match: (p: string) => p.startsWith("/minha-conta/perguntas") },
   { href: "/minha-conta/dados", label: "Meus dados", Icon: UserRound, match: (p: string) => p.startsWith("/minha-conta/dados") },
   { href: "/minha-conta/seguranca", label: "Segurança", Icon: ShieldCheck, match: (p: string) => p.startsWith("/minha-conta/seguranca") },

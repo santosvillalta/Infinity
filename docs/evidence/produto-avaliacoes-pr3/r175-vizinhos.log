@@ -1,0 +1,68 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/seo/__tests__/seo.service.test.ts
+◇ injected env (1) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (40 tests) 300ms
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 1883ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1674ms
+stdout | tests/db/insights.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/insights.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/insights.test.ts (16 tests) 6320ms
+stdout | tests/db/seo.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/seo.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/seo.test.ts (12 tests) 5103ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/product-page.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/product-page.test.ts (17 tests) 5210ms
+stdout | src/modules/seo/__tests__/maintenance-jsonld.test.ts
+◇ injected env (1) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 9ms
+
+ Test Files  6 passed (6)
+      Tests  131 passed (131)
+   Start at  23:03:15
+   Duration  31.74s (transform 2.28s, setup 113ms, collect 10.01s, tests 18.82s, environment 1ms, prepare 1.14s)
+

@@ -22,6 +22,20 @@ export function offerAvailability(i: OfferStockInput): OfferAvailability {
   return i.allowBackorder ? "backorder" : "out_of_stock";
 }
 
+/**
+ * Teto do seletor de quantidade (em OFERTAS: pacotes num pack, unidades numa oferta unitária) — a MESMA conta do servidor
+ * (`assertAddable`: `floor(disponível ÷ packQty)`, `getStock` já com reservas descontadas e kit pelas peças), arredondada para BAIXO
+ * ao último valor válido no mínimo/passo da oferta. `null` = sem teto (encomenda permitida); 0 = nenhuma quantidade válida cabe.
+ * Só ajuda o cliente a não escolher o que não existe; o servidor continua a defesa final.
+ */
+export function maxOrderableQuantity(i: { availableBaseUnits: number; packQty: number; minQty: number; qtyStep: number; allowBackorder: boolean }): number | null {
+  if (i.allowBackorder) return null;
+  const packs = Math.floor(Math.max(0, i.availableBaseUnits) / Math.max(1, i.packQty));
+  const min = Math.max(1, i.minQty); const step = Math.max(1, i.qtyStep);
+  if (packs < min) return 0;
+  return min + Math.floor((packs - min) / step) * step;
+}
+
 /** Comprável pela página: tem preço, não é só orçamento e há estoque (ou encomenda permitida). */
 export const offerPurchasable = (a: OfferAvailability) => a === "in_stock" || a === "backorder";
 

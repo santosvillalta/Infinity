@@ -7,7 +7,7 @@ import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction } from "@/app/(storefront)/carrinho/actions";
 import { publicOfferAvailabilityLabels } from "@config/labels";
-import { etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
+import { availableText, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
 type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
 type Props = {
@@ -43,6 +43,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const [qtyText, setQtyText] = useState(String(start0?.minQty ?? 1));
   const [price, setPrice] = useState<ServerPrice | null>(initialPrice(start0));
   const [priceError, setPriceError] = useState<string | null>(null);
+  /** aviso quando o cliente tentou uma quantidade acima do estoque e a tela voltou ao máximo (nunca depende de hover) */
+  const [capNote, setCapNote] = useState<string | null>(null);
   const [pricing, startPricing] = useTransition();
   const [cart, addAction, adding] = useActionState(addToCartAction, {});
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,10 +60,12 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       if (r.ok) { setPrice(r); setPriceError(null); } else { setPrice(null); setPriceError(r.reason); }
     });
   };
-  const chooseOffer = (o: PublicOffer) => { setOfferId(o.id); setQty(o.minQty); setQtyText(String(o.minQty)); setPrice(initialPrice(o)); setPriceError(null); if (o.price) refresh(o.id, o.minQty); };
+  const capMessage = (o: PublicOffer) => `Só temos ${(o.maxQuantity ?? 0).toLocaleString("pt-BR")} ${quantityNoun(o.maxQuantity ?? 0, o.packQty, baseUnit)} em estoque; ajustamos a quantidade.`;
+  const chooseOffer = (o: PublicOffer) => { setCapNote(null); setOfferId(o.id); setQty(o.minQty); setQtyText(String(o.minQty)); setPrice(initialPrice(o)); setPriceError(null); if (o.price) refresh(o.id, o.minQty); };
   const commitQty = (q: number) => {
     if (!offer) return;
-    const valid = snapQuantity(q, offer.minQty, offer.qtyStep);
+    const valid = snapQuantity(q, offer.minQty, offer.qtyStep, offer.maxQuantity);
+    setCapNote(offer.purchasable && offer.maxQuantity != null && q > offer.maxQuantity ? capMessage(offer) : null);
     setQty(valid); setQtyText(String(valid));
     if (offer.price) refresh(offer.id, valid);
   };
@@ -69,6 +73,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     setQtyText(text.replace(/\D/g, "").slice(0, 6));
     if (debounce.current) clearTimeout(debounce.current);
     const n = Number(text);
+    if (offer && offer.purchasable && offer.maxQuantity != null && n > offer.maxQuantity) { setCapNote(capMessage(offer)); return; }   // acima do estoque: avisa já; ao sair do campo volta ao máximo
     if (offer && Number.isInteger(n) && n >= offer.minQty && (n - offer.minQty) % offer.qtyStep === 0) {
       setQty(n);
       debounce.current = setTimeout(() => { if (offer.price) refresh(offer.id, n); }, 350);
@@ -94,6 +99,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const canBuy = !demo && purchasable && offer.purchasable && !!offer.price && !!price && !priceError;
   const unavailableNow = !demo && offer.availability === "out_of_stock";
   const isPack = offer.packQty > 1;
+  const availNow = !demo && offer.purchasable ? availableText(offer.maxQuantity, offer.packQty, baseUnit) : null;   // "3 unidades disponíveis"
+  const atMax = offer.maxQuantity != null && qty >= offer.maxQuantity;
   const offerStatus = publicOfferAvailabilityLabels[offer.availability] ?? availabilityLabel;
   const shown = price ? (qty > 1 ? price.lineTotalCents : price.unitPriceCents) : null;
   const save = price?.onSale ? savingsPercent(price.unitPriceCents, price.regularPriceCents) : null;
@@ -164,8 +171,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
                 className="h-full bg-transparent text-right text-base font-semibold tabular-nums outline-none" />
               <span aria-hidden className="min-w-[4.5rem] text-sm text-st-muted">{quantityNoun(qty, offer.packQty, baseUnit)}</span>
             </span>
-            <button type="button" aria-label="Aumentar" onClick={() => commitQty(stepQuantity(qty, 1, offer.minQty, offer.qtyStep))}
-              className="st-icon-btn h-[3.25rem] w-12"><Plus className="h-4 w-4" aria-hidden /></button>
+            <button type="button" aria-label="Aumentar" disabled={atMax} onClick={() => commitQty(stepQuantity(qty, 1, offer.minQty, offer.qtyStep, offer.maxQuantity))}
+              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden /></button>
           </div>
         </div>
         <div className="min-w-0 flex-1">
@@ -182,6 +189,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         </div>
       </div>
       <div id={ids.qtyHelp}>
+        {availNow && <p className="mb-1 text-sm font-medium" data-testid="estoque-disponivel">{availNow}</p>}
+        {capNote && <p role="status" className="mb-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{capNote}</p>}
         <p className="text-sm"><span className="text-st-muted">Total: </span><span className="font-semibold tabular-nums">{physicalUnits(qty, offer.packQty, baseUnit)}</span>
           {isPack && <span className="text-st-muted"> ({qty} × {offer.label})</span>}</p>
         <p className="mt-0.5 text-xs text-st-muted">{offer.minQty > 1 ? `Mínimo de ${offer.minQty} ${quantityNoun(offer.minQty, offer.packQty, baseUnit)}` : ""}{offer.qtyStep > 1 ? `${offer.minQty > 1 ? ", " : ""}de ${offer.qtyStep} em ${offer.qtyStep}` : ""}</p>

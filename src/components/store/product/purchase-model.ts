@@ -7,18 +7,31 @@ import { formatBRL } from "@/lib/money";
 
 export const MAX_QUANTITY = 100_000;
 
-/** Leva qualquer entrada para a quantidade válida mais próxima: ≥ mínimo, no passo, ≤ máximo. */
-export function snapQuantity(raw: number, minQty: number, qtyStep: number): number {
+/**
+ * Leva qualquer entrada para a quantidade válida mais próxima: ≥ mínimo, no passo, ≤ máximo — e ≤ `maxQty` (o estoque disponível,
+ * `maxOrderableQuantity`; null/ausente = sem teto): o cliente não escolhe o que não existe. Com teto abaixo do mínimo devolve o mínimo
+ * (quem chama já desabilita a compra: não há quantidade válida).
+ */
+export function snapQuantity(raw: number, minQty: number, qtyStep: number, maxQty?: number | null): number {
   const min = Math.max(1, minQty); const step = Math.max(1, qtyStep);
-  if (!Number.isFinite(raw) || raw <= min) return min;
-  const snapped = min + Math.round((Math.min(raw, MAX_QUANTITY) - min) / step) * step;
-  return snapped > MAX_QUANTITY ? snapped - step : snapped;
+  const cap = Math.min(MAX_QUANTITY, maxQty ?? Number.POSITIVE_INFINITY);
+  if (!Number.isFinite(raw) || raw <= min || cap < min) return min;
+  const snapped = min + Math.round((Math.min(raw, cap) - min) / step) * step;
+  return snapped > cap ? min + Math.floor((cap - min) / step) * step : snapped;
 }
 
-/** Botões −/+ andam exatamente um passo, sem sair da faixa. */
-export function stepQuantity(current: number, dir: 1 | -1, minQty: number, qtyStep: number): number {
-  const next = snapQuantity(current, minQty, qtyStep) + dir * Math.max(1, qtyStep);
-  return next < minQty ? Math.max(1, minQty) : next > MAX_QUANTITY ? snapQuantity(current, minQty, qtyStep) : next;
+/** Botões −/+ andam exatamente um passo, sem sair da faixa (nem passar do estoque). */
+export function stepQuantity(current: number, dir: 1 | -1, minQty: number, qtyStep: number, maxQty?: number | null): number {
+  const here = snapQuantity(current, minQty, qtyStep, maxQty);
+  const next = here + dir * Math.max(1, qtyStep);
+  const cap = Math.min(MAX_QUANTITY, maxQty ?? Number.POSITIVE_INFINITY);
+  return next < minQty ? Math.max(1, minQty) : next > cap ? here : next;
+}
+
+/** "3 unidades disponíveis" / "1 pacote disponível" — o que o cliente pode escolher (null = sem teto: não mostra). */
+export function availableText(maxQuantity: number | null, packQty: number, unit: { one: string; many: string }): string | null {
+  if (maxQuantity == null) return null;
+  return `${maxQuantity.toLocaleString("pt-BR")} ${quantityNoun(maxQuantity, packQty, unit)} ${maxQuantity === 1 ? "disponível" : "disponíveis"}`;
 }
 
 /** O que o seletor conta: em pack (packQty > 1) conta PACOTES; em oferta unitária conta a própria unidade.

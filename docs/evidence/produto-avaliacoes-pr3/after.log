@@ -1,0 +1,1165 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/deploy-pagamento.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ config/__tests__/deploy-pagamento.test.ts (95 tests | 64 skipped) 43101ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > ação desconhecida ⇒ código 2, nada muda 538ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: mostra o modo e só 'definido'/'VAZIO' para os segredos — nunca o valor 7315ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha ausente) ⇒ recusa, nada muda 1617ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (linha repetida) ⇒ recusa, nada muda 859ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (forma YAML que o compose também lê) ⇒ recusa, nada muda 1335ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (export) ⇒ recusa, nada muda 828ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (sem aspas simples) ⇒ recusa, nada muda 663ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (espaço em volta do =) ⇒ recusa, nada muda 690ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (espaço depois da aspa) ⇒ recusa, nada muda 528ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > linha fora do formato (comentário no fim da linha) ⇒ recusa, nada muda 731ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > argumento a mais, vazio ou com espaço ⇒ código 2, nada muda 709ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > rodado com sudo (root) ⇒ recusa ANTES de tudo: o .env.production ficaria do root e a loja não o leria 522ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > sem terminal ⇒ recusa (a palavra de confirmação tem de ser digitada), nada muda 450ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado compara o arquivo com a loja RODANDO: arquivo trocado sem reinício ⇒ ATENÇÃO 7568ms
+   ✓ pagamento.sh — infinity-pagamento (liga/desliga o Checkout Pro) > estado: cobrança direta ligada à mão ⇒ MISTURADO (nunca 'DESLIGADO') 3452ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com o pagamento desligado e sem ALERTA ⇒ pode 1904ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e produção ligada SEM MP_HOMOLOGATED_AT ⇒ RECUSA (código 1) 1705ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO e homologação ligada ⇒ RECUSA (código 1) 1525ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOLOGATED_AT='27/10/2026' (fora de AAAA-MM-DD) ⇒ RECUSA, nunca vale como registrada 1549ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOLOGATED_AT='sim' (fora de AAAA-MM-DD) ⇒ RECUSA, nunca vale como registrada 1543ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOLOGATED_AT='2026-10-27 ' (fora de AAAA-MM-DD) ⇒ RECUSA, nunca vale como registrada 1729ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOLOGATED_AT='x2026-10-27' (fora de AAAA-MM-DD) ⇒ RECUSA, nunca vale como registrada 1575ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > site ABERTO com produção ligada e MP_HOMOLOGATED_AT preenchido, sem ALERTA ⇒ pode 2307ms
+   ✓ revisão do #152 (A-1) — abrir a loja (site sem senha de porta) só com o pagamento DESLIGADO ou em PRODUÇÃO registrada, sem ALERTA-pagamento-* > abertura sem o arquivo do site, ou com argumento a mais ⇒ código 2 317ms
+stdout | tests/db/privacy-retention.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/privacy-retention.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/privacy-retention.test.ts > rodada segura: ensaio, lote, queda, armazenamento, relógio > ALTA-1: se NENHUM arquivo conhecido está na pasta, o que tem arquivo fica de fora (rodada PARCIAL, item 2 da conferência de cd142b2) — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`)
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/privacy-retention.test.ts (28 tests) 37787ms
+   ✓ o job está no worker, com trava própria > privacy-retention no JOBS, lockKey único, no máximo a cada 6 h 6884ms
+   ✓ comprador sem conta (D-6: 6 meses, a mesma anonimização do PR-L2) > depois de 6 meses + folga, sem atividade e sem pedido pago: anonimizado com a lápide do L2 483ms
+   ✓ pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > em 31/12/2031 ainda fica 843ms
+   ✓ pedido fora da guarda fiscal (D-3: fim do 5º ano depois do ano da venda) > em 09/01/2032: foto do cliente, endereço e notas anonimizados; documento apagado; com estorno desconhecido, fica 456ms
+   ✓ rodada segura: ensaio, lote, queda, armazenamento, relógio > ensaio do comprador sem conta: conta, sem travar nem mudar nada (autorrevisão: antes o ensaio travava as linhas) 634ms
+   ✓ rodada segura: ensaio, lote, queda, armazenamento, relógio > lote: 5 orçamentos vencidos com lote 2 → 2 feitos, restam 3 (mais o do ensaio) 479ms
+   ✓ rodada segura: ensaio, lote, queda, armazenamento, relógio > ALTA-1: se NENHUM arquivo conhecido está na pasta, o que tem arquivo fica de fora (rodada PARCIAL, item 2 da conferência de cd142b2) — salvo `confirmAbsent` (o técnico conferiu a pasta: `--confirmo-ausentes`) 5222ms
+   ✓ trava: o comando e o worker nunca rodam juntos > com a trava do job segura, o comando pula a rodada 462ms
+stdout | src/modules/notifications/__tests__/email-texts.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (18 tests) 203ms
+stdout | tests/db/privacy-l4-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/privacy-l4-review.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/privacy-l4-review.test.ts (27 tests) 33071ms
+   ✓ M-1 — corte fiscal pela data MAIS TARDIA do pedido > a referência fiscal de cada pedido é exatamente a data montada (nenhuma data real entra: o teste não depende do ano) 300ms
+   ✓ M-1 — corte fiscal pela data MAIS TARDIA do pedido > 09/01/2032: o pedido com pagamento/nota/estorno em 2027 FICA; o da virada (2026 em Brasília) sai 339ms
+   ✓ M-1 — corte fiscal pela data MAIS TARDIA do pedido > comprador sem conta com estorno concluído no ano seguinte: fica até a guarda vencer pela data do estorno 1191ms
+   ✓ M-2 — nenhuma chave de trava (advisory lock) repetida em src/ > as chaves numéricas são únicas e a do job não é a da varredura de alertas (22_021) 9869ms
+   ✓ M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > `off`: o job não faz nada; `on`: limpa 305ms
+   ✓ M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > prontidão PRIVACY_RETENTION: em produção, AVISO enquanto não for `on` 1044ms
+   ✓ M-3 — PRIVACY_RETENTION: o padrão é ENSAIO; só `on` apaga > o comando de verdade (sem --ensaio) é recusado sem a chave ligada 385ms
+   ✓ M-5 — backup não observado nunca é 'pronto' > modo app sem observação do destino: BLOQUEADO (desconhecido não é 'no máximo 12 meses') 391ms
+   ✓ M-5 — backup não observado nunca é 'pronto' > observação recente dentro do teto: pronto; falha da retenção DEPOIS dela: BLOQUEADO 531ms
+   ✓ baixas da exclusão (A-B2, A-B4, A-B5, A-B6, A-B8, A-B10) > A-B2: o arquivo só sai DEPOIS da reconferência sob a trava (o item deixou de valer → foto intacta) 381ms
+   ✓ D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > código de confirmação do e-mail (cadastro novo): grava o IP com `email_code` 410ms
+   ✓ D-12 — IP nos 3 jeitos de entrar; IP indisponível não vira o balde (B-B1, B-B2) > toda chamada de createSession e de signInWithVerifiedEmail em src/ passa o IP (o caminho do código do Google, do #101, também terá de passar) 8986ms
+stdout | tests/db/lgpd-l3-account.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/lgpd-l3-account.test.ts
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `N/A`. Message: `Server has closed the connection.`
+
+ ❯ tests/db/lgpd-l3-account.test.ts (17 tests | 17 skipped)
+ ❯ tests/db/lgpd-l3-account.test.ts (17 tests | 17 skipped) 32057ms
+stdout | src/modules/seo/__tests__/seo.service.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (40 tests) 317ms
+stdout | tests/db/ops.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/ops.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/ops.test.ts > Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/ops.test.ts > Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada
+[entrega] alert_company_change falhou: not_configured
+
+ ❯ tests/db/ops.test.ts (17 tests | 5 failed) 67232ms
+   × Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos 197ms
+     → expected 'nenhum administrador ativo — rode o b…' to match /senha conhecida/
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 527ms
+   × Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 403ms
+     → expected { id: 'ADMIN_MFA', …(7) } to match object { status: 'BLOCKED', ref: 'R-02' }
+(8 matching properties omitted from actual)
+   × Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 1132ms
+     → promise resolved "undefined" instead of rejecting
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 4ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 781ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 322ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 58939ms
+     → Command failed: bash scripts/ops/export.sh <pasta local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+stdout | src/modules/notifications/__tests__/email-layout.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > link só do próprio site > endereço de fora, parecido, com credencial, protocolo estranho ou relativo: o botão some (HTML e texto), sem erro
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > endereço com barra invertida (B-3) e e-mail de contato com '?' (M-2d) > endereço com barra invertida (o parser WHATWG lê um host, outro parser lê outro): descartado no botão e no texto
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+[e-mail] botão "Clique" descartado: o endereço não é do site da loja
+
+stderr | src/modules/notifications/__tests__/email-layout.test.ts > frase antes e depois do botão > botão descartado (endereço de fora): a frase 'antes' também some do texto, e a 'depois' continua
+[e-mail] botão "Ver" descartado: o endereço não é do site da loja
+
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 29ms
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 1413ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1237ms
+stdout | config/__tests__/deploy-atualizar.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260101000000_m1/migration.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/rollback/20260102000000_m2.down.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'prisma/migrations/20260102000000_m2/migration.sql', LF will be replaced by CRLF the next time Git touches it
+ ✓ config/__tests__/deploy-atualizar.test.ts (38 tests | 2 skipped) 217873ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista de migrations que não é entendida ⇒ recusa, sem backup nem checkout 2677ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > lista vazia ⇒ recusa 5871ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migration que FALHOU no banco ⇒ código 3 5199ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > voltar para um commit que não conhece uma migration aplicada ⇒ código 3 com o down.sql, nada muda 6675ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o psql e o pg_dump usam o banco e o usuário do PRÓPRIO DATABASE_URL 9442ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (host diferente de db) ⇒ recusa sem mostrar a senha 4313ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (parâmetros na URL (?schema=)) ⇒ recusa sem mostrar a senha 3535ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (duas linhas DATABASE_URL) ⇒ recusa sem mostrar a senha 3487ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem aspas simples) ⇒ recusa sem mostrar a senha 2818ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (sem DATABASE_URL) ⇒ recusa sem mostrar a senha 3036ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (repetida na forma YAML) ⇒ recusa sem mostrar a senha 2915ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > DATABASE_URL fora do formato (linha só com a chave (herda do ambiente)) ⇒ recusa sem mostrar a senha 2558ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > variável PG* no .env.production (PGHOST) ⇒ recusa 2698ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do pg_dump ⇒ recusa, sem dump nem checkout 5826ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > migrations mudaram durante o backup ⇒ recusa e apaga o dump 7656ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo inexistente ⇒ falha sem mudar nada 2731ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > em-producao com lixo ⇒ usa o HEAD como commit de onde se sai 11543ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do psql ⇒ recusa (falha fechada), sem backup 4507ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > erro do docker compose ps ⇒ recusa 4195ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > commit-alvo sem prisma/migrations ⇒ recusa com código 3 6854ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > banco fora do ar ⇒ recusa sem backup 3993ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir sai antes do backup e do checkout 4271ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no build ⇒ deploys.log com a etapa, aviso do §9 e marca de deploy incompleto 6350ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha no migrate ⇒ log da etapa e aviso de não voltar o código 6547ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > falha na subida ⇒ log da etapa e aviso de que o banco já está no schema novo 6301ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sem /api/health ⇒ log da etapa health, marca fica, em-producao não muda 11876ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > o dump grava ao lado a LISTA de migrations do banco, e o nome usa o commit em produção (não o HEAD) 6797ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > --conferir-dump recusa voltar o código para um commit que não conhece uma migration do dump (§9, caminho 2) 6922ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: site saudável mas worker sem job.ok ⇒ falha na etapa worker, marca fica, em-producao não muda 6658ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: erro de inicialização do Prisma no worker (o caso R-141) ⇒ falha mesmo com algum job.ok 6517ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: job.error comum (provedor fora) com job.ok ⇒ conclui com AVISO 8800ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem conexão com o banco ⇒ falha na etapa prontidao 9516ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão lida pelo --json (não pelo texto) 9502ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: READY no texto mas DATABASE_CONNECTION BLOCKED no JSON (o catch empilha outro) ⇒ falha 8418ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > V-58: prontidão sem a linha JSON (texto só) ⇒ falha fechada 8732ms
+   ✓ atualizar.sh — trava de volta (falha FECHADA) e registro das falhas > sucesso ⇒ registra em-producao e apaga a marca de incompleto 8132ms
+stdout | tests/db/google-m1-domain.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/google-m1-domain.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/google-m1-domain.test.ts > B-5: erro de banco no login pelo Google vira recusa neutra, nunca 500 > transação derrubada → reason 'provider', nenhuma sessão
+[google] falha ao entrar: Error
+
+ ✓ tests/db/google-m1-domain.test.ts (16 tests) 9643ms
+   ✓ M-1: conta que já existe, e-mail que NÃO é Gmail → código no e-mail antes de entrar > anonimizado entre a volta e o código: o código pendente morre com a anonimização (PR-L2 apaga os códigos do e-mail); entrar de novo abre uma conta NOVA, vazia 444ms
+   ✓ B-1: titular anonimizado (PR-L2) → Google com o e-mail antigo = conta NOVA, vazia > id novo, created: true, nada antigo visível, e o limite do cupom continua contando o uso antigo 1315ms
+stdout | tests/db/product-questions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/product-questions.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-questions.test.ts > PR 2 — enviar pergunta > clique duplo / resposta perdida: a mesma chave devolve a mesma pergunta
+prisma:error 
+Invalid `tx.productQuestion.create()` invocation in
+<repo>\src\modules\product-feedback\questions.service.ts:82:42
+
+  79 const ownerKey = (await ownerNoticeEmail()) ? ownerQuestionHourKey(now) : null;
+  80 try {
+  81   const number = await db.$transaction(async (tx) => {
+→ 82     const q = await tx.productQuestion.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+ ✓ tests/db/product-questions.test.ts (20 tests) 10309ms
+   ✓ PR 2 — enviar pergunta > limites no BANCO: no máximo 3 pendentes por pessoa por produto; 15 por dia; fila da loja cheia recusa 340ms
+   ✓ PR 2 — o cliente e a LGPD > guarda (§6): texto recusado/levado ao particular sai 90 dias depois da DECISÃO; publicada e recente ficam 452ms
+   ✓ PR 2 — o cliente e a LGPD > exclusão da conta: pendente é apagada; publicada fica na loja SEM vínculo com a pessoa (D-8) 430ms
+stdout | tests/db/owner-sale-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | tests/db/owner-sale-notice.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/owner-sale-notice.test.ts > aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez
+[entrega] owner_sale falhou: send_failed
+
+ ✓ tests/db/owner-sale-notice.test.ts (14 tests) 11392ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 751ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 392ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 586ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 493ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 755ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 746ms
+   ✓ painel Empresa e prontidão > M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa 355ms
+   ✓ painel Empresa e prontidão > sequência das duas travas (M-1 do #64 × A-2 do #70), nas DUAS ordens: o estado 'nenhum destino válido' não é alcançável pela tela; a recusa não grava nem audita (baixa da conferência do #64) 306ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 364ms
+stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (24 tests) 87ms
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados
+prisma:error 
+Invalid `tx.productReview.create()` invocation in
+<repo>\src\modules\product-feedback\reviews.service.ts:115:40
+
+  112 const id = randomUUID();
+  113 try {
+  114   const number = await db.$transaction(async (tx) => {
+→ 115     const r = await tx.productReview.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação
+prisma:error 
+Invalid `expect(db.productReview.update()` invocation in
+<repo>\tests\db\product-reviews.test.ts:155:35
+
+  152 
+  153 it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+  154   const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+→ 155   await expect(db.productReview.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "product_reviews: a nota só muda pela edição do próprio cliente", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui
+prisma:error 
+Invalid `db.customer.findUnique()` invocation in
+<repo>\src\modules\support\support.service.ts:105:32
+
+  102  * orçamento com o e-mail ATUAL da conta (SEC-01). Mesma regra em lista, detalhe, resposta, contadores e anexos.
+  103  */
+  104 async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
+→ 105   const me = await db.customer.findUnique(
+Server has closed the connection.
+prisma:error 
+Invalid `db.customer.findUnique()` invocation in
+<repo>\src\modules\support\support.service.ts:105:32
+
+  102  * orçamento com o e-mail ATUAL da conta (SEC-01). Mesma regra em lista, detalhe, resposta, contadores e anexos.
+  103  */
+  104 async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
+→ 105   const me = await db.customer.findUnique(
+Server has closed the connection.
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam
+prisma:error 
+Invalid `db.returnCase.findMany()` invocation in
+<repo>\src\modules\returns\returns.service.ts:327:37
+
+  324  * como "existe" (download por rota com dono). Sem nota interna, condição, decisão de estoque ou operador.
+  325  */
+  326 export async function getReturnForCustomer(customerId: string, orderId: string) {
+→ 327   const cases = await db.returnCase.findMany(
+Server has closed the connection.
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam
+prisma:error 
+Invalid `db.paymentRefund.findMany()` invocation in
+<repo>\src\modules\customers\customer-account.service.ts:120:22
+
+  117 listCustomerAfterSales(customerId, o.id),
+  118 shp ? trackingEventsFor({ kind: "shipment", id: shp.id }, 20) : [],
+  119 getReturnForCustomer(customerId, o.id),
+→ 120 db.paymentRefund.findMany(
+Server has closed the connection.
+
+ ❯ tests/db/product-reviews.test.ts (17 tests | 1 failed) 62264ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 1093ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 1685ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1799ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 2052ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 884ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 1157ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 3370ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 1000ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 1118ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 881ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 1127ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 1438ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 1114ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 2260ms
+   × PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 31218ms
+     → 
+Invalid `db.customer.findUnique()` invocation in
+<repo>\src\modules\support\support.service.ts:105:32
+
+  102  * orçamento com o e-mail ATUAL da conta (SEC-01). Mesma regra em lista, detalhe, resposta, contadores e anexos.
+  103  */
+  104 async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
+→ 105   const me = await db.customer.findUnique(
+Server has closed the connection.
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 2946ms
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 4299ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 2010ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69) 458ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 1754ms
+stdout | config/__tests__/deploy-abertura.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ config/__tests__/deploy-abertura.test.ts (23 tests | 17 skipped) 11ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | tests/db/product-page.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-page.test.ts > 24A.3B — acesso > publicado abre; rascunho e inexistente não (sem página, sem metadado indexável)
+prisma:error 
+Invalid `tx.channelPrice.findFirst()` invocation in
+<repo>\src\modules\pricing\pricing.service.ts:54:36
+
+  51 if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new PriceUnavailableError(`quantidade deve avançar de ${offer.qtyStep} em ${offer.qtyStep} a partir de ${offer.minQty}`);
+  52 const channel = await tx.salesChannel.findUnique({ where: { code: channelCode as ChannelCode } });
+  53 if (!channel) throw new PriceUnavailableError("canal inexistente");
+→ 54 const cp = await tx.channelPrice.findFirst(
+Server has closed the connection.
+
+ ❯ tests/db/product-page.test.ts (17 tests | 1 failed) 47146ms
+   × 24A.3B — acesso > publicado abre; rascunho e inexistente não (sem página, sem metadado indexável) 30148ms
+     → 
+Invalid `tx.channelPrice.findFirst()` invocation in
+<repo>\src\modules\pricing\pricing.service.ts:54:36
+
+  51 if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new PriceUnavailableError(`quantidade deve avançar de ${offer.qtyStep} em ${offer.qtyStep} a partir de ${offer.minQty}`);
+  52 const channel = await tx.salesChannel.findUnique({ where: { code: channelCode as ChannelCode } });
+  53 if (!channel) throw new PriceUnavailableError("canal inexistente");
+→ 54 const cp = await tx.channelPrice.findFirst(
+Server has closed the connection.
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 443ms
+stdout | tests/db/support-product.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | tests/db/support-product.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:202:38
+
+  199 const number = await db.$transaction(async (tx) => {
+  200   const now = new Date();
+  201   ownerKey = notifyOwner ? ownerDoubtHourKey(now) : null;                                    // no máximo 1 aviso por hora (chave única na fila)
+→ 202   const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:151:33
+
+  148 
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+→ 151   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (42441f02-264a-4c82-ab7a-f3b5197215d8, 13, d76c5ca0-fe59-4c7c-95b9-1ebad35ffd34, product, x, waiting_staff, normal, product, null, null, null, null, null, c8f2fab2-780d-4387-aec5-3b4b2830a5c6, 2026-10-31 01:26:01.936+00, null, null, null, null, null, null, 0, 1, 2026-10-31 01:26:01.936+00, 2026-10-31 01:26:01.936+00, null, null, null, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:152:33
+
+  149 it("banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto", async () => {
+  150   const base = { id: randomUUID(), customerId: A.id, category: "product", subject: "x", createKey: randomUUID() };
+  151   await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+→ 152   await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (625fb185-dc3c-480f-9755-831fb5eb0a03, 14, d76c5ca0-fe59-4c7c-95b9-1ebad35ffd34, product, x, waiting_staff, normal, account, null, null, null, null, null, c516fc73-fc4e-4e9f-a081-5a0a693727a6, 2026-10-31 01:26:01.96+00, null, null, null, null, null, null, 0, 1, 2026-10-31 01:26:01.96+00, 2026-10-31 01:26:01.96+00, null, null, null, null, null, null, ff067c72-46a0-44d4-b05c-c9c65a28c28f)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/support-product.test.ts > PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto
+prisma:error 
+Invalid `expect(db.supportCase.create()` invocation in
+<repo>\tests\db\support-product.test.ts:154:33
+
+  151 await expect(db.supportCase.create({ data: { ...base, origin: "product" } })).rejects.toThrow(/support_cases_product_chk/);
+  152 await expect(db.supportCase.create({ data: { ...base, id: randomUUID(), createKey: randomUUID(), origin: "account", productId: ctx.productId } })).rejects.toThrow(/support_cases_product_chk/);
+  153 const o = await orderFor(B.id, B.email, "paid");
+→ 154 await expect(db.supportCase.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_product_chk\"", severity: "ERROR", detail: Some("Failing row contains (48ab263b-9f08-4347-bbbf-419284b5f4b4, 15, d76c5ca0-fe59-4c7c-95b9-1ebad35ffd34, product, x, waiting_staff, normal, product, e95ff253-8e39-4630-93c8-2505cb0ac120, null, null, null, null, 6993eb4c-e4e8-4704-920e-5516366f2093, 2026-10-31 01:26:03.321+00, null, null, null, null, null, null, 0, 1, 2026-10-31 01:26:03.321+00, 2026-10-31 01:26:03.321+00, null, null, null, null, null, null, ff067c72-46a0-44d4-b05c-c9c65a28c28f)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/support-product.test.ts (13 tests) 25458ms
+   ✓ PR 1 — dúvida ligada ao produto > cria pelo SLUG de produto publicado: origem 'product', produto gravado pelo servidor, assunto e tipo do servidor, sem pedido 317ms
+   ✓ PR 1 — dúvida ligada ao produto > assunto e tipo vêm do servidor: o que o navegador mandar em category/intent é ignorado quando há produto 304ms
+   ✓ PR 1 — dúvida ligada ao produto > id do produto vindo do navegador é recusado (.strict()); produto + pedido juntos é recusado 2333ms
+   ✓ PR 1 — dúvida ligada ao produto > clique duplo / resposta perdida: a mesma chave devolve a mesma conversa e o dono recebe UM aviso 323ms
+   ✓ PR 1 — dúvida ligada ao produto > várias dúvidas na mesma hora (pessoas diferentes): todas as conversas são criadas, mas o dono recebe UM aviso só 487ms
+   ✓ PR 1 — dúvida ligada ao produto > banco: CHECK liga origem 'product' ↔ produto, e proíbe pedido na dúvida de produto 1435ms
+stdout | tests/db/privacy-l4-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/privacy-l4-review2.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/privacy-l4-review2.test.ts (9 tests) 11808ms
+   ✓ ALTA-1 — sem a pasta dos arquivos privados, a limpeza de verdade RECUSA (não conta 'não existe' como 'apagado') > pasta inexistente (worker sem o volume): o que tem arquivo fica de fora e não muda (item 2 da conferência de cd142b2: rodada PARCIAL) 412ms
+   ✓ MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > 09/01/2032: o `updated_at` reescrito pelo rastreio/conciliação não segura o pedido; o envio parado também sai 547ms
+   ✓ MÉDIA-B — referência fiscal só por datas de EVENTO; envio parado não segura a guarda para sempre > mas dinheiro em dúvida continua segurando (estorno desconhecido) 1783ms
+stdout | tests/db/privacy-l4-review3.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stderr | tests/db/privacy-l4-review3.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/privacy-l4-review3.test.ts (9 tests) 7629ms
+   ✓ item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > pasta inexistente: a rodada é PARCIAL — o orçamento com foto fica; o IP do painel e o do login saem 467ms
+   ✓ item 2 — pasta inalcançável: só o que depende de arquivo fica de fora, a recusa é registrada e a Prontidão mostra > Prontidão: BLOQUEADO em produção com a chave ligada; ATENÇÃO fora de produção 365ms
+stdout | src/modules/notifications/__tests__/owner-notices.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/owner-notices.test.ts (9 tests) 80ms
+stdout | config/__tests__/r101-panel-texts-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ config/__tests__/r101-panel-texts-review.test.ts (10 tests) 25ms
+stdout | config/__tests__/evidence-local-paths.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ config/__tests__/evidence-local-paths.test.ts (9 tests | 1 failed) 3889ms
+   × docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC 1119ms
+     → docs/evidence/produto-avaliacoes-pr3/after.log:3 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:3 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:3 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — pasta AppData
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:445 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:445 — pasta de trabalho do Claude
+… e mais 34: expected 54 to be +0 // Object.is equality
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 2735ms
+stdout | config/__tests__/admin-menu.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/admin-menu.test.ts (16 tests) 32ms
+stdout | config/__tests__/deploy-segredo.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ config/__tests__/deploy-segredo.test.ts (17 tests | 16 skipped) 424ms
+   ✓ definir-segredo.sh — lista fechada > nome fora da lista ⇒ código 2 e a lista inclui ME_CLIENT_SECRET e ME_SANDBOX (e não as chaves de ligar o pagamento) 415ms
+stdout | src/lib/__tests__/r52-production-ip-policy.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (11 tests) 25ms
+stdout | src/modules/seo/__tests__/maintenance-jsonld.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 27ms
+stdout | config/__tests__/risk-register.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 25ms
+stdout | src/lib/__tests__/qr.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/qr.test.ts (7 tests) 298ms
+stdout | config/__tests__/v62-adblock-seletores.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ config/__tests__/v62-adblock-seletores.test.ts (4 tests) 2837ms
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id em src/ com prefixo da EasyList (ad-, banner-, sponsor-, promo-…) 2525ms
+   ✓ V-62 — nada de nome que bloqueador de anúncio esconde > nenhuma classe/id que SEJA o termo (ad, banner, promo…) ou TERMINE nele (top-ad, footer-banner…), nem data-ad-* 307ms
+stdout | config/__tests__/ci-workflow.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/ci-workflow.test.ts (4 tests) 16ms
+stdout | src/lib/__tests__/client-ip.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/lib/__tests__/client-ip.test.ts (10 tests) 56ms
+stdout | src/lib/__tests__/require-current-user.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/require-current-user.test.ts (3 tests) 1591ms
+   ✓ painel: sessão de usuário desativado > /admin (Visão geral) redireciona para /admin/login sem ler permissões de null nem consultar serviços 1374ms
+stdout | src/lib/__tests__/csv.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/csv.test.ts (11 tests) 55ms
+stdout | src/lib/__tests__/dates.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/dates.test.ts (11 tests) 125ms
+stdout | config/__tests__/held-charge-cancel-texts.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts (5 tests) 12ms
+stdout | config/__tests__/backup-infra.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/backup-infra.test.ts (7 tests) 12ms
+stdout | config/__tests__/quote-notice-panel.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/quote-notice-panel.test.ts (8 tests) 11ms
+stdout | src/modules/product-feedback/__tests__/text-guard.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/product-feedback/__tests__/text-guard.test.ts (9 tests) 31ms
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 67ms
+stdout | src/modules/notifications/__tests__/templates.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | src/modules/notifications/__tests__/templates.test.ts > templates transacionais > tudo escapado; texto simples + HTML só com a imagem da marca; link da conta (só do próprio site)
+[e-mail] botão "Ver" descartado: o endereço não é do site da loja
+
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 15ms
+stdout | src/lib/__tests__/money.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/money.test.ts (8 tests) 69ms
+stdout | config/__tests__/after-sales-withdrawal.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/after-sales-withdrawal.test.ts (6 tests) 14ms
+stdout | src/modules/notifications/__tests__/email-single-layout.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (4 tests) 133ms
+stdout | config/__tests__/deploy-heredocs.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/deploy-heredocs.test.ts (2 tests) 15ms
+stdout | src/lib/__tests__/quote-validity-date.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (3 tests) 44ms
+stdout | config/__tests__/r141-dockerfile-openssl.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ config/__tests__/r141-dockerfile-openssl.test.ts (3 tests) 11ms
+stdout | src/lib/__tests__/media-range.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/media-range.test.ts (4 tests) 17ms
+stdout | src/lib/__tests__/declarations.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/lib/__tests__/declarations.test.ts (4 tests) 25ms
+stdout | src/lib/__tests__/google-signin-config.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/google-signin-config.test.ts (4 tests) 9ms
+stdout | config/__tests__/r112-email-publico.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ config/__tests__/r112-email-publico.test.ts (3 tests) 9ms
+stdout | config/__tests__/checkout-session-panel.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ config/__tests__/checkout-session-panel.test.ts (4 tests) 7ms
+stdout | src/lib/__tests__/invisible-names.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/lib/__tests__/invisible-names.test.ts (3 tests) 12ms
+stdout | src/lib/__tests__/safe-back-product.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/lib/__tests__/safe-back-product.test.ts (4 tests) 9ms
+stdout | config/__tests__/admin-security-texts.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/admin-security-texts.test.ts (3 tests) 21ms
+stdout | config/__tests__/google-signin-ui.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/google-signin-ui.test.ts (2 tests) 9ms
+stdout | src/jobs/__tests__/runner-entrypoint.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/jobs/__tests__/runner-entrypoint.test.ts (1 test) 8ms
+stdout | config/__tests__/env.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ config/__tests__/env.test.ts (4 tests) 19ms
+stdout | src/lib/__tests__/pt-format.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/lib/__tests__/pt-format.test.ts (4 tests) 55ms
+stdout | src/lib/__tests__/admin-redirect.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/lib/__tests__/admin-redirect.test.ts (3 tests) 9ms
+stdout | src/jobs/__tests__/runner-ci-import.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/jobs/__tests__/runner-ci-import.test.ts (1 test) 1431ms
+   ✓ importar o runner no CI > importar `src/jobs/runner.ts` num processo do vitest em /actions-runner NÃO sobe o worker 1430ms
+stdout | config/__tests__/compose-prod.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/compose-prod.test.ts (2 tests) 7ms
+stdout | config/__tests__/roles.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ config/__tests__/roles.test.ts (3 tests) 10ms
+stdout | config/__tests__/order-status.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/order-status.test.ts (2 tests) 7ms
+stdout | src/modules/notifications/__tests__/owner-privacy-notice.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/owner-privacy-notice.test.ts (1 test) 8ms
+stdout | src/lib/__tests__/rate-limit.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 5ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/lgpd-l3-account.test.ts [ tests/db/lgpd-l3-account.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `N/A`. Message: `Server has closed the connection.`
+ ❯ Wn.handleRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ assertTestDatabase tests/db/setup.ts:9:22
+      7| async function assertTestDatabase() {
+      8|   // ::text — o adapter-pg 6.19 não desserializa o tipo `name` do Post…
+      9|   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT cur…
+       |                      ^
+     10|   if (!name.endsWith("_test")) throw new Error(`truncateAll recusado: …
+     11| }
+ ❯ Module.truncateAll tests/db/setup.ts:14:3
+ ❯ tests/db/lgpd-l3-account.test.ts:49:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/evidence-local-paths.test.ts > docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC
+AssertionError: docs/evidence/produto-avaliacoes-pr3/after.log:3 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:3 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:3 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — pasta AppData
+docs/evidence/produto-avaliacoes-pr3/after.log:126 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:366 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:413 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:424 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — pasta de trabalho do Claude
+docs/evidence/produto-avaliacoes-pr3/after.log:436 — nome do usuário do PC
+docs/evidence/produto-avaliacoes-pr3/after.log:445 — pasta do usuário do Windows
+docs/evidence/produto-avaliacoes-pr3/after.log:445 — pasta de trabalho do Claude
+… e mais 34: expected 54 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 54
+
+ ❯ config/__tests__/evidence-local-paths.test.ts:82:43
+     80|     const hits = files.flatMap((f) => findLocalPaths(path.relative(ROO…
+     81|     // a mensagem lista só arquivo:linha — troque o caminho por um mar…
+     82|     expect(hits.length, formatHits(hits)).toBe(0);
+       |                                           ^
+     83|   });
+     84| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos
+AssertionError: expected 'nenhum administrador ativo — rode o b…' to match /senha conhecida/
+
+- Expected: 
+/senha conhecida/
+
++ Received: 
+"nenhum administrador ativo — rode o bootstrap (`pnpm db:seed` com SEED_ADMIN_PASSWORD forte)"
+
+ ❯ tests/db/ops.test.ts:42:60
+     40|     }
+     41|     expect(r.checks.find((c) => c.id === "MIGRATIONS")!.status).toBe("…
+     42|     expect(r.checks.find((c) => c.id === "ADMIN")!.detail).toMatch(/se…
+       |                                                            ^
+     43|     expect(r.checks.find((c) => c.id === "UNQUOTED")!.status).toBe("RE…
+     44|     expect(formatReadiness(r)).toContain("BLOCKED FOR PRODUCTION");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83)
+AssertionError: expected { id: 'ADMIN_MFA', …(7) } to match object { status: 'BLOCKED', ref: 'R-02' }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "ref": "R-02",
+-   "status": "BLOCKED",
++   "status": "READY",
+  }
+
+ ❯ tests/db/ops.test.ts:92:61
+     90|     // real de ativação está em tests/db/admin-2fa.test.ts) a trava li…
+     91|     const semMfa = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "pr…
+     92|     expect(semMfa.checks.find((c) => c.id === "ADMIN_MFA")).toMatchObj…
+       |                                                             ^
+     93|     await db.user.updateMany({ data: { totpEnabledAt: new Date(), totp…
+     94|     // produção decidida pelo dono: pagamento SÓ pelo Checkout Pro, li…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/ops.test.ts:178:33
+    176|     const antes = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.e…
+    177|     (process.env as Record<string, string>).NODE_ENV = "production"; d…
+    178|     try { await expect(runSeed()).rejects.toThrow(/fraca para produção…
+       |                                 ^
+    179|     finally { (process.env as Record<string, string | undefined>).NODE…
+    180|     expect(await db.user.count()).toBe(0); // nenhum admin fraco criado
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/**
+ * Prévia dos ALERTAS DE SEGURANÇA ao dono: monta cada alerta (`buildAlertEmail`, o mesmo do envio real) com linhas de auditoria
+ * FICTÍCIAS e grava na caixa de saída de teste; o índice em JSON alimenta `scripts/dev/email-screenshots.mjs`.
+ *   EMAIL_TRANSPORT=outbox pnpm tsx scripts/dev/alert-previews.ts <indice.json>
+ * Só desenvolvimento/prévia. Nenhum endereço real: só @exemplo.com; IP de documentação (203.0.113.x).
+ */
+import { writeFileSync } from \"node:fs\";
+import { env } from \"@config/env\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+import { OutboxEmailSender } from \"@/integrations/email/outbox/outbox-sender\";
+import { buildBrand, type RenderedEmail } from \"@/modules/notifications/email-layout\";
+import { buildAlertEmail } from \"@/modules/security-alerts/alert-email\";
+import type { AlertKind, AuditRow } from \"@/modules/security-alerts/alert-rules\";
+
+const [outFile] = process.argv.slice(2);
+if (!outFile) { console.error(\"uso: tsx scripts/dev/alert-previews.ts <indice.json>\"); process.exit(1); }
+
+const site = env.NEXT_PUBLIC_SITE_URL.replace(/\\/$/, \"\");
+const brand = buildBrand({ name: \"Infinity Technology\", whatsappDigits: \"11999990000\", whatsappUrl: \"https://wa.me/5511999990000\", email: \"contato@exemplo.com\" });
+const NOW = new Date(\"2026-10-15T15:00:00Z\");
+const UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36\";
+const names = { u1: \"Ana Souza (atendimento)\", a1: \"Eduardo (dono)\", u2: \"Maria Lima\" };
+let n = 0;
+const row = (action: string, minAgo: number, x: Partial<AuditRow> = {}): AuditRow => ({ id: `00000000-0000-4000-8000-${String(++n).padStart(12, \"0\")}`, action, actorType: \"system\", actorId: null,
+  entityType: \"user\", entityId: null, before: null, after: null, ip: \"203.0.113.45\", userAgent: UA, createdAt: new Date(NOW.getTime() - minAgo * 60_000), ...x });
+const mail = (kind: AlertKind, events: AuditRow[], total = events.length, previousDestination = false, orders?: Record<string, { id: string; number: string }>): RenderedEmail => buildAlertEmail({ kind, events, total, now: NOW, base: site, names, brand, previousDestination, orders });
+// alerta de dinheiro (M-2 da revisão do #86): o número do pedido de cada ocorrência (no envio real vem de `resolveAlertOrders`)
+const money = [row(\"payment.webhook.amount_mismatch\", 1, { entityType: \"payment\" }), row(\"payment.webhook.amount_mismatch\", 4, { entityType: \"payment\" }),
+  row(\"payment.exception.opened.paid_without_stock\", 6, { entityType: \"order\" }), row(\"payment.attach.amount_mismatch\", 8, { entityType: \"payment\", entityId: \"33333333-3333-4333-8333-333333333333\" }),
+  row(\"checkout_charge.orphan\", 9, { entityType: \"checkout_charge_observation\" })];   // 3 estados: pedido achado (as 3 primeiras), pedido NÃO identificado (a 4ª, sem o pedido no mapa) e sem pedido ligado (a órfã)
+const moneyOrders = { [money[0]!.id]: { id: \"11111111-1111-4111-8111-111111111111\", number: \"1042\" }, [money[1]!.id]: { id: \"11111111-1111-4111-8111-111111111111\", number: \"1042\" },
+  [money[2]!.id]: { id: \"22222222-2222-4222-8222-222222222222\", number: \"1038\" } };
+const change = (key: string, before: string, after: string, min: number) => row(\"setting.updated\", min, { actorType: \"user\", actorId: \"a1\", entityType: \"setting\", entityId: key, before: { value: before }, after: { value: after } });
+
+const emails: [string, RenderedEmail][] = [
+  [\"01-login-errado\", mail(\"login_failures\", [...Array.from({ length: 7 }, (_, i) => row(\"auth.login.failed\", i + 1, { after: { email: \"dono@exemplo.com\" } })), row(\"auth.login.rate_limited\", 1, { after: { email: \"dono@exemplo.com\", limit: \"conta\" } })])],
+  [\"02-login-novo\", mail(\"new_device\", [row(\"auth.login.new_device\", 3, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\", after: { method: \"senha\" } })])],
+  [\"03-estornos\", mail(\"refunds\", [150_000, 42_000, 8_900].map((c, i) => row(\"refund.requested\", i * 7 + 2, { actorType: \"user\", actorId: \"u1\", entityType: \"order\", entityId: `o${i}`, after: { amountCents: c } })))],
+  [\"04-dinheiro\", mail(\"payment_anomaly\", money, money.length, false, moneyOrders)],
+  [\"05-papel-de-usuario\", mail(\"role_change\", [row(\"user.roles.changed\", 2, { actorType: \"user\", actorId: \"a1\", entityId: \"u2\", before: { roles: [\"atendimento\"] }, after: { roles: [\"atendimento\", \"admin\"] } }),
+    row(\"user.created\", 11, { actorType: \"user\", actorId: \"a1\", entityId: \"u1\", after: { name: \"Ana Souza\", roles: [\"atendimento\"] } })])],
+  [\"06-dados-da-empresa\", mail(\"company_change\", [change(\"store.whatsapp_number\", \"11911112222\", \"21933334444\", 1), change(\"store.pickup_address\", \"Rua das Flores, 100, Centro\", \"Av. Brasil, 9000, Distrito\", 3),
+    change(\"store.email\", \"dono.loja@gmail.com\", \"d.golpe@gmail.com\", 2), change(\"store.name\", \"Infinity Technology\", \"Infinity Technology — reembolso: fale no WhatsApp\", 4)])],   // máscara igual → \"MUDOU\"; nome da loja (M-1, M-5)
+  [\"07-dados-da-empresa-email-anterior\", mail(\"company_change\", [change(\"notifications.alerts_email\", \"dono@exemplo.com\", \"outra.pessoa@mail.com\", 1)], 1, true)],
+  [\"09-segundo-fator\", mail(\"mfa\", [row(\"auth.mfa.locked\", 2, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\", after: { failures: 5 } }), row(\"auth.mfa.recovery_used\", 6, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\" }),
+    row(\"auth.mfa.reset\", 12, { actorType: \"user\", actorId: \"a1\", entityId: \"u2\" }), row(\"auth.mfa.enabled\", 14, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\" }),
+    row(\"auth.sessions.revoked_all\", 16, { actorType: \"user\", actorId: \"a1\", entityType: \"admin_session\", after: { count: 4 } })])],   // eventos novos do 2FA (M-6)
+  [\"08-enxurrada-agrupada\", mail(\"login_failures\", Array.from({ length: 10 }, (_, i) => row(\"auth.login.failed\", i + 1, { after: { email: \"dono@exemplo.com\" } })), 412)],
+];
+
+async function main() {
+  assertNotProduction(\"scripts/dev/alert-previews.ts\");
+  const sender = new OutboxEmailSender();
+  const index: { name: string; id: string | null; subject: string; text: string }[] = [];
+  for (const [name, m] of emails) { const r = await sender.send({ to: \"dono@exemplo.com\", ...m }); index.push({ name, id: r.id, subject: m.subject, text: m.text }); }
+  writeFileSync(outFile!, JSON.stringify(index, null, 2));
+  console.log(`${index.length} alertas gravados na caixa de saída; índice em ${outFile}`);
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:186:66
+    184|     const { readdirSync, readFileSync } = await import("node:fs");
+    185|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    186|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    187|   });
+    188| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <pasta local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:270:5
+    268|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    269|     const zip = path.join(dir, "pacote.zip");
+    270|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    271|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    272|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/product-page.test.ts > 24A.3B — acesso > publicado abre; rascunho e inexistente não (sem página, sem metadado indexável)
+PrismaClientKnownRequestError: 
+Invalid `tx.channelPrice.findFirst()` invocation in
+<repo>\src\modules\pricing\pricing.service.ts:54:36
+
+  51 if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new PriceUnavailableError(`quantidade deve avançar de ${offer.qtyStep} em ${offer.qtyStep} a partir de ${offer.minQty}`);
+  52 const channel = await tx.salesChannel.findUnique({ where: { code: channelCode as ChannelCode } });
+  53 if (!channel) throw new PriceUnavailableError("canal inexistente");
+→ 54 const cp = await tx.channelPrice.findFirst(
+Server has closed the connection.
+ ❯ Wn.handleRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ resolveUnitPrice src/modules/pricing/pricing.service.ts:54:14
+     52|   const channel = await tx.salesChannel.findUnique({ where: { code: ch…
+     53|   if (!channel) throw new PriceUnavailableError("canal inexistente");
+     54|   const cp = await tx.channelPrice.findFirst({ where: { channelId: cha…
+       |              ^
+     55|   if (!cp) throw new PriceUnavailableError("sem preço ativo neste cana…
+     56| 
+ ❯ Module.publicOfferPrice src/modules/pricing/pricing.service.ts:98:15
+ ❯ src/modules/catalog/catalog.service.ts:269:19
+ ❯ getPublicProductPage src/modules/catalog/catalog.service.ts:268:33
+ ❯ Module.productPageView src/modules/catalog/catalog.service.ts:216:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui
+PrismaClientKnownRequestError: 
+Invalid `db.customer.findUnique()` invocation in
+<repo>\src\modules\support\support.service.ts:105:32
+
+  102  * orçamento com o e-mail ATUAL da conta (SEC-01). Mesma regra em lista, detalhe, resposta, contadores e anexos.
+  103  */
+  104 async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
+→ 105   const me = await db.customer.findUnique(
+Server has closed the connection.
+ ❯ Wn.handleRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a <node_modules>/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ accountCaseWhere src/modules/support/support.service.ts:105:14
+    103|  */
+    104| async function accountCaseWhere(customerId: string): Promise<Prisma.Su…
+    105|   const me = await db.customer.findUnique({ where: { id: customerId },…
+       |              ^
+    106|   return { customerId, OR: [{ origin: { not: "staff" } }, { origin: "s…
+    107|     // M-1 da conferência do delta 2 do #99 (LGPD): igualdade EXATA — …
+ ❯ Module.listCustomerCases src/modules/support/support.service.ts:278:25
+ ❯ allCases src/modules/privacy/privacy-export.service.ts:83:17
+ ❯ conversations src/modules/privacy/privacy-export.service.ts:91:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  5 failed | 62 passed (67)
+      Tests  8 failed | 657 passed | 116 skipped (781)
+   Start at  22:15:14
+   Duration  752.08s (transform 9.97s, setup 1.43s, collect 49.45s, tests 634.74s, environment 31ms, prepare 30.21s)
+

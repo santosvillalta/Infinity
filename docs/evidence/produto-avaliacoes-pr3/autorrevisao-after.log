@@ -1,0 +1,59 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (1) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados
+prisma:error 
+Invalid `tx.productReview.create()` invocation in
+<repo>\src\modules\product-feedback\reviews.service.ts:115:40
+
+  112 const id = randomUUID();
+  113 try {
+  114   const number = await db.$transaction(async (tx) => {
+→ 115     const r = await tx.productReview.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação
+prisma:error 
+Invalid `expect(db.productReview.update()` invocation in
+<repo>\tests\db\product-reviews.test.ts:168:35
+
+  165 
+  166 it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+  167   const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+→ 168   await expect(db.productReview.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "product_reviews: a nota só muda pela edição do próprio cliente", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/product-reviews.test.ts (19 tests) 24157ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 728ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 987ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1036ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 1362ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 716ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 840ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 2355ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 648ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 656ms
+   ✓ PR 3 — loja, Google e a equipe > texto oculto NÃO volta só por salvar de novo com o mesmo texto (mudando a nota); volta quando o cliente troca o texto 548ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 510ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 720ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 643ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 706ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 1650ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos) 3757ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 828ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 1100ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  22:36:36
+   Duration  34.36s (transform 2.83s, setup 74ms, collect 8.99s, tests 24.16s, environment 0ms, prepare 472ms)
+
