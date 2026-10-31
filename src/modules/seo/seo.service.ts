@@ -170,10 +170,10 @@ export function filteredListingMetadata(basePath: string, hasFilters: boolean): 
 /**
  * Páginas institucionais. `settingKey` = onde o texto é editado no painel. Página SEM texto real (placeholder) mostra "em
  * elaboração" ao cliente: fica `noindex` e fora do sitemap até o texto existir. `always` = conteúdo próprio da página.
- * `sobre` ainda não tem fonte de texto no sistema → só entra quando tiver (gancho: preencher `settingKey`). `termos` = 5ª política.
+ * `sobre` e `termos` são editados em Painel → Políticas (`policies.about_html`, `policies.terms_html`): só entram quando tiverem texto real.
  */
 export const INSTITUTIONAL_PAGES: Record<string, { title: string; description: string; settingKey?: string; always?: boolean }> = {
-  sobre: { title: "Sobre a empresa", description: "Quem é a empresa por trás da loja, o que ela faz com painéis de LED e como falar com a equipe." },
+  sobre: { title: "Sobre a empresa", description: "Quem é a empresa por trás da loja, o que ela faz com painéis de LED e como falar com a equipe.", settingKey: "policies.about_html" },
   contato: { title: "Contato", description: "Como falar com a equipe: atendimento ao cliente, manutenção de painéis de LED e orçamentos de produtos.", always: true },
   privacidade: { title: "Política de privacidade", description: "Como a loja trata os seus dados pessoais e como você pede acesso, correção ou exclusão.", settingKey: "policies.privacy_html" },
   trocas: { title: "Trocas e devoluções", description: "Regras para trocar ou devolver um produto comprado na loja.", settingKey: "policies.returns_html" },

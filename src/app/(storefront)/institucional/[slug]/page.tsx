@@ -75,11 +75,11 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
           <p className="text-st-muted">Emitimos nota fiscal quando você solicitar: peça por um dos canais desta página, {fiscalNotice.tail}</p>
         </div>
       </div>
-    ) : <div className="rounded-[1.25rem] border border-st-line bg-st-surface p-5 text-[0.95rem] leading-relaxed sm:p-8">{slug === "sobre" ? (
-      <p>A {contact.name} trabalha com peças, componentes e manutenção de painéis de LED. Mais informações sobre a empresa serão publicadas em breve.</p>
-    ) : policyParagraphs(content).length ? (
+    ) : <div className="rounded-[1.25rem] border border-st-line bg-st-surface p-5 text-[0.95rem] leading-relaxed sm:p-8">{policyParagraphs(content).length ? (
       // texto simples editado no painel: o React escapa tudo — sem HTML injetável (Etapa 23B)
       <div className="space-y-3">{policyParagraphs(content).map((par, i) => <p key={i} className="whitespace-pre-line">{par}</p>)}</div>
+    ) : slug === "sobre" ? (
+      <p>A {contact.name} trabalha com peças, componentes e manutenção de painéis de LED. Mais informações sobre a empresa serão publicadas em breve.</p>
     ) : (
       <p className="text-st-muted">Este conteúdo está em elaboração. Para dúvidas sobre {page.title.toLowerCase()}, fale conosco pelos canais de contato.</p>
     )}</div>}

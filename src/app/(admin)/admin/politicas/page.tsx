@@ -28,7 +28,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
             <span>{p.label}</span><Badge tone={p.pending ? "warning" : "success"}>{p.pending ? "Pendente" : "Publicada"}</Badge>
           </Link>))}
       </nav>
-      <Section title={atual.label} className="mt-0" description={atual.pending ? "Ainda sem texto: a página pública informa que a política está em elaboração." : `Publicada em /institucional/${atual.slug}`}>
+      <Section title={atual.label} className="mt-0" description={atual.pending ? (atual.slug === "sobre" ? "Ainda sem texto: a página pública mostra um aviso de que mais informações serão publicadas em breve." : "Ainda sem texto: a página pública informa que a política está em elaboração.") : `Publicada em /institucional/${atual.slug}`}>
         {/* `key` por política (bug relatado pelo dono, 25/10): trocar de política é navegação no navegador (mesma página, outro `?p=`);
             sem a chave o React reaproveitava a caixa, e o texto digitado numa política aparecia na outra — risco de publicar no lugar errado */}
         <form key={atual.key} action={savePolicyAction} className="space-y-3">

@@ -258,6 +258,18 @@ describe("páginas institucionais", () => {
     expect(await Seo.institutionalIndexable("termos")).toBe(true);
     expect((await Seo.institutionalMetadata("termos")).robots).toEqual({ index: true, follow: true });
   });
+  it("Sobre: lê `policies.about_html` — sem texto/placeholder fica noindex e fora do sitemap; texto real publicado entra", async () => {
+    expect(Seo.INSTITUTIONAL_PAGES.sobre.settingKey).toBe("policies.about_html");
+    h.settings = {};
+    expect(await Seo.institutionalIndexable("sobre")).toBe(false);
+    expect((await Seo.institutionalMetadata("sobre")).robots).toEqual({ index: false, follow: true });
+    h.settings = { "policies.about_html": "[CONFIGURAR_POLITICA_SOBRE]" };
+    expect(await Seo.institutionalIndexable("sobre")).toBe(false);
+    h.settings = { "policies.about_html": "A Infinity Technology trabalha com painéis de LED." };
+    expect(await Seo.institutionalIndexable("sobre")).toBe(true);
+    expect((await Seo.institutionalMetadata("sobre")).robots).toEqual({ index: true, follow: true });
+    expect((await Seo.buildSitemap()).map((e) => e.url)).toContain("https://infinityled.com.br/institucional/sobre");
+  });
   it("metadata: título e descrição próprios; sem texto → noindex; slug inexistente → noindex", async () => {
     const sem = await Seo.institutionalMetadata("privacidade");
     expect(sem.robots).toEqual({ index: false, follow: true });
