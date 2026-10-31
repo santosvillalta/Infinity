@@ -154,6 +154,21 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 
 ### 3.3 PR 3 — `product_reviews`
 
+> **Implementado (30/10/2026, branch `claude/produto-avaliacoes`, empilhada sobre o PR 2).** Migration `20261031110000_product_reviews`.
+> Decisões da implementação:
+> - a nota só muda pela edição do próprio cliente: o trigger `product_reviews_rating_guard` recusa UPDATE de `rating` sem `edited_at` novo;
+> - `text_hidden_at`/`text_hidden_by_id` guardam quem ocultou e quando (base da guarda de 24 meses — data do evento);
+> - editar a avaliação mostra o texto de novo (o cliente corrigiu o que motivou o ocultar; o texto passa de novo pela checagem e a equipe
+>   pode ocultar outra vez);
+> - limite: 10 escritas (criar + editar) por dia, contadas na auditoria (banco), + rajada em memória;
+> - convite: job `review-invites` (a cada hora, trava 22_040), só entregas entre 7 e 30 dias atrás (não convida compras antigas de uma vez);
+> - interruptor: **Painel → Avaliações → "Ligar avaliações na loja"** (`storefront.product_reviews`, desligado por padrão); desligado = nada na
+>   loja, no JSON-LD, nenhuma avaliação nova e nenhum convite;
+> - dados do Google: `productJsonLd(…, reviews)` com `aggregateRating` + até 5 `review` com texto visível; a média vem de `reviewSummary`;
+> - fora deste PR (fica para depois, sem prejuízo): o link "Avaliar os produtos" no detalhe do pedido entregue — o convite por e-mail e a aba
+>   "Avaliações" da conta cobrem o caminho.
+> Testes: `tests/db/product-reviews.test.ts` (17); evidência em `docs/evidence/produto-avaliacoes-pr3/`.
+
 | Coluna | Regra |
 |---|---|
 | `id` uuid, `number` | |

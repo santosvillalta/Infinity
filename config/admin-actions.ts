@@ -450,6 +450,19 @@ export const ADMIN_ACTIONS = {
     label: "Mostrar perguntas públicas na loja", cls: "sensitive", reversibility: "reversible", undo: "Desligue de novo: some da loja na hora e nada é apagado.",
     customer: "Ligado: a página de cada produto mostra \"Perguntas e respostas\" e o formulário para clientes com conta. Desligado: some tudo e ninguém pergunta.",
     operation: "Nenhuma: as perguntas guardadas continuam no painel.", money: "Nenhum.", permission: "settings.write" },
+  // ------------------------------------------------------------------ avaliações (product-feedback/reviews.service — PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2/§5)
+  "product_review.reply": { label: "Responder a avaliação", cls: "safe_reversible", reversibility: "reversible", undo: "Responda de novo para corrigir; a auditoria guarda quem respondeu.",
+    customer: "A resposta da Infinity aparece embaixo da avaliação, na página do produto, para todos. A nota e o texto do cliente não mudam.",
+    operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "product_review.hide_text": { label: "Ocultar o texto da avaliação", cls: "sensitive", reversibility: "reversible", undo: "Use \"Mostrar o texto de novo\".",
+    customer: "Só o TEXTO some da loja (aparece o motivo); a NOTA continua valendo na média e nos dados do Google. O cliente recebe um e-mail com o motivo (sem o texto). Nota baixa ou crítica nunca é motivo (CDC).",
+    operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "product_review.show_text": { label: "Mostrar o texto de novo", cls: "safe_reversible", reversibility: "reversible", undo: "Oculte de novo, com motivo.",
+    customer: "O texto volta a aparecer na página do produto.", operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "store.product_reviews": { stepUpExempt: "Só liga ou desliga a EXIBIÇÃO das avaliações (as notas não mudam e nada é apagado); sem dinheiro, pedido, acesso ou dado de cliente; desligar desfaz na hora.",
+    label: "Mostrar avaliações na loja", cls: "sensitive", reversibility: "reversible", undo: "Desligue de novo: some da loja e dos dados do Google na hora; nada é apagado.",
+    customer: "Ligado: a página de cada produto mostra as estrelas e as avaliações, quem recebeu a compra pode avaliar e recebe o convite por e-mail 7 dias depois da entrega. Desligado: some tudo e ninguém avalia.",
+    operation: "Nenhuma: as avaliações guardadas continuam no painel.", money: "Nenhum.", permission: "settings.write" },
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;

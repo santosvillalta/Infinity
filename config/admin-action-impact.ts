@@ -168,4 +168,9 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "perguntas/rejectQuestionAction": ["product_question.reject"],
   "perguntas/unpublishQuestionAction": ["product_question.unpublish"],
   "perguntas/toggleQuestionsAction": ["store.product_questions"],
+  // ---------------------------------------------------------------- avaliações (PR 3 — mesmo documento, §2.2 e §5)
+  "avaliacoes/replyReviewAction": ["product_review.reply"],
+  "avaliacoes/hideReviewTextAction": ["product_review.hide_text"],
+  "avaliacoes/showReviewTextAction": ["product_review.show_text"],
+  "avaliacoes/toggleReviewsAction": ["store.product_reviews"],
 };

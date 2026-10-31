@@ -79,6 +79,8 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
     ? import("./owner-notices").then((m) => (m.isOwnerTemplate(d.template) ? m.renderOwnerNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
     // perguntas públicas (PR 2): avisos ao cliente, sem o texto (product-feedback/question-notices.ts)
+    // avaliações (PR 3): convite e texto ocultado, sem o texto (product-feedback/review-notices.ts)
+    : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : d.template.startsWith("product_question_") ? import("@/modules/product-feedback/question-notices").then((m) => (m.isQuestionTemplate(d.template) ? m.renderQuestionNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
   if ("error" in r && r.error) return fail(r.error);

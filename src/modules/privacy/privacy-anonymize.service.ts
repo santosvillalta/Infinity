@@ -21,6 +21,7 @@ import { privateRoot } from "@/integrations/storage/local/local-private-storage"
 import { ACTIVE_AFTER_SALES, afterSalesConfig } from "@config/after-sales";
 import { checkoutProConfig } from "@config/checkout-pro";
 import { anonymizeCustomerQuestions } from "@/modules/product-feedback/questions.service";
+import { anonymizeCustomerReviews } from "@/modules/product-feedback/reviews.service";
 
 type Tx = Prisma.TransactionClient;
 export type Client = Tx | PrismaClient;
@@ -234,6 +235,8 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   if (ownCases.length) await tx.$executeRaw`UPDATE support_messages SET body = ${REMOVED_TEXT} WHERE case_id = ANY(${ownCases}::uuid[]) AND author_type = 'customer' AND body <> ${REMOVED_TEXT}`;
   // perguntas públicas (PR 2, D-8): pendente/recusada → texto removido; publicada fica na loja sem vínculo com a pessoa (nunca mostrou o nome)
   if (s.customerId) await anonymizeCustomerQuestions(tx, s.customerId, now);
+  // avaliações (PR 3, D-8): ficam na loja e na média, sem vínculo com a pessoa nem com o pedido, como "Cliente da Infinity"
+  if (s.customerId) await anonymizeCustomerReviews(tx, s.customerId, now);
 
   // auditoria: só o destinatário dos e-mails (G-16) e as impressões do e-mail — nunca o que o código lê como prova (refund.*, order.placed…)
   let auditoriasTrocadas = 0;

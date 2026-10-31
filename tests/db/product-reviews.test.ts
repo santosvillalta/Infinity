@@ -1,0 +1,220 @@
+/**
+ * AVALIAÇÕES (PR 3 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.3, §5, §6, §7, §11), banco `_test`.
+ * Só quem comprou COM A CONTA e recebeu (fonte única da entrega); uma por pessoa por produto; publica na hora (D-5); a equipe responde e só
+ * pode ocultar o TEXTO com motivo da lista — a nota SEMPRE conta e nunca é mudada pela equipe (serviço + trigger); média igual na página e
+ * no Google; convite único; o cliente edita/apaga a própria; exclusão da conta, cópia dos dados e guarda.
+ */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
+import { db, truncateAll } from "./setup";
+import { ctx, customer, orderFor, setupStore } from "./helpers/stage25";
+import { RecordingSender, staffUser, withPerms } from "./helpers/stage26";
+import * as R from "@/modules/product-feedback/reviews.service";
+import { publicReviews, reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import { REMOVED_TEXT } from "@/lib/anonymized-email";
+import { executeAnonymization } from "@/modules/privacy/privacy-anonymize.service";
+import { buildPrivacyExport } from "@/modules/privacy/privacy-export.service";
+import { runRetention } from "@/modules/privacy/privacy-retention.service";
+import { productJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.service";
+import { getPublicProductPage } from "@/modules/catalog/catalog.service";
+import { PRODUCT_REVIEWS_SETTING, productReviews as cfg, REVIEW_ANON_NAME } from "@config/product-feedback";
+import type { SessionUser } from "@/modules/auth/rbac";
+
+let agent: SessionUser; let slug = "";
+const mail = new RecordingSender();
+let n = 0;
+const buyer = async (name = "Marcos Teixeira") => { const email = `comprador.av${++n}@exemplo.com`; const id = await customer(email); return { id, email, name }; };
+/** pedido entregue pela conta; o checkout grava o nome do pedido no cadastro, então o nome da pessoa volta a ser o dela depois */
+const delivered = async (b: { id: string; email: string; name: string }) => { const o = await orderFor(b.id, b.email, "delivered"); await db.customer.update({ where: { id: b.id }, data: { name: b.name } }); return o; };
+const review = (customerId: string, extra: Record<string, unknown> = {}) =>
+  R.createReview(customerId, { productSlug: slug, rating: 5, body: "Chegou bem embalada e funcionou de primeira.", createKey: randomUUID(), ...extra });
+const byNumber = (num: string) => db.productReview.findUniqueOrThrow({ where: { number: BigInt(num) } });
+const setFlag = (v: boolean) => db.setting.upsert({ where: { key: PRODUCT_REVIEWS_SETTING },
+  create: { key: PRODUCT_REVIEWS_SETTING, value: v, type: "boolean", group: "storefront", label: "x" }, update: { value: v } });
+const jsonLd = async () => productJsonLd((await getPublicProductPage(slug)) as unknown as PublicProductForSeo, null, null, await R.reviewsForJsonLd(slug)) as Record<string, unknown>;
+
+beforeAll(async () => {
+  await truncateAll(); await setupStore();
+  slug = (await db.product.findUniqueOrThrow({ where: { id: ctx.productId }, select: { slug: true } })).slug;
+  agent = await staffUser("atendimento", "at.aval@x.test", "Ana Atendimento");
+}, 180_000);
+beforeEach(async () => { mail.sent = []; mail.fail = false; setEmailSenderForTests(mail); await setFlag(true); await db.productReview.deleteMany({}); });
+afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
+
+describe("PR 3 — quem pode avaliar", () => {
+  it("interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada", async () => {
+    const b = await buyer(); await delivered(b);
+    await review(b.id);
+    await setFlag(false);
+    await expect(review((await buyer()).id)).rejects.toMatchObject({ code: "validation" });
+    expect((await reviewSummary(slug)).count).toBe(0);
+    expect((await jsonLd()).aggregateRating).toBeUndefined();
+  });
+
+  it("só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim", async () => {
+    const a = await buyer(); await orderFor(a.id, a.email, "shipped");
+    await expect(review(a.id)).rejects.toMatchObject({ code: "validation" });
+    const other = await buyer(); await delivered(other);
+    await expect(review(a.id)).rejects.toMatchObject({ code: "validation" });       // o pedido entregue é de OUTRA pessoa
+    const r = await review(other.id);
+    expect(await byNumber(r.number)).toMatchObject({ customerId: other.id, rating: 5, status: "published", displayName: "Marcos T." });
+  });
+
+  it("pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6)", async () => {
+    const a = await buyer(); const o = await delivered(a);
+    await db.order.update({ where: { id: o.orderId }, data: { placedWithoutAccount: true } });
+    await expect(review(a.id)).rejects.toMatchObject({ code: "validation" });
+    await db.order.update({ where: { id: o.orderId }, data: { placedWithoutAccount: false, deliveredAt: new Date(Date.now() - (cfg.windowDays + 5) * 86_400_000) } });
+    await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: new Date(Date.now() - (cfg.windowDays + 5) * 86_400_000) } });
+    await expect(review(a.id)).rejects.toMatchObject({ code: "validation" });
+    const b = await buyer(); const ob = await delivered(b);
+    await db.order.update({ where: { id: ob.orderId }, data: { status: "refunded" } });
+    expect((await review(b.id)).created).toBe(true);
+  });
+
+  it("uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados", async () => {
+    const a = await buyer(); await delivered(a); await delivered(a);
+    const createKey = randomUUID();
+    const [r1, r2] = await Promise.all([review(a.id, { createKey }), review(a.id, { createKey })]);
+    expect(r1.number).toBe(r2.number);
+    await expect(review(a.id)).rejects.toMatchObject({ code: "validation" });
+    await expect(review(a.id, { rating: 6 })).rejects.toBeInstanceOf(ZodError);
+    await expect(review(a.id, { productId: ctx.productId })).rejects.toBeInstanceOf(ZodError);
+    await expect(review(a.id, { status: "published" })).rejects.toBeInstanceOf(ZodError);
+    expect(await db.productReview.count({ where: { customerId: a.id } })).toBe(1);
+  });
+
+  it("texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita", async () => {
+    const a = await buyer(); await delivered(a);
+    await expect(review(a.id, { body: "Ótimo! Me chama no 11 98765-4321" })).rejects.toMatchObject({ code: "validation", field: "body" });
+    const r = await review(a.id, { body: "", anonymous: "1", rating: 4 });
+    expect(await byNumber(r.number)).toMatchObject({ body: null, displayName: REVIEW_ANON_NAME, rating: 4 });
+  });
+
+  it("limite de escritas por dia contado no BANCO", async () => {
+    const a = await buyer(); await delivered(a);
+    const r = await review(a.id); let row = await byNumber(r.number);
+    for (let i = 1; i < cfg.rate.writesPerDayDb; i++) { R.resetReviewLimitersForTests(a.id); await R.editMyReview(a.id, { number: r.number, rating: (i % 5) + 1, body: "Editada.", version: row.version }); row = await byNumber(r.number); }
+    R.resetReviewLimitersForTests(a.id);
+    await expect(R.editMyReview(a.id, { number: r.number, rating: 3, body: "Mais uma.", version: row.version })).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
+describe("PR 3 — loja, Google e a equipe", () => {
+  it("resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google", async () => {
+    for (const rating of [5, 5, 4, 1]) { const b = await buyer(); await delivered(b); await review(b.id, { rating }); }
+    const s = await reviewSummary(slug);
+    expect(s).toMatchObject({ count: 4, average: 3.8, distribution: { 5: 2, 4: 1, 3: 0, 2: 0, 1: 1 } });
+    const p = await publicReviews(slug);
+    expect(Object.keys(p.items[0]!).sort()).toEqual(["body", "createdAt", "displayName", "edited", "hiddenReason", "rating", "reply", "replyAt"]);
+    expect(JSON.stringify(p)).not.toMatch(/comprador\.av|customerId|orderId/);
+    const ld = await jsonLd();
+    expect(ld.aggregateRating).toMatchObject({ "@type": "AggregateRating", ratingValue: "3.8", ratingCount: 4, reviewCount: 4, bestRating: 5, worstRating: 1 });
+    expect((ld.review as unknown[]).length).toBe(4);
+    expect((await publicReviews(slug, { stars: 1 })).items.every((i) => i.rating === 1)).toBe(true);
+  });
+
+  it("sem avaliação: resumo vazio e NADA nos dados do Google (nunca nota inventada)", async () => {
+    expect(await reviewSummary(slug)).toMatchObject({ count: 0, average: null });
+    const ld = await jsonLd();
+    expect(ld.aggregateRating).toBeUndefined(); expect(ld.review).toBeUndefined();
+  });
+
+  it("equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 2, body: "Veio com firmware diferente." });
+    let row = await byNumber(r.number);
+    await expect(R.replyToReview(withPerms(["support.read"]), { id: row.id, reply: "Obrigado.", version: row.version })).rejects.toThrow();
+    await R.replyToReview(agent, { id: row.id, reply: "Mandamos o passo a passo pelo atendimento.", version: row.version });
+    row = await byNumber(r.number);
+    R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 4, body: "Resolvido com a ajuda da equipe.", version: row.version });
+    const item = (await publicReviews(slug)).items.find((i) => i.reply === "Mandamos o passo a passo pelo atendimento.");
+    expect(item).toMatchObject({ rating: 4, edited: true, body: "Resolvido com a ajuda da equipe." });
+  });
+
+  it("ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1, body: "Péssimo, me liga no fixo da firma." });
+    let row = await byNumber(r.number);
+    await expect(R.hideReviewText(agent, { id: row.id, reason: "nota_baixa", version: row.version })).rejects.toBeInstanceOf(ZodError);
+    await R.hideReviewText(agent, { id: row.id, reason: "personal_data", version: row.version });
+    const item = (await publicReviews(slug)).items[0]!;
+    expect(item).toMatchObject({ rating: 1, body: null, hiddenReason: "dado pessoal" });
+    expect((await reviewSummary(slug)).count).toBe(1);
+    const m = mail.sent.filter((x) => x.to === a.email && /avaliação/.test(x.subject));   // os e-mails do pedido também vão para a pessoa
+    expect(m).toHaveLength(1);
+    expect(m[0].text).toContain("dado pessoal"); expect(m[0].text).not.toContain("fixo da firma");
+    row = await byNumber(r.number);
+    await R.showReviewText(agent, { id: row.id, version: row.version });
+    expect((await publicReviews(slug)).items[0]!.body).toBe("Péssimo, me liga no fixo da firma.");
+  });
+
+  it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+    await expect(db.productReview.update({ where: { number: BigInt(r.number) }, data: { rating: 5 } })).rejects.toThrow(/só muda pela edição do próprio cliente/);
+    expect(Object.keys(R).filter((k) => /delete|destroy|createFor|setRating/i.test(k))).toEqual([]);
+  });
+
+  it("duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id); const row = await byNumber(r.number);
+    await R.replyToReview(agent, { id: row.id, reply: "Primeira.", version: row.version });
+    await expect(R.replyToReview(agent, { id: row.id, reply: "Segunda.", version: row.version })).rejects.toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("PR 3 — o cliente, o convite e a LGPD", () => {
+  it("o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id); const b = await buyer();
+    await expect(R.removeMyReview(b.id, r.number)).rejects.toMatchObject({ code: "not_found" });
+    await expect(R.editMyReview(b.id, { number: r.number, rating: 1, body: "x", version: 1 })).rejects.toMatchObject({ code: "not_found" });
+    await R.removeMyReview(a.id, r.number);
+    expect(await byNumber(r.number)).toMatchObject({ status: "removed", body: REMOVED_TEXT });
+    expect((await reviewSummary(slug)).count).toBe(0);
+    R.resetReviewLimitersForTests(a.id);
+    expect((await review(a.id)).created).toBe(true);
+  });
+
+  it("produtos para avaliar: só os recebidos com a conta e ainda sem avaliação", async () => {
+    const a = await buyer(); await delivered(a);
+    expect((await R.reviewableProducts(a.id)).map((p) => p.productSlug)).toEqual([slug]);
+    await review(a.id);
+    expect(await R.reviewableProducts(a.id)).toEqual([]);
+  });
+
+  it("convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado", async () => {
+    const a = await buyer(); const o = await delivered(a); const b = await buyer(); const ob = await delivered(b);
+    const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
+    for (const id of [o.orderId, ob.orderId]) { await db.order.update({ where: { id }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: id }, data: { deliveredAt: old } }); }
+    await review(b.id);
+    await setFlag(false); await R.sendReviewInvites(new Date());
+    expect(mail.sent.filter((m) => /avali/i.test(m.subject))).toHaveLength(0);
+    await setFlag(true); await R.sendReviewInvites(new Date()); await R.sendReviewInvites(new Date());
+    const inv = mail.sent.filter((m) => /Como foi sua compra/.test(m.subject));
+    expect(inv.map((m) => m.to)).toEqual([a.email]);
+  });
+
+  it("exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui", async () => {
+    const a = await buyer("Paula Souza"); const o = await delivered(a); const r = await review(a.id, { rating: 3 });
+    // a exclusão espera o prazo de arrependimento depois da entrega (regra da LGPD L3): entrega há 30 dias
+    const old = new Date(Date.now() - 30 * 86_400_000);
+    await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: old } });
+    const e = await buildPrivacyExport(a.email, new Date(), { view: "account" });
+    expect(((e!.arquivo as unknown as { avaliacoes: { nota: number }[] }).avaliacoes)[0]).toMatchObject({ nota: 3 });
+    expect(await executeAnonymization({ email: a.email, operador: "Teste PR3", pedido: "PR3-1", identidade: "codigo-no-email-cadastrado" })).toMatchObject({ status: "done" });
+    expect(await byNumber(r.number)).toMatchObject({ customerId: null, orderId: null, displayName: REVIEW_ANON_NAME, rating: 3, status: "published" });
+    expect((await reviewSummary(slug)).count).toBe(1);
+  });
+
+  it("guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { body: "Texto que será ocultado." });
+    const b = await buyer(); await delivered(b); const r2 = await review(b.id, { body: "Texto visível que fica." });
+    const row = await byNumber(r.number);
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    await db.productReview.update({ where: { id: row.id }, data: { textHiddenAt: new Date(Date.now() - 800 * 86_400_000), updatedAt: new Date() } });
+    const prev = process.env.PRIVACY_RETENTION; process.env.PRIVACY_RETENTION = "on";
+    try { await runRetention({}); } finally { process.env.PRIVACY_RETENTION = prev; }
+    expect(await byNumber(r.number)).toMatchObject({ body: REMOVED_TEXT, rating: 5 });
+    expect((await byNumber(r2.number)).body).toBe("Texto visível que fica.");
+  });
+});

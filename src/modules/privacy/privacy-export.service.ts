@@ -17,6 +17,7 @@ import { getCustomerCase, listCustomerCases } from "@/modules/support/support.se
 import { quotesForDataSubject } from "@/modules/quotes/quotes.service";
 import { audit } from "@/modules/audit/audit.service";
 import { questionsForExport } from "@/modules/product-feedback/questions.service";
+import { reviewsForExport } from "@/modules/product-feedback/reviews.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
 
 /** Campos de tela que não são dado do titular: ids internos, links, miniaturas, regras de botão. */
@@ -50,6 +51,8 @@ export type PrivacyExport = {
   conversas: unknown[];
   /** perguntas públicas feitas na página dos produtos (PR 2) */
   perguntas: unknown[];
+  /** avaliações dos produtos comprados (PR 3) */
+  avaliacoes: unknown[];
 };
 
 const NOTES = [
@@ -171,6 +174,7 @@ export async function buildPrivacyExport(rawEmail: string, now = new Date(), o: 
     orcamentos: quotes,
     conversas: cases as unknown[],
     perguntas: c && !restricted ? await questionsForExport(c.id) : [],
+    avaliacoes: c && !restricted ? await reviewsForExport(c.id) : [],
   };
   return { arquivo, customerId: c?.id ?? null, operador };
 }
@@ -222,6 +226,12 @@ export function privacyExportText(e: PrivacyExport): string {
   for (const q of (e.perguntas ?? []) as Record<string, unknown>[]) {
     L.push(`- Pergunta ${s(q.numero)} · ${s(q.produto)} · ${s(q.situacao)} · ${dt(q.criadaEm)}`, `    Sua pergunta: ${s(q.pergunta)}`);
     if (q.resposta) L.push(`    Resposta da Infinity: ${s(q.resposta)}`);
+  }
+  L.push("", `AVALIAÇÕES DOS PRODUTOS (${(e.avaliacoes ?? []).length})`);
+  for (const r of (e.avaliacoes ?? []) as Record<string, unknown>[]) {
+    L.push(`- Avaliação ${s(r.numero)} · ${s(r.produto)} · nota ${s(r.nota)} · ${s(r.situacao)} · como "${s(r.nomeMostrado)}" · ${dt(r.criadaEm)}`);
+    if (r.texto) L.push(`    Seu texto: ${s(r.texto)}`);
+    if (r.respostaDaInfinity) L.push(`    Resposta da Infinity: ${s(r.respostaDaInfinity)}`);
   }
   L.push("", "O arquivo .json que acompanha este traz os mesmos dados, completos e em formato aberto (portabilidade).");
   return L.join("\n") + "\n";

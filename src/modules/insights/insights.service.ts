@@ -370,6 +370,10 @@ export async function getNavBadges(user: SessionUser): Promise<Record<string, { 
     const { pendingQuestionsCount } = await import("@/modules/product-feedback/questions.service");
     const q = await pendingQuestionsCount();
     if (q) b["/admin/perguntas"] = { count: q, severity: "atencao", hint: "pergunta(s) de cliente esperando resposta" };
+    // PR 3: notas 1 e 2 ainda sem resposta da loja (o que mais pede atenção nas avaliações)
+    const { lowRatingsWithoutReply } = await import("@/modules/product-feedback/reviews.service");
+    const r = await lowRatingsWithoutReply();
+    if (r) b["/admin/avaliacoes"] = { count: r, severity: "atencao", hint: "avaliação(ões) com nota 1 ou 2 sem resposta da loja" };
   }
   if (hasPermission(user, "support.read")) {
     // Etapa 26: atendimentos aguardando a EQUIPE (fato objetivo; sem SLA nem "atrasado")

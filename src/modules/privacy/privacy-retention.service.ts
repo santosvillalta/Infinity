@@ -36,7 +36,8 @@ export const RETENTION = {
   conversationMonths: 24,        // D-6: conversas, cancelamentos e devoluções (texto do cliente), depois de encerrados
   panelIpMonths: 6, panelIpExtraDays: 30,   // D-5: IP do login do painel
   loginIpMonths: 6,              // D-12: IP do login de cliente
-  productQuestionDays: 90,       // perguntas públicas (PR 2, desenho §6): texto recusado, tirado da loja, levado ao particular ou apagado
+  productQuestionDays: 90,
+  reviewHiddenTextMonths: 24,    // avaliações (PR 3, desenho §6): texto OCULTO pela equipe sai 24 meses depois de ocultado (a nota fica)       // perguntas públicas (PR 2, desenho §6): texto recusado, tirado da loja, levado ao particular ou apagado
   fiscalYears: 5,                // D-3: até o fim do 5º ano depois do ano da venda (data mais tardia do pedido — M-1)
   marginDays: 7,                 // folga: nada sai no dia exato (e um relógio adiantado em até 7 dias não apaga antes)
   batch: 100,                    // itens por categoria por rodada (o resto fica para a próxima)
@@ -47,7 +48,7 @@ export const RETENTION = {
   itemTxMs: 30_000,              // teto da transação de um item
 } as const;
 
-export const CATEGORIES = ["guests", "quotes", "conversations", "afterSales", "fiscalOrders", "panelIp", "loginIp", "auditTo", "productQuestions"] as const;
+export const CATEGORIES = ["guests", "quotes", "conversations", "afterSales", "fiscalOrders", "panelIp", "loginIp", "auditTo", "productQuestions", "reviewHiddenText"] as const;
 export type Category = (typeof CATEGORIES)[number];
 /** `errors`: itens que deram erro (contados; a rodada segue — A-B5) */
 export type CategoryCount = { done: number; deferred: number; remaining: number; errors: number };
@@ -78,6 +79,7 @@ export function retentionCutoffs(now: Date) {
     panelIp: new Date(monthsBefore(base, RETENTION.panelIpMonths).getTime() - RETENTION.panelIpExtraDays * DAY),
     loginIp: monthsBefore(base, RETENTION.loginIpMonths),
     productQuestion: new Date(base.getTime() - RETENTION.productQuestionDays * DAY),
+    reviewHiddenText: monthsBefore(base, RETENTION.reviewHiddenTextMonths),
     // venda em 2026 (horário de Brasília) → guardada até 31/12/2031 → sai a partir de 01/01/2032 (+ folga): corte = 1º/jan do (ano − 5), 00h de Brasília
     fiscal: new Date(Date.UTC(spYear - RETENTION.fiscalYears, 0, 1) + SP_OFFSET_MS),
   };
@@ -441,6 +443,11 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_questions WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion}`),
       (lim) => db.$executeRaw`UPDATE product_questions SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_questions
         WHERE status IN ('rejected','unpublished','private','removed') AND body <> ${REMOVED_TEXT} AND decided_at < ${c.productQuestion} LIMIT ${lim})`);
+    // avaliações: texto OCULTO há mais de 24 meses (data do EVENTO `text_hidden_at`, nunca updated_at); nota e nome ficam
+    await bulk(b, counts.reviewHiddenText,
+      () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_reviews WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText}`),
+      (lim) => db.$executeRaw`UPDATE product_reviews SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_reviews
+        WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText} LIMIT ${lim})`);
     await bulk(b, counts.auditTo,
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM audit_logs WHERE ${fullTo}`),
       (lim) => db.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(regexp_replace(after->>'to', '^([^@[:space:]])[^@[:space:]]*@', '\\1***@')))
