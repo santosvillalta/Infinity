@@ -540,8 +540,8 @@ a loja tem **dois tipos de produto**, e a Etapa 2 trata cada um de um jeito:
 - Ligar o estoque único num anúncio cujo produto é sob encomenda é **recusado** pelo sistema, com o motivo "produto sob
   encomenda: a quantidade do ML fica com você". Se o produto mudar de tipo (passou a ter estoque físico), o dono desmarca
   "vender sem estoque" e conta o estoque antes de ligar.
-- **Fornecedor sem a peça** (o risco real da revenda: vender nos dois canais algo que o fornecedor não tem mais). Proposta:
-  botão **"Fornecedor sem a peça"** no produto, que numa ação só (com painel de impacto):
+- **Fornecedor sem a peça** (o risco real da revenda: vender nos dois canais algo que o fornecedor não tem mais). Aprovado
+  pelo dono em 31/10 (D-13; a tela ainda passa pelo "sim" visual): botão **"Fornecedor sem a peça"** no produto, que numa ação só (com painel de impacto):
   1. tira o produto da venda no site (`allowBackorder=false` com estoque 0 ⇒ "Indisponível" — regra que já existe);
   2. **zera a quantidade no ML** dos anúncios daquele produto (escrita, então só a partir da Etapa 2 e com os interruptores
      do servidor ligados; antes disso, o painel mostra a lista dos anúncios com o link para pausar à mão no ML);
@@ -898,9 +898,9 @@ Pior caso de cada etapa e a defesa:
    ux/visual (telas com "sim" do dono).*
 3. **E1-c** (se D-4 = sim) registro automático no Financeiro + correção da chave de pedido (R-163). *Revisão:
    reviewer + financial.*
-3b. **E2-0** (se D-13 = sim) "Fornecedor sem a peça": tira do site já na Etapa 1 (sem escrever no ML; mostra os links para
-   pausar à mão) e passa a zerar no ML quando a escrita da Etapa 2 existir. *Revisão: reviewer + ux; tela com "sim" do dono.*
-   **Se a D-12 disser que não há estoque físico, os PRs E2-a e E2-b esperam** — não há o que sincronizar.
+3b. **E2-0** "Fornecedor sem a peça" (D-13 = sim, 31/10): tira do site já na Etapa 1 (sem escrever no ML; mostra os links
+   para pausar à mão) e passa a zerar no ML quando a escrita da Etapa 2 existir. *Revisão: reviewer + ux; tela com "sim" do
+   dono.* A Etapa 2 (E2-a, E2-b) continua no plano: o dono tem peças na prateleira (D-12 = "tenho sim").
 4. **E2-a** Baixa de estoque por venda do ML (efeitos, avisos, Full ignorado) **sem** escrever no ML (o estoque já fica único
    num sentido). *Revisão: reviewer + financial (Fable na final, por ser estoque).*
 5. **E2-b** Envio de quantidade (writer, fila, ensaio, emergência). *Mesma revisão.*
@@ -1050,14 +1050,14 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 | D-10 | Folga padrão de 2 unidades? | sim | `defaultSafetyBuffer` = 2 un (pixels: 200 un), ajustável por produto |
 | D-11 | Começar a Etapa 2 com 1 anúncio em ensaio por 48 h? | sim | ensaio obrigatório antes de ligar a escrita (§7.9) |
 
-### 14.2 Perguntas que o D-6 abriu (para depois, sem pressa)
+### 14.2 Perguntas que o D-6 abriu
 
-| # | Pergunta | Recomendação |
-|---|---|---|
-| D-12 | Você tem **alguma** peça na prateleira hoje (estoque físico)? Se tem, quais? | Se a resposta for "nenhuma", a **Etapa 2 inteira pode esperar** e o próximo passo útil é a Etapa 1 + o "Fornecedor sem a peça" |
-| D-13 | Quer o botão **"Fornecedor sem a peça"** (tira do site e zera no ML numa ação só, §7.0)? | **Sim** (protege a reputação no ML) |
-| D-14 | Na Etapa 3, quer que o **prazo de despacho** do site também vá para o ML? | **Depois** — falta confirmar o campo na documentação do ML (§15) |
-| D-15 | No site, os produtos de revenda estão marcados como **"Sob encomenda"** com o prazo de despacho certo? | A coordenação confere com você no painel (é dado de produção; este documento não viu) |
+| # | Pergunta | Recomendação | Resposta do dono (31/10) e efeito |
+|---|---|---|---|
+| D-12 | Você tem **alguma** peça na prateleira hoje (estoque físico)? Se tem, quais? | Se "nenhuma", a Etapa 2 pode esperar | **"tenho sim"** (sem listar quais) ⇒ a **Etapa 2 continua valendo** para essas peças. Quais são fica definido produto a produto no painel: o que não estiver marcado "Sob encomenda" (com estoque contado) é estoque físico e pode ser ligado; a Etapa 1 mostra, na lista de anúncios, o tipo de cada produto para o dono conferir antes |
+| D-13 | Quer o botão **"Fornecedor sem a peça"** (tira do site e zera no ML numa ação só, §7.0)? | **Sim** (protege a reputação no ML) | **"sim"** ⇒ entra no plano (PR E2-0, §10). A **tela** ainda passa pela prévia e pelo "sim" visual do dono |
+| D-14 | Na Etapa 3, quer que o **prazo de despacho** do site também vá para o ML? | **Depois** — falta confirmar o campo na documentação do ML (§15) | sem resposta ainda |
+| D-15 | No site, os produtos de revenda estão marcados como **"Sob encomenda"** com o prazo de despacho certo? | A coordenação confere com você no painel (é dado de produção; este documento não viu) | sem resposta ainda. **Importante para a Etapa 2:** é essa marcação que separa peça de prateleira de revenda (§7.0); um produto de revenda **sem** a marcação seria tratado como estoque físico (e o sistema publicaria a quantidade contada, provavelmente 0) — por isso o PR E2-b só liga um anúncio depois de o dono confirmar o tipo do produto na prévia |
 
 ### 14.3 Perguntas originais (registro)
 
