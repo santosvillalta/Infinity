@@ -6,6 +6,8 @@
 
 /** Interruptor SEM deploy (§12): desligado por padrão. Desligado = nada na loja (seção, formulário) e nenhuma pergunta nova. */
 export const PRODUCT_QUESTIONS_SETTING = "storefront.product_questions";
+/** B-1 da revisão do #171: o texto da pergunta levada ao particular fica SÓ na conversa do Atendimento; aqui sobra este marcador. */
+export const QUESTION_MOVED_TEXT = "[pergunta levada para a conversa particular]";
 
 export const productQuestions = {
   /** texto da pergunta (depois de limpar controles e espaços) */

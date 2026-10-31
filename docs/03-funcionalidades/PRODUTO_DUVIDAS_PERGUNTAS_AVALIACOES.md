@@ -168,7 +168,7 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 > - dados do Google: `productJsonLd(…, reviews)` com `aggregateRating` + até 5 `review` com texto visível; a média vem de `reviewSummary`;
 > - fora deste PR (fica para depois, sem prejuízo): o link "Avaliar os produtos" no detalhe do pedido entregue — o convite por e-mail e a aba
 >   "Avaliações" da conta cobrem o caminho.
-> Testes: `tests/db/product-reviews.test.ts` (17); evidência em `docs/evidence/produto-avaliacoes-pr3/`.
+> Testes: `tests/db/product-reviews.test.ts` (17 no PR 3; 22 com o #176; mais os do acompanhamento abaixo); evidência em `docs/evidence/produto-avaliacoes-pr3/`.
 >
 > **Antes de ligar (revisão r175, 30/10/2026 — branch `claude/produto-avaliacoes-ligar`, empilhada sobre o PR 3).** Sem migration.
 > - **M-1** — o texto oculto pela equipe só volta quando a EQUIPE clica "Mostrar o texto de novo". Editar (nota, nome ou texto) nunca
@@ -186,6 +186,31 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 >   máximo 8) e com letra no lugar de número entre dígitos ("11o98765o4321": o/i/l entre dois dígitos).
 > - Impacto: só serviço de avaliações, checagem de texto, telas de avaliação e o contador do menu; nada de pedido, pagamento, estoque ou
 >   acesso. Rollback: reverter o commit (nenhum dado muda de formato; avaliações já ocultas continuam ocultas).
+>
+> **Acompanhamento — baixas das revisões r171, r175 e r176 (31/10/2026, branch `claude/produto-feedback-baixas`).** Sem migration, sem tela nova.
+> - Perguntas (r171): ao **responder em particular**, o texto sai de `product_questions` na hora (fica só na conversa, que segue as regras do
+>   Atendimento) e a pergunta particular não tem mais "Apagar" em "Minhas perguntas" (B-1); limites do banco (por dia, pendentes por produto, fila
+>   da loja) contados e gravados sob trava por cliente (`pg_advisory_xact_lock`) — envios simultâneos não passam do limite (B-2); erro do
+>   envio diz a causa (texto × página desatualizada) (B-4); o interruptor de cada recurso é lido uma vez por página (`React.cache`) (B-7).
+>   A página do produto já é `force-dynamic` (B-2 do #166): nada fica em cache depois de apagar ou desligar (B-5 r171 / B-6 r175 resolvidos).
+> - Avaliações (r175): rajada contada ANTES das consultas da prova de compra (B-1); a prova olha os mesmos 50 pedidos da lista "Para avaliar"
+>   (B-2); avaliação apagada pelo cliente perde o vínculo (conta, pedido, nome) 90 dias depois (guarda, categoria `reviewHiddenText`) (B-4);
+>   na exclusão da conta, o nome do titular é tirado da resposta da loja (vira "cliente") e o painel orienta a não escrever o nome (B-5).
+>   Kit (B-3, decisão): avalia-se o produto vendido no pedido (o kit), não os componentes.
+> - Avaliações (r176): cliente que apaga o texto de uma avaliação oculta → o ocultar **continua** (só a equipe desfaz; M-2 da revisão do #180:
+>   desfazer abria o atalho "apagar e escrever de novo" para pôr o texto no ar), mas a loja, a conta e o painel só mostram motivo quando há
+>   texto — sem aviso pendurado; a auditoria registra `textRemovedWhileHidden` e o texto novo cai no aviso da equipe (B-1); a 2ª passagem do telefone (com barra) só vale quando a sequência começa com DDD (2 dígitos) ou com 5+ dígitos — "1920/1080 60Hz",
+>   "100/100 1000" e "1/2025 10/2025" passam (B-2); B-3 conferido sem mudança: a hora do ocultar e o `created_at` da auditoria já vêm do
+>   mesmo relógio (o do app — o Prisma preenche `@default(now())` no processo), travado por teste; `reviewCount` do
+>   Google = avaliações com texto visível, `ratingCount` = todas as notas, sem `reviewCount` quando é 0 (B-4).
+> - Revisão do #180: separadores seguidos ("11 - 98765 - 4321", espaço duplo, "(11) 9876/54321") continuam a sequência do telefone, como na
+>   `main` (M-1); na exclusão, também os sobrenomes (4+ letras) saem da resposta da loja e o comando mostra quantas respostas perderam o nome
+>   (B-2). Residuais aceitos: (1) disfarce com barra e grupo inicial de 3–4 dígitos ("119/8765/4321") escapa da 2ª passagem — é o preço de
+>   não recusar medidas e fica com a moderação (R-150) (B-4); (2) a guarda da avaliação apagada usa `updated_at` (não há `removed_at`): nenhuma
+>   rotina pode "tocar" uma linha `removed` com vínculo, ou os 90 dias recomeçam — criar `removed_at` na próxima migration desta tabela (B-3).
+> - Impacto: módulos de perguntas e avaliações, checagem de texto, guarda (só a categoria `reviewHiddenText`) e anonimização (só o texto da
+>   resposta da loja). Nada de pedido, pagamento, estoque ou acesso. Rollback: reverter o commit; o que a guarda já desvinculou ou o texto já
+>   tirado da pergunta particular não volta (e não precisa: a conversa guarda o texto; a avaliação apagada não aparece em lugar nenhum).
 
 | Coluna | Regra |
 |---|---|
@@ -239,7 +264,8 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
   - **pergunta e texto de avaliação com dado pessoal ou link: recusa no envio**, com a explicação junto ao botão e
     o texto mantido;
   - palavrão: recusa no envio também;
-  - o que escapar (nome de rua por extenso, por exemplo) fica com o dono, que recusa a pergunta ou oculta o texto
+  - o que escapar (nome de rua por extenso, por exemplo, ou telefone disfarçado com barra como "119/8765/4321") fica com o dono, que recusa
+    a pergunta ou oculta o texto (residual de R-150)
     da avaliação.
 
   As expressões regulares não podem travar o servidor (sem quantificador sobre alternativas que se sobrepõem) e têm

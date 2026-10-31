@@ -74,6 +74,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
           <form action={replyReviewAction} className="grid gap-2">{hidden(it.id, it.version, it.product.slug)}
             <label className="grid gap-1"><span className="text-sm font-medium">{it.reply ? "Corrigir a resposta pública" : "Resposta pública da Infinity"}</span>
               <Textarea name="reply" required minLength={cfg.replyMin} maxLength={cfg.replyMax} rows={2} defaultValue={it.reply ?? ""} placeholder="Ex.: Obrigado pelo retorno! Mandamos o passo a passo pelo atendimento." /></label>
+            <p className="text-xs text-ad-muted">A resposta é pública: não escreva o nome completo, o telefone nem o pedido do cliente.</p>
             <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11">{it.reply ? "Salvar resposta" : "Publicar resposta"}</Button>
               {it.product.slug && <a href={`/p/${it.product.slug}#avaliacoes`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-ad-line-strong px-4 text-sm font-medium hover:bg-ad-subtle">Ver na loja</a>}</div>
           </form>

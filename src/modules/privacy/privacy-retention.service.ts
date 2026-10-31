@@ -18,6 +18,7 @@ import { db, Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
 import { REMOVED_NAME, REMOVED_TEXT, newAnonymizedEmail } from "@/lib/anonymized-email";
+import { REVIEW_ANON_NAME } from "@config/product-feedback";
 import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { privateRoot } from "@/integrations/storage/local/local-private-storage";
@@ -37,6 +38,7 @@ export const RETENTION = {
   panelIpMonths: 6, panelIpExtraDays: 30,   // D-5: IP do login do painel
   loginIpMonths: 6,              // D-12: IP do login de cliente
   productQuestionDays: 90,
+  reviewRemovedDays: 90,         // avaliação apagada pelo cliente: o vínculo (conta, pedido, nome) sai 90 dias depois (B-4 da revisão do #175)
   reviewHiddenTextMonths: 24,    // avaliações (PR 3, desenho §6): texto OCULTO pela equipe sai 24 meses depois de ocultado (a nota fica)       // perguntas públicas (PR 2, desenho §6): texto recusado, tirado da loja, levado ao particular ou apagado
   fiscalYears: 5,                // D-3: até o fim do 5º ano depois do ano da venda (data mais tardia do pedido — M-1)
   marginDays: 7,                 // folga: nada sai no dia exato (e um relógio adiantado em até 7 dias não apaga antes)
@@ -80,6 +82,7 @@ export function retentionCutoffs(now: Date) {
     loginIp: monthsBefore(base, RETENTION.loginIpMonths),
     productQuestion: new Date(base.getTime() - RETENTION.productQuestionDays * DAY),
     reviewHiddenText: monthsBefore(base, RETENTION.reviewHiddenTextMonths),
+    reviewRemoved: new Date(base.getTime() - RETENTION.reviewRemovedDays * DAY),
     // venda em 2026 (horário de Brasília) → guardada até 31/12/2031 → sai a partir de 01/01/2032 (+ folga): corte = 1º/jan do (ano − 5), 00h de Brasília
     fiscal: new Date(Date.UTC(spYear - RETENTION.fiscalYears, 0, 1) + SP_OFFSET_MS),
   };
@@ -449,10 +452,15 @@ export async function runRetention(opts: RunOptions = {}): Promise<RetentionResu
         + (await db.$executeRaw`UPDATE product_questions SET status = 'removed', body = ${REMOVED_TEXT}, decided_at = now(), version = version + 1, updated_at = now()
           WHERE id IN (SELECT id FROM product_questions WHERE status = 'pending' AND created_at < ${c.productQuestion} LIMIT ${lim})`));
     // avaliações: texto OCULTO há mais de 24 meses (data do EVENTO `text_hidden_at`, nunca updated_at); nota e nome ficam
+    // B-4 da revisão do #175: avaliação APAGADA pelo cliente (texto já apagado) perde conta, pedido e nome 90 dias depois de apagada
+    //   (`updated_at`: depois de apagada a linha não muda mais; o prazo de 90 dias só serve a reenvio/clique duplo)
     await bulk(b, counts.reviewHiddenText,
-      () => n(db.$queryRaw`SELECT count(*)::int AS n FROM product_reviews WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText}`),
-      (lim) => db.$executeRaw`UPDATE product_reviews SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_reviews
-        WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText} LIMIT ${lim})`);
+      async () => (await n(db.$queryRaw`SELECT count(*)::int AS n FROM product_reviews WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText}`))
+        + (await n(db.$queryRaw`SELECT count(*)::int AS n FROM product_reviews WHERE status = 'removed' AND customer_id IS NOT NULL AND updated_at < ${c.reviewRemoved}`)),
+      async (lim) => (await db.$executeRaw`UPDATE product_reviews SET body = ${REMOVED_TEXT}, updated_at = now() WHERE id IN (SELECT id FROM product_reviews
+        WHERE text_hidden_reason IS NOT NULL AND body IS NOT NULL AND body <> ${REMOVED_TEXT} AND text_hidden_at < ${c.reviewHiddenText} LIMIT ${lim})`)
+        + (await db.$executeRaw`UPDATE product_reviews SET customer_id = NULL, order_id = NULL, display_name = ${REVIEW_ANON_NAME}, updated_at = now() WHERE id IN (SELECT id FROM product_reviews
+          WHERE status = 'removed' AND customer_id IS NOT NULL AND updated_at < ${c.reviewRemoved} LIMIT ${lim})`));
     await bulk(b, counts.auditTo,
       () => n(db.$queryRaw`SELECT count(*)::int AS n FROM audit_logs WHERE ${fullTo}`),
       (lim) => db.$executeRaw`UPDATE audit_logs SET after = jsonb_set(after, '{to}', to_jsonb(regexp_replace(after->>'to', '^([^@[:space:]])[^@[:space:]]*@', '\\1***@')))

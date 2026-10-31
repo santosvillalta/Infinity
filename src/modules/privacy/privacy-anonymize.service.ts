@@ -158,7 +158,7 @@ const quoteRefusalFingerprint = (email: string) => createHash("sha256").update(n
 
 export type CouponMark = { id: string; couponId: string; subjectHash: string; uses: number; expiresAt: Date };
 export type Applied = { orderIds: string[]; quoteIds: string[]; fileKeys: string[]; marks: CouponMark[];
-  counts: { pedidos: number; orcamentos: number; conversas: number; posVendas: number; arquivos: number; auditoriasTrocadas: number; estatisticasApagadas: number } };
+  counts: { pedidos: number; orcamentos: number; conversas: number; posVendas: number; arquivos: number; auditoriasTrocadas: number; estatisticasApagadas: number; respostasSemNome: number } };
 
 /**
  * §14.4: a anonimização em si, DENTRO da transação de quem chama (sem pré-condições: o comando confere antes; a reaplicação num banco
@@ -203,6 +203,8 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   } else marks = i.marks;   // B-M1: TODAS as da lista — a marca guarda o id do cupom, que pode não existir num backup antigo
   if (marks.length) await tx.couponSubjectMark.createMany({ data: marks.map((m) => ({ ...m, tombstoneId: i.tombstone.id })) });
 
+  // o nome, ANTES de o cadastro ser apagado: sai da resposta pública da loja às avaliações (B-5 da revisão do #175)
+  const reviewName = s.customerId ? (await tx.customer.findUnique({ where: { id: s.customerId }, select: { name: true } }))?.name ?? null : null;
   // o cadastro
   if (s.customerId) {
     await tx.customer.update({ where: { id: s.customerId }, data: { email: anonEmail, name: REMOVED_NAME, phone: null, document: null, documentType: null, companyName: null,
@@ -236,7 +238,7 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   // perguntas públicas (PR 2, D-8): pendente/recusada → texto removido; publicada fica na loja sem vínculo com a pessoa (nunca mostrou o nome)
   if (s.customerId) await anonymizeCustomerQuestions(tx, s.customerId, now);
   // avaliações (PR 3, D-8): ficam na loja e na média, sem vínculo com a pessoa nem com o pedido, como "Cliente da Infinity"
-  if (s.customerId) await anonymizeCustomerReviews(tx, s.customerId, now);
+  const respostasSemNome = s.customerId ? (await anonymizeCustomerReviews(tx, s.customerId, now, reviewName)).respostasSemNome : 0;
 
   // auditoria: só o destinatário dos e-mails (G-16) e as impressões do e-mail — nunca o que o código lê como prova (refund.*, order.placed…)
   let auditoriasTrocadas = 0;
@@ -253,7 +255,7 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   const estatisticasApagadas = orderIds.length ? (await tx.analyticsEvent.deleteMany({ where: { orderId: { in: orderIds } } })).count : 0;
 
   return { orderIds, quoteIds, fileKeys, marks,
-    counts: { pedidos: orderIds.length, orcamentos: quoteIds.length, conversas: ownCases.length, posVendas, arquivos: fileKeys.length, auditoriasTrocadas, estatisticasApagadas } };
+    counts: { pedidos: orderIds.length, orcamentos: quoteIds.length, conversas: ownCases.length, posVendas, arquivos: fileKeys.length, auditoriasTrocadas, estatisticasApagadas, respostasSemNome } };
 }
 
 /** A pasta dos arquivos privados existe neste processo? (configuração inválida também conta como "não") */

@@ -21,7 +21,7 @@ import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { deliver } from "@/modules/notifications/deliveries.service";
 import { cleanMessage, productQuestionSubject } from "@/modules/support/support-model";
 import { PRODUCT_QUESTION } from "@config/support";
-import { PRODUCT_QUESTIONS_SETTING, productQuestions as cfg, QUESTION_REJECT_CODES, QUESTION_STATUS_CUSTOMER, rejectReasonLabel, type QuestionStatus } from "@config/product-feedback";
+import { PRODUCT_QUESTIONS_SETTING, productQuestions as cfg, QUESTION_MOVED_TEXT, QUESTION_REJECT_CODES, QUESTION_STATUS_CUSTOMER, rejectReasonLabel, type QuestionStatus } from "@config/product-feedback";
 import { guardPublicText } from "./text-guard";
 
 type Tx = Prisma.TransactionClient;
@@ -67,18 +67,20 @@ export async function askProductQuestion(customerId: string, raw: unknown): Prom
   if (!product) throw new NotFoundError("Produto");
   if (!askLimiter.hit(`perguntas:${customerId}`).allowed) throw new ValidationError("Você enviou muitas perguntas seguidas. Aguarde um pouco e tente de novo.", "body");
   const now = new Date();
-  const [day, sameProduct, storePending] = await Promise.all([
-    db.productQuestion.count({ where: { customerId, createdAt: { gte: new Date(now.getTime() - DAY) } } }),
-    db.productQuestion.count({ where: { customerId, productId: product.id, status: "pending" } }),
-    db.productQuestion.count({ where: { status: "pending" } }),
-  ]);
-  if (day >= cfg.rate.perDayDb) throw new ValidationError("Você chegou ao limite de perguntas de hoje. Tente amanhã ou use \"Tire sua dúvida sobre este produto\".", "body");
-  if (sameProduct >= cfg.rate.pendingPerProductDb) throw new ValidationError("Você já tem perguntas sobre este produto esperando resposta. Aguarde a Infinity responder.", "body");
-  if (storePending >= cfg.maxPendingStore) throw new ValidationError("Muitas perguntas aguardando resposta agora. Tente mais tarde ou use \"Tire sua dúvida sobre este produto\".", "body");
   const id = randomUUID();
   const ownerKey = (await ownerNoticeEmail()) ? ownerQuestionHourKey(now) : null;
   try {
     const number = await db.$transaction(async (tx) => {
+      // B-2 da revisão do #171: contar e gravar sob trava POR CLIENTE — envios simultâneos da mesma pessoa esperam a vez e não passam do limite
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`product_question_ask|${customerId}`}, 0))`;
+      const [day, sameProduct, storePending] = await Promise.all([
+        tx.productQuestion.count({ where: { customerId, createdAt: { gte: new Date(now.getTime() - DAY) } } }),
+        tx.productQuestion.count({ where: { customerId, productId: product.id, status: "pending" } }),
+        tx.productQuestion.count({ where: { status: "pending" } }),
+      ]);
+      if (day >= cfg.rate.perDayDb) throw new ValidationError("Você chegou ao limite de perguntas de hoje. Tente amanhã ou use \"Tire sua dúvida sobre este produto\".", "body");
+      if (sameProduct >= cfg.rate.pendingPerProductDb) throw new ValidationError("Você já tem perguntas sobre este produto esperando resposta. Aguarde a Infinity responder.", "body");
+      if (storePending >= cfg.maxPendingStore) throw new ValidationError("Muitas perguntas aguardando resposta agora. Tente mais tarde ou use \"Tire sua dúvida sobre este produto\".", "body");
       const q = await tx.productQuestion.create({ data: { id, productId: product.id, customerId, body, createKey: i.createKey, createdAt: now, updatedAt: now }, select: { number: true } });
       await audit({ actorType: "customer", actorId: customerId, action: "product_question.asked", entityType: "product_question", entityId: id, after: { productId: product.id } }, tx);
       if (ownerKey) await enqueue(tx, ownerKey, "owner_product_question", id, now);
@@ -100,10 +102,11 @@ export async function listMyQuestions(customerId: string) {
   const rows = await db.productQuestion.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 100,
     select: { number: true, body: true, status: true, answerBody: true, rejectReason: true, createdAt: true, answeredAt: true,
       product: { select: { name: true, slug: true, status: true, deletedAt: true } }, supportCase: { select: { number: true } } } });
-  return rows.map((r) => ({ number: String(r.number), body: r.body, status: r.status as QuestionStatus, statusLabel: QUESTION_STATUS_CUSTOMER[r.status as QuestionStatus],
+  // B-1 da revisão do #171: a particular não mostra texto nem "Apagar" aqui — o texto está na conversa, que segue as regras do Atendimento
+  return rows.map((r) => ({ number: String(r.number), body: r.status === "private" ? null : r.body, status: r.status as QuestionStatus, statusLabel: QUESTION_STATUS_CUSTOMER[r.status as QuestionStatus],
     answer: r.status === "published" ? r.answerBody : null, reasonLabel: r.status === "rejected" || r.status === "unpublished" ? rejectReasonLabel(r.rejectReason) : null,
     createdAt: r.createdAt, productName: r.product.name, productSlug: r.product.status === "active" && !r.product.deletedAt ? r.product.slug : null,
-    caseNumber: r.supportCase ? String(r.supportCase.number) : null, canRemove: r.status !== "removed" }));
+    caseNumber: r.supportCase ? String(r.supportCase.number) : null, canRemove: r.status !== "removed" && r.status !== "private" }));
 }
 
 /** O cliente apaga a PRÓPRIA pergunta (pendente ou publicada): o texto é apagado de verdade (§6). Alheia = não encontrada. */
@@ -114,6 +117,7 @@ export async function removeMyQuestion(customerId: string, numberRaw: string) {
       WHERE number = ${BigInt(numberRaw)} AND customer_id = ${customerId}::uuid FOR UPDATE`;
     if (!q) throw new NotFoundError("Pergunta");
     if (q.status === "removed") return;
+    if (q.status === "private") throw new ValidationError("Esta pergunta virou uma conversa particular. Veja em \"Atendimento\" na sua conta.", "numero");
     const now = new Date();
     await tx.productQuestion.update({ where: { id: q.id }, data: { status: "removed", body: REMOVED_TEXT, decidedAt: now, version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "customer", actorId: customerId, action: "product_question.removed_by_customer", entityType: "product_question", entityId: q.id, before: { status: q.status } }, tx);
@@ -213,7 +217,8 @@ export async function moveQuestionToPrivate(user: SessionUser, raw: unknown): Pr
       subject: productQuestionSubject(product.name), origin: "product", productId: q.product_id, createKey: q.id, waitingSince: now,
       lastMessageAt: now, lastCustomerMessageAt: now, customerLastReadAt: now, createdAt: now, updatedAt: now }, select: { number: true } });
     await tx.supportMessage.create({ data: { caseId, authorType: "customer", body: q.body, clientKey: q.id, createdAt: now } });
-    await tx.productQuestion.update({ where: { id: q.id }, data: { status: "private", supportCaseId: caseId, decidedAt: now, version: { increment: 1 }, updatedAt: now } });
+    // B-1 da revisão do #171: o texto passa a existir só na conversa (uma cópia, um prazo — o do Atendimento)
+    await tx.productQuestion.update({ where: { id: q.id }, data: { status: "private", body: QUESTION_MOVED_TEXT, supportCaseId: caseId, decidedAt: now, version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "user", actorId: user.id, action: "product_question.moved_to_private", entityType: "product_question", entityId: q.id, before: { status: q.status }, after: { status: "private", caseId } }, tx);
     await audit({ actorType: "user", actorId: user.id, action: "support.case.created_from_question", entityType: "support_case", entityId: caseId, after: { origin: "product", fromQuestion: q.id } }, tx);
     createdKey = `support.case.created:${caseId}`;
