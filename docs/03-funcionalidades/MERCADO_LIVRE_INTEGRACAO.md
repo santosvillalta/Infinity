@@ -13,9 +13,11 @@
 > anúncios com 9.999 são de **revenda sob encomenda, sem estoque físico** → a Etapa 2 vale **só** para o que tem estoque
 > físico (§7.0).
 > Riscos novos: **R-158 a R-174** (§12), números reservados pela coordenação em 31/10/2026 (eram R-PROVISÓRIO-1 a 17, na
-> mesma ordem).
+> mesma ordem). As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
 > **Revisão independente** (Fable 5.1, em `ae3105d3`): APROVADO COM RESSALVAS (0 bloqueante, 2 altas, 8 médias, 9 baixas).
-> As correções estão no texto, cada uma marcada com o código do achado (A-1, A-2, M-1…M-8, B-1…B-9); resumo na §17. As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
+> As correções estão no texto, cada uma marcada com o código do achado (A-1, A-2, M-1…M-8, B-1…B-9); resumo na §17.
+> **Rerrevisão** (em `9d93f118`, integrado no PR #182): APROVADO COM RESSALVAS (0 bloqueante, 0 alta, 2 médias, 3 baixas);
+> M-R1, M-R2, B-R1, B-R2 e B-R3 aplicados num PR de documentação seguinte; resumo na §18.
 
 ---
 
@@ -387,8 +389,11 @@ Os nomes do rascunho (`ml.notification.process`, `ml.stock.push`…) citados mai
 
 - **Balde no banco, não na memória** (M-4): o app (callback do OAuth, ações do painel) e o `worker-ml` chamam o ML, então um
   balde em memória não vê o outro processo (`CORE_PLATFORM_MAP`, item 4 dos acoplamentos: "rate limit e cache em memória
-  assumem uma instância"). Uma linha por provedor (`ml_rate_bucket (provider PK, tokens, refilled_at)`) consumida sob
-  `FOR UPDATE` antes de cada chamada; teto em `config/channels.ts` (`mercadoLivre.rateLimitPerMinute`, começando
+  assumem uma instância"). Uma linha por provedor (`ml_rate_bucket (provider PK, tokens, refilled_at)`) consumida numa
+  **transação curta, com commit antes da chamada HTTP** (rerrevisão, B-R2): `UPDATE … SET tokens = tokens − 1 … WHERE tokens
+  > 0 RETURNING` (ou `FOR UPDATE` + `COMMIT`), e só então a chamada. Nunca segurar a linha durante a chamada — serializaria app
+  e `worker-ml` e prenderia uma conexão do pool pelos 8 s de timeout. Token consumido e chamada que falhou não devolvem o
+  token (lado conservador); teto em `config/channels.ts` (`mercadoLivre.rateLimitPerMinute`, começando
   conservador — 60/min — porque o ML **não publica** números, §4.8; ajustar pelo que os 429 mostrarem).
 - **O painel não chama o ML ao abrir página.** Hoje `getIntegrationStatus` chama `/users/me` a cada abertura de
   Integrações; passa a mostrar o espelho (`last_checked_at`, estado gravado pelo `worker-ml`). O app só chama o ML no callback
@@ -457,6 +462,10 @@ Por isso, **antes do PR E1-c** (registro automático), valem estes campos, regra
 3. **Cancelamento depois de registrado** e **`partially_refunded`**: nunca apagam o registro. Gravam um **ajuste** visível
    (linha de ajuste ligada ao `channel_order`, com data, motivo e valor), e o lucro do período em que o ajuste aconteceu
    mostra o abatimento. Estorno com valor desconhecido ⇒ lucro "estimado" até a fonte confirmar.
+   **Quem lê os ajustes** (rerrevisão, B-R1): hoje o Financeiro e a Visão Geral somam `channel_orders` bruto por `status`
+   (`src/modules/analytics/analytics.service.ts`, `src/modules/insights/insights.service.ts` e os indicadores que dependem
+   deles). O PR E1-c **altera essas consultas** para abater `channel_order_adjustments` no período em que ocorreram, com teste;
+   sem isso a tabela existe e o lucro continua errado.
 4. Tarifa: vale a `sale_fee` do pedido; se o ML depois cobrar diferente (campanha, co-participação), só a conciliação (D-16)
    corrige — até lá a tela diz "tarifa informada no pedido".
 5. As telas (§6.2) mostram cada valor com a sua origem ("frete pago pelo vendedor: desconhecido" em vez de inventar número).
@@ -670,11 +679,29 @@ a loja tem **dois tipos de produto**, e a Etapa 2 trata cada um de um jeito:
   "vender sem estoque" e conta o estoque antes de ligar.
 - **Fornecedor sem a peça** (o risco real da revenda: vender nos dois canais algo que o fornecedor não tem mais). Aprovado
   pelo dono em 31/10 (D-13; a tela ainda passa pelo "sim" visual): botão **"Fornecedor sem a peça"** no produto, que numa ação só (com painel de impacto):
-  1. tira o produto da venda no site (`allowBackorder=false` com estoque 0 ⇒ "Indisponível" — regra que já existe);
-  2. **zera a quantidade no ML** dos anúncios daquele produto (escrita, então só a partir da Etapa 2 e com os interruptores
-     do servidor ligados; antes disso, o painel mostra a lista dos anúncios com o link para pausar à mão no ML);
-  3. "Fornecedor voltou a ter" faz o caminho inverso (o ML volta à última quantidade que o dono tinha posto, guardada antes de
-     zerar). O botão só reduz o que se vende; voltar pede o código do 2FA.
+  1. **tira o produto da venda no site com um sinal próprio**, sem tocar em `allow_backorder` (rerrevisão, M-R1): coluna nova
+     `products.supplier_unavailable_at timestamptz null`. A vitrine e o checkout leem "preenchida ⇒ Indisponível"; a §7.0 lê
+     "preenchida ⇒ não ligar estoque único". `allow_backorder` é o **discriminador de tipo** (revenda × prateleira) e fica
+     estável; o rótulo "Sob encomenda" e o `lead_time_days` voltam sozinhos quando o sinal é limpo;
+  2. **zera a quantidade no ML** dos anúncios daquele produto — escrita, então só a partir da Etapa 2 (antes disso, o painel
+     mostra a lista dos anúncios com o link para pausar à mão no ML). Mecânica (M-R2):
+     - passa pela **mesma outbox** do estoque (`marketplace_stock_pushes`, `reason='supplier_out'`), com resposta perdida =
+       `unknown` e releitura, como todo envio (§7.3);
+     - **relê o anúncio imediatamente antes** de zerar e guarda **o valor relido** (não um número antigo) junto com
+       `last_pushed_qty = 0`;
+  3. **"Fornecedor voltou a ter"** limpa o sinal no site e, no ML, **relê de novo** antes de agir: só restaura o valor guardado
+     se o ML **ainda estiver em 0 e o último envio nosso foi esse 0**. Qualquer diferença (o dono mudou no app do ML, houve
+     venda antes de o zero valer, outra escrita) ⇒ **não restaura**: mostra os dois números e o dono escolhe qual vale. Voltar
+     pede o código do 2FA.
+  - **Exceção registrada (§7.7, R-168):** este é o **único** caminho de escrita no ML que não passa pelo interruptor por
+    variação (`stock_sync_enabled`), porque o produto sob encomenda nunca está no estoque único. Ele exige o interruptor do
+    servidor (`config/channels.ts`) **e** o do canal (`sales_channels.sync_stock_enabled`), mais a ação com 2FA e painel de
+    impacto; o modo ensaio não se aplica (a ação mostra a prévia antes de confirmar). É também o único caminho em que a
+    Infinity **aumenta** a quantidade de um anúncio que ela não acompanha — por isso a releitura dupla e a recusa na dúvida.
+- **Até a D-15 ser conferida** (rerrevisão, B-R3): um produto de revenda **sem** a marcação "Sob encomenda" seria tratado
+  como "físico com 0". O E2-b não publica nada sem a confirmação do tipo na prévia, mas o **E2-a** (baixa por venda do ML)
+  abriria um `oversold` e um aviso falso de "vendida duas vezes" para cada venda dele no ML — ruído, não dano (nada é
+  cancelado nem cobrado). O E2-a só é ligado depois de a D-15 ser conferida com o dono.
 - Prazo de manuseio no ML: o ML tem um campo de "disponibilidade/prazo de fabricação" por anúncio que **não foi conferido**
   na documentação oficial (§15). Até lá, o prazo do ML continua sendo posto pelo dono no próprio ML; a Etapa 3 pode passar a
   mandar o mesmo prazo do site, se o dono quiser (D-14).
@@ -867,7 +894,10 @@ movimentos são vendas reais e ficam; ver §7.10).
    (existe, `false`) — os dois precisam estar ligados.
 2. Por variação: `stock_sync_enabled=false` e `stock_sync_dry_run=true` por padrão. Ligar pede 2FA e mostra a prévia
    ("o ML passará de 9.999 para 41").
-3. "Parar e zerar no ML" (emergência) e "Parar sem zerar" (só desliga; o ML fica com o último número — avisado em vermelho
+3. **Exceção — "Fornecedor sem a peça"** (§7.0): escreve no ML (zera e, com releitura dupla, pode restaurar) sem o
+   interruptor por variação, porque o produto sob encomenda nunca entra no estoque único. Exige os níveis 1 (código) e o do
+   canal, 2FA e painel de impacto; sem modo ensaio. Registrado também no R-168.
+4. "Parar e zerar no ML" (emergência) e "Parar sem zerar" (só desliga; o ML fica com o último número — avisado em vermelho
    que o ML **continuará vendendo** esse número).
 
 ### 7.8 Cenários de falha (obrigatórios pelo CLAUDE.md)
@@ -976,7 +1006,7 @@ Nome provisório: `20261103090000_ml_price_push`. Aditivo.
 | Tabela / coluna | Para quê |
 |---|---|
 | `marketplace_price_changes (id, variant_id/listing_id, old_cents, new_cents, requested_by, reason [manual/follow_site/undo], status, http_status, error_kind, created_at, sent_at, confirmed_at)` | outbox e histórico do envio |
-| `marketplace_listing_variants`: `+ price_sync_mode [off/manual/follow_site] default off`, `+ follow_site_markup_bp int null` | interruptor por anúncio |
+| `marketplace_listing_variants`: `+ price_sync_mode [off/manual/follow_site] default off`, `+ follow_site_markup_bp int null` | interruptor por anúncio. **`follow_site` é valor reservado:** o service e o painel **recusam** gravá-lo enquanto a D-9 for "não por enquanto" (rerrevisão, B-R3), com teste |
 | `marketplace_status_changes (id, listing_id, from, to, requested_by, status, …)` | pausar/reativar |
 
 Rollback: `docs/rollback/20261103090000_ml_price_push.down.sql`, ensaiado.
@@ -1046,12 +1076,18 @@ Pior caso de cada etapa e a defesa:
 
 1. **E1-a** OAuth (callback, `state`/PKCE, conta esperada, trava do refresh, remove "colar token") + `infinity-segredo` com os
    nomes do ML + guia do dono. *Revisão: reviewer + security.*
-2. **E1-b** Espelho de anúncios com variações e de pedidos, webhook, jobs, telas de leitura. *Revisão: reviewer + security +
+2. **E1-b** Espelho de anúncios com variações e de pedidos, webhook, jobs, telas de leitura. Como cria o serviço `worker-ml`,
+   o mesmo PR atualiza o `docs/02-arquitetura/CORE_PLATFORM_MAP.md` (passam a existir **dois** workers) e o roteiro de
+   deploy (serviço novo no `docker-compose.prod.yml`, smoke da imagem e do serviço — skill `infinity-secure-change` §3.1;
+   rerrevisão, B-R3). *Revisão: reviewer + security +
    ux/visual (telas com "sim" do dono).*
 3. **E1-c** (se D-4 = sim) registro automático no Financeiro + correção da chave de pedido (R-163). *Revisão:
    reviewer + financial.*
-3b. **E2-0** "Fornecedor sem a peça" (D-13 = sim, 31/10): tira do site já na Etapa 1 (sem escrever no ML; mostra os links
-   para pausar à mão) e passa a zerar no ML quando a escrita da Etapa 2 existir. *Revisão: reviewer + ux; tela com "sim" do
+3b. **E2-0** "Fornecedor sem a peça" (D-13 = sim, 31/10): tira do site já na Etapa 1 pelo sinal próprio
+   `products.supplier_unavailable_at` (migration aditiva, com `.down.sql`; nunca mexe em `allow_backorder` — M-R1), sem
+   escrever no ML (mostra os links para pausar à mão), e passa a zerar no ML pela outbox, com a releitura dupla da §7.0
+   (M-R2), quando a escrita da Etapa 2 existir. Toca a vitrine e o checkout (o produto passa a "Indisponível"), então tem
+   teste antes/depois no checkout. *Revisão: reviewer + ux; tela com "sim" do
    dono.* A Etapa 2 (E2-a, E2-b) continua no plano: o dono tem peças na prateleira (D-12 = "tenho sim").
 4. **E2-a** Baixa de estoque por venda do ML (efeitos, avisos, Full ignorado) **sem** escrever no ML (o estoque já fica único
    num sentido). *Revisão: reviewer + financial (Fable na final, por ser estoque).*
@@ -1090,7 +1126,7 @@ Nenhum teste chama o ML real no CI (como hoje para MP/ME).
 | R-165 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `stock_locations` por variação (Full e local podem conviver); baixa decidida pelo tipo de envio de cada item; Full puro nunca envia; convivência só escreve a parte local depois de provada (M-1) |
 | R-166 | LOW | Dado pessoal do comprador do ML copiado além do necessário | 1 | lista fechada em `buyer_ref`, limpeza por prazo, política de privacidade |
 | R-167 | MEDIUM | Desligar a sincronização deixa o ML vendendo com o último número enquanto os estoques voltam a ser separados | 2 | "Parar e zerar" como padrão sugerido; aviso vermelho; guia do dono |
-| R-168 | MEDIUM | Produtos **sob encomenda** (revenda sem estoque físico, D-6 de 31/10): (a) se entrassem no estoque único, o ML iria a 0 e as vendas parariam; (b) fora dele, quando o fornecedor fica sem a peça, os dois canais continuam vendendo o que não existe | 2 | (a) o sistema recusa ligar estoque único em produto `allow_backorder`; (b) botão "Fornecedor sem a peça" (§7.0, D-13); cancelamento continua decisão do dono |
+| R-168 | MEDIUM | Produtos **sob encomenda** (revenda sem estoque físico, D-6 de 31/10): (a) se entrassem no estoque único, o ML iria a 0 e as vendas parariam; (b) fora dele, quando o fornecedor fica sem a peça, os dois canais continuam vendendo o que não existe | 2 | (a) o sistema recusa ligar estoque único em produto `allow_backorder`; (b) botão "Fornecedor sem a peça" (§7.0, D-13), com sinal próprio `supplier_unavailable_at` (não mexe no tipo do produto) e escrita no ML pela outbox; **limitação registrada:** é o único caminho que escreve no ML sem o interruptor por variação e o único que pode **aumentar** a quantidade de anúncio não acompanhado — só restaura se o ML ainda estiver no nosso 0, senão o dono escolhe (M-R2); até a D-15, o E2-a pode abrir `oversold` falso para revenda sem marcação; cancelamento continua decisão do dono |
 | R-169 | HIGH | Preço errado enviado ao ML (vírgula, centavos, pacote × unidade) gera vendas com prejuízo | 3 | trava de margem, prévia em reais, 2FA, releitura, histórico para voltar |
 | R-170 | MEDIUM | Preço do ML mudado fora da Infinity (app do ML, promoção) sobrescrito pela Infinity | 3 | conciliação mostra e pergunta; nunca sobrescreve sozinha |
 | R-171 | MEDIUM | **Código atual** (`mercadolivre-channel.ts`): multiget `/items?ids=` descontinuado desde 25/10/2026 e SKU lido de `seller_custom_field` em vez do atributo `SELLER_SKU` — leitura pode falhar ou vincular anúncio ao produto errado (vale já hoje, se alguém conectar a conta antes da Etapa 1) | 1 (existente) | migrar para `/items/bulk` e `SELLER_SKU` no PR E1-b; até lá, não conectar a conta pela tela atual |
@@ -1363,3 +1399,25 @@ RESSALVAS** — 0 bloqueante, 2 altas, 8 médias, 9 baixas. As 4 afirmações da
 
 A ordem recomendada pela revisão vale: **antes do E1-b** A-1, M-4, M-5, M-6 (e D-17, D-19); **antes do E1-c** A-2 e D-16;
 **antes do E2-a/E2-b** M-1, M-2, M-3, M-7 e D-21.
+
+---
+
+## 18. Correções da rerrevisão (`9d93f118`)
+
+Rerrevisão: Fable 5.1, 31/10/2026, mesmo relatório (`coordenacao/r182-revisao.md`, seção "Rerrevisão em 9d93f118", fora do
+repositório). Veredito **APROVADO COM RESSALVAS** — 0 bloqueante, 0 alta, 2 médias, 3 baixas. A-1, A-2 e as 8 médias da 1ª
+rodada foram dadas como resolvidas; o plano entrou na `main` pelo PR #182.
+
+| Achado | O que mudou | Onde |
+|---|---|---|
+| **M-R1** o botão mudava `allow_backorder`, que é o discriminador de tipo | sinal próprio `products.supplier_unavailable_at`; `allow_backorder` fica estável | §7.0 (passo 1), §10 (E2-0), R-168 |
+| **M-R2** "voltar à quantidade guardada" aumentaria o ML com dado velho | zerar pela outbox relendo antes e guardando o valor relido; voltar relê de novo e só restaura se o ML ainda estiver no nosso 0, senão o dono escolhe; exceção ao interruptor por variação registrada | §7.0 (passos 2–3), §7.7 (item 3), R-168 |
+| B-R1 ajustes sem consumidor | o E1-c altera `analytics.service.ts`/`insights.service.ts` para abater `channel_order_adjustments` no período | §5.8 (regra 3) |
+| B-R2 balde segurando `FOR UPDATE` | consumo do token em transação curta com commit **antes** da chamada HTTP | §5.4 |
+| B-R3 frases que faltavam | E1-b atualiza `CORE_PLATFORM_MAP.md` (2 workers) e o roteiro de deploy; `follow_site` recusado enquanto a D-9 for "não"; aviso de `oversold` falso até a D-15; limitação do M-R2 no R-168 | §10, §8.4, §7.0, R-168 |
+
+**Acompanhamento fora deste plano** (já com a coordenação): pedido sob encomenda pago no site sem peça na prateleira pode
+falhar na confirmação do pagamento (`allocateOrderStock` modo `consume` × `trg_movement_no_negative`, §7.0). A rerrevisão
+confirmou a leitura do código; falta o teste no banco `_test`.
+
+**Decisões ainda abertas:** D-14 e D-15 (§14.2) e D-16 a D-21 (§14.2b) — sem resposta do dono em 31/10/2026.
