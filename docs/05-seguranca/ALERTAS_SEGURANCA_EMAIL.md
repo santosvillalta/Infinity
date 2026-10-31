@@ -207,3 +207,41 @@ recusado" (3 na soma). Junto com o UptimeRobot (V-60) e os alertas de segurança
 5 min (a primeira de cada rajada sempre grava e já alerta, menos o webhook recusado, que precisa de 3).
 **Fica de fora (resíduo, R-122):** worker parado não avisa (nem o próprio alerta sai) e falha definitiva de aviso da fila
 (`notification_deliveries` com `failed`) não vira `email.failed`.
+
+## 10. Worker parado em silêncio — batimento (RG-10 da revisão geral, R-185; Arquiteto 14, 31/10/2026) — desenho ANTES do código
+
+**Problema** (`coordenacao/revisao-geral-dinheiro-estoque.md`, RG-10; amplia o R-122). Todos os jobs rodam num processo só (`src/jobs/runner.ts`).
+Se ele trava (transação presa, R-94) ou para (deploy com falha, disco, volume), ninguém percebe: as reservas não expiram (a prateleira fica
+"esgotada"), Pix aprovado cujo webhook se perdeu não é descoberto, estornos desconhecidos não são conciliados e **os próprios alertas por
+e-mail param** (saem do worker). O `/api/health` só testa o banco, e o monitor externo (UptimeRobot, V-60) só olha ele.
+
+**O que muda.**
+1. **Batimento.** O laço do worker (`loop()`, o serviço `worker` — nunca o `--once` de teste/cron) grava a hora na linha interna
+   `settings` `ops.worker_heartbeat` **antes de cada job**, no máximo uma vez por minuto (`src/modules/ops/worker-heartbeat.ts`). Gravar
+   entre os jobs (e não num relógio à parte) faz um job **travado** também parar o batimento — é o caso da transação presa. Sem migration
+   (a linha é criada na 1ª gravação; nenhuma tela lista essa chave).
+2. **Prazo:** `WORKER_HEARTBEAT_MAX_MINUTES` (padrão **10**, aceito de 3 a 120). O job mais longo tem teto de 90 s (limpeza LGPD); o laço
+   dá a volta a cada ~10 s.
+3. **`/api/health`** responde **503** com `worker: "stale"` quando o último batimento passou do prazo. O UptimeRobot, que já olha essa rota,
+   **manda o e-mail ao dono mesmo com o worker morto** (o alerta por e-mail da loja não sairia). Sem batimento nenhum ainda (instalação nova,
+   CI, E2E, demonstração — onde o worker não roda) → `worker: "unknown"` e 200, como antes. Banco fora → 503, como antes.
+4. **Prontidão** `WORKER_HEARTBEAT`: em dia → PRONTO; velho → BLOQUEADO em produção (AVISO fora); nenhum batimento → AVISO em produção
+   (PRONTO fora: dev e testes não têm worker).
+5. **Alerta R-23 depois do fato.** Ao subir, o worker compara o último batimento com o prazo: se passou, grava o sinal
+   `ops.worker_stalled` (§9) → e-mail "Atenção na operação da loja" com "o worker ficou parado". É o aviso **dentro** da loja; o aviso
+   **durante** a parada é o do UptimeRobot (item 3).
+6. **Checklist de deploy** (`IMPLANTACAO_SERVIDOR.md` §9): depois do `infinity-atualizar`, `curl -s https://<domínio>/api/health` tem de
+   mostrar `"worker":"ok"` em até ~1 min.
+
+**Cenários de falha.** Worker para → em até 10 min o `/api/health` dá 503 → UptimeRobot avisa o dono; quando volta, chega o e-mail do R-23.
+Job travado (transação presa) → o laço não chega ao próximo batimento → idem. Banco fora → 503 (como antes) e o batimento não grava. Dois
+workers (deploy sobreposto) → os dois gravam a mesma linha; vale o mais recente (correto: há worker vivo). Relógio do contêiner errado → o
+app e o worker leem o mesmo relógio do servidor. Gravação do batimento falha → o laço segue (nunca derruba os jobs); se continuar falhando,
+o batimento envelhece e acusa — do lado seguro. Parada proposital (`infinity-compose stop worker` em manutenção) → o UptimeRobot avisa: é o
+comportamento certo (a loja está sem reservas expirando nem busca de pagamento). Efeito colateral: com o worker parado, o `05-proxy.sh` e
+o `HEALTHCHECK` do contêiner veem o app "doente" (503) — mostra o problema; resolver o worker primeiro.
+
+**Impacto.** `src/jobs/runner.ts` (grava no laço; sinal ao subir), `src/modules/ops/worker-heartbeat.ts` (novo), `src/app/api/health/route.ts`,
+`src/modules/ops/readiness.ts`, `src/modules/ops/ops-signals.ts` + `alert-email.ts` (sinal e texto). Sem migration, sem tela nova, sem dado
+pessoal. **Rollback:** reverter o commit; a linha `ops.worker_heartbeat` fica (inofensiva).
+**Testes primeiro:** `tests/db/worker-heartbeat.test.ts` (health, prontidão, batimento no laço com trava de 1 min, sinal ao subir).

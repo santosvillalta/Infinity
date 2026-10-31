@@ -1,0 +1,10 @@
+# RG-10 / R-185 — ANTES do código (main 5ea80da + só o teste novo), banco _test descartável
+   × /api/health × batimento do worker > sem batimento nenhum (CI, E2E, instalação nova) → 200 e worker 'unknown', como antes
+   × /api/health × batimento do worker > batimento recente → 200 e worker 'ok'
+   × /api/health × batimento do worker > batimento velho (passou do prazo de 10 min) → 503 e worker 'stale' — o UptimeRobot avisa o dono
+   × prontidão WORKER_HEARTBEAT > em dia → READY; velho → BLOCKED em produção (AVISO fora); nenhum → AVISO só em produção
+   × prontidão WORKER_HEARTBEAT > o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 10)
+   × laço do worker > grava o batimento no máximo 1 vez por minuto e nunca lança
+   × laço do worker > ao subir: batimento velho → sinal ops.worker_stalled (alerta R-23); recente ou nenhum → nada
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed (7)
