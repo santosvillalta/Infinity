@@ -1,0 +1,88 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/lgpd-l3-account.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/lgpd-l3-account.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/lgpd-l3-account.test.ts (17 tests) 15252ms
+   ✓ §15.2 baixar meus dados > o arquivo DA CONTA (revisão do #103: só o que a conta mostra, com código no e-mail); auditoria ANTES do arquivo; aviso por e-mail; 3 por dia 1333ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > pré-condição do §14.3 já no pedido: pedido pago e não entregue → nenhum código, mensagem genérica 1109ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > fluxo inteiro: código + EXCLUIR → pendente; e-mail com o link de cancelar; clique duplo = uma pendente; código de outra sessão não vale 322ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > cancelar pelo link do e-mail (sem entrar): cancela; o mesmo link de novo não faz nada; token errado não faz nada 493ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > cancelar pela conta (sessão) 304ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > antes dos 7 dias nada roda; depois, o MESMO serviço do L2 anonimiza, a exclusão conclui na mesma transação e sai o e-mail 'concluída' 590ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > pré-condição que surge na carência: a execução RECUSA, nada é apagado, cliente e dono avisados; nunca vira 'concluída' por tempo 1045ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > corrida: cancelado depois de o job ler e antes de anonimizar → nada é apagado (a exclusão é travada e conferida dentro da transação) 372ms
+   ✓ §15.4 excluir minha conta (carência de 7 dias) > o dono anonimiza pelo comando no meio da carência → a exclusão pendente conclui junto (sem e-mail: o endereço já não existe) 407ms
+   ✓ §15.3 trocar e-mail > fluxo inteiro: código no atual e no novo; troca; rastro da conta vai junto; sessões de fora caem; e-mails aos dois; auditoria sem e-mail 1340ms
+   ✓ §15.3 trocar e-mail > R-99/R-104: e-mail novo que já existe (visitante, não confirmada, excluída) ou só em orçamento → mesma resposta, NENHUM código ao novo, aviso a ele; nada muda 824ms
+   ✓ §15.3 trocar e-mail > 'não fui eu': desfaz (e-mail, orçamentos e fotos de volta), derruba TODAS as sessões e apaga a senha; o link não vale duas vezes 395ms
+   ✓ §15.3 trocar e-mail > 'não fui eu' com o e-mail antigo já ocupado por outra linha → não desfaz, derruba as sessões, avisa o dono (sem dado pessoal) 405ms
+   ✓ §15.3 trocar e-mail > depois de 7 dias o link vence e o e-mail antigo guardado é apagado; a anonimização apaga as trocas da conta 803ms
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados
+prisma:error 
+Invalid `tx.productReview.create()` invocation in
+<repo>\src\modules\product-feedback\reviews.service.ts:115:40
+
+  112 const id = randomUUID();
+  113 try {
+  114   const number = await db.$transaction(async (tx) => {
+→ 115     const r = await tx.productReview.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação
+prisma:error 
+Invalid `expect(db.productReview.update()` invocation in
+<repo>\tests\db\product-reviews.test.ts:155:35
+
+  152 
+  153 it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+  154   const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+→ 155   await expect(db.productReview.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "product_reviews: a nota só muda pela edição do próprio cliente", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/product-reviews.test.ts (17 tests) 24131ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 1037ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 1412ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1440ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 1372ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 659ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 920ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 2576ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 665ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 809ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 652ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 728ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 779ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 821ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 1359ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 1067ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 1866ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/product-page.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/product-page.test.ts (17 tests) 10375ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 434ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
+   Start at  22:28:19
+   Duration  61.91s (transform 3.00s, setup 97ms, collect 9.91s, tests 49.76s, environment 1ms, prepare 936ms)
+
