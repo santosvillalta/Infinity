@@ -7,6 +7,11 @@ import { artForCategory, type TileItem } from "../tile-model";
 import { ProductGallery } from "./product-gallery";
 import { PurchasePanel } from "./purchase-panel";
 import { ReturnNotice } from "./return-notice";
+import { ProductQuestions } from "./product-questions";
+import type { PublicQuestion } from "@/modules/product-feedback/product-feedback.public-repo";
+
+/** Perguntas públicas (PR 2): só com o interruptor ligado (sem `questions`, a seção não existe). */
+type QuestionsBlock = { items: PublicQuestion[]; total: number; all: boolean; page: number; loggedIn: boolean };
 
 /** Página de produto um pouco mais larga que o resto da loja: a área de compra é a protagonista. */
 const CONTAINER = "mx-auto w-full max-w-[84rem] px-4 md:px-8 lg:px-10";
@@ -20,7 +25,7 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[] }) {
+export function ProductView({ p, whatsappUrl, related, questions }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null }) {
   const attendance = whatsappUrl ?? "/institucional/contato";
   const external = whatsappUrl ? { target: "_blank", rel: "noopener noreferrer" } : {};
   // "Tire sua dúvida sobre este produto" (PR 1): conversa PARTICULAR do Atendimento já ligada ao produto (sem conta, o login volta
@@ -100,6 +105,9 @@ export function ProductView({ p, whatsappUrl, related }: { p: ProductPageView; w
           {p.specs.length % 2 === 1 && <div aria-hidden className="hidden bg-st-surface sm:block" />}
         </dl>
       </section>
+
+      {/* ===== C2. Perguntas e respostas (PR 2; nunca na página de exemplo) ===== */}
+      {questions && !p.demo && <ProductQuestions slug={p.slug} {...questions} />}
 
       {/* ===== D. Ajuda / suporte ===== */}
       <section aria-labelledby="ajuda-titulo" className="grid gap-6 rounded-[1.5rem] border border-st-line bg-st-surface p-6 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">

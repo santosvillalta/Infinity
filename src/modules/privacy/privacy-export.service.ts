@@ -16,6 +16,7 @@ import { getCustomerOrderDetail, listCustomerAddresses } from "@/modules/custome
 import { getCustomerCase, listCustomerCases } from "@/modules/support/support.service";
 import { quotesForDataSubject } from "@/modules/quotes/quotes.service";
 import { audit } from "@/modules/audit/audit.service";
+import { questionsForExport } from "@/modules/product-feedback/questions.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
 
 /** Campos de tela que não são dado do titular: ids internos, links, miniaturas, regras de botão. */
@@ -47,6 +48,8 @@ export type PrivacyExport = {
   pedidos: unknown[];
   orcamentos: unknown[];
   conversas: unknown[];
+  /** perguntas públicas feitas na página dos produtos (PR 2) */
+  perguntas: unknown[];
 };
 
 const NOTES = [
@@ -167,6 +170,7 @@ export async function buildPrivacyExport(rawEmail: string, now = new Date(), o: 
     pedidos: orderList as unknown[],
     orcamentos: quotes,
     conversas: cases as unknown[],
+    perguntas: c && !restricted ? await questionsForExport(c.id) : [],
   };
   return { arquivo, customerId: c?.id ?? null, operador };
 }
@@ -213,6 +217,11 @@ export function privacyExportText(e: PrivacyExport): string {
     L.push(`- Conversa ${s(cv.numero)} · ${s(cv.assunto)} · ${s(cv.situacao)}${cv.mostradaDesde ? ` · mostrada desde ${dt(cv.mostradaDesde)} (antes era de outro cadastro)` : ""}`);
     for (const m of (cv.mensagens ?? []) as Record<string, unknown>[]) L.push(`    [${dt(m.em)}] ${s(m.de)}: ${s(m.texto)}`);
     for (const m of (cv.anotacoesInternas ?? []) as Record<string, unknown>[]) L.push(`    [${dt(m.em)}] ${s(m.de)}: ${s(m.texto)}`);
+  }
+  L.push("", `PERGUNTAS NA PÁGINA DOS PRODUTOS (${(e.perguntas ?? []).length})`);
+  for (const q of (e.perguntas ?? []) as Record<string, unknown>[]) {
+    L.push(`- Pergunta ${s(q.numero)} · ${s(q.produto)} · ${s(q.situacao)} · ${dt(q.criadaEm)}`, `    Sua pergunta: ${s(q.pergunta)}`);
+    if (q.resposta) L.push(`    Resposta da Infinity: ${s(q.resposta)}`);
   }
   L.push("", "O arquivo .json que acompanha este traz os mesmos dados, completos e em formato aberto (portabilidade).");
   return L.join("\n") + "\n";

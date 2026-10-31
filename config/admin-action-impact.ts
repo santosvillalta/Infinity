@@ -161,4 +161,11 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "trabalhos/removeMediaAction": ["portfolio.media_remove"],
   "trabalhos/moveMediaAction": APRESENTACAO,
   "trabalhos/updateMediaAction": APRESENTACAO,
+  // ---------------------------------------------------------------- perguntas públicas (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2)
+  "perguntas/publishQuestionAction": ["product_question.publish"],
+  "perguntas/editAnswerAction": ["product_question.edit_answer"],
+  "perguntas/privateQuestionAction": ["product_question.private"],
+  "perguntas/rejectQuestionAction": ["product_question.reject"],
+  "perguntas/unpublishQuestionAction": ["product_question.unpublish"],
+  "perguntas/toggleQuestionsAction": ["store.product_questions"],
 };

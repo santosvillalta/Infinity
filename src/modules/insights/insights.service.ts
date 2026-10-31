@@ -365,6 +365,12 @@ export async function getNavBadges(user: SessionUser): Promise<Record<string, { 
       x ? `${x} pagamento(s) recebido(s) que exigem ação` : ""].filter(Boolean);
     if (u + c + x) b["/admin/pedidos"] = { count: u + c + x, severity: "acao", hint: `${hints.join("; ")} — verificar` };
   }
+  if (hasPermission(user, "product_feedback.moderate")) {
+    // PR 2: perguntas públicas esperando resposta (nada vai à loja antes de responder)
+    const { pendingQuestionsCount } = await import("@/modules/product-feedback/questions.service");
+    const q = await pendingQuestionsCount();
+    if (q) b["/admin/perguntas"] = { count: q, severity: "atencao", hint: "pergunta(s) de cliente esperando resposta" };
+  }
   if (hasPermission(user, "support.read")) {
     // Etapa 26: atendimentos aguardando a EQUIPE (fato objetivo; sem SLA nem "atrasado")
     // 26A.2: vermelho só quando o MOTOR marca alguma conversa como urgente (tipo + assunto + espera); senão âmbar

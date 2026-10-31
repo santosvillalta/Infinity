@@ -295,8 +295,8 @@ export const ADMIN_ACTIONS = {
   "store.company": { stepUp: true, label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
     customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora — e o WhatsApp e o e-mail de contato vão no rodapé dos e-mails aos clientes (pedido, pagamento, lembrete de pagamento, orçamento, atendimento). Ficam FORA dos e-mails de estorno, reembolso e cancelamento e dos códigos de acesso e de segurança.", operation: "Nenhuma.", money: "Nenhum, mas o número de um e-mail de pagamento é o que o cliente procura: confira antes de salvar. Os e-mails de estorno, reembolso e cancelamento não levam contatos.", permission: "settings.write",
     risk: "O WhatsApp e o e-mail daqui vão no rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento (não nos de estorno, reembolso e cancelamento): confira o número antes de salvar." },
-  "store.policy": { stepUp: true, label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
-    customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  "store.policy": { stepUp: true, label: "Publicar política ou texto da loja", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
+    customer: "O texto vale na loja na hora — política é compromisso com o cliente (troca, privacidade, termos…); o “Sobre a empresa” é a apresentação da loja. Texto vazio deixa o campo pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // aviso de venda/pedido de orçamento para a LOJA (docs/03-funcionalidades/AVISO_DE_VENDA.md)
   "store.owner_notices": { stepUp: true, label: "Avisos por e-mail para a loja", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; e-mail vazio para de enviar — mas só dá para esvaziar se o e-mail dos alertas de segurança estiver preenchido (este também é o destino de reserva dos alertas).",
     customer: "Nada muda para o cliente.", operation: "As próximas vendas pagas (e, se ligado, os pedidos de orçamento e manutenção do site) geram aviso para o e-mail informado — itens, total, frete e só a cidade do cliente.",
@@ -429,6 +429,27 @@ export const ADMIN_ACTIONS = {
     undo: "Não tem volta: envie o arquivo de novo, se ainda tiver.",
     customer: "Se o trabalho estiver publicado, a foto ou o vídeo sai da loja.",
     operation: "Apaga o arquivo do servidor (as cópias de backup somem com o tempo). Um trabalho publicado não fica sem antes ou sem depois.", money: "Nenhum.", permission: "portfolio.write" },
+  // ------------------------------------------------------------------ perguntas públicas da página do produto (product-feedback/questions.service — PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2/§5)
+  "product_question.publish": { label: "Responder e publicar a pergunta", cls: "safe_reversible", reversibility: "reversible",
+    undo: "Corrija a resposta ou tire a pergunta da loja quando quiser (o cliente já terá recebido o aviso de que foi respondida).",
+    customer: "A pergunta e a sua resposta aparecem na página do produto, para todos, SEM o nome de quem perguntou. O cliente recebe um e-mail avisando (sem o texto).",
+    operation: "Nenhuma: não promete estoque, prazo nem preço além do que a página já mostra.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "product_question.edit_answer": { label: "Corrigir a resposta publicada", cls: "safe_reversible", reversibility: "reversible", undo: "Corrija de novo; a auditoria guarda quem mudou.",
+    customer: "A resposta muda na página do produto na hora. Nenhum e-mail novo.", operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "product_question.private": { label: "Responder em particular", cls: "safe_reversible", reversibility: "none",
+    undo: "Não volta a ser pergunta pública: a conversa segue no Atendimento.",
+    customer: "A pergunta NÃO vai para a loja. Vira uma conversa particular do cliente com a equipe, ligada ao produto (ele recebe o aviso de conversa aberta).",
+    operation: "Cria a conversa no Atendimento com o texto do cliente; você responde lá.", money: "Nenhum.", permission: ["product_feedback.moderate", "support.reply"] },
+  "product_question.reject": { label: "Recusar a pergunta", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Não volta para a fila: o cliente pode perguntar de novo, sem o que motivou a recusa.",
+    customer: "A pergunta não vai para a loja. O cliente recebe um e-mail só com o motivo escolhido (nunca o texto).", operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "product_question.unpublish": { label: "Tirar a pergunta da loja", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Não volta para a loja: se precisar, responda de novo uma pergunta nova do cliente.",
+    customer: "A pergunta e a resposta somem da página do produto. O cliente vê o motivo na conta dele (sem e-mail).", operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
+  "store.product_questions": { stepUpExempt: "Só liga ou desliga a EXIBIÇÃO de perguntas já moderadas (nada é publicado sem resposta); sem dinheiro, pedido, acesso ou dado de cliente; desligar desfaz na hora.",
+    label: "Mostrar perguntas públicas na loja", cls: "sensitive", reversibility: "reversible", undo: "Desligue de novo: some da loja na hora e nada é apagado.",
+    customer: "Ligado: a página de cada produto mostra \"Perguntas e respostas\" e o formulário para clientes com conta. Desligado: some tudo e ninguém pergunta.",
+    operation: "Nenhuma: as perguntas guardadas continuam no painel.", money: "Nenhum.", permission: "settings.write" },
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;

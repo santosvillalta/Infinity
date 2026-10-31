@@ -54,15 +54,45 @@ export async function resolveUnitPrice(raw: z.input<typeof resolveInputSchema>, 
   const cp = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId, isActive: true }, include: { tiers: { orderBy: { minQty: "desc" } } } });
   if (!cp) throw new PriceUnavailableError("sem preço ativo neste canal");
 
+  // promotion — entidade com escopo e período; aplicada SOBRE O REGULAR, nunca acumulada
+  const promos = (await activePromotions(tx, [offer.product.id], at)).filter((p) => promotionApplies(p, offer.product));
+  const { unitPriceCents, source, candidates, promotionId } = pickUnitPrice(cp, promos, quantity, at);
+  return { offerId, productId: offer.product.id, channelId: channel.id, quantity, at, unitPriceCents, source, regularPriceCents: cp.regularPriceCents, candidates,
+    lineTotalCents: unitPriceCents * quantity, promotionId };
+}
+
+/** Promoções vigentes em `at` (qualquer escopo), início mais recente primeiro; os itens vêm só dos produtos pedidos. */
+function activePromotions(tx: Tx | Db, productIds: string[], at: Date) {
+  return tx.promotion.findMany({ where: { isActive: true, startsAt: { lte: at }, OR: [{ endsAt: null }, { endsAt: { gt: at } }] },
+    include: { items: { where: { productId: { in: productIds } }, select: { productId: true } } }, orderBy: { startsAt: "desc" } });
+}
+
+/**
+ * R-157 (docs/05-seguranca/R-157_PROMOCAO_SEM_CATEGORIA.md): a promoção vale para o produto? "Para todos": sim. "De categoria": só se o
+ * produto TEM categoria e é a mesma (antes, produto sem categoria recebia TODAS — `categoryId: undefined` não filtrava no Prisma).
+ * "Por produto": se ele está na lista. Regra única do carrinho/checkout, da página e da vitrine em lote — a mesma da prévia de impacto
+ * da tela de promoções.
+ */
+export function promotionApplies(p: { scope: string; categoryId: string | null; items: { productId: string }[] }, product: { id: string; categoryId: string | null }) {
+  if (p.scope === "all") return true;
+  if (p.scope === "category") return product.categoryId != null && p.categoryId === product.categoryId;
+  if (p.scope === "products") return p.items.some((i) => i.productId === product.id);
+  return false;
+}
+
+type PriceRow = { regularPriceCents: number; promoPriceCents: number | null; promoStartsAt: Date | null; promoEndsAt: Date | null;
+  wholesalePriceCents: number | null; wholesaleMinQty: number | null; tiers: { minQty: number; unitPriceCents: number }[] };
+type PromoRow = { id: string; name: string; type: "percent" | "fixed"; value: number };
+
+/**
+ * A ESCOLHA do preço unitário (precedência de config/pricing.ts) sobre os dados já lidos: preço do canal (faixas em ordem decrescente
+ * de quantidade mínima) e promoções vigentes que valem para o produto, na ordem da consulta (início mais recente primeiro). Uma regra
+ * só para o carrinho/checkout (`resolveUnitPrice`) e para a vitrine em lote (`publicOfferPriceMany`) — Arquiteto 13-c.
+ */
+export function pickUnitPrice(cp: PriceRow, promos: PromoRow[], quantity: number, at: Date) {
   const regular = cp.regularPriceCents;
   const candidates: ResolvedPrice["candidates"] = [];
 
-  // promotion — entidade com escopo e período; aplicada SOBRE O REGULAR, nunca acumulada
-  const promos = await tx.promotion.findMany({
-    where: { isActive: true, startsAt: { lte: at }, OR: [{ endsAt: null }, { endsAt: { gt: at } }],
-      AND: [{ OR: [{ scope: "all" }, { scope: "category", categoryId: offer.product.categoryId ?? undefined }, { scope: "products", items: { some: { productId: offer.product.id } } }] }] },
-    orderBy: { startsAt: "desc" },
-  });
   const promoPrices = promos.map((p) => ({ p, price: p.type === "percent" ? regular - percentOf(regular, p.value) : Math.max(0, regular - p.value) }));
   const bestPromo = promoPrices.sort((a, b) => a.price - b.price)[0];
   candidates.push({ source: "promotion", unitPriceCents: bestPromo?.price ?? regular, applicable: !!bestPromo, detail: bestPromo ? `promoção "${bestPromo.p.name}"` : "nenhuma promoção vigente" });
@@ -86,8 +116,7 @@ export async function resolveUnitPrice(raw: z.input<typeof resolveInputSchema>, 
     ? applicable.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a))
     : pricingConfig.unitPrecedence.map((s) => applicable.find((c) => c.source === s)).find(Boolean)!;
 
-  return { offerId, productId: offer.product.id, channelId: channel.id, quantity, at, unitPriceCents: chosen.unitPriceCents, source: chosen.source, regularPriceCents: regular, candidates, lineTotalCents: chosen.unitPriceCents * quantity,
-    promotionId: chosen.source === "promotion" && bestPromo ? bestPromo.p.id : null };
+  return { unitPriceCents: chosen.unitPriceCents, source: chosen.source, candidates, promotionId: chosen.source === "promotion" && bestPromo ? bestPromo.p.id : null };
 }
 
 /** Preço "a partir de" para a vitrine (menor quantidade válida). Retorna null se a oferta não tem preço no canal. */
@@ -98,6 +127,41 @@ export async function publicOfferPrice(offerId: string, channelCode: "site" = "s
     const r = await resolveUnitPrice({ offerId, channelCode, quantity: offer.minQty, at });
     return { unitPriceCents: r.unitPriceCents, regularPriceCents: r.regularPriceCents, source: r.source, onSale: r.unitPriceCents < r.regularPriceCents };
   } catch (e) { if (e instanceof PriceUnavailableError) return null; throw e; }
+}
+
+export type PublicOfferPrice = NonNullable<Awaited<ReturnType<typeof publicOfferPrice>>>;
+
+/**
+ * `publicOfferPrice` de VÁRIAS ofertas (cartões da vitrine, do catálogo e da busca) com um número FIXO de consultas (~7: ofertas+produtos, canal, preços+faixas, promoções+itens —
+ * o Prisma busca cada relação à parte), em vez de ~5 por oferta
+ * (pedido do dono "vitrine mais rápida", 30/10; B-1 da revisão do #166). Mesmas condições e a MESMA regra (`pickUnitPrice`): cada
+ * oferta recebe as promoções que a consulta de `resolveUnitPrice` lhe daria, na mesma ordem. Sem preço (oferta inexistente ou
+ * inativa, produto excluído, sem preço ativo no canal) → null. O teste `tests/db/arq13c-price-many.test.ts` compara item a item.
+ * Só para MOSTRAR: carrinho, checkout e orçamento continuam em `resolveUnitPrice`, uma oferta por vez.
+ */
+export async function publicOfferPriceMany(offerIds: string[], channelCode: "site" = "site", at = new Date()): Promise<Map<string, PublicOfferPrice | null>> {
+  const ids = [...new Set(offerIds)];
+  const out = new Map<string, PublicOfferPrice | null>(ids.map((id) => [id, null]));
+  if (ids.length === 0) return out;
+  const [offers, channel] = await Promise.all([
+    db.productOffer.findMany({ where: { id: { in: ids } }, select: { id: true, isActive: true, minQty: true, product: { select: { id: true, deletedAt: true, categoryId: true } } } }),
+    db.salesChannel.findUnique({ where: { code: channelCode as ChannelCode } }),
+  ]);
+  const priced = offers.filter((o) => !o.product.deletedAt && o.isActive);
+  if (!channel || priced.length === 0) return out;
+  const productIds = [...new Set(priced.map((o) => o.product.id))];
+  const [cps, promos] = await Promise.all([
+    db.channelPrice.findMany({ where: { channelId: channel.id, offerId: { in: priced.map((o) => o.id) }, isActive: true }, include: { tiers: { orderBy: { minQty: "desc" } } } }),
+    activePromotions(db, productIds, at),                                    // a mesma consulta de `resolveUnitPrice`
+  ]);
+  const cpOf = new Map(cps.map((cp) => [cp.offerId, cp]));
+  for (const o of priced) {
+    const cp = cpOf.get(o.id); if (!cp) continue;
+    const valid = promos.filter((p) => promotionApplies(p, o.product));       // a mesma regra de `resolveUnitPrice` (R-157)
+    const r = pickUnitPrice(cp, valid, o.minQty, at);                       // a menor compra válida, como em `publicOfferPrice`
+    out.set(o.id, { unitPriceCents: r.unitPriceCents, regularPriceCents: cp.regularPriceCents, source: r.source, onSale: r.unitPriceCents < cp.regularPriceCents });
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ escrita (painel)

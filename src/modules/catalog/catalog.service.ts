@@ -6,7 +6,7 @@
  */
 import { db, Prisma } from "@/lib/db";
 import { findPublicProductBySlug, listPublicProducts, publicAvailabilityMany, PUBLIC_PRODUCT_SELECT, type PublicAvailability } from "@/modules/products/products.public-repo";
-import { publicOfferPrice } from "@/modules/pricing/pricing.service";
+import { publicOfferPrice, publicOfferPriceMany, type PublicOfferPrice } from "@/modules/pricing/pricing.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { realOrNull, toParagraphs } from "@/lib/text";
 import { baseUnitLabels, publicAvailabilityLabels } from "@config/labels";
@@ -33,15 +33,14 @@ export type PublicCard = {
 };
 
 type CardRow = Awaited<ReturnType<typeof listPublicProducts>>[number];
-/** Cartões de uma lista: a disponibilidade de TODOS vem de uma vez (`publicAvailabilityMany`, M-2 da revisão do #159). */
+/** Cartões de uma lista: a disponibilidade (M-2 da revisão do #159) e o preço (Arq. 13-c, "vitrine mais rápida") de TODOS vêm de uma vez. */
 async function toCards(rows: CardRow[]): Promise<PublicCard[]> {
-  const availabilityOf = await publicAvailabilityMany(rows.map((p) => p.id));
-  return Promise.all(rows.map((p) => toCard(p, availabilityOf.get(p.id) ?? "quote_only")));
+  const [availabilityOf, priceOf] = await Promise.all([publicAvailabilityMany(rows.map((p) => p.id)), publicOfferPriceMany(rows.flatMap((p) => p.offers.map((o) => o.id)))]);
+  return rows.map((p) => toCard(p, availabilityOf.get(p.id) ?? "quote_only", p.offers.map((o) => priceOf.get(o.id) ?? null)));
 }
 
-async function toCard(p: CardRow, availability: PublicAvailability): Promise<PublicCard> {
-  const prices = await Promise.all(p.offers.map((o) => publicOfferPrice(o.id)));
-  const priced = prices.filter((x): x is NonNullable<typeof x> => x !== null);
+function toCard(p: CardRow, availability: PublicAvailability, prices: (PublicOfferPrice | null)[]): PublicCard {
+  const priced = prices.filter((x): x is PublicOfferPrice => x !== null);
   const best = priced.length ? priced.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a)) : null;
   const img = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   return {

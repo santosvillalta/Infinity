@@ -161,7 +161,7 @@ Barato: sem serviço novo, sem custo, sem migration. Loja no ar desde 26/10 só 
 2. **Tipo novo `ops_failure`** — "Atenção na operação da loja", janela de **60 min** (no máximo um e-mail por hora; o seguinte cobre tudo):
    | Sinal | De onde vem |
    |---|---|
-   | erro 5xx em página, ação ou rota | `onRequestError` do Next (`src/instrumentation.ts`) → `ops.http_5xx` com a **rota-padrão** (ex.: `/produto/[slug]`), nunca o endereço real |
+   | erro 5xx em página, ação ou rota | `onRequestError` do Next (`src/instrumentation.ts`, que importa `src/instrumentation-node.ts` só dentro de `if (process.env.NEXT_RUNTIME === "nodejs")` — senão o sinal entrava no pacote edge e o `next dev` dava 500 em toda página; `config/__tests__/instrumentation-edge.test.ts`) → `ops.http_5xx` com a **rota-padrão** (ex.: `/produto/[slug]`), nunca o endereço real |
    | checkout falhando | `checkout_session.create.failed` (já gravado: o Mercado Pago recusou criar o pagamento); 5xx do checkout entram pelo item acima |
    | webhook recusado ou com falha nossa | rota do webhook: resposta 401 (assinatura) → `ops.webhook_rejected`; exceção (500) → `ops.webhook_error`. Recusa de assinatura só alerta a partir de **3** na janela (um robô isolado não acorda o dono) |
    | `email.failed` | já gravado pelos avisos ao cliente (os alertas usam a fila de avisos e não gravam `email.failed`: sem laço) |

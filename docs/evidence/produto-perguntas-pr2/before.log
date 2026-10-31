@@ -1,0 +1,32 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-questions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/product-questions.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/product-questions.test.ts [ tests/db/product-questions.test.ts ]
+Error: Cannot find module '@/modules/product-feedback/questions.service' imported from '<repo>/tests/db/product-questions.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/product-questions.test.ts:7:31
+      5|  * apaga a própria (e só a própria); aviso ao dono no máximo 1 por hor…
+      6|  */
+      7| import { randomUUID } from "node:crypto";
+       |                               ^
+      8| import { afterAll, beforeAll, beforeEach, describe, expect, it } from …
+      9| import { ZodError } from "zod";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  17:08:07
+   Duration  16.34s (transform 7.32s, setup 168ms, collect 0ms, tests 0ms, environment 0ms, prepare 484ms)
+

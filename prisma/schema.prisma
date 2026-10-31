@@ -294,6 +294,7 @@ model User {
   roles        UserRole[]
   supportAssigned SupportCase[] @relation("SupportAssignee")
   supportEscalated SupportCase[] @relation("SupportEscalatedBy")
+  productAnswers   ProductQuestion[] @relation("ProductQuestionAnsweredBy")
   promotionsCreated Promotion[]  @relation("PromotionCreatedBy")
   commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
   supportMessages SupportMessage[]
@@ -452,6 +453,7 @@ model Customer {
   returnCases       ReturnCase[]
   afterSalesFiles   AfterSalesAttachment[]
   supportCases      SupportCase[]
+  productQuestions  ProductQuestion[]
   privacyRequests   PrivacyRequest[]
   loginEvents       CustomerLoginEvent[]
   deletionRequests  AccountDeletionRequest[]
@@ -592,6 +594,7 @@ model Product {
   listings          MarketplaceListing[]
   channelOrderItems ChannelOrderItem[]
   supportCases      SupportCase[]
+  questions         ProductQuestion[]
 
   @@index([status])
   @@index([categoryId])
@@ -2063,6 +2066,7 @@ model SupportCase {
   assignedTo            User?              @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   priorityOverrideBy    User?              @relation("SupportEscalatedBy", fields: [priorityOverrideById], references: [id], onDelete: SetNull)
   messages              SupportMessage[]
+  productQuestions      ProductQuestion[]
   attachments           SupportAttachment[]
 
   @@unique([customerId, createKey])
@@ -2360,4 +2364,38 @@ model PortfolioMedia {
 
   @@index([caseId, phase, sortOrder])
   @@map("portfolio_media")
+}
+
+/// PERGUNTA PÚBLICA sobre um produto (PR 2 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.2). Só aparece na loja com
+/// status 'published' (CHECK: exige resposta). Sem nome de quem perguntou na loja. Regras no SQL da migration 20261031100000_product_questions.
+model ProductQuestion {
+  id            String    @id @default(uuid()) @db.Uuid
+  number        BigInt    @unique @default(autoincrement())
+  productId     String    @map("product_id") @db.Uuid
+  /// NULL depois da exclusão/anonimização da conta (a pergunta publicada fica, sem vínculo — D-8)
+  customerId    String?   @map("customer_id") @db.Uuid
+  body          String
+  status        String    @default("pending")
+  answerBody    String?   @map("answer_body")
+  answeredById  String?   @map("answered_by_id") @db.Uuid
+  answeredAt    DateTime? @map("answered_at") @db.Timestamptz
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz
+  rejectReason  String?   @map("reject_reason")
+  /// quando saiu de 'pending' (publicar, recusar, levar ao particular, tirar da loja): base do prazo de guarda (§6)
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz
+  /// "Responder em particular": a conversa do Atendimento que nasceu desta pergunta
+  supportCaseId String?   @map("support_case_id") @db.Uuid
+  createKey     String    @map("create_key") @db.Uuid
+  version       Int       @default(1)
+  createdAt     DateTime  @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @map("updated_at") @db.Timestamptz
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  customer      Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  answeredBy    User?        @relation("ProductQuestionAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+  supportCase   SupportCase? @relation(fields: [supportCaseId], references: [id], onDelete: SetNull)
+
+  @@unique([customerId, createKey])
+  @@index([customerId, createdAt])
+  @@index([productId])
+  @@map("product_questions")
 }

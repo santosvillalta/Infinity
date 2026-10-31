@@ -30,6 +30,7 @@ const HIST: Record<string, string> = {
   "support.status.waiting_customer": "Passou a aguardar o cliente", "support.status.waiting_staff": "Passou a aguardar a equipe", "support.status.resolved": "Marcada como resolvida",
   "support.case.started_by_staff": "Conversa iniciada pela loja", "support.staff_message": "Mensagem da equipe (Falar com o cliente)",
   "support.case.customer_relinked": "Conversa passou ao cliente do e-mail atual do orçamento",
+  "support.case.created_from_question": "Conversa aberta a partir de uma pergunta pública (Responder em particular)",
 };
 const TEMPLATE: Record<string, string> = { support_case_created: "Confirmação de abertura", owner_product_doubt: "Aviso à loja: nova dúvida sobre produto (sem o texto)", support_reply: "Aviso de nova resposta", support_case_resolved: "Aviso de resolvido",
   staff_conversation: "Aviso de mensagem da equipe (sem o texto)" };

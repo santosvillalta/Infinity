@@ -70,6 +70,7 @@ export async function quickProductAction(fd: FormData) {
     if (op === "publish") await P.setProductStatus(u, id, "active");
     else if (op === "unpublish") await P.setProductStatus(u, id, "inactive");
     else if (op === "feature") await P.updateProduct(u, id, { isFeatured: fd.get("value") === "true" });
+    else return { error: "Ação desconhecida." };                           // B-5 da revisão do #166: nada a fazer não é sucesso
   });
   revalidatePath("/admin/produtos");
   if (!r.error) revalidateStore();                                       // publicar, tirar da loja ou destacar muda a vitrine

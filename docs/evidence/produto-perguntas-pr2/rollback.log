@@ -1,0 +1,33 @@
+# Ensaio do rollback de 20261031100000_product_questions — banco descartável infinity_store_test (contêiner próprio), 2026-10-30T23:22:02Z
+# Dados (serviço real): 1 pergunta publicada, 1 levada ao particular (gera conversa no Atendimento), 1 pendente; avisos pendentes.
+## antes: perguntas por situação
+pending|1
+private|1
+published|1
+## antes: conversas de origem product
+1
+## antes: avisos (template | status)
+product_question_answered|pending|1
+support_case_created|failed|1
+## antes: permissão e chave
+1|1
+## rollback (docs/rollback/20261031100000_product_questions.down.sql)
+down.sql: OK
+## depois: tabela existe?
+0
+## depois: conversa particular continua no Atendimento
+1
+## depois: avisos pendentes encerrados como falha conhecida
+product_question_answered|failed|entity_missing|1
+support_case_created|failed|not_configured|1
+## depois: permissão, papéis e chave
+0|0
+## migration registrada?
+0
+## reaplicar (prisma migrate deploy)
+Applying migration `20261031100000_product_questions`
+All migrations have been successfully applied.
+## depois de reaplicar
+1
+admin
+atendimento

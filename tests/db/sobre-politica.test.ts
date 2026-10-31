@@ -11,9 +11,11 @@ import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { getPolicies, updatePolicy } from "@/modules/store-settings/store-settings.service";
 import { institutionalIndexable } from "@/modules/seo/seo.service";
+import { runReadiness } from "@/modules/ops/readiness";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000007e2", email: "adm@x", name: "Adm", roles: ["admin"], permissions: [...roles.admin] };
 const KEY = "policies.about_html";
+const legal = async () => (await runReadiness({ DATABASE_URL: "x", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" })).checks.find((c) => c.id === "LEGAL_POLICIES")!;
 
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -43,8 +45,17 @@ describe("Sobre a empresa — campo editável em Políticas", () => {
     expect((await getPolicies(admin)).find((p) => p.key === KEY)!.pending).toBe(true);
     expect(await institutionalIndexable("sobre")).toBe(false);
   });
-  it("o campo novo não mexe nas outras políticas nem na prontidão legal (continua exigindo só as 4 de antes)", async () => {
-    const keys = (await getPolicies(admin)).map((p) => p.key);
-    expect(keys).toEqual(expect.arrayContaining(["policies.privacy_html", "policies.returns_html", "policies.shipping_html", "policies.warranty_html", "policies.terms_html", KEY]));
+  it("fica FORA da prontidão legal: com as 4 políticas legais publicadas e o Sobre pendente, 'Políticas publicadas' está pronta; publicar o Sobre não muda isso", async () => {
+    expect((await getPolicies(admin)).map((p) => p.key)).toEqual(expect.arrayContaining(["policies.privacy_html", "policies.returns_html", "policies.shipping_html", "policies.warranty_html", "policies.terms_html", KEY]));
+    // sem as 4 legais, bloqueada — e o detalhe nunca cita o Sobre
+    expect(await legal()).toMatchObject({ status: "BLOCKED" });
+    expect((await legal()).detail).not.toMatch(/sobre/i);
+    for (const k of ["policies.privacy_html", "policies.returns_html", "policies.shipping_html", "policies.terms_html"]) await updatePolicy(admin, k, `Texto de exemplo de ${k}.`);
+    expect((await getPolicies(admin)).find((p) => p.key === KEY)!.pending).toBe(true);        // Sobre segue pendente
+    expect(await legal()).toMatchObject({ status: "READY" });                                   // e a loja não fica bloqueada por ele
+    await updatePolicy(admin, KEY, "Sobre publicado.");
+    expect(await legal()).toMatchObject({ status: "READY" });
+    await updatePolicy(admin, KEY, "   ");
+    expect(await legal()).toMatchObject({ status: "READY" });
   });
 });

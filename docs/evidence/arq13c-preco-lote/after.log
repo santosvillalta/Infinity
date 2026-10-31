@@ -1,0 +1,207 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/pricing.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/pricing.test.ts (12 tests) 13989ms
+   ✓ Etapa 9 — preços (dado financeiro crítico) > tiers: validação de min_qty/passo/ordem/preço; maior faixa atingida vence; oferta inativa e quantidade fora do passo bloqueiam 337ms
+   ✓ Etapa 9 — preços (dado financeiro crítico) > margem estimada: custo NULL → margem NULL + alerta; alerta abaixo do mínimo; imposto vem de settings (configurável, não hard-coded) 363ms
+   ✓ Regressão financeira — semana de 07/09/2026 (docs/01-negocio-e-dados/01-ANALISE-DADOS.md §1.1, fórmula da planilha) > reproduz receita, custo, tarifa, frete, lucro, margem, 6 pedidos e 8 itens a partir das 11 linhas do fixture 372ms
+stdout | tests/db/checkout.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita
+[e-mail:dev] para=carlos@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido
+[e-mail:dev] para=snap@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor
+[e-mail:dev] para=hack@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva
+[e-mail:dev] para=estoque@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem2@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo
+[e-mail:dev] para=corrida2@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada
+[e-mail:dev] para=duas-ofertas@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro
+[e-mail:dev] para=logado@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=expira@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=consome@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos
+[e-mail:dev] para=conf@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout.test.ts (13 tests) 21659ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 956ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 871ms
+   ✓ Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor 543ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 681ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 819ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 1273ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 838ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 1241ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 859ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 653ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 1520ms
+   ✓ Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos 708ms
+stdout | tests/db/cart.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/cart.test.ts (13 tests) 18777ms
+   ✓ Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor 1373ms
+   ✓ Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas 497ms
+   ✓ Etapa 11 — carrinho > o cliente só envia oferta e quantidade: preço, desconto e subtotal enviados pelo navegador são ignorados 406ms
+   ✓ Etapa 11 — carrinho > validações na entrada: oferta inexistente, quantidade inválida, abaixo do mínimo e fora do passo 363ms
+   ✓ Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque 495ms
+   ✓ Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 1033ms
+   ✓ Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado 553ms
+   ✓ Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade 471ms
+   ✓ Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 1176ms
+   ✓ Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística 788ms
+stdout | tests/db/stage26a-promotions.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
+prisma:error 
+Invalid `expect(db.promotion.create()` invocation in
+<worktree>\tests\db\stage26a-promotions.test.ts:138:31
+
+  135   await expect(P.savePromotion(boss, { mode: "draft", draft: draft(extra) }), JSON.stringify(extra)).rejects.toBeInstanceOf(ZodError);
+  136 }
+  137 await expect(P.savePromotion(boss, { mode: "draft", draft: draft(), status: "active" })).rejects.toBeInstanceOf(ZodError);
+→ 138 await expect(db.promotion.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"promotions\" violates check constraint \"promotions_active_published_chk\"", severity: "ERROR", detail: Some("Failing row contains (d54a0415-fbed-417e-9e4e-dc22bd2712a4, x, percent, 10, 2026-10-30 23:09:57.289+00, null, t, all, null, 2026-10-30 23:09:57.293+00, 2026-10-30 23:09:57.293+00, null, null, manual, null, null, 1)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
+prisma:error 
+Invalid `expect(db.promotion.create()` invocation in
+<worktree>\tests\db\stage26a-promotions.test.ts:139:31
+
+  136 }
+  137 await expect(P.savePromotion(boss, { mode: "draft", draft: draft(), status: "active" })).rejects.toBeInstanceOf(ZodError);
+  138 await expect(db.promotion.create({ data: { name: "x", type: "percent", value: 10, startsAt: new Date(), isActive: true, scope: "all" } })).rejects.toThrow(/active_published_chk/);
+→ 139 await expect(db.promotion.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"promotions\" violates check constraint \"promotions_value_chk\"", severity: "ERROR", detail: Some("Failing row contains (db369319-660e-4024-ac74-eb59222af759, x, percent, 95, 2026-10-30 23:09:57.375+00, null, f, all, null, 2026-10-30 23:09:57.379+00, 2026-10-30 23:09:57.379+00, null, null, manual, null, null, 1)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/stage26a-promotions.test.ts (12 tests) 24872ms
+   ✓ 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular 2340ms
+   ✓ 26A.4 — rascunho, prévia e publicação > prévia: BLOQUEIA prejuízo e preço zero; pede CIÊNCIA de margem baixa e loja inteira; avisa sem estoque/sobreposição 1106ms
+   ✓ 26A.4 — rascunho, prévia e publicação > publicar exige a MESMA impressão digital (impacto não mudou) e a ciência de cada aviso 745ms
+   ✓ 26A.4 — rascunho, prévia e publicação > impressão digital CANÔNICA: o mesmo rascunho com campos vazios omitidos ou explícitos (outra ordem) dá a mesma impressão 547ms
+   ✓ 26A.4 — rascunho, prévia e publicação > ciclo: pausar (preço volta) → reativar exige prévia → encerrar é IRREVERSÍVEL (não edita mais); agendada → cancelar agendamento vira rascunho 1561ms
+   ✓ 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra 2778ms
+stdout | tests/db/seo.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/seo.test.ts (12 tests) 18468ms
+   ✓ Etapa 19 — SEO > metadata de produto ativo: título, descrição do catálogo, canonical e Open Graph 310ms
+   ✓ Etapa 19 — SEO > sem descrição e sem imagem: a descrição usa só fatos do cadastro e a imagem é a da MARCA (nunca uma foto inventada) 383ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/product-page.test.ts (17 tests) 14889ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 661ms
+stdout | tests/db/catalog.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/catalog.test.ts (12 tests) 14975ms
+   ✓ Etapa 10 — catálogo público > produto ativo aparece; draft/inactive/archived e sem preço não aparecem como compráveis 964ms
+   ✓ Etapa 10 — catálogo público > ofertas apresentadas por rótulo; trocar de oferta muda o preço resolvido 332ms
+   ✓ Etapa 10 — catálogo público > quantidade com faixa válida muda o preço; promoção vigente aparece com o regular riscado 500ms
+   ✓ Etapa 10 — catálogo público > produto sem custo continua público quando tem preço válido 336ms
+   ✓ Etapa 10 — catálogo público > busca: por nome, por SKU e por alias — sem expor o alias; tolera erro de digitação; injeção não quebra 549ms
+   ✓ Etapa 10 — catálogo público > filtros: categoria, marca, faixa de preço, só disponíveis; ordenação por preço 344ms
+stdout | tests/db/arq13c-price-many.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/arq13c-price-many.test.ts (3 tests) 13048ms
+   ✓ Arq13-c — preço da vitrine em lote = preço oferta a oferta > cada oferta: o valor escrito à mão, e igual ao de publicOfferPrice 776ms
+stdout | tests/db/catalog-listing.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/catalog-listing.test.ts (13 tests) 16718ms
+   ✓ 24A.3A — busca > por código, por tipo de peça (nome da categoria) e por nome 724ms
+   ✓ 24A.3A — categoria e filtros > atributo filtrável: número aceita ponto ou vírgula; texto sem diferenciar maiúsculas 578ms
+stdout | tests/db/products.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/products.test.ts (9 tests) 27980ms
+   ✓ Etapa 7 — produtos > ativação bloqueada sem preço/imagem/dimensões; passa quando os requisitos existem; bundle sem BOM nunca ativa 408ms
+   ✓ Etapa 7 — produtos > público: só produto active aparece; chaves internas nunca são retornadas; disponibilidade em faixa 310ms
+stdout | tests/db/arq13-vitrine-disponibilidade.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests) 19104ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > kit montado pelas peças, COM peças em estoque → 'Disponível' no cartão (início e catálogo), como na página 427ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > peça do kit acabou → 'Indisponível' no cartão e na página 373ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 548ms
+stdout | tests/db/arq13b-stock-many.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/arq13b-stock-many.test.ts (3 tests) 10981ms
+   ✓ Arq13-b — estoque em lote = estoque produto a produto > getStockMany devolve, para cada produto, exatamente o retrato de getStock 386ms
+
+ Test Files  12 passed (12)
+      Tests  124 passed (124)
+   Start at  20:08:21
+   Duration  270.66s (transform 6.44s, setup 396ms, collect 37.52s, tests 215.46s, environment 8ms, prepare 7.82s)
+

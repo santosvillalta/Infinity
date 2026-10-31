@@ -1,0 +1,77 @@
+/**
+ * Checagem automática do texto que vai ao PÚBLICO (pergunta e avaliação) — desenho §4. Recusa no envio: telefone (e "zap"/"whats"),
+ * e-mail (e "arroba … ponto com"), @usuário, CPF/CNPJ, link e palavrão. O que escapar fica com a moderação humana.
+ * PURA e LINEAR (V-52): só varredura por caractere/palavra e expressões sem quantificador sobre alternativas que se sobrepõem.
+ */
+import { PROFANITY } from "@config/product-feedback";
+
+export type TextFlag = "phone" | "email" | "handle" | "document" | "link" | "profanity";
+const PROFANE = new Set<string>(PROFANITY);
+const PHONE_WORDS = new Set(["zap", "zapzap", "whats", "whatsapp", "wpp", "watsap", "uats"]);
+const TLD = /^(com|br|net|org|io|me|app|shop|store|info|biz|co|online|site|xyz)$/;
+const CPF = /\d{3}\.\d{3}\.\d{3}-\d{2}/;
+const CNPJ = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/;
+/** entrada já limitada pelo serviço; aqui só uma trava a mais contra texto gigante */
+const MAX_SCAN = 6000;
+
+/** minúsculas e sem acento (para comparar palavras) */
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** sequências de dígitos com separadores de telefone/documento: quantos dígitos cada uma tem */
+function digitRuns(s: string): number[] {
+  const runs: number[] = []; let digits = 0; let inRun = false;
+  for (const ch of s) {
+    if (ch >= "0" && ch <= "9") { digits++; inRun = true; continue; }
+    if (inRun && " .-()+/".includes(ch)) continue;
+    if (inRun) { runs.push(digits); digits = 0; inRun = false; }
+  }
+  if (inRun) runs.push(digits);
+  return runs;
+}
+
+function isLinkToken(tok: string): boolean {
+  if (tok.startsWith("http:") || tok.startsWith("https:") || tok.startsWith("www.")) return true;
+  const host = tok.split("/")[0]!.replace(/[.,;:!?)]+$/, "");
+  const parts = host.split(".");
+  return parts.length >= 2 && parts.every((p) => /^[a-z0-9-]+$/.test(p)) && /[a-z]/.test(parts[0]!) && TLD.test(parts[parts.length - 1]!);
+}
+
+export function guardPublicText(raw: string): { flags: TextFlag[]; message: string | null } {
+  const text = fold(raw.slice(0, MAX_SCAN));
+  const flags = new Set<TextFlag>();
+  const words = text.split(/[^a-z0-9]+/).filter(Boolean);
+  const wordSet = new Set(words);
+  // telefone: 8+ dígitos numa sequência (com espaço, ponto, traço, parênteses, +) — exceto quando é documento com a palavra cpf/cnpj
+  const docWord = wordSet.has("cpf") || wordSet.has("cnpj");
+  for (const n of digitRuns(text)) {
+    if (n === 14 || ((n === 11) && docWord)) flags.add("document");
+    else if (n >= 8) flags.add("phone");
+  }
+  if (CPF.test(text) || CNPJ.test(text)) flags.add("document");
+  if (words.some((w) => PHONE_WORDS.has(w))) flags.add("phone");
+  // e-mail, @usuário e link: por palavra separada por espaço (linear)
+  for (const tok of text.split(/\s+/)) {
+    if (!tok) continue;
+    const at = tok.indexOf("@");
+    if (at > 0 && tok.slice(at + 1).includes(".") && /[a-z0-9]/.test(tok[at + 1] ?? "")) flags.add("email");
+    else if (at === 0 && /^@[a-z0-9_.]{2,}/.test(tok)) flags.add("handle");
+    if (isLinkToken(tok)) flags.add("link");
+  }
+  if (wordSet.has("arroba") && (wordSet.has("ponto") || wordSet.has("gmail") || wordSet.has("hotmail") || wordSet.has("outlook"))) flags.add("email");
+  if (words.some((w) => PROFANE.has(w))) flags.add("profanity");
+  const list = [...flags];
+  return { flags: list, message: messageFor(list) };
+}
+
+const WHAT: Record<Exclude<TextFlag, "profanity">, string> = {
+  phone: "telefone ou WhatsApp", email: "e-mail", handle: "@usuário de rede social", document: "CPF ou CNPJ", link: "link ou endereço de site",
+};
+
+/** Mensagem para o cliente, junto ao botão: o que tirar. Nunca revela a regra interna. */
+function messageFor(flags: TextFlag[]): string | null {
+  if (!flags.length) return null;
+  const items = flags.filter((f): f is Exclude<TextFlag, "profanity"> => f !== "profanity").map((f) => WHAT[f]);
+  if (!items.length) return "O texto tem palavras ofensivas. Tire essas palavras para enviar.";
+  const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+  return `Parece que o texto tem ${list}. Este texto fica público: tire esses dados para enviar. Para falar em particular, use "Tire sua dúvida sobre este produto".`;
+}

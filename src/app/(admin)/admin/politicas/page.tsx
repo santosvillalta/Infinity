@@ -19,7 +19,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
   return (<div>
     <PageHeader title="Políticas" description="Textos institucionais exibidos na loja. Escreva em texto simples; deixe uma linha em branco entre parágrafos." />
     <PageFeedback sp={sp} />
-    <Feedback kind="info">Estes textos têm efeito jurídico (Código de Defesa do Consumidor e LGPD). O painel não gera nem sugere texto — use o conteúdo revisado pela empresa.</Feedback>
+    <Feedback kind="info">As políticas e os Termos de uso têm efeito jurídico (Código de Defesa do Consumidor e LGPD). O painel não gera nem sugere texto — use o conteúdo revisado pela empresa. O “Sobre a empresa” é um texto de apresentação, sem efeito jurídico, mas também vale na loja assim que for publicado.</Feedback>
     <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
       <nav aria-label="Políticas" className="flex flex-row flex-wrap gap-1 md:flex-col">
         {policies.map((p) => (
