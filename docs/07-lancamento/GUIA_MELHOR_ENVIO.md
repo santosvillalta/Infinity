@@ -96,7 +96,7 @@ Não ponha o `ME_SANDBOX` de volta em `true`: no servidor de verdade a loja recu
   `config/env.ts` (`z.enum`) **recusa na subida** e derruba app, worker e prontidão. Lado seguro, mas a loja fica fora do ar.
 - **Desligar:** revogar o token no painel do Melhor Envio (efeito imediato: a cotação devolve vazio) **e** o técnico, com
   autorização escrita do dono, apagar a linha `ME_CLIENT_SECRET` do `.env.production` e reiniciar
-  (`infinity-compose up -d --no-build app worker backup`). O `infinity-segredo` não apaga (recusa valor vazio). **Não** usar
+  (`infinity-compose up -d --no-build --no-deps app worker backup`). O `infinity-segredo` não apaga (recusa valor vazio). **Não** usar
   `ME_SANDBOX=true` para desligar: em produção o provider recusa o sandbox e a prontidão fica BLOCKED.
 - **Volta do PR:** reverter devolve o User-Agent antigo, o aviso antigo da prontidão e o provider sem a recusa do sandbox.
   Não há migration.

@@ -1,0 +1,118 @@
+# Atualização do servidor de produção para a main 9b7c59b (pacote 5 #147: #142 erro 400 do MP com detalhe limpo, #144 Melhor Envio em produção, #145 aviso Pix/cartão, #146; + pacote 4: #137, #138, #140, #141, #143) — 25/10/2026
+# Autorizado em 25/10/2026, frase escrita do dono no chat do Arquiteto 9: "Autorizo atualizar o servidor da loja para a main 9b7c59b, reinstalar os comandos do servidor e ajustar o prazo de despacho padrão do site de 2 para 1 dia útil. O pagamento continua DESLIGADO."
+# Coletado em 25/10/2026, ~15:55–16:00 (Brasília). Mudou desde d821d32: scripts/deploy/definir-segredo.sh (#144) ⇒ comandos reinstalados; 1 migration nova (20261030090000_support_product_link).
+# Sem IP, senha, chave ou token neste arquivo.
+
+## 0. Antes (leitura)
+commit em produção: d821d32c8ac0
+comandos de: 714b6ac83f31
+ALERTAs: (vazio)
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+shipping.default_lead_time_days = 2
+
+## 1. Reinstalar os comandos (git archive origin/main scripts/deploy | instalar-comandos.sh origin/main)
+origin/main: 9b7c59b3
+comandos instalados e conferidos (sha256) contra 9b7c59b3a457
+comandos de: 9b7c59b3a457
+
+## 2. infinity-atualizar 9b7c59b (em tmux; sem as linhas do build)
+em produção: d821d32  →  novo: 9b7c59b
+backup do banco (migrations em /opt/infinity/backups/de-d821d32-para-9b7c59b-20261025-155548.dump.migrations): /opt/infinity/backups/de-d821d32-para-9b7c59b-20261025-155548.dump 
+migrations/
+  └─ 20261030090000_support_product_link/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+ Container app-db-1 Running 
+ Container app-migrate-1 Recreate 
+ Container app-migrate-1 Recreated 
+ Container app-backup-1 Recreate 
+ Container app-app-1 Recreate 
+ Container app-worker-1 Recreate 
+ Container app-app-1 Recreated 
+ Container app-backup-1 Recreated 
+ Container app-worker-1 Recreated 
+ Container app-db-1 Waiting 
+ Container app-db-1 Healthy 
+ Container app-migrate-1 Starting 
+ Container app-migrate-1 Started 
+ Container app-migrate-1 Waiting 
+ Container app-db-1 Waiting 
+ Container app-migrate-1 Waiting 
+ Container app-db-1 Waiting 
+ Container app-migrate-1 Waiting 
+ Container app-db-1 Waiting 
+ Container app-db-1 Healthy 
+ Container app-db-1 Healthy 
+ Container app-db-1 Healthy 
+ Container app-migrate-1 Exited 
+ Container app-app-1 Starting 
+ Container app-migrate-1 Exited 
+ Container app-backup-1 Starting 
+ Container app-migrate-1 Exited 
+ Container app-worker-1 Starting 
+ Container app-app-1 Started 
+ Container app-backup-1 Started 
+ Container app-worker-1 Started 
+esperando /api/health. OK
+esperando o worker (job.ok) OK (14 job.ok)
+prontidão: conecta no banco (Resultado: BLOCKED FOR PRODUCTION)
+FIM-CODIGO=0
+
+## 3. Prazo de despacho padrão 2 → 1 (uma transação SQL: só muda se o valor atual for 2; auditoria setting.updated actor system, com a autorização no after)
+depois: 1
+auditoria: setting.updated {"value": 2} -> 1
+
+## 4. De fora (pelo Cloudflare)
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura ou id ausente"} [401]
+/api/webhooks/mercadopago?data.id=123&type=payment   POST  -> {"accepted":false,"duplicated":false,"processed":false,"reason":"assinatura inválida"} [401]
+/api/webhooks/mercadopago                            GET   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago                            HEAD  -> 403
+/api/webhooks/mercadopago                            PUT   -> <html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr>
+/api/webhooks/mercadopago/                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/mercadopagox                           POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/webhooks/outro                                  POST  -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/                                                    GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/admin                                               GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/manutencao                                          GET   -> <html><head><title>401 Authorization Required</title></head><body><center><h1>401 Authorization R
+/api/health                                          GET   -> {"ok":true,"service":"infinity-store","db":"ok","latencyMs":8,"time":"2026-10-25T18:59:16.665Z"} [20
+/email/infinity-mark.png                             HEAD  -> 200
+/ (X-Robots-Tag)                                     GET   -> x-robots-tag: noindex, nofollow
+
+## 5. Por dentro
+commit em produção: 9b7c59b3a457
+comandos de: 9b7c59b3a457
+ALERTAs: 
+app running Up 47 seconds (healthy)
+backup running Up 47 seconds
+db running Up 5 hours (healthy)
+worker running Up 47 seconds
+worker: 14 job.ok, 0 job.error
+No arquivo: DESLIGADO (nenhum pagamento novo pelo site)
+Na loja rodando: igual ao arquivo
+no server running on /tmp/tmux-1000/default
+✖ BLOCKED Credenciais do Mercado Pago [A3/D1] — credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não dist
+✖ BLOCKED Homologação real do Mercado Pago [R-06] — não registrada — Pix, cartão, webhook, estorno e conciliação ainda não foram provados com o Mercado Pago real (R-06). 
+! WARNING Melhor Envio — não configurado — depende da tabela própria
+! WARNING Origem confiável do IP do cliente (proxy) [R-01] — x-real-ip — confirme que o app só recebe conexões do proxy (origin sem acesso direto) e que o proxy sobrescre
+! WARNING Rastreio automático e etiqueta reversa — integração real pendente: nenhum provider real rastreia/emite etiqueta (Melhor Envio exige etiqueta comprada pela plata
+✖ BLOCKED Forma de pagamento (só Checkout Pro) [R-06] — nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambiente e conta esperados
+✖ BLOCKED Nota fiscal no lançamento (emitida à mão, sob pedido) [R-39] — FISCAL_MANUAL_INVOICE_DECLARED_AT ausente — só com a decisão do dono (nota emitida à mão, sob ped
+✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_TARGET ausente — configure o destino FORA do servidor (s3 ou gdrive), a chave pública (BACKUP_PU
+✖ BLOCKED Alertas de operação [R-23] — ALERTS_CONFIGURED_AT ausente — defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout, webhook, refund.*,
+! WARNING LGPD: IP do login de cliente (Marco Civil, D-12) [R-08 D-12] — desligado — publique na política o parágrafo "Registro de acesso: guardamos o IP…" e só DEPOIS li
+! WARNING LGPD: limpeza automática por prazo [R-08 §4.7] — em ENSAIO (só conta) — confira as contagens (pnpm ops:privacy-retention --ensaio) e ligue PRIVACY_RETENTION=on 
+✖ BLOCKED Backup do dia fora do servidor (banco + arquivos) [R-04] — nenhum backup fora do servidor registrado — ligue o serviço de backup (pnpm ops:backup-offsite)
+✔ READY   Migrations aplicadas — 50 aplicada(s)
+✖ BLOCKED Produtos prontos para vender [B16/B12/A2/A8] — nenhum produto ativo comercialmente completo (ativos: 1, rascunhos: 14)
+! WARNING Preços do site [B16] — 14 produto(s) sem preço: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+! WARNING Estoque físico [A8] — 14 sem estoque físico: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+! WARNING Fotos e descrições [B12] — 14 sem foto: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512… · 1 sem descrição: TESTE-1
+! WARNING Peso e medidas para frete [A2] — 14 sem medidas: PIX-P39-OUT, PIX-P39-IN, PIX-P29, PIX-P5, PCB-P39, PCB-P29, RCV-DH7508, RCV-DH7512…
+✔ READY   Frete cotável [A1] — apenas retirada na loja
+✖ BLOCKED Políticas publicadas (CDC/LGPD) [C2/C3] — faltam: termos de uso
+! WARNING Checkout Pro sem pendências — 1 sessão(ões) com criação não confirmada (pode existir link pagável — não ofereça outro) — confira em Pedidos (painel do pedido) e
+✖ BLOCKED Backups guardados no máximo 12 meses (LGPD) [R-08 D-11] — sem destino de backup configurado (BACKUP_TARGET) — o teto só se confere com o destino · a idade dos b
+Resultado: BLOCKED FOR PRODUCTION
+
+# Notas: MELHOR_ENVIO WARNING "não configurado" = token ainda não colado (próximo passo do dono). Checkout Pro: 1 sessão com criação não confirmada = pedido nº 1 da compra-teste (R-156, registro de teste). Credenciais do MP BLOCKED só porque MP_EXPECTED_ENVIRONMENT=homologation segue no arquivo desde a compra 1 (fase de homologação, esperado).

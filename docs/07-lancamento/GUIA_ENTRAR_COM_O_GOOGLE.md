@@ -78,7 +78,9 @@ No arquivo de configuração do servidor (`.env.production`, o mesmo onde ficam 
 - Confira que `NEXT_PUBLIC_SITE_URL` é **exatamente** o endereço registrado no Google (item 1 da lista) e que o site abre em https.
 - Antes de ligar, o técnico confere o que está em [`LOGIN_GOOGLE.md`](../05-seguranca/LOGIN_GOOGLE.md) §9: quantas contas antigas não comprovadas com senha existem (consulta de leitura), HSTS ativo, nenhum subdomínio de
   terceiros, uma só instância do app (ou estado compartilhado) e a CDN sem cache em `/entrar/google*`.
-- **Só com o parágrafo do Google já publicado (1º passo acima), reinicie o app.** O botão só aparece com a chave `on` **e** o ID **e** a chave secreta preenchidos.
+- **Só com o parágrafo do Google já publicado (1º passo acima), reinicie o app** com
+  `infinity-compose up -d --no-build --no-deps app worker backup` (o `--no-deps` evita recriar o banco junto —
+  `IMPLANTACAO_SERVIDOR.md` §8). O botão só aparece com a chave `on` **e** o ID **e** a chave secreta preenchidos.
 
 ## Parte 3 — Testar (os dois juntos)
 1. Abra uma **janela anônima**, vá em `https://<seu-site>/entrar`: o botão **"Entrar com o Google"** aparece.
@@ -101,7 +103,7 @@ No arquivo de configuração do servidor (`.env.production`, o mesmo onde ficam 
 `LOGIN_GOOGLE.md` §9, MÉDIA-1). Anote a data e o resultado.
 
 ## Desligar (se algo parecer errado)
-- **Desligar o botão:** o técnico põe `CUSTOMER_GOOGLE_SIGNIN` em `off` e reinicia: o botão some e as rotas param. As contas criadas pelo Google continuam valendo (entram com "esqueci minha senha").
+- **Desligar o botão:** o técnico põe `CUSTOMER_GOOGLE_SIGNIN` em `off` e reinicia (`infinity-compose up -d --no-build --no-deps app worker backup`): o botão some e as rotas param. As contas criadas pelo Google continuam valendo (entram com "esqueci minha senha").
 - **Suspeita de entrada indevida:** desligar **não** encerra as sessões já abertas (30 dias); siga o "Incidente" de `LOGIN_GOOGLE.md` §6 (o técnico revoga as sessões pela auditoria). Se a chave secreta vazou, crie outra no Google (passo 7).
 - Se a política já tiver o parágrafo do Google e você desligar para sempre, pode tirá-lo (troque a data da versão).
 

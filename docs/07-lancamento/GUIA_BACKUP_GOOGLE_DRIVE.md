@@ -42,13 +42,21 @@ o sistema criou. Por isso a tela de prontidão fica em **aviso** (amarelo), não
 5. **Acesso a dados** (*Data access*) → **Adicionar ou remover escopos** → no filtro, digite `drive.file` → marque **só**
    `.../auth/drive.file` ("ver, editar, criar e excluir **apenas os arquivos específicos** do Google Drive que você usa com este app")
    → **Atualizar** → **Salvar**. **Não marque nenhum outro**: o servidor recusa autorização com acesso ao Drive inteiro.
-6. **Publique o app:** **Público** (*Audience*) → **Publicar o app** → confirme. O estado tem de ficar **"Em produção"**.
+6. **Complete a Marca (*Branding*)** — sem isto o botão "Publicar app" fica cinza, com o aviso "conclua a configuração na página de
+   branding" (visto no primeiro uso, 30/10/2026). Menu da esquerda → **Branding**, preencha e **Salvar**:
+   - **Página inicial do app:** `https://<seu-site>` (a loja; ex.: `https://www.loja-exemplo.com.br`);
+   - **Link da Política de Privacidade:** `https://<seu-site>/institucional/privacidade`;
+   - **Termos de Serviço:** em branco; **logotipo:** não envie;
+   - **Domínios autorizados** → **Adicionar domínio:** o domínio da loja, sem `https://` e sem `www`.
+7. **Publique o app:** **Público** (*Audience*) → **Publicar o app** → confirme. O estado tem de ficar **"Em produção"**.
    **Por quê:** em "Em teste" o Google faz a autorização **vencer em 7 dias** e o backup para sozinho na semana seguinte.
-7. **Crie o cliente:** **Clientes** → **Criar cliente** → **Tipo de aplicativo:** **App para computador** → **Nome:** `Backup no PC`
+8. **Crie o cliente:** **Clientes** → **Criar cliente** → **Tipo de aplicativo:** **App para computador** → **Nome:** `Backup no PC`
    → **Criar**.
-8. Aparece uma janela com o **ID do cliente** (termina em `.apps.googleusercontent.com`) e a **chave secreta** (começa com `GOCSPX-`).
+9. Aparece uma janela com o **ID do cliente** (termina em `.apps.googleusercontent.com`) e a **chave secreta** (começa com `GOCSPX-`).
    A chave secreta pode **não** aparecer de novo: copie as duas para o seu **gerenciador de senhas** agora (um item chamado
    "Infinity Backup — Google Cloud"). **Não** baixe o arquivo JSON para a pasta Downloads (se baixar, apague depois e esvazie a lixeira).
+   **Perdeu a chave secreta?** **Clientes** → abra `Backup no PC` → **Chaves secretas do cliente** → **Adicionar chave secreta**
+   (aparece uma nova `GOCSPX-…`, também uma vez só); a antiga, se não foi usada, pode ir para a lixeira.
 
 ## Parte 2 — No seu PC: gerar a chave do backup (você faz, ~5 min)
 1. Ponha o **pendrive 1** no PC. Abra o **Explorador de Arquivos** → **Este Computador** e veja a **letra** dele (por exemplo `E:`).
@@ -108,6 +116,12 @@ pergunta o valor: você **seleciona a linha na primeira janela** com o mouse, ap
 
 - Cada um responde `NOME definido (N caracteres). Valor não exibido.` Se responder "**cole só o valor**", você copiou junto o
   `NOME=` do começo; se disser que o formato está errado, copiou a linha errada — **nada mudou**, é só repetir aquele comando.
+- **Cuidado com a área de transferência** (aconteceu no primeiro uso, 30/10/2026): se o Ctrl+C não pegar, o botão direito cola o
+  valor ANTERIOR e o `infinity-segredo` aceita (a chave secreta e o token não têm formato conferido). Confira o número de caracteres:
+  a chave secreta `GOCSPX-…` tem uns **35**; o token `1//…` passa de **100**. Número igual em duas linhas = a mesma coisa colada duas
+  vezes: repita a linha errada. O técnico confere no servidor só o tamanho e o começo de cada valor, sem mostrá-los.
+- **Perdeu a linha `infbk1pub:…`?** Ela fica dentro do próprio arquivo da chave (não é segredo):
+  `(Get-Content E:\infinity-backup.chave-backup -Raw | ConvertFrom-Json).pub` (troque `E:` pela letra do pendrive).
 - No fim: feche a **primeira** janela (a dos valores) e copie qualquer palavra comum (para tirar o último valor da área de
   transferência). Se você usa o histórico da área de transferência do Windows (**Windows + V**), apague de lá os itens.
 
@@ -204,7 +218,7 @@ Faça **no seu PC**, nunca no servidor. A cópia restaurada tem dados de cliente
    cd /opt/infinity/app
    grava BACKUP_RESTORE_PROVEN_AT AAAA-MM-DD
    ls -l .env.production                                         # -rw------- infinity infinity
-   infinity-compose up -d --no-build app worker backup
+   infinity-compose up -d --no-build --no-deps app worker backup
    ```
    Depois, na prontidão, "Backup do dia fora do servidor" fica **verde** e "Backup fora do servidor", **aviso** (é o Drive).
 7. **Apague o teste** (tem dados de clientes), no PowerShell:

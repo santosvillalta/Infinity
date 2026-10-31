@@ -4,7 +4,7 @@
 
 > Achados da revisão do sistema inteiro (`main` `a401ea6`, 10/10/2026), ordem 4 da fila autorizada pelo dono (mesmo critério
 > de merge). Branch `claude/production-blockers`. Escrito ANTES da implementação (regra do `CLAUDE.md`). Depende do PR #30
-> (R-52: `src/lib/runtime-env.ts` e o gancho `src/instrumentation.ts`).
+> (R-52: `src/lib/runtime-env.ts` e o gancho `src/instrumentation.ts`, que delega a `src/instrumentation-node.ts` — #172).
 
 ## Problemas
 - **R-83 (HIGH):** a prontidão (`pnpm ops:readiness`, o "portão de go-live") pode responder PRONTO sem fiscal (R-39),
@@ -26,7 +26,7 @@
   (achado 4 da revisão do #30).
 
 ### R-85 — segredos na subida
-O gancho do R-52 (`src/instrumentation.ts`) também recusa subir em produção com segredo fraco ou conhecido, com mensagem que
+O gancho do R-52 (`src/instrumentation.ts` → `registerNode()` em `src/instrumentation-node.ts`) também recusa subir em produção com segredo fraco ou conhecido, com mensagem que
 diz qual variável trocar e como gerar (`openssl rand -base64 32`), sem escrever o valor. ~~`.env.example` passa a trazer
 `AUTH_SECRET=""`~~ — **mudou na implementação:** o `.env.example` mantém o valor de exemplo, marcado como público e só para
 desenvolvimento. O login (Auth.js) exige um segredo até em desenvolvimento (`MissingSecret`), então esvaziar o exemplo quebraria

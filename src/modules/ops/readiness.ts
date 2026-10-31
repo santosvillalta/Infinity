@@ -392,18 +392,24 @@ async function ownerSaleNoticeCheck(): Promise<Check> {
     detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };
 }
 
+/** A frase do parágrafo do login com o Google (não basta a palavra "Google": a política também cita o Google Drive do backup). */
+const GOOGLE_SIGNIN_PHRASE = /\b(?:entrar|entra|login|logar|acessar)\s+com\s+(?:o\s+|a\s+conta\s+(?:do\s+)?)?google\b/i;
+
 /**
  * B-4 da auditoria do Google (23/10/2026, LOGIN_GOOGLE.md §10): "política antes de ligar". Com a chave ligada (a mesma leitura do
  * `config/env`: on/true/1), BLOQUEIA se a política publicada não cita o Google (o botão fica público assim que liga) ou se o site
- * não é https. Desligada, não conta. É uma conferência de texto (a palavra "Google"), não de redação: o texto é do dono.
+ * não é https. Desligada, não conta. É uma conferência de texto, não de redação: o texto é do dono. Desde 31/10/2026 procura a FRASE
+ * do login ("entrar com o Google" / "login com o Google", como no parágrafo de PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), não só a palavra
+ * "Google": a política passou a citar o Google DRIVE (cópias de segurança), o que não prova que o parágrafo do login foi publicado.
  */
 async function googleSignInPolicyCheck(env: Env): Promise<Check | null> {
   if (!["on", "true", "1"].includes(String(env.CUSTOMER_GOOGLE_SIGNIN ?? "").trim().toLowerCase())) return null;
   const base = { id: "GOOGLE_SIGNIN_POLICY", area: "legal", label: "Entrar com o Google: política publicada antes de ligar", ref: "R-116" } as const;
   const privacy = await getSettingRaw("policies.privacy_html");
-  const cites = realSetting(privacy) && /google/i.test(String(privacy));
+  // a política é HTML: a frase pode vir partida por marcação ("entrar com o <strong>Google</strong>")
+  const cites = realSetting(privacy) && GOOGLE_SIGNIN_PHRASE.test(String(privacy).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " "));
   const https = isHttps(env.NEXT_PUBLIC_SITE_URL);
-  if (cites && https) return { ...base, status: "READY", detail: "chave ligada; a política cita o Google e o site usa https" };
+  if (cites && https) return { ...base, status: "READY", detail: "chave ligada; a política cita o login com o Google e o site usa https" };
   return { ...base, status: "BLOCKED", detail: [!cites && "a política de privacidade publicada não cita o login com o Google (publique o parágrafo do Google antes de ligar)", !https && "o site não usa https"].filter(Boolean).join("; ") };
 }
 
