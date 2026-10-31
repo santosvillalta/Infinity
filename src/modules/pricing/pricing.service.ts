@@ -61,10 +61,14 @@ export async function resolveUnitPrice(raw: z.input<typeof resolveInputSchema>, 
     lineTotalCents: unitPriceCents * quantity, promotionId };
 }
 
-/** Promoções vigentes em `at` (qualquer escopo), início mais recente primeiro; os itens vêm só dos produtos pedidos. */
+/**
+ * Promoções vigentes em `at` (qualquer escopo), início mais recente primeiro; os itens vêm só dos produtos pedidos. Empate no início →
+ * menor id (B-3 da revisão do #170): o VALOR cobrado não depende disso (vence o menor preço); só fica definido qual promoção vai
+ * para o item do pedido quando duas dão o mesmo preço.
+ */
 function activePromotions(tx: Tx | Db, productIds: string[], at: Date) {
   return tx.promotion.findMany({ where: { isActive: true, startsAt: { lte: at }, OR: [{ endsAt: null }, { endsAt: { gt: at } }] },
-    include: { items: { where: { productId: { in: productIds } }, select: { productId: true } } }, orderBy: { startsAt: "desc" } });
+    include: { items: { where: { productId: { in: productIds } }, select: { productId: true } } }, orderBy: [{ startsAt: "desc" }, { id: "asc" }] });
 }
 
 /**

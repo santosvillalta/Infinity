@@ -7,8 +7,8 @@ import { findAdminProductById, listAdminProducts, skuExists, slugExists } from "
 import { productInputSchema, productUpdateSchema, offerInputSchema, aliasInputSchema, bundleItemInputSchema, productListFilterSchema, type ProductInput, type ProductUpdate, type OfferInput } from "./products.schema";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { findPlaceholder, isRealText } from "@/lib/text";
-import { getStock } from "@/modules/inventory/inventory.service";
-import { publicOfferPrice } from "@/modules/pricing/pricing.service";
+import { getStockMany } from "@/modules/inventory/inventory.service";
+import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -48,8 +48,9 @@ export async function listProducts(user: Actor, rawFilter: unknown) {
 
 /**
  * Lista de produtos do painel: preço ATUAL na loja do menor pack e estoque DISPONÍVEL, para consultar sem abrir o produto
- * (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §3). Só leitura; reaproveita as mesmas regras da loja (`publicOfferPrice`)
- * e da tela de estoque (`getStock`). Sem preço no canal → null (nunca zero).
+ * (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §3). Só leitura; reaproveita as mesmas regras da loja e da tela de estoque, em lote
+ * (`publicOfferPriceMany`, `getStockMany` — B-4 da revisão do #169). Sem preço no canal → null (nunca zero); produto inexistente →
+ * estoque null.
  */
 export async function productListOverview(user: Actor, productIds: string[]) {
   requirePermission(user, "products.read");
@@ -57,17 +58,15 @@ export async function productListOverview(user: Actor, productIds: string[]) {
   if (ids.length === 0) return {};
   // só packs ATIVOS (o que a loja vende); preço = o do menor pack ativo que tem preço no canal
   const offers = await db.productOffer.findMany({ where: { productId: { in: ids }, isActive: true }, orderBy: { packQty: "asc" }, select: { id: true, productId: true, label: true } });
-  const rows = await Promise.all(ids.map(async (id) => {
+  const [priceOf, stockOf] = await Promise.all([publicOfferPriceMany(offers.map((o) => o.id)), getStockMany(ids)]);
+  const rows = ids.map((id) => {
     const mine = offers.filter((o) => o.productId === id);
-    try {
-      let price: { cents: number; offerLabel: string; onSale: boolean } | null = null;
-      for (const o of mine) { const p = await publicOfferPrice(o.id); if (p) { price = { cents: p.unitPriceCents, offerLabel: o.label, onSale: p.onSale }; break; } }
-      return [id, { price, offers: mine.length, available: (await getStock(id)).available as number | null }] as const;
-    } catch {
-      // um produto que falha (ex.: removido entre a lista e esta leitura) não derruba a lista: só ele fica sem os números
-      return [id, { price: null, offers: mine.length, available: null as number | null }] as const;
-    }
-  }));
+    const first = mine.map((o) => ({ o, p: priceOf.get(o.id) })).find((x) => x.p);   // o menor pack ativo QUE TEM preço
+    const price = first?.p ? { cents: first.p.unitPriceCents, offerLabel: first.o.label, onSale: first.p.onSale } : null;
+    // produto removido entre a lista e esta leitura: sai do lote, e só ele fica sem os números (como antes)
+    const stock = stockOf.get(id);
+    return [id, stock ? { price, offers: mine.length, available: stock.available as number | null } : { price: null, offers: mine.length, available: null as number | null }] as const;
+  });
   return Object.fromEntries(rows);
 }
 
