@@ -516,6 +516,7 @@ model Category {
   products       Product[]
   promotions     Promotion[]
   searchAliases  SearchAlias[]
+  slugRedirects  SlugRedirect[]
 
   @@map("categories")
 }
@@ -599,6 +600,7 @@ model Product {
   supportCases      SupportCase[]
   questions         ProductQuestion[]
   reviews           ProductReview[]
+  slugRedirects     SlugRedirect[]
 
   @@index([status])
   @@index([categoryId])
@@ -2443,4 +2445,22 @@ model ProductReview {
   @@index([productId])
   @@index([customerId])
   @@map("product_reviews")
+}
+
+/// ENDEREÇO ANTIGO (slug) de produto ou categoria que mudou (Revisor Geral RG-9 / R-184): `/p/<antigo>` e `/c/<antigo>` respondem com redirecionamento
+/// PERMANENTE para o endereço atual em vez de 404 (Google, WhatsApp, ML e o convite de avaliação não quebram). Exatamente UM dos dois ids; a linha
+/// some com o produto/categoria (CASCADE). Regras no SQL da migration 20261031120000_slug_redirects: UNIQUE PARCIAL POR TIPO (o mesmo texto pode ser antigo de um
+/// produto E de uma categoria — NÃO adicione @unique em oldSlug) e CHECKs (exatamente um alvo; formato do slug) que o Prisma não enxerga.
+model SlugRedirect {
+  id         String    @id @default(uuid()) @db.Uuid
+  oldSlug    String    @map("old_slug")
+  productId  String?   @map("product_id") @db.Uuid
+  categoryId String?   @map("category_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([categoryId])
+  @@map("slug_redirects")
 }

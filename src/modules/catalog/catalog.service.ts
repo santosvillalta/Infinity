@@ -14,6 +14,7 @@ import { productPage } from "@config/storefront";
 import type { CatalogSort } from "./catalog.query";
 import { maxOrderableQuantity, offerAvailability, offerPurchasable, productAvailability, type OfferAvailability } from "./offer-availability";
 import { getStock } from "@/modules/inventory/inventory.service";
+import { publicCategoryWhere } from "./public-where";
 import { searchProducts, type SearchOutcome } from "@/modules/search/search.service";
 
 export type PublicOffer = {
@@ -259,7 +260,7 @@ export async function relatedProducts(slug: string, limit = 4): Promise<PublicCa
 
 /** Categoria ativa por slug (título/descrição da página). */
 export async function publicCategory(slug: string) {
-  return db.category.findFirst({ where: { slug, isActive: true, deletedAt: null }, select: { name: true, slug: true, description: true, seoTitle: true, seoDescription: true } });
+  return db.category.findFirst({ where: { slug, ...publicCategoryWhere }, select: { name: true, slug: true, description: true, seoTitle: true, seoDescription: true } });
 }
 
 export async function getPublicProductPage(slug: string) {

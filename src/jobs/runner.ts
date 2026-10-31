@@ -23,6 +23,7 @@ import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
 import { purgeAccessCodeFailures } from "@/modules/customers/customer-auth.service";
 import { recordOpsSignal } from "@/modules/ops/ops-signals";
+import { heartbeatTicker, reportWorkerGapOnStart } from "@/modules/ops/worker-heartbeat";
 import { isEntrypoint } from "./entrypoint";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
@@ -93,9 +94,14 @@ async function loop() {
   process.on("SIGTERM", () => stop("SIGTERM")); process.on("SIGINT", () => stop("SIGINT"));
   const lastRun = new Map<string, number>();
   log("started", { jobs: JOBS.map((j) => ({ name: j.name, everySeconds: j.everySeconds })) });
+  // RG-10 (R-185; ALERTAS_SEGURANCA_EMAIL.md §10): ficou parado além do prazo? → alerta R-23. Batimento ANTES de cada job (no máximo 1/min):
+  // um job travado também para o batimento, e o /api/health (UptimeRobot) e a prontidão acusam. Só aqui no laço — nunca no `--once`
+  await reportWorkerGapOnStart();
+  const beat = heartbeatTicker();
   while (!stopping) {
     for (const job of JOBS) {
       if (stopping) break;
+      await beat();
       if (Date.now() - (lastRun.get(job.name) ?? 0) < job.everySeconds * 1000) continue;
       lastRun.set(job.name, Date.now());
       const r = await runWithLock(job).catch((e) => ({ status: "error" as const, error: String(e).slice(0, 200), ms: 0 }));

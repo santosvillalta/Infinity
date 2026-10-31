@@ -430,6 +430,23 @@ async function legalChecks(): Promise<Check[]> {
   ];
 }
 
+/**
+ * RG-10 (R-185; ALERTAS_SEGURANCA_EMAIL.md §10): o worker está vivo? Batimento velho = reservas que não expiram, pagamentos que não são
+ * buscados e alertas que não saem. Velho → BLOQUEADO em produção (AVISO fora); nenhum batimento → AVISO só em produção (dev e testes não
+ * têm worker).
+ */
+async function workerHeartbeatCheck(env: Env): Promise<Check> {
+  const base = { id: "WORKER_HEARTBEAT", area: "operação", label: "Worker (tarefas automáticas) vivo", ref: "R-185" } as const;
+  const { heartbeatMaxMinutes, heartbeatState, lastHeartbeat } = await import("./worker-heartbeat");
+  const last = await lastHeartbeat();
+  const state = heartbeatState(last, new Date(), env);
+  const max = heartbeatMaxMinutes(env);
+  if (state === "ok") return { ...base, status: "READY", detail: `último batimento há ${Math.max(0, Math.round((Date.now() - last!.getTime()) / 60_000))} min (prazo ${max} min)` };
+  if (state === "unknown") return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY", detail: "nenhum batimento registrado ainda — o worker nunca rodou com esta versão? (infinity-compose ps worker)" };
+  return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING",
+    detail: `o último batimento foi há ${Math.round((Date.now() - last!.getTime()) / 60_000)} min (prazo ${max} min): o worker está parado ou travado — reservas não expiram e pagamentos não são buscados (infinity-compose logs --tail 50 worker)` };
+}
+
 /** R-23: sem o e-mail de avisos do dono, os alertas de segurança (login errado, estorno, papéis, dados da Empresa) não saem. */
 async function alertsDestinationCheck(env: Env): Promise<Check> {
   // import tardio: o módulo de alertas chega ao `runtime-guard`, que importa este arquivo (evita ciclo de módulos)
@@ -533,7 +550,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env), await workerHeartbeatCheck(env));
     const google = await googleSignInPolicyCheck(env);
     if (google) checks.push(google);
   } catch {

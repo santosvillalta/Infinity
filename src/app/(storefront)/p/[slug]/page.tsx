@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { queryString, resolveSlugRedirect } from "@/modules/catalog/slug-redirects";
 import { getPublicProductPage, productPageView, publicGtin, relatedProducts, storeContact } from "@/modules/catalog/catalog.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { TrackEvent } from "@/components/store/track-event";
@@ -33,7 +34,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const nota = Number.parseInt(sp.nota ?? "", 10); const stars = nota >= 1 && nota <= 5 ? nota : null;
   const [view, seo, gtin, related, contact, qs, me, rs, rv, rld] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
     publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug)]);
-  if (!view || !seo) notFound();
+  if (!view || !seo) {
+    // RG-9: o endereço mudou? vai para o atual (permanente), mantendo a paginação/filtros da URL; senão, 404 como sempre
+    const to = await resolveSlugRedirect("product", slug);
+    if (to) { const qs = queryString(sp); permanentRedirect(`/p/${to}${qs ? `?${qs}` : ""}`); }
+    notFound();
+  }
   const best = bestPrice(view.offers);
   const defaultOffer = view.offers.find((o) => o.isDefault) ?? view.offers[0];
   const crumbs = [{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, ...(view.category ? [{ name: view.category.name, path: `/c/${view.category.slug}` }] : []), { name: view.name, path: `/p/${view.slug}` }];
