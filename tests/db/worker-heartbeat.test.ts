@@ -16,7 +16,9 @@ beforeEach(clear);
 afterAll(async () => { await clear(); await db.$disconnect(); });
 
 describe("/api/health × batimento do worker", () => {
-  const health = async () => { const { GET } = await import("@/app/api/health/route"); const r = await GET(); return { status: r.status, body: await r.json() as Record<string, unknown> }; };
+  // revisão do #186, ALTA-1: o /api/health PURO é a trava do Docker, do infinity-atualizar, do infinity-pagamento e do 05-proxy — continua 200
+  // com o banco ok; o 503 do worker velho só sai em /api/health?worker=1 (o endereço do UptimeRobot)
+  const health = async (q = "") => { const { GET } = await import("@/app/api/health/route"); const r = await GET(new Request(`http://127.0.0.1:3000/api/health${q}`)); return { status: r.status, body: await r.json() as Record<string, unknown> }; };
   it("sem batimento nenhum (CI, E2E, instalação nova) → 200 e worker 'unknown', como antes", async () => {
     const h = await health();
     expect(h.status).toBe(200);
@@ -26,12 +28,24 @@ describe("/api/health × batimento do worker", () => {
     await setBeat(minAgo(1));
     expect(await health()).toMatchObject({ status: 200, body: { ok: true, worker: "ok" } });
   });
-  it("batimento velho (passou do prazo de 10 min) → 503 e worker 'stale' — o UptimeRobot avisa o dono", async () => {
-    await setBeat(minAgo(11));
-    const h = await health();
-    expect(h.status).toBe(503);
-    expect(h.body).toMatchObject({ ok: false, db: "ok", worker: "stale" });
-    expect(JSON.stringify(h.body)).not.toMatch(/DATABASE_URL|postgres|secret|token/i);
+  it("batimento velho (passou do prazo padrão de 20 min): /api/health puro → 200 com worker 'stale' (os scripts seguem); ?worker=1 → 503 (UptimeRobot)", async () => {
+    await setBeat(minAgo(21));
+    const plain = await health();
+    expect(plain.status).toBe(200);
+    expect(plain.body).toMatchObject({ ok: true, db: "ok", worker: "stale" });
+    const strict = await health("?worker=1");
+    expect(strict.status).toBe(503);
+    expect(strict.body).toMatchObject({ ok: false, db: "ok", worker: "stale" });
+    expect(JSON.stringify(strict.body)).not.toMatch(/DATABASE_URL|postgres|secret|token/i);
+  });
+  it("revisão do #186, MÉDIA-1: o prazo padrão (20 min) fica acima do teto da transação de um job (10 min) — 15 min ainda é 'ok'", async () => {
+    await setBeat(minAgo(15));
+    expect(await health("?worker=1")).toMatchObject({ status: 200, body: { worker: "ok" } });
+  });
+  it("?worker=1 sem batimento nenhum (1ª subida) → 200 'unknown'; batimento recente → 200 'ok'", async () => {
+    expect(await health("?worker=1")).toMatchObject({ status: 200, body: { worker: "unknown" } });
+    await setBeat(minAgo(1));
+    expect(await health("?worker=1")).toMatchObject({ status: 200, body: { worker: "ok" } });
   });
 });
 
@@ -50,14 +64,24 @@ describe("prontidão WORKER_HEARTBEAT", () => {
     expect((await check())?.status).toBe("READY");
     expect((await check({ NODE_ENV: "production" }))?.status).toBe("WARNING");
   }, 60_000);   // a prontidão inteira roda a cada chamada
-  it("o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 10)", async () => {
-    await setBeat(minAgo(15));
-    expect((await check({ WORKER_HEARTBEAT_MAX_MINUTES: "20" }))?.status).toBe("READY");
-    expect((await check({ WORKER_HEARTBEAT_MAX_MINUTES: "1" }))?.status).toBe("WARNING");   // inválido → 10 → velho
+  it("o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 20)", async () => {
+    await setBeat(minAgo(25));
+    expect((await check({ WORKER_HEARTBEAT_MAX_MINUTES: "30" }))?.status).toBe("READY");
+    expect((await check({ WORKER_HEARTBEAT_MAX_MINUTES: "1" }))?.status).toBe("WARNING");   // inválido → 20 → velho
   }, 60_000);
 });
 
 describe("laço do worker", () => {
+  it("revisão do #186, BAIXA-2: com a gravação falhando, tenta no máximo 1 vez por minuto (não a cada job)", async () => {
+    const { heartbeatTicker } = await import("@/modules/ops/worker-heartbeat");
+    let calls = 0;
+    const beat = heartbeatTicker(async () => { calls++; throw new Error("banco fora"); });
+    const t0 = Date.now();
+    expect(await beat(new Date(t0))).toBe(false);
+    expect(await beat(new Date(t0 + 5_000))).toBe(false);
+    expect(await beat(new Date(t0 + 61_000))).toBe(false);
+    expect(calls).toBe(2);
+  });
   it("grava o batimento no máximo 1 vez por minuto e nunca lança", async () => {
     const { heartbeatTicker } = await import("@/modules/ops/worker-heartbeat");
     const beat = heartbeatTicker();

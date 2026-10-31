@@ -220,11 +220,22 @@ e-mail param** (saem do worker). O `/api/health` só testa o banco, e o monitor 
    `settings` `ops.worker_heartbeat` **antes de cada job**, no máximo uma vez por minuto (`src/modules/ops/worker-heartbeat.ts`). Gravar
    entre os jobs (e não num relógio à parte) faz um job **travado** também parar o batimento — é o caso da transação presa. Sem migration
    (a linha é criada na 1ª gravação; nenhuma tela lista essa chave).
-2. **Prazo:** `WORKER_HEARTBEAT_MAX_MINUTES` (padrão **10**, aceito de 3 a 120). O job mais longo tem teto de 90 s (limpeza LGPD); o laço
-   dá a volta a cada ~10 s.
-3. **`/api/health`** responde **503** com `worker: "stale"` quando o último batimento passou do prazo. O UptimeRobot, que já olha essa rota,
-   **manda o e-mail ao dono mesmo com o worker morto** (o alerta por e-mail da loja não sairia). Sem batimento nenhum ainda (instalação nova,
-   CI, E2E, demonstração — onde o worker não roda) → `worker: "unknown"` e 200, como antes. Banco fora → 503, como antes.
+2. **Prazo:** `WORKER_HEARTBEAT_MAX_MINUTES` (padrão **20**, aceito de 3 a 120). Revisão do #186, MÉDIA-1: acima do teto da transação de
+   um job (10 min, `runner.ts`) — um job lento e legítimo não vira "worker parado". O laço dá a volta a cada ~10 s; o batimento é tentado no
+   máximo 1×/min, também quando a gravação falha (BAIXA-2).
+3. **`/api/health`** — revisão do #186, ALTA-1, a opção mais segura:
+   - **`/api/health` puro** continua **200** com o banco ok (o corpo ganha `worker`: `ok` | `stale` | `unknown`). Ele é a trava do
+     `HEALTHCHECK` do Docker, do `infinity-atualizar` (espera o health), do `infinity-pagamento` (confere a loja depois de ligar/desligar) e
+     do `05-proxy.sh` (volta o nginx se o health não der 200). Com o 503 do worker ali, esses scripts diriam "loja fora do ar" e
+     **voltariam atrás com a loja de pé** — justo na hora de emergência. `config/__tests__/health-gates.test.ts` trava que nenhum deles use
+     o endereço estrito.
+   - **`/api/health?worker=1`** responde **503** quando o batimento passou do prazo. É o endereço do **UptimeRobot**: ele manda o e-mail ao
+     dono **mesmo com o worker morto** (o alerta por e-mail da loja não sairia). Passa pela mesma regra do nginx (`location = /api/health`,
+     sem senha de porta; conferido com nginx que o `?worker=1` chega ao app). Não depende de "palavra-chave" no monitor.
+   - Sem batimento nenhum ainda (instalação nova, CI, E2E, demonstração — onde o worker não roda) → `worker: "unknown"` e 200 nos dois.
+     Banco fora → 503 nos dois, como antes. Falha só ao LER o batimento → `unknown`, nunca "banco fora" (BAIXA-1).
+   - **Passo do dono depois do deploy:** no UptimeRobot, trocar o endereço do monitor para `https://<domínio>/api/health?worker=1`
+     (`IMPLANTACAO_SERVIDOR.md` §12, item 4). Até lá, o aviso de worker parado vem só da prontidão e do e-mail do item 5.
 4. **Prontidão** `WORKER_HEARTBEAT`: em dia → PRONTO; velho → BLOQUEADO em produção (AVISO fora); nenhum batimento → AVISO em produção
    (PRONTO fora: dev e testes não têm worker).
 5. **Alerta R-23 depois do fato.** Ao subir, o worker compara o último batimento com o prazo: se passou, grava o sinal
@@ -233,15 +244,19 @@ e-mail param** (saem do worker). O `/api/health` só testa o banco, e o monitor 
 6. **Checklist de deploy** (`IMPLANTACAO_SERVIDOR.md` §9): depois do `infinity-atualizar`, `curl -s https://<domínio>/api/health` tem de
    mostrar `"worker":"ok"` em até ~1 min.
 
-**Cenários de falha.** Worker para → em até 10 min o `/api/health` dá 503 → UptimeRobot avisa o dono; quando volta, chega o e-mail do R-23.
+**Cenários de falha.** Worker para → em até 20 min o `/api/health?worker=1` dá 503 → UptimeRobot avisa o dono; quando volta, chega o e-mail
+do R-23. Os scripts de deploy e emergência seguem funcionando (o `/api/health` puro continua 200 — ALTA-1 do #186).
 Job travado (transação presa) → o laço não chega ao próximo batimento → idem. Banco fora → 503 (como antes) e o batimento não grava. Dois
 workers (deploy sobreposto) → os dois gravam a mesma linha; vale o mais recente (correto: há worker vivo). Relógio do contêiner errado → o
 app e o worker leem o mesmo relógio do servidor. Gravação do batimento falha → o laço segue (nunca derruba os jobs); se continuar falhando,
 o batimento envelhece e acusa — do lado seguro. Parada proposital (`infinity-compose stop worker` em manutenção) → o UptimeRobot avisa: é o
-comportamento certo (a loja está sem reservas expirando nem busca de pagamento). Efeito colateral: com o worker parado, o `05-proxy.sh` e
-o `HEALTHCHECK` do contêiner veem o app "doente" (503) — mostra o problema; resolver o worker primeiro.
+comportamento certo (a loja está sem reservas expirando nem busca de pagamento). Voltar o código para uma versão sem o batimento e depois
+vir de novo para esta (rollback + avanço) → na 1ª subida pode chegar o e-mail "o worker ficou parado" mesmo com o worker rodando o tempo todo
+(a versão antiga não batia): ignorar se o rollback explicar (BAIXA-3).
 
 **Impacto.** `src/jobs/runner.ts` (grava no laço; sinal ao subir), `src/modules/ops/worker-heartbeat.ts` (novo), `src/app/api/health/route.ts`,
 `src/modules/ops/readiness.ts`, `src/modules/ops/ops-signals.ts` + `alert-email.ts` (sinal e texto). Sem migration, sem tela nova, sem dado
 pessoal. **Rollback:** reverter o commit; a linha `ops.worker_heartbeat` fica (inofensiva).
-**Testes primeiro:** `tests/db/worker-heartbeat.test.ts` (health, prontidão, batimento no laço com trava de 1 min, sinal ao subir).
+**Testes primeiro:** `tests/db/worker-heartbeat.test.ts` (health puro × `?worker=1`, prazo padrão de 20 min, prontidão, batimento no laço
+com trava de 1 min também na falha, sinal ao subir) e `config/__tests__/health-gates.test.ts` (Docker, atualizar, pagamento, 05-proxy e o
+smoke do CI usam o health puro).

@@ -1,10 +1,24 @@
-# RG-10 / R-185 — DEPOIS (banco _test descartável)
+# RG-10 / R-185 — DEPOIS da revisão do #186 (banco _test descartável)
  ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > sem batimento nenhum (CI, E2E, instalação nova) → 200 e worker 'unknown', como antes
  ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > batimento recente → 200 e worker 'ok'
- ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > batimento velho (passou do prazo de 10 min) → 503 e worker 'stale' — o UptimeRobot avisa o dono
+ ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > batimento velho (passou do prazo padrão de 20 min): /api/health puro → 200 com worker 'stale' (os scripts seguem); ?worker=1 → 503 (UptimeRobot)
+ ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > revisão do #186, MÉDIA-1: o prazo padrão (20 min) fica acima do teto da transação de um job (10 min) — 15 min ainda é 'ok'
+ ✓ tests/db/worker-heartbeat.test.ts > /api/health × batimento do worker > ?worker=1 sem batimento nenhum (1ª subida) → 200 'unknown'; batimento recente → 200 'ok'
  ✓ tests/db/worker-heartbeat.test.ts > prontidão WORKER_HEARTBEAT > em dia → READY; velho → BLOCKED em produção (AVISO fora); nenhum → AVISO só em produção
- ✓ tests/db/worker-heartbeat.test.ts > prontidão WORKER_HEARTBEAT > o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 10)
+ ✓ tests/db/worker-heartbeat.test.ts > prontidão WORKER_HEARTBEAT > o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 20)
+ ✓ tests/db/worker-heartbeat.test.ts > laço do worker > revisão do #186, BAIXA-2: com a gravação falhando, tenta no máximo 1 vez por minuto (não a cada job)
  ✓ tests/db/worker-heartbeat.test.ts > laço do worker > grava o batimento no máximo 1 vez por minuto e nunca lança
  ✓ tests/db/worker-heartbeat.test.ts > laço do worker > ao subir: batimento velho → sinal ops.worker_stalled (alerta R-23); recente ou nenhum → nada
- Test Files  1 passed (1)
-      Tests  7 passed (7)
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > Dockerfile consulta /api/health sem ?worker=
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > scripts/deploy/atualizar.sh consulta /api/health sem ?worker=
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > scripts/deploy/pagamento.sh consulta /api/health sem ?worker=
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > scripts/deploy/05-proxy.sh consulta /api/health sem ?worker=
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > scripts/ci/docker-image-smoke.sh consulta /api/health sem ?worker=
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > o nginx do 05-proxy.sh libera /api/health por casamento EXATO (o ?worker=1 do UptimeRobot passa pela mesma regra, sem senha de porta)
+ ✓ config/__tests__/health-gates.test.ts > travas de subida usam o /api/health PURO (o 503 do worker é só do UptimeRobot) > a rota só devolve 503 por worker velho no modo estrito (?worker=1)
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+
+# nginx: a regra 'location = /api/health' repassa a query (nginx:stable + eco local)
+puro:   /api/health
+worker: /api/health?worker=1

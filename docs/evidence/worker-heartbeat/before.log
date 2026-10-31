@@ -8,3 +8,13 @@
    × laço do worker > ao subir: batimento velho → sinal ops.worker_stalled (alerta R-23); recente ou nenhum → nada
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
       Tests  7 failed (7)
+
+# Revisão do #186 (ALTA-1, MÉDIA-1, BAIXA-2) — ANTES da correção, em 48cb015 + os testes novos
+   ✓ /api/health × batimento do worker > sem batimento nenhum (CI, E2E, instalação nova) → 200 e worker 'unknown', como antes
+   × /api/health × batimento do worker > batimento velho (passou do prazo padrão de 20 min): /api/health puro → 200 com worker 'stale' (os scripts seguem); ?worker=1 → 503 (UptimeRobot)
+   × /api/health × batimento do worker > revisão do #186, MÉDIA-1: o prazo padrão (20 min) fica acima do teto da transação de um job (10 min) — 15 min ainda é 'ok'
+   ✓ prontidão WORKER_HEARTBEAT > em dia → READY; velho → BLOCKED em produção (AVISO fora); nenhum → AVISO só em produção
+   ✓ prontidão WORKER_HEARTBEAT > o prazo vem de WORKER_HEARTBEAT_MAX_MINUTES (valor fora de 3..120 → padrão 20)
+   × laço do worker > revisão do #186, BAIXA-2: com a gravação falhando, tenta no máximo 1 vez por minuto (não a cada job)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 7 passed (10)
