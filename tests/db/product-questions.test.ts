@@ -232,6 +232,31 @@ describe("PR 2 — o cliente e a LGPD", () => {
     expect((await byNumber(r.number)).status).toBe("pending");
   });
 
+  it("B-1 r171: responder em particular tira o texto da pergunta na hora (fica só na conversa); a particular não tem 'Apagar' na conta", async () => {
+    const r = await ask(A.id); const q = await byNumber(r.number);
+    const out = await Q.moveQuestionToPrivate(agent, { id: q.id, version: q.version });
+    expect((await byNumber(r.number)).body).not.toContain(TEXT);
+    expect((await S.getCustomerCase(A.id, out.caseNumber))?.messages[0]).toMatchObject({ body: TEXT });
+    const mine = (await Q.listMyQuestions(A.id)).find((x) => x.number === r.number)!;
+    expect(mine).toMatchObject({ status: "private", canRemove: false, body: null, caseNumber: out.caseNumber });
+  });
+
+  it("B-2 r171: envios SIMULTÂNEOS do mesmo cliente não passam do limite de pendentes por produto", async () => {
+    await db.productQuestion.deleteMany({ where: { customerId: B.id } });
+    for (let i = 0; i < productQuestions.rate.pendingPerProductDb - 1; i++) await ask(B.id, { body: `Pergunta de teste número ${i + 1}?` });
+    await Promise.allSettled([1, 2, 3].map((n) => ask(B.id, { body: `Pergunta simultânea ${n}?` })));
+    expect(await db.productQuestion.count({ where: { customerId: B.id, status: "pending" } })).toBe(productQuestions.rate.pendingPerProductDb);
+    await db.productQuestion.deleteMany({ where: { customerId: B.id } });
+  });
+
+  it("B-4 r171: erro de formulário diz a causa — texto grande × página desatualizada", async () => {
+    const { askErrorMessage } = await import("@/modules/product-feedback/ask-errors");
+    const tooLong = await ask(A.id, { body: "x".repeat(2000) }).catch((e) => e);
+    expect(askErrorMessage(tooLong)).toMatch(/até 500 caracteres/);
+    const stale = await ask(A.id, { createKey: "nao-e-uuid" }).catch((e) => e);
+    expect(askErrorMessage(stale)).toMatch(/Recarregue a página/);
+  });
+
   it("guarda (§6): texto recusado/levado ao particular sai 90 dias depois da DECISÃO; publicada e recente ficam", async () => {
     const r1 = await ask(A.id); Q.resetQuestionLimitersForTests(A.id); const r2 = await ask(A.id, { body: "Tem garantia de quanto tempo?" }); Q.resetQuestionLimitersForTests(A.id);
     const r3 = await ask(A.id, { body: "Aceita varredura de 1/16 também?" });

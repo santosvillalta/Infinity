@@ -3,7 +3,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
-import { publicOfferPrice } from "@/modules/pricing/pricing.service";
+import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
 import { PageHeader, StatCard, FilterTabs, Input, Button, Badge, ButtonLink, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 
 /**
@@ -15,7 +15,9 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
   const user = await requireCurrentUser(); requirePermission(user, "products.write"); const sp = await searchParams;
   const offers = await db.productOffer.findMany({ where: { product: { deletedAt: null, ...(sp.q ? { OR: [{ name: { contains: sp.q, mode: "insensitive" } }, { sku: { contains: sp.q.toUpperCase() } }] } : {}) } },
     include: { product: { select: { sku: true, name: true, status: true } }, channelPrices: { where: { channel: { code: "site" } } }, listings: { select: { externalPriceCents: true, externalPromoPriceCents: true }, take: 1 } }, orderBy: [{ product: { sku: "asc" } }, { packQty: "asc" }] });
-  const rows = await Promise.all(offers.map(async (o) => ({ o, price: await publicOfferPrice(o.id) })));
+  // o preço de todas as opções de uma vez, com a mesma regra da loja (B-4 da revisão do #169)
+  const priceOf = await publicOfferPriceMany(offers.map((o) => o.id));
+  const rows = offers.map((o) => ({ o, price: priceOf.get(o.id) ?? null }));
   const filtro = sp.sem === "1" ? "sem" : sp.promo === "1" ? "promo" : "";
   const shown = filtro === "sem" ? rows.filter((r) => !r.price) : filtro === "promo" ? rows.filter((r) => r.price?.onSale) : rows;
   const semPreco = rows.filter((r) => !r.price).length; const emPromo = rows.filter((r) => r.price?.onSale).length;

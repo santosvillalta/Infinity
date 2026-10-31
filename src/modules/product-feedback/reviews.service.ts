@@ -32,6 +32,8 @@ type Tx = Prisma.TransactionClient;
 const DAY = 86_400_000;
 const limiter = createRateLimiter(cfg.rate.perHour);
 export function resetReviewLimitersForTests(customerId: string) { limiter.reset(`avaliacoes:${customerId}`); }
+/** M-2 da revisão do #180: motivo de ocultar só aparece quando há texto de fato (o cliente pode ter apagado o texto oculto). */
+const hasText = (b: string | null) => !!b && b !== REMOVED_TEXT;
 const isP2002 = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** "Marcos Teixeira" → "Marcos T."; um nome só → ele; sem nome → "Cliente da Infinity" (D-9). Só letras, nada de e-mail.
@@ -59,9 +61,11 @@ async function deliverKey(eventKey: string | null) {
  * Prova da compra: o pedido MAIS RECENTE da própria conta com este produto, entregue dentro do prazo. Pedido feito sem conta não vale
  * (mesmo com o e-mail igual — R-87); cancelado não vale; sem data de entrega conhecida não vale.
  */
+/** B-2 da revisão do #175: a prova olha os MESMOS pedidos da lista "Para avaliar" (o que aparece lá pode ser avaliado). */
+const PROOF_ORDERS = 50;
 async function proofOfPurchase(customerId: string, productId: string, now: Date) {
   const orders = await db.order.findMany({ where: { customerId, placedWithoutAccount: false, status: { not: "cancelled" }, items: { some: { productId } } },
-    orderBy: { placedAt: "desc" }, take: 20, select: { id: true, deliveredAt: true, shipments: { select: { deliveredAt: true } } } });
+    orderBy: { placedAt: "desc" }, take: PROOF_ORDERS, select: { id: true, deliveredAt: true, shipments: { select: { deliveredAt: true } } } });
   for (const o of orders) {
     const at = knownDeliveryAt(o.deliveredAt, o.shipments);
     if (at && now.getTime() - at.getTime() <= cfg.windowDays * DAY && at.getTime() <= now.getTime()) return { orderId: o.id, deliveredAt: at };
@@ -73,8 +77,10 @@ async function proofOfPurchase(customerId: string, productId: string, now: Date)
 async function writesToday(customerId: string, now: Date) {
   return db.auditLog.count({ where: { actorType: "customer", actorId: customerId, action: { in: ["product_review.created", "product_review.edited"] }, createdAt: { gte: new Date(now.getTime() - DAY) } } });
 }
-async function checkLimits(customerId: string, now: Date) {
+function checkBurst(customerId: string) {
   if (!limiter.hit(`avaliacoes:${customerId}`).allowed) throw new ValidationError("Muitas tentativas seguidas. Aguarde um pouco e tente de novo.", "body");
+}
+async function checkDaily(customerId: string, now: Date) {
   if ((await writesToday(customerId, now)) >= cfg.rate.writesPerDayDb) throw new ValidationError("Você chegou ao limite de avaliações e edições de hoje. Tente amanhã.", "body");
 }
 function bodyOrNull(raw: string | undefined): string | null {
@@ -100,6 +106,7 @@ export async function createReview(customerId: string, raw: unknown): Promise<{ 
   const i = createSchema.parse(raw);
   const existing = await db.productReview.findUnique({ where: { customerId_createKey: { customerId, createKey: i.createKey } }, select: { number: true } });
   if (existing) return { number: String(existing.number), created: false };
+  checkBurst(customerId);                                       // B-1 da revisão do #175: a rajada conta ANTES das consultas da prova de compra
   if (!(await productReviewsEnabled())) throw new ValidationError("As avaliações ainda não estão abertas na loja.", "rating");
   const body = bodyOrNull(i.body);
   const product = await findPublicProductRef(i.productSlug);
@@ -109,7 +116,7 @@ export async function createReview(customerId: string, raw: unknown): Promise<{ 
   if (!proof) throw new ValidationError("Só quem comprou este produto pela sua conta e já recebeu pode avaliar (até 1 ano depois da entrega).", "rating");
   if (await db.productReview.findFirst({ where: { customerId, productId: product.id, status: "published" }, select: { id: true } }))
     throw new ValidationError("Você já avaliou este produto. Para mudar, edite a sua avaliação em \"Avaliações\" na sua conta.", "rating");
-  await checkLimits(customerId, now);
+  await checkDaily(customerId, now);
   const me = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true } });
   const id = randomUUID();
   try {
@@ -142,17 +149,21 @@ export async function editMyReview(customerId: string, raw: unknown) {
   if (!r) throw new NotFoundError("Avaliação");                                                   // dono primeiro: alheia = não encontrada
   const body = bodyOrNull(i.body);
   const now = new Date();
-  await checkLimits(customerId, now);
+  checkBurst(customerId); await checkDaily(customerId, now);
   const me = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true } });
   await db.$transaction(async (tx) => {
     const [cur] = await tx.$queryRaw<{ version: number; status: string; body: string | null; text_hidden_reason: string | null }[]>`SELECT version, status, body, text_hidden_reason FROM product_reviews WHERE id = ${r.id}::uuid AND customer_id = ${customerId}::uuid FOR UPDATE`;
     if (!cur || cur.status !== "published") throw new NotFoundError("Avaliação");
     if (cur.version !== i.version) throw new ConflictError("A avaliação mudou desde que você abriu a página. Recarregue e tente de novo.", "version");
-    const textChangedWhileHidden = !!cur.text_hidden_reason && body !== cur.body;
+    // B-1 da revisão do #176 + M-2 da do #180: apagar o texto oculto NÃO desfaz o ocultar (só a equipe desfaz) — senão "apagar e escrever de
+    // novo" poria o texto no ar sem ninguém ver. O motivo sem texto não aparece em lugar nenhum (a leitura só mostra motivo quando há texto).
+    const textRemovedWhileHidden = !!cur.text_hidden_reason && body === null;
+    const textChangedWhileHidden = !!cur.text_hidden_reason && body !== null && body !== cur.body;
     await tx.productReview.update({ where: { id: r.id }, data: { rating: i.rating, body, displayName: reviewDisplayName(me.name, !!i.anonymous), editedAt: now,
       version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "customer", actorId: customerId, action: "product_review.edited", entityType: "product_review", entityId: r.id,
-      after: { rating: i.rating, hasText: !!body, ...(textChangedWhileHidden ? { textChangedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}) } }, tx);
+      after: { rating: i.rating, hasText: !!body, ...(textChangedWhileHidden ? { textChangedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}),
+        ...(textRemovedWhileHidden ? { textRemovedWhileHidden: true, hiddenReason: cur.text_hidden_reason } : {}) } }, tx);
   });
 }
 
@@ -172,7 +183,7 @@ export async function removeMyReview(customerId: string, numberRaw: string) {
 /** Produtos que a pessoa recebeu (pela conta, no prazo) e ainda não avaliou — para "Avaliações" na conta. */
 export async function reviewableProducts(customerId: string, now = new Date()) {
   if (!(await productReviewsEnabled())) return [];
-  const orders = await db.order.findMany({ where: { customerId, placedWithoutAccount: false, status: { not: "cancelled" } }, orderBy: { placedAt: "desc" }, take: 50,
+  const orders = await db.order.findMany({ where: { customerId, placedWithoutAccount: false, status: { not: "cancelled" } }, orderBy: { placedAt: "desc" }, take: PROOF_ORDERS,
     select: { number: true, deliveredAt: true, shipments: { select: { deliveredAt: true } },
       items: { select: { product: { select: { id: true, name: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } } } } } });
   const reviewed = new Set((await db.productReview.findMany({ where: { customerId, status: "published" }, select: { productId: true } })).map((r) => r.productId));
@@ -195,7 +206,7 @@ export async function listMyReviews(customerId: string) {
     select: { number: true, rating: true, body: true, displayName: true, textHiddenReason: true, replyBody: true, version: true, createdAt: true,
       product: { select: { name: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } } } });
   return rows.map((r) => ({ number: String(r.number), rating: r.rating, body: r.body, anonymous: r.displayName === REVIEW_ANON_NAME, version: r.version, createdAt: r.createdAt,
-    hiddenReason: hideReasonLabel(r.textHiddenReason), reply: r.replyBody, productName: r.product.name, thumb: toThumb(r.product),
+    hiddenReason: hasText(r.body) ? hideReasonLabel(r.textHiddenReason) : null, reply: r.replyBody, productName: r.product.name, thumb: toThumb(r.product),
     productSlug: r.product.status === publicWhere.status && !r.product.deletedAt ? r.product.slug : null }));
 }
 
@@ -233,6 +244,8 @@ export async function hideReviewText(user: SessionUser, raw: unknown) {
     const r = await lock(tx, i.id, i.version);
     if (!r.body || r.body === REMOVED_TEXT) throw new ValidationError("Esta avaliação não tem texto para ocultar (só a nota, que sempre conta).", "reason");
     const now = new Date();
+    // B-3 da revisão do #176 (conferido): a hora do ocultar e a da auditoria vêm do MESMO relógio — o do app. O `created_at` da auditoria é
+    // preenchido pelo Prisma (`@default(now())`) no processo do app, não pelo banco (teste "B-3 r176")
     await tx.productReview.update({ where: { id: r.id }, data: { textHiddenReason: i.reason, textHiddenAt: now, textHiddenById: user.id, version: { increment: 1 }, updatedAt: now } });
     await audit({ actorType: "user", actorId: user.id, action: "product_review.text_hidden", entityType: "product_review", entityId: r.id, before: { hidden: r.text_hidden_reason }, after: { hidden: i.reason } }, tx);
     if (r.customer_id) { key = `review.text_hidden:${r.id}:${now.getTime()}`; await enqueue(tx, key, "review_text_hidden", "product_review", r.id, now); }
@@ -257,7 +270,7 @@ export const reviewQueueFilter = z.object({
 });
 const TAB: Record<"todas" | "sem-resposta" | "notas-baixas" | "texto-oculto", Prisma.ProductReviewWhereInput> = {
   todas: { status: "published" }, "sem-resposta": { status: "published", replyBody: null }, "notas-baixas": { status: "published", rating: { lte: 2 } },
-  "texto-oculto": { status: "published", textHiddenReason: { not: null } },
+  "texto-oculto": { status: "published", textHiddenReason: { not: null }, AND: [{ body: { not: null } }, { body: { not: REMOVED_TEXT } }] },
 };
 
 export async function listReviewsForStaff(user: SessionUser, raw: unknown) {
@@ -273,7 +286,7 @@ export async function listReviewsForStaff(user: SessionUser, raw: unknown) {
   ]);
   const edited = await textEditedAfterHidden(rows);
   return { filter: f, total, pages: Math.max(1, Math.ceil(total / cfg.queuePageSize)), counts: Object.fromEntries(counts) as Record<keyof typeof TAB, number>,
-    items: rows.map((r) => ({ id: r.id, number: String(r.number), rating: r.rating, body: r.body, displayName: r.displayName, hiddenReason: hideReasonLabel(r.textHiddenReason),
+    items: rows.map((r) => ({ id: r.id, number: String(r.number), rating: r.rating, body: r.body, displayName: r.displayName, hiddenReason: hasText(r.body) ? hideReasonLabel(r.textHiddenReason) : null,
       hiddenAt: r.textHiddenAt, hiddenBy: r.textHiddenBy?.name ?? null, reply: r.replyBody, replyAt: r.replyAt, edited: !!r.editedAt, version: r.version, createdAt: r.createdAt,
       editedAfterHidden: edited.has(r.id),
       orderNumber: r.order ? String(r.order.number) : null, hasCustomer: !!r.customerId,
@@ -321,7 +334,9 @@ export async function reviewsForJsonLd(slug: string) {
   // sem nome ("Cliente da Infinity") fica fora da lista `review` — o Google pede nome de pessoa — e continua na média (r175)
   const rows = await db.productReview.findMany({ where: { status: "published", textHiddenReason: null, body: { not: null }, displayName: { not: REVIEW_ANON_NAME }, product: { slug, ...publicWhere } },
     orderBy: { createdAt: "desc" }, take: cfg.jsonLdReviews, select: { rating: true, body: true, displayName: true, createdAt: true } });
-  return { average: s.average, count: s.count, reviews: rows.filter((r) => r.body && r.body !== REMOVED_TEXT).map((r) => ({ rating: r.rating, body: r.body!, author: r.displayName, date: r.createdAt })) };
+  // B-4 da revisão do #176: `reviewCount` = avaliações com texto VISÍVEL (com ou sem nome); `ratingCount` = todas as notas
+  const textCount = await db.productReview.count({ where: { status: "published", textHiddenReason: null, AND: [{ body: { not: null } }, { body: { not: REMOVED_TEXT } }], product: { slug, ...publicWhere } } });
+  return { average: s.average, count: s.count, textCount, reviews: rows.filter((r) => r.body && r.body !== REMOVED_TEXT).map((r) => ({ rating: r.rating, body: r.body!, author: r.displayName, date: r.createdAt })) };
 }
 
 // =============================================================================================== CONVITE (D-7)
@@ -360,10 +375,33 @@ export async function sendReviewInvites(now = new Date(), batch: number = cfg.in
 }
 
 // =============================================================================================== LGPD
-/** Exclusão da conta (DENTRO da transação da anonimização): a avaliação publicada fica SEM vínculo, como "Cliente da Infinity" (D-8). */
-export async function anonymizeCustomerReviews(tx: Tx, customerId: string, now: Date) {
+/** Tira o nome (completo, o primeiro e os sobrenomes, palavra inteira, sem diferenciar maiúsculas) de um texto — B-5 da revisão do #175. Linear (V-52). */
+export function scrubName(text: string, fullName: string | null | undefined): string {
+  const full = String(fullName ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  let out = text.normalize("NFC");
+  // completo, primeiro nome e sobrenomes com 4+ letras (B-2 da revisão do #180: "Dona Souza"; "da", "dos" ficam de fora)
+  const parts = full.split(" ");
+  for (const n of [full, parts[0] ?? "", ...parts.slice(1).filter((p) => p.length >= 4)]) {
+    if (n.length < 3) continue;
+    const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "giu"), "cliente");
+  }
+  return out;
+}
+
+/**
+ * Exclusão da conta (DENTRO da transação da anonimização): a avaliação publicada fica SEM vínculo, como "Cliente da Infinity" (D-8).
+ * B-5 da revisão do #175: a resposta PÚBLICA da loja que cita o nome da pessoa perde o nome (vira "cliente"). `customerName` é lido ANTES
+ * de o cadastro ser apagado.
+ */
+export async function anonymizeCustomerReviews(tx: Tx, customerId: string, now: Date, customerName?: string | null) {
+  let respostas = 0;
+  if (customerName) for (const rv of await tx.productReview.findMany({ where: { customerId, replyBody: { not: null } }, select: { id: true, replyBody: true } })) {
+    const clean = scrubName(rv.replyBody!, customerName);
+    if (clean !== rv.replyBody) { await tx.productReview.update({ where: { id: rv.id }, data: { replyBody: clean } }); respostas++; }
+  }
   const r = await tx.productReview.updateMany({ where: { customerId }, data: { customerId: null, orderId: null, displayName: REVIEW_ANON_NAME, updatedAt: now } });
-  return { avaliacoesDesvinculadas: r.count };
+  return { avaliacoesDesvinculadas: r.count, respostasSemNome: respostas };
 }
 
 /** Cópia dos dados: as avaliações da própria pessoa. */

@@ -22,7 +22,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { costAt, bundleCostAt } from "@/modules/costs/costs.service";
 import { getMinMarginPercent, getTaxRatePercent } from "@/modules/settings/settings.service";
-import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
+import { resolveUnitPrice, PriceUnavailableError, promotionApplies } from "@/modules/pricing/pricing.service";
 import { pricingConfig } from "@config/pricing";
 import { promotionLimits as L, PROMOTION_STATUS, type PromotionStatus } from "@config/promotions";
 import { discountRatio, promoUnitPrice, statusOf, validateWindow } from "./promotion-model";
@@ -153,7 +153,8 @@ export async function previewPromotion(user: SessionUser, raw: unknown, opts: { 
   const fee = site ? await db.channelFeeRule.findFirst({ where: { channelId: site.id, validFrom: { lte: at } }, orderBy: { validFrom: "desc" } }) : null;
   const ml = await db.marketplaceListing.findMany({ where: { productId: { in: productIds }, externalPriceCents: { not: null } }, select: { productId: true, offerId: true, externalPriceCents: true } });
   const prodCategory = new Map((await db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, categoryId: true } })).map((p) => [p.id, p.categoryId]));
-  const touches = (o: (typeof overlapping)[number], pid: string) => o.scope === "all" || (o.scope === "category" && o.categoryId === prodCategory.get(pid)) || (o.scope === "products" && o.items.some((x) => x.productId === pid));
+  // a MESMA regra do preço cobrado (R-157; M-1 da revisão do #170): prévia e checkout não podem seguir textos diferentes
+  const touches = (o: (typeof overlapping)[number], pid: string) => promotionApplies(o, { id: pid, categoryId: prodCategory.get(pid) ?? null });
 
   const rows: ImpactRow[] = []; let withoutPrice = 0;
   for (const o of offers) {

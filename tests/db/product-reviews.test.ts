@@ -197,13 +197,21 @@ describe("PR 3 — loja, Google e a equipe", () => {
   it("dados do Google: sem nome não entra na lista de avaliações (conta na média); depois de ocultar, o texto não vai e a nota fica", async () => {
     const a = await buyer(); await delivered(a); const ra = await review(a.id, { rating: 4, body: "Texto com nome escolhido." });
     const b = await buyer(); await delivered(b); await review(b.id, { rating: 2, body: "Texto sem nome.", anonymous: "1" });
+    const c = await buyer(); await delivered(c); await review(c.id, { rating: 5, body: "" });                        // só a nota
     let ld = await jsonLd();
-    expect(ld.aggregateRating).toMatchObject({ ratingCount: 2 });
+    // B-4 r176: ratingCount = todas as notas; reviewCount = avaliações com texto VISÍVEL
+    expect(ld.aggregateRating).toMatchObject({ ratingCount: 3, reviewCount: 2 });
     expect((ld.review as { author: { name: string } }[]).map((x) => x.author.name)).toEqual(["Marcos T."]);
     const row = await byNumber(ra.number);
     await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
     ld = await jsonLd();
-    expect(ld.aggregateRating).toMatchObject({ ratingCount: 2, ratingValue: "3.0" });
+    expect(ld.aggregateRating).toMatchObject({ ratingCount: 3, reviewCount: 1, ratingValue: "3.7" });
+    // nenhum texto visível: reviewCount some (nunca 0); ratingCount continua
+    const rb = await db.productReview.findFirstOrThrow({ where: { customerId: b.id } });
+    await R.hideReviewText(agent, { id: rb.id, reason: "off_topic", version: rb.version });
+    ld = await jsonLd();
+    expect(ld.aggregateRating).toMatchObject({ ratingCount: 3 });
+    expect(ld.aggregateRating).not.toHaveProperty("reviewCount");
     expect(ld.review).toBeUndefined();
     expect(JSON.stringify(ld)).not.toContain("Texto com nome escolhido");
   });
@@ -277,13 +285,18 @@ describe("PR 3 — o cliente, o convite e a LGPD", () => {
 
   it("exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui", async () => {
     const a = await buyer("Paula Souza"); const o = await delivered(a); const r = await review(a.id, { rating: 3 });
+    // B-5 r175: a resposta da loja cita o nome da pessoa — na exclusão, o nome sai da resposta
+    const rr = await byNumber(r.number);
+    await R.replyToReview(agent, { id: rr.id, reply: "Obrigado, Paula Souza! PAULA, qualquer coisa chame o atendimento. Dona Souza, até mais.", version: rr.version });
     // a exclusão espera o prazo de arrependimento depois da entrega (regra da LGPD L3): entrega há 30 dias
     const old = new Date(Date.now() - 30 * 86_400_000);
     await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: old } });
     const e = await buildPrivacyExport(a.email, new Date(), { view: "account" });
     expect(((e!.arquivo as unknown as { avaliacoes: { nota: number }[] }).avaliacoes)[0]).toMatchObject({ nota: 3 });
-    expect(await executeAnonymization({ email: a.email, operador: "Teste PR3", pedido: "PR3-1", identidade: "codigo-no-email-cadastrado" })).toMatchObject({ status: "done" });
+    // B-2 da revisão do #180: o operador vê quantas respostas perderam o nome; o sobrenome sozinho ("Dona Souza") também sai
+    expect(await executeAnonymization({ email: a.email, operador: "Teste PR3", pedido: "PR3-1", identidade: "codigo-no-email-cadastrado" })).toMatchObject({ status: "done", counts: { respostasSemNome: 1 } });
     expect(await byNumber(r.number)).toMatchObject({ customerId: null, orderId: null, displayName: REVIEW_ANON_NAME, rating: 3, status: "published" });
+    expect((await byNumber(r.number)).replyBody).toBe("Obrigado, cliente! cliente, qualquer coisa chame o atendimento. Dona cliente, até mais.");
     expect((await reviewSummary(slug)).count).toBe(1);
   });
 
@@ -297,5 +310,99 @@ describe("PR 3 — o cliente, o convite e a LGPD", () => {
     try { await runRetention({}); } finally { process.env.PRIVACY_RETENTION = prev; }
     expect(await byNumber(r.number)).toMatchObject({ body: REMOVED_TEXT, rating: 5 });
     expect((await byNumber(r2.number)).body).toBe("Texto visível que fica.");
+  });
+});
+
+describe("Acompanhamento — baixas das revisões r175 e r176", () => {
+  it("B-1 r175: sem compra, quem martela o envio é barrado pela rajada ANTES das consultas da prova de compra", async () => {
+    const a = await buyer();
+    const msgs: string[] = [];
+    for (let i = 0; i <= cfg.rate.perHour.max; i++) msgs.push(await review(a.id).then(() => "ok", (e: Error) => e.message));
+    expect(msgs.slice(0, cfg.rate.perHour.max).every((m) => /Só quem comprou/.test(m))).toBe(true);
+    expect(msgs[cfg.rate.perHour.max]).toMatch(/Muitas tentativas/);
+  });
+
+  it("B-1 r176 + M-2 r180: cliente APAGA o texto oculto → sem motivo pendurado na loja/conta/painel; ESCREVER de novo continua oculto e avisa a equipe", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 2, body: "Fala com o Zé do balcão." });
+    let row = await byNumber(r.number);
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 2, body: "", version: row.version });
+    // o ocultar CONTINUA no banco (só a equipe desfaz); a leitura não mostra motivo de um texto que não existe
+    expect(await byNumber(r.number)).toMatchObject({ body: null, textHiddenReason: "off_topic" });
+    expect(await R.hiddenTextEditedCount()).toBe(0);
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ body: null, hiddenReason: null, rating: 2 });
+    expect((await R.listMyReviews(a.id))[0]).toMatchObject({ body: null, hiddenReason: null });
+    expect((await R.listReviewsForStaff(agent, {})).items.find((i) => i.id === row.id)).toMatchObject({ hiddenReason: null, editedAfterHidden: false });
+    expect((await R.listReviewsForStaff(agent, { ver: "texto-oculto" })).items.some((i) => i.id === row.id)).toBe(false);
+    const log = await db.auditLog.findFirst({ where: { action: "product_review.edited", entityId: row.id }, orderBy: { createdAt: "desc" } });
+    expect(log?.after).toMatchObject({ textRemovedWhileHidden: true });
+    // o atalho da r180: apagar e escrever de novo NÃO põe o texto no ar — fica oculto e acende o aviso
+    row = await byNumber(r.number); R.resetReviewLimitersForTests(a.id);
+    await R.editMyReview(a.id, { number: r.number, rating: 2, body: "Agora escrevo outra coisa.", version: row.version });
+    expect((await publicReviews(slug)).items[0]).toMatchObject({ body: null, hiddenReason: "assunto fora do produto" });
+    expect(await R.hiddenTextEditedCount()).toBe(1);
+  });
+
+  it("B-3 r176 (conferido): a hora do ocultar e a da auditoria vêm do MESMO relógio (o do app) — o aviso compara as duas sem desvio", async () => {
+    const a = await buyer(); await delivered(a); const r = await review(a.id, { body: "Texto para ocultar." });
+    const row = await byNumber(r.number);
+    const t0 = Date.now();
+    await R.hideReviewText(agent, { id: row.id, reason: "off_topic", version: row.version });
+    const t1 = Date.now();
+    const log = await db.auditLog.findFirstOrThrow({ where: { action: "product_review.text_hidden", entityId: row.id } });
+    const hiddenAt = (await byNumber(r.number)).textHiddenAt!.getTime();
+    // as duas dentro da janela medida pelo relógio do app, e a auditoria (gravada depois) nunca antes do ocultar. B-1 da revisão do #180: com
+    // banco e app na mesma máquina, um `now()` do banco também passaria aqui — a prova de fato é o código (`audit()` não passa `createdAt`; o
+    // schema usa `@default(now())`, que o Prisma preenche no processo do app). Este teste pega a quebra óbvia (ordem/janela), não a sutil.
+    for (const t of [hiddenAt, log.createdAt.getTime()]) { expect(t).toBeGreaterThanOrEqual(t0); expect(t).toBeLessThanOrEqual(t1); }
+    expect(log.createdAt.getTime()).toBeGreaterThanOrEqual(hiddenAt);
+  });
+
+  it("B-4 r175: avaliação apagada pelo cliente perde conta, pedido e nome 90 dias depois (guarda); a recente e a publicada ficam", async () => {
+    const a = await buyer(); await delivered(a); const r1 = await review(a.id); await R.removeMyReview(a.id, r1.number);
+    const b = await buyer(); await delivered(b); const r2 = await review(b.id); await R.removeMyReview(b.id, r2.number);
+    const c = await buyer(); await delivered(c); const r3 = await review(c.id);
+    await db.productReview.update({ where: { number: BigInt(r1.number) }, data: { updatedAt: new Date(Date.now() - 120 * 86_400_000) } });
+    const prev = process.env.PRIVACY_RETENTION; process.env.PRIVACY_RETENTION = "on";
+    try { await runRetention({}); } finally { process.env.PRIVACY_RETENTION = prev; }
+    expect(await byNumber(r1.number)).toMatchObject({ customerId: null, orderId: null, displayName: REVIEW_ANON_NAME, status: "removed" });
+    expect(await byNumber(r2.number)).toMatchObject({ customerId: b.id, status: "removed" });
+    expect(await byNumber(r3.number)).toMatchObject({ customerId: c.id, status: "published" });
+  });
+
+  it("B-9 r175 (a): produto despublicado — loja, resumo e Google não mostram as avaliações dele", async () => {
+    const a = await buyer(); await delivered(a); await review(a.id, { body: "Visível enquanto o produto está à venda." });
+    expect((await reviewSummary(slug)).count).toBe(1);
+    await db.product.update({ where: { id: ctx.productId }, data: { status: "draft" } });
+    try {
+      expect((await reviewSummary(slug)).count).toBe(0);
+      expect((await publicReviews(slug)).items).toEqual([]);
+      expect(await R.reviewsForJsonLd(slug)).toBeNull();
+    } finally { await db.product.update({ where: { id: ctx.productId }, data: { status: "active" } }); }
+  });
+
+  it("B-9 r175 (d): nome exibido — primeiro nome + inicial, só letras, limite de tamanho, vazio vira 'Cliente da Infinity'", () => {
+    expect(R.reviewDisplayName("Ana", false)).toBe("Ana");
+    expect(R.reviewDisplayName("ana maria da silva", false)).toBe("ana S.");
+    expect(R.reviewDisplayName("João2 <b>Pé</b> ana@x.com", false)).not.toMatch(/[<>@0-9]/);
+    expect(R.reviewDisplayName("", false)).toBe(REVIEW_ANON_NAME);
+    expect(R.reviewDisplayName("1234 5678", false)).toBe(REVIEW_ANON_NAME);
+    expect(R.reviewDisplayName("A".repeat(80) + " Souza", false).length).toBeLessThanOrEqual(33);
+    expect(R.reviewDisplayName("Marcos Teixeira", true)).toBe(REVIEW_ANON_NAME);
+  });
+
+  it("B-9 r175 (e, f): convite não vai a conta excluída nem a pedido feito sem conta; o e-mail não leva nome, e-mail nem texto", async () => {
+    const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
+    const setOld = async (orderId: string) => { await db.order.update({ where: { id: orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId }, data: { deliveredAt: old } }); };
+    const ok = await buyer("Bianca Moreira"); await setOld((await delivered(ok)).orderId);
+    const gone = await buyer(); await setOld((await delivered(gone)).orderId); await db.customer.update({ where: { id: gone.id }, data: { deletedAt: new Date() } });
+    const guest = await buyer(); const og = await delivered(guest); await setOld(og.orderId); await db.order.update({ where: { id: og.orderId }, data: { placedWithoutAccount: true } });
+    for (let i = 0; i < 20 && (await R.sendReviewInvites(new Date(), 50)).invited; i++);
+    const inv = mail.sent.filter((m) => /Como foi sua compra/.test(m.subject));
+    expect(inv.some((m) => m.to === ok.email)).toBe(true);
+    expect(inv.some((m) => m.to === gone.email || m.to === guest.email)).toBe(false);
+    const m = inv.find((x) => x.to === ok.email)!;
+    expect(`${m.subject} ${m.text} ${m.html ?? ""}`).not.toMatch(/Bianca|Moreira|comprador\.av/);
   });
 });

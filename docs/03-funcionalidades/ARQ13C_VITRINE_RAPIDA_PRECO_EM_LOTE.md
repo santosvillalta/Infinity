@@ -10,7 +10,8 @@ Toca PREÇO (só o que a loja MOSTRA), por isso segue o rito de dinheiro do `CLA
   nos filtros de faixa de preço e em "só disponíveis" isso valia para TODOS os produtos ativos, a cada visita. Agora a lista pede todos
   os preços de uma vez: `publicOfferPriceMany` (`src/modules/pricing/pricing.service.ts`), um número fixo de consultas por lista (~7: o Prisma busca cada
   relação — produto, faixas, itens da promoção — numa consulta à parte; B-1 da revisão do #169). Junto com o estoque
-  em lote do 13-b, uma lista custa ~9 consultas, independente do número de cartões.
+  em lote do 13-b, uma lista custa ~14 consultas (~7 de preço + ~7 de estoque), um número FIXO, que não cresce com o número de
+  cartões (B-1 da revisão do #170).
 - **Uma regra só.** A escolha do preço (precedência de `config/pricing.ts`: promoção > faixa > atacado > preço promocional > regular)
   saiu de dentro de `resolveUnitPrice` para a função pura `pickUnitPrice`, com o mesmo texto. `resolveUnitPrice` (carrinho, checkout,
   orçamento) continua lendo do banco do mesmo jeito e chama a mesma função. Nada do que o cliente PAGA passou a usar o lote.
@@ -48,6 +49,14 @@ condição vira "qualquer promoção de categoria". Vale para a vitrine E para o
 uma categoria que não é a do produto. Categoria não é obrigatória para publicar (`publicationChecklist`: `required: false`). O lote
 preserva o comportamento de hoje de propósito (o pedido era preço idêntico), e o teste `arq13c-price-many` trava o valor atual. A
 correção muda preço cobrado: virou o **R-157** (decisão da coordenação: corrigir num PR separado).
+
+## Arq. 13-d (acompanhamento das revisões do #169 e do #170)
+
+- **M-1 do #170:** a prévia de impacto da tela de promoções usa `promotionApplies` (a regra do preço cobrado), não uma cópia.
+- **B-4 do #169:** o painel de Preços e a lista de produtos do painel pedem preço (e a lista, também estoque) em lote; teste de
+  equivalência com a conta antiga em `tests/db/arq13d-painel-lote.test.ts`.
+- **B-3 do #170:** promoções vigentes vêm em ordem estável (início mais recente, depois menor id). O VALOR cobrado nunca dependeu disso
+  (vence o menor preço); com duas promoções de mesmo início e mesmo preço final, agora fica definido qual vai para o item do pedido.
 
 ## Rollback
 
