@@ -18,13 +18,15 @@ import { getStock } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity } from "@/modules/catalog/offer-availability";
 import { getSetting } from "@/modules/settings/settings.service";
 import { baseUnitLabels } from "@config/labels";
+import { quantityLimits } from "@config/quantity-limits";
+import { formatBRL } from "@/lib/money";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
 export const CART_COOKIE = "infinity_cart";
 const CART_TTL_DAYS = 30;
 
-export type CartProblem = { code: "product_inactive" | "offer_inactive" | "no_price" | "out_of_stock" | "insufficient_stock" | "below_min" | "step_mismatch"; message: string; suggestedQuantity?: number };
+export type CartProblem = { code: "product_inactive" | "offer_inactive" | "no_price" | "out_of_stock" | "insufficient_stock" | "below_min" | "step_mismatch" | "over_limit"; message: string; suggestedQuantity?: number };
 export type CartLine = {
   offerId: string; productSlug: string; productName: string; offerLabel: string; imageUrl: string | null;
   quantity: number; unitPriceCents: number | null; regularUnitPriceCents: number | null; onSale: boolean; lineTotalCents: number;
@@ -42,7 +44,9 @@ export type CartView = {
   problems: CartProblem[]; checkoutReady: boolean; minOrderCents: number;
 };
 
-const quantitySchema = z.number().int().positive().max(100_000);
+const quantitySchema = z.number().int().positive().max(quantityLimits.maxPerLine);
+/** RG-5: o valor de UMA linha cabe no inteiro do banco (e em 50 linhas cheias) — mensagem clara em vez de erro cru no pedido. */
+const overLineLimitMessage = () => `Esta compra passa do valor máximo para uma linha do pedido online (${formatBRL(quantityLimits.maxLineTotalCents)}). Para quantidades assim, peça um orçamento.`;
 /** "pacote(s)" em pack, "unidade(s)" em oferta unitária — a mesma contagem de `cart_items.quantity`. */
 const offerNoun = (packQty: number, n: number) => (packQty > 1 ? (n === 1 ? "pacote" : "pacotes") : n === 1 ? "unidade" : "unidades");
 const offerIdSchema = z.string().uuid();
@@ -83,6 +87,8 @@ export async function getCart(token: string, customerId: string | null = null): 
       if (!(e instanceof PriceUnavailableError)) throw e;
       if (!problems.some((x) => x.code === "below_min" || x.code === "step_mismatch" || x.code === "offer_inactive")) problems.push({ code: "no_price", message: "Este item está sob consulta no momento. Fale conosco para um orçamento." });
     }
+
+    if (unitPriceCents !== null && unitPriceCents * item.quantity > quantityLimits.maxLineTotalCents) problems.push({ code: "over_limit", message: overLineLimitMessage() });
 
     const stock = await getStock(p.id);
     const needed = item.quantity * offer.packQty;
@@ -130,8 +136,10 @@ async function assertAddable(offerId: string, quantity: number) {
   if (!offer.isActive) throw new ValidationError("Esta opção de embalagem não está disponível.", "offer");
   if (quantity < offer.minQty) throw new ValidationError(`A quantidade mínima é ${offer.minQty}.`, "quantity");
   if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError(`A quantidade deve variar de ${offer.qtyStep} em ${offer.qtyStep}.`, "quantity");
-  try { await resolveUnitPrice({ offerId, channelCode: "site", quantity }); }
+  let priced;
+  try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }); }
   catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
+  if (priced.unitPriceCents * quantity > quantityLimits.maxLineTotalCents) throw new ValidationError(overLineLimitMessage(), "quantity");
   if (!offer.product.allowBackorder) {
     const stock = await getStock(offer.product.id);
     const max = Math.floor(stock.available / offer.packQty);
@@ -159,7 +167,7 @@ export async function addItem(token: string, customerId: string | null, rawOffer
 /** Define a quantidade exata (0 remove). */
 export async function setQuantity(token: string, rawOfferId: unknown, rawQuantity: unknown) {
   const offerId = offerIdSchema.parse(rawOfferId);
-  const quantity = z.number().int().min(0).max(100_000).parse(Number(rawQuantity));
+  const quantity = z.number().int().min(0).max(quantityLimits.maxPerLine).parse(Number(rawQuantity));
   const cart = await db.cart.findUnique({ where: { sessionToken: token } });
   if (!cart) throw new NotFoundError("Carrinho");
   if (quantity === 0) { await db.cartItem.deleteMany({ where: { cartId: cart.id, offerId } }); return; }

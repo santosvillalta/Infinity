@@ -34,6 +34,17 @@ export class PriceUnavailableError extends ValidationError {
   constructor(reason: string) { super(`Preço indisponível: ${reason}`, "price"); this.name = "PriceUnavailableError"; }
 }
 
+/**
+ * RG-3: preço final de R$ 0,00 NUNCA é vendido. Quando a regra de preço escolhe 0 (promoção "R$ X off" maior que o preço, 100% off), a opção
+ * fica "sob consulta" — a MESMA resposta da vitrine, da página, do carrinho e do checkout (a regra está em `pickUnitPrice`).
+ */
+export class ZeroPriceError extends PriceUnavailableError {
+  constructor(public readonly promotionName: string | null) {
+    super(promotionName ? `preço final zerado (R$ 0,00) pela promoção "${promotionName}" — a opção fica sob consulta até ajustar o preço ou a promoção` : "preço final zerado (R$ 0,00) — a opção fica sob consulta até ajustar o preço");
+    this.name = "ZeroPriceError";
+  }
+}
+
 // ------------------------------------------------------------------ resolução (leitura)
 export const resolveInputSchema = z.object({
   offerId: z.string().uuid(),
@@ -119,6 +130,8 @@ export function pickUnitPrice(cp: PriceRow, promos: PromoRow[], quantity: number
   const chosen = pricingConfig.strategy === "lowest_price"
     ? applicable.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a))
     : pricingConfig.unitPrecedence.map((s) => applicable.find((c) => c.source === s)).find(Boolean)!;
+  // piso: preço final > 0 (RG-3) — uma regra só, para carrinho/checkout/página/vitrine
+  if (chosen.unitPriceCents <= 0) throw new ZeroPriceError(chosen.source === "promotion" && bestPromo ? bestPromo.p.name : null);
 
   return { unitPriceCents: chosen.unitPriceCents, source: chosen.source, candidates, promotionId: chosen.source === "promotion" && bestPromo ? bestPromo.p.id : null };
 }
@@ -162,7 +175,9 @@ export async function publicOfferPriceMany(offerIds: string[], channelCode: "sit
   for (const o of priced) {
     const cp = cpOf.get(o.id); if (!cp) continue;
     const valid = promos.filter((p) => promotionApplies(p, o.product));       // a mesma regra de `resolveUnitPrice` (R-157)
-    const r = pickUnitPrice(cp, valid, o.minQty, at);                       // a menor compra válida, como em `publicOfferPrice`
+    let r: ReturnType<typeof pickUnitPrice>;
+    try { r = pickUnitPrice(cp, valid, o.minQty, at); }                     // a menor compra válida, como em `publicOfferPrice`
+    catch (e) { if (e instanceof ZeroPriceError) continue; throw e; }       // preço zerado = sem preço (a mesma resposta de `publicOfferPrice`)
     out.set(o.id, { unitPriceCents: r.unitPriceCents, regularPriceCents: cp.regularPriceCents, source: r.source, onSale: r.unitPriceCents < cp.regularPriceCents });
   }
   return out;
@@ -182,7 +197,12 @@ export const channelPriceInputSchema = z.object({
   reason: z.enum(["manual", "bulk", "import", "promotion", "sync"]).default("manual"),
 });
 
+const ZERO_PRICE_MSG = "O preço precisa ser maior que R$ 0,00. Para tirar o item da venda, desative a opção de venda.";
 export function validatePriceRules(i: Pick<z.infer<typeof channelPriceInputSchema>, "regularPriceCents" | "promoPriceCents" | "promoStartsAt" | "promoEndsAt" | "wholesalePriceCents" | "wholesaleMinQty">, offer: { minQty: number; qtyStep: number }) {
+  // RG-3: nenhum preço gravado é R$ 0,00 (a planilha já recusava; o painel não)
+  if (i.regularPriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "regularPriceCents");
+  if (i.promoPriceCents != null && i.promoPriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "promoPriceCents");
+  if (i.wholesalePriceCents != null && i.wholesalePriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "wholesalePriceCents");
   if (i.promoPriceCents != null && i.promoPriceCents >= i.regularPriceCents) throw new ValidationError("Preço promocional deve ser menor que o regular", "promoPriceCents");
   if (i.promoStartsAt && i.promoEndsAt && i.promoEndsAt <= i.promoStartsAt) throw new ValidationError("Fim da promoção deve ser depois do início", "promoEndsAt");
   if ((i.promoStartsAt || i.promoEndsAt) && i.promoPriceCents == null) throw new ValidationError("Período informado sem preço promocional", "promoPriceCents");
@@ -227,7 +247,22 @@ export async function writeChannelPriceTx(tx: Tx, user: SessionUser, args: { cha
   return cp;
 }
 
-export const tierInputSchema = z.object({ minQty: z.coerce.number().int().min(2), unitPriceCents: z.coerce.number().int().min(0) });
+export const tierInputSchema = z.object({ minQty: z.coerce.number().int().min(2), unitPriceCents: z.coerce.number().int().min(1, ZERO_PRICE_MSG) });
+
+/**
+ * RG-3, aviso ao SALVAR um preço: com a promoção vigente, o preço final desta opção fica R$ 0,00? Devolve o texto para o painel (ou null).
+ * Não bloqueia (o piso já tira a opção da venda); o aviso evita que ela suma "em silêncio". Só leitura.
+ */
+export async function zeroPriceWarning(offerId: string, channelCode: "site" = "site"): Promise<string | null> {
+  const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { minQty: true } });
+  if (!offer) return null;
+  try { await resolveUnitPrice({ offerId, channelCode, quantity: offer.minQty }); return null; }
+  catch (e) {
+    if (e instanceof ZeroPriceError) return `${e.promotionName ? `Com a promoção "${e.promotionName}" vigente` : "Com os descontos vigentes"} este preço fica R$ 0,00 e a opção sai da venda (sob consulta). Ajuste o preço ou a promoção.`;
+    if (e instanceof PriceUnavailableError) return null;
+    throw e;
+  }
+}
 
 /** Substitui as faixas de quantidade de um preço. Validação: crescentes em qtd, decrescentes em preço, abaixo do regular, alcançáveis pelo passo. */
 export async function setPriceTiers(user: SessionUser, channelPriceId: string, rawTiers: unknown[]) {

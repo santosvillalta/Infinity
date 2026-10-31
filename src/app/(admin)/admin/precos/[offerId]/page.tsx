@@ -18,8 +18,8 @@ const dt = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_
  * Preço de UMA opção de compra (26A.3c — visual). Resumo no topo (preço, margem, referência ML, promoção), depois
  * "Alterar preço" com o painel de impacto, e "Mais opções" recolhido. Mesmas Server Actions e mesmos campos de antes.
  */
-export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const su = stepUpView(user); const { offerId } = await params; const { erro, ok } = await searchParams;
+export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string; aviso?: string }> }) {
+  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const su = stepUpView(user); const { offerId } = await params; const { erro, ok, aviso } = await searchParams;
   const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { id: true, sku: true, name: true } }, channelPrices: { where: { channel: { code: "site" } }, include: { tiers: { orderBy: { minQty: "asc" } } } }, listings: { select: { externalTitle: true, externalPriceCents: true, externalPromoPriceCents: true } } } });
   if (!offer) notFound();
   const cp = offer.channelPrices[0] ?? null;
@@ -36,7 +36,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
       meta={<>{price ? (price.onSale ? <Badge tone="success">em promoção</Badge> : <Badge tone="info">à venda no site</Badge>) : <Badge tone="warning">sem preço — não vendável</Badge>}
         {cp?.isActive === false && <Badge tone="danger">preço desativado</Badge>}</>}
       actions={<ButtonLink href={`/admin/produtos/${offer.product.id}`} variant="secondary" size="sm">Ver produto</ButtonLink>} />
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Preço salvo.</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Preço salvo.</Alert>}{aviso && <Alert kind="warn">{aviso}</Alert>}
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard accent="var(--ad-c-revenue)" label="Preço atual no site" value={price ? formatBRL(price.unitPriceCents) : "—"}
