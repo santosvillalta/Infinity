@@ -9,6 +9,9 @@
 > pela revisão independente (`infinity-reviewer`; na Etapa 2 e na 3 também `infinity-financial-review`; nas três
 > `infinity-security-review`, porque há OAuth, webhook, segredo e dado pessoal do comprador).
 > Telas novas só com o "sim" do dono, item por item, depois de ver as prévias.
+> **Decisões do dono de 31/10/2026** (D-1 a D-11) estão na §14 e já foram aplicadas no texto. A mais importante é a D-6: os
+> anúncios com 9.999 são de **revenda sob encomenda, sem estoque físico** → a Etapa 2 vale **só** para o que tem estoque
+> físico (§7.0).
 > Riscos novos: **R-158 a R-174** (§12), números reservados pela coordenação em 31/10/2026 (eram R-158 a 17, na
 > mesma ordem). As linhas entram no `RISK_REGISTER.md` no PR de implementação de cada etapa.
 
@@ -23,7 +26,7 @@ um interruptor que começa **desligado**:
 | Etapa | O que você ganha | O que o sistema faz no ML | Risco |
 |---|---|---|---|
 | **1. Ver** | Os anúncios e as vendas do ML aparecem no painel da Infinity, sozinhos, sem planilha | **Só lê.** Não muda nada no ML | Baixo |
-| **2. Estoque único** | Um estoque só. Vendeu no site, o ML baixa; vendeu no ML, o site baixa. A mesma peça não é vendida duas vezes | Muda **só a quantidade** dos anúncios que você ligar, um a um | **Alto** (estoque) |
+| **2. Estoque único** | Para as peças que você **tem na prateleira**: um estoque só. Vendeu no site, o ML baixa; vendeu no ML, o site baixa. A mesma peça não é vendida duas vezes. As peças **sob encomenda** (você compra do fornecedor quando vende) ficam de fora — ganham só o botão "fornecedor sem a peça" (§7.0) | Muda **só a quantidade** dos anúncios que você ligar, um a um | **Alto** (estoque) |
 | **3. Preço e anúncios** | Mudar o preço, pausar e reativar anúncios do ML pelo painel da Infinity | Muda preço e situação dos anúncios que você ligar | **Alto** (dinheiro) |
 
 Regras que valem nas três:
@@ -514,6 +517,43 @@ R-158, R-159, R-160, R-161, R-163, R-166, R-171 e R-174 (§12).
 
 ## 7. Etapa 2 — Estoque único nos dois sentidos
 
+### 7.0 O que entra no estoque único (decisão D-6, 31/10/2026)
+
+O dono respondeu: *"eu compro direto do meu fornecedor, não tenho estoque físico"* para os anúncios com 9.999/10.000. Logo,
+a loja tem **dois tipos de produto**, e a Etapa 2 trata cada um de um jeito:
+
+| Tipo | Como saber no sistema (já existe) | Etapa 2 faz |
+|---|---|---|
+| **Estoque físico** (a peça está na prateleira) | `products.allow_backorder = false` e estoque contado em `inventory_movements` | estoque único nos dois sentidos (§7.1 em diante) |
+| **Sob encomenda / revenda** (compra do fornecedor depois da venda) | `products.allow_backorder = true` ("Sob encomenda" na loja, `config/labels.ts`) + `lead_time_days` ("Prazo para despachar") | **não** sincroniza quantidade: o ML continua com a quantidade que o dono puser lá; a venda do ML **não** baixa estoque (não há peça para baixar) e entra só no Financeiro |
+
+- A loja **já sabe vender sob encomenda**: o produto com "vender sem estoque" (`allowBackorder`) é aceito no checkout sem
+  estoque e aparece como "Sob encomenda", com o prazo de despacho (`leadTimeDays`, ou o padrão
+  `shipping.default_lead_time_days`). **Se** os produtos do dono no servidor estão marcados assim hoje, este documento não
+  conferiu (é dado de produção) — pergunta D-12.
+- **Ponto a conferir no site (fora deste plano, anterior a ele):** pela leitura do código, a reserva de produto sob encomenda
+  passa (`trg_reservation_within_available` libera `allow_backorder`), mas a **baixa** no pagamento cria um movimento
+  negativo (`allocateOrderStock`, modo `consume`, e `consume`) e o gatilho `trg_movement_no_negative` recusa qualquer físico
+  negativo, **sem** olhar `allow_backorder`. Se for isso mesmo, um pedido sob encomenda pago no site sem peça na prateleira
+  pode falhar na hora de confirmar o pagamento. **Não foi provado com teste** (este PR não roda código); fica como
+  acompanhamento para a coordenação conferir com um teste no banco `_test` antes de o dono vender sob encomenda pelo site.
+- Ligar o estoque único num anúncio cujo produto é sob encomenda é **recusado** pelo sistema, com o motivo "produto sob
+  encomenda: a quantidade do ML fica com você". Se o produto mudar de tipo (passou a ter estoque físico), o dono desmarca
+  "vender sem estoque" e conta o estoque antes de ligar.
+- **Fornecedor sem a peça** (o risco real da revenda: vender nos dois canais algo que o fornecedor não tem mais). Proposta:
+  botão **"Fornecedor sem a peça"** no produto, que numa ação só (com painel de impacto):
+  1. tira o produto da venda no site (`allowBackorder=false` com estoque 0 ⇒ "Indisponível" — regra que já existe);
+  2. **zera a quantidade no ML** dos anúncios daquele produto (escrita, então só a partir da Etapa 2 e com os interruptores
+     do servidor ligados; antes disso, o painel mostra a lista dos anúncios com o link para pausar à mão no ML);
+  3. "Fornecedor voltou a ter" faz o caminho inverso (o ML volta à última quantidade que o dono tinha posto, guardada antes de
+     zerar). O botão só reduz o que se vende; voltar pede o código do 2FA.
+- Prazo de manuseio no ML: o ML tem um campo de "disponibilidade/prazo de fabricação" por anúncio que **não foi conferido**
+  na documentação oficial (§15). Até lá, o prazo do ML continua sendo posto pelo dono no próprio ML; a Etapa 3 pode passar a
+  mandar o mesmo prazo do site, se o dono quiser (D-14).
+- Venda sob encomenda que o fornecedor não consegue atender depois de vendida: continua sendo cancelamento **no canal onde
+  foi vendida** (no ML, pelo painel do ML — pesa na reputação; no site, cancelar e devolver pelo painel do Mercado Pago, como
+  hoje). A Infinity não cancela sozinha.
+
 ### 7.1 O que muda para o dono
 
 - Você conta o estoque **só na Infinity** (entrada, saída, inventário — como hoje). O ML passa a mostrar a quantidade que a
@@ -525,9 +565,11 @@ R-158, R-159, R-160, R-161, R-163, R-166, R-171 e R-174 (§12).
 - Se, mesmo assim, as duas vendas chegarem juntas para a última peça, a Infinity **não inventa estoque**: abre um aviso
   "vendida duas vezes" com o pedido do ML e o do site, para você decidir (enviar a peça a um, cancelar o outro **no ML**,
   repor). Ela nunca cancela pedido no ML sozinha.
-- Os anúncios com **9.999 / 10.000** de quantidade (quantidade "de vitrine", `01-ANALISE-DADOS.md` §2.3) passam a mostrar o
-  número real quando você ligar. Se esses produtos são feitos/comprados sob encomenda, não ligue esses anúncios (§14, D-6).
-- **Full:** a Infinity não mexe na quantidade de anúncio Full (o ML não deixa — §4); ela só mostra quanto há no armazém do ML.
+- Os anúncios com **9.999 / 10.000** (revenda sob encomenda, D-6) **ficam de fora**: continuam com a quantidade que você
+  puser no ML. Para eles vale o botão "Fornecedor sem a peça" (§7.0).
+- **Full:** hoje você não usa (D-2). O desenho já prevê: a Infinity não mexe em quantidade de anúncio Full (o ML não deixa —
+  §4.6); só mostra. Esse pedaço fica **fora dos primeiros PRs** e entra se você passar a usar Full.
+- **Flex** (você entrega; D-3b): não muda nada no estoque — a venda Flex baixa como qualquer outra.
 - Botão de emergência **"Parar e zerar no ML"**: põe 0 em todos os anúncios ligados (as pessoas não conseguem comprar no ML)
   e desliga a sincronização. Serve se algo parecer errado.
 
@@ -575,8 +617,9 @@ quantidade_v   = floor(publicável_p / pack_qty_v)        (política `shared`)
                = min(stock_offset_v, floor(publicável_p / pack_qty_v))  (política `fixed`: cota máxima por anúncio)
 ```
 
-- Anúncio Full, anúncio com variação sem vínculo, produto com estoque "desconhecido" (ex.: kit sem composição) ⇒ **não envia**
-  e mostra o motivo. Nunca envia número "de vitrine".
+- Anúncio Full, anúncio com variação sem vínculo, produto **sob encomenda** (`allow_backorder = true`, §7.0), produto com
+  estoque "desconhecido" (ex.: kit sem composição; kit com alguma peça sob encomenda) ⇒ **não envia** e mostra o motivo.
+  Nunca envia número "de vitrine".
 - **Várias variações/anúncios do mesmo produto** mostram cada um o total publicável (política `shared`, padrão do ML para
   vendedores pequenos). A corrida entre eles é coberta pela folga e pelo tratamento de "vendida duas vezes" (§7.6). Quem
   preferir zero risco usa `fixed` (cota por anúncio cuja soma ≤ publicável — o sistema recusa salvar cotas que somam mais).
@@ -628,6 +671,8 @@ Envio (`ml.stock.push`):
 - **Cancelamento no ML** ⇒ só devolve ao estoque quando a **API** diz `cancelled` **e** o envio não saiu (sem `shipped`/
   `delivered` no `shipment`). Se já saiu, nada volta sozinho: vira devolução física, decidida pelo dono no fluxo de
   devolução que já existe (`ReturnItemDecision`). Movimento `cancellation` com a mesma chave (uma vez só).
+- **Sob encomenda** (§7.0): venda do ML de produto com `allow_backorder = true` **não** mexe no estoque (efeito
+  `skipped_backorder`); entra só no Financeiro e na lista "Vendas do ML" com o selo "comprar do fornecedor".
 - **Full:** venda de anúncio Full **não** mexe no estoque da Infinity (a peça saiu do armazém do ML). Entra só no Financeiro.
   Mandar peças para o Full = saída manual do estoque da loja ("enviado ao Full"), registrada pelo dono.
 - Mediação/devolução no ML: aparece na tela, mas estoque só volta pela decisão do dono (lado seguro: peça devolvida pode
@@ -642,7 +687,7 @@ Nome provisório: `20261102090000_ml_stock_sync` (data real conforme START_HERE 
 | `marketplace_listing_variants`: `+ stock_sync_enabled bool default false`, `+ stock_sync_dry_run bool default true`, `+ last_pushed_qty`, `+ last_pushed_at`, `+ last_confirmed_qty`, `+ last_confirmed_at`, `+ external_stock_version text null` | interruptor por variação (desligado e em ensaio por padrão) |
 | `products`: `+ ml_safety_buffer int null` (null = padrão do `config`) — ou tabela `marketplace_stock_settings (product_id PK, safety_buffer)` para não tocar `products` (decidir na implementação) | folga por produto |
 | `marketplace_stock_pushes (id, variant_id, desired_qty, computed_from jsonb, status [queued/sending/sent/confirmed/unknown/rejected], attempt, http_status, error_kind, created_at, sent_at, confirmed_at)` | outbox do envio |
-| `marketplace_stock_effects (id, channel_id, external_order_id, external_item_id, external_variation_id, kind [sale/cancellation], units_base, status [applied/waiting_reservation/oversold/skipped_full/skipped_unlinked], movement_id null FK, created_at)` — único `(channel_id, external_order_id, external_item_id, coalesce(external_variation_id,''), kind)` | idempotência da baixa e da volta |
+| `marketplace_stock_effects (id, channel_id, external_order_id, external_item_id, external_variation_id, kind [sale/cancellation], units_base, status [applied/waiting_reservation/oversold/skipped_full/skipped_backorder/skipped_unlinked], movement_id null FK, created_at)` — único `(channel_id, external_order_id, external_item_id, coalesce(external_variation_id,''), kind)` | idempotência da baixa e da volta |
 | `marketplace_exceptions (id, kind [oversold/push_unknown/divergence/unlinked_sale], status open/resolved, detail jsonb, opened_at, resolved_at, resolved_by, resolution)` — índice único parcial por `(kind, chave)` aberto | avisos visíveis; resolução só com ação registrada (como `payment_exceptions`) |
 | Gatilho de não-negativo (existe) | segunda barreira; a primeira é o serviço sob trava |
 
@@ -730,7 +775,8 @@ R-162, R-164, R-165, R-167, R-168 e R-172 (§12).
   mudar o preço do ML ali. Antes de enviar, o painel mostra "de R$ 49,75 para R$ 52,00; lucro estimado R$ 9,10 por pacote" e
   pede o código do 2FA.
 - Pausar e reativar anúncio do ML pelo painel.
-- **Opcional** (decisão sua, D-9): "seguir o preço do site com +X %" por anúncio — ligado anúncio por anúncio.
+- "Seguir o preço do site com +X %": **não por enquanto** (D-9, 31/10). O desenho abaixo fica registrado, mas o PR da Etapa
+  3 traz só o preço manual.
 - **Fora desta etapa:** criar anúncio novo e mudar título/descrição/fotos (categorias e atributos do ML são complexos; fica
   para uma Etapa 3b, se você quiser).
 
@@ -852,6 +898,9 @@ Pior caso de cada etapa e a defesa:
    ux/visual (telas com "sim" do dono).*
 3. **E1-c** (se D-4 = sim) registro automático no Financeiro + correção da chave de pedido (R-163). *Revisão:
    reviewer + financial.*
+3b. **E2-0** (se D-13 = sim) "Fornecedor sem a peça": tira do site já na Etapa 1 (sem escrever no ML; mostra os links para
+   pausar à mão) e passa a zerar no ML quando a escrita da Etapa 2 existir. *Revisão: reviewer + ux; tela com "sim" do dono.*
+   **Se a D-12 disser que não há estoque físico, os PRs E2-a e E2-b esperam** — não há o que sincronizar.
 4. **E2-a** Baixa de estoque por venda do ML (efeitos, avisos, Full ignorado) **sem** escrever no ML (o estoque já fica único
    num sentido). *Revisão: reviewer + financial (Fable na final, por ser estoque).*
 5. **E2-b** Envio de quantidade (writer, fila, ensaio, emergência). *Mesma revisão.*
@@ -889,7 +938,7 @@ Nenhum teste chama o ML real no CI (como hoje para MP/ME).
 | R-165 | MEDIUM | Anúncio Full tratado como estoque da loja (baixa em dobro ou envio recusado em laço) | 2 | `is_fulfillment` por variação; Full nunca envia nem baixa |
 | R-166 | LOW | Dado pessoal do comprador do ML copiado além do necessário | 1 | lista fechada em `buyer_ref`, limpeza por prazo, política de privacidade |
 | R-167 | MEDIUM | Desligar a sincronização deixa o ML vendendo com o último número enquanto os estoques voltam a ser separados | 2 | "Parar e zerar" como padrão sugerido; aviso vermelho; guia do dono |
-| R-168 | MEDIUM | Quantidade "de vitrine" (9.999) de produtos sob encomenda vira número real e para as vendas no ML | 2 | ligar anúncio por anúncio; prévia "de 9.999 para 41"; decisão D-6 |
+| R-168 | MEDIUM | Produtos **sob encomenda** (revenda sem estoque físico, D-6 de 31/10): (a) se entrassem no estoque único, o ML iria a 0 e as vendas parariam; (b) fora dele, quando o fornecedor fica sem a peça, os dois canais continuam vendendo o que não existe | 2 | (a) o sistema recusa ligar estoque único em produto `allow_backorder`; (b) botão "Fornecedor sem a peça" (§7.0, D-13); cancelamento continua decisão do dono |
 | R-169 | HIGH | Preço errado enviado ao ML (vírgula, centavos, pacote × unidade) gera vendas com prejuízo | 3 | trava de margem, prévia em reais, 2FA, releitura, histórico para voltar |
 | R-170 | MEDIUM | Preço do ML mudado fora da Infinity (app do ML, promoção) sobrescrito pela Infinity | 3 | conciliação mostra e pergunta; nunca sobrescreve sozinha |
 | R-171 | MEDIUM | **Código atual** (`mercadolivre-channel.ts`): multiget `/items?ids=` descontinuado desde 25/10/2026 e SKU lido de `seller_custom_field` em vez do atributo `SELLER_SKU` — leitura pode falhar ou vincular anúncio ao produto errado (vale já hoje, se alguém conectar a conta antes da Etapa 1) | 1 (existente) | migrar para `/items/bulk` e `SELLER_SKU` no PR E1-b; até lá, não conectar a conta pela tela atual |
@@ -981,7 +1030,36 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 
 ---
 
-## 14. Decisões para o dono (sim/não)
+## 14. Decisões do dono 31/10
+
+### 14.1 Respostas (31/10/2026, no chat da Coordenação Infinity 6; texto do dono entre aspas)
+
+| # | Pergunta (resumo) | Resposta do dono | O que muda no plano |
+|---|---|---|---|
+| D-1 | Usa Mercado Envios? | "sim" | o espelho lê o envio (`/shipments`, `x-format-new`) para mostrar "a enviar/enviado" |
+| D-2 | Tem anúncio Full? | "por enquanto não tenho nada no full" | tratamento de Full fica desenhado mas **fora dos primeiros PRs** (§7.1) |
+| D-3 | Conta do ML = CNPJ do MEI, e é administrador? | "CNPJ do MEI e eu sou o administrador" | o app é criado nessa conta (§13); a autorização funciona (exige administrador — §4.2) |
+| D-3b | Usa Flex / multiorigem? | "uso flex mas vendo bem pouco" | Flex não muda o estoque; sem multiorigem ⇒ escrita de estoque por `PUT /items`/UP, sem `x-version` (§7.3) |
+| D-3c | Automatização de preços do ML ligada? | "não" | a Etapa 3 pode mudar preço; a regra do R-173 continua (confere relendo) |
+| D-4 | Vendas do ML entram sozinhas no Financeiro? | sim | `autoRegisterSales` entra na Etapa 1 (PR E1-c), **depois** de corrigir a chave do pedido (R-163) |
+| D-5 | Importar todos os anúncios para vincular de uma vez? | sim | a Etapa 1 traz todos e sugere o vínculo; estoque continua ligado um a um |
+| D-6 | Anúncios com 9.999 são sob encomenda? | "eu compro direto do meu fornecedor, não tenho estoque físico" | **Etapa 2 só para produto com estoque físico**; sob encomenda fica fora e ganha o "Fornecedor sem a peça" (§7.0) |
+| D-7 | Segurar a peça quando o pedido aparece no ML? | sim | baixa no 1º `confirmed`/`paid` (§7.4) |
+| D-8 | Quantidade mudada no app do ML não vale com estoque único? | sim | a Infinity corrige na conferência (§7.6) e avisa |
+| D-9 | "Seguir o preço do site + X %"? | "não por enquanto" | `follow_site` sai do PR da Etapa 3 (fica só o preço manual pelo painel) |
+| D-10 | Folga padrão de 2 unidades? | sim | `defaultSafetyBuffer` = 2 un (pixels: 200 un), ajustável por produto |
+| D-11 | Começar a Etapa 2 com 1 anúncio em ensaio por 48 h? | sim | ensaio obrigatório antes de ligar a escrita (§7.9) |
+
+### 14.2 Perguntas que o D-6 abriu (para depois, sem pressa)
+
+| # | Pergunta | Recomendação |
+|---|---|---|
+| D-12 | Você tem **alguma** peça na prateleira hoje (estoque físico)? Se tem, quais? | Se a resposta for "nenhuma", a **Etapa 2 inteira pode esperar** e o próximo passo útil é a Etapa 1 + o "Fornecedor sem a peça" |
+| D-13 | Quer o botão **"Fornecedor sem a peça"** (tira do site e zera no ML numa ação só, §7.0)? | **Sim** (protege a reputação no ML) |
+| D-14 | Na Etapa 3, quer que o **prazo de despacho** do site também vá para o ML? | **Depois** — falta confirmar o campo na documentação do ML (§15) |
+| D-15 | No site, os produtos de revenda estão marcados como **"Sob encomenda"** com o prazo de despacho certo? | A coordenação confere com você no painel (é dado de produção; este documento não viu) |
+
+### 14.3 Perguntas originais (registro)
 
 | # | Pergunta | Recomendação |
 |---|---|---|
@@ -1027,6 +1105,11 @@ que depende dele.
 13. Se os números da planilha antiga (`2000014931446481-B`) são `order.id` ou `pack_id` (R-163): só se confirma
     comparando com a API depois de conectar.
 
+14. Campo oficial do ML para **prazo de disponibilidade / fabricação** do anúncio (para produto sob encomenda, D-6/D-14):
+    não pesquisado nesta rodada.
+15. Quais produtos do dono estão marcados como "Sob encomenda" no servidor (D-15) e se a baixa de pedido sob encomenda pago no
+    site funciona sem peça na prateleira (§7.0, ponto a conferir): leitura de código, sem teste.
+
 Nenhuma fonte não oficial (blog, fórum) foi usada.
 
 ---
@@ -1052,6 +1135,11 @@ O que a autorrevisão mudou no texto:
 6. **Pedido "não concretizado" fica `confirmed` na API** → não devolve peça por isso (sem prova); aviso para o dono.
 7. **Escopo de escrita só na Etapa 2** (menor poder enquanto só se lê) e **conta esperada obrigatória** para escrever.
 8. Corrigida a frase sobre o servidor (§2): não afirmo o que não conferi.
+9. **Depois das respostas do dono (31/10):** a D-6 mudou a premissa de que todo anúncio tem peça na prateleira. A Etapa 2
+   passou a valer só para `allow_backorder = false` (regra já existente na loja, sem coluna nova); sob encomenda ganhou o
+   "Fornecedor sem a peça"; o R-168 foi reescrito para esse caso; Full saiu dos primeiros PRs (D-2) e `follow_site` da
+   Etapa 3 (D-9). Na leitura do caminho sob encomenda apareceu um possível problema **anterior** a este plano (baixa no
+   pagamento × gatilho de físico negativo, §7.0), registrado como ponto a conferir, sem afirmar que é bug.
 
 Conferido e mantido:
 
