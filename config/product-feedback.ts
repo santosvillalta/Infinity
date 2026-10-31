@@ -64,3 +64,46 @@ export const PROFANITY = [
   "porra", "caralho", "merda", "bosta", "puta", "puto", "putaria", "fdp", "vsf", "pqp", "cacete", "buceta", "cu", "cuzao", "arrombado",
   "arrombada", "viado", "otario", "otaria", "babaca", "idiota", "imbecil", "corno", "vagabundo", "vagabunda", "desgracado", "desgracada", "foder", "fodase", "foda",
 ] as const;
+
+// ================================================================================================ AVALIAÇÕES (PR 3 — desenho §3.3, §5, §6)
+/** Interruptor SEM deploy (§12): desligado por padrão. Desligado = nada na loja, nos dados do Google, nem avaliação nova, nem convite. */
+export const PRODUCT_REVIEWS_SETTING = "storefront.product_reviews";
+
+export const productReviews = {
+  bodyMax: 1000,
+  replyMin: 2,
+  replyMax: 1000,
+  /** quem pode avaliar: até N dias depois da 1ª entrega conhecida (D-6: devolvido/estornado também pode) */
+  windowDays: 365,
+  /** convite por e-mail (D-7): uma vez por pedido, N dias depois da entrega (depois do prazo de arrependimento) */
+  inviteAfterDays: 7,
+  /** convites por rodada do job (o resto fica para a próxima) */
+  inviteBatch: 50,
+  /** limites por cliente: rajada (memória) e no BANCO (criar + editar por dia) */
+  rate: { perHour: { max: 10, windowMs: 60 * 60_000 }, writesPerDayDb: 10 },
+  /** vitrine e painel */
+  showFirst: 5,
+  pageSize: 20,
+  queuePageSize: 25,
+  /** dados para o Google (JSON-LD): quantas avaliações com texto vão junto da nota média */
+  jsonLdReviews: 5,
+  /** guarda (§6): texto oculto é apagado depois disto */
+  hiddenTextRetentionMonths: 24,
+} as const;
+
+/** Notas: rótulo de cada estrela (rádio com texto — teclado e leitor de tela). */
+export const RATING_LABELS = ["Péssimo", "Ruim", "Regular", "Bom", "Excelente"] as const;
+
+/** Motivos FECHADOS para ocultar SÓ o texto (§5). Nota baixa, crítica ao produto, ao prazo ou ao atendimento NÃO são motivo. */
+export const REVIEW_HIDE_REASONS = [
+  { code: "personal_data", label: "Tem dado pessoal (telefone, e-mail, endereço, documento)", public: "dado pessoal" },
+  { code: "offensive", label: "Ofensa ou palavrão", public: "ofensa" },
+  { code: "spam", label: "Propaganda, link ou spam", public: "propaganda" },
+  { code: "off_topic", label: "Não fala do produto", public: "assunto fora do produto" },
+] as const;
+export type ReviewHideReason = (typeof REVIEW_HIDE_REASONS)[number]["code"];
+export const REVIEW_HIDE_CODES = REVIEW_HIDE_REASONS.map((r) => r.code) as unknown as readonly [ReviewHideReason, ...ReviewHideReason[]];
+export const hideReasonLabel = (code: string | null | undefined) => REVIEW_HIDE_REASONS.find((r) => r.code === code)?.label ?? null;
+export const hideReasonPublic = (code: string | null | undefined) => REVIEW_HIDE_REASONS.find((r) => r.code === code)?.public ?? null;
+/** Nome mostrado quando o cliente escolhe ficar sem nome, ou não tem nome na conta, ou excluiu a conta. */
+export const REVIEW_ANON_NAME = "Cliente da Infinity";

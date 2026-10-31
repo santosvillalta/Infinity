@@ -8,10 +8,14 @@ import { ProductGallery } from "./product-gallery";
 import { PurchasePanel } from "./purchase-panel";
 import { ReturnNotice } from "./return-notice";
 import { ProductQuestions } from "./product-questions";
-import type { PublicQuestion } from "@/modules/product-feedback/product-feedback.public-repo";
+import { ProductReviews } from "./product-reviews";
+import { ratingText, Stars } from "./stars";
+import type { PublicQuestion, PublicReview, ReviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 
 /** Perguntas públicas (PR 2): só com o interruptor ligado (sem `questions`, a seção não existe). */
 type QuestionsBlock = { items: PublicQuestion[]; total: number; all: boolean; page: number; loggedIn: boolean };
+/** Avaliações (PR 3): só com o interruptor ligado (sem `reviews`, a seção e a linha de estrelas não existem). */
+type ReviewsBlock = { summary: ReviewSummary; items: PublicReview[]; total: number; stars: number | null; all: boolean; page: number };
 
 /** Página de produto um pouco mais larga que o resto da loja: a área de compra é a protagonista. */
 const CONTAINER = "mx-auto w-full max-w-[84rem] px-4 md:px-8 lg:px-10";
@@ -25,7 +29,8 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null }) {
+export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null }) {
+  const rated = reviews && !p.demo && reviews.summary.count > 0 && reviews.summary.average !== null ? reviews.summary : null;
   const attendance = whatsappUrl ?? "/institucional/contato";
   const external = whatsappUrl ? { target: "_blank", rel: "noopener noreferrer" } : {};
   // "Tire sua dúvida sobre este produto" (PR 1): conversa PARTICULAR do Atendimento já ligada ao produto (sem conta, o login volta
@@ -57,6 +62,13 @@ export function ProductView({ p, whatsappUrl, related, questions }: { p: Product
           <div className="flex gap-1.5"><dt>Código</dt><dd className="font-semibold text-st-ink [overflow-wrap:anywhere]">{p.sku}</dd></div>
           {p.brandName && <div className="flex gap-1.5"><dt>Marca</dt><dd className="font-semibold text-st-ink">{p.brandName}</dd></div>}
         </dl>
+        {/* PR 3: estrelas reais (nunca antes da 1ª avaliação) com atalho para as seções */}
+        {rated && rated.average !== null && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.95rem]">
+          <a href="#avaliacoes" className="inline-flex min-h-10 items-center gap-2"><Stars value={rated.average} /><b>{ratingText(rated.average)}</b>
+            <span className="st-link py-0.5 text-st-muted">{rated.count === 1 ? "1 avaliação" : `${rated.count.toLocaleString("pt-BR")} avaliações`}</span></a>
+          {questions && questions.total > 0 && <><span aria-hidden className="text-st-muted">·</span><a href="#perguntas" className="inline-flex min-h-10 items-center text-st-muted"><span className="st-link py-0.5">
+            {questions.total === 1 ? "1 pergunta respondida" : `${questions.total.toLocaleString("pt-BR")} perguntas respondidas`}</span></a></>}
+        </p>}
         {p.shortDescription && <p className="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-st-muted">{p.shortDescription}</p>}
 
         <div className="mt-8 border-t border-st-line pt-8">
@@ -105,6 +117,9 @@ export function ProductView({ p, whatsappUrl, related, questions }: { p: Product
           {p.specs.length % 2 === 1 && <div aria-hidden className="hidden bg-st-surface sm:block" />}
         </dl>
       </section>
+
+      {/* ===== C1. Avaliações (PR 3; nunca na página de exemplo) ===== */}
+      {reviews && !p.demo && <ProductReviews slug={p.slug} {...reviews} />}
 
       {/* ===== C2. Perguntas e respostas (PR 2; nunca na página de exemplo) ===== */}
       {questions && !p.demo && <ProductQuestions slug={p.slug} {...questions} />}

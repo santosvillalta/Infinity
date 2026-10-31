@@ -1,0 +1,33 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (1) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ❯ tests/db/product-reviews.test.ts (19 tests | 1 failed | 13 skipped) 17022ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 1008ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 772ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 1615ms
+   × PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos) 5014ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 1067ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 1640ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/product-reviews.test.ts > PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos)
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed | 13 skipped (19)
+   Start at  22:35:37
+   Duration  25.83s (transform 2.49s, setup 49ms, collect 8.07s, tests 17.02s, environment 0ms, prepare 270ms)
+

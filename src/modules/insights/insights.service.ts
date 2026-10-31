@@ -370,6 +370,13 @@ export async function getNavBadges(user: SessionUser): Promise<Record<string, { 
     const { pendingQuestionsCount } = await import("@/modules/product-feedback/questions.service");
     const q = await pendingQuestionsCount();
     if (q) b["/admin/perguntas"] = { count: q, severity: "atencao", hint: "pergunta(s) de cliente esperando resposta" };
+    // PR 3: notas 1 e 2 ainda sem resposta da loja (o que mais pede atenção nas avaliações)
+    const { lowRatingsWithoutReply } = await import("@/modules/product-feedback/reviews.service");
+    const { hiddenTextEditedCount } = await import("@/modules/product-feedback/reviews.service");
+    const [r, e] = await Promise.all([lowRatingsWithoutReply(), hiddenTextEditedCount()]);
+    // r175 M-1: texto oculto que o cliente mudou depois de ocultado — continua oculto até alguém conferir
+    const rh = [r ? `${r} avaliação(ões) com nota 1 ou 2 sem resposta da loja` : "", e ? `${e} texto(s) oculto(s) que o cliente editou — conferir` : ""].filter(Boolean);
+    if (r + e) b["/admin/avaliacoes"] = { count: r + e, severity: "atencao", hint: rh.join("; ") };
   }
   if (hasPermission(user, "support.read")) {
     // Etapa 26: atendimentos aguardando a EQUIPE (fato objetivo; sem SLA nem "atrasado")

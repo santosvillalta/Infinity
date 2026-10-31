@@ -295,6 +295,8 @@ model User {
   supportAssigned SupportCase[] @relation("SupportAssignee")
   supportEscalated SupportCase[] @relation("SupportEscalatedBy")
   productAnswers   ProductQuestion[] @relation("ProductQuestionAnsweredBy")
+  reviewReplies    ProductReview[] @relation("ProductReviewReplyBy")
+  reviewsHidden    ProductReview[] @relation("ProductReviewHiddenBy")
   promotionsCreated Promotion[]  @relation("PromotionCreatedBy")
   commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
   supportMessages SupportMessage[]
@@ -454,6 +456,7 @@ model Customer {
   afterSalesFiles   AfterSalesAttachment[]
   supportCases      SupportCase[]
   productQuestions  ProductQuestion[]
+  productReviews    ProductReview[]
   privacyRequests   PrivacyRequest[]
   loginEvents       CustomerLoginEvent[]
   deletionRequests  AccountDeletionRequest[]
@@ -595,6 +598,7 @@ model Product {
   channelOrderItems ChannelOrderItem[]
   supportCases      SupportCase[]
   questions         ProductQuestion[]
+  reviews           ProductReview[]
 
   @@index([status])
   @@index([categoryId])
@@ -1011,6 +1015,7 @@ model Order {
   returnCases       ReturnCase[]
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
+  reviews           ProductReview[]
   paymentExceptions PaymentException[]
   checkoutSessions  CheckoutSession[]
   checkoutChargeObservations CheckoutChargeObservation[]
@@ -2398,4 +2403,44 @@ model ProductQuestion {
   @@index([customerId, createdAt])
   @@index([productId])
   @@map("product_questions")
+}
+
+/// AVALIAÇÃO com estrelas (PR 3 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.3). Só de quem comprou COM A CONTA e
+/// recebeu. A equipe responde e pode ocultar SÓ o texto (motivo da lista); a nota sempre conta (trigger impede mudar a nota fora da edição do
+/// próprio cliente). Regras no SQL da migration 20261031110000_product_reviews.
+model ProductReview {
+  id               String    @id @default(uuid()) @db.Uuid
+  number           BigInt    @unique @default(autoincrement())
+  productId        String    @map("product_id") @db.Uuid
+  /// NULL depois da exclusão da conta (fica como "Cliente da Infinity" — D-8)
+  customerId       String?   @map("customer_id") @db.Uuid
+  /// pedido que provou a compra (NULL depois da exclusão da conta); `deliveredAt` fica como cópia da prova
+  orderId          String?   @map("order_id") @db.Uuid
+  deliveredAt      DateTime  @map("delivered_at") @db.Timestamptz
+  rating           Int       @db.SmallInt
+  body             String?
+  /// "Marcos T." ou "Cliente da Infinity" (escolha do cliente — D-9), gravado na hora
+  displayName      String    @map("display_name")
+  status           String    @default("published")
+  textHiddenReason String?   @map("text_hidden_reason")
+  textHiddenAt     DateTime? @map("text_hidden_at") @db.Timestamptz
+  textHiddenById   String?   @map("text_hidden_by_id") @db.Uuid
+  replyBody        String?   @map("reply_body")
+  replyById        String?   @map("reply_by_id") @db.Uuid
+  replyAt          DateTime? @map("reply_at") @db.Timestamptz
+  editedAt         DateTime? @map("edited_at") @db.Timestamptz
+  createKey        String    @map("create_key") @db.Uuid
+  version          Int       @default(1)
+  createdAt        DateTime  @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @map("updated_at") @db.Timestamptz
+  product          Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  customer         Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  order            Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  textHiddenBy     User?     @relation("ProductReviewHiddenBy", fields: [textHiddenById], references: [id], onDelete: SetNull)
+  replyBy          User?     @relation("ProductReviewReplyBy", fields: [replyById], references: [id], onDelete: SetNull)
+
+  @@unique([customerId, createKey])
+  @@index([productId])
+  @@index([customerId])
+  @@map("product_reviews")
 }

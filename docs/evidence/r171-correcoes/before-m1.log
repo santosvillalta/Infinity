@@ -1,0 +1,4 @@
+   × guardPublicText > M-1 da revisão do #171: datas e medidas com barra NÃO são telefone 9ms
+     → Comprei em 30/10/2026, ainda tem garantia?: expected [ 'phone' ] to not include 'phone'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)

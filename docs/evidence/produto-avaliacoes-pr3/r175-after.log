@@ -1,0 +1,115 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | tests/db/product-reviews.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados
+prisma:error 
+Invalid `tx.productReview.create()` invocation in
+<repo>\src\modules\product-feedback\reviews.service.ts:117:40
+
+  114 const id = randomUUID();
+  115 try {
+  116   const number = await db.$transaction(async (tx) => {
+→ 117     const r = await tx.productReview.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/product-reviews.test.ts > PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação
+prisma:error 
+Invalid `expect(db.productReview.update()` invocation in
+<repo>\tests\db\product-reviews.test.ts:224:35
+
+  221 
+  222 it("a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação", async () => {
+  223   const a = await buyer(); await delivered(a); const r = await review(a.id, { rating: 1 });
+→ 224   await expect(db.productReview.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "product_reviews: a nota só muda pela edição do próprio cliente", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/product-reviews.test.ts (22 tests) 26553ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 805ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 1131ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1010ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 978ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 652ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 884ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 2682ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 683ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 684ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-1: texto oculto CONTINUA oculto quando o cliente edita (mesmo trocando o texto) até a equipe mostrar; a equipe fica sabendo 835ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-2: nome exibido passa pela checagem do texto público; caiu em alguma regra = 'Cliente da Infinity' (loja e Google) 708ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: sem nome não entra na lista de avaliações (conta na média); depois de ocultar, o texto não vai e a nota fica 1321ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: texto com </script> não escapa do bloco JSON-LD 610ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 572ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 601ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 708ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 631ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 1229ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos) 3577ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 852ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 1245ms
+stdout | tests/db/insights.test.ts
+◇ injected env (1) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/insights.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/insights.test.ts (16 tests) 8429ms
+stdout | tests/db/product-questions.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/product-questions.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/product-questions.test.ts > PR 2 — enviar pergunta > clique duplo / resposta perdida: a mesma chave devolve a mesma pergunta
+prisma:error 
+Invalid `tx.productQuestion.create()` invocation in
+<repo>\src\modules\product-feedback\questions.service.ts:82:42
+
+  79 const ownerKey = (await ownerNoticeEmail()) ? ownerQuestionHourKey(now) : null;
+  80 try {
+  81   const number = await db.$transaction(async (tx) => {
+→ 82     const q = await tx.productQuestion.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+ ✓ tests/db/product-questions.test.ts (20 tests) 9032ms
+   ✓ PR 2 — enviar pergunta > limites no BANCO: no máximo 3 pendentes por pessoa por produto; 15 por dia; fila da loja cheia recusa 310ms
+   ✓ PR 2 — o cliente e a LGPD > guarda (§6): texto recusado/levado ao particular sai 90 dias depois da DECISÃO; publicada e recente ficam 398ms
+   ✓ PR 2 — o cliente e a LGPD > exclusão da conta: pendente é apagada; publicada fica na loja SEM vínculo com a pessoa (D-8) 321ms
+stdout | src/modules/product-feedback/__tests__/text-guard.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/product-feedback/__tests__/text-guard.test.ts (10 tests) 19ms
+
+ Test Files  4 passed (4)
+      Tests  68 passed (68)
+   Start at  23:06:54
+   Duration  56.99s (transform 2.41s, setup 79ms, collect 10.69s, tests 44.03s, environment 1ms, prepare 932ms)
+

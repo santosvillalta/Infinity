@@ -26,6 +26,7 @@ const LABEL: Record<Category, string> = {
   fiscalOrders: "pedidos fora da guarda fiscal (fim do 5º ano)", panelIp: "IP do login do painel (6 meses + 30 dias)",
   loginIp: "IP do login de cliente (6 meses)", auditTo: "e-mail completo antigo na auditoria (vira máscara)",
   productQuestions: "texto de perguntas públicas recusadas, tiradas da loja, particulares ou apagadas (90 dias)",
+  reviewHiddenText: "texto de avaliações ocultado pela equipe (24 meses; a nota fica)",
 };
 
 export function parsePrivacyRetentionArgs(argv: string[]): { dryRun: boolean; batch: number | undefined; confirmAbsent: boolean } | { error: string } {

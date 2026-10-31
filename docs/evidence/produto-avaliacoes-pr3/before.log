@@ -1,0 +1,32 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/product-reviews.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/product-reviews.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/product-reviews.test.ts [ tests/db/product-reviews.test.ts ]
+Error: Cannot find module '@/modules/product-feedback/reviews.service' imported from '<repo>/tests/db/product-reviews.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/product-reviews.test.ts:7:31
+      5|  * no Google; convite único; o cliente edita/apaga a própria; exclusão…
+      6|  */
+      7| import { randomUUID } from "node:crypto";
+       |                               ^
+      8| import { afterAll, beforeAll, beforeEach, describe, expect, it } from …
+      9| import { ZodError } from "zod";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  21:01:24
+   Duration  12.24s (transform 4.01s, setup 97ms, collect 0ms, tests 0ms, environment 1ms, prepare 652ms)
+

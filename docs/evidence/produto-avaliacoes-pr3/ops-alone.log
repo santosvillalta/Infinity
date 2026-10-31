@@ -1,0 +1,197 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stderr | tests/db/ops.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/ops.test.ts > Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stderr | tests/db/ops.test.ts > Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada
+[entrega] alert_company_change falhou: not_configured
+
+ ❯ tests/db/ops.test.ts (17 tests | 5 failed) 63442ms
+   × Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos 474ms
+     → expected 'nenhum administrador ativo — rode o b…' to match /senha conhecida/
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 892ms
+   × Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 673ms
+     → expected { id: 'ADMIN_MFA', …(7) } to match object { status: 'BLOCKED', ref: 'R-02' }
+(8 matching properties omitted from actual)
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 363ms
+   × Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 1917ms
+     → promise resolved "undefined" instead of rejecting
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 3ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 1093ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 308ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 411ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 50479ms
+     → Command failed: bash scripts/ops/export.sh <pasta local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos
+AssertionError: expected 'nenhum administrador ativo — rode o b…' to match /senha conhecida/
+
+- Expected: 
+/senha conhecida/
+
++ Received: 
+"nenhum administrador ativo — rode o bootstrap (`pnpm db:seed` com SEED_ADMIN_PASSWORD forte)"
+
+ ❯ tests/db/ops.test.ts:42:60
+     40|     }
+     41|     expect(r.checks.find((c) => c.id === "MIGRATIONS")!.status).toBe("…
+     42|     expect(r.checks.find((c) => c.id === "ADMIN")!.detail).toMatch(/se…
+       |                                                            ^
+     43|     expect(r.checks.find((c) => c.id === "UNQUOTED")!.status).toBe("RE…
+     44|     expect(formatReadiness(r)).toContain("BLOCKED FOR PRODUCTION");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83)
+AssertionError: expected { id: 'ADMIN_MFA', …(7) } to match object { status: 'BLOCKED', ref: 'R-02' }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "ref": "R-02",
+-   "status": "BLOCKED",
++   "status": "READY",
+  }
+
+ ❯ tests/db/ops.test.ts:92:61
+     90|     // real de ativação está em tests/db/admin-2fa.test.ts) a trava li…
+     91|     const semMfa = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "pr…
+     92|     expect(semMfa.checks.find((c) => c.id === "ADMIN_MFA")).toMatchObj…
+       |                                                             ^
+     93|     await db.user.updateMany({ data: { totpEnabledAt: new Date(), totp…
+     94|     // produção decidida pelo dono: pagamento SÓ pelo Checkout Pro, li…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/ops.test.ts:178:33
+    176|     const antes = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.e…
+    177|     (process.env as Record<string, string>).NODE_ENV = "production"; d…
+    178|     try { await expect(runSeed()).rejects.toThrow(/fraca para produção…
+       |                                 ^
+    179|     finally { (process.env as Record<string, string | undefined>).NODE…
+    180|     expect(await db.user.count()).toBe(0); // nenhum admin fraco criado
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/**
+ * Prévia dos ALERTAS DE SEGURANÇA ao dono: monta cada alerta (`buildAlertEmail`, o mesmo do envio real) com linhas de auditoria
+ * FICTÍCIAS e grava na caixa de saída de teste; o índice em JSON alimenta `scripts/dev/email-screenshots.mjs`.
+ *   EMAIL_TRANSPORT=outbox pnpm tsx scripts/dev/alert-previews.ts <indice.json>
+ * Só desenvolvimento/prévia. Nenhum endereço real: só @exemplo.com; IP de documentação (203.0.113.x).
+ */
+import { writeFileSync } from \"node:fs\";
+import { env } from \"@config/env\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+import { OutboxEmailSender } from \"@/integrations/email/outbox/outbox-sender\";
+import { buildBrand, type RenderedEmail } from \"@/modules/notifications/email-layout\";
+import { buildAlertEmail } from \"@/modules/security-alerts/alert-email\";
+import type { AlertKind, AuditRow } from \"@/modules/security-alerts/alert-rules\";
+
+const [outFile] = process.argv.slice(2);
+if (!outFile) { console.error(\"uso: tsx scripts/dev/alert-previews.ts <indice.json>\"); process.exit(1); }
+
+const site = env.NEXT_PUBLIC_SITE_URL.replace(/\\/$/, \"\");
+const brand = buildBrand({ name: \"Infinity Technology\", whatsappDigits: \"11999990000\", whatsappUrl: \"https://wa.me/5511999990000\", email: \"contato@exemplo.com\" });
+const NOW = new Date(\"2026-10-15T15:00:00Z\");
+const UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36\";
+const names = { u1: \"Ana Souza (atendimento)\", a1: \"Eduardo (dono)\", u2: \"Maria Lima\" };
+let n = 0;
+const row = (action: string, minAgo: number, x: Partial<AuditRow> = {}): AuditRow => ({ id: `00000000-0000-4000-8000-${String(++n).padStart(12, \"0\")}`, action, actorType: \"system\", actorId: null,
+  entityType: \"user\", entityId: null, before: null, after: null, ip: \"203.0.113.45\", userAgent: UA, createdAt: new Date(NOW.getTime() - minAgo * 60_000), ...x });
+const mail = (kind: AlertKind, events: AuditRow[], total = events.length, previousDestination = false, orders?: Record<string, { id: string; number: string }>): RenderedEmail => buildAlertEmail({ kind, events, total, now: NOW, base: site, names, brand, previousDestination, orders });
+// alerta de dinheiro (M-2 da revisão do #86): o número do pedido de cada ocorrência (no envio real vem de `resolveAlertOrders`)
+const money = [row(\"payment.webhook.amount_mismatch\", 1, { entityType: \"payment\" }), row(\"payment.webhook.amount_mismatch\", 4, { entityType: \"payment\" }),
+  row(\"payment.exception.opened.paid_without_stock\", 6, { entityType: \"order\" }), row(\"payment.attach.amount_mismatch\", 8, { entityType: \"payment\", entityId: \"33333333-3333-4333-8333-333333333333\" }),
+  row(\"checkout_charge.orphan\", 9, { entityType: \"checkout_charge_observation\" })];   // 3 estados: pedido achado (as 3 primeiras), pedido NÃO identificado (a 4ª, sem o pedido no mapa) e sem pedido ligado (a órfã)
+const moneyOrders = { [money[0]!.id]: { id: \"11111111-1111-4111-8111-111111111111\", number: \"1042\" }, [money[1]!.id]: { id: \"11111111-1111-4111-8111-111111111111\", number: \"1042\" },
+  [money[2]!.id]: { id: \"22222222-2222-4222-8222-222222222222\", number: \"1038\" } };
+const change = (key: string, before: string, after: string, min: number) => row(\"setting.updated\", min, { actorType: \"user\", actorId: \"a1\", entityType: \"setting\", entityId: key, before: { value: before }, after: { value: after } });
+
+const emails: [string, RenderedEmail][] = [
+  [\"01-login-errado\", mail(\"login_failures\", [...Array.from({ length: 7 }, (_, i) => row(\"auth.login.failed\", i + 1, { after: { email: \"dono@exemplo.com\" } })), row(\"auth.login.rate_limited\", 1, { after: { email: \"dono@exemplo.com\", limit: \"conta\" } })])],
+  [\"02-login-novo\", mail(\"new_device\", [row(\"auth.login.new_device\", 3, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\", after: { method: \"senha\" } })])],
+  [\"03-estornos\", mail(\"refunds\", [150_000, 42_000, 8_900].map((c, i) => row(\"refund.requested\", i * 7 + 2, { actorType: \"user\", actorId: \"u1\", entityType: \"order\", entityId: `o${i}`, after: { amountCents: c } })))],
+  [\"04-dinheiro\", mail(\"payment_anomaly\", money, money.length, false, moneyOrders)],
+  [\"05-papel-de-usuario\", mail(\"role_change\", [row(\"user.roles.changed\", 2, { actorType: \"user\", actorId: \"a1\", entityId: \"u2\", before: { roles: [\"atendimento\"] }, after: { roles: [\"atendimento\", \"admin\"] } }),
+    row(\"user.created\", 11, { actorType: \"user\", actorId: \"a1\", entityId: \"u1\", after: { name: \"Ana Souza\", roles: [\"atendimento\"] } })])],
+  [\"06-dados-da-empresa\", mail(\"company_change\", [change(\"store.whatsapp_number\", \"11911112222\", \"21933334444\", 1), change(\"store.pickup_address\", \"Rua das Flores, 100, Centro\", \"Av. Brasil, 9000, Distrito\", 3),
+    change(\"store.email\", \"dono.loja@gmail.com\", \"d.golpe@gmail.com\", 2), change(\"store.name\", \"Infinity Technology\", \"Infinity Technology — reembolso: fale no WhatsApp\", 4)])],   // máscara igual → \"MUDOU\"; nome da loja (M-1, M-5)
+  [\"07-dados-da-empresa-email-anterior\", mail(\"company_change\", [change(\"notifications.alerts_email\", \"dono@exemplo.com\", \"outra.pessoa@mail.com\", 1)], 1, true)],
+  [\"09-segundo-fator\", mail(\"mfa\", [row(\"auth.mfa.locked\", 2, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\", after: { failures: 5 } }), row(\"auth.mfa.recovery_used\", 6, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\" }),
+    row(\"auth.mfa.reset\", 12, { actorType: \"user\", actorId: \"a1\", entityId: \"u2\" }), row(\"auth.mfa.enabled\", 14, { actorType: \"user\", actorId: \"u1\", entityId: \"u1\" }),
+    row(\"auth.sessions.revoked_all\", 16, { actorType: \"user\", actorId: \"a1\", entityType: \"admin_session\", after: { count: 4 } })])],   // eventos novos do 2FA (M-6)
+  [\"08-enxurrada-agrupada\", mail(\"login_failures\", Array.from({ length: 10 }, (_, i) => row(\"auth.login.failed\", i + 1, { after: { email: \"dono@exemplo.com\" } })), 412)],
+];
+
+async function main() {
+  assertNotProduction(\"scripts/dev/alert-previews.ts\");
+  const sender = new OutboxEmailSender();
+  const index: { name: string; id: string | null; subject: string; text: string }[] = [];
+  for (const [name, m] of emails) { const r = await sender.send({ to: \"dono@exemplo.com\", ...m }); index.push({ name, id: r.id, subject: m.subject, text: m.text }); }
+  writeFileSync(outFile!, JSON.stringify(index, null, 2));
+  console.log(`${index.length} alertas gravados na caixa de saída; índice em ${outFile}`);
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:186:66
+    184|     const { readdirSync, readFileSync } = await import("node:fs");
+    185|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    186|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    187|   });
+    188| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <pasta local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:270:5
+    268|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    269|     const zip = path.join(dir, "pacote.zip");
+    270|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    271|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    272|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 12 passed (17)
+   Start at  22:29:33
+   Duration  75.57s (transform 4.08s, setup 62ms, collect 11.18s, tests 63.44s, environment 1ms, prepare 356ms)
+

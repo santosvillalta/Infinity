@@ -1,0 +1,26 @@
+# Ensaio do rollback de 20261031110000_product_reviews — banco descartável infinity_store_test (contêiner próprio), 2026-10-31T01:14:29Z
+# Dados (serviço real): 2 avaliações publicadas (nota 5 e nota 1 com resposta e texto oculto); aviso de texto oculto pendente.
+## antes: avaliações (nota | texto oculto | resposta)
+1|t|t
+5|f|f
+## antes: trigger e chave
+1|1
+## antes: avisos (template | status)
+review_text_hidden|pending|1
+## antes: perguntas (PR 2) intactas?
+1
+## rollback (docs/rollback/20261031110000_product_reviews.down.sql)
+down.sql: OK
+## depois: tabela, função e chave
+0|0|0
+## depois: avisos pendentes encerrados como falha conhecida
+review_text_hidden|failed|entity_missing|1
+## depois: perguntas (PR 2) continuam
+1
+## migration registrada?
+0
+## reaplicar (prisma migrate deploy)
+Applying migration `20261031110000_product_reviews`
+All migrations have been successfully applied.
+## depois de reaplicar: tabela e trigger
+1|1
