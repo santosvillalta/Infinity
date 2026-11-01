@@ -39,3 +39,8 @@ export async function categoryBrandNames(categorySlug: string) {
   });
   return rows.map((b) => b.name);
 }
+
+/** Produtos publicados: só o que decide o título (nome, SKU, título do painel, marca). Serve para garantir que dois produtos não saiam com o mesmo `<title>`. */
+export async function publishedProductTitleSources() {
+  return db.product.findMany({ where: publicProduct, select: { slug: true, sku: true, name: true, seoTitle: true, brand: { select: { name: true } } }, orderBy: { slug: "asc" } });
+}

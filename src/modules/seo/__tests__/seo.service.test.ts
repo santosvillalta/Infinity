@@ -10,12 +10,13 @@ const h = vi.hoisted(() => ({
   products: [] as { slug: string; updatedAt: Date; images?: { url: string }[] }[],
   categories: [] as { slug: string; updatedAt: Date }[],
   brands: [] as string[],
+  others: [] as { slug: string; sku: string; name: string; seoTitle: string | null; brand: { name: string } | null }[],
 }));
 vi.mock("@config/env", () => ({ env: h.env }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
-  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, categoryBrandNames: async () => h.brands, sitemapPortfolio: async () => [],
+  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, categoryBrandNames: async () => h.brands, publishedProductTitleSources: async () => h.others, sitemapPortfolio: async () => [],
   settingsUpdatedAt: async (keys: string[]) => new Map(keys.filter((k) => k in h.settings).map((k) => [k, new Date("2026-10-01T00:00:00Z")])),
 }));
 
@@ -29,7 +30,7 @@ const product = (over: Partial<Seo.PublicProductForSeo> = {}): Seo.PublicProduct
 beforeEach(() => {
   h.env.NEXT_PUBLIC_SITE_URL = "https://infinityled.com.br"; h.env.SEARCH_INDEXING = "on";
   h.settings = {}; h.contact = { name: "Infinity Technology", whatsappDigits: null, whatsappUrl: null, email: null, legalName: null, cnpj: null, address: null };
-  h.products = []; h.categories = []; h.brands = [];
+  h.products = []; h.categories = []; h.brands = []; h.others = [];
 });
 
 describe("porta de abertura aos buscadores", () => {
@@ -207,13 +208,65 @@ describe("título do produto (até 60 caracteres, nada inventado)", () => {
     expect((m.twitter as { title: string }).title).toBe(t);
   });
   it("o corte não deixa sobra solta no fim: '+', 'de', 'e', hífen, parêntese aberto", async () => {
-    expect(await absoluto("Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd 1921 Outdoor")).toBe("Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd");
-    expect(await absoluto("Placa receptora completa para painel de LED com portas HUB75E e de fábrica")).toBe("Placa receptora completa para painel de LED com portas");
-    expect(await absoluto("Receiving Card Novastar Mrv412 Placa Receptora Painel Led - 12 Hub75e")).toBe("Receiving Card Novastar Mrv412 Placa Receptora Painel Led");
     expect(await absoluto("Placa receptora NovaStar MRV412 12 HUB75E (compatível com muitos painéis)")).toBe("Placa receptora NovaStar MRV412 12 HUB75E");   // parêntese aberto sai
-    for (const n of [LONGO, "Fonte 5V 40A para painel de LED indoor e outdoor com proteção contra curto-circuito"]) {
-      expect(await absoluto(n)).not.toMatch(/[\s+\-–—,;:/&(]$|\s(de|do|da|e|com|para|em)$/i);
+    for (const n of [LONGO, "Fonte 5V 40A para painel de LED indoor e outdoor com proteção contra curto-circuito", "Cabo flat reforçado de ligação para módulos de painel de LED com conector e proteção extra"]) {
+      const t = await absoluto(n);
+      expect(t.length).toBeLessThanOrEqual(60);
+      expect(t).not.toMatch(/[\s+\-–—,;:/&(]$|\s(de|do|da|e|com|para|em)$/i);
     }
+  });
+  it("A-1: nomes que só diferem no fim mantêm o modelo e o ambiente e NUNCA saem com o mesmo título", async () => {
+    const kits = [
+      "Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd 1921 Outdoor",
+      "Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd 1921 Indoor",
+      "Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd 2121 Indoor",
+      "Kit Manutenção Led P3.9 Circuit Paper Pcb + 100 Pixel Smd 1921 Outdoor",
+    ];
+    const cards = [
+      "Receiving Card Novastar Mrv412 Placa Receptora Painel Led - 12 Hub75e",
+      "Receiving Card Novastar Mrv412 Placa Receptora Painel Led - 16 Hub75e",
+    ];
+    const placas = [
+      "Placa de Controle Colorlight 5A-75B Receiving Card Para Painel De Led Full Color Outdoor",
+      "Placa de Controle Colorlight 5A-75B Receiving Card Para Painel De Led Full Color Indoor",
+    ];
+    for (const familia of [kits, cards, placas]) {
+      h.others = familia.map((name, i) => ({ slug: `s${i}`, sku: `SKU-${i}`, name, seoTitle: null, brand: null }));
+      const titulos = await Promise.all(familia.map(async (name, i) => ((await Seo.productMetadata(product({ name, slug: `s${i}`, sku: `SKU-${i}` }))).title as { absolute: string }).absolute));
+      expect(new Set(titulos.map((t) => t.toLowerCase())).size).toBe(familia.length);   // todos diferentes
+      titulos.forEach((t) => expect(t.length).toBeLessThanOrEqual(60));
+      // o que muda de um para o outro (número, ambiente) aparece no título
+      familia.forEach((name, i) => {
+        const dif = name.split(" ").filter((w) => !familia.every((o) => o.split(" ").includes(w)));
+        for (const w of dif) expect(titulos[i].split(" ")).toContain(w);
+      });
+    }
+    expect(await absoluto(kits[0])).toMatch(/Kit.*P3\.9.*1\.000.*1921 Outdoor$/);
+  });
+  it("A-1: a marca do cadastro não sai do título comprimido", async () => {
+    const t = ((await Seo.productMetadata(product({ name: "Receiving Card Novastar Mrv412 Placa Receptora Painel Led Completa Profissional - 12 Hub75e", brand: { name: "Novastar" } }))).title as { absolute: string }).absolute;
+    expect(t).toMatch(/Novastar/);
+    expect(t).toMatch(/Hub75e$/);
+    expect(t.length).toBeLessThanOrEqual(60);
+  });
+  it("A-1: se mesmo assim o título de dois produtos for igual, cada um ganha o próprio SKU entre parênteses (único)", async () => {
+    const a = "Fonte chaveada profissional estabilizada de alta eficiência para uso interno e externo Alfa";
+    const b = "Fonte chaveada profissional estabilizada de alta eficiência para uso interno e externo Beta";
+    h.others = [{ slug: "a", sku: "FON-A", name: a, seoTitle: null, brand: null }, { slug: "b", sku: "FON-B", name: b, seoTitle: null, brand: null }];
+    const ta = ((await Seo.productMetadata(product({ name: a, slug: "a", sku: "FON-A" }))).title as { absolute: string }).absolute;
+    const tb = ((await Seo.productMetadata(product({ name: b, slug: "b", sku: "FON-B" }))).title as { absolute: string }).absolute;
+    expect(ta).toMatch(/\(FON-A\)$/); expect(tb).toMatch(/\(FON-B\)$/);
+    expect(ta).not.toBe(tb);
+    expect(ta.length).toBeLessThanOrEqual(60); expect(tb.length).toBeLessThanOrEqual(60);
+  });
+  it("produto sozinho com título cortado: não ganha SKU (só quando há colisão)", async () => {
+    h.others = [{ slug: "pixel-p39", sku: "PIX-1", name: "Kit 1.000 Pixels Led P3.9 Indoor Smd #2121 Rgb Reposição Módulo Painel Led", seoTitle: null, brand: null }];
+    const t = ((await Seo.productMetadata(product({ name: "Kit 1.000 Pixels Led P3.9 Indoor Smd #2121 Rgb Reposição Módulo Painel Led" }))).title as { absolute: string }).absolute;
+    expect(t).not.toContain("PIX-1");
+  });
+  it("M1: o sufixo é calculado com o nome do modelo de título do layout, não com o nome editado no painel", async () => {
+    h.contact.name = "Loja do painel com um nome muito mais comprido que o da marca";
+    expect((await Seo.productMetadata(product({ name: "Kit 10 receiving cards DH7508-S" }))).title).toBe("Kit 10 receiving cards DH7508-S");   // 31 + 3 + 19 ≤ 60
   });
   it("sem espaço para cortar em palavra (um código enorme): corta em 60 mesmo assim, nunca passa disso", async () => {
     expect(await absoluto("A".repeat(90))).toHaveLength(60);
@@ -242,6 +295,17 @@ describe("descrição do produto (aproveita o espaço sem inventar)", () => {
     expect((await Seo.productMetadata(product({ shortDescription: longa }))).description).toBe(longa);
     const quase = `${"x".repeat(100)}.`;   // 101 + 1 + 60 > 160 → sem frase
     expect((await Seo.productMetadata(product({ shortDescription: quase }))).description).toBe(quase);
+  });
+  it("M2: descrição curta sem ponto final ganha o ponto antes da frase; com ?, ! ou … não duplica", async () => {
+    expect((await Seo.productMetadata(product({ shortDescription: "Pixel LED P3.9 outdoor" }))).description).toBe(`Pixel LED P3.9 outdoor. ${CAUDA}`);
+    expect((await Seo.productMetadata(product({ shortDescription: "Qual pixel usar?" }))).description).toBe(`Qual pixel usar? ${CAUDA}`);
+    expect((await Seo.productMetadata(product({ descriptionHtml: "<p>Pixel LED SMD 2121</p>" }))).description).toBe(`Pixel LED SMD 2121. ${CAUDA}`);   // HTML curto também
+  });
+  it("B2: com a frase da loja o total fica em até 155 caracteres (descrição do dono entre 94 e 160 fica como está)", async () => {
+    const meio = `${"x".repeat(95)}.`;   // 96 + 1 + 60 = 157 > 155 → sem frase
+    expect((await Seo.productMetadata(product({ shortDescription: meio }))).description).toBe(meio);
+    const cabe = `${"x".repeat(90)}.`;   // 91 + 1 + 60 = 152 ≤ 155
+    expect(String((await Seo.productMetadata(product({ shortDescription: cabe }))).description).length).toBeLessThanOrEqual(155);
   });
   it("seoDescription escrita pelo dono nunca ganha frase", async () => {
     expect((await Seo.productMetadata(product({ seoDescription: "Curta." }))).description).toBe("Curta.");
@@ -391,6 +455,16 @@ describe("sitemap", () => {
     expect(by("sem-foto")).not.toHaveProperty("images");
     expect(by("sem-lista")).not.toHaveProperty("images");
     expect(map.filter((e) => !e.url.includes("/p/")).every((e) => !("images" in e))).toBe(true);   // só produto leva imagem
+  });
+  it("M3: URL da foto com espaço, acento ou & é codificada/escapada; http e lixo ficam fora (não quebra o XML)", async () => {
+    expect(Seo.sitemapImageUrl("/uploads/foto com espaço.webp")).toBe("https://infinityled.com.br/uploads/foto%20com%20espa%C3%A7o.webp");
+    expect(Seo.sitemapImageUrl("https://cdn.exemplo.com/a.webp?v=1&w=2")).toBe("https://cdn.exemplo.com/a.webp?v=1&amp;w=2");
+    expect(Seo.sitemapImageUrl("https://cdn.exemplo.com/<x>\"'.webp")).not.toMatch(/[<>"']/);
+    expect(Seo.sitemapImageUrl("http://cdn.exemplo.com/a.webp")).toBeNull();
+    expect(Seo.sitemapImageUrl("")).toBeNull();
+    h.products = [{ slug: "x", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: "/uploads/a b&c.webp" }, { url: "http://inseguro.exemplo.com/a.webp" }] }];
+    const e = (await Seo.buildSitemap()).find((u) => u.url.endsWith("/p/x"))!;
+    expect(e.images).toEqual(["https://infinityled.com.br/uploads/a%20b&amp;c.webp"]);
   });
   it("catálogo vazio: Home e catálogo sem data inventada", () => {
     const map = Seo.composeSitemap({ products: [], categories: [], institutional: [] });
