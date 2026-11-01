@@ -1,0 +1,142 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o físico reservado sumiu (dado anterior à trava do RG-1, ou movimento direto no banco): pago + exceção; nunca negativo
+[e-mail:dev] para=arq13f.5@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > misto com as duas reservas vencidas e a prateleira vendida por fora: a encomenda baixa; só a prateleira vira exceção
+[e-mail:dev] para=arq13f.9@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço)
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço)
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > saída manual que deixaria negativo continua recusada, mesmo em produto sob encomenda
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:392:42
+
+  389 await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  390 await assertManualExitKeepsReserved(tx, input.productId, quantity);
+  391 const before = await ownStock(tx, input.productId);
+→ 392 const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto db81b783-2272-4263-9d4f-109ca6094a96 (atual -11, movimento -5)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<worktree>\tests\db\arq13f-encomenda-pagamento.test.ts:242:39
+
+  239   await expect(recordMovement(admin, { productId: produto, type: "out", quantity: 5, note: "x" })).rejects.toThrow(/negativo|reservad/);   // a trava do serviço (RG-1) ou o banco
+  240 });
+  241 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+→ 242   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto db81b783-2272-4263-9d4f-109ca6094a96 (atual -11, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<worktree>\tests\db\arq13f-encomenda-pagamento.test.ts:243:39
+
+  240 });
+  241 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+  242   await expect(db.inventoryMovement.create({ data: { productId: produto, type: "sale", quantity: -999 } })).rejects.toThrow(/negativo/);
+→ 243   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto bf4deb5c-91ef-4448-9a32-dd128ba580f3 (atual 2, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/arq13f-encomenda-pagamento.test.ts (15 tests) 49371ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento 4804ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa 3650ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois 1976ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque 1797ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o físico reservado sumiu (dado anterior à trava do RG-1, ou movimento direto no banco): pago + exceção; nunca negativo 1027ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção 2098ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2 1530ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > misto com as duas reservas vencidas e a prateleira vendida por fora: a encomenda baixa; só a prateleira vira exceção 1839ms
+   ✓ Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo 1569ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço) 1418ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > misto com o item de PRATELEIRA acima do estoque continua recusado (a regra vale por item) 473ms
+   ✓ RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam 1269ms
+   ✓ Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato 1673ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  15:09:58
+   Duration  63.04s (transform 6.04s, setup 73ms, collect 12.51s, tests 49.37s, environment 1ms, prepare 399ms)
+

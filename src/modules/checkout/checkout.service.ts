@@ -325,14 +325,20 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // uma única reserva, respeitando o índice único (order_id, product_id) WHERE status = 'active'.
       const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
       // R-135: o que reservar fisicamente (kit de estoque pelas peças → as peças) vem da fonte única do estoque, a mesma do orçamento
-      const allowBackorderAll = items.every((it) => cart.items.find((c) => c.offerId === it.offerId)!.offer.product.allowBackorder);
       const needByProduct = await physicalNeeds(tx, items.map((it) => ({ productId: it.productId, baseUnits: it.baseUnits })));
+      // RG-2 (Revisor Geral, 31/10): a encomenda vale POR ITEM. Antes, um item de prateleira no carrinho impedia o item sob encomenda
+      // sem estoque ("todos os itens precisam permitir"): venda perdida em laço. Agora o produto físico pode passar do livre só se TODO
+      // item do carrinho que o usa aceita encomenda (o próprio produto, ou o kit que o tem como peça)
+      const itemsBackorder = new Map<string, boolean>();
+      for (const it of items) {
+        const itemBackorder = cart.items.find((c) => c.offerId === it.offerId)!.offer.product.allowBackorder;
+        for (const pid of (await physicalNeeds(tx, [{ productId: it.productId, baseUnits: 1 }])).keys()) itemsBackorder.set(pid, (itemsBackorder.get(pid) ?? true) && itemBackorder);
+      }
       for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
         const stock = await getStock(productId, tx);
-        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com
-        // erro cru; o site continua exigindo que todos os itens permitam (mais restritivo)
+        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com erro cru
         const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
-        if (quantity > stock.available && !(allowBackorderAll && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
+        if (quantity > stock.available && !(itemsBackorder.get(productId) && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
         await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
       }
 
