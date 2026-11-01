@@ -1,0 +1,19 @@
+== 1. com a migration: M-1
+M-1 quantidade diferente: recusado: ficaria negativo
+M-1 reserva liberada: recusado: ficaria negativo
+      Tests  3 passed | 1 skipped (4)
+== 2. aplica o down.sql
+CREATE FUNCTION
+DELETE 1
+== 3. sem a migration: M-1 volta a aceitar (comportamento do #188)
+M-1 quantidade diferente: aceito
+M-1 reserva liberada: aceito
+     60|     console.log("M-1 quantidade diferente:", out);
+     67|     console.log("M-1 reserva liberada:", out);
+      Tests  2 failed | 1 passed | 1 skipped (4)
+== 4. reaplica (prisma migrate deploy)
+All migrations have been successfully applied.
+== 5. de novo com a migration
+M-1 quantidade diferente: recusado: ficaria negativo
+M-1 reserva liberada: recusado: ficaria negativo
+      Tests  4 passed (4)

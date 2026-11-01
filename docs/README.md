@@ -37,6 +37,7 @@
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`B-10_AVISO_ORCAMENTO_PRONTO.md`](03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md) | B-10: e-mail automático de "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp" no painel | vivo |
+| | [`GOOGLE_MERCHANT_FEED.md`](03-funcionalidades/GOOGLE_MERCHANT_FEED.md) | feed de produtos do Google Merchant Center (`/feeds/google-merchant.xml`): preço e disponibilidade iguais aos da página, o que fica de fora, falhas e rollback | vivo |
 | | [`UIUX_L6_CONTA_NO_CELULAR.md`](03-funcionalidades/UIUX_L6_CONTA_NO_CELULAR.md) | lote L6 da auditoria de design: abas da conta rolam até a ativa, excluir conta em vermelho, botão desativado com cara de desativado: impacto, falhas e rollback | referência |
 | | [`UIUX_L2_TEMA_ESCURO.md`](03-funcionalidades/UIUX_L2_TEMA_ESCURO.md) | lote L2 da auditoria de design: no escuro, controles nativos da loja no tom do tema e texto de apoio do painel legível (≥ 4,5:1): impacto, falhas e rollback | referência |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |

@@ -30,7 +30,15 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 
 - **Título e descrição únicos** por página: início, catálogo, categorias, produtos, institucionais, manutenção, orçamento. Produto
   sem descrição no cadastro ganha uma frase montada só com fatos estáveis do cadastro (nome, marca, categoria) — nunca adjetivo
-  inventado e **nunca preço** (o Google guarda o trecho por semanas; o preço vai só no JSON-LD, que ele atualiza). Categoria sem descrição: "Nome: produtos para painéis de LED na loja".
+  inventado e **nunca preço** (o Google guarda o trecho por semanas; o preço vai só no JSON-LD, que ele atualiza). Categoria sem descrição: com marcas reais publicadas nela, "Nome para painéis de LED (Marca1, Marca2): veja modelos e disponibilidade na loja" (até 3 marcas, ordem alfabética; marca em revisão/placeholder fica fora); sem marca, "Nome: produtos para painéis de LED na loja".
+- **Título do produto ≤ 60 caracteres (PR-A, Arq 20).** Título escrito no painel (`seoTitle`) é do dono e nunca é cortado. Sem ele, o NOME é encurtado (`fitTitle`), sem inventar palavra:
+  (1) cabendo em 60, fica; (2) senão corta o fim em palavra inteira (sem reticências, sem sobra solta) **se o que sai é só enfeite**; (3) se o fim cortado tem modelo, número, marca ou
+  ambiente ("1921 Outdoor", "12 Hub75e", "Indoor"), tira em vez disso as palavras de menor valor (genéricas — de, para, painel, módulo, reposição — e depois as comuns, da direita para a esquerda,
+  `led` por último), mantendo a ordem; a marca do cadastro e tudo com número ficam. **Unicidade:** se o título curto sair IGUAL ao de outro produto publicado, ganha o SKU entre
+  parênteses (o SKU é único), então dois produtos nunca repetem `<title>`. O sufixo " | Nome da loja" usa o mesmo `storeDefaults.name` do modelo de título do layout. `<h1>`, JSON-LD e pedido
+  continuam com o nome inteiro. O melhor título continua sendo o escrito pelo dono no painel (sugestões em `SEO_PLANO.md` §4).
+- **Descrição do produto:** a de SEO escrita no painel nunca muda. A descrição CURTA do cadastro, se tiver menos de 110 caracteres, ganha no fim a frase fixa
+  "<Loja>: peças e manutenção para painéis de LED." (com ponto final no texto do dono, se faltar) — só se o total couber em **155** (o texto do dono nunca é cortado para isso).
 - **Canonical** em páginas públicas; listagem com filtro/busca/paginação aponta para a versão limpa e fica `noindex, follow`.
   Sem canonical global no layout (antes todas as páginas sem canonical próprio apontavam para a Home).
 - **Open Graph e Twitter** em todas as páginas públicas; imagem principal do produto quando houver (`summary_large_image`).
@@ -41,6 +49,7 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 - **Canonical seguro:** o `canonicalUrl` digitado no cadastro do produto só vale se for **https e do mesmo endereço da loja**; qualquer outro (outro site, http, lixo) cai no canonical padrão `/p/slug`. URLs de foto que já são absolutas (S3/CDN) passam inteiras.
 - **Sitemap** (`/sitemap.xml`): início, catálogo, manutenção, categorias com produto publicado, produtos ativos e páginas
   institucionais **que já têm texto real**. `lastModified` só onde a data é conhecida (produto, categoria, texto da política).
+  Cada produto leva até 6 fotos (`<image:image>`, principal primeiro) para o Google Imagens; produto sem foto não leva o campo. **A URL da foto só entra em https, com espaço/acento codificados e `& < > " '` em entidade XML** (o Next grava o texto sem escapar; uma URL com `&` quebraria o sitemap inteiro); foto em http ou inválida fica de fora (`sitemapImageUrl`).
   Nunca: painel, conta, carrinho, checkout, pedido, orçamento, busca, dev, api.
 - **robots.txt** (aberto): bloqueia `/admin`, `/api`, conta e login, carrinho, checkout, pedidos, `/orcamento`, `/buscar`, `/dev` e
   qualquer URL com `?`. Imagens (`/uploads`) e `/_next` ficam liberados.
@@ -142,3 +151,22 @@ Hoje o painel permite mudar o *slug* de um produto, mas **não existe tabela de 
 - Imagem padrão de compartilhamento (não existe arquivo de marca no repositório; não foi inventada).
 - `Review`/`AggregateRating` (não há avaliações reais), `FAQ`, conteúdo editorial/blog e páginas por cidade (dependem das respostas da §5).
 - Lighthouse e o *Rich Results Test* (só com a loja aberta e acessível ao Google).
+
+## 11. PR-A (Arq 20) — título, descrição e imagens no sitemap: impacto e rollback
+
+- **O que muda:** só o `<title>`/Open Graph do produto (≤ 60), a descrição curta do produto e a da categoria sem texto, e o `sitemap.xml` (campo de imagens). Sem migration, sem tela, sem banco gravado. Preço, estoque, checkout, pedido, pagamento e acesso não são tocados.
+- **Leitura nova (só leitura):** `categoryBrandNames` (nomes de marca de produtos publicados da categoria) e as fotos públicas no `sitemapProducts`. Nada de custo, estoque, margem ou dado de cliente.
+- **Falhas consideradas:** nomes que só diferem no fim (indoor × outdoor, 12 × 16 portas, 100 × 1.000 pixels) mantêm o diferencial e nunca repetem título (SKU em último caso); nome sem espaço (corta em 60); título do dono enorme (mantém, só perde o sufixo); descrição do dono perto de 160 (não ganha a frase); categoria sem marca (frase antiga); marca placeholder/`needsReview` (fora); produto sem foto (sem campo); loja fechada (sitemap continua vazio); foto do S3/CDN (URL passa inteira); foto com URL vazia (descartada).
+- **Leitura extra por página de produto cortado:** `publishedProductTitleSources` (slug, SKU, nome, título do painel e marca dos produtos publicados — nada de preço, custo ou estoque), só quando o título foi encurtado. A lista fica **60 s em cache na memória do processo** (PR-M, M4 da revisão do #194): só leitura bem-sucedida entra, erro não é guardado; renomear um produto vale na checagem de título repetido em até 1 minuto (o título em si sempre sai do nome atual).
+- **Risco:** o Google pode reescrever o título por conta própria (é normal) e a mudança só aparece depois do próximo rastreamento. Nada é irreversível.
+- **Rollback:** reverter o commit do PR (volta ao título/descrição/sitemap de antes). Não há dado a desfazer.
+
+## 12. PR-M (Arq 20) — página de Manutenção: título, descrição, migalhas e cache de títulos
+
+- **O que muda:** descrição da `/manutencao` em até 155:
+  "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia." — só fatos que a própria página já afirma
+  (`config/maintenance-page.ts`). **Não** diz "no local", "presencial", prazo de reparo, preço, "7 dias" nem certificado: o texto sobre atendimento presencial espera a resposta do dono (preventiva, reparo avulso ou os dois).
+  `BreadcrumbList` Início › Manutenção no JSON-LD. A lista de títulos publicados ganha cache de 60 s (§11).
+- **Título NÃO mudou (de propósito):** continua "Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega" (99 caracteres; o Google corta). A frase "depois que o painel chega" é a decisão D-10 do dono e há teste que a exige no título (`maintenance-jsonld.test.ts`). Para encurtar é preciso o "sim" dele; opção a propor: "Manutenção de painel de LED: diagnóstico depois que o painel chega" (66).
+- **Fora deste PR:** o bloco "Precisa de ajuda para instalar ou consertar?" nas páginas de produto e categoria (toca `product-view`/vitrine do Arq 18) e os guias (PR-D, com captura para o "sim").
+- **Impacto e rollback:** só `<head>` e JSON-LD de uma página e uma leitura com cache; sem migration, sem tela, sem banco gravado. Reverter o commit volta ao título/descrição anteriores.

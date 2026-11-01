@@ -4,7 +4,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
-import { estimateMargin, publicOfferPrice } from "@/modules/pricing/pricing.service";
+import { estimateMargin, listZeroedOffers, publicOfferPrice } from "@/modules/pricing/pricing.service";
 import { Section, Alert, Button, Input, Select, Textarea, FieldLabel, StatCard, Badge, ButtonLink, PageHeader } from "@/components/admin/ui";
 import { quickPriceAction, advancedPriceAction, tiersAction } from "../actions";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -18,12 +18,15 @@ const dt = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_
  * Preço de UMA opção de compra (26A.3c — visual). Resumo no topo (preço, margem, referência ML, promoção), depois
  * "Alterar preço" com o painel de impacto, e "Mais opções" recolhido. Mesmas Server Actions e mesmos campos de antes.
  */
-export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const su = stepUpView(user); const { offerId } = await params; const { erro, ok } = await searchParams;
+export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string; aviso?: string }> }) {
+  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const su = stepUpView(user); const { offerId } = await params; const { erro, ok, aviso } = await searchParams;
   const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { id: true, sku: true, name: true } }, channelPrices: { where: { channel: { code: "site" } }, include: { tiers: { orderBy: { minQty: "asc" } } } }, listings: { select: { externalTitle: true, externalPriceCents: true, externalPromoPriceCents: true } } } });
   if (!offer) notFound();
   const cp = offer.channelPrices[0] ?? null;
   const price = await publicOfferPrice(offer.id);
+  // M-3 (revisão do #184): "sem preço" com preço salvo = preço final R$ 0,00 (promoção maior que o preço, ou preço gravado em zero) — diz o motivo
+  const zeroed = price ? null : (await listZeroedOffers()).find((z) => z.offerId === offer.id) ?? null;
+  const zeroedText = zeroed ? (zeroed.reason === "promotion" ? `preço zerado pela promoção "${zeroed.promotionName ?? "vigente"}"` : "preço gravado em R$ 0,00") : null;
   const canCost = user.permissions.includes("costs.read");
   const margin = cp && canCost ? await estimateMargin(user, { offerId: offer.id }).catch(() => null) : null;
   const ml = offer.listings[0]?.externalPriceCents != null ? (offer.listings[0].externalPromoPriceCents ?? offer.listings[0].externalPriceCents) : null;
@@ -33,14 +36,14 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
   return (<div>
     <PageHeader title={offer.product.name} breadcrumbs={[{ label: "Preços", href: "/admin/precos" }, { label: offer.product.name }]}
       description={`Opção de compra: ${offer.label} · código ${offer.product.sku}`}
-      meta={<>{price ? (price.onSale ? <Badge tone="success">em promoção</Badge> : <Badge tone="info">à venda no site</Badge>) : <Badge tone="warning">sem preço — não vendável</Badge>}
+      meta={<>{price ? (price.onSale ? <Badge tone="success">em promoção</Badge> : <Badge tone="info">à venda no site</Badge>) : <Badge tone="warning">{zeroedText ? `${zeroedText} — fora da venda` : "sem preço — não vendável"}</Badge>}
         {cp?.isActive === false && <Badge tone="danger">preço desativado</Badge>}</>}
       actions={<ButtonLink href={`/admin/produtos/${offer.product.id}`} variant="secondary" size="sm">Ver produto</ButtonLink>} />
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Preço salvo.</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Preço salvo.</Alert>}{aviso && <Alert kind="warn">{aviso}</Alert>}
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard accent="var(--ad-c-revenue)" label="Preço atual no site" value={price ? formatBRL(price.unitPriceCents) : "—"}
-        hint={price?.onSale ? `regular ${formatBRL(price.regularPriceCents)}` : price ? "preço regular" : "defina um preço para vender"} tone={price ? undefined : "warning"} />
+        hint={price?.onSale ? `regular ${formatBRL(price.regularPriceCents)}` : price ? "preço regular" : zeroedText ? `${zeroedText}: ajuste o preço ou a promoção` : "defina um preço para vender"} tone={price ? undefined : "warning"} />
       <StatCard accent="var(--ad-c-profit)" label="Margem estimada" value={margin?.marginRatio != null ? `${(margin.marginRatio * 100).toFixed(1).replace(".", ",")}%` : "—"} tone={marginTone === "success" ? undefined : marginTone}
         hint={!canCost ? "exige acesso a custos" : margin?.marginRatio == null ? (margin?.alerts[0] ?? "sem custo cadastrado") : `custo ${formatBRL(margin.costPerPackCents!)}${margin.taxCents ? ` + imposto ${formatBRL(margin.taxCents)}` : ""}`} />
       <StatCard accent="var(--ad-c-ml)" label="Mercado Livre (referência)" value={ml != null ? formatBRL(ml) : "—"}
@@ -52,7 +55,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
     <Section title="Alterar preço" description="O novo preço vale no site imediatamente. Pedidos já feitos mantêm o preço pago.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <form action={quickPriceAction} className="grid content-start gap-3"><input type="hidden" name="offerId" value={offer.id} />
-          <FieldLabel label="Novo preço (R$)" hint={price ? `Hoje: ${formatBRL(price.unitPriceCents)}` : "Ainda sem preço"}>
+          <FieldLabel label="Novo preço (R$)" hint={price ? `Hoje: ${formatBRL(price.unitPriceCents)}` : zeroedText ? `Fora da venda: ${zeroedText}` : "Ainda sem preço"}>
             <Input name="price" required inputMode="decimal" placeholder="49,75" defaultValue={brl(cp?.regularPriceCents)} className="text-base font-semibold sm:max-w-48" /></FieldLabel>
           <StepUpField stepUp={su} id="su-preco" /><div><Button type="submit">Salvar preço</Button></div>
         </form>

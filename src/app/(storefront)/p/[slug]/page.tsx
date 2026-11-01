@@ -6,6 +6,7 @@ import { TrackEvent } from "@/components/store/track-event";
 import { ProductView } from "@/components/store/product/product-view";
 import { tileFromCard } from "@/components/store/tile-model";
 import { productMetadata, productJsonLd, breadcrumbJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.service";
+import { jsonLdOffer } from "@/modules/seo/google-offer";
 import { publicQuestions, publicReviews, reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 import { reviewsForJsonLd } from "@/modules/product-feedback/reviews.service";
 import { currentCustomer } from "@/lib/customer-session";
@@ -14,9 +15,6 @@ import { currentCustomer } from "@/lib/customer-session";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }>; searchParams?: Promise<{ perguntas?: string; pagina?: string; avaliacoes?: string; pagina_av?: string; nota?: string }> };
-/** Menor preço público real entre as ofertas (Offer do schema só existe com preço). */
-const bestPrice = (offers: { price: { unitPriceCents: number } | null }[]) =>
-  offers.map((o) => o.price).filter((x): x is NonNullable<typeof x> => x !== null).sort((a, b) => a.unitPriceCents - b.unitPriceCents)[0] ?? null;
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
@@ -40,13 +38,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
     if (to) { const qs = queryString(sp); permanentRedirect(`/p/${to}${qs ? `?${qs}` : ""}`); }
     notFound();
   }
-  const best = bestPrice(view.offers);
   const defaultOffer = view.offers.find((o) => o.isDefault) ?? view.offers[0];
   const crumbs = [{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, ...(view.category ? [{ name: view.category.name, path: `/c/${view.category.slug}` }] : []), { name: view.name, path: `/p/${view.slug}` }];
   return (<>
     <TrackEvent type="product_view" productId={seo.id} offerId={defaultOffer?.id} />
     <JsonLd data={[
-      productJsonLd(seo as unknown as PublicProductForSeo, best ? { priceCents: best.unitPriceCents, availability: view.availability } : null, gtin, rld),
+      // Offer do schema = a MESMA oferta do feed do Merchant Center e do painel de compra (padrão com preço): preço e disponibilidade batem com a tela
+      productJsonLd(seo as unknown as PublicProductForSeo, jsonLdOffer(view), gtin, rld),
       breadcrumbJsonLd(crumbs),
     ]} />
     <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)}
