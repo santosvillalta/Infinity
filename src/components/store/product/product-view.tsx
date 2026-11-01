@@ -63,7 +63,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
     {/* ===== Área principal (Arq 23, PR A): foto | coluna de compra; abaixo da foto, as seções de dúvida =====
         celular: foto → nome, preço e compra → seções (a ordem do DOM é a do celular);
         tablet (md): foto à esquerda, compra à direita; computador (lg): miniaturas em pé | foto | compra. */}
-    <section aria-labelledby="produto-nome" className="grid gap-x-6 gap-y-8 md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
+    <section aria-labelledby="produto-nome" className="grid gap-x-6 gap-y-8 md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-10">
       <div className="min-w-0 md:col-start-1 md:row-start-1">
         <ProductGallery images={p.images} name={p.name} art={artForCategory(p.category?.name ?? null)} />
       </div>
