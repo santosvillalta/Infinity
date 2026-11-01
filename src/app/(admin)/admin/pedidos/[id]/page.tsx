@@ -47,7 +47,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
-  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string } } | null;
+  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string }; storeSubsidyCents?: number; fullPriceCents?: number } | null;
   const shipment = o.shipments[0] ?? null;
   const payment = o.payments[0] ?? null;
   const unconfirmed = !!payment && (payment.creationStatus === "unknown" || payment.creationStatus === "requesting");
@@ -138,6 +138,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <Section title="Entrega">
         <p className="text-sm">{addr.recipient} · {addr.street}, {addr.number}{addr.complement ? ` - ${addr.complement}` : ""}<br />{addr.district} · {addr.city}/{addr.state} · CEP {addr.zip}</p>
         <p className="mt-2 text-xs opacity-70">Método: {ship?.displayName ?? "—"}{ship?.priceStatus === "not_quoted" && " (a combinar)"}</p>
+        {/* R-190: frete grátis com teto — quanto a loja pagou do frete cotado (o cliente pagou o "Frete" do resumo) */}
+        {ship?.storeSubsidyCents ? <p className="mt-1 text-xs">Frete grátis: a loja pagou {formatBRL(ship.storeSubsidyCents)} do frete cotado{ship.fullPriceCents ? ` de ${formatBRL(ship.fullPriceCents)}` : ""}.</p> : null}
         {/* 2ª passada da revisão final (B-1): o cliente aplicou cupom de frete grátis que não valeu nesta entrega */}
         {ship?.couponNotApplied && <p className="mt-1 text-xs">Cupom de frete grátis {ship.couponNotApplied.code} não aplicado: {ship.couponNotApplied.reason === "not_quoted"
           ? "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."

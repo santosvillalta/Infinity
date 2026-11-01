@@ -578,7 +578,9 @@ comparação de canais usam a mesma conta; as listas **por produto** (mais vendi
 - **"Estimado"** (lucro e margem): falta o custo do frete em algum pedido da loja própria, ou há estorno sem resultado confirmado. A tela diz
   quantos pedidos. Para tirar o "estimado" do frete, informe o custo real em **Salvar expedição** (capítulo 2). Enquanto estiver "estimado", o lucro
   real pode ser **menor** que o mostrado, porque o custo de frete que falta foi contado como R$ 0 e o estorno sem resultado confirmado não foi abatido.
-- **Frete da loja própria:** o bloco mostra o frete cobrado, o frete pago pela loja e o resultado. Com pedido sem custo de frete registrado,
+- **Frete da loja própria:** o bloco mostra o frete cobrado, o frete pago pela loja e o resultado. Com o **frete grátis** (Painel → Frete →
+  *Frete grátis*: a partir de um valor, a loja paga até um teto do frete — hoje R$ 30,00), o frete cobrado é só o que o cliente pagou; a parte da
+  loja fica no custo real do envio. O pedido mostra para a equipe quanto a loja pagou. Com pedido sem custo de frete registrado,
   o resultado aparece **sem cor**, com a nota "no máximo isso" (ou "a loja bancou pelo menos isso", se for negativo), porque não dá para concluir.
 - **Prejuízo** aparece em vermelho, com a palavra "prejuízo".
 

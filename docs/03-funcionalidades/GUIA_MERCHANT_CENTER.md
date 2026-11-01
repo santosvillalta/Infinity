@@ -12,7 +12,7 @@
 2. **Use a conta Google da empresa** (a mesma do Search Console), de preferência uma só da loja.
 3. **Search Console verificado** para `infinityled.com.br` (isso economiza o passo 3 abaixo). Se ainda não estiver: abra `search.google.com/search-console` com a conta da empresa → *Adicionar propriedade* → **Domínio** → `infinityled.com.br` → copie o texto `google-site-verification=…` → no Cloudflare: *DNS → Registros → Adicionar registro* → tipo **TXT**, nome `@`, conteúdo = o texto copiado → salvar → voltar e clicar **Verificar**. Depois, em *Sitemaps*, envie `sitemap.xml`.
 4. **Confira o frete e a devolução da loja ANTES** (o Google vai repetir o que você disser; o cliente precisa encontrar o mesmo no site):
-   - Painel → **Frete** (`/admin/frete`) → campo *Frete grátis a partir de (R$)*. Se estiver **vazio**, a loja **não** dá frete grátis, e você **não** pode anunciar "frete grátis" no Google. Se for usar "a partir de R$ 150,00", o campo tem que estar com **150,00** e a tabela própria ligada. **Atenção:** quando o Melhor Envio cota o CEP, a tabela própria não é usada e **não há frete grátis**; nesse caso o Google mostraria "grátis" e o carrinho cobraria. Nesse caso, **não anuncie frete grátis** no Google (use só a tabela/valor do passo 5).
+   - Painel → **Frete** (`/admin/frete`) → campo *Frete grátis a partir de (R$)*. Se estiver **vazio**, a loja **não** dá frete grátis, e você **não** pode anunciar "frete grátis" no Google. Desde o R-190 (01/11), o frete grátis fica na seção *Frete grátis* da mesma tela e vale para todas as opções (Melhor Envio e tabela), **com teto**: a partir do valor, a loja paga até o campo *A loja paga até (R$)* (hoje R$ 30,00); frete acima disso o cliente paga a diferença. **Atenção:** o Google mostraria "grátis" e o carrinho cobraria a diferença sempre que o frete passar do teto — então **não anuncie frete grátis sem limite** no Google (use só a tabela/valor do passo 5), a não ser que o dono decida pagar o frete inteiro.
    - Abra `https://infinityled.com.br/institucional/trocas` e leia: deve dizer **7 dias** e como a devolução funciona. O que você disser no Google tem que ser igual a essa página.
 5. Tenha à mão as decisões marcadas **[a confirmar]**: frete abaixo de R$ 150, prazos de manuseio e entrega (passo 5), custo da devolução (passo 6) e marca dos produtos sem marca (passo 7).
 
@@ -42,7 +42,7 @@
 
 | Valor do pedido | Frete |
 |---|---|
-| a partir de R$ 150,00 | **R$ 0,00 (grátis)** — decisão do dono, **[a confirmar] que a loja cumpre**: só vale se `/admin/frete` estiver com *Frete grátis a partir de* = **150,00** e a tabela própria for a usada no checkout (veja a "Antes de começar", item 4). Se não, **não anuncie** |
+| a partir de R$ 150,00 | **[a confirmar]** — com o R-190 a loja paga só **até R$ 30,00** do frete (acima, o cliente paga a diferença): "R$ 0,00 (grátis)" no Google só é verdade se o frete do cliente nunca passar do teto. Na dúvida, **não anuncie grátis** (veja a "Antes de começar", item 4) |
 | abaixo de R$ 150,00 | **[a confirmar]**: valor fixo (qual?) ou tabela por região |
 
 > O Google exige um valor fixo ou uma tabela; ele **não calcula pelo CEP** como o carrinho da loja. Se o valor do Google ficar diferente do frete que o carrinho cobra, o cliente vê um valor no Google e outro no site (**limitação conhecida**). Para diminuir a diferença, prefira uma **tabela por região** (o Google aceita) a um valor único, use valores iguais ou um pouco acima do que o carrinho cobra, e **me mostre a tabela antes de salvar**.

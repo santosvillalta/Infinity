@@ -51,7 +51,7 @@ sem preço, sem estoque, sem dado de cliente.
 - **GTIN:** só o cadastrado e **válido** (8/12/13/14 dígitos com dígito verificador). Sem GTIN → `identifier_exists = no` (aceito pelo Google para peça sem código de barras). Nunca inventado.
 - **MPN:** não existe no cadastro → não é enviado.
 - **Marca:** a do cadastro (marca placeholder `[CONFIRMAR_…]` não conta). Produto sem marca: `config/seo-feed.ts` → `brandFallback`. **Padrão `"none"` (não envia marca) até o dono confirmar** que o nome da loja pode servir de marca nos 4 produtos sem marca; ao confirmar, troca-se para `"store"` num commit de uma linha. Resposta do dono: **a confirmar**.
-- **Frete e devolução NÃO vão no arquivo:** "frete grátis acima de R$ 150" e "devolução em 7 dias" são configurados **na conta** do Merchant Center (guia [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md)). O valor do frete abaixo de R$ 150 também: **a confirmar** com o dono.
+- **Frete e devolução NÃO vão no arquivo:** "frete grátis acima de R$ 150" e "devolução em 7 dias" são configurados **na conta** do Merchant Center (guia [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md)). O valor do frete abaixo de R$ 150 também: **a confirmar** com o dono. **Atenção (R-190):** desde 01/11 o frete "grátis" a partir de R$ 150 tem teto (a loja paga até R$ 30,00; acima, o cliente paga a diferença) — a conta do Merchant Center não pode prometer frete grátis sem limite.
 
 ## 5. Cenários de falha (todos têm teste)
 | Cenário | Comportamento |

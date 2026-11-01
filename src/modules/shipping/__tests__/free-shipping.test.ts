@@ -1,0 +1,48 @@
+/** R-190 — frete grátis com teto, função pura (docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md). Sem banco. */
+import { describe, expect, it } from "vitest";
+import { applyFreeShipping, validCap, FREE_SHIPPING_CAP_DEFAULT_CENTS } from "../free-shipping";
+import type { ShippingOption } from "../ports/shipping-provider";
+
+const opt = (serviceCode: string, priceCents: number, priceStatus: ShippingOption["priceStatus"] = "quoted", providerId = "melhorenvio"): ShippingOption =>
+  ({ providerId, serviceCode, displayName: serviceCode, priceCents, priceStatus, etaDays: 3, estimated: false });
+const pac = opt("PAC", 2450); const sedex = opt("SEDEX", 3890);
+const pol = { freeAboveCents: 15_000, capCents: 3_000 };
+
+describe("applyFreeShipping", () => {
+  it("a partir do valor: frete ≤ teto → Grátis; acima → a diferença, com a nota", () => {
+    const [a, b] = applyFreeShipping([pac, sedex], 15_000, pol);
+    expect(a).toMatchObject({ priceCents: 0, priceStatus: "free", storeSubsidyCents: 2450, note: "Frete grátis para este pedido" });
+    expect(b).toMatchObject({ priceCents: 890, priceStatus: "quoted", storeSubsidyCents: 3000 });
+    expect(b.note!.replace(/ /g, " ")).toBe("A loja paga R$ 30,00 deste frete");
+  });
+  it("frete exatamente no teto fica grátis; um centavo acima, o cliente paga 1 centavo", () => {
+    expect(applyFreeShipping([opt("X", 3000)], 20_000, pol)[0]).toMatchObject({ priceCents: 0, priceStatus: "free" });
+    expect(applyFreeShipping([opt("X", 3001)], 20_000, pol)[0]).toMatchObject({ priceCents: 1, priceStatus: "quoted", storeSubsidyCents: 3000 });
+  });
+  it("abaixo do valor, sem 'a partir de' ou com teto 0: nada muda", () => {
+    expect(applyFreeShipping([pac, sedex], 14_999, pol)).toEqual([pac, sedex]);
+    expect(applyFreeShipping([pac, sedex], 50_000, { freeAboveCents: null, capCents: 3_000 })).toEqual([pac, sedex]);
+    expect(applyFreeShipping([pac, sedex], 50_000, { freeAboveCents: 15_000, capCents: 0 })).toEqual([pac, sedex]);
+  });
+  it("retirada (já grátis), 'a combinar' (nunca grátis) e cotação de R$ 0,00 não mudam", () => {
+    const pickup = opt("pickup", 0, "free", "pickup"); const later = opt("to_be_arranged", 0, "not_quoted", "provisional"); const zero = opt("Z", 0);
+    expect(applyFreeShipping([pickup, later, zero], 50_000, pol)).toEqual([pickup, later, zero]);
+  });
+  it("mantém a nota do provedor depois da do abatimento e reordena pelo preço final", () => {
+    const table = { ...opt("table", 5000, "quoted", "internal_table"), note: "Valor de tabela — confirmamos o envio depois" };
+    const out = applyFreeShipping([opt("barato", 1000), table], 20_000, { freeAboveCents: 15_000, capCents: 1_000 });
+    expect(out.map((o) => o.priceCents)).toEqual([0, 4000]);
+    expect(out[1].note!.replace(/ /g, " ")).toBe("A loja paga R$ 10,00 deste frete · Valor de tabela — confirmamos o envio depois");
+  });
+  it("não altera as opções recebidas (o cache de cotação guarda o preço do provedor)", () => {
+    const input = [sedex]; applyFreeShipping(input, 50_000, pol);
+    expect(input[0]).toEqual(opt("SEDEX", 3890));
+  });
+});
+
+describe("validCap", () => {
+  it("inteiro de 0 a R$ 500,00 vale; o resto vira o padrão (R$ 30,00)", () => {
+    expect([validCap(0), validCap(1000), validCap(50_000)]).toEqual([0, 1000, 50_000]);
+    for (const bad of [-1, 50_001, 10.5, "3000", null, undefined, NaN]) expect(validCap(bad)).toBe(FREE_SHIPPING_CAP_DEFAULT_CENTS);
+  });
+});

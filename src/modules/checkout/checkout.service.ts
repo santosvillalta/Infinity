@@ -338,6 +338,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             dispatchDays: await dispatchDaysFor(items.map((i) => i.productId), tx),
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
+            // R-190: frete grátis com teto — quanto a loja pagou e o valor cotado (o cliente paga `costCents`; o estorno usa `shipping_cents`)
+            ...(chosen.storeSubsidyCents ? { storeSubsidyCents: chosen.storeSubsidyCents, fullPriceCents: chosen.priceCents + chosen.storeSubsidyCents } : {}),
             ...(couponNotApplied ? { couponNotApplied } : {}) },
           notesCustomer: input.notes ?? null,
           items: { createMany: { data: items } },

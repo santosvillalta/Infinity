@@ -34,11 +34,21 @@ export async function removeRuleAction(fd: FormData) {
 }
 export async function saveTableOptionsAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
-    await requireStepUp(u, fd, "shipping.free_above");
-    const free = String(fd.get("freeAbove") ?? "").trim();
-    await S.setTableOptions(u, { displayName: fd.get("displayName"), freeAboveCents: free ? fromDecimal(free) : null, isActive: fd.get("isActive") === "on" });
+    await requireStepUp(u, fd, "shipping.table");
+    await S.setTableOptions(u, { displayName: fd.get("displayName"), isActive: fd.get("isActive") === "on" });
   });
   done(r, "Opções da tabela salvas.", "#tabela");
+}
+/** R-190: frete grátis com teto (decisão do dono, 01/11) — a loja paga até o teto do frete cotado; muda o que o cliente paga, pede o código. */
+export async function saveFreeShippingAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "shipping.free_above");
+    const free = String(fd.get("freeAbove") ?? "").trim();
+    const cap = String(fd.get("cap") ?? "").trim();
+    if (!cap) return { error: "Informe quanto a loja paga do frete (0 = a loja não paga nada)." };
+    await S.setFreeShipping(u, { freeAboveCents: free ? fromDecimal(free) : null, capCents: fromDecimal(cap) });
+  });
+  done(r, "Frete grátis salvo.", "#frete-gratis");
 }
 
 export type QuoteTestState = { error?: string; options?: (ShippingOption & { priceLabel: string })[]; unavailable?: string | null; zip?: string };
@@ -56,7 +66,8 @@ export async function testQuoteAction(_: QuoteTestState, fd: FormData): Promise<
   return { zip: d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : undefined, unavailable: o.unavailableReason,
     options: o.options.map((x) => ({ ...x, priceLabel:
       x.providerId === "pickup" ? "Sem custo (cliente retira)"
-      : x.priceStatus === "free" ? "Grátis (frete grátis configurado)"
+      : x.priceStatus === "free" ? (x.storeSubsidyCents ? `Grátis (a loja paga ${brl(x.storeSubsidyCents)})` : "Grátis (frete grátis configurado)")
       : x.priceStatus === "not_quoted" ? "A combinar (sem cotação)"
+      : x.storeSubsidyCents ? `${brl(x.priceCents)} (cotado ${brl(x.priceCents + x.storeSubsidyCents)}; a loja paga ${brl(x.storeSubsidyCents)})`
       : brl(x.priceCents) })) };
 }

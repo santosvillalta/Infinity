@@ -1,0 +1,837 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 10 recebido
+
+prisma:error 
+Invalid `tx.payment.create()` invocation in
+<repo>\src\modules\payments\payments.service.ts:476:38
+
+  473 if (overHold.length) { await auditGuestHoldRefusal(overHold, "payment_start"); throw new StockUnavailableForPaymentError(); }
+  474 if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
+  475 const id = randomUUID();
+→ 476 const payment = await tx.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 14 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 15 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 16 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 17 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 18 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 19 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 20 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 21 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 22 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 23 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 24 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 25 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 26 recebido
+
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_conflicts_live_payment`
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 27 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 28 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 29 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 30 recebido
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_methods_check"
+DETAIL: Failing row contains (fd34f446-84dc-4ea7-b19a-722943c3f124, 054fe294-48e6-4bdd-b685-b8ccfe69d214, x, creating, 100, {pix,boleto}, f044fcfb-9d71-43b2-8aee-3099eb459640, 6e650469-c899-4636-b656-1475bb, null, null, homologation, 1, null, null, null, null, 2026-11-01 15:27:06.363029+00, null, null, 0, null, null, null, 2026-11-01 15:27:06.363029+00, 2026-11-01 15:27:06.363029+00, null, null, 0, null, null, null).`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_must_start_creating`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23505`. Message: `duplicate key value violates unique constraint "checkout_sessions_one_blocking_uq"`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_open_ck"
+DETAIL: Failing row contains (cc33b2f3-eef6-4a3c-ade1-6f8772769757, 054fe294-48e6-4bdd-b685-b8ccfe69d214, x, open, 100, {pix}, e1a9bdf6-da9b-43a5-9d1c-3492ed83b0c6, 1b0a85e4-33ea-4667-ab8a-b9f4c7, p-cc33b2f3-eef6-4a3c-ade1-6f8772769757, https://x, homologation, 1, null, null, mismatch, null, 2026-11-01 15:27:06.380276+00, null, null, 0, null, null, null, 2026-11-01 15:27:06.380276+00, 2026-11-01 15:27:06.432566+00, null, null, 0, null, null, null).`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition creating -> closed_proven`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition unknown -> failed`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_preference_immutable`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition open -> unknown`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition term_elapsed -> open`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_closed_ck"
+DETAIL: Failing row contains (cc33b2f3-eef6-4a3c-ade1-6f8772769757, 054fe294-48e6-4bdd-b685-b8ccfe69d214, x, closed_proven, 100, {pix}, e1a9bdf6-da9b-43a5-9d1c-3492ed83b0c6, 1b0a85e4-33ea-4667-ab8a-b9f4c7, p-cc33b2f3-eef6-4a3c-ade1-6f8772769757, https://x, homologation, 1, null, null, match, null, 2026-11-01 15:27:06.380276+00, null, null, 0, null, null, null, 2026-11-01 15:27:06.380276+00, 2026-11-01 15:27:06.786862+00, null, null, 0, null, null, null).`
+
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_delete_forbidden`
+
+prisma:error 
+Invalid `sqlError(db.payment.create()` invocation in
+<repo>\tests\db\checkout-pro-sessions.test.ts:471:38
+
+  468 expect(await upd(`state = 'closed_proven'`)).toMatch(/checkout_sessions_closed_ck/);
+  469 expect(await sqlError(db.$executeRawUnsafe(`DELETE FROM checkout_sessions WHERE id = '${s.id}'`))).toMatch(/checkout_session_delete_forbidden/);
+  470 // pagamento direto inserido por fora do serviço também é barrado enquanto a sessão bloqueia
+→ 471 expect(await sqlError(db.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (33 tests) 33795ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway 816ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado) 678ms
+   ✓ 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora 695ms
+   ✓ 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo 780ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST 862ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita 754ms
+   ✓ 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova) 1020ms
+   ✓ 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre 848ms
+   ✓ 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 568ms
+   ✓ 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta 1637ms
+   ✓ 3 — falhas da criação > MP recusou a criação (HTTP 400, compra-teste de 25/10) → unknown sem link; a auditoria guarda o código e a mensagem LIMPOS do MP 765ms
+   ✓ 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda 727ms
+   ✓ 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre 660ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu) 604ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST 712ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha) 680ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra 686ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link 1377ms
+   ✓ 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado 1012ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 1589ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 766ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros 700ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança) 582ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger 890ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só) 784ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST 687ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado 878ms
+   ✓ 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados 1113ms
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 16906ms
+   ✓ 23B — frete comercial > tabela por linhas, com validação; frete grátis só quando explícito; sem cotação = sem opção (nunca zero) 360ms
+   ✓ 23B — dados da empresa e políticas > status da loja separa comercial de técnico e aponta a tela que resolve 827ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 688ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 557ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 2105ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+[e-mail:dev] para=frete@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=retirada@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=acombinar@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=gratis@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=mal-shippingcents-1@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=mal-shippingcents-0@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=mal-shippingcents-999999@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=mal-totalcents-1@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=mal-freightprice-0@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=precomudou@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=idemfrete@exemplo.com assunto=Pedido 11 recebido
+
+ ✓ tests/db/shipping.test.ts (22 tests) 16581ms
+   ✓ Etapa 13 — frete > produto sem peso/dimensões (A2) não entra na cotação e é listado ao administrador 515ms
+   ✓ Etapa 13 — frete > checkout usa o frete cotado no total; preço de frete enviado pelo navegador é ignorado 743ms
+   ✓ Etapa 13 — frete > retirada: frete zero no pedido 507ms
+   ✓ Etapa 13 — frete > SEM cotação: por padrão a finalização é bloqueada com mensagem clara — nunca vira frete grátis 413ms
+   ✓ Etapa 13 — frete > SEM cotação com 'a combinar' habilitado pela loja: pedido sai marcado not_quoted, não como frete grátis 702ms
+   ✓ Etapa 13 — frete > frete grátis REAL (regra da tabela e retirada) é marcado como 'free' e permite shippingCents = 0 743ms
+   ✓ Etapa 13 — frete > cliente malicioso: shippingCents/totalCents/freightPrice enviados são ignorados; opção inexistente não cria pedido 2892ms
+   ✓ Etapa 13 — frete > preço mudou entre a cotação e a finalização: vale o preço novo, nunca o antigo 598ms
+   ✓ Etapa 13 — frete > idempotência continua valendo com frete: retry não duplica pedido nem recobra frete 511ms
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+[e-mail:dev] para=visitante@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=visitante@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=visitante@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=outra-pessoa@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=outra-pessoa@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=conta-b@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=conta-b@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=conta-b@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=corrida0@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=corrida1@exemplo.com assunto=Pedido 14 recebido
+
+[e-mail:dev] para=corrida2@exemplo.com assunto=Pedido 15 recebido
+
+[e-mail:dev] para=frete@exemplo.com assunto=Pedido 16 recebido
+
+[e-mail:dev] para=acombinar@exemplo.com assunto=Pedido 17 recebido
+
+[e-mail:dev] para=jagratis@exemplo.com assunto=Pedido 18 recebido
+
+[e-mail:dev] para=antes@exemplo.com assunto=Pedido 19 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 20: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 21 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21: desistência (devolução) — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21: desistência (devolução) — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 21: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 22 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: reembolso iniciado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: reembolso concluído
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 22: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 23 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução — concluída
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 23: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 24: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 25 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 25: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 26 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 26: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 27 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 27: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 28 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 28 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 28 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 28 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 28: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 29 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 29 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 29 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 29: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 30 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 30: devolução recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 31 aprovado
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31 enviado: está a caminho
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31 entregue
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31: devolução — solicitação recebida
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31: devolução — aprovada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31: devolução autorizada
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 31: devolução recebida
+
+ ✓ tests/db/r146-cupom-frete.test.ts (21 tests) 44500ms
+   ✓ R-146 — cupom com limite por cliente só para quem está na conta > visitante: aplicar é recusado com a MESMA frase para qualquer pessoa (não depende do e-mail) 313ms
+   ✓ R-146 — cupom com limite por cliente só para quem está na conta > visitante com o cupom já no carrinho: N pedidos com o mesmo e-mail → nenhum com desconto, nenhum uso gravado 1983ms
+   ✓ R-146 — cupom com limite por cliente só para quem está na conta > sessão ANTIGA guardada no carrinho (cart.customerId = A) e compra sem sessão → tratado como visitante 1530ms
+   ✓ R-146 — cupom com limite por cliente só para quem está na conta > revisão independente (6): troca de conta entre a revisão e o pedido → o pedido recalcula para quem está na sessão e recusa, nada gravado 1505ms
+   ✓ R-146 — cupom com limite por cliente só para quem está na conta > conta B: 1º pedido com desconto; o 2º não (aplicar recusa e o pedido sai sem desconto) 1540ms
+   ✓ R-147 — `maxUses` com trava na transação do pedido > último uso disputado: o 2º checkout ESPERA, vê o uso do 1º e sai sem desconto; usos = teto 1451ms
+   ✓ R-147 — `maxUses` com trava na transação do pedido > guarda: a mesma conta em duas abas ao mesmo tempo, cupom 1 por cliente → um uso só 1041ms
+   ✓ R-147 — `maxUses` com trava na transação do pedido > guarda: três visitantes ao mesmo tempo no último uso (cupom só com teto geral) → um uso só 1423ms
+   ✓ R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão e pedido com frete 0; o total é só dos itens; o pedido guarda o valor cotado para a equipe 1088ms
+   ✓ R-148 — cupom de frete grátis zera o frete na revisão e no pedido > frete a combinar (sem cotação) → continua a combinar e o uso do cupom NÃO é gasto (autorrevisão, B-1) 812ms
+   ✓ R-148 — cupom de frete grátis zera o frete na revisão e no pedido > revisão independente (6): frete JÁ grátis (regra da loja) + cupom de frete grátis → nada a zerar, o uso não é gasto 1086ms
+   ✓ R-148 — cupom de frete grátis zera o frete na revisão e no pedido > cupom perde a validade entre a revisão e o pedido → recusa (valores mudaram), nada gravado 1659ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (2): dois envios — o 1º entregue há 30 dias, o reenvio ontem → selo, elegibilidade e teto contam do 1º 2279ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (3): SEM data de entrega registrada → o frete NÃO entra (falha fechada) 2307ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (1, 6): frete já estornado como ajuste no pedido → a devolução só leva o resto do frete 2020ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > revisão independente (6): duas devoluções do mesmo pedido → cada uma leva a sua parte; juntas, o frete todo e nunca mais 1930ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência em 7 dias, todos os itens voltam → itens + frete todo (≤ pago) 1543ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > desistência com parte dos itens → parte dos itens + parte proporcional do frete 1419ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > troca, ou devolução fora dos 7 dias → só os itens (como antes) 2955ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > selo de arrependimento do painel: a MESMA regra (1ª entrega conhecida) — rastreio de 30 dias atrás sem confirmação → sem selo 2520ms
+   ✓ R-107 — devolução por arrependimento: o frete de ida entra no teto > autorrevisão M-2: o prazo conta da 1ª entrega conhecida — rastreio de 30 dias atrás sem confirmação, ou confirmada depois → só itens 3335ms
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+[e-mail:dev] para=carlos@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=snap@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=hack@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=estoque@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=idem2@exemplo.com assunto=Pedido 6 recebido
+
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+[e-mail:dev] para=corrida2@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=duas-ofertas@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=logado@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=expira@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=consome@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=conf@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout.test.ts (13 tests) 25185ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 995ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 952ms
+   ✓ Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor 626ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 764ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 971ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 1496ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 1047ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 1284ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 852ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 685ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 2294ms
+   ✓ Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos 710ms
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+R-180 2º visitante: CheckoutBlockedError
+
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+R-180 concorrência: [ 'CheckoutBlockedError', 'aceito' ]
+
+M-1 revisão sem conta: {
+  pronto: false,
+  avisos: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+B-3 reabrir pagamento de encomenda: open
+
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ✓ tests/db/arq18-reserva-visitante.test.ts (13 tests) 29460ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 1021ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 2243ms
+   ✓ R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 2138ms
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 1438ms
+   ✓ R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 1890ms
+   ✓ R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 898ms
+   ✓ R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 1047ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 2032ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 1279ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 1805ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 1138ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 1062ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 628ms
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+[e-mail:dev] para=rev1@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=preco@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=baixo@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=replay@exemplo.com assunto=Pedido 4 recebido
+
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+[e-mail:dev] para=pii@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 22339ms
+   ✓ 24B.1 — carrinho: pacote × unidades > linha expõe packQty e unidade física; mensagem de estoque fala em pacotes quando é pack 445ms
+   ✓ 24B.1 — carrinho: pacote × unidades > alterar quantidade só vale para item que está NESTE carrinho (oferta de fora ou carrinho alheio → não encontrado) 399ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 1401ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > opção de frete inexistente/adulterada falha com campo 'shipping' — na revisão e no pedido 576ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa 1717ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > valor do frete mudou → 'shipping' (a tela recalcula a entrega) 720ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > carrinho mudou em outra aba (quantidade) ou oferta trocada no `expected` → 'cart' 1230ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado 1686ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > estoque acabou entre a revisão e a finalização → bloqueado sem reserva nem pedido 652ms
+   ✓ 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar) 1986ms
+   ✓ 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço 964ms
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/product-page.test.ts (17 tests) 12902ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 453ms
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+cotação com R$ 199,00: [
+  [ 'Correios PAC', 0, 'free', 'Frete grátis para este pedido' ],
+  [
+    'Correios SEDEX',
+    890,
+    'quoted',
+    'A loja paga R$ 30,00 deste frete'
+  ]
+]
+
+ ✓ tests/db/r190-frete-gratis-teto.test.ts (9 tests) 22981ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90 844ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > revisão, pedido e Checkout Pro batem: frete R$ 8,90, total R$ 207,90; o pedido guarda o abatimento 3413ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > PAC grátis pelo teto: pedido com frete R$ 0,00 marcado 'free' (frete grátis de verdade) 1439ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > abaixo de R$ 150,00 (R$ 99,50): nenhum abatimento 328ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis 845ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > o dono muda o teto entre a revisão e o 'Finalizar' → recusa 'frete mudou', nada gravado 1350ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > cupom de frete grátis: com o PAC já grátis o cupom não é gasto; no SEDEX ele zera a diferença (R$ 8,90) 1885ms
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+[e-mail:dev] para=estorno-1793547062652-0.5513987577769603@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=estorno-1793547062652-0.5513987577769603@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=estorno-1793547062652-0.5513987577769603@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547062652-0.5513987577769603@exemplo.com assunto=Pedido 1: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547062652-0.5513987577769603@exemplo.com assunto=Pedido 1 estornado
+
+[e-mail:dev] para=estorno-1793547064695-0.9607501208779723@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=estorno-1793547064695-0.9607501208779723@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+[e-mail:dev] para=estorno-1793547064695-0.9607501208779723@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547064695-0.9607501208779723@exemplo.com assunto=Pedido 2: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547064695-0.9607501208779723@exemplo.com assunto=Pedido 2 estornado
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pedido 3 enviado: está a caminho
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pedido 3: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547066538-0.16578866047724672@exemplo.com assunto=Pedido 3 estornado
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4 enviado: está a caminho
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4 entregue
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547068333-0.6506136507903595@exemplo.com assunto=Pedido 4 estornado
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pedido 5 enviado: está a caminho
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pedido 5: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pedido 5: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547070127-0.5406544931491655@exemplo.com assunto=Pedido 5 estornado
+
+[e-mail:dev] para=estorno-1793547071980-0.8346228421685034@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=estorno-1793547071980-0.8346228421685034@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+[e-mail:dev] para=estorno-1793547071980-0.8346228421685034@exemplo.com assunto=Pedido 6: reembolso iniciado
+
+[e-mail:dev] para=estorno-1793547071980-0.8346228421685034@exemplo.com assunto=Pedido 6: reembolso concluído
+
+[e-mail:dev] para=estorno-1793547071980-0.8346228421685034@exemplo.com assunto=Pedido 6 estornado
+
+[e-mail:dev] para=estorno-1793547073564-0.5080546569209734@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=estorno-1793547073564-0.5080546569209734@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+[e-mail:dev] para=estorno-1793547073564-0.5080546569209734@exemplo.com assunto=Pedido 7 enviado: está a caminho
+
+[e-mail:dev] para=estorno-1793547073564-0.5080546569209734@exemplo.com assunto=Pedido 7 entregue
+
+[e-mail:dev] para=estorno-1793547074764-0.6830551246672485@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=estorno-1793547074764-0.6830551246672485@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+[e-mail:dev] para=estorno-1793547075594-0.9530110228726401@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=estorno-1793547075594-0.9530110228726401@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+[e-mail:dev] para=estorno-1793547076529-0.08467498819181163@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=estorno-1793547076529-0.08467498819181163@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+[e-mail:dev] para=estorno-1793547076529-0.08467498819181163@exemplo.com assunto=Pedido 10 enviado: está a caminho
+
+ ✓ tests/db/refund-stock.test.ts (8 tests) 27283ms
+   ✓ correção 23B — estorno × estoque > estorno ANTES da expedição: a venda é revertida e o estoque volta (fluxo seguro existente) 2084ms
+   ✓ correção 23B — estorno × estoque > estorno com etiqueta criada mas NÃO postada: mercadoria ainda está na loja, estoque volta 1891ms
+   ✓ correção 23B — estorno × estoque > estorno APÓS expedição: dinheiro devolvido, estoque NÃO volta, decisão auditada 1791ms
+   ✓ correção 23B — estorno × estoque > estorno APÓS entrega: idem — nada volta a ser vendável 1811ms
+   ✓ correção 23B — estorno × estoque > repetição (webhook + polling + reenvio do estorno) não cria estoque nem duplica auditoria 1849ms
+   ✓ correção 23B — estorno × estoque > repetição do estorno ANTES da expedição também é idempotente (uma única reposição) 1589ms
+   ✓ correção 23B — estorno × estoque > contestação (chargeback) de pedido entregue segue a mesma regra 1207ms
+   ✓ correção 23B — estorno × estoque > detecção de expedição: pedido só pago não saiu; envio postado saiu 2803ms
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+[e-mail:dev] para=primeiro@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=acombinar@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 3 recebido
+
+ ❯ tests/db/r149-cupom-tentativas.test.ts (9 tests | 2 failed) 24374ms
+   ✓ R-149 — a resposta não diz se um cupom que não serve existe > inexistente, desativado, futuro, vencido e esgotado → a MESMA frase 965ms
+   ✓ R-149 — a resposta não diz se um cupom que não serve existe > cupom que vale continua aplicando; e o que vale só a partir de um valor explica o mínimo (ajuda quem compra) 377ms
+   ✓ R-149 — limite de tentativas (antes de olhar o cupom) > 11ª tentativa no mesmo carrinho em 15 min → recusa por limite, mesmo com um cupom que vale 1002ms
+   × R-149 — limite de tentativas (antes de olhar o cupom) > carrinhos novos a cada chute, mesmo IP: a 31ª tentativa → recusa por limite 5012ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > 31 tentativas, cada uma com carrinho novo e endereço IPv6 diferente da MESMA /64 → a 31ª é barrada 5001ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > entrega a combinar → aviso na revisão; o pedido registra para a equipe; o uso não é gasto 1140ms
+   ✓ B-1 — frete grátis do cupom que não vale nesta entrega: avisar e registrar > frete já grátis → sem aviso (já aparece Grátis); o pedido registra o motivo para a equipe 1021ms
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+R-183 passo entrega: { despacho: 15 } revisão: {
+  id: 'internal_table:table',
+  name: 'Envio (teste)',
+  priceCents: 2500,
+  priceStatus: 'quoted',
+  etaDays: 3,
+  estimated: true,
+  note: 'Valor de tabela — confirmamos o envio depois',
+  dispatchDays: 15
+}
+
+R-183 pedido: { etaDays: 3, dispatchDays: 15 }
+
+ ✓ tests/db/arq18-prazo-despacho.test.ts (6 tests) 13135ms
+   ✓ R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3 1363ms
+   ✓ R-183 — prazo de despacho no checkout > carrinho com prateleira (padrão da loja, 2 dias) + encomenda (15) → o MAIOR 1115ms
+   ✓ R-183 — prazo de despacho no checkout > retirada na loja: o pedido grava o despacho com o provedor 'pickup' (a tela e os e-mails dizem 'pronto para retirar') 651ms
+   ✓ R-183 — prazo de despacho no checkout > M3: pedido de ORÇAMENTO grava 'nenhum prazo prometido' (null) — o e-mail não recalcula uma promessa que o cliente não viu 725ms
+   ✓ R-183 — prazo de despacho no checkout > B4: item que o carrinho já invalidou (produto despublicado) não empurra o prazo do passo 'Entrega' 580ms
+   ✓ R-183 — prazo de despacho no checkout > sem prazo no produto e sem padrão da loja → nada inventado (null) 448ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r149-cupom-tentativas.test.ts > R-149 — limite de tentativas (antes de olhar o cupom) > carrinhos novos a cada chute, mesmo IP: a 31ª tentativa → recusa por limite
+ FAIL  tests/db/r149-cupom-tentativas.test.ts > R-149 — a action do carrinho passa o IP confiável; IPv6 conta por /64; cookie forjado não cria balde (autorrevisão) > 31 tentativas, cada uma com carrinho novo e endereço IPv6 diferente da MESMA /64 → a 31ª é barrada
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  1 failed | 11 passed (12)
+      Tests  2 failed | 188 passed (190)
+   Start at  12:26:24
+   Duration  340.67s (transform 5.97s, setup 350ms, collect 37.69s, tests 289.44s, environment 6ms, prepare 5.87s)
+
+
+=== Reexecução do r149 sozinho (as 2 falhas acima foram "Test timed out in 5000ms" com dois CI rodando no PC; o caminho do cupom não é tocado por este PR) ===
+      Tests  9 passed (9)  (o teste de 31 tentativas: 3799ms)

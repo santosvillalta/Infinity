@@ -69,7 +69,7 @@ describe("Etapa 13 — frete", () => {
     expect(await Ship.quoteShipping("04567-000", r.packages, 0)).toMatchObject({ options: [], unavailableReason: expect.stringMatching(/peso|medidas/i) });
   });
 
-  it("tabela interna: sem faixas não inventa preço; com faixas cotiza e aplica frete grátis", async () => {
+  it("tabela interna: sem faixas não inventa preço; com faixas cotiza; o frete grátis (R-190) vem da política da loja, não da tabela", async () => {
     const provider = new InternalTableProvider();
     expect(await provider.isConfigured()).toBe(false);
     const pkgs = [{ weightGrams: 2000, heightMm: 50, widthMm: 100, lengthMm: 150, quantity: 1, unitPriceCents: 4975 }];
@@ -78,8 +78,10 @@ describe("Etapa 13 — frete", () => {
     expect(await provider.isConfigured()).toBe(true);
     const [opt] = await provider.quote({ originZip: "01001000", destinationZip: "04567000", packages: pkgs, subtotalCents: 4975 });
     expect(opt).toMatchObject({ providerId: "internal_table", priceCents: 2500, etaDays: 3, estimated: true });
-    const [free] = await provider.quote({ originZip: "01001000", destinationZip: "04567000", packages: pkgs, subtotalCents: 60000 });
-    expect(free.priceCents).toBe(0);
+    const [raw] = await provider.quote({ originZip: "01001000", destinationZip: "04567000", packages: pkgs, subtotalCents: 60000 });
+    expect(raw).toMatchObject({ priceCents: 2500, priceStatus: "quoted" });            // a tabela só dá o preço da faixa
+    const viaLoja = await Ship.quoteShipping("04567-000", pkgs, 60000);                 // a cotação da loja aplica o frete grátis com teto
+    expect(viaLoja.options.find((o) => o.providerId === "internal_table")).toMatchObject({ priceCents: 0, priceStatus: "free", storeSubsidyCents: 2500 });
     // faixa de CEP e peso fora da tabela → sem opção (não extrapola)
     expect(await provider.quote({ originZip: "01001000", destinationZip: "90000000", packages: pkgs, subtotalCents: 4975 })).toEqual([]);
     expect(await provider.quote({ originZip: "01001000", destinationZip: "04567000", packages: [{ ...pkgs[0], weightGrams: 999999 }], subtotalCents: 4975 })).toEqual([]);
