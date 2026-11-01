@@ -130,3 +130,6 @@ checkout já corrigido e a realocação ainda sem a regra).
 - **B-6:** teste de duas ofertas do mesmo produto no mesmo pedido (vale a menor unidade de venda). Kit pelas peças e `payOrder` usam o
   mesmo código já testado (`physicalNeeds`, `guestReacquireExceeded`).
 - Provas: `docs/evidence/arq18-reserva-visitante/acompanha-before.log` (5 falhas no código do #189) e `acompanha-after.log` (13/13).
+- **Pacote #199:** `tests/db/checkout-ux.test.ts` ("estoque acabou entre a revisão e a finalização") fazia a compra SEM conta de 2 das 3
+  peças — passa do teto, e a revisão (M-1) passou a voltar `ready: false`, sem frete, como em qualquer outro problema do carrinho. O código
+  está certo; o teste passou a comprar COM conta (o assunto dele é o estoque acabar no meio) e ganhou uma linha que confere o aviso do teto.
