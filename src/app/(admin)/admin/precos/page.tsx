@@ -3,7 +3,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
-import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
+import { listZeroedOffers, publicOfferPriceMany } from "@/modules/pricing/pricing.service";
 import { PageHeader, StatCard, FilterTabs, Input, Button, Badge, ButtonLink, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 
 /**
@@ -17,6 +17,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
     include: { product: { select: { sku: true, name: true, status: true } }, channelPrices: { where: { channel: { code: "site" } } }, listings: { select: { externalPriceCents: true, externalPromoPriceCents: true }, take: 1 } }, orderBy: [{ product: { sku: "asc" } }, { packQty: "asc" }] });
   // o preço de todas as opções de uma vez, com a mesma regra da loja (B-4 da revisão do #169)
   const priceOf = await publicOfferPriceMany(offers.map((o) => o.id));
+  const zeroed = new Map((await listZeroedOffers()).map((z) => [z.offerId, z]));   // M-3: "sem preço" que na verdade é preço R$ 0,00
   const rows = offers.map((o) => ({ o, price: priceOf.get(o.id) ?? null }));
   const filtro = sp.sem === "1" ? "sem" : sp.promo === "1" ? "promo" : "";
   const shown = filtro === "sem" ? rows.filter((r) => !r.price) : filtro === "promo" ? rows.filter((r) => r.price?.onSale) : rows;
@@ -54,7 +55,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
               <TD label="Preço no site">{price ? <span className="inline-flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold tabular-nums">{formatBRL(price.unitPriceCents)}</span>
                   {price.onSale && <><span className="text-xs text-ad-muted line-through tabular-nums">{formatBRL(price.regularPriceCents)}</span><Badge tone="success">promoção</Badge></>}</span>
-                : <Badge tone="warning">sem preço</Badge>}</TD>
+                : <Badge tone="warning">{zeroed.get(o.id) ? (zeroed.get(o.id)!.reason === "promotion" ? `zerado pela promoção "${zeroed.get(o.id)!.promotionName ?? "vigente"}"` : "preço em R$ 0,00") : "sem preço"}</Badge>}</TD>
               <TD label="Mercado Livre">{ml == null ? <span className="text-ad-muted">—</span> : <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span className="tabular-nums text-ad-ink-2">{formatBRL(ml)}</span>
                 {diff != null && Math.abs(diff) >= 0.005 && <span className={`text-xs font-medium ${diff < 0 ? "text-ad-success" : "text-ad-warning"}`}>

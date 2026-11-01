@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { quantityLimits } from "@config/quantity-limits";
 import { ProductKind, ProductStatus, SaleMode, BaseUnit, BundleStockMode, AliasSource, AliasStatus } from "@/generated/prisma/enums";
 
 const optionalText = z.string().trim().max(5000).optional().nullable().transform((v) => (v ? v : null));
@@ -40,9 +41,10 @@ export type ProductUpdate = z.infer<typeof productUpdateSchema>;
 
 export const offerInputSchema = z.object({
   label: z.string().trim().min(1).max(60),
-  packQty: z.coerce.number().int().min(1),
-  minQty: z.coerce.number().int().min(1).default(1),
-  qtyStep: z.coerce.number().int().min(1).default(1),
+  // RG-5: tetos (config/quantity-limits.ts) — sem eles, pacote × quantidade × preço estoura o inteiro do banco
+  packQty: z.coerce.number().int().min(1).max(quantityLimits.maxPackQty, `No máximo ${quantityLimits.maxPackQty.toLocaleString("pt-BR")} unidades por pacote.`),
+  minQty: z.coerce.number().int().min(1).max(quantityLimits.maxPerLine, `No máximo ${quantityLimits.maxPerLine.toLocaleString("pt-BR")}.`).default(1),
+  qtyStep: z.coerce.number().int().min(1).max(quantityLimits.maxPerLine, `No máximo ${quantityLimits.maxPerLine.toLocaleString("pt-BR")}.`).default(1),
   isDefault: z.coerce.boolean().default(false),
   isActive: z.coerce.boolean().default(true),
   needsReview: z.coerce.boolean().default(false),

@@ -25,6 +25,7 @@ import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -431,6 +432,9 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
+      // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)
+      const overLimit = lineLimitProblem({ unitPriceCents: qi.unitPriceCents!, quantity: qi.quantity, packQty: offer.packQty });
+      if (overLimit) throw new CheckoutBlockedError([`${label}: ${overLimit}`]);
       if (!p.allowBackorder) {
         const stock = await getStock(p.id, tx);
         if (baseUnits > stock.available) {
