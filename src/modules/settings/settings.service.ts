@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { NotFoundError } from "@/lib/errors";
@@ -16,13 +16,15 @@ export async function getNumberSetting(key: string, fallback: number) {
 export const getTaxRatePercent = () => getNumberSetting("finance.tax_rate", 0);
 export const getMinMarginPercent = () => getNumberSetting("pricing.min_margin_percent", 10);
 
-export async function updateSetting(user: SessionUser, key: string, value: unknown) {
+/** `tx`: grava dentro da transação de quem chama (várias gravações que valem juntas ou nenhuma — B-1 da revisão do #208). */
+export async function updateSetting(user: SessionUser, key: string, value: unknown, tx?: Prisma.TransactionClient) {
   requirePermission(user, "settings.write");
-  const before = await db.setting.findUnique({ where: { key } });
-  if (!before) throw new NotFoundError(`Configuração ${key}`);
-  return db.$transaction(async (tx) => {
-    const s = await tx.setting.update({ where: { key }, data: { value: value as never, updatedById: user.id } });
-    await audit({ actorType: "user", actorId: user.id, action: "setting.updated", entityType: "setting", entityId: key, before: { value: before.value }, after: { value } }, tx);
+  const run = async (t: Prisma.TransactionClient) => {
+    const before = await t.setting.findUnique({ where: { key } });
+    if (!before) throw new NotFoundError(`Configuração ${key}`);
+    const s = await t.setting.update({ where: { key }, data: { value: value as never, updatedById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "setting.updated", entityType: "setting", entityId: key, before: { value: before.value }, after: { value } }, t);
     return s;
-  });
+  };
+  return tx ? run(tx) : db.$transaction(run);
 }

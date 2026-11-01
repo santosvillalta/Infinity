@@ -16,6 +16,8 @@ export type ShippingOption = {
   /** true = não é cotação real (tabela interna/retirada/provisório); a interface avisa o cliente. */
   estimated: boolean;
   note?: string;
+  /** R-190: quanto do frete cotado a loja paga (frete grátis com teto); o preço acima já vem descontado. Nunca vem de provedor. */
+  storeSubsidyCents?: number;
 };
 export interface ShippingProvider {
   id: string;

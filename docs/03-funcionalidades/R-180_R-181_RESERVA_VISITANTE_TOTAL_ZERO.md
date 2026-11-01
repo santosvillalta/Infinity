@@ -133,3 +133,18 @@ checkout já corrigido e a realocação ainda sem a regra).
 - **Pacote #199:** `tests/db/checkout-ux.test.ts` ("estoque acabou entre a revisão e a finalização") fazia a compra SEM conta de 2 das 3
   peças — passa do teto, e a revisão (M-1) passou a voltar `ready: false`, sem frete, como em qualquer outro problema do carrinho. O código
   está certo; o teste passou a comprar COM conta (o assunto dele é o estoque acabar no meio) e ganhou uma linha que confere o aviso do teto.
+
+## 9. Revisão do #198 (`coordenacao/r198-revisao.md`) — BAIXAS (Arquiteto 21, junto com o R-188)
+
+- **B-1 (corrigido):** a soma do teto ignora também as reservas COM a marca de encomenda dos **outros** pedidos (`allowBackorder: false`
+  no `aggregate` de `guestShelfHold`) — vendidas sob encomenda, não ocupam a parte sem conta de ninguém. Teste "B-1 (revisão do #198)".
+- **B-2 (não feito):** a mensagem continua em unidades-base para oferta em pacote ("até 1000 unidades"). Muda texto da loja (captura e
+  "sim" do dono) e é cosmético; fica para um PR de ajustes do teto.
+- **B-3 (documentado):** o limitador da auditoria (1 linha por produto a cada 10 min) vive na memória do processo: cada instância grava a
+  sua linha e um reinício zera a janela. Não ler "1 linha = 1 recusa".
+- **B-4 (documentado):** a revisão do checkout do visitante faz, por produto físico, `physicalNeeds` (×2), `product.findUnique`, `getStock` e
+  um `aggregate` — só leitura, sem trava. Carrinhos de hoje não sentem; rever se a revisão passar a ser chamada a cada mudança de CEP em
+  carrinhos grandes.
+- **B-5 (corrigido):** o teste da auditoria fixa o relógio (`Date.now`) e prova a janela: a 1ª recusa grava, a 2ª dentro de 10 min não, a
+  3ª depois de 10 min grava — sem depender do rastro de outro teste.
+- Provas: `docs/evidence/r188/r198-baixas-before.log` (B-1 recusado: "até 2 unidades") e `r198-baixas-after.log`.

@@ -20,7 +20,7 @@ import { getStock, InsufficientStockError, physicalNeeds, recordMovement } from 
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Cart from "@/modules/cart/cart.service";
-import { placeOrder } from "@/modules/checkout/checkout.service";
+import { CheckoutBlockedError, placeOrder } from "@/modules/checkout/checkout.service";
 import { applyPaymentStatus } from "@/modules/payments/payments.service";
 import * as Q from "@/modules/quotes/quotes.service";
 
@@ -195,13 +195,20 @@ describe("revisão do PR #78 — composição, conferência agregada e vender se
     expect(await reservado(rcv)).toBe(0);
   });
 
-  it("B-2: o kit vende sem estoque mas a PEÇA não → recusado com 'estoque insuficiente' (nunca o erro cru do banco)", async () => {
+  it("B-2: o kit vende sem estoque mas a PEÇA não → recusado com mensagem clara (nunca o erro cru do banco)", async () => {
     await db.product.update({ where: { id: kitRcv }, data: { allowBackorder: true } });
     try {
-      const t = Cart.newCartToken(); await Cart.addItem(t, null, kitRcvOffer, 2);   // 2 placas > 1 em estoque
+      // R-188: o carrinho segue a regra da peça — já recusa ao adicionar 2 placas (> 1 em estoque), com o teto
+      await expect(Cart.addItem(Cart.newCartToken(), null, kitRcvOffer, 2)).rejects.toThrow(/Só temos estoque para 1 unidade/);
+      // item que já estava no carrinho (gravado antes da mudança): o pedido recusa sem gravar nada. A recusa da reserva por
+      // `InsufficientStockError` (a 2ª barreira, sob a trava) está provada em docs/evidence/r188/before.log
+      const t = Cart.newCartToken();
+      const c = await db.cart.create({ data: { sessionToken: t, expiresAt: new Date(Date.now() + 86_400_000) } });
+      await db.cartItem.create({ data: { cartId: c.id, offerId: kitRcvOffer, productId: kitRcv, quantity: 2 } });
       const e = await placeOrder(t, null, { name: "Cliente R135", email: `r135.backorder.${++n}@exemplo.com`, phone: "11999990000", address: ADDR, shippingOptionId: "internal_table:table" })
         .then(() => null, (x: unknown) => x as Error);
-      expect(e).toBeInstanceOf(InsufficientStockError);
+      expect(e).toBeInstanceOf(CheckoutBlockedError);
+      expect(e!.message).toMatch(/Esta quantidade não está mais disponível/);
       expect(await reservado(rcv)).toBe(0);
     } finally { await db.product.update({ where: { id: kitRcv }, data: { allowBackorder: false } }); }
   });

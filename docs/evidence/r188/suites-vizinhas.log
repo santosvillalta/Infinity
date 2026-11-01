@@ -1,0 +1,1286 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-sessions.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+prisma:error 
+Invalid `tx.payment.create()` invocation in
+<repo>\src\modules\payments\payments.service.ts:476:38
+
+  473 if (overHold.length) { await auditGuestHoldRefusal(overHold, "payment_start"); throw new StockUnavailableForPaymentError(); }
+  474 if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
+  475 const id = randomUUID();
+→ 476 const payment = await tx.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > MP recusou a criação (HTTP 400, compra-teste de 25/10) → unknown sem link; a auditoria guarda o código e a mensagem LIMPOS do MP
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_conflicts_live_payment`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 30 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_methods_check"
+DETAIL: Failing row contains (6032749c-8aca-4a8a-96c7-3a52fc41653a, 82fb4cae-fbbf-4aee-9c42-b2fc546acdcd, x, creating, 100, {pix,boleto}, 5118c1d3-c343-4495-8fa7-07e62cc020b1, 24927e51-b0fa-4351-afa1-dc71d3, null, null, homologation, 1, null, null, null, null, 2026-11-01 14:51:45.225479+00, null, null, 0, null, null, null, 2026-11-01 14:51:45.225479+00, 2026-11-01 14:51:45.225479+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_must_start_creating`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23505`. Message: `duplicate key value violates unique constraint "checkout_sessions_one_blocking_uq"`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_open_ck"
+DETAIL: Failing row contains (cd8c651b-1f55-4ca7-bbc3-1de521cbfc9f, 82fb4cae-fbbf-4aee-9c42-b2fc546acdcd, x, open, 100, {pix}, d19b15b3-95d5-49ec-b3e8-e711c72f021f, e7e39023-3e89-4367-aa78-6a5e3b, p-cd8c651b-1f55-4ca7-bbc3-1de521cbfc9f, https://x, homologation, 1, null, null, mismatch, null, 2026-11-01 14:51:45.251033+00, null, null, 0, null, null, null, 2026-11-01 14:51:45.251033+00, 2026-11-01 14:51:45.314968+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition creating -> closed_proven`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition unknown -> failed`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_preference_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition open -> unknown`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition term_elapsed -> open`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_closed_ck"
+DETAIL: Failing row contains (cd8c651b-1f55-4ca7-bbc3-1de521cbfc9f, 82fb4cae-fbbf-4aee-9c42-b2fc546acdcd, x, closed_proven, 100, {pix}, d19b15b3-95d5-49ec-b3e8-e711c72f021f, e7e39023-3e89-4367-aa78-6a5e3b, p-cd8c651b-1f55-4ca7-bbc3-1de521cbfc9f, https://x, homologation, 1, null, null, match, null, 2026-11-01 14:51:45.251033+00, null, null, 0, null, null, null, 2026-11-01 14:51:45.251033+00, 2026-11-01 14:51:45.731556+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_delete_forbidden`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `sqlError(db.payment.create()` invocation in
+<repo>\tests\db\checkout-pro-sessions.test.ts:471:38
+
+  468 expect(await upd(`state = 'closed_proven'`)).toMatch(/checkout_sessions_closed_ck/);
+  469 expect(await sqlError(db.$executeRawUnsafe(`DELETE FROM checkout_sessions WHERE id = '${s.id}'`))).toMatch(/checkout_session_delete_forbidden/);
+  470 // pagamento direto inserido por fora do serviço também é barrado enquanto a sessão bloqueia
+→ 471 expect(await sqlError(db.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (33 tests) 28735ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway 830ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado) 605ms
+   ✓ 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora 772ms
+   ✓ 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo 630ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST 612ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita 603ms
+   ✓ 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova) 908ms
+   ✓ 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre 898ms
+   ✓ 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 652ms
+   ✓ 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta 1748ms
+   ✓ 3 — falhas da criação > MP recusou a criação (HTTP 400, compra-teste de 25/10) → unknown sem link; a auditoria guarda o código e a mensagem LIMPOS do MP 749ms
+   ✓ 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda 1000ms
+   ✓ 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre 889ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu) 587ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST 583ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha) 507ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra 528ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link 902ms
+   ✓ 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado 573ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 893ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 504ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros 523ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança) 426ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger 579ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só) 664ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST 680ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado 742ms
+   ✓ 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados 1227ms
+stdout | tests/db/r37-stock-settlement.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=a.ae8c3a@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=b.9dcdc2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: pedido 1 com pagamento recebido sem estoque alocado: expedição bloqueada até alocar o estoque ou estornar o pagamento`
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível
+[e-mail:dev] para=a.ae8c3a@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção
+[e-mail:dev] para=a2.9e2241@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção
+[e-mail:dev] para=a2.9e2241@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente
+[e-mail:dev] para=h1.10c3f8@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente
+[e-mail:dev] para=h2.5501b7@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais
+[e-mail:dev] para=pixa.af8441@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais
+[e-mail:dev] para=pixa.af8441@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
+[e-mail:dev] para=pixb.9e6397@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
+[e-mail:dev] para=pixb-outro.2a4faf@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.a4fcf1@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc-outro.4947c3@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.a4fcf1@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve
+[e-mail:dev] para=pixc.a4fcf1@exemplo.com assunto=Pedido 9: reembolso concluído
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção
+[e-mail:dev] para=pixd.681388@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção
+[e-mail:dev] para=pixd.681388@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race0.bebe61@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race0.bebe61@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race1.d0df89@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race1.d0df89@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race2.10b759@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race2.10b759@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race3.ff562f@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race3.ff562f@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race4.38c91d@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race4.38c91d@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race5.aa9cfd@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race5.aa9cfd@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race6.769c75@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race6.769c75@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race7.9a66ba@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race7.9a66ba@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race8.75635b@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race8.75635b@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race9.a768f1@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa
+[e-mail:dev] para=race9.a768f1@exemplo.com assunto=Pagamento do pedido 21 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.82ba4e@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.82ba4e@exemplo.com assunto=Pedido 22: reembolso iniciado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve
+[e-mail:dev] para=canc.82ba4e@exemplo.com assunto=Pedido 22: reembolso concluído
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr0.2a35fb@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr0.2a35fb@exemplo.com assunto=Pagamento do pedido 23 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr1.e984bd@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr1.e984bd@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr2.44a261@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr2.44a261@exemplo.com assunto=Pagamento do pedido 25 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr3.15e117@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr3.15e117@exemplo.com assunto=Pagamento do pedido 26 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr4.3a8845@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum
+[e-mail:dev] para=cr4.3a8845@exemplo.com assunto=Pagamento do pedido 27 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 5 — pagamento aprovado em pedido CANCELADO > ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado)
+[e-mail:dev] para=man.9504c3@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado
+[e-mail:dev] para=card.1e5330@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado
+[e-mail:dev] para=card.1e5330@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7.0294bb@exemplo.com assunto=Pedido 30 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7-b.3e18ee@exemplo.com assunto=Pedido 31 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra
+[e-mail:dev] para=card7.0294bb@exemplo.com assunto=Pagamento do pedido 30 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 8: UNKNOWN → cliente tenta outro método (10× em paralelo) → nenhuma cobrança concorrente
+[e-mail:dev] para=unk8.227282@exemplo.com assunto=Pedido 32 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera
+[e-mail:dev] para=unk9u.eb7cdf@exemplo.com assunto=Pedido 33 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera
+[e-mail:dev] para=unk9.386c69@exemplo.com assunto=Pedido 34 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 6–9 — recusa, nova tentativa legítima e UNKNOWN > limite de tentativas por pedido (anti-abuso da realocação)
+[e-mail:dev] para=lim.b4d534@exemplo.com assunto=Pedido 35 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc0.7b4f65@exemplo.com assunto=Pedido 36 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc0.7b4f65@exemplo.com assunto=Pagamento do pedido 36 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc1.0a585f@exemplo.com assunto=Pedido 37 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc1.0a585f@exemplo.com assunto=Pagamento do pedido 37 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc2.6f1eea@exemplo.com assunto=Pedido 38 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc2.6f1eea@exemplo.com assunto=Pagamento do pedido 38 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc3.0aac08@exemplo.com assunto=Pedido 39 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc3.0aac08@exemplo.com assunto=Pagamento do pedido 39 aprovado
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc4.2cb10d@exemplo.com assunto=Pedido 40 recebido
+
+stdout | tests/db/r37-stock-settlement.test.ts > 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×)
+[e-mail:dev] para=rc4.2cb10d@exemplo.com assunto=Pagamento do pedido 40 aprovado
+
+ ❯ tests/db/r37-stock-settlement.test.ts (17 tests) 48213ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível 2655ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção 752ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente 1038ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais 811ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo 1336ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve 1709ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção 1030ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa 8809ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve 1264ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum 3832ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado) 762ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado 785ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra 1100ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 8: UNKNOWN → cliente tenta outro método (10× em paralelo) → nenhuma cobrança concorrente 854ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera 1185ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > limite de tentativas por pedido (anti-abuso da realocação) 845ms
+   ✓ 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×) 4290ms
+stdout | tests/db/quotes.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual
+[e-mail:dev] para=estado@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=cliente@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=expirado@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 foi atualizado
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=comlivre@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=sempreco@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=semfrete@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=desativada@exemplo.com assunto=Seu orçamento 15 está pronto
+
+ ✓ tests/db/quotes.test.ts (10 tests) 17951ms
+   ✓ B7 (revisão do PR #37) — abrir o orçamento no painel não grava nada fora da trava > getQuote calcula os totais SEM gravar: o total e os itens gravados por uma edição (sob trava) não são sobrescritos por quem só abriu a página 312ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 557ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 426ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 1774ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 1032ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 2891ms
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o físico reservado sumiu (dado anterior à trava do RG-1, ou movimento direto no banco): pago + exceção; nunca negativo
+[e-mail:dev] para=arq13f.5@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > misto com as duas reservas vencidas e a prateleira vendida por fora: a encomenda baixa; só a prateleira vira exceção
+[e-mail:dev] para=arq13f.9@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço)
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço)
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq13f-encomenda-pagamento.test.ts:245:39
+
+  242   await expect(recordMovement(admin, { productId: produto, type: "out", quantity: 5, note: "x" })).rejects.toThrow(/negativo|reservad/);   // a trava do serviço (RG-1) ou o banco
+  243 });
+  244 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+→ 245   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 447eab02-50a8-4aae-9337-7c7bf1660808 (atual -11, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq13f-encomenda-pagamento.test.ts:246:39
+
+  243 });
+  244 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+  245   await expect(db.inventoryMovement.create({ data: { productId: produto, type: "sale", quantity: -999 } })).rejects.toThrow(/negativo/);
+→ 246   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 30b68904-885a-4df0-b599-7b02d30cc866 (atual 2, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/arq13f-encomenda-pagamento.test.ts (15 tests) 16908ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento 839ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa 590ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois 570ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque 545ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o físico reservado sumiu (dado anterior à trava do RG-1, ou movimento direto no banco): pago + exceção; nunca negativo 531ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção 1070ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2 617ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > misto com as duas reservas vencidas e a prateleira vendida por fora: a encomenda baixa; só a prateleira vira exceção 1005ms
+   ✓ Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo 734ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço) 1012ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > misto com o item de PRATELEIRA acima do estoque continua recusado (a regra vale por item) 337ms
+   ✓ RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam 914ms
+   ✓ Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato 1196ms
+stdout | tests/db/arq18-reserva-visitante.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto
+R-180 2º visitante: CheckoutBlockedError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+R-180 concorrência: [ 'aceito', 'CheckoutBlockedError' ]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta
+M-1 revisão sem conta: {
+  pronto: false,
+  avisos: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes
+B-1 2º visitante com 3 de 10 (encomenda de outro visitante segura 3): aceito
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto
+B-3 reabrir pagamento de encomenda: open
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ✓ tests/db/arq18-reserva-visitante.test.ts (14 tests) 17666ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 541ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 1393ms
+   ✓ R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 1435ms
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 815ms
+   ✓ R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 1086ms
+   ✓ R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 503ms
+   ✓ R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 553ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 1087ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 1172ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes 862ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 1011ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 569ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 542ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 428ms
+stdout | tests/db/checkout.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita
+[e-mail:dev] para=carlos@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido
+[e-mail:dev] para=snap@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor
+[e-mail:dev] para=hack@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva
+[e-mail:dev] para=estoque@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem2@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo
+[e-mail:dev] para=corrida1@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada
+[e-mail:dev] para=duas-ofertas@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro
+[e-mail:dev] para=logado@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=expira@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=consome@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos
+[e-mail:dev] para=conf@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout.test.ts (13 tests) 11089ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 745ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 528ms
+   ✓ Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor 401ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 413ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 620ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 813ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 514ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 645ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 490ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 375ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 926ms
+   ✓ Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos 381ms
+stdout | tests/db/r135-kit-reservation.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada)
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ❯ tests/db/r135-kit-reservation.test.ts (10 tests | 1 failed) 9347ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 622ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > site: a última peça segura por outra reserva ainda não confirmada → a compra do kit é recusada; nunca acima do estoque 378ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque 393ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > M-1: uma peça entra no kit NO MEIO da compra → a compra é recusada (a composição é relida sob a trava); nada reservado 384ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 634ms
+   × revisão do PR #78 — composição, conferência agregada e vender sem estoque > B-2: o kit vende sem estoque mas a PEÇA não → recusado com 'estoque insuficiente' (nunca o erro cru do banco) 128ms
+     → Esta quantidade não está disponível. Só temos estoque para 1 unidade desta opção.
+stdout | tests/db/checkout-ux.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava
+[e-mail:dev] para=rev1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa
+[e-mail:dev] para=preco@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado
+[e-mail:dev] para=baixo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar)
+[e-mail:dev] para=replay@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço
+[e-mail:dev] para=pii@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 17302ms
+   ✓ 24B.1 — carrinho: pacote × unidades > linha expõe packQty e unidade física; mensagem de estoque fala em pacotes quando é pack 428ms
+   ✓ 24B.1 — carrinho: pacote × unidades > alterar quantidade só vale para item que está NESTE carrinho (oferta de fora ou carrinho alheio → não encontrado) 387ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 1500ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > opção de frete inexistente/adulterada falha com campo 'shipping' — na revisão e no pedido 500ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa 1273ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > valor do frete mudou → 'shipping' (a tela recalcula a entrega) 556ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > carrinho mudou em outra aba (quantidade) ou oferta trocada no `expected` → 'cart' 1142ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado 1649ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > estoque acabou entre a revisão e a finalização → bloqueado sem reserva nem pedido 624ms
+   ✓ 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar) 1103ms
+   ✓ 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço 883ms
+stdout | tests/db/cart.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/cart.test.ts (13 tests) 13918ms
+   ✓ Etapa 11 — carrinho > carrinho vazio e sessão inexistente/expirada não quebram 311ms
+   ✓ Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor 542ms
+   ✓ Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas 406ms
+   ✓ Etapa 11 — carrinho > validações na entrada: oferta inexistente, quantidade inválida, abaixo do mínimo e fora do passo 330ms
+   ✓ Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque 452ms
+   ✓ Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 803ms
+   ✓ Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado 367ms
+   ✓ Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade 307ms
+   ✓ Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 778ms
+   ✓ Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística 535ms
+stdout | tests/db/product-page.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/product-page.test.ts (17 tests) 8431ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 323ms
+stdout | tests/db/inventory.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.update()` invocation in
+<repo>\tests\db\inventory.test.ts:50:39
+
+  47 
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+→ 50   await expect(db.inventoryMovement.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.delete()` invocation in
+<repo>\tests\db\inventory.test.ts:51:39
+
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+  50   await expect(db.inventoryMovement.update({ where: { id: wrong.id }, data: { quantity: 3 } })).rejects.toThrow(/imutável/);
+→ 51   await expect(db.inventoryMovement.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
+prisma:error 
+Invalid `expect(db.stockReservation.create()` invocation in
+<repo>\tests\db\inventory.test.ts:75:38
+
+  72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
+  73 expect((await I.getStock(pcb)).reserved).toBe(6);
+  74 // tentativa direta de segunda reserva ativa para o mesmo par é barrada pelo índice único parcial
+→ 75 await expect(db.stockReservation.create(
+Unique constraint failed on the fields: (`order_id`,`product_id`)
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\inventory.test.ts:96:39
+
+  93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
+  94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
+  95 expect(await db.inventoryMovement.count({ where: { referenceId: o.id, type: "sale" } })).toBe(1);
+→ 96 await expect(db.inventoryMovement.create(
+Unique constraint failed on the fields: (`reference_id`)
+
+ ✓ tests/db/inventory.test.ts (14 tests) 6685ms
+   ✓ Etapa 8 — estoque (área crítica) > duas reservas concorrentes contra o mesmo estoque: nunca overselling (disponível 4 → 3 e 3 → só uma passa) 430ms
+stdout | tests/db/catalog.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/catalog.test.ts (12 tests) 6404ms
+   ✓ Etapa 10 — catálogo público > produto ativo aparece; draft/inactive/archived e sem preço não aparecem como compráveis 323ms
+stdout | tests/db/arq18-vitrine-estoque-lote.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/arq18-vitrine-estoque-lote.test.ts (19 tests) 7904ms
+   ✓ R-186 — vitrine: mesmas listas do algoritmo antigo, sem ler o catálogo inteiro > B-5 da revisão do #192: página NaN, negativa ou fracionária vira página 1 (ou a parte inteira) também chamando o serviço direto 302ms
+   ✓ R-187 — tela Estoque paginada, estoque em lote > páginas de 100 na ordem do SKU, total certo, estoque igual ao de getStock; 'só abaixo do mínimo' filtra antes de paginar 310ms
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 carrinho: Indisponível pronto: false | checkout: CheckoutBlockedError
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 vitrine: {
+  offer: 'out_of_stock',
+  purchasable: false,
+  page: 'out_of_stock',
+  card: 'out_of_stock'
+}
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito
+misto 4 kits — carrinho pronto: false [
+  {
+    code: 'insufficient_stock',
+    message: 'Esta quantidade não está mais disponível. Só temos estoque para 3 unidades desta opção.',
+    suggestedQuantity: 3
+  }
+] | checkout: CheckoutBlockedError
+
+ ✓ tests/db/r188-kit-encomenda-pecas.test.ts (5 tests) 12210ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço 530ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit e peça COM a marca, peça zerada → Sob encomenda nos dois lados (inalterado) 766ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito 975ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda) 301ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > produto simples: com a marca e zerado → Sob encomenda; sem a marca e zerado → Indisponível (inalterado) 755ms
+stdout | tests/db/merchant-feed.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/merchant-feed.test.ts (6 tests) 9011ms
+   ✓ feed do Merchant Center — banco real > ALTA-1/2: produto com DOIS pacotes precificados (padrão ≠ mais barato) — feed e JSON-LD da página têm o mesmo preço e a mesma disponibilidade, e o item diz que é pacote 314ms
+   ✓ feed do Merchant Center — banco real > mudou o preço no painel: a próxima montagem traz o novo, igual ao carrinho (sem cache velho) 325ms
+stdout | tests/db/catalog-listing.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/catalog-listing.test.ts (13 tests) 8474ms
+   ✓ 24A.3A — busca > por código, por tipo de peça (nome da categoria) e por nome 427ms
+stdout | tests/db/arq18-acompanha-188.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq18-acompanha-188.test.ts:46:32
+
+  43 async function triggerAccepts(reservationId: string, quantity: number) {
+  44   const ROLLBACK = new Error("rollback do teste");
+  45   const r = await db.$transaction(async (tx) => {
+→ 46     await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 7af9e6eb-41e3-4328-8057-de1bfcc7cc7e (atual 0, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado
+M-1 quantidade diferente: recusado: ficaria negativo
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq18-acompanha-188.test.ts:46:32
+
+  43 async function triggerAccepts(reservationId: string, quantity: number) {
+  44   const ROLLBACK = new Error("rollback do teste");
+  45   const r = await db.$transaction(async (tx) => {
+→ 46     await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 7af9e6eb-41e3-4328-8057-de1bfcc7cc7e (atual 0, movimento -1)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado
+M-1 reserva liberada: recusado: ficaria negativo
+
+stdout | tests/db/arq18-acompanha-188.test.ts > B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto
+B-3 formulário: DomainError validation Não dá para retirar 1: o estoque físico deste produto está em -2 (vendas sob encomenda que ainda não tiveram entrada) e ficaria mais negativo. Registre primeiro a entrada da mercadoria.
+
+stdout | tests/db/arq18-acompanha-188.test.ts > B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto
+B-3 saída: O estoque físico deste produto está em -2 (vendas sob encomenda que ainda não tiveram entrada). Registre primeiro a entrada da mercadoria; depois, a saída.
+
+ ✓ tests/db/arq18-acompanha-188.test.ts (5 tests) 9613ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva ATIVA, quantidade exata → aceito (o caminho do pagamento continua) 602ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado 521ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado 482ms
+   ✓ B-5(a) — abrir o Checkout Pro com a reserva de ENCOMENDA vencida > a reserva é realocada com a marca de encomenda (sem físico) e a sessão abre com o prazo inteiro 672ms
+   ✓ B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto 485ms
+stdout | tests/db/arq13-vitrine-disponibilidade.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests) 6669ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 312ms
+stdout | src/modules/catalog/__tests__/offer-availability.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/catalog/__tests__/offer-availability.test.ts (16 tests) 9ms
+stdout | tests/db/arq13b-stock-many.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/arq13b-stock-many.test.ts (3 tests) 5266ms
+stdout | src/modules/catalog/__tests__/catalog.query.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/catalog/__tests__/catalog.query.test.ts (11 tests) 8ms
+stdout | src/modules/catalog/__tests__/sort-cache.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/catalog/__tests__/sort-cache.test.ts (5 tests) 24ms
+stdout | src/modules/catalog/__tests__/slug-redirect-pages.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/catalog/__tests__/slug-redirect-pages.test.ts (4 tests) 3ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r37-stock-settlement.test.ts [ tests/db/r37-stock-settlement.test.ts ]
+Error: Hook timed out in 10000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r135-kit-reservation.test.ts > revisão do PR #78 — composição, conferência agregada e vender sem estoque > B-2: o kit vende sem estoque mas a PEÇA não → recusado com 'estoque insuficiente' (nunca o erro cru do banco)
+DomainError: Esta quantidade não está disponível. Só temos estoque para 1 unidade desta opção.
+ ❯ assertAddable src/modules/cart/cart.service.ts:160:31
+
+ ❯ db.$transaction.isolationLevel src/modules/cart/cart.service.ts:175:19
+ ❯ Proxy._transactionWithCallback node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ tests/db/r135-kit-reservation.test.ts:201:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed | 21 passed (23)
+      Tests  1 failed | 271 passed (272)
+   Start at  11:51:10
+   Duration  313.32s (transform 6.08s, setup 397ms, collect 34.86s, tests 261.84s, environment 6ms, prepare 6.14s)
+
+
+=== Reexecução depois do ajuste do B-2 do r135 (R-188: o carrinho recusa antes) e do r37 sozinho (o 'Hook timed out' acima foi lentidão do PC com os runners do CI rodando) ===
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+[e-mail:dev] para=a.abee3f@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=b.932eee@exemplo.com assunto=Pedido 2 recebido
+
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: pedido 1 com pagamento recebido sem estoque alocado: expedição bloqueada até alocar o estoque ou estornar o pagamento`
+
+[e-mail:dev] para=a.abee3f@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=a2.83ee8f@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=a2.83ee8f@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+[e-mail:dev] para=h1.153261@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=h2.ccb5a5@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=pixa.e72bfb@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=pixa.e72bfb@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+[e-mail:dev] para=pixb.b537c6@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=pixb-outro.feb86f@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=pixc.697642@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=pixc-outro.ccf4c9@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=pixc.697642@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+[e-mail:dev] para=pixc.697642@exemplo.com assunto=Pedido 9: reembolso concluído
+
+[e-mail:dev] para=pixd.92af03@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=pixd.92af03@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+[e-mail:dev] para=race0.a438c5@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=race0.a438c5@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+[e-mail:dev] para=race1.209572@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=race1.209572@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+[e-mail:dev] para=race2.534002@exemplo.com assunto=Pedido 14 recebido
+
+[e-mail:dev] para=race2.534002@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+[e-mail:dev] para=race3.bf33e7@exemplo.com assunto=Pedido 15 recebido
+
+[e-mail:dev] para=race3.bf33e7@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+[e-mail:dev] para=race4.0fcd90@exemplo.com assunto=Pedido 16 recebido
+
+[e-mail:dev] para=race4.0fcd90@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+[e-mail:dev] para=race5.234f8f@exemplo.com assunto=Pedido 17 recebido
+
+[e-mail:dev] para=race5.234f8f@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+[e-mail:dev] para=race6.7edd75@exemplo.com assunto=Pedido 18 recebido
+
+[e-mail:dev] para=race6.7edd75@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+[e-mail:dev] para=race7.a06816@exemplo.com assunto=Pedido 19 recebido
+
+[e-mail:dev] para=race7.a06816@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+[e-mail:dev] para=race8.717272@exemplo.com assunto=Pedido 20 recebido
+
+[e-mail:dev] para=race8.717272@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+[e-mail:dev] para=race9.06ba34@exemplo.com assunto=Pedido 21 recebido
+
+[e-mail:dev] para=race9.06ba34@exemplo.com assunto=Pagamento do pedido 21 aprovado
+
+[e-mail:dev] para=canc.3244a0@exemplo.com assunto=Pedido 22 recebido
+
+[e-mail:dev] para=canc.3244a0@exemplo.com assunto=Pedido 22: reembolso iniciado
+
+[e-mail:dev] para=canc.3244a0@exemplo.com assunto=Pedido 22: reembolso concluído
+
+[e-mail:dev] para=cr0.5e3eea@exemplo.com assunto=Pedido 23 recebido
+
+[e-mail:dev] para=cr0.5e3eea@exemplo.com assunto=Pagamento do pedido 23 aprovado
+
+[e-mail:dev] para=cr1.1516d2@exemplo.com assunto=Pedido 24 recebido
+
+[e-mail:dev] para=cr1.1516d2@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+[e-mail:dev] para=cr2.5105ed@exemplo.com assunto=Pedido 25 recebido
+
+[e-mail:dev] para=cr2.5105ed@exemplo.com assunto=Pagamento do pedido 25 aprovado
+
+[e-mail:dev] para=cr3.416129@exemplo.com assunto=Pedido 26 recebido
+
+[e-mail:dev] para=cr3.416129@exemplo.com assunto=Pagamento do pedido 26 aprovado
+
+[e-mail:dev] para=cr4.5c4277@exemplo.com assunto=Pedido 27 recebido
+
+[e-mail:dev] para=cr4.5c4277@exemplo.com assunto=Pagamento do pedido 27 aprovado
+
+[e-mail:dev] para=man.458c16@exemplo.com assunto=Pedido 28 recebido
+
+[e-mail:dev] para=card.393931@exemplo.com assunto=Pedido 29 recebido
+
+[e-mail:dev] para=card.393931@exemplo.com assunto=Pagamento do pedido 29 aprovado
+
+[e-mail:dev] para=card7.62c2de@exemplo.com assunto=Pedido 30 recebido
+
+[e-mail:dev] para=card7-b.20f6f8@exemplo.com assunto=Pedido 31 recebido
+
+[e-mail:dev] para=card7.62c2de@exemplo.com assunto=Pagamento do pedido 30 aprovado
+
+[e-mail:dev] para=unk8.615826@exemplo.com assunto=Pedido 32 recebido
+
+[e-mail:dev] para=unk9u.e1f03b@exemplo.com assunto=Pedido 33 recebido
+
+[e-mail:dev] para=unk9.8b4728@exemplo.com assunto=Pedido 34 recebido
+
+[e-mail:dev] para=lim.dd3067@exemplo.com assunto=Pedido 35 recebido
+
+[e-mail:dev] para=rc0.b1fcaa@exemplo.com assunto=Pedido 36 recebido
+
+[e-mail:dev] para=rc0.b1fcaa@exemplo.com assunto=Pagamento do pedido 36 aprovado
+
+[e-mail:dev] para=rc1.2b0c36@exemplo.com assunto=Pedido 37 recebido
+
+[e-mail:dev] para=rc1.2b0c36@exemplo.com assunto=Pagamento do pedido 37 aprovado
+
+[e-mail:dev] para=rc2.fc465f@exemplo.com assunto=Pedido 38 recebido
+
+[e-mail:dev] para=rc2.fc465f@exemplo.com assunto=Pagamento do pedido 38 aprovado
+
+[e-mail:dev] para=rc3.9d8399@exemplo.com assunto=Pedido 39 recebido
+
+[e-mail:dev] para=rc3.9d8399@exemplo.com assunto=Pagamento do pedido 39 aprovado
+
+[e-mail:dev] para=rc4.4aa6cd@exemplo.com assunto=Pedido 40 recebido
+
+[e-mail:dev] para=rc4.4aa6cd@exemplo.com assunto=Pagamento do pedido 40 aprovado
+
+ ✓ tests/db/r37-stock-settlement.test.ts (17 tests) 51609ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 1: A UNKNOWN → reserva vence (hold segura até o teto) → expira → B compra → A APPROVED tardio: pago SEM estoque, bloqueado, visível 4096ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > OBRIGATÓRIO 2: mesmo cenário com estoque ainda disponível → realoca atomicamente, pago normal, UMA baixa, sem exceção 1764ms
+   ✓ 1/2 — UNKNOWN × reserva × estoque (estoque = 1) > hold com TETO: dentro do prazo não expira; depois do teto expira; sem cobrança desconhecida expira normalmente 1488ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 3 (A): estoque ainda existe → realocado e baixado; pedido pago normal; e-mail/fluxo normais 1182ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo 2151ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > C: pedido com 2 itens e estoque PARCIAL → baixa o que existe, exceção só do que falta; estorno total resolve e devolve 2351ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > D: webhook duplicado / repetido / poll → UMA transição, UMA baixa, UMA exceção 2459ms
+   ✓ 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > E / OBRIGATÓRIO 10: aprovação concorrendo com a expiração da reserva (10×) → sempre coerente, nunca erro, nunca dupla baixa 9456ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > OBRIGATÓRIO 5: cancelado → Pix antigo aprovado: continua cancelado, sem baixa, exceção visível; estorno resolve 1533ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > aprovação concorrendo com o cancelamento: ou paga (cancelamento recusado) ou cancela (exceção) — nunca os dois nem nenhum 4302ms
+   ✓ 5 — pagamento aprovado em pedido CANCELADO > ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado) 887ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 6: cartão recusado → NOVA tentativa (nova chave) → aprovada; o pedido nunca foi cancelado 852ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 7: recusado → reserva expira → estoque vendido → nova tentativa REVALIDA e NÃO cobra; com estoque, realoca e cobra 1688ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 8: UNKNOWN → cliente tenta outro método (10× em paralelo) → nenhuma cobrança concorrente 1020ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera 1389ms
+   ✓ 6–9 — recusa, nova tentativa legítima e UNKNOWN > limite de tentativas por pedido (anti-abuso da realocação) 1118ms
+   ✓ 11 — conciliação APPROVED concorrendo com a compra da última unidade > exatamente UM leva a unidade: ou A pago normal e B recusado, ou B reservado e A pago-sem-estoque (5×) 4966ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r135-kit-reservation.test.ts (10 tests) 14079ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 1070ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido 483ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada) 361ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > site: a última peça segura por outra reserva ainda não confirmada → a compra do kit é recusada; nunca acima do estoque 724ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque 557ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > M-1: uma peça entra no kit NO MEIO da compra → a compra é recusada (a composição é relida sob a trava); nada reservado 496ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 936ms
+
+ Test Files  2 passed (2)
+      Tests  27 passed (27)
+   Start at  11:58:58
+   Duration  77.23s (transform 3.14s, setup 86ms, collect 9.47s, tests 65.69s, environment 1ms, prepare 845ms)
+

@@ -71,10 +71,13 @@ export const offerPurchasable = (a: OfferAvailability) => a === "in_stock" || a 
  * disponível está no mínimo do produto (ou em até 3). Preço não entra aqui: quem não tem preço já não é comprável no cartão.
  */
 export type ProductAvailability = "in_stock" | "low_stock" | "out_of_stock" | "backorder" | "quote_only";
+/** A menor compra válida entre as ofertas (unidades base): a mesma conta de `productAvailability` (1 sem oferta). */
+export const smallestPurchase = (offers: readonly { packQty: number; minQty: number }[]) =>
+  offers.length ? Math.min(...offers.map((o) => Math.max(1, o.minQty) * Math.max(1, o.packQty))) : 1;
 export function productAvailability(i: { availableBaseUnits: number; saleMode: string; allowBackorder: boolean; stockMin: number;
   offers: { packQty: number; minQty: number }[] }): ProductAvailability {
   if (i.saleMode === "quote") return "quote_only";
-  const smallest = i.offers.length ? Math.min(...i.offers.map((o) => Math.max(1, o.minQty) * Math.max(1, o.packQty))) : 1;
+  const smallest = smallestPurchase(i.offers);
   if (i.availableBaseUnits < smallest) return i.allowBackorder ? "backorder" : "out_of_stock";
   return i.availableBaseUnits <= Math.max(i.stockMin, 3) ? "low_stock" : "in_stock";
 }

@@ -1,0 +1,40 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 carrinho: Indisponível pronto: false | checkout: CheckoutBlockedError
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 vitrine: {
+  offer: 'out_of_stock',
+  purchasable: false,
+  page: 'out_of_stock',
+  card: 'out_of_stock'
+}
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito
+misto 4 kits — carrinho pronto: false [
+  {
+    code: 'insufficient_stock',
+    message: 'Esta quantidade não está mais disponível. Só temos estoque para 3 unidades desta opção.',
+    suggestedQuantity: 3
+  }
+] | checkout: CheckoutBlockedError
+
+ ✓ tests/db/r188-kit-encomenda-pecas.test.ts (5 tests) 24425ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço 916ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit e peça COM a marca, peça zerada → Sob encomenda nos dois lados (inalterado) 1138ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito 4259ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda) 475ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > produto simples: com a marca e zerado → Sob encomenda; sem a marca e zerado → Indisponível (inalterado) 916ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  11:45:27
+   Duration  37.58s (transform 4.58s, setup 93ms, collect 11.38s, tests 24.43s, environment 4ms, prepare 751ms)
+

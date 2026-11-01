@@ -54,7 +54,7 @@ describe("reautenticação nas ações críticas", () => {
   it("as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
-      "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
+      "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",

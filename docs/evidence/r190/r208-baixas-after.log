@@ -1,0 +1,90 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado: está a caminho
+
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 15448ms
+   ✓ 23B — frete comercial > tabela por linhas, com validação; frete grátis só quando explícito; sem cotação = sem opção (nunca zero) 454ms
+   ✓ 23B — dados da empresa e políticas > status da loja separa comercial de técnico e aponta a tela que resolve 777ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 655ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 612ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 2536ms
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+[e-mail:dev] para=frete@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=retirada@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=acombinar@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=gratis@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=mal-shippingcents-1@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=mal-shippingcents-0@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=mal-shippingcents-999999@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=mal-totalcents-1@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=mal-freightprice-0@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=precomudou@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=idemfrete@exemplo.com assunto=Pedido 11 recebido
+
+ ✓ tests/db/shipping.test.ts (22 tests) 17470ms
+   ✓ Etapa 13 — frete > produto sem peso/dimensões (A2) não entra na cotação e é listado ao administrador 551ms
+   ✓ Etapa 13 — frete > Melhor Envio: User-Agent com o nome da loja E o e-mail de contato técnico (exigido pela documentação oficial) 418ms
+   ✓ Etapa 13 — frete > checkout usa o frete cotado no total; preço de frete enviado pelo navegador é ignorado 687ms
+   ✓ Etapa 13 — frete > retirada: frete zero no pedido 499ms
+   ✓ Etapa 13 — frete > SEM cotação: por padrão a finalização é bloqueada com mensagem clara — nunca vira frete grátis 435ms
+   ✓ Etapa 13 — frete > SEM cotação com 'a combinar' habilitado pela loja: pedido sai marcado not_quoted, não como frete grátis 547ms
+   ✓ Etapa 13 — frete > frete grátis REAL (regra da tabela e retirada) é marcado como 'free' e permite shippingCents = 0 911ms
+   ✓ Etapa 13 — frete > cliente malicioso: shippingCents/totalCents/freightPrice enviados são ignorados; opção inexistente não cria pedido 3075ms
+   ✓ Etapa 13 — frete > preço mudou entre a cotação e a finalização: vale o preço novo, nunca o antigo 700ms
+   ✓ Etapa 13 — frete > idempotência continua valendo com frete: retry não duplica pedido nem recobra frete 532ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+cotação com R$ 199,00: [
+  [ 'Correios PAC', 0, 'free', 'Frete grátis para este pedido' ],
+  [
+    'Correios SEDEX',
+    890,
+    'quoted',
+    'A loja paga R$ 30,00 deste frete'
+  ]
+]
+
+stderr | tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis
+{"level":"error","event":"shipping.free_shipping_cap.invalid","key":"shipping.free_shipping_cap_cents","note":"teto do frete grátis fora do formato: sem abatimento até salvar de novo no painel"}
+
+ ✓ tests/db/r190-frete-gratis-teto.test.ts (9 tests) 13384ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90 320ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > revisão, pedido e Checkout Pro batem: frete R$ 8,90, total R$ 207,90; o pedido guarda o abatimento 1127ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > PAC grátis pelo teto: pedido com frete R$ 0,00 marcado 'free' (frete grátis de verdade) 754ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis 513ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > o dono muda o teto entre a revisão e o 'Finalizar' → recusa 'frete mudou', nada gravado 764ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > cupom de frete grátis: com o PAC já grátis o cupom não é gasto; no SEDEX ele zera a diferença (R$ 8,90) 1423ms
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/shipping/__tests__/free-shipping.test.ts (7 tests) 41ms
+
+ Test Files  4 passed (4)
+      Tests  65 passed (65)
+   Start at  13:52:06
+   Duration  62.84s (transform 4.02s, setup 190ms, collect 12.70s, tests 46.34s, environment 2ms, prepare 1.72s)
+

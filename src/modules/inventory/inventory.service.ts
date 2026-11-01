@@ -124,6 +124,48 @@ export async function kitParts(tx: Tx, productIds: readonly string[]): Promise<{
 }
 
 /**
+ * R-188 (docs/03-funcionalidades/R-188_KIT_ENCOMENDA_PECAS.md) — FONTE ÚNICA de "vender sem estoque": um produto FÍSICO só passa do livre
+ * quando o ITEM vendido aceita encomenda (o próprio produto, ou o kit que o tem como peça — RG-2) E a PEÇA também aceita (a regra do
+ * gatilho `stamp_backorder`). O checkout aplica por produto físico (todo item que o usa precisa aceitar); carrinho, página e vitrine, por
+ * item, com `sellCeiling`.
+ */
+export const mayExceedStock = (itemAllowsBackorder: boolean, partAllowsBackorder: boolean) => itemAllowsBackorder && partAllowsBackorder;
+
+/**
+ * R-188 — até quantas unidades base do item o checkout aceita (`null` = sem teto: encomenda). Pura, sobre o retrato de `getStock`/
+ * `getStockMany`. Produto próprio (e kit de estoque próprio): o livre, ou sem teto se aceita encomenda. Kit pelas peças: o menor livre entre
+ * as peças que NÃO podem passar do livre (`mayExceedStock`); sem teto se todas podem; 0 sem composição (o checkout recusa). Peça que não
+ * aparece em `partAllowsBackorder` conta como "não aceita" (lado seguro). Antes o carrinho olhava só a marca do kit e liberava o que o
+ * checkout recusava em laço.
+ */
+export function sellCeiling(stock: StockSnapshot, allowBackorder: boolean, partAllowsBackorder: (productId: string) => boolean): number | null {
+  if (stock.source === "own") return allowBackorder ? null : stock.available;
+  const comps = stock.components ?? [];
+  if (comps.length === 0) return 0;
+  const limited = comps.filter((c) => !mayExceedStock(allowBackorder, partAllowsBackorder(c.productId)));
+  return limited.length ? Math.min(...limited.map((c) => Math.floor(c.available / c.quantityPerKit))) : null;
+}
+
+/**
+ * R-188: dá para vender além do físico (o "aceita encomenda" que a página e a vitrine mostram)? O teto do checkout passa do livre E cabe a menor
+ * compra válida (`minQty × packQty`, em unidades base) — senão a oferta apareceria "Sob encomenda", comprável, e o carrinho recusaria (M-2 da r206).
+ */
+export const sellsBeyondStock = (s: { available: number; ceiling: number | null }, smallestPurchase = 1) =>
+  s.ceiling === null || (s.ceiling > s.available && s.ceiling >= smallestPurchase);
+
+/**
+ * `getStock` + o teto do checkout (`sellCeiling`), lidos agora e sem trava: só orienta — o `placeOrder` decide de novo sob a trava (R-135).
+ * `allowBackorder`: a marca do item, quando quem chama já a tem (carrinho, página — B-5 da r206: sem reler o produto).
+ */
+export async function getSellableStock(productId: string, tx: Tx | Db = db, allowBackorder?: boolean): Promise<StockSnapshot & { ceiling: number | null }> {
+  const [stock, p] = await Promise.all([getStock(productId, tx),
+    allowBackorder === undefined ? tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }) : { allowBackorder }]);
+  const partIds = (stock.components ?? []).map((c) => c.productId);
+  const parts = new Map(partIds.length ? (await tx.product.findMany({ where: { id: { in: partIds } }, select: { id: true, allowBackorder: true } })).map((x) => [x.id, x.allowBackorder]) : []);
+  return { ...stock, ceiling: sellCeiling(stock, p?.allowBackorder ?? false, (id) => parts.get(id) ?? false) };
+}
+
+/**
  * R-135: trava, numa instrução só e em ordem de id, as linhas de produto do pedido E as que serão reservadas (as peças) — a 1ª barreira
  * do R5 (a 2ª é o trigger `stock_reservations_within_available`, que sozinho não vê a reserva ainda não confirmada de outra compra).
  */

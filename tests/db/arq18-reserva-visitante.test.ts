@@ -3,7 +3,7 @@
  * R-180: pedidos SEM CONTA não pagos seguram, juntos, no máximo metade do físico de um produto de prateleira (ou uma unidade de venda).
  * R-181: pedido de total ≤ 0 não nasce (o cupom não é gasto e nada é reservado); a revisão avisa antes.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db, truncateAll } from "./setup";
 import { admin, ctx, customer, setupStore, testGateway } from "./helpers/stage25";
@@ -149,13 +149,35 @@ describe("R-180 — acompanhamento da revisão do #189", () => {
   });
 
   it("B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min", async () => {
+    // B-5 da revisão do #198: relógio fixo — não depende do rastro de outro teste e prova a janela (grava, não grava dentro de 10 min, grava depois)
     await shelf(p2.productId, 4);
-    const before = await db.auditLog.count({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId } });
-    await guestOrder(p2.offer1, 4); await guestOrder(p2.offer1, 4);
-    const rows = await db.auditLog.findMany({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId }, orderBy: { createdAt: "desc" } });
-    expect(rows.length - before).toBeLessThanOrEqual(1);
-    if (rows.length > before) expect(rows[0].after).toMatchObject({ onHand: 4, ceiling: 2 });
-    expect(rows.length).toBeGreaterThanOrEqual(1);
+    const count = () => db.auditLog.count({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId } });
+    const t0 = Date.now() + 86_400_000;              // longe de qualquer recusa anterior deste arquivo
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(t0); const before = await count();
+      expect((await guestOrder(p2.offer1, 4)).ok).toBe(false);
+      expect(await count()).toBe(before + 1);
+      clock.mockReturnValue(t0 + 5 * 60_000);
+      expect((await guestOrder(p2.offer1, 4)).ok).toBe(false);
+      expect(await count()).toBe(before + 1);       // dentro da janela: recusa sem nova linha
+      clock.mockReturnValue(t0 + 11 * 60_000);
+      expect((await guestOrder(p2.offer1, 4)).ok).toBe(false);
+      expect(await count()).toBe(before + 2);       // passou a janela: nova linha
+    } finally { clock.mockRestore(); }
+    const [last] = await db.auditLog.findMany({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId }, orderBy: { createdAt: "desc" }, take: 1 });
+    expect(last.after).toMatchObject({ onHand: 4, ceiling: 2 });
+  });
+
+  it("B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes", async () => {
+    await db.product.update({ where: { id: p2.productId }, data: { allowBackorder: true } });
+    await shelf(p2.productId, 0);
+    const a = await guestOrder(p2.offer1, 3); if (!a.ok) throw a.error;                                   // reserva com a marca de encomenda
+    await db.product.update({ where: { id: p2.productId }, data: { allowBackorder: false } });          // o dono desliga a encomenda
+    await recordMovement(admin, { productId: p2.productId, type: "in_", quantity: 10 });                // chega a mercadoria: físico 10, teto 5
+    const b = await guestOrder(p2.offer1, 3);
+    console.log("B-1 2º visitante com 3 de 10 (encomenda de outro visitante segura 3):", b.ok ? "aceito" : b.error.message);
+    expect(b.ok).toBe(true);
   });
 
   it("B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000", async () => {

@@ -11,10 +11,11 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { ShippingTest } from "@/components/admin/shipping-test";
-import { saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction } from "./actions";
+import { saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, saveFreeShippingAction, testQuoteAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
+const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 const PRODUTOS_SEM_MEDIDAS_MOSTRADOS = 5;
 
 /**
@@ -74,17 +75,34 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         {semMedidas.length > PRODUTOS_SEM_MEDIDAS_MOSTRADOS && <> e mais {semMedidas.length - PRODUTOS_SEM_MEDIDAS_MOSTRADOS}. <Link href="/admin/produtos" className="underline">Ver produtos</Link></>}.</span></Feedback>}
     </Section>
 
+    {/* R-190 (decisão do dono, 01/11): frete grátis com teto, para TODAS as opções cotadas — docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md */}
+    <Section title="Frete grátis" description="Nos pedidos a partir de um valor, a loja paga uma parte do frete. Vale para todas as opções do checkout (Melhor Envio e tabela); a retirada já é sem custo.">
+      <div id="frete-gratis" />
+      {s.freeShipping.freeAboveCents == null
+        ? <Feedback kind="info">Frete grátis desligado: o cliente paga o frete inteiro em qualquer pedido.</Feedback>
+        : s.freeShipping.capCents === 0
+          ? <Feedback kind="warning">A loja paga R$ 0,00: nenhum frete fica mais barato. Informe um valor para oferecer frete grátis.</Feedback>
+          : <p className="text-sm">Hoje: pedidos a partir de <b>{formatBRL(s.freeShipping.freeAboveCents)}</b> têm até <b>{formatBRL(s.freeShipping.capCents)}</b> do frete pagos pela loja. Frete até esse valor sai <b>grátis</b>; acima, o cliente paga só a diferença.</p>}
+      <form action={saveFreeShippingAction} className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="shipping.free_above" /></div>
+        <FieldLabel label="Frete grátis a partir de (R$)" hint="Valor do carrinho, sem o frete. Vazio = sem frete grátis. Exemplo: 150,00 — pedidos de R$ 150,00 ou mais."><Input name="freeAbove" inputMode="decimal" defaultValue={s.freeShipping.freeAboveCents ? reais(s.freeShipping.freeAboveCents) : ""} placeholder="150,00" /></FieldLabel>
+        <FieldLabel label="A loja paga até (R$)" hint="Quanto do frete a loja paga nesses pedidos. Exemplo: 30,00 — frete de R$ 25,00 sai grátis; frete de R$ 40,00 fica R$ 10,00 para o cliente. 0 = a loja não paga nada."><Input name="cap" inputMode="decimal" required defaultValue={reais(s.freeShipping.capCents)} placeholder="30,00" /></FieldLabel>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-frete-gratis" /></div>
+        <div className="md:col-span-2"><Button type="submit">Salvar frete grátis</Button></div>
+      </form>
+    </Section>
+
     <Section title="3. Tabela própria (opcional)" description="Você define os valores por faixa de CEP e peso. Serve para quem não usa o Melhor Envio, ou como reserva: ela só entra no checkout quando o Melhor Envio não está configurado, não responde ou não devolve opção para o CEP." actions={<Badge tone={s.table.isActive && s.table.rules.length ? "success" : "neutral"}>{s.table.isActive && s.table.rules.length ? "Em uso" : "Desligada"}</Badge>}>
       <div id="tabela" />
       <Feedback kind="info">Usa o Melhor Envio? Então não precisa desta tabela.</Feedback>
       <p className="mb-4 text-xs text-ad-muted">A tabela também usa o CEP de origem e o peso dos produtos (passos 1 e 2).</p>
-      <form action={saveTableOptionsAction} className="mb-4 grid gap-3 md:grid-cols-3">
-        <div className="md:col-span-3"><ImpactPanel action="shipping.free_above" /></div>
+      <form action={saveTableOptionsAction} className="mb-4 grid gap-3 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="shipping.table" compact /></div>
         <FieldLabel label="Nome mostrado ao cliente" hint="É o nome que o cliente vê no checkout. Exemplo: Motoboy SP."><Input name="displayName" defaultValue={s.table.displayName} required placeholder="Motoboy SP" /></FieldLabel>
-        <FieldLabel label="Frete grátis a partir de (R$)" hint="Vazio = sem frete grátis. Exemplo: 300,00 — pedidos de R$ 300,00 ou mais, nos CEPs e pesos que a tabela cobre, saem com frete grátis. Vale só quando a tabela é usada: se o Melhor Envio cotar o CEP, a tabela não é usada."><Input name="freeAbove" inputMode="decimal" defaultValue={s.table.freeAboveCents ? (s.table.freeAboveCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="300,00" /></FieldLabel>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={s.table.isActive} className="h-4 w-4" /> Usar esta tabela no checkout</label>
-        <div className="md:col-span-3"><StepUpField stepUp={su} id="su-tabela" /></div>
-        <div className="md:col-span-3"><Button type="submit" variant="secondary">Salvar opções</Button></div>
+        <p className="text-xs text-ad-muted md:col-span-2">O frete grátis vale também para a tabela: veja a seção <a href="#frete-gratis" className="underline">Frete grátis</a>.</p>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-tabela" /></div>
+        <div className="md:col-span-2"><Button type="submit" variant="secondary">Salvar opções</Button></div>
       </form>
       <DataTable caption="Faixas de frete">
         <THead><TH>CEP inicial</TH><TH>CEP final</TH><TH>Peso até</TH><TH>Valor</TH><TH>Prazo</TH><TH><span className="sr-only">Ações</span></TH></THead>

@@ -101,7 +101,7 @@ Reverter o PR. Não há migration, dado, configuração nem rota nova; o frete c
 |---|---|
 | CEP de origem vazio | Aviso fixo na seção 1: "sem ele nenhuma opção de frete (nem a tabela, nem a retirada) é calculada e a compra fica bloqueada" |
 | Melhor Envio configurado, mas sem opção para um CEP | A tabela entra (se estiver ligada); o texto diz que a tabela é usada também nesse caso |
-| Melhor Envio cota o CEP | A tabela não é usada; o frete grátis da tabela não se aplica (a ajuda diz) |
+| Melhor Envio cota o CEP | A tabela não é usada. ~~O frete grátis da tabela não se aplica~~ — **mudou no R-190**: o frete grátis (com teto) virou seção própria e vale para todas as opções (`R-190_FRETE_GRATIS_ATE_TETO.md`) |
 | Muitos produtos sem medidas | "Ver produtos" abre a lista geral (o aviso lista até 5 com link) |
 | Celular | O seletor continua em coluna única, sem corte |
 

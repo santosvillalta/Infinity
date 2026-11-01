@@ -17,7 +17,7 @@ import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
 import { lockCoupon, validateCoupon } from "@/modules/coupons/coupons.service";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
-import { getStock, InsufficientStockError, kitParts, lockProductRows, physicalNeeds } from "@/modules/inventory/inventory.service";
+import { getStock, InsufficientStockError, kitParts, lockProductRows, mayExceedStock, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { checkoutConfig } from "@config/checkout";
 import { ReservationStatus } from "@/generated/prisma/enums";
@@ -338,6 +338,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             dispatchDays: await dispatchDaysFor(items.map((i) => i.productId), tx),
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
+            // R-190: frete grátis com teto — quanto a loja pagou e o valor cotado (o cliente paga `costCents`; o estorno usa `shipping_cents`)
+            ...(chosen.storeSubsidyCents ? { storeSubsidyCents: chosen.storeSubsidyCents, fullPriceCents: chosen.priceCents + chosen.storeSubsidyCents } : {}),
             ...(couponNotApplied ? { couponNotApplied } : {}) },
           notesCustomer: input.notes ?? null,
           items: { createMany: { data: items } },
@@ -367,9 +369,10 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       }
       for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
         const stock = await getStock(productId, tx);
-        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com erro cru
+        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com erro cru.
+        // R-188: a regra é a de `mayExceedStock`, a MESMA que o carrinho, a página e a vitrine usam (`sellCeiling`)
         const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
-        if (quantity > stock.available && !(itemsBackorder.get(productId) && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
+        if (quantity > stock.available && !mayExceedStock(itemsBackorder.get(productId) ?? false, partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
         await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
       }
       // R-180: sem conta, os pedidos não pagos seguram juntos só parte da prateleira (os produtos já estão travados; a soma inclui esta reserva)

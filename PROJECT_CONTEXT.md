@@ -38,6 +38,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 - **ProductOffer** = forma de venda no site (pack de 100/500/1000, unidade). Preço vem de `channel_prices`.
 - **MarketplaceListing** = anúncio em um canal externo (título, SKU, preço e estoque **daquele canal**). SKU do ML **nunca** é o canônico; identificadores antigos ficam em `product_aliases`.
 - **Bundle** = kit de peças diferentes, com `bundle_items` (BOM). Pack da mesma peça **não** é bundle, é oferta.
+  - Kit "vender sem estoque" (R-188): uma peça só passa do livre se o kit **e** a peça aceitam encomenda. Regra única `mayExceedStock`/`sellCeiling` (`inventory.service.ts`), usada pelo checkout, carrinho, página do produto e vitrine.
 - **SalesChannel** = `site` ou `mercado_livre` (ou futuros). Tarifa de marketplace (`marketplace_fee`) e taxa de gateway (`gateway_fee`) são colunas diferentes.
 - **Order ≠ OrderItem.** Nº de pedidos = `COUNT(DISTINCT orders)`; itens = `SUM(order_items.quantity)`; ticket médio por pedido.
 
@@ -310,7 +311,7 @@ Use **somente** `pnpm ops:export <arquivo.zip>` (`scripts/ops/export.sh`). Exclu
 - **Estoque:** `adjustStock()` — entrada / saída / correção (contagem real), **motivo obrigatório**, sempre movimento novo, nunca negativo.
 - **Fotos:** envio múltiplo com arrastar-e-soltar, principal, ordem, remoção (`setPrimaryImage`, `moveImage`) — validação no servidor.
 - **Lista de produtos:** publicar / tirar da loja / destacar e atalhos para Preço e Estoque, pelos mesmos services.
-- **Frete** (`shipping-admin.service`): CEP de origem, retirada, tabela por linhas (sem texto com `;`), frete grátis **só se configurado**, situação do Melhor Envio, **Testar frete** com o mesmo `quoteShipping` do checkout.
+- **Frete** (`shipping-admin.service`): CEP de origem, retirada, tabela por linhas (sem texto com `;`), frete grátis **só se configurado** — desde o R-190, com **teto** (a loja paga até R$ 30,00 do frete cotado a partir do valor; acima, o cliente paga a diferença) e para **todas** as opções, Melhor Envio e tabela (`modules/shipping/free-shipping.ts`, `docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md`), situação do Melhor Envio, **Testar frete** com o mesmo `quoteShipping` do checkout.
 - **Dados da empresa / Políticas** (`store-settings.service`): sobre `settings` via `updateSetting`. Vazio = pendente. CNPJ validado por dígito verificador. Políticas em texto simples, exibidas escapadas. Rodapé mostra razão social/CNPJ/endereço só quando preenchidos.
 - **Usuários** (`users.service`): criar, papel, ativar/desativar, nova senha provisória (mostrada uma vez, nunca gravada/registrada). Sem escalada (só concede papel cujas permissões o operador tem); último admin protegido; ninguém se desativa.
 - **Sessão:** `currentUser()` relê situação e permissões do banco (`modules/auth/session-user.ts`) — desativar/trocar papel vale na próxima requisição; o layout encerra sessão de usuário desativado.

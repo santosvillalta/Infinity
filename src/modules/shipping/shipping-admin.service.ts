@@ -4,13 +4,14 @@
  * O "Testar frete" chama o MESMO `quoteShipping` do checkout — nada de cotação paralela.
  */
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting, getSetting } from "@/modules/settings/settings.service";
 import { clearShippingCache, getOriginZip, quoteShipping } from "./shipping.service";
 import { env } from "@config/env";
+import { FREE_SHIPPING_CAP_DEFAULT_CENTS, FREE_SHIPPING_CAP_KEY, FREE_SHIPPING_CAP_MAX_CENTS, getFreeShippingPolicy } from "./free-shipping";
 
 export type TableRule = { zipFrom: string; zipTo: string; maxWeightGrams: number; priceCents: number; etaDays?: number | null };
 type TableConfig = { rules?: TableRule[]; freeAboveCents?: number | null };
@@ -22,14 +23,16 @@ async function tableMethod() { return db.shippingMethod.findFirst({ where: { pro
 
 export async function getShippingSettings(user: SessionUser) {
   requirePermission(user, "settings.write");
-  const [origin, pickupRaw, method, dispatchRaw] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod(), getSetting<unknown>("shipping.default_lead_time_days", null)]);
+  const [origin, pickupRaw, method, dispatchRaw, freeShipping] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod(), getSetting<unknown>("shipping.default_lead_time_days", null), getFreeShippingPolicy()]);
   const cfg = (method?.config as TableConfig | null) ?? {};
   const semMedidas = await db.product.findMany({ where: { status: "active", deletedAt: null, OR: [{ weightGrams: null }, { heightMm: null }, { widthMm: null }, { lengthMm: null }] }, select: { id: true, sku: true, name: true } });
   return {
     originZip: origin,
     pickupAddress: pickupRaw && !pickupRaw.startsWith("[CONFIGURAR") ? pickupRaw : "",
-    table: { exists: !!method, isActive: method?.isActive ?? false, displayName: method?.displayName ?? "Envio padrão", freeAboveCents: cfg.freeAboveCents ?? null,
+    table: { exists: !!method, isActive: method?.isActive ?? false, displayName: method?.displayName ?? "Envio padrão",
       rules: [...(cfg.rules ?? [])].sort((a, b) => a.zipFrom.localeCompare(b.zipFrom) || a.maxWeightGrams - b.maxWeightGrams) },
+    /** R-190: frete grátis com teto — vale para todas as opções cotadas (Melhor Envio e tabela) */
+    freeShipping,
     melhorEnvio: env.ME_CLIENT_SECRET ? (env.ME_SANDBOX ? "sandbox" : "producao") : "nao_configurado",
     activeProductsWithoutDimensions: semMedidas,
     /** prazo de despacho padrão (dias úteis; 0 = mesmo dia); valor fora do formato → null (o campo aparece vazio) */
@@ -65,15 +68,15 @@ export async function setDefaultDispatchDays(user: SessionUser, raw: unknown) {
   await db.setting.updateMany({ where: { key: "shipping.default_lead_time_days", label: { contains: "[CONFIGURAR" } }, data: { label: "Prazo de despacho padrão (dias úteis)" } });
 }
 
-async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string) {
-  const before = await tableMethod();
+async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string, tx: Prisma.TransactionClient | typeof db = db) {
+  const before = await tx.shippingMethod.findFirst({ where: { provider: "internal_table" } });
   const cur = { cfg: (before?.config as TableConfig | null) ?? { rules: [] }, displayName: before?.displayName ?? "Envio padrão", isActive: before?.isActive ?? true };
   const next = change(structuredClone(cur.cfg), { displayName: cur.displayName, isActive: cur.isActive });
   const data = { config: next.cfg as never, displayName: next.displayName ?? cur.displayName, isActive: next.isActive ?? cur.isActive };
   const saved = before
-    ? await db.shippingMethod.update({ where: { id: before.id }, data })
-    : await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", ...data } });
-  await audit({ actorType: "user", actorId: user.id, action, entityType: "shipping_method", entityId: saved.id, before: before?.config ?? null, after: next.cfg });
+    ? await tx.shippingMethod.update({ where: { id: before.id }, data })
+    : await tx.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", ...data } });
+  await audit({ actorType: "user", actorId: user.id, action, entityType: "shipping_method", entityId: saved.id, before: before?.config ?? null, after: next.cfg }, tx === db ? undefined : tx as Prisma.TransactionClient);
   clearShippingCache();
 }
 
@@ -104,11 +107,34 @@ export async function removeTableRule(user: SessionUser, index: number) {
   await saveTable(user, (cfg) => ({ cfg: { ...cfg, rules: (cfg.rules ?? []).filter((x) => !(x.zipFrom === target.zipFrom && x.zipTo === target.zipTo && x.maxWeightGrams === target.maxWeightGrams && x.priceCents === target.priceCents)) } }), "shipping.table.rule_removed");
 }
 
-/** Frete grátis EXPLÍCITO acima de um valor (null = sem frete grátis). */
+/** Nome mostrado ao cliente e "usar no checkout" da tabela própria. O frete grátis saiu daqui (R-190: `setFreeShipping`, para todas as opções). */
 export async function setTableOptions(user: SessionUser, raw: unknown) {
   requirePermission(user, "settings.write");
-  const i = z.object({ displayName: z.string().trim().min(2, "Dê um nome para o envio.").max(60), freeAboveCents: z.coerce.number().int().min(1).optional().nullable(), isActive: z.coerce.boolean() }).parse(raw);
-  await saveTable(user, (cfg) => ({ cfg: { ...cfg, freeAboveCents: i.freeAboveCents ?? null }, displayName: i.displayName, isActive: i.isActive }), "shipping.table.options");
+  const i = z.object({ displayName: z.string().trim().min(2, "Dê um nome para o envio.").max(60), isActive: z.coerce.boolean() }).parse(raw);
+  await saveTable(user, (cfg) => ({ cfg, displayName: i.displayName, isActive: i.isActive }), "shipping.table.options");
+}
+
+const freeShippingSchema = z.object({
+  freeAboveCents: z.number({ message: "Valor inválido." }).int().min(1, "Use um valor maior que zero, ou deixe vazio (sem frete grátis).").max(100_000_000).nullable(),
+  capCents: z.number({ message: "Informe quanto a loja paga do frete." }).int("Use reais e centavos.").min(0, "Use 0 ou mais.").max(FREE_SHIPPING_CAP_MAX_CENTS, `No máximo R$ ${FREE_SHIPPING_CAP_MAX_CENTS / 100},00.`),
+});
+/**
+ * R-190 (docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md): frete grátis a partir de um valor, com TETO — a loja paga até `capCents` do frete
+ * cotado de cada opção; acima disso o cliente paga a diferença. Vale para o Melhor Envio e a tabela. Teto 0 = a loja não paga nada.
+ * O teto vai na setting (a 1ª gravação cria a linha, que a produção não tem); o "a partir de" fica onde sempre esteve (config da tabela).
+ * Os dois gravam com auditoria (`setting.updated` e `shipping.free_shipping`), numa transação só (B-1 da revisão do #208): ou valem os dois
+ * valores novos, ou nenhum.
+ */
+export async function setFreeShipping(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const parsed = freeShippingSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Valor inválido.", String(parsed.error.issues[0]?.path[0] ?? "capCents"));
+  const i = parsed.data;
+  await db.$transaction(async (tx) => {
+    await tx.setting.upsert({ where: { key: FREE_SHIPPING_CAP_KEY }, update: {}, create: { key: FREE_SHIPPING_CAP_KEY, value: FREE_SHIPPING_CAP_DEFAULT_CENTS, type: "money", group: "shipping", label: "Frete grátis: a loja paga até" } });
+    await updateSetting(user, FREE_SHIPPING_CAP_KEY, i.capCents, tx);
+    await saveTable(user, (cfg) => ({ cfg: { ...cfg, freeAboveCents: i.freeAboveCents } }), "shipping.free_shipping", tx);
+  });
 }
 
 /**

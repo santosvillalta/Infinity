@@ -37,23 +37,23 @@ describe("Frete — a ordem em que as coisas acontecem", () => {
 });
 
 describe("Frete — nada do que o frete faz mudou", () => {
-  it("as mesmas cinco ações, nas mesmas formas — mais o prazo de despacho (pedido do dono, 31/10)", () => {
-    expect(page).toMatch(/import \{ saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction \} from "\.\/actions"/);
-    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction"]) expect(page).toMatch(new RegExp(`<form action=\\{${a}\\}`));
+  it("as mesmas cinco ações, nas mesmas formas — mais o prazo de despacho (pedido do dono, 31/10) e o frete grátis com teto (R-190)", () => {
+    expect(page).toMatch(/import \{ saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, saveFreeShippingAction, testQuoteAction \} from "\.\/actions"/);
+    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "saveFreeShippingAction"]) expect(page).toMatch(new RegExp(`<form action=\\{${a}\\}`));
     expect(page).toMatch(/<ShippingTest action=\{testQuoteAction\}/);
-    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "testQuoteAction"]) expect(acoes).toContain(`export async function ${a}`);
+    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "saveFreeShippingAction", "testQuoteAction"]) expect(acoes).toContain(`export async function ${a}`);
   });
   it("os mesmos campos enviados (nome de cada <input>)", () => {
-    for (const campo of ["originZip", "pickupAddress", "displayName", "freeAbove", "isActive", "zipFrom", "zipTo", "maxWeightKg", "price", "etaDays", "index"]) expect(page).toContain(`name="${campo}"`);
+    for (const campo of ["originZip", "pickupAddress", "displayName", "freeAbove", "cap", "isActive", "zipFrom", "zipTo", "maxWeightKg", "price", "etaDays", "index"]) expect(page).toContain(`name="${campo}"`);
     for (const campo of ["destinationZip", "offerId", "quantity", "subtotal", "weightKg", "heightCm", "widthCm", "lengthCm"]) expect(teste).toContain(`name="${campo}"`);
   });
-  it("os três painéis de impacto do #59, cada um onde estava (origem, opções da tabela, faixas)", () => {
+  it("os painéis de impacto: origem, frete grátis (R-190: seção própria) e tabela (opções e faixas)", () => {
     expect(page).toContain('<ImpactPanel action="shipping.origin" />');
     expect(page).toContain('<ImpactPanel action="shipping.free_above" />');
     expect(page).toContain('<ImpactPanel action="shipping.table" compact />');
   });
   it("as âncoras #tabela e #testar (outras telas apontam para elas) e a confirmação ao remover uma faixa", () => {
-    expect(page).toContain('<div id="tabela" />'); expect(page).toContain('<div id="testar" />');
+    expect(page).toContain('<div id="tabela" />'); expect(page).toContain('<div id="testar" />'); expect(page).toContain('<div id="frete-gratis" />');
     expect(page).toMatch(/<ConfirmButton message=\{`Remover a faixa /);
     expect(acoes).toMatch(/backWith\(`\/admin\/frete\$\{hash\}`/);
   });
@@ -71,7 +71,7 @@ describe("Frete — um exemplo em cada campo, com texto simples e verdadeiro", (
   });
   it("tabela: o exemplo completo de faixa e um exemplo em cada campo", () => {
     expect(page).toContain("CEP 01000-000 a 05999-999, até 5 kg, R$ 20,00, 1 dia útil — Motoboy SP");
-    for (const ex of ['placeholder="Motoboy SP"', 'placeholder="300,00"', 'placeholder="01000-000"', 'placeholder="05999-999"', 'placeholder="5"', 'placeholder="20,00"', 'placeholder="1"']) expect(page).toContain(ex);
+    for (const ex of ['placeholder="Motoboy SP"', 'placeholder="150,00"', 'placeholder="30,00"', 'placeholder="01000-000"', 'placeholder="05999-999"', 'placeholder="5"', 'placeholder="20,00"', 'placeholder="1"']) expect(page).toContain(ex);
   });
   it("texto verdadeiro: vale a faixa cadastrada primeiro (não 'a mais barata') e o frete grátis é 'a partir de' (>=)", () => {
     expect(page).not.toMatch(/mais barata/);
@@ -108,7 +108,8 @@ describe("Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5)", () => 
   const textoFreeAbove = catalogo.split("\n").slice(linhaFreeAbove, linhaFreeAbove + 3).join("\n");
   it("B-1: o painel de impacto do frete grátis diz 'a partir do valor' (o código usa >=), como o campo da tela — nunca 'acima do valor'", () => {
     expect(linhaFreeAbove).toBeGreaterThanOrEqual(0);
-    expect(textoFreeAbove).toContain("Pedidos a partir do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.");
+    // R-190: o frete grátis vale para todas as opções, com teto (o "tabela desligada" foi para o painel da tabela, `shipping.table`)
+    expect(textoFreeAbove).toContain("Pedidos a partir do valor informado têm o frete abatido em todas as opções (Melhor Envio e tabela)");
     expect(textoFreeAbove).not.toMatch(/acima do valor/);
     expect(page).toMatch(/Frete grátis a partir de \(R\$\)/);
   });
@@ -118,9 +119,10 @@ describe("Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5)", () => 
     expect(page).toMatch(/!s\.originZip && <Feedback kind="warning"/);
     expect(page).toMatch(/desde que o CEP de origem esteja preenchido/);
   });
-  it("B-3: a tabela entra quando o Melhor Envio não está configurado, não responde OU não devolve opção para o CEP; o frete grátis é da tabela e só vale quando ela é usada", () => {
+  it("B-3: a tabela entra quando o Melhor Envio não está configurado, não responde OU não devolve opção para o CEP; R-190: o frete grátis vale para todas as opções", () => {
     expect(page).toMatch(/não devolve opção para o CEP/);
-    expect(page).toMatch(/se o Melhor Envio cotar o CEP, a tabela não é usada/);
+    expect(page).not.toMatch(/se o Melhor Envio cotar o CEP, a tabela não é usada/);   // era verdade quando o frete grátis era só da tabela
+    expect(page).toMatch(/Vale para todas as opções do checkout \(Melhor Envio e tabela\)/);
     expect(page).toMatch(/A tabela também usa o CEP de origem e o peso dos produtos/);
   });
   it("B-4: o link do aviso de produtos sem medidas diz 'Ver produtos' (leva à lista geral), não 'Ver todos'", () => {

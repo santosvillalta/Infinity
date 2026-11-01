@@ -10,7 +10,7 @@ Revisão: `coordenacao/r188-revisao.md` (APROVADO COM RESSALVAS). Este PR vem DE
 - **B-4:** o teste do carrinho misto confere que a recusa é pelo estoque do item de prateleira.
 - **B-5(a):** teste de abrir o Checkout Pro com reserva de encomenda vencida (realoca com a marca, prazo inteiro).
 - **B-7:** consulta de produção 4 só com reservas ativas. **B-2:** ordem do rollback (deploy antes do `down.sql`) no doc do #188 e nos `down.sql`.
-- **M-2 → R-188** registrado, **sem código**: mexe no `cart.service.ts` (#184 do Arq 15). **B-1** (trava de saída em produto sob encomenda):
+- **M-2 → R-188** registrado, **sem código** (código depois, pelo Arq 21: `docs/03-funcionalidades/R-188_KIT_ENCOMENDA_PECAS.md`): mexe no `cart.service.ts` (#184 do Arq 15). **B-1** (trava de saída em produto sob encomenda):
   decisão de comportamento, fica como está até o dono pedir. B-5(b-d) e B-6: sem ação.
 
 ## Cenários de falha
