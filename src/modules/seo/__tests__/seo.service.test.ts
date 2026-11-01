@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   others: [] as { slug: string; sku: string; name: string; seoTitle: string | null; brand: { name: string } | null }[],
 }));
 vi.mock("@config/env", () => ({ env: h.env }));
+// config de negócio NEUTRA e com rua publicável para os testes antigos do Organization (comportamento por settings); a config REAL é testada abaixo
+vi.mock("@config/seo-business", () => ({ seoBusiness: { publishStreetAddress: true, locality: null, region: null, areasServed: [], sameAs: [] } }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
@@ -288,7 +290,7 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
   const meta = () => Seo.pageMetadata({ ...MAINTENANCE_SEO, path: "/manutencao", index: true });
   it("o gerador devolve título, descrição ≤ 155, canonical, Open Graph e indexação", async () => {
     const m = await meta();
-    expect(m.title).toBe(MAINTENANCE_SEO.title);
+    expect(m.title).toEqual({ absolute: MAINTENANCE_SEO.title });
     expect(String(m.description).length).toBeLessThanOrEqual(155);
     expect(m.description).toBe(MAINTENANCE_SEO.description);
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
@@ -310,6 +312,20 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
   });
   it("D-10: o título diz que o diagnóstico conta depois que o painel chega", () => {
     expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
+  });
+  it("A1 (r204): o título RENDERIZADO tem até 60 caracteres — absoluto, sem o sufixo da loja que o modelo do layout acrescentaria", async () => {
+    const m = await meta();
+    expect(m.title).toEqual({ absolute: "Manutenção de LED: diagnóstico depois que o painel chega" });
+    const rendered = (m.title as { absolute: string }).absolute;
+    expect(rendered.length).toBeLessThanOrEqual(Seo.TITLE_MAX);
+    expect((m.openGraph as { title: string }).title).toBe(rendered);                     // o compartilhamento também sem sufixo
+    expect((m.twitter as { title: string }).title).toBe(rendered);
+    // sem o absoluteTitle o layout renderizaria "<título> | Infinity Technology" — foi exatamente o erro das 88 letras
+    const semAbsoluto = await Seo.pageMetadata({ title: MAINTENANCE_SEO.title, path: "/manutencao", index: true });
+    const layoutTemplate = readFileSync("src/app/layout.tsx", "utf8").match(/template: `%s \| \$\{storeDefaults\.name\}`/);
+    expect(layoutTemplate).not.toBeNull();                                               // o modelo existe: título sem "absolute" ganha o sufixo
+    expect(semAbsoluto.title).toBe(MAINTENANCE_SEO.title);
+    expect(MAINTENANCE_SEO.title.length + " | Infinity Technology".length).toBeGreaterThan(Seo.TITLE_MAX);
   });
 });
 
@@ -349,7 +365,7 @@ describe("descrição do produto (aproveita o espaço sem inventar)", () => {
 
 describe("JSON-LD", () => {
   it("Organization sem nenhum dado: só nome e URL", async () => {
-    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/", logo: "https://infinityled.com.br/brand/icon-512.png" });
+    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", "@id": "https://infinityled.com.br/#organization", name: "Infinity Technology", url: "https://infinityled.com.br/", logo: "https://infinityled.com.br/brand/icon-512.png" });
   });
   it("placeholders [CONFIGURAR_…] e valores vazios não saem", async () => {
     h.settings = { "seo.locality": "[CONFIGURAR_CIDADE]", "seo.same_as": "[CONFIGURAR_LINKS]", "seo.areas_served": "  ", "seo.logo_url": "" };
@@ -404,6 +420,65 @@ describe("JSON-LD", () => {
   it("BreadcrumbList numera a partir de 1 com URLs absolutas", () => {
     const b = Seo.breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }]) as { itemListElement: { position: number; item: string }[] };
     expect(b.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, "https://infinityled.com.br/"], [2, "https://infinityled.com.br/c"]]);
+  });
+});
+
+describe("dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026)", () => {
+  it("config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness", async () => {
+    const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100", legalName: "Fulano MEI", cnpj: "11.222.333/0001-81", email: "oi@infinityled.com.br", whatsappDigits: "11912345678" };
+    const o = await Seo.organizationJsonLd(real);
+    expect(o["@type"]).toBe("LocalBusiness");
+    expect(o.address).toEqual({ "@type": "PostalAddress", streetAddress: "Rua Exemplo, 100", addressLocality: "São Paulo", addressRegion: "SP", addressCountry: "BR" });
+    expect(o.areaServed).toEqual(["Brasil"]);
+    expect(o.sameAs).toEqual(["https://www.instagram.com/led_infinity", "https://lista.mercadolivre.com.br/_CustId_2966784249"]);
+    expect(JSON.stringify(o.sameAs)).not.toMatch(/utm_|cplk|[?]/);                   // sem parâmetros de rastreio
+    expect(o.taxID).toBe("11.222.333/0001-81");                                       // o que já era público continua igual
+  });
+  it("config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha", async () => {
+    const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
+    expect(real.publishStreetAddress).toBe(true);
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100" };
+    const sem = await Seo.organizationJsonLd({ ...real, publishStreetAddress: false });
+    expect(sem["@type"]).toBe("Organization");                                        // desligado: a rua some e volta a ser loja virtual
+    expect(JSON.stringify(sem)).not.toMatch(/Rua Exemplo|streetAddress/);
+    expect(real.sameAs.every((u) => new URL(u).protocol === "https:")).toBe(true);
+  });
+  it("valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai", async () => {
+    h.settings = { "seo.locality": "Campinas", "seo.region": "SP", "seo.same_as": "https://instagram.com/outro" };
+    const base = { publishStreetAddress: false, locality: "São Paulo", region: "SP", areasServed: ["Brasil"], sameAs: ["https://a.exemplo.com", "http://inseguro.exemplo.com", "javascript:alert(1)"] };
+    const o = await Seo.organizationJsonLd(base);
+    expect((o.address as { addressLocality: string }).addressLocality).toBe("Campinas");
+    expect(o.sameAs).toEqual(["https://instagram.com/outro"]);
+    h.settings = {};
+    expect((await Seo.organizationJsonLd(base)).sameAs).toEqual(["https://a.exemplo.com"]);
+  });
+  it("B-2 (r207): link do painel sem rastreio, sem fragmento e sem usuário/senha; repetidos somem", async () => {
+    h.settings = { "seo.same_as": "https://instagram.com/x?utm_source=qr&cplk=abc#topo\nhttps://user:senha@evil.exemplo.com/p\nhttps://ok.exemplo.com/a/\nhttps://ok.exemplo.com/a/?outro=1\nhttps://raiz.exemplo.com/" };
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: false, locality: null, region: null, areasServed: [], sameAs: [] });
+    expect(o.sameAs).toEqual(["https://instagram.com/x", "https://ok.exemplo.com/a/", "https://raiz.exemplo.com"]);
+    expect(JSON.stringify(o)).not.toMatch(/utm_|cplk|senha|evil|#topo/);
+  });
+  it("B-3 (r207): com publishStreetAddress=false o CEP do painel também não sai (rua e CEP andam juntos)", async () => {
+    h.settings = { "seo.postal_code": "01000-000" };
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100" };
+    const base = { locality: "São Paulo", region: "SP", areasServed: [], sameAs: [] };
+    const fechado = await Seo.organizationJsonLd({ ...base, publishStreetAddress: false });
+    expect(JSON.stringify(fechado)).not.toMatch(/01000|Rua Exemplo|postalCode|streetAddress/);
+    const aberto = await Seo.organizationJsonLd({ ...base, publishStreetAddress: true });
+    expect((aberto.address as { postalCode: string }).postalCode).toBe("01000-000");
+  });
+  it("B-8 (r207): Organization e o provider do Service de manutenção são a MESMA entidade (@id)", async () => {
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: false, locality: null, region: null, areasServed: [], sameAs: [] });
+    expect(o["@id"]).toBe("https://infinityled.com.br/#organization");
+    const s = Seo.maintenanceServiceJsonLd("Infinity Technology", []) as { provider: Record<string, unknown> };
+    expect(s.provider["@id"]).toBe(o["@id"]);
+  });
+  it("com publishStreetAddress true e cidade, volta a ser LocalBusiness (empresa que tem loja aberta ao público)", async () => {
+    h.contact = { ...h.contact, address: "Rua A, 10" };
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: true, locality: "Campinas", region: "SP", areasServed: [], sameAs: [] });
+    expect(o["@type"]).toBe("LocalBusiness");
+    expect((o.address as { streetAddress: string }).streetAddress).toBe("Rua A, 10");
   });
 });
 
