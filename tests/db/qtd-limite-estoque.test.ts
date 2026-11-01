@@ -39,6 +39,9 @@ async function serverAccepts(offerId: string, max: number) {
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed();
+  // estes testes cobrem o TETO do seletor (a conta do servidor), não o "só em estoque": o teto de exibição vai alto para o número aparecer
+  await db.setting.upsert({ where: { key: "store.stock_display_threshold" }, update: { value: 1_000_000 }, create: { key: "store.stock_display_threshold", value: 1_000_000, type: "number", group: "store", label: "teste" } });
+
   pix = (await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } })).id;
   pcb = (await db.product.findUniqueOrThrow({ where: { sku: "PCB-P39" } })).id;
   kit = (await db.product.findUniqueOrThrow({ where: { sku: "KIT-MANUT-P39" } })).id;

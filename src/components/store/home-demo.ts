@@ -57,7 +57,7 @@ export function demoProductPage(key: string): { view: ProductPageView; related: 
     // mesma regra do servidor; "hasPrice" verdadeiro só para ilustrar o estado de estoque (a compra segue desativada no exemplo)
     const availability = offerAvailability({ availableBaseUnits: e.detail.stockBaseUnits ?? Number.MAX_SAFE_INTEGER, saleMode: "both", allowBackorder: false,
       offer: { packQty, minQty: 1, isActive: true }, hasPrice: true });
-    return { id: `exemplo-${e.key}-${i}`, label, packQty, minQty: 1, qtyStep: 1, isDefault: i === 0, price: null, availability, purchasable: offerPurchasable(availability), maxQuantity: null };
+    return { id: `exemplo-${e.key}-${i}`, label, packQty, minQty: 1, qtyStep: 1, isDefault: i === 0, price: null, availability, purchasable: offerPurchasable(availability), maxQuantity: null, plentyInStock: false };
   });
   const baseUnit = e.art === "kit" ? { one: "kit", many: "kits" } : { one: "unidade", many: "unidades" };
   const pairs = (xs: [string, string][]) => xs.map(([name, value]) => ({ name, value }));

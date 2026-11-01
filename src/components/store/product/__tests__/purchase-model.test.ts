@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableText, deliveryPromise, etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "../purchase-model";
+import { availableText, deliveryPromise, etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity, stockLabel } from "../purchase-model";
 
 describe("página de produto — quantidade (ajuda; o servidor é a autoridade)", () => {
   it("ajusta ao mínimo e ao passo", () => {
@@ -100,5 +100,15 @@ describe("quantidade limitada ao estoque (o cliente não escolhe o que não exis
     expect(availableText(1, 500, un)).toBe("1 pacote disponível");
     expect(availableText(12450, 1, un)).toBe("12.450 unidades disponíveis");
     expect(availableText(null, 1, un)).toBeNull();
+  });
+});
+
+describe("stockLabel — o que o cliente lê sobre o estoque", () => {
+  const un = { one: "unidade", many: "unidades" };
+  it("pouco estoque: o número; muito: 'Em estoque'; encomenda/sem dado: nada", () => {
+    expect(stockLabel({ maxQuantity: 3, plenty: false }, 1, un)).toBe("3 unidades disponíveis");
+    expect(stockLabel({ maxQuantity: 1, plenty: false }, 500, un)).toBe("1 pacote disponível");
+    expect(stockLabel({ maxQuantity: null, plenty: true }, 1, un)).toBe("Em estoque");
+    expect(stockLabel({ maxQuantity: null, plenty: false }, 1, un)).toBeNull();
   });
 });
