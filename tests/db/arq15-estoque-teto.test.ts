@@ -29,7 +29,7 @@ beforeAll(async () => {
   const p = await db.product.findUniqueOrThrow({ where: { sku: "PCB-P39" } }); pcb = p.id; slug = p.slug;
   pcbOffer = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pcb, packQty: 1 } } })).id;
   await db.product.update({ where: { id: pcb }, data: { needsReview: false } });
-  await setChannelPrice(admin, { channelCode: "site", offerId: pcbOffer, regularPriceCents: 35_000, isActive: true });
+  await setChannelPrice(admin, { channelCode: "site", offerId: pcbOffer, regularPriceCents: 500, isActive: true });   // R$ 5: 10.000 un. ficam abaixo do teto de valor por linha (R$ 400 mil, #184) e o motivo da recusa é o ESTOQUE
   await addImage(admin, pcb, { url: `/uploads/${pcb}.jpg`, alt: "foto" });
   await updateProduct(admin, pcb, { weightGrams: 200, heightMm: 50, widthMm: 100, lengthMm: 150 });
   await recordMovement(admin, { productId: pcb, type: "in_", quantity: 5 });
@@ -102,10 +102,10 @@ describe("revisão do #196 — nenhum número derivado do estoque grande aparece
     expect(JSON.stringify(offers.map((o) => ({ pacote: o.packQty, max: o.maxQuantity, muito: o.plentyInStock })))).not.toMatch(/"max":(9|19|99)\b|\b9\.?999\b/);
   });
   it("B-1: a recusa ao adicionar/alterar acima do estoque NÃO diz o número (acima do teto); a mensagem é a genérica", async () => {
-    const e1 = await Cart.addItem(T(), null, off100, 100_000).then(() => null, (x: Error) => x);
+    const e1 = await Cart.addItem(T(), null, off100, 5_000).then(() => null, (x: Error) => x);     // 5.000 pacotes × R$ 49,75 < teto de valor; acima dos 99 pacotes do estoque
     expect(e1?.message).toBe(SHORTAGE_NO_NUMBER);
     const t = T(); await Cart.addItem(t, null, off100, 2);
-    const e2 = await Cart.setQuantity(t, off100, 100_000).then(() => null, (x: Error) => x);
+    const e2 = await Cart.setQuantity(t, off100, 5_000).then(() => null, (x: Error) => x);
     expect(e2?.message).toBe(SHORTAGE_NO_NUMBER);
     for (const m of [e1?.message, e2?.message]) expect(m).not.toMatch(/\d{2,}/);
   });

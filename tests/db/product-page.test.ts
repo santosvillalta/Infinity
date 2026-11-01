@@ -152,7 +152,8 @@ describe("24A.3B — disponibilidade por pack (estoque do produto em unidade bas
     const json = JSON.stringify(v);
     expect(json).not.toMatch(new RegExp(`[:\\[,]${AVAIL}[,\\]}]`));                                  // 700 unidades base não aparece
     expect(json).not.toMatch(/"(stock|available|onHand|reserved)[A-Za-z]*"\s*:/i);
-    expect(v.offers.map((o) => [o.label, o.maxQuantity])).toEqual([["100 unidades", 7], ["500 unidades", 1], ["1.000 unidades", 0]]);   // floor(700 ÷ pack)
+    // por RÓTULO: as ofertas têm o mesmo sortOrder e o banco não garante a ordem entre elas
+    expect(Object.fromEntries(v.offers.map((o) => [o.label, o.maxQuantity]))).toEqual({ "100 unidades": 7, "500 unidades": 1, "1.000 unidades": 0 });   // floor(700 ÷ pack)
   });
   it("mínimo do pack entra na conta: 500 × mínimo 2 = 1.000 > disponível → indisponível", async () => {
     const off500 = await offerOf("PIX-P39-OUT", 500);

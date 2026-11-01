@@ -33,6 +33,8 @@ const orderCount = (email: string) => db.order.count({ where: { customerSnapshot
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed();
+  // estes testes cobrem a contagem em pacotes na recusa; o teto de exibição vai alto para o número aparecer (a recusa SEM número tem teste próprio: arq15-estoque-teto)
+  await db.setting.upsert({ where: { key: "store.stock_display_threshold" }, update: { value: 1_000_000 }, create: { key: "store.stock_display_threshold", value: 1_000_000, type: "number", group: "store", label: "teste" } });
   pix = (await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } })).id;
   off100 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix, packQty: 100 } } })).id;
   off500 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix, packQty: 500 } } })).id;
