@@ -1,0 +1,9 @@
+Prova de que os testes do feed falhavam antes da implementação (módulo inexistente):
+
+RUN  v2.1.9 <repo>
+
+ FAIL  src/modules/seo/__tests__/merchant-feed.test.ts [ src/modules/seo/__tests__/merchant-feed.test.ts ]
+Error: Failed to load url ../merchant-feed (resolved id: ../merchant-feed). Does the file exist?
+
+ Test Files  1 failed (1)
+      Tests  no tests

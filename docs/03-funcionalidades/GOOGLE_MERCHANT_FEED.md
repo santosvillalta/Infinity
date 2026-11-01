@@ -12,8 +12,10 @@ Com ele a loja pode aparecer nas listagens gratuitas do Google (aba Shopping, Im
 ## 2. Regra de ouro: o preço e a disponibilidade do feed são os da página
 
 O feed **não tem conta própria**. Para cada produto publicado ele chama `getPublicProductPage(slug)` — **a mesma função que monta a página do produto** (preço de `publicOfferPrice`, disponibilidade
-de `offerAvailability`, produto publicado = `status active` e não excluído). A oferta escolhida segue a mesma regra do painel de compra da página (`purchase-panel.tsx`):
-oferta padrão com preço, senão a primeira com preço. Assim o feed nunca "inventa" um valor.
+de `offerAvailability`, produto publicado = `status active` e não excluído). A oferta enviada é a MESMA que a página declara ao Google no JSON-LD: `offerForGoogle` (`src/modules/seo/google-offer.ts`) = a regra do painel de compra (`purchase-panel.tsx`),
+**oferta padrão com preço, senão a primeira com preço** — o preço que o cliente vê quando a página abre. Feed e JSON-LD (`jsonLdOffer`, usado por `p/[slug]/page.tsx`) leem a mesma função, então
+**preço e disponibilidade nunca divergem** (revisão do #202, ALTA-1: antes o JSON-LD usava o menor preço entre as ofertas e o feed, a oferta padrão — produto com vários pacotes aparecia com dois preços).
+Assim o feed nunca "inventa" um valor.
 
 | Situação do produto | No feed |
 |---|---|
@@ -27,6 +29,15 @@ oferta padrão com preço, senão a primeira com preço. Assim o feed nunca "inv
 
 Promoção: vale o preço efetivo de agora (o mesmo que a página mostra); o arquivo é refeito a cada leitura (cache máximo de 60 s), então uma promoção que acabou sai na próxima busca do Merchant Center (diária).
 Se o Google ler um preço antigo por até ~24 h, ele só reprova o item por "preço divergente" — a página é a fonte da verdade e o cliente sempre paga o da página/carrinho.
+
+### Produto vendido em pacotes (100, 500, 1.000 unidades)
+O preço é o do **pacote**. Quando a oferta enviada tem `packQty > 1` o item diz isso (revisão do #202, ALTA-2):
+- `g:title` = "<nome> — <rótulo da oferta>" (ex.: "Pixel LED P3.9 — 100 unidades");
+- `g:id` = "<SKU>-<packQty>" (ex.: `PIX-P39-OUT-100`), para não trocar de preço sem o Google saber quando o dono mudar o pacote padrão;
+- `g:multipack` = `packQty`;
+- `g:shipping_weight` = peso da unidade × `packQty` (o peso cadastrado é da unidade; o frete por peso na conta do Merchant Center depende disso);
+- o GTIN cadastrado (da unidade) **não** é enviado para o pacote (`identifier_exists = no`).
+Os outros pacotes do produto **não** viram item (um item por produto, o que a tela mostra ao abrir). **Aviso operacional:** se o pacote padrão estiver sem estoque e outro tiver, o Google verá "sem estoque" — mantenha como padrão o pacote que a loja quer vender.
 
 ## 3. O que o arquivo NUNCA contém
 Custo, margem, quantidade em estoque, reserva, fornecedor, SKU interno de canal, notas, `needsReview`, dados de cliente, preço de custo de kit. O item só leva: `id` (SKU público), título (nome), descrição (do cadastro), link canônico,
@@ -42,13 +53,17 @@ O teste de banco compara o XML inteiro com uma lista de campos permitidos.
 ## 5. Cenários de falha (todos têm teste)
 | Cenário | Comportamento |
 |---|---|
-| Banco ou leitura de algum produto falha | resposta **503** (nunca um arquivo vazio ou parcial: o Merchant Center mantém o último arquivo bom e não despublica a loja) |
+| Banco ou leitura de algum produto falha | serve o **último arquivo bom** se tiver até 15 min (`FEED_STALE_MAX_MS`); sem ele, ou mais velho, resposta **503** (nunca um arquivo vazio ou parcial: o Merchant Center mantém o último arquivo bom e não despublica a loja; um preço velho não fica no ar por horas) |
 | Loja fechada ao Google (`SEARCH_INDEXING` ≠ `on`, domínio provisório ou http) | arquivo **vazio** (só o cabeçalho), igual ao sitemap, sem consultar o banco |
 | Nome/descrição com `&`, `<`, aspas, caractere de controle | escapados/removidos: o XML continua válido |
 | Duas leituras seguidas (clique duplo do Merchant Center, robô curioso) | a segunda sai do cache de 60 s; a carga no banco é limitada |
 | Produto muda de preço entre duas leituras | vale o novo na leitura seguinte (≤ 60 s de cache) |
 | Produto despublicado durante a montagem | sai do arquivo (a leitura da página devolve `null`) |
-| Catálogo grande | teto de 2.000 itens por arquivo (`maxItems`); acima disso, passar a usar leitura em lote (anotado) |
+| Catálogo grande | teto de **300** itens por arquivo (`maxItems`): cada produto usa a leitura completa da página (~30 consultas com 3 pacotes); acima disso, trocar por leitura em lote (`publicOfferPriceMany`/`publicAvailabilityMany`) — pendência pós-lançamento |
+| Slug do painel com hífens seguidos (`a--b`) | o comentário "omitidos" só leva letras, números e hífen simples (`--` quebraria o XML todo) |
+| Canonical do painel apontando para a página de OUTRO produto | o link do item é sempre a página do próprio produto (outro preço seria divergência) |
+| Descrição com `&amp;`, `&nbsp;` | decodificada uma vez e escapada no XML (nunca `&amp;amp;`) |
+| Loja fechada ao Google | arquivo **vazio** com 200: um deploy que esqueça `SEARCH_INDEXING=on` despublica os itens na próxima busca diária (a loja inteira também fica `noindex`, então se nota). Conferir no roteiro de deploy |
 | Acesso de outra pessoa | o conteúdo é público (é o que a loja já mostra); nenhuma rota de painel é exposta |
 
 ## 6. Rollback
@@ -57,3 +72,8 @@ O teste de banco compara o XML inteiro com uma lista de campos permitidos.
 
 ## 7. Como o dono liga (depois do merge e do deploy)
 `SEO_PLANO.md` §7-B. A URL do arquivo é `https://infinityled.com.br/feeds/google-merchant.xml`; confira no navegador antes de cadastrar no Merchant Center.
+
+## 8. Evidências e testes
+- Unitários (sem banco): `src/modules/seo/__tests__/merchant-feed.test.ts` — falhavam antes (módulo inexistente): `docs/evidence/merchant-feed/before.vitest.log`; depois: `after.vitest.log`.
+- Com banco (CI): `tests/db/merchant-feed.test.ts` — preço do feed = carrinho (`quoteOfferPrice`); **dois pacotes precificados com padrão ≠ mais barato**: feed = JSON-LD = carrinho, título/id/multipack/peso do pacote; rascunho/inativo/arquivado fora; XML sem dado interno; loja fechada vazia.
+- A conta do Merchant Center (frete grátis ≥ R$ 150, devolução 7 dias, frete abaixo de R$ 150) **não** é feita por este arquivo: `SEO_PLANO.md` §7-B.

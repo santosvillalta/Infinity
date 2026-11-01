@@ -9,10 +9,11 @@ const h = vi.hoisted(() => ({
   slugCalls: 0,
   pageCalls: 0,
   failOn: null as string | null,
+  storeName: "Infinity Technology",
 }));
 vi.mock("@config/env", () => ({ env: h.env }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (_k: string, fb: unknown) => fb }));
-vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: "Infinity Technology" }) }));
+vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: h.storeName }) }));
 vi.mock("../seo.public-repo", () => ({ sitemapProducts: async () => [], sitemapCategories: async () => [], sitemapPortfolio: async () => [], settingsUpdatedAt: async () => new Map() }));
 vi.mock("../merchant-feed.public-repo", () => ({ publishedProductSlugs: async () => { h.slugCalls += 1; return h.slugs; } }));
 vi.mock("@/modules/catalog/catalog.service", () => ({
@@ -21,22 +22,24 @@ vi.mock("@/modules/catalog/catalog.service", () => ({
 }));
 
 import * as Feed from "../merchant-feed";
+import { jsonLdOffer } from "../google-offer";
 import type { MerchantFeedConfig } from "@config/seo-feed";
 import { GET } from "@/app/feeds/google-merchant.xml/route";
 
-const NONE: MerchantFeedConfig = { brandFallback: "none", maxItems: 2000 };
+const NONE: MerchantFeedConfig = { brandFallback: "none", maxItems: 300 };
+const CTX = { brandFallback: "none" as "none" | "store", storeName: "Infinity Technology" };
 const src = (over: Partial<Feed.FeedSource> = {}): Feed.FeedSource => ({
   slug: "pixel-p39", sku: "PIX-1", name: "Pixel LED P3.9", canonicalUrl: null, gtin: null, shortDescription: "Pixel para reposição em módulos P3.9.", seoDescription: null, descriptionHtml: null,
   brandName: null, categoryName: "Pixels", parentCategoryName: null, weightGrams: null, saleMode: "both",
   images: [{ url: "/uploads/a.webp", isPrimary: true, sortOrder: 0 }],
-  offers: [{ id: "o1", minQty: 1, isDefault: true, price: { unitPriceCents: 19795 }, availability: "in_stock" }], ...over,
+  offers: [{ id: "o1", label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 19795 }, availability: "in_stock" }], ...over,
 });
-const item = (over: Partial<Feed.FeedSource> = {}, cfg = NONE) => { const r = Feed.feedItem(src(over), cfg); if (!("item" in r)) throw new Error(`omitido: ${r.skip}`); return r.item; };
-const skipOf = (over: Partial<Feed.FeedSource>) => { const r = Feed.feedItem(src(over), NONE); return "skip" in r ? r.skip : "incluído"; };
+const item = (over: Partial<Feed.FeedSource> = {}, ctx = CTX) => { const r = Feed.feedItem(src(over), ctx); if (!("item" in r)) throw new Error(`omitido: ${r.skip}`); return r.item; };
+const skipOf = (over: Partial<Feed.FeedSource>) => { const r = Feed.feedItem(src(over), CTX); return "skip" in r ? r.skip : "incluído"; };
 
 beforeEach(() => {
   h.env.NEXT_PUBLIC_SITE_URL = "https://infinityled.com.br"; h.env.SEARCH_INDEXING = "on";
-  h.slugs = []; h.pages = {}; h.gtins = {}; h.slugCalls = 0; h.pageCalls = 0; h.failOn = null;
+  h.slugs = []; h.pages = {}; h.gtins = {}; h.slugCalls = 0; h.pageCalls = 0; h.failOn = null; h.storeName = "Infinity Technology";
   Feed.resetMerchantFeedCache();
 });
 
@@ -49,15 +52,15 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     });
   });
   it("preço sai em centavos exatos (sem erro de ponto flutuante)", () => {
-    const preco = (cents: number) => item({ offers: [{ id: "o", minQty: 1, isDefault: true, price: { unitPriceCents: cents }, availability: "in_stock" }] }).price;
+    const preco = (cents: number) => item({ offers: [{ id: "o", label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: cents }, availability: "in_stock" }] }).price;
     expect([preco(5), preco(100), preco(148790), preco(100000), preco(1999), preco(1)]).toEqual(["0.05 BRL", "1.00 BRL", "1487.90 BRL", "1000.00 BRL", "19.99 BRL", "0.01 BRL"]);
   });
   it("sem estoque continua listado (out_of_stock) com o mesmo preço", () => {
-    const i = item({ offers: [{ id: "o", minQty: 1, isDefault: true, price: { unitPriceCents: 19795 }, availability: "out_of_stock" }] });
+    const i = item({ offers: [{ id: "o", label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 19795 }, availability: "out_of_stock" }] });
     expect(i.availability).toBe("out_of_stock"); expect(i.price).toBe("197.95 BRL");
   });
   it("fica FORA, com o motivo: encomenda, só orçamento, sem preço, quantidade mínima ≠ 1, sem foto", () => {
-    const o = (over: object) => [{ id: "o", minQty: 1, isDefault: true, price: { unitPriceCents: 100 }, availability: "in_stock" as const, ...over }];
+    const o = (over: object) => [{ id: "o", label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 100 }, availability: "in_stock" as const, ...over }];
     expect(skipOf({ offers: o({ availability: "backorder" }) })).toBe("backorder");
     expect(skipOf({ offers: o({ availability: "quote_only" }) })).toBe("quote_only");
     expect(skipOf({ saleMode: "quote" })).toBe("quote_only");
@@ -68,7 +71,7 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(skipOf({})).toBe("incluído");
   });
   it("escolhe a oferta como o painel de compra: padrão COM preço; senão a primeira com preço", () => {
-    const base = { minQty: 1, availability: "in_stock" as const };
+    const base = { label: "Pacote", packQty: 1, minQty: 1, availability: "in_stock" as const };
     const a = { id: "a", isDefault: false, price: { unitPriceCents: 1000 }, ...base };
     const b = { id: "b", isDefault: true, price: { unitPriceCents: 2000 }, ...base };
     const c = { id: "c", isDefault: true, price: null, ...base };
@@ -88,8 +91,8 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(item({ brandName: "NovaStar" }).brand).toBe("NovaStar");
     expect(item({ brandName: "[CONFIRMAR_MARCA_DH]" }).brand).toBeUndefined();
     expect(item({}).brand).toBeUndefined();
-    expect(item({}, { ...NONE, brandFallback: "store" }).brand).toBe("Infinity Technology");
-    expect(item({ brandName: "NovaStar" }, { ...NONE, brandFallback: "store" }).brand).toBe("NovaStar");   // o fallback nunca sobrescreve a marca real
+    expect(item({}, { ...CTX, brandFallback: "store" }).brand).toBe("Infinity Technology");
+    expect(item({ brandName: "NovaStar" }, { ...CTX, brandFallback: "store" }).brand).toBe("NovaStar");   // o fallback nunca sobrescreve a marca real
   });
   it("descrição: a do cadastro (sem HTML); sem nada, frase com fatos do cadastro; título até 150; descrição até 5000", () => {
     expect(item({ shortDescription: null, descriptionHtml: "<p>Texto <b>real</b></p>" }).description).toBe("Texto real");
@@ -99,8 +102,10 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(item({ shortDescription: "d ".repeat(4000) }).description.length).toBeLessThanOrEqual(5000);
   });
   it("link: canônico do produto (canonical próprio só se https e do mesmo host); fotos extras em ordem, sem repetir a principal, até 10", () => {
-    expect(item({ canonicalUrl: "https://infinityled.com.br/p/outro" }).link).toBe("https://infinityled.com.br/p/outro");
+    expect(item({ canonicalUrl: "https://infinityled.com.br/p/pixel-p39" }).link).toBe("https://infinityled.com.br/p/pixel-p39");
     expect(item({ canonicalUrl: "https://concorrente.com/p/x" }).link).toBe("https://infinityled.com.br/p/pixel-p39");
+    // BAIXA-4: canonical do painel apontando para a página de OUTRO produto levaria o item a outro preço → vale a página do próprio produto
+    expect(item({ canonicalUrl: "https://infinityled.com.br/p/outro" }).link).toBe("https://infinityled.com.br/p/pixel-p39");
     const imgs = Array.from({ length: 14 }, (_, n) => ({ url: `/uploads/${n}.webp`, isPrimary: n === 3, sortOrder: n }));
     const i = item({ images: imgs });
     expect(i.imageLink).toBe("https://infinityled.com.br/uploads/3.webp");
@@ -108,10 +113,54 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(i.additionalImageLinks).not.toContain(i.imageLink);
     expect(i.additionalImageLinks[0]).toBe("https://infinityled.com.br/uploads/0.webp");
   });
+  it("ALTA-2: oferta que é PACOTE — título com o rótulo, id próprio, multipack, peso do pacote inteiro, sem o GTIN da unidade", () => {
+    const pacote = [{ id: "p100", label: "100 unidades", packQty: 100, minQty: 1, isDefault: true, price: { unitPriceCents: 4975 }, availability: "in_stock" }];
+    const i = item({ offers: pacote, weightGrams: 2, gtin: "4006381333931" });
+    expect(i.title).toBe("Pixel LED P3.9 — 100 unidades");
+    expect(i.id).toBe("PIX-1-100");
+    expect(i.multipack).toBe(100);
+    expect(i.shippingWeight).toBe("200 g");
+    expect(i.gtin).toBeUndefined(); expect(i.identifierExists).toBe(false);
+    expect(i.price).toBe("49.75 BRL");
+    // oferta de 1 unidade: nada disso aparece
+    const um = item({ weightGrams: 2 });
+    expect(um.multipack).toBeUndefined(); expect(um.id).toBe("PIX-1"); expect(um.title).toBe("Pixel LED P3.9"); expect(um.shippingWeight).toBe("2 g");
+  });
   it("categoria vira product_type (com a pai, se houver); peso só se cadastrado", () => {
     expect(item({ categoryName: "Placas receptoras", parentCategoryName: "Controle" }).productType).toBe("Controle > Placas receptoras");
     expect(item({ weightGrams: 250 }).shippingWeight).toBe("250 g");
     expect(item({ weightGrams: null }).shippingWeight).toBeUndefined();
+  });
+});
+
+describe("ALTA-1: feed e JSON-LD da página declaram a MESMA oferta (preço e disponibilidade)", () => {
+  const off = (id: string, over: object) => ({ id, label: id, packQty: 1, minQty: 1, isDefault: false, price: { unitPriceCents: 1000 }, availability: "in_stock", ...over });
+  const cents = (p: string) => Math.round(Number(p.replace(" BRL", "")) * 100);
+  const casos: [string, ReturnType<typeof off>[], string][] = [
+    ["padrão 1.000 un. (R$ 400, esgotado) e pacote de 100 a R$ 49,75 (o caso do pixel P3.9)", [off("p1000", { isDefault: true, packQty: 1000, price: { unitPriceCents: 40000 }, availability: "out_of_stock" }), off("p100", { packQty: 100, price: { unitPriceCents: 4975 } })], "out_of_stock"],   // a tela abre no padrão: feed e JSON-LD dizem o mesmo que ela
+    ["padrão mais barato", [off("a", { isDefault: true, price: { unitPriceCents: 500 } }), off("b", { price: { unitPriceCents: 900 } })], "in_stock"],
+    ["padrão sem preço → primeira com preço", [off("a", { isDefault: true, price: null }), off("b", { price: { unitPriceCents: 900 } })], "in_stock"],
+    ["só a oferta padrão esgotada", [off("a", { isDefault: true, availability: "out_of_stock", price: { unitPriceCents: 700 } })], "out_of_stock"],
+  ];
+  for (const [nome, offers, esperado] of casos) {
+    it(nome, () => {
+      const r = Feed.feedItem(src({ offers }), CTX);
+      const ld = jsonLdOffer({ offers, availability: "in_stock" });
+      if (!("item" in r) || !ld) throw new Error("os dois deveriam ter oferta");
+      expect(cents(r.item.price)).toBe(ld.priceCents);                // mesmo preço
+      expect(r.item.availability).toBe(esperado);
+      expect(ld.availability === "in_stock" || ld.availability === "low_stock" ? "in_stock" : ld.availability).toBe(esperado);   // mesma disponibilidade
+    });
+  }
+  it("poucas unidades (low_stock) no selo do produto: JSON-LD diz LimitedAvailability e o feed in_stock (o Google trata como em estoque)", () => {
+    const offers = [off("a", { isDefault: true })];
+    expect(jsonLdOffer({ offers, availability: "low_stock" })?.availability).toBe("low_stock");
+    expect(Feed.feedItem(src({ offers }), CTX)).toMatchObject({ item: { availability: "in_stock" } });
+  });
+  it("sem oferta com preço: nem feed nem JSON-LD declaram preço", () => {
+    const offers = [off("a", { isDefault: true, price: null })];
+    expect(jsonLdOffer({ offers, availability: "in_stock" })).toBeNull();
+    expect(skipOf({ offers })).toBe("no_price");
   });
 });
 
@@ -127,17 +176,36 @@ describe("XML do feed", () => {
     expect((out.match(/<item>/g) ?? []).length).toBe(1);
     expect(out).toContain("<g:price>197.95 BRL</g:price>");
   });
+  it("MÉDIA-1: slug com hífens seguidos não quebra o XML (`--` é proibido dentro de comentário)", () => {
+    const out = xml([], [{ slug: "a--b---c-", reason: "no_image" }, { slug: "-x", reason: "quote_only" }]);
+    const comentario = /<!--([\s\S]*?)-->/.exec(out)![1];
+    expect(comentario).not.toContain("--");
+    expect(comentario.trim().endsWith("-")).toBe(false);
+    expect(comentario).toContain("a-b-c (no_image), x (quote_only)");
+    expect(out.match(/<!--/g)).toHaveLength(1);
+  });
+  it("BAIXA-2: entidades do HTML da descrição são decodificadas uma vez (não saem `&amp;amp;`)", () => {
+    const i = item({ shortDescription: null, descriptionHtml: "<p>Fonte 5V &amp; 40A&nbsp;&quot;chaveada&quot;</p>" });
+    expect(i.description).toBe('Fonte 5V & 40A "chaveada"');
+    const out = xml([i]);
+    expect(out).toContain("<g:description>Fonte 5V &amp; 40A &quot;chaveada&quot;</g:description>");
+    expect(out).not.toContain("&amp;amp;");
+  });
+  it("BAIXA-1: o nome da loja do fallback vem do contexto (o do painel), não de um valor fixo", () => {
+    expect(item({ shortDescription: null }, { ...CTX, storeName: "Loja do Painel" }).description).toBe("Pixel LED P3.9. Peças para painéis de LED na Loja do Painel.");
+    expect(item({}, { brandFallback: "store", storeName: "Loja do Painel" }).brand).toBe("Loja do Painel");
+  });
   it("sem itens: cabeçalho válido, nenhum <item>", () => {
     const out = xml([]);
     expect(out).toContain("<channel>"); expect(out).not.toContain("<item>"); expect(out.trim().endsWith("</rss>")).toBe(true);
   });
   it("só campos permitidos: nada de custo, margem, estoque, reserva ou campo interno, mesmo que o produto de origem os tenha", () => {
     const sujo = { ...src(), costCents: 12345, stockOnHand: 77, stockReservedCached: 3, marginPct: 40, supplier: "Fornecedor X", needsReview: true } as unknown as Feed.FeedSource;
-    const r = Feed.feedItem(sujo, NONE);
+    const r = Feed.feedItem(sujo, CTX);
     const out = xml("item" in r ? [r.item] : []);
     for (const proibido of ["12345", "costCents", "stockOnHand", "stockReserved", "77", "margin", "Fornecedor X", "needsReview", "supplier"]) expect(out).not.toContain(proibido);
     const tags = new Set([...out.matchAll(/<(g:[a-z_]+)>/g)].map((m) => m[1]));
-    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:identifier_exists", "g:product_type", "g:shipping_weight"];
+    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:identifier_exists", "g:multipack", "g:product_type", "g:shipping_weight"];
     for (const t of tags) expect(permitidas).toContain(t);
   });
   it("itens omitidos aparecem num comentário curto (slug e motivo), nunca dado interno", () => {
@@ -152,7 +220,7 @@ describe("montagem a partir do catálogo", () => {
     slug, sku: `SKU-${slug}`, name: `Produto ${slug}`, canonicalUrl: null, shortDescription: "Descrição.", seoDescription: null, descriptionHtml: null,
     brand: { name: "NovaStar" }, category: { name: "Placas", parent: null }, weightGrams: null, saleMode: "both",
     images: [{ url: `/uploads/${slug}.webp`, isPrimary: true, sortOrder: 0 }],
-    offers: [{ id: `o-${slug}`, minQty: 1, isDefault: true, price: { unitPriceCents: 5000, regularPriceCents: 5000, onSale: false }, availability: "in_stock" }], ...over,
+    offers: [{ id: `o-${slug}`, label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 5000, regularPriceCents: 5000, onSale: false }, availability: "in_stock" }], ...over,
   });
   it("lê só produtos publicados (a lista de slugs) pela MESMA função da página e junta o GTIN público", async () => {
     h.slugs = ["a", "b"]; h.pages = { a: page("a"), b: page("b") }; h.gtins = { a: "4006381333931" };
@@ -182,7 +250,7 @@ describe("montagem a partir do catálogo", () => {
 
 describe("arquivo servido", () => {
   const page = { slug: "a", sku: "SKU-a", name: "Produto a", canonicalUrl: null, shortDescription: "D.", seoDescription: null, descriptionHtml: null, brand: null, category: null, weightGrams: null, saleMode: "both",
-    images: [{ url: "/uploads/a.webp", isPrimary: true, sortOrder: 0 }], offers: [{ id: "o", minQty: 1, isDefault: true, price: { unitPriceCents: 5000, regularPriceCents: 5000, onSale: false }, availability: "in_stock" }] };
+    images: [{ url: "/uploads/a.webp", isPrimary: true, sortOrder: 0 }], offers: [{ id: "o", label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 5000, regularPriceCents: 5000, onSale: false }, availability: "in_stock" }] };
   it("loja FECHADA ao Google (chave off, localhost ou http): arquivo vazio, sem consultar o banco", async () => {
     h.slugs = ["a"]; h.pages = { a: page };
     expect(await Feed.getMerchantFeedXml()).toContain("<item>");   // controle: aberta tem item
@@ -208,6 +276,26 @@ describe("arquivo servido", () => {
     await expect(Feed.getMerchantFeedXml(1)).rejects.toThrow();
     h.failOn = null;
     expect(await Feed.getMerchantFeedXml(2)).toContain("<item>");
+  });
+  it("BAIXA-3: montagem falhou — serve o último arquivo bom por até 15 min; depois, erro (nunca preço velho por horas)", async () => {
+    h.slugs = ["a"]; h.pages = { a: page };
+    const t0 = 9_000_000;
+    const bom = await Feed.getMerchantFeedXml(t0);
+    h.failOn = "a";
+    expect(await Feed.getMerchantFeedXml(t0 + Feed.FEED_TTL_MS + 1)).toBe(bom);                       // cache vencido, banco falhando → último bom
+    expect(await Feed.getMerchantFeedXml(t0 + Feed.FEED_STALE_MAX_MS - 1)).toBe(bom);                 // ainda dentro de 15 min
+    await expect(Feed.getMerchantFeedXml(t0 + Feed.FEED_STALE_MAX_MS)).rejects.toThrow("banco fora"); // passou de 15 min → 503 na rota
+    h.failOn = null;
+    expect(await Feed.getMerchantFeedXml(t0 + Feed.FEED_STALE_MAX_MS + 1)).toContain("<item>");        // voltou: monta de novo
+  });
+  it("o nome da loja do arquivo vem do painel (storeContact)", async () => {
+    h.slugs = ["a"]; h.pages = { a: page }; h.storeName = "Loja do Painel";
+    const xml = await Feed.getMerchantFeedXml();
+    expect(xml).toContain("<channel>\n<title>Loja do Painel</title>");
+  });
+  it("teto padrão: 300 itens por arquivo", async () => {
+    const { merchantFeed } = await import("@config/seo-feed");
+    expect(merchantFeed.maxItems).toBe(300);
   });
   it("rota: XML, sem cache de navegador/CDN, fora do índice; erro = 503 em texto (o Merchant Center guarda o último arquivo bom)", async () => {
     h.slugs = ["a"]; h.pages = { a: page };

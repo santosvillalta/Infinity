@@ -7,7 +7,8 @@ import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
 import { recordMovement } from "@/modules/inventory/inventory.service";
-import { quoteOfferPrice } from "@/modules/catalog/catalog.service";
+import { getPublicProductPage, quoteOfferPrice } from "@/modules/catalog/catalog.service";
+import { jsonLdOffer } from "@/modules/seo/google-offer";
 import { getMerchantFeedXml, loadMerchantFeed, resetMerchantFeedCache } from "@/modules/seo/merchant-feed";
 import { merchantFeed } from "@config/seo-feed";
 
@@ -44,7 +45,7 @@ const priceCents = (price: string) => Math.round(Number(price.replace(" BRL", ""
 describe("feed do Merchant Center — banco real", () => {
   it("o preço do item é o do carrinho (resolveUnitPrice) e o estoque vira faixa, nunca número", async () => {
     const { items } = await loadMerchantFeed(merchantFeed);
-    const i = items.find((x) => x.id === "PIX-P39-OUT")!;
+    const i = items.find((x) => x.id === "PIX-P39-OUT-100")!;
     expect(i).toBeTruthy();
     const cart = await quoteOfferPrice(pixOffer, 1);
     if (!cart.ok) throw new Error("preço do carrinho indisponível");
@@ -55,6 +56,32 @@ describe("feed do Merchant Center — banco real", () => {
     expect(i.imageLink).toBe("https://loja.exemplo.com.br/uploads/pixel.jpg");
   });
 
+  it("ALTA-1/2: produto com DOIS pacotes precificados (padrão ≠ mais barato) — feed e JSON-LD da página têm o mesmo preço e a mesma disponibilidade, e o item diz que é pacote", async () => {
+    const o1000 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix, packQty: 1000 } } })).id;
+    await db.productOffer.update({ where: { id: pixOffer }, data: { isDefault: false } });
+    await db.productOffer.update({ where: { id: o1000 }, data: { isDefault: true, minQty: 1, isActive: true } });
+    await setChannelPrice(admin, { channelCode: "site", offerId: o1000, regularPriceCents: 40000 });
+    try {
+      const { items } = await loadMerchantFeed(merchantFeed);
+      const i = items.find((x) => x.id === "PIX-P39-OUT-1000")!;
+      expect(i).toBeTruthy();
+      expect(items.map((x) => x.id)).not.toContain("PIX-P39-OUT-100");              // um item por produto: o do pacote que a tela mostra
+      const page = (await getPublicProductPage("pixel-led-p3-9-outdoor"))!;
+      const ld = jsonLdOffer(page)!;
+      expect(priceCents(i.price)).toBe(ld.priceCents);                           // mesmo preço do JSON-LD
+      const cart = await quoteOfferPrice(o1000, 1);
+      if (!cart.ok) throw new Error("preço do carrinho indisponível");
+      expect(priceCents(i.price)).toBe(cart.unitPriceCents);                     // e do carrinho
+      expect(i.availability).toBe(ld.availability === "out_of_stock" ? "out_of_stock" : "in_stock");   // mesma disponibilidade
+      expect(i.title).toMatch(/ — 1\.000 unidades$/);                            // diz qual pacote é
+      expect(i.multipack).toBe(1000);
+      expect(i.shippingWeight).toBe("200000 g");                                 // 200 g × 1.000 (o peso cadastrado é da unidade)
+    } finally {
+      await db.productOffer.update({ where: { id: o1000 }, data: { isDefault: false } });
+      await db.productOffer.update({ where: { id: pixOffer }, data: { isDefault: true } });
+    }
+  });
+
   it("mudou o preço no painel: a próxima montagem traz o novo, igual ao carrinho (sem cache velho)", async () => {
     const antes = await loadMerchantFeed(merchantFeed);
     await setChannelPrice(admin, { channelCode: "site", offerId: pixOffer, regularPriceCents: 5555 });
@@ -62,8 +89,8 @@ describe("feed do Merchant Center — banco real", () => {
       const { items } = await loadMerchantFeed(merchantFeed);
       const cart = await quoteOfferPrice(pixOffer, 1);
       if (!cart.ok) throw new Error("preço do carrinho indisponível");
-      expect(priceCents(items.find((x) => x.id === "PIX-P39-OUT")!.price)).toBe(cart.unitPriceCents);
-      expect(items.find((x) => x.id === "PIX-P39-OUT")!.price).not.toBe(antes.items.find((x) => x.id === "PIX-P39-OUT")!.price);
+      expect(priceCents(items.find((x) => x.id === "PIX-P39-OUT-100")!.price)).toBe(cart.unitPriceCents);
+      expect(items.find((x) => x.id === "PIX-P39-OUT-100")!.price).not.toBe(antes.items.find((x) => x.id === "PIX-P39-OUT-100")!.price);
     } finally { await setChannelPrice(admin, { channelCode: "site", offerId: pixOffer, regularPriceCents: 4975 }); }
   });
 
@@ -71,7 +98,7 @@ describe("feed do Merchant Center — banco real", () => {
     expect((await loadMerchantFeed(merchantFeed)).items.map((x) => x.id)).not.toContain("PCB-P39");   // rascunho
     for (const status of ["inactive", "archived"] as const) {
       await db.product.update({ where: { id: pix }, data: { status } });
-      try { expect((await loadMerchantFeed(merchantFeed)).items.map((x) => x.id)).not.toContain("PIX-P39-OUT"); }
+      try { expect((await loadMerchantFeed(merchantFeed)).items.map((x) => x.id)).not.toContain("PIX-P39-OUT-100"); }
       finally { await db.product.update({ where: { id: pix }, data: { status: "active" } }); }
     }
   });
@@ -79,9 +106,9 @@ describe("feed do Merchant Center — banco real", () => {
   it("o XML pronto tem só campos permitidos e nenhum dado interno (custo, estoque, SKU de canal)", async () => {
     const custos = await db.productCost.findMany({ select: { unitCostCents: true } });
     const xml = await getMerchantFeedXml();
-    expect(xml).toContain("<g:id>PIX-P39-OUT</g:id>");
+    expect(xml).toContain("<g:id>PIX-P39-OUT-100</g:id>");
     const tags = new Set([...xml.matchAll(/<(g:[a-z_]+)>/g)].map((m) => m[1]));
-    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:identifier_exists", "g:product_type", "g:shipping_weight"];
+    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:identifier_exists", "g:multipack", "g:product_type", "g:shipping_weight"];
     for (const t of tags) expect(permitidas).toContain(t);
     expect(xml).not.toMatch(/stockOnHand|stockReserved|unitCost|needsReview|margin|supplier/i);
     // o único número de dinheiro do arquivo é o <g:price>: um custo de 4 ou mais dígitos nunca aparece como valor solto
