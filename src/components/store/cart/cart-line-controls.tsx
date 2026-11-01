@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { removeCartLineAction, updateCartQuantityAction } from "@/app/(storefront)/carrinho/actions";
-import { availableText, quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
+import { stockLabel, quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
 import { stockAdjustment } from "./cart-model";
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   baseUnit: { one: string; many: string }; suggestedQuantity: number | null;
   /** teto do seletor: o estoque disponível (mesma conta do servidor); null = sem teto (encomenda) */
   maxQuantity: number | null;
+  /** estoque acima do teto de exibição: a linha diz só "Em estoque" (o número real não vem ao navegador) */
+  plentyInStock?: boolean;
 };
 
 /**
@@ -17,7 +19,7 @@ type Props = {
  * O servidor revalida tudo (oferta, mínimo, passo, estoque, preço) e a página é recalculada por ele —
  * o valor aqui é só o pedido do cliente. Erro fica na própria linha, sem apagar nada.
  */
-export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity, maxQuantity }: Props) {
+export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity, maxQuantity, plentyInStock = false }: Props) {
   const [text, setText] = useState(String(quantity));
   const [error, setError] = useState<string | null>(null);
   /** aviso fixo (não some sozinho): o estoque diminuiu e ajustamos, ou o cliente tentou acima do estoque. A linha é remontada quando a
@@ -36,7 +38,7 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
   const [pending, start] = useTransition();
   const ids = { qty: useId(), msg: useId(), avail: useId() };
   const pack = packQty > 1;
-  const availText = availableText(maxQuantity, packQty, baseUnit);   // "3 pacotes disponíveis" (null onde não há compra)
+  const availText = stockLabel({ maxQuantity, plenty: plentyInStock }, packQty, baseUnit);   // "3 pacotes disponíveis" / "Em estoque" (null onde não há compra)
   const only = (n: number) => `${n.toLocaleString("pt-BR")} ${quantityNoun(n, packQty, baseUnit)}`;
 
   // o estoque caiu com o item já no carrinho: ajusta para o máximo e avisa (uma vez por valor; o servidor revalida na mesma chamada)

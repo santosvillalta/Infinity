@@ -28,6 +28,11 @@ export function stepQuantity(current: number, dir: 1 | -1, minQty: number, qtySt
   return next < minQty ? Math.max(1, minQty) : next > cap ? here : next;
 }
 
+/** O texto de estoque ao cliente: o número quando é pouco, "Em estoque" quando é muito (o número real não vai ao navegador), nada na encomenda. */
+export function stockLabel(v: { maxQuantity: number | null; plenty: boolean }, packQty: number, unit: { one: string; many: string }): string | null {
+  return v.plenty ? "Em estoque" : availableText(v.maxQuantity, packQty, unit);
+}
+
 /** "3 unidades disponíveis" / "1 pacote disponível" — o que o cliente pode escolher (null = sem teto: não mostra). */
 export function availableText(maxQuantity: number | null, packQty: number, unit: { one: string; many: string }): string | null {
   if (maxQuantity == null) return null;
