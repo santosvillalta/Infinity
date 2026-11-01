@@ -1,0 +1,32 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/seo/__tests__/seo.service.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (24) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (41 tests) 572ms
+stdout | src/modules/seo/__tests__/merchant-feed.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (24) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > BAIXA-3: montagem falhou — serve o último arquivo bom por até 15 min; depois, erro (nunca preço velho por horas)
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > rota: XML, sem cache de navegador/CDN, fora do índice; erro = 503 em texto (o Merchant Center guarda o último arquivo bom)
+[merchant-feed] falha ao montar o arquivo banco fora
+
+ ✓ src/modules/seo/__tests__/merchant-feed.test.ts (36 tests) 69ms
+stdout | src/modules/seo/__tests__/maintenance-jsonld.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (24) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 12ms
+
+ Test Files  3 passed (3)
+      Tests  84 passed (84)
+   Start at  06:21:54
+   Duration  3.66s (transform 446ms, setup 105ms, collect 877ms, tests 653ms, environment 1ms, prepare 865ms)
+
