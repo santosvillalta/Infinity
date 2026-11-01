@@ -159,10 +159,10 @@ Hoje o painel permite mudar o *slug* de um produto, mas **não existe tabela de 
 - **Risco:** o Google pode reescrever o título por conta própria (é normal) e a mudança só aparece depois do próximo rastreamento. Nada é irreversível.
 - **Rollback:** reverter o commit do PR (volta ao título/descrição/sitemap de antes). Não há dado a desfazer.
 
-## 12. PR-M (Arq 20) — página de Manutenção: título, descrição, migalhas e cache de títulos
+## 12. PR-M (Arq 20) — página de Manutenção: descrição, cache de títulos e (retirada) migalha
 
 - **O que muda:** descrição da `/manutencao` em até 155:
-  "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia." — só fatos que a própria página já afirma
+  "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia no serviço." — só fatos que a própria página já afirma
   (`config/maintenance-page.ts`). **Não** diz "no local", "presencial", prazo de reparo, preço, "7 dias" nem certificado: o texto sobre atendimento presencial espera a resposta do dono (preventiva, reparo avulso ou os dois).
   A lista de títulos publicados ganha cache de 60 s (§11). ~~`BreadcrumbList` Início › Manutenção~~: **retirada** no PR seguinte (r195 M1): a página não desenha migalha e o Google pede que o dado estruturado reflita o que está visível; página de 1º nível não perde nada (o resultado já mostra `infinityled.com.br › manutencao`).
   Título e descrição ficam em `MAINTENANCE_SEO` (`config/maintenance-page.ts`), a mesma fonte da página e dos testes (que agora testam o resultado de `pageMetadata`, não o texto do código). A descrição passa a dizer "90 dias de garantia **no serviço**" (r195 B1), como a página.

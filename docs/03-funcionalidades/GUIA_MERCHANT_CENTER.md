@@ -10,8 +10,11 @@
 ## Antes de começar (confira os 4 itens)
 1. **O arquivo está no ar.** Abra no navegador `https://infinityled.com.br/feeds/google-merchant.xml`. Deve aparecer um texto longo (XML) com os produtos. Confira 2 ou 3 preços ali com os da loja: **têm que ser iguais** (o arquivo repete o preço da página). Se aparecer "Feed indisponível" ou uma lista vazia, **pare** e avise.
 2. **Use a conta Google da empresa** (a mesma do Search Console), de preferência uma só da loja.
-3. **Search Console já verificado** para `infinityled.com.br` (guia no `SEO_PLANO.md` §7-A). Isso economiza o passo 3 abaixo.
-4. Tenha à mão as 3 decisões marcadas **[a confirmar]** na tabela do passo 5 (frete abaixo de R$ 150) e no passo 7 (marca dos produtos sem marca).
+3. **Search Console verificado** para `infinityled.com.br` (isso economiza o passo 3 abaixo). Se ainda não estiver: abra `search.google.com/search-console` com a conta da empresa → *Adicionar propriedade* → **Domínio** → `infinityled.com.br` → copie o texto `google-site-verification=…` → no Cloudflare: *DNS → Registros → Adicionar registro* → tipo **TXT**, nome `@`, conteúdo = o texto copiado → salvar → voltar e clicar **Verificar**. Depois, em *Sitemaps*, envie `sitemap.xml`.
+4. **Confira o frete e a devolução da loja ANTES** (o Google vai repetir o que você disser; o cliente precisa encontrar o mesmo no site):
+   - Painel → **Frete** (`/admin/frete`) → campo *Frete grátis a partir de (R$)*. Se estiver **vazio**, a loja **não** dá frete grátis, e você **não** pode anunciar "frete grátis" no Google. Se for usar "a partir de R$ 150,00", o campo tem que estar com **150,00** e a tabela própria ligada. **Atenção:** quando o Melhor Envio cota o CEP, a tabela própria não é usada e **não há frete grátis**; nesse caso o Google mostraria "grátis" e o carrinho cobraria. Nesse caso, **não anuncie frete grátis** no Google (use só a tabela/valor do passo 5).
+   - Abra `https://infinityled.com.br/institucional/trocas` e leia: deve dizer **7 dias** e como a devolução funciona. O que você disser no Google tem que ser igual a essa página.
+5. Tenha à mão as decisões marcadas **[a confirmar]**: frete abaixo de R$ 150, prazos de manuseio e entrega (passo 5), custo da devolução (passo 6) e marca dos produtos sem marca (passo 7).
 
 ## Passo 1 — Criar a conta
 1. Abra `merchants.google.com` e entre com a conta da empresa. Clique em **Começar** (ou **Criar conta**).
@@ -39,16 +42,15 @@
 
 | Valor do pedido | Frete |
 |---|---|
-| a partir de R$ 150,00 | **R$ 0,00 (grátis)** — decidido pelo dono |
+| a partir de R$ 150,00 | **R$ 0,00 (grátis)** — decisão do dono, **[a confirmar] que a loja cumpre**: só vale se `/admin/frete` estiver com *Frete grátis a partir de* = **150,00** e a tabela própria for a usada no checkout (veja a "Antes de começar", item 4). Se não, **não anuncie** |
 | abaixo de R$ 150,00 | **[a confirmar]**: valor fixo (qual?) ou tabela por região |
 
-> O Google exige um valor fixo ou tabela; ele **não calcula pelo CEP** como o carrinho da loja. Se o valor do Google ficar diferente do frete que o carrinho cobra, o cliente vê um valor no Google e outro no site. Por isso:
-> use um valor **igual ou um pouco acima** do que o carrinho costuma cobrar abaixo de R$ 150 e me mostre a tabela antes de salvar.
+> O Google exige um valor fixo ou uma tabela; ele **não calcula pelo CEP** como o carrinho da loja. Se o valor do Google ficar diferente do frete que o carrinho cobra, o cliente vê um valor no Google e outro no site (**limitação conhecida**). Para diminuir a diferença, prefira uma **tabela por região** (o Google aceita) a um valor único, use valores iguais ou um pouco acima do que o carrinho cobra, e **me mostre a tabela antes de salvar**.
 
 ## Passo 6 — Devolução (7 dias)
 *Configurações → Frete e devoluções → Devoluções → Adicionar política de devolução*:
 - **País:** Brasil. **Prazo para devolver:** **7 dias** (direito de arrependimento, Código de Defesa do Consumidor, art. 49).
-- **Custo da devolução:** a lei coloca o custo da devolução por arrependimento na **loja**; marque como devolução **sem custo para o cliente**, a não ser que o dono tenha outra regra por escrito.
+- **Custo da devolução:** **[a confirmar]**. Para a devolução por **arrependimento** (7 dias), a lei coloca o custo da devolução na **loja**; mas só marque "sem custo para o cliente" se a página `/institucional/trocas` disser **a mesma coisa** (7 dias e devolução sem custo). Se a página disser outra coisa, **a página vence**: ajuste a página primeiro (ou pergunte antes de salvar aqui). Tire uma captura da página e da tela do Google lado a lado.
 - **Link da política:** `https://infinityled.com.br/institucional/trocas`.
 - Salve.
 
@@ -86,4 +88,4 @@
 *Produtos → Todos os produtos* → selecionar → **Pausar**; ou *Crescimento → Gerenciar programas → Listagens sem custo* → desativar. A loja continua funcionando normalmente.
 
 ## O que me mandar quando terminar
-Capturas (sem dados pessoais) de: (1) o resultado do **Buscar agora** (quantos produtos foram lidos); (2) o **Diagnóstico**; (3) a tela de **Frete** e a de **Devolução** salvas. E as respostas **[a confirmar]**: frete abaixo de R$ 150, prazo de manuseio e entrega, e a marca dos 4 produtos sem marca.
+Capturas (sem dados pessoais) de: (1) o resultado do **Buscar agora** (quantos produtos foram lidos); (2) o **Diagnóstico**; (3) a tela de **Frete** e a de **Devolução** salvas. E as respostas **[a confirmar]** (cinco itens): (1) a loja cumpre o frete grátis a partir de R$ 150? (2) frete abaixo de R$ 150, (3) prazo de manuseio e de entrega, (4) custo da devolução igual ao da página de trocas, (5) marca dos 4 produtos sem marca.
