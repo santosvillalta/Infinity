@@ -41,8 +41,11 @@ Os outros pacotes do produto **não** viram item (um item por produto, o que a t
 
 ## 3. O que o arquivo NUNCA contém
 Custo, margem, quantidade em estoque, reserva, fornecedor, SKU interno de canal, notas, `needsReview`, dados de cliente, preço de custo de kit. O item só leva: `id` (SKU público), título (nome), descrição (do cadastro), link canônico,
-fotos públicas, disponibilidade em faixa (`in_stock`/`out_of_stock`), preço em BRL, condição `new`, marca (se houver e não for placeholder), GTIN (se cadastrado e válido), categoria (`product_type`), peso (se cadastrado).
-O teste de banco compara o XML inteiro com uma lista de campos permitidos.
+fotos públicas, disponibilidade em faixa (`in_stock`/`out_of_stock`), preço em BRL, condição `new`, marca (se houver e não for placeholder), GTIN (se cadastrado, válido e o item **não** for pacote),
+`identifier_exists = no` (sem GTIN), `multipack` (só pacote), categoria (`product_type`), peso (se cadastrado; no pacote, vezes o tamanho do pacote). São exatamente as 14 tags `g:` da lista fechada
+(`id, title, description, link, image_link, additional_image_link, availability, price, condition, brand, gtin, identifier_exists, multipack, product_type, shipping_weight`): o teste unitário e o de banco
+comparam o XML inteiro com essa lista. A única informação extra é um comentário XML com o **endereço (slug) e o código do motivo** dos itens omitidos (`quote_only`, `no_price`, `backorder`, `min_qty`, `no_image`) —
+sem preço, sem estoque, sem dado de cliente.
 
 ## 4. Identificadores (GTIN/MPN/marca) — decisões do dono
 - **GTIN:** só o cadastrado e **válido** (8/12/13/14 dígitos com dígito verificador). Sem GTIN → `identifier_exists = no` (aceito pelo Google para peça sem código de barras). Nunca inventado.
@@ -71,7 +74,7 @@ O teste de banco compara o XML inteiro com uma lista de campos permitidos.
 - **Código:** reverter o commit do PR remove a rota; nada a desfazer no banco (sem migration, sem dado gravado).
 
 ## 7. Como o dono liga (depois do merge e do deploy)
-`SEO_PLANO.md` §7-B. A URL do arquivo é `https://infinityled.com.br/feeds/google-merchant.xml`; confira no navegador antes de cadastrar no Merchant Center.
+Passo a passo clique a clique: [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md). A URL do arquivo é `https://infinityled.com.br/feeds/google-merchant.xml`; confira no navegador (preços iguais aos da loja) antes de cadastrar no Merchant Center.
 
 ## 8. Evidências e testes
 - Unitários (sem banco): `src/modules/seo/__tests__/merchant-feed.test.ts` — falhavam antes (módulo inexistente): `docs/evidence/merchant-feed/before.vitest.log`; depois: `after.vitest.log`.
