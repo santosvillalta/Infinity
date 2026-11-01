@@ -308,8 +308,10 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     const m = await meta();
     expect(JSON.stringify([m.title, m.description])).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
   });
-  it("D-10: o título diz que o diagnóstico conta depois que o painel chega", () => {
+  it("D-10: o título diz que o diagnóstico conta depois que o painel chega; versão curta aprovada pelo dono (2/11/2026), até 70 caracteres", () => {
     expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
+    expect(MAINTENANCE_SEO.title).toBe("Manutenção de painel de LED: diagnóstico depois que o painel chega");
+    expect(MAINTENANCE_SEO.title.length).toBeLessThanOrEqual(70);
   });
 });
 

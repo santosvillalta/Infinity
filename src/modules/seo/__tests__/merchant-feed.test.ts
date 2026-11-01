@@ -23,7 +23,7 @@ vi.mock("@/modules/catalog/catalog.service", () => ({
 
 import * as Feed from "../merchant-feed";
 import { jsonLdOffer } from "../google-offer";
-import type { MerchantFeedConfig } from "@config/seo-feed";
+import { merchantFeed, type MerchantFeedConfig } from "@config/seo-feed";
 import { GET } from "@/app/feeds/google-merchant.xml/route";
 
 const NONE: MerchantFeedConfig = { brandFallback: "none", maxItems: 300 };
@@ -87,7 +87,14 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(Feed.gtinIsValid("7891000100103")).toBe(true);
     expect(Feed.gtinIsValid("78910001001031")).toBe(false);
   });
-  it("marca: a do cadastro entra; placeholder não; sem marca depende de brandFallback (padrão: não envia)", () => {
+  it("decisão do dono (2/11/2026): o padrão de produção usa o nome da loja como marca dos produtos SEM marca; a marca real nunca é trocada", () => {
+    expect(merchantFeed.brandFallback).toBe("store");
+    const ctx = { brandFallback: merchantFeed.brandFallback, storeName: "Infinity Technology" };
+    expect(item({}, ctx).brand).toBe("Infinity Technology");
+    expect(item({ brandName: "[CONFIRMAR_MARCA_DH]" }, ctx).brand).toBe("Infinity Technology");   // placeholder = sem marca
+    expect(item({ brandName: "NovaStar" }, ctx).brand).toBe("NovaStar");
+  });
+  it("marca: a do cadastro entra; placeholder não; sem marca depende de brandFallback (o teste usa 'none' para provar as duas formas)", () => {
     expect(item({ brandName: "NovaStar" }).brand).toBe("NovaStar");
     expect(item({ brandName: "[CONFIRMAR_MARCA_DH]" }).brand).toBeUndefined();
     expect(item({}).brand).toBeUndefined();
