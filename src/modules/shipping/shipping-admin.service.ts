@@ -4,7 +4,7 @@
  * O "Testar frete" chama o MESMO `quoteShipping` do checkout — nada de cotação paralela.
  */
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -68,15 +68,15 @@ export async function setDefaultDispatchDays(user: SessionUser, raw: unknown) {
   await db.setting.updateMany({ where: { key: "shipping.default_lead_time_days", label: { contains: "[CONFIGURAR" } }, data: { label: "Prazo de despacho padrão (dias úteis)" } });
 }
 
-async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string) {
-  const before = await tableMethod();
+async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string, tx: Prisma.TransactionClient | typeof db = db) {
+  const before = await tx.shippingMethod.findFirst({ where: { provider: "internal_table" } });
   const cur = { cfg: (before?.config as TableConfig | null) ?? { rules: [] }, displayName: before?.displayName ?? "Envio padrão", isActive: before?.isActive ?? true };
   const next = change(structuredClone(cur.cfg), { displayName: cur.displayName, isActive: cur.isActive });
   const data = { config: next.cfg as never, displayName: next.displayName ?? cur.displayName, isActive: next.isActive ?? cur.isActive };
   const saved = before
-    ? await db.shippingMethod.update({ where: { id: before.id }, data })
-    : await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", ...data } });
-  await audit({ actorType: "user", actorId: user.id, action, entityType: "shipping_method", entityId: saved.id, before: before?.config ?? null, after: next.cfg });
+    ? await tx.shippingMethod.update({ where: { id: before.id }, data })
+    : await tx.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", ...data } });
+  await audit({ actorType: "user", actorId: user.id, action, entityType: "shipping_method", entityId: saved.id, before: before?.config ?? null, after: next.cfg }, tx === db ? undefined : tx as Prisma.TransactionClient);
   clearShippingCache();
 }
 
@@ -122,17 +122,19 @@ const freeShippingSchema = z.object({
  * R-190 (docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md): frete grátis a partir de um valor, com TETO — a loja paga até `capCents` do frete
  * cotado de cada opção; acima disso o cliente paga a diferença. Vale para o Melhor Envio e a tabela. Teto 0 = a loja não paga nada.
  * O teto vai na setting (a 1ª gravação cria a linha, que a produção não tem); o "a partir de" fica onde sempre esteve (config da tabela).
- * Os dois gravam com auditoria (`setting.updated` e `shipping.free_shipping`). O teto primeiro: se o 2º passo falhar, o teto novo vale com o
- * "a partir de" antigo — um estado válido, e a tela mostra o erro.
+ * Os dois gravam com auditoria (`setting.updated` e `shipping.free_shipping`), numa transação só (B-1 da revisão do #208): ou valem os dois
+ * valores novos, ou nenhum.
  */
 export async function setFreeShipping(user: SessionUser, raw: unknown) {
   requirePermission(user, "settings.write");
   const parsed = freeShippingSchema.safeParse(raw);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Valor inválido.", String(parsed.error.issues[0]?.path[0] ?? "capCents"));
   const i = parsed.data;
-  await db.setting.upsert({ where: { key: FREE_SHIPPING_CAP_KEY }, update: {}, create: { key: FREE_SHIPPING_CAP_KEY, value: FREE_SHIPPING_CAP_DEFAULT_CENTS, type: "money", group: "shipping", label: "Frete grátis: a loja paga até" } });
-  await updateSetting(user, FREE_SHIPPING_CAP_KEY, i.capCents);
-  await saveTable(user, (cfg) => ({ cfg: { ...cfg, freeAboveCents: i.freeAboveCents } }), "shipping.free_shipping");
+  await db.$transaction(async (tx) => {
+    await tx.setting.upsert({ where: { key: FREE_SHIPPING_CAP_KEY }, update: {}, create: { key: FREE_SHIPPING_CAP_KEY, value: FREE_SHIPPING_CAP_DEFAULT_CENTS, type: "money", group: "shipping", label: "Frete grátis: a loja paga até" } });
+    await updateSetting(user, FREE_SHIPPING_CAP_KEY, i.capCents, tx);
+    await saveTable(user, (cfg) => ({ cfg: { ...cfg, freeAboveCents: i.freeAboveCents } }), "shipping.free_shipping", tx);
+  });
 }
 
 /**

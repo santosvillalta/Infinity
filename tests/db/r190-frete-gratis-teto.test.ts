@@ -103,6 +103,10 @@ describe("R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00", (
     expect((await Ship.quoteShipping(ZIP, packages, subtotalCents)).options.map((o) => o.priceCents)).toEqual([2450, 3890]);
     await ShipAdmin.setFreeShipping(admin, { freeAboveCents: null, capCents: 3_000 });
     expect((await Ship.quoteShipping(ZIP, packages, subtotalCents)).options.map((o) => o.priceCents)).toEqual([2450, 3890]);
+    // B-2 da r208: teto gravado fora do formato falha FECHADO — nenhum abatimento (nunca o padrão de R$ 30,00)
+    await ShipAdmin.setFreeShipping(admin, { freeAboveCents: 15_000, capCents: 3_000 });
+    await db.setting.update({ where: { key: "shipping.free_shipping_cap_cents" }, data: { value: "trinta reais" } });
+    expect((await Ship.quoteShipping(ZIP, packages, subtotalCents)).options.map((o) => o.priceCents)).toEqual([2450, 3890]);
     await expect(ShipAdmin.setFreeShipping(admin, { freeAboveCents: 15_000, capCents: -1 })).rejects.toThrow();
     await expect(ShipAdmin.setFreeShipping(admin, { freeAboveCents: 15_000, capCents: 50_001 })).rejects.toThrow();
   });
