@@ -64,6 +64,23 @@ test.describe("página de produto — desktop", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("radio", { name: /^200 unidades/ })).toBeChecked();   // próximo pack na ordem
   });
+
+  test("Arq 23: atalhos abaixo da foto apontam para seções que existem; compra ao lado da foto", async ({ page }) => {
+    await openDemo(page);
+    const nav = page.getByRole("navigation", { name: "Nesta página" });
+    await expect(nav).toBeVisible();
+    // a página de exemplo não tem avaliações nem perguntas: os atalhos delas não aparecem (nunca atalho sem alvo)
+    await expect(nav.getByRole("link", { name: /Avaliações|Perguntas/ })).toHaveCount(0);
+    const hrefs = await nav.getByRole("link").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    expect(hrefs).toEqual(expect.arrayContaining(["#compatibilidade", "#especificacoes"]));
+    for (const h of hrefs) expect(await page.locator(h!).count(), `alvo ${h}`).toBe(1);
+    await nav.getByRole("link", { name: "Especificações" }).click();
+    await expect(page.getByRole("heading", { name: "Especificações técnicas" })).toBeInViewport();
+    // computador (1280): coluna de compra na metade direita, com o nome no alto
+    const nome = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(nome!.x).toBeGreaterThan(640);
+    await noOverflow(page);
+  });
 });
 
 test.describe("página de produto — celular", () => {
@@ -77,5 +94,17 @@ test.describe("página de produto — celular", () => {
     await page.mouse.wheel(0, 1400);
     await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toHaveCount(0);   // barra fixa só com compra possível
     await expect(page.getByRole("heading", { name: "Especificações técnicas" })).toBeVisible();
+  });
+
+  test("Arq 23: ordem do celular é foto → nome → preço/compra → atalhos e seções", async ({ page }) => {
+    await openDemo(page);
+    const y = async (l: ReturnType<Page["locator"]>) => (await l.first().boundingBox())!.y;
+    const nome = await y(page.getByRole("heading", { level: 1 }));
+    const pack = await y(page.getByRole("radiogroup", { name: "Escolha o pack" }));
+    const atalhos = await y(page.getByRole("navigation", { name: "Nesta página" }));
+    expect(nome).toBeGreaterThan(200);          // a foto vem antes do nome
+    expect(pack).toBeGreaterThan(nome);
+    expect(atalhos).toBeGreaterThan(pack);
+    await noOverflow(page);
   });
 });

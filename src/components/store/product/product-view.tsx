@@ -63,7 +63,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
     {/* ===== Área principal (Arq 23, PR A): foto | coluna de compra; abaixo da foto, as seções de dúvida =====
         celular: foto → nome, preço e compra → seções (a ordem do DOM é a do celular);
         tablet (md): foto à esquerda, compra à direita; computador (lg): miniaturas em pé | foto | compra. */}
-    <section aria-labelledby="produto-nome" className="grid gap-x-6 gap-y-8 md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-10">
+    <div className="grid gap-x-6 gap-y-8 md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-10">
       <div className="min-w-0 md:col-start-1 md:row-start-1">
         <ProductGallery images={p.images} name={p.name} art={artForCategory(p.category?.name ?? null)} />
       </div>
@@ -100,7 +100,8 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
 
       {/* ===== Abaixo da foto: atalhos + seções (no celular, depois da compra) ===== */}
       {/* linha 1 = altura da foto; a sobra da coluna de compra (que ocupa as 2 linhas) vai para a linha 2, sem esticar nada */}
-      <div className="grid min-w-0 content-start gap-14 md:col-start-1 md:row-start-2">
+      {/* @container: as seções (especificações, avaliações, perguntas) medem esta coluna, não a janela (r210 A-1/M-1) */}
+      <div className="@container grid min-w-0 content-start gap-14 md:col-start-1 md:row-start-2">
       <nav aria-label="Nesta página" className="-mb-6 flex flex-wrap gap-2">
         {jumps.map((j) => <a key={j.href} href={j.href} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-st-line bg-st-surface px-4 text-sm font-medium transition-colors hover:border-st-line-strong">
           {j.label}{j.count != null && j.count > 0 && <span className="tabular-nums text-st-muted">{j.count.toLocaleString("pt-BR")}</span>}</a>)}
@@ -117,7 +118,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
       {/* ===== B. Compatibilidade e aplicação ===== */}
       <section id="compatibilidade" aria-labelledby="compat-titulo" className="scroll-mt-28">
         <SectionTitle id="compat-titulo" eyebrow="Serve no meu painel?">Compatibilidade e aplicação</SectionTitle>
-        {p.compat.length > 0 ? <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {p.compat.length > 0 ? <dl className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
           {p.compat.map((c) => <div key={c.name} className="rounded-2xl border border-st-line bg-st-surface px-5 py-4">
             <dt className="text-sm text-st-muted">{c.name}</dt><dd className="mt-1 text-lg font-semibold [overflow-wrap:anywhere]">{c.value}</dd></div>)}
         </dl>
@@ -128,10 +129,10 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
       <section id="especificacoes" aria-labelledby="specs-titulo" className="scroll-mt-28">
         <SectionTitle id="specs-titulo" eyebrow="Detalhes">Especificações técnicas</SectionTitle>
         {/* grade com fio de 1px entre células (fundo da grade aparece pelo gap) */}
-        <dl className="grid gap-px overflow-hidden rounded-2xl border border-st-line bg-st-line sm:grid-cols-2">
+        <dl className="grid gap-px overflow-hidden rounded-2xl border border-st-line bg-st-line @2xl:grid-cols-2">
           {p.specs.map((s) => <div key={s.name} className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-4 bg-st-surface px-5 py-3.5 text-sm">
             <dt className="text-st-muted">{s.name}</dt><dd className="font-medium [overflow-wrap:anywhere]">{s.value}</dd></div>)}
-          {p.specs.length % 2 === 1 && <div aria-hidden className="hidden bg-st-surface sm:block" />}
+          {p.specs.length % 2 === 1 && <div aria-hidden className="hidden bg-st-surface @2xl:block" />}
         </dl>
       </section>
 
@@ -141,7 +142,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
       {/* ===== C2. Perguntas e respostas (PR 2; nunca na página de exemplo) ===== */}
       {questions && !p.demo && <ProductQuestions slug={p.slug} {...questions} />}
       </div>
-    </section>
+    </div>
 
     <div className="mt-16 grid gap-16 border-t border-st-line pt-16">
       {/* ===== D. Ajuda / suporte ===== */}
