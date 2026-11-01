@@ -55,10 +55,14 @@ export async function setOriginAndPickup(user: SessionUser, raw: unknown) {
  */
 export async function setDefaultDispatchDays(user: SessionUser, raw: unknown) {
   requirePermission(user, "settings.write");
-  const { days } = z.object({ days: z.union([z.string(), z.number()]).transform((v) => String(v).trim())
-    .refine((v) => /^\d{1,2}$/.test(v), "Informe um número inteiro de dias úteis (0 = no mesmo dia).")
-    .transform(Number).refine((n) => n <= 60, "Use no máximo 60 dias úteis.") }).parse(raw);
+  // B4 da revisão do #197: mensagem para o dono, sem o nome técnico do campo na frente
+  const txt = String((raw as { days?: unknown } | null)?.days ?? "").trim();
+  if (!/^\d{1,2}$/.test(txt)) throw new ValidationError("Informe um número inteiro de dias úteis (0 = no mesmo dia).", "days");
+  const days = Number(txt);
+  if (days > 60) throw new ValidationError("Use no máximo 60 dias úteis.", "days");
   await updateSetting(user, "shipping.default_lead_time_days", days);
+  // B3: o rótulo do seed marcava pendência ("PROVISÓRIO [CONFIGURAR_…]"); depois que o dono define, deixa de ser provisório
+  await db.setting.updateMany({ where: { key: "shipping.default_lead_time_days", label: { contains: "[CONFIGURAR" } }, data: { label: "Prazo de despacho padrão (dias úteis)" } });
 }
 
 async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string) {

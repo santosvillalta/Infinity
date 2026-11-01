@@ -244,6 +244,8 @@ export type OpsRow = {
   subtotalCents: number; discountCents: number; couponCode: string | null; shippingChargedCents: number; totalCents: number;
   shippingRealCostCents: number | null; carrier: string | null; service: string | null; trackingCode: string | null; labelUrl: string | null;
   paymentStatus: string | null; shipmentStatus: string | null; orderStatus: string; shipDeadline: Date | null; late: boolean; nextAction: string;
+  /** M2 da revisão do #197: por que não há "despachar até" — prazo 0 (mesmo dia, escolha do dono) ou pedido ainda sem pagamento. */
+  shipDeadlineNote: "same_day" | "awaiting_payment" | null;
 };
 
 
@@ -276,6 +278,7 @@ export async function getOperations(user: SessionUser, raw: unknown) {
       shippingRealCostCents: canSeeCost ? (sh?.costCents ?? null) : null,
       carrier: sh?.provider ?? sel.providerId ?? null, service: sh?.serviceName ?? sel.displayName ?? null, trackingCode: sh?.trackingCode ?? null, labelUrl: sh?.labelUrl ?? null,
       paymentStatus: o.payments[0]?.status ?? null, shipmentStatus: sh?.status ?? null, orderStatus: o.status, shipDeadline: deadline, late,
+      shipDeadlineNote: deadline ? null : !o.paidAt ? "awaiting_payment" : "same_day",
       nextAction: nextActionFor(o.status, !!sh, sh?.trackingCode ?? null, late),
     });
   }

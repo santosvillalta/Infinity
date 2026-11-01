@@ -1,0 +1,42 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (4) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 3983ms
+   ✓ registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe 785ms
+   ✓ registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar 928ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 2215ms
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 1175ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 466ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 518ms
+stdout | src/components/admin/__tests__/frete-page.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/frete-page.test.ts (26 tests) 11ms
+stdout | tests/db/arq18-prazo-despacho-painel.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/arq18-prazo-despacho-painel.test.ts > prazo de despacho padrão editável no painel > M2 da revisão do #197: com prazo 0, a Operação diz 'no mesmo dia' (não 'prazo não configurado')
+[e-mail:dev] para=op.1793506703811@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/arq18-prazo-despacho-painel.test.ts > prazo de despacho padrão editável no painel > M2 da revisão do #197: com prazo 0, a Operação diz 'no mesmo dia' (não 'prazo não configurado')
+[e-mail:dev] para=op.1793506703811@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+ ✓ tests/db/arq18-prazo-despacho-painel.test.ts (5 tests) 8651ms
+   ✓ prazo de despacho padrão editável no painel > M2 da revisão do #197: com prazo 0, a Operação diz 'no mesmo dia' (não 'prazo não configurado') 2041ms
+
+ Test Files  4 passed (4)
+      Tests  82 passed (82)
+   Start at  01:17:55
+   Duration  30.61s (transform 4.45s, setup 152ms, collect 13.10s, tests 13.82s, environment 1ms, prepare 2.06s)
+

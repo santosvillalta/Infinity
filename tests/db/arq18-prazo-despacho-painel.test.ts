@@ -35,6 +35,32 @@ describe("prazo de despacho padrão editável no painel", () => {
     expect((await S.getShippingSettings(admin)).defaultDispatchDays).toBe(2);
   });
 
+  it("B5 da revisão do #197: borda 60 e número aceitos; valor legado fora do formato aparece vazio; mensagem sem o nome técnico; rótulo provisório some", async () => {
+    await db.setting.update({ where: { key: "shipping.default_lead_time_days" }, data: { value: "2 dias" as never, label: "Prazo de despacho padrão (dias úteis) — PROVISÓRIO [CONFIGURAR_PRAZO_DESPACHO]" } });
+    expect((await S.getShippingSettings(admin)).defaultDispatchDays).toBeNull();
+    await S.setDefaultDispatchDays(admin, { days: "60" });
+    expect((await S.getShippingSettings(admin)).defaultDispatchDays).toBe(60);
+    await S.setDefaultDispatchDays(admin, { days: 1 });
+    expect((await S.getShippingSettings(admin)).defaultDispatchDays).toBe(1);
+    expect((await db.setting.findUniqueOrThrow({ where: { key: "shipping.default_lead_time_days" } })).label).toBe("Prazo de despacho padrão (dias úteis)");
+    const err = await S.setDefaultDispatchDays(admin, { days: "x" }).then(() => null, (e: Error) => e);
+    expect(err?.message).toBe("Informe um número inteiro de dias úteis (0 = no mesmo dia).");
+  });
+
+  it("M2 da revisão do #197: com prazo 0, a Operação diz 'no mesmo dia' (não 'prazo não configurado')", async () => {
+    const { getOperations } = await import("@/modules/insights/insights.service");
+    const { orderFor, customer } = await import("./helpers/stage25");
+    await S.setDefaultDispatchDays(admin, { days: "0" });
+    const email = `op.${Date.now()}@exemplo.com`;
+    const o = await orderFor(await customer(email), email, "paid");
+    const row = (await getOperations(admin, { filtro: "todos" })).rows.find((r) => r.orderId === o.orderId)!;
+    expect(row).toMatchObject({ shipDeadline: null, shipDeadlineNote: "same_day", late: false });
+    await S.setDefaultDispatchDays(admin, { days: "2" });
+    const row2 = (await getOperations(admin, { filtro: "todos" })).rows.find((r) => r.orderId === o.orderId)!;
+    expect(row2.shipDeadline).not.toBeNull();
+    expect(row2.shipDeadlineNote).toBeNull();
+  });
+
   it("só quem pode mexer nas configurações (settings.write)", async () => {
     await expect(S.setDefaultDispatchDays(estoque, { days: "1" })).rejects.toThrow();
   });

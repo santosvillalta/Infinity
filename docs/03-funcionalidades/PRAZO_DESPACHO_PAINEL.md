@@ -35,3 +35,15 @@ Reverter o commit. O valor gravado continua no setting e segue valendo (só deix
 `tests/db/arq18-prazo-despacho-painel.test.ts` (antes: a função não existia — `docs/evidence/arq18-prazo-despacho-painel/before.log`;
 depois: 3/3); `config/__tests__/admin-step-up.test.ts`, `admin-action-impact.test.ts`, `src/components/admin/__tests__/frete-page.test.ts`.
 Captura da tela para o "sim" do dono.
+
+## 6. Revisão do #197 (`coordenacao/r197-revisao.md`)
+- **M1:** os textos da tela e do painel de impacto descrevem o comportamento COM o #190 (checkout, pedido e e-mails com o prazo). Ordem de
+  merge: **#190 antes do #197**.
+- **M2:** com prazo 0, a Operação mostra "no mesmo dia do pagamento (prazo 0)" em vez de "prazo não configurado"; pedido ainda sem
+  pagamento mostra "conta a partir do pagamento" (`OpsRow.shipDeadlineNote`). O atraso continua não sendo marcado com 0.
+- **B1:** o painel de impacto avisa que mudar o prazo vale também para pedidos já pagos e não enviados (podem aparecer ou deixar de aparecer
+  como atrasados na hora) — é prazo interno, não promessa ao cliente.
+- **B3:** ao salvar, o rótulo provisório do seed ("PROVISÓRIO [CONFIGURAR_…]") vira "Prazo de despacho padrão (dias úteis)".
+- **B4:** mensagem de erro sem o nome técnico do campo (`ValidationError`).
+- **B5:** testes da borda 60, número como entrada, valor legado fora do formato e da Operação com 0.
+- **B2** (seção sem número no "Siga na ordem") fica como está: a tela foi aprovada pelo dono.
