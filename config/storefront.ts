@@ -13,6 +13,12 @@ export const searchExamples = ["Pixel P3.9", "PCB P2.9", "MRV208", "DH7508"] as 
 /** Catálogo: itens por página (fixo — o navegador não escolhe o tamanho da página). */
 export const catalogPageSize = 24;
 
+/**
+ * R-186: cache das chaves de ordenação por preço da vitrine (só ORDEM e filtros; o cartão é calculado na hora). Desligado nos testes
+ * unitários/de banco (cada teste muda preço e confere na hora); o teste do próprio cache liga com `setCatalogSortCacheTtlForTests`.
+ */
+export const catalogSortCache = { ttlMs: process.env.NODE_ENV === "test" ? 0 : 60_000, maxEntries: 50 } as const;
+
 /** Página de produto: atributos (slugs de `attributes`) exibidos em "Compatibilidade e aplicação";
  *  os demais atributos preenchidos vão para "Especificações técnicas". */
 export const productPage = {

@@ -395,11 +395,29 @@ export async function reverseMovementTx(tx: Tx, user: SessionUser, orig: { id: s
 }
 
 // ------------------------------------------------------------------ consultas do painel
-export async function listStockOverview(user: SessionUser, opts: { q?: string; lowOnly?: boolean } = {}) {
+export const STOCK_OVERVIEW_PAGE_SIZE = 100;
+/**
+ * Tela Estoque, paginada (R-187, docs/03-funcionalidades/R-186_R-187_VITRINE_ESTOQUE_PAGINADOS.md). O estoque vem em LOTE (`getStockMany`,
+ * 3 consultas, a mesma conta de `getStock` — teste `arq13b-stock-many`) em vez de 3 consultas por produto. Sem filtro de "baixo", a página
+ * sai do banco (`skip`/`take`); "só abaixo do mínimo" depende do estoque, então lê os ids de todos, calcula em lote, filtra e pagina.
+ */
+export async function listStockOverview(user: SessionUser, opts: { q?: string; lowOnly?: boolean; page?: number } = {}) {
   requirePermission(user, "products.read");
-  const products = await db.product.findMany({ where: { deletedAt: null, ...(opts.q ? { OR: [{ name: { contains: opts.q, mode: "insensitive" } }, { sku: { contains: opts.q.toUpperCase() } }] } : {}) }, select: { id: true, sku: true, name: true, kind: true, bundleStockMode: true, stockMin: true, status: true }, orderBy: { sku: "asc" } });
-  const rows = await Promise.all(products.map(async (p) => ({ ...p, stock: await getStock(p.id) })));
-  return opts.lowOnly ? rows.filter((r) => r.stock.available <= r.stockMin) : rows;
+  const pageSize = STOCK_OVERVIEW_PAGE_SIZE;
+  const page = Number.isInteger(opts.page) && opts.page! > 1 ? Math.min(opts.page!, 100_000) : 1;
+  const where: Prisma.ProductWhereInput = { deletedAt: null, ...(opts.q ? { OR: [{ name: { contains: opts.q, mode: "insensitive" } }, { sku: { contains: opts.q.toUpperCase() } }] } : {}) };
+  const select = { id: true, sku: true, name: true, kind: true, bundleStockMode: true, stockMin: true, status: true } as const;
+  const withStock = async <P extends { id: string }>(products: P[]) => {
+    const stock = await getStockMany(products.map((p) => p.id));
+    return products.flatMap((p) => { const s = stock.get(p.id); return s ? [{ ...p, stock: s }] : []; });
+  };
+  if (!opts.lowOnly) {
+    const [total, products] = await Promise.all([db.product.count({ where }),
+      db.product.findMany({ where, select, orderBy: [{ sku: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize })]);
+    return { rows: await withStock(products), total, page, pageSize };
+  }
+  const low = (await withStock(await db.product.findMany({ where, select, orderBy: [{ sku: "asc" }, { id: "asc" }] }))).filter((r) => r.stock.available <= r.stockMin);
+  return { rows: low.slice((page - 1) * pageSize, page * pageSize), total: low.length, page, pageSize };
 }
 export async function listMovements(user: SessionUser, productId: string, take = 50) {
   requirePermission(user, "products.read");

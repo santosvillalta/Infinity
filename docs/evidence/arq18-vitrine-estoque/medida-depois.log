@@ -1,0 +1,12 @@
+# DEPOIS (esta branch), mesmo banco; 'frio' = cache das chaves limpo antes
+publicados: 3001 | total: 3014
+vitrine destaques p1: 67 ms
+vitrine preço crescente p1 (frio): 1255 ms
+vitrine preço crescente p5: 64 ms
+vitrine só disponíveis + preço decrescente: 60 ms
+vitrine faixa R$ 50–200: 58 ms
+vitrine preço crescente, 10 em paralelo: 373 ms
+vitrine preço crescente, 10 em paralelo (frio): 2635 ms
+Estoque p1: 51 ms
+  linhas: 100 de 3014
+Estoque só abaixo do mínimo: 499 ms

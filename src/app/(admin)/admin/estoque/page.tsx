@@ -4,9 +4,12 @@ import { listStockOverview } from "@/modules/inventory/inventory.service";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Badge } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
 
-export default async function StockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string }> }) {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; page?: string }> }) {
   const user = await requireCurrentUser(); const sp = await searchParams;
-  const rows = await listStockOverview(user, { q: sp.q, lowOnly: sp.low === "1" });
+  // R-187: paginada (100 por página), estoque em lote — o mesmo padrão de páginas da lista de Produtos
+  const { rows, total, page, pageSize } = await listStockOverview(user, { q: sp.q, lowOnly: sp.low === "1", page: Number(sp.page) || 1 });
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pageHref = (n: number) => { const u = new URLSearchParams(); if (sp.q) u.set("q", sp.q); if (sp.low === "1") u.set("low", "1"); if (n > 1) u.set("page", String(n)); const t = u.toString(); return t ? `?${t}` : "?"; };
   return (<div>
     <PageHeader title="Estoque" description="Disponível = em mãos − reservado para pedidos. Kits mostram o mínimo entre os componentes. O estoque anunciado no Mercado Livre não entra aqui." />
     <form><Toolbar>
@@ -30,5 +33,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           </TR>))}</TBody>
       </DataTable>
       {rows.length === 0 && <EmptyState title="Nenhum produto encontrado" description="Ajuste a busca ou cadastre produtos no catálogo." />}
+      {pages > 1 && <nav aria-label="Páginas do estoque" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-slate-500">{total} produtos ·</span>
+        {Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={pageHref(n)} aria-current={n === page ? "page" : undefined} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</nav>}
     </Card></div>);
 }
