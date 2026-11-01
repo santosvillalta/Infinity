@@ -92,6 +92,12 @@ feito com qualquer pedido em andamento: o checkout decide a reserva como antes.
 **se e só se** o checkout aceita; a página do produto e a vitrine não oferecem compra do kit R-188; `addItem` recusa o kit R-188. Provas:
 `docs/evidence/r188/before.log` (falha no código atual pelo motivo certo) e `after.log`.
 
+Suítes vizinhas (`docs/evidence/r188/suites-vizinhas.log`): carrinho, checkout, checkout-ux, estoque, kits (R-135), encomenda (arq13f, arq18-acompanha-188),
+teto do visitante, vitrine, página do produto, catálogo, feed, Checkout Pro (sessões), orçamentos e R-37 — 272 testes. Ajuste: o teste B-2 do
+`r135-kit-reservation` esperava a recusa só no pedido; com o R-188 o `addItem` já recusa (o teto da peça) e o item que já estava no carrinho
+é recusado pelo pedido com mensagem clara, sem reservar. O R-37 deu "Hook timed out" uma vez com os runners do CI rodando no PC e passou 17/17
+sozinho (reexecução no fim do log).
+
 Conferência de produção (só leitura, para a coordenação): kits pelas peças com a marca e alguma peça sem a marca —
 ```sql
 SELECT k.sku AS kit, c.sku AS peca FROM products k JOIN bundle_items b ON b.bundle_product_id = k.id JOIN products c ON c.id = b.component_product_id

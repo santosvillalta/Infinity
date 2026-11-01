@@ -38,6 +38,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 - **ProductOffer** = forma de venda no site (pack de 100/500/1000, unidade). Preço vem de `channel_prices`.
 - **MarketplaceListing** = anúncio em um canal externo (título, SKU, preço e estoque **daquele canal**). SKU do ML **nunca** é o canônico; identificadores antigos ficam em `product_aliases`.
 - **Bundle** = kit de peças diferentes, com `bundle_items` (BOM). Pack da mesma peça **não** é bundle, é oferta.
+  - Kit "vender sem estoque" (R-188): uma peça só passa do livre se o kit **e** a peça aceitam encomenda. Regra única `mayExceedStock`/`sellCeiling` (`inventory.service.ts`), usada pelo checkout, carrinho, página do produto e vitrine.
 - **SalesChannel** = `site` ou `mercado_livre` (ou futuros). Tarifa de marketplace (`marketplace_fee`) e taxa de gateway (`gateway_fee`) são colunas diferentes.
 - **Order ≠ OrderItem.** Nº de pedidos = `COUNT(DISTINCT orders)`; itens = `SUM(order_items.quantity)`; ticket médio por pedido.
 
