@@ -65,8 +65,7 @@ describe("as verdades do dono valem também no TEXTO das páginas (revisão do #
     expect(src).toMatch(/conforme a lei/);
   });
   it("o título de SEO diz que o diagnóstico conta depois que o painel chega (D-10)", async () => {
-    const { readFileSync } = await import("node:fs");
-    const title = /title: "([^"]+)"/.exec(readFileSync("src/app/(storefront)/manutencao/page.tsx", "utf8"))?.[1] ?? "";
-    expect(title).toMatch(/depois que o painel chega/);
+    const { MAINTENANCE_SEO } = await import("@config/maintenance-page");
+    expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
   });
 });
