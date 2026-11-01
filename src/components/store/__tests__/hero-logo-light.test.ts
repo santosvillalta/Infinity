@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HeroLogoLight, HERO_ART_ON_PHONE } from "../hero-logo/hero-logo-light";
-import { dashFromCenter, drawLogoFrame, mountLogoLight, PATH_LEN, type LogoEnv } from "../hero-logo/logo-light";
+import { dashFromCenter, drawLogoFrame, layoutFor, mountLogoLight, PATH_LEN, type LogoEnv } from "../hero-logo/logo-light";
 
 /** contexto 2D falso: aceita qualquer chamada e conta os traços desenhados */
 function fakeCtx(counter: { strokes: number }) {
@@ -35,11 +35,21 @@ function fakeEnv(opts: { reduce: boolean; dark?: boolean }) {
 }
 
 describe("arte do topo da home — logo acendendo (2c v4)", () => {
-  it("é decoração: canvas com aria-hidden, sem texto; escondida no celular por padrão", () => {
+  it("é decoração: canvas com aria-hidden, sem texto; quadro do painel antigo e faixa baixa no celular", () => {
     const html = renderToStaticMarkup(createElement(HeroLogoLight, { className: "x" }));
-    expect(html).toMatch(/^<canvas aria-hidden="true" class="[^"]*hidden sm:block/);
+    expect(html).toMatch(/^<canvas aria-hidden="true"/);
     expect(html).not.toMatch(/>[^<]+</);
-    expect(HERO_ART_ON_PHONE).toBe(false);
+    expect(HERO_ART_ON_PHONE).toBe(true);
+    expect(html).toContain("aspect-[440/100] sm:aspect-[440/300]");
+  });
+
+  it("no celular a logo fica menor e a onda de impacto, menor e mais suave", () => {
+    const panel = layoutFor(300), strip = layoutFor(100);
+    expect(panel).toMatchObject({ w: 440, h: 300 });
+    expect(strip.scale).toBeLessThan(panel.scale);
+    expect(strip.ring).toBeLessThan(panel.ring);
+    expect(strip.ringAlpha).toBeLessThan(panel.ringAlpha);
+    expect(strip.scale * 98).toBeLessThanOrEqual(strip.h);   // a logo cabe na faixa
   });
 
   it("monta e anima: desenha o 1º quadro e agenda os próximos; ao desmontar, cancela", () => {
@@ -47,7 +57,8 @@ describe("arte do topo da home — logo acendendo (2c v4)", () => {
     const stop = mountLogoLight(canvas, env);
     expect(counter.strokes).toBeGreaterThan(0);
     expect(counter.rafs).toBe(1);
-    expect(canvas.width).toBe(1120);                 // 560 × dpr 2
+    expect(canvas.width).toBe(1120);                 // 560 px de largura na tela × dpr 2
+    expect(canvas.height).toBe(Math.round(((560 * 300) / 440) * 2));   // sem altura do CSS: formato do painel (440×300)
     stop();
     expect(counter.cancels).toBe(1);
   });
@@ -74,7 +85,7 @@ describe("arte do topo da home — logo acendendo (2c v4)", () => {
     const { env } = fakeEnv({ reduce: false });
     const scratch = { path: {} as Path2D, glowA: env.createCanvas(140, 100), glowB: env.createCanvas(140, 100), ring: env.createCanvas(280, 200),
       dots: env.createCanvas(280, 200), spark: env.createCanvas(64, 64), blur: true } as Parameters<typeof drawLogoFrame>[4];
-    for (const theme of ["dark", "light"] as const) for (let t = 0; t < 10; t += 0.37) drawLogoFrame(fakeCtx(counter), t, false, theme, scratch);
+    for (const h of [300, 100]) for (const theme of ["dark", "light"] as const) for (let t = 0; t < 10; t += 0.37) drawLogoFrame(fakeCtx(counter), t, false, theme, scratch, layoutFor(h));
     expect(counter.strokes).toBeGreaterThan(0);
   });
 });

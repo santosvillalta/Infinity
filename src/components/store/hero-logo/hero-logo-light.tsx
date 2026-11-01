@@ -1,15 +1,15 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-/** Mostrar a arte do topo também no celular (< 640 px)? Hoje não: no celular as categorias sobem (decisão de 01/11/2026).
- *  Para ligar, troque para `true` — o componente passa a aparecer e animar em qualquer largura. */
-export const HERO_ART_ON_PHONE = false;
+/** Mostrar a arte do topo também no celular (< 640 px)? Sim, pequena e discreta numa faixa baixa (decisão do dono, 01/11/2026:
+ *  "deixa essa animação pequena e de uma forma discreta no celular"). Com `false`, ela some no celular e nada é baixado. */
+export const HERO_ART_ON_PHONE = true;
 const PHONE_QUERY = "(max-width: 639px)";
 
 /**
  * Arte animada do topo da home: o ∞ da Infinity acendendo (ver `logo-light.ts`). Decoração pura (`aria-hidden`).
- * O motor (`logo-light.ts`) só é baixado no navegador, depois da primeira pintura, e só quando a arte está visível
- * pelo tamanho da tela — no celular, escondida, nada é baixado nem roda.
+ * Computador/tablet: o mesmo quadro do antigo painel de LED (440×300), à direita do título. Celular: faixa baixa (440×100).
+ * O motor (`logo-light.ts`) só é baixado no navegador, depois da primeira pintura.
  */
 export function HeroLogoLight({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -25,5 +25,6 @@ export function HeroLogoLight({ className = "" }: { className?: string }) {
     sync(); phone.addEventListener?.("change", sync);
     return () => { cancelled = true; phone.removeEventListener?.("change", sync); stop?.(); };
   }, []);
-  return <canvas ref={ref} aria-hidden="true" className={`${HERO_ART_ON_PHONE ? "block" : "hidden sm:block"} aspect-[560/400] h-auto w-full ${className}`} />;
+  const box = HERO_ART_ON_PHONE ? "block aspect-[440/100] sm:aspect-[440/300]" : "hidden aspect-[440/300] sm:block";
+  return <canvas ref={ref} aria-hidden="true" className={`${box} h-auto w-full ${className}`} />;
 }

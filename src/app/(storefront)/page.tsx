@@ -82,9 +82,9 @@ export default async function HomePage() {
               className="inline-flex min-h-9 items-center rounded-full border border-st-line bg-st-bg px-3 text-st-ink transition-colors hover:border-st-ink">{q}</Link>)}
           </div>
         </div>
-        {/* O ∞ da marca acendendo (decoração). No celular a arte sai do hero para as categorias e produtos subirem
-            (HERO_ART_ON_PHONE em hero-logo-light.tsx); a manutenção tem a sua própria. */}
-        <HeroLogoLight className="mx-auto max-w-lg lg:max-w-none" />
+        {/* O ∞ da marca acendendo (decoração), no quadro do antigo painel de LED. No celular, faixa baixa e discreta
+            (HERO_ART_ON_PHONE em hero-logo-light.tsx) para as categorias quase não descerem. */}
+        <HeroLogoLight className="mx-auto -mt-4 max-w-lg sm:mt-0 lg:max-w-none" />
       </div>
     </section>
 
