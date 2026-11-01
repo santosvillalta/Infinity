@@ -101,8 +101,8 @@ WHERE k.kind = 'bundle' AND k.bundle_stock_mode = 'from_components' AND k.allow_
 ## 9. Acompanhamento da revisão do #198 (`coordenacao/r198-revisao.md`) — BAIXAS
 | Achado | Decisão |
 |---|---|
-| B-1 — reserva com marca de encomenda conta contra os outros visitantes | **corrigido**: a soma do teto (`guestShelfHold`) ignora reservas com `allow_backorder = true` (vendidas sob encomenda, não seguram prateleira de quem compra sem conta). Teste em `arq18-reserva-visitante` |
+| B-1 — reserva com marca de encomenda conta contra os outros visitantes | **corrigido**: a soma do teto (`guestShelfHold`) ignora reservas com `allow_backorder = true` (vendidas sob encomenda, não seguram prateleira de quem compra sem conta). Teste em `arq18-reserva-visitante`; provas em `docs/evidence/r188/r198-baixas-*.log` |
 | B-2 — mensagem em unidades-base para oferta em pacote | **não feito aqui**: muda texto da loja (precisa de captura e "sim" do dono) e é cosmético; fica para o PR de ajustes do teto, como a revisão sugeriu |
-| B-3 — limitador da auditoria em memória do processo | **documentado** (comentário no código e R-180 §8): cada instância grava a sua linha e um reinício zera a janela; não ler "1 recusa = 1 linha" |
-| B-4 — consultas extras na revisão do checkout | **documentado** (R-180 §8): só leitura, sem trava; rever se a revisão passar a ser chamada a cada mudança de CEP em carrinhos grandes |
+| B-3 — limitador da auditoria em memória do processo | **documentado** (comentário no código e R-180 §9): cada instância grava a sua linha e um reinício zera a janela; não ler "1 recusa = 1 linha" |
+| B-4 — consultas extras na revisão do checkout | **documentado** (R-180 §9): só leitura, sem trava; rever se a revisão passar a ser chamada a cada mudança de CEP em carrinhos grandes |
 | B-5 — teste da auditoria dependia do rastro de outro teste | **corrigido**: o teste fixa o relógio (`Date.now`) e prova a janela — 1ª recusa grava, a 2ª dentro de 10 min não, a 3ª depois de 10 min grava |

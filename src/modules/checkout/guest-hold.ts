@@ -33,7 +33,9 @@ export async function guestShelfHold(tx: Tx | typeof db, lines: readonly GuestHo
     const p = await tx.product.findUnique({ where: { id: productId }, select: { name: true, allowBackorder: true } });
     if (!p || p.allowBackorder) continue;
     const { onHand } = await getStock(productId, tx as Tx);
-    const inDb = (await tx.stockReservation.aggregate({ where: { productId, status: ReservationStatus.active, order: { source: "site", placedWithoutAccount: true, status: "awaiting_payment" } }, _sum: { quantity: true } }))._sum.quantity ?? 0;
+    // B-1 da revisão do #198: reserva com a marca de encomenda (R-178) fica fora da soma — foi vendida sob encomenda e não ocupa a parte sem
+    // conta dos outros visitantes (a mesma regra que `guestReacquireExceeded` já aplica ao próprio pedido)
+    const inDb = (await tx.stockReservation.aggregate({ where: { productId, status: ReservationStatus.active, allowBackorder: false, order: { source: "site", placedWithoutAccount: true, status: "awaiting_payment" } }, _sum: { quantity: true } }))._sum.quantity ?? 0;
     const mine = (o.own?.get(productId) ?? 0) + (o.pending?.get(productId) ?? 0);
     const others = inDb - (o.own?.get(productId) ?? 0);
     const ceiling = Math.max(Math.floor(onHand * checkoutConfig.guestShelfHoldShare), minUnit);
@@ -55,6 +57,8 @@ export function guestHoldMessage(x: Pick<GuestHoldOver, "name" | "allowedUnits">
 /**
  * Rastro da recusa (B-4 da revisão do #189): uma linha de auditoria por produto a cada 10 min (um robô não enche a tabela), FORA da
  * transação do pedido (que é desfeita). Sem dado pessoal: só produto, físico, teto e quanto estava segurado sem conta.
+ * B-3 da revisão do #198: a janela é da MEMÓRIA do processo — cada instância (web, worker, réplica) grava a sua linha e um reinício zera a
+ * janela. Serve para calibrar `guestShelfHoldShare`; não leia "1 linha = 1 recusa".
  */
 const lastAudit = new Map<string, number>();
 export async function auditGuestHoldRefusal(over: readonly GuestHoldOver[], via: "checkout" | "payment_start") {
