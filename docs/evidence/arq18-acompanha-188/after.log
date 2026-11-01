@@ -1,0 +1,56 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-acompanha-188.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq18-acompanha-188.test.ts:46:32
+
+  43 async function triggerAccepts(reservationId: string, quantity: number) {
+  44   const ROLLBACK = new Error("rollback do teste");
+  45   const r = await db.$transaction(async (tx) => {
+→ 46     await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 356dfb98-f779-473d-91b5-51198af85911 (atual 0, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado
+M-1 quantidade diferente: recusado: ficaria negativo
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq18-acompanha-188.test.ts:46:32
+
+  43 async function triggerAccepts(reservationId: string, quantity: number) {
+  44   const ROLLBACK = new Error("rollback do teste");
+  45   const r = await db.$transaction(async (tx) => {
+→ 46     await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 356dfb98-f779-473d-91b5-51198af85911 (atual 0, movimento -1)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq18-acompanha-188.test.ts > M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado
+M-1 reserva liberada: recusado: ficaria negativo
+
+stdout | tests/db/arq18-acompanha-188.test.ts > B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto
+B-3 formulário: DomainError validation Não dá para retirar 1: o estoque físico deste produto está em -2 (vendas sob encomenda que ainda não tiveram entrada) e ficaria mais negativo. Registre primeiro a entrada da mercadoria.
+
+stdout | tests/db/arq18-acompanha-188.test.ts > B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto
+B-3 saída: O estoque físico deste produto está em -2 (vendas sob encomenda que ainda não tiveram entrada). Registre primeiro a entrada da mercadoria; depois, a saída.
+
+ ✓ tests/db/arq18-acompanha-188.test.ts (5 tests) 12682ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva ATIVA, quantidade exata → aceito (o caminho do pagamento continua) 923ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > quantidade DIFERENTE da reserva (−999 numa reserva de 2) → recusado 759ms
+   ✓ M-1 — o gatilho do físico negativo confere a reserva (ativa) e a quantidade (exata) > reserva LIBERADA (ou consumida) → recusado 721ms
+   ✓ B-5(a) — abrir o Checkout Pro com a reserva de ENCOMENDA vencida > a reserva é realocada com a marca de encomenda (sem físico) e a sessão abre com o prazo inteiro 926ms
+   ✓ B-3 — saída manual com o físico negativo (venda sob encomenda ainda sem entrada): mensagem para o dono > formulário de movimento e 'saída' do estoque respondem com ValidationError clara, sem número negativo solto 693ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  21:23:03
+   Duration  24.69s (transform 4.65s, setup 101ms, collect 10.68s, tests 12.68s, environment 0ms, prepare 484ms)
+

@@ -15,7 +15,8 @@ vi.mock("@/modules/auth/step-up", () => ({ requireStepUp: async () => undefined 
 vi.mock("@/lib/db", async () => ({ db: { product: { findUnique: async () => ({ name: "Produto X" }) }, channelPrice: { findFirst: async () => null } },
   Prisma: (await import("@/generated/prisma/client")).Prisma }));
 const talvezFalhe = async () => { if (h.fail) throw new ValidationError("Valor inválido", "x"); return { id: "x", status: "active" }; };
-vi.mock("@/modules/pricing/pricing.service", () => ({ setChannelPrice: talvezFalhe, setPriceTiers: talvezFalhe }));
+// `zeroPriceWarning` (#184): o aviso "preço zerado pela promoção" que as ações de preço leem depois de salvar — aqui, sem aviso
+vi.mock("@/modules/pricing/pricing.service", () => ({ setChannelPrice: talvezFalhe, setPriceTiers: talvezFalhe, zeroPriceWarning: async () => null }));
 vi.mock("@/modules/categories/categories.service", () => ({ createCategory: talvezFalhe, updateCategory: talvezFalhe, deleteCategory: talvezFalhe }));
 vi.mock("@/modules/brands/brands.service", () => ({ createBrand: talvezFalhe, updateBrand: talvezFalhe, deleteBrand: talvezFalhe }));
 vi.mock("@/modules/promotions/promotions.service", () => ({ pausePromotion: talvezFalhe, endPromotion: talvezFalhe, unschedulePromotion: talvezFalhe,

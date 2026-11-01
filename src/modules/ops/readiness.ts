@@ -9,6 +9,7 @@ import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.ser
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
 import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
+import { listZeroedOffers } from "@/modules/pricing/pricing.service";
 import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 import { requiresMfa } from "@/modules/auth/admin-security-rules";
 import { readdirSync } from "node:fs";
@@ -340,10 +341,13 @@ async function catalogChecks(): Promise<Check[]> {
   const semMedidas = vendaveis.filter((p) => !p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm).map((p) => p.sku);
   const semEstoque = vendaveis.filter((p) => p.stockOnHandCached <= 0 && !p.allowBackorder).map((p) => p.sku);
   const prontos = vendaveis.filter((p) => p.status === "active" && p.channelPrices.length && p.images.length && (p.shortDescription || p.descriptionHtml) && p.weightGrams && p.heightMm && p.widthMm && p.lengthMm && (p.stockOnHandCached > 0 || p.allowBackorder));
+  const zerados = await listZeroedOffers();   // M-3 (revisão do #184): o que o piso de preço tirou da venda
   const lista = (xs: string[]) => (xs.length ? xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "") : "");
   return [
     { id: "CATALOG_READY", area: "catálogo", label: "Produtos prontos para vender", status: prontos.length > 0 ? "READY" : "BLOCKED", detail: prontos.length > 0 ? `${prontos.length} produto(s) com preço, estoque, foto, descrição e medidas` : `nenhum produto ativo comercialmente completo (ativos: ${ativos.length}, rascunhos: ${candidatos.length - ativos.length})`, ref: "B16/B12/A2/A8" },
     { id: "CATALOG_PRICES", area: "catálogo", label: "Preços do site", status: semPreco.length ? "WARNING" : "READY", detail: semPreco.length ? `${semPreco.length} produto(s) sem preço: ${lista(semPreco)}` : "todos os produtos têm preço", ref: "B16" },
+    { id: "CATALOG_ZERO_PRICES", area: "catálogo", label: "Preços zerados (fora da venda)", status: zerados.length ? "WARNING" : "READY",
+      detail: zerados.length ? `${zerados.length} opção(ões) com preço final R$ 0,00, fora da venda (sob consulta): ${lista([...new Set(zerados.map((z) => z.sku))])} — ${zerados.some((z) => z.reason === "promotion") ? "promoção maior que o preço (ajuste o preço ou a promoção)" : "preço gravado em zero (defina o preço)"}` : "nenhuma", ref: "R-179" },
     { id: "CATALOG_STOCK", area: "catálogo", label: "Estoque físico", status: semEstoque.length ? "WARNING" : "READY", detail: semEstoque.length ? `${semEstoque.length} sem estoque físico: ${lista(semEstoque)}` : "ok", ref: "A8" },
     { id: "CATALOG_IMAGES", area: "catálogo", label: "Fotos e descrições", status: semFoto.length || semDescricao.length ? "WARNING" : "READY", detail: [semFoto.length ? `${semFoto.length} sem foto: ${lista(semFoto)}` : "", semDescricao.length ? `${semDescricao.length} sem descrição: ${lista(semDescricao)}` : ""].filter(Boolean).join(" · ") || "ok", ref: "B12" },
     { id: "CATALOG_DIMENSIONS", area: "frete", label: "Peso e medidas para frete", status: semMedidas.length ? "WARNING" : "READY", detail: semMedidas.length ? `${semMedidas.length} sem medidas: ${lista(semMedidas)}` : "ok", ref: "A2" },

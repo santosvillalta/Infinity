@@ -8,7 +8,7 @@ import { revalidateStore } from "@/lib/store-revalidate";
 import { fromDecimal } from "@/lib/money";
 import { db } from "@/lib/db";
 import * as P from "@/modules/products/products.service";
-import { setChannelPrice } from "@/modules/pricing/pricing.service";
+import { setChannelPrice, zeroPriceWarning } from "@/modules/pricing/pricing.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
@@ -16,10 +16,10 @@ import { productStatusLabels } from "@config/labels";
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
 /** `loja`: a ação muda o que a loja mostra (estoque, kit, preço, publicação, fotos, textos) — renova as páginas da loja SÓ se deu certo. */
-const back = (id: string, tab: string, r: { error?: string }, ok: string, loja = true) => {
+const back = (id: string, tab: string, r: { error?: string }, ok: string, loja = true, warning?: string) => {
   revalidatePath(`/admin/produtos/${id}`); revalidatePath("/admin/produtos");
   if (loja && !r.error) revalidateStore();
-  backWith(`/admin/produtos/${id}?aba=${tab}`, r, ok);
+  backWith(`/admin/produtos/${id}?aba=${tab}`, r, ok, warning);
 };
 const tabOf = (fd: FormData, fallback: string) => String(fd.get("$tab") || fallback);
 
@@ -107,7 +107,8 @@ export async function setOfferPriceAction(fd: FormData) {
       promoPriceCents: current?.promoPriceCents, promoStartsAt: current?.promoStartsAt, promoEndsAt: current?.promoEndsAt,
       wholesalePriceCents: current?.wholesalePriceCents, wholesaleMinQty: current?.wholesaleMinQty });
   });
-  back(id, "venda", r, "Preço salvo. O histórico de preços foi registrado.");
+  // RG-3: promoção vigente que zera o preço salvo = aviso (a opção sai da venda, sob consulta)
+  back(id, "venda", r, "Preço salvo. O histórico de preços foi registrado.", true, r.error ? undefined : await zeroPriceWarning(offerId).then((w) => (w ? `Preço salvo, mas atenção: ${w}` : undefined), () => undefined));
 }
 
 export async function adjustStockAction(fd: FormData) {

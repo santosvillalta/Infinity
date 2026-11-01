@@ -3,6 +3,11 @@ export const checkoutConfig = {
   /** Tempo que uma reserva de estoque vive sem pagamento aprovado. */
   reservationTtlMinutes: 30,
   /**
+   * R-180 (docs/03-funcionalidades/R-180_R-181_RESERVA_VISITANTE_TOTAL_ZERO.md): pedidos SEM CONTA não pagos seguram, juntos, no máximo
+   * esta fração do físico de cada produto de prateleira (sempre ao menos uma unidade de venda). `1` desliga.
+   */
+  guestShelfHoldShare: 0.5,
+  /**
    * Lembrete de pagamento por e-mail (decisão do dono, 12/10/2026; docs/04-pagamentos/LEMBRETE_PAGAMENTO.md): UM e-mail quando
    * faltam entre `leadMinutes` e `minMinutesLeft` para o fim da reserva; nunca para pedido com menos de `minOrderAgeMinutes`.
    */
