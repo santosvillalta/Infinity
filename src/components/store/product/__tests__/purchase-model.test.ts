@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableText, etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "../purchase-model";
+import { availableText, deliveryPromise, etaLabel, formatZipInput, MAX_QUANTITY, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "../purchase-model";
 
 describe("página de produto — quantidade (ajuda; o servidor é a autoridade)", () => {
   it("ajusta ao mínimo e ao passo", () => {
@@ -57,6 +57,14 @@ describe("página de produto — preço e frete", () => {
     expect(etaLabel(null, false)).toBeNull();
     expect(etaLabel(1, false)).toBe("até 1 dia útil");
     expect(etaLabel(5, true)).toBe("até 5 dias úteis (estimativa)");
+    // R-183: despacho + transporte; sem despacho, o texto de antes; retirada; frete sem prazo; nada inventado
+    // M2 da revisão do #190: com despacho, o total é SEMPRE "prazo estimado" (o prazo da transportadora não é da loja), venha ou não marcado
+    expect(deliveryPromise(15, 3, false)).toBe("até 18 dias úteis depois do pagamento, prazo estimado (despacho em até 15 dias úteis + entrega em até 3 dias úteis)");
+    expect(deliveryPromise(1, 0, true)).toBe("até 1 dia útil depois do pagamento, prazo estimado (despacho em até 1 dia útil + entrega no mesmo dia do envio)");
+    expect(deliveryPromise(null, 3, false)).toBe("até 3 dias úteis");
+    expect(deliveryPromise(15, null, false, true)).toBe("pronto para retirar em até 15 dias úteis depois do pagamento");
+    expect(deliveryPromise(15, null, false)).toBe("despacho em até 15 dias úteis depois do pagamento");
+    expect(deliveryPromise(null, null, false)).toBeNull();
     expect(formatZipInput("01310100")).toBe("01310-100");
     expect(formatZipInput("0131a0-1009999")).toBe("01310-100");
   });

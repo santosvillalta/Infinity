@@ -43,6 +43,13 @@ describe("24B.2 — situação do pedido para o cliente", () => {
     expect(deadlineText(c)).toBeNull();
     expect(deadlineText({ ...base, shippingSelected: { etaDays: null } })).toBeNull();
     expect(deadlineText(base)).toMatch(/Até 3 dias úteis/);
+    // R-183: antes do envio, despacho + transporte; enviado → só o transporte; despacho sem prazo de frete → só o despacho
+    const disp: ViewInput = { ...base, status: "paid", shippingSelected: { etaDays: 3, dispatchDays: 15 } };
+    expect(deadlineText(disp)).toBe("Despacho em até 15 dias úteis após o pagamento; entrega estimada em até 3 dias úteis após o envio (prazos informados na compra)");
+    // M1 da revisão do #190: retirada fala em "pronto para retirar" (a palavra do checkout), nunca "despacho"
+    expect(deadlineText({ ...disp, shippingSelected: { provider: "pickup", etaDays: null, dispatchDays: 15 } })).toBe("Pronto para retirar em até 15 dias úteis após o pagamento (prazo informado na compra)");
+    expect(deadlineText({ ...disp, status: "shipped" })).toBe("Até 3 dias úteis após o envio (prazo informado na compra)");
+    expect(deadlineText({ ...disp, shippingSelected: { etaDays: null, dispatchDays: 1 } })).toBe("Despacho em até 1 dia útil após o pagamento (prazos informados na compra)");
   });
   it("itens pelo snapshot: pacotes × embalagem e total físico; unitário conta unidades", () => {
     expect(itemLine({ quantity: 2, packQtySnapshot: 500, offerLabelSnapshot: "500 unidades" })).toEqual({ qty: "2 pacotes × 500 unidades", units: "1.000 unidades" });

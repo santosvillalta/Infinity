@@ -11,7 +11,7 @@ import { PaymentBox } from "@/components/store/payment-box";
 import { CheckoutProBox } from "@/components/store/checkout-pro-box";
 import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.service";
 import { ReturnNotice } from "@/components/store/product/return-notice";
-import { formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
+import { deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
 import { orderLinkAfterSalesView } from "@/modules/after-sales/after-sales.service";
 import { AfterSalesActions, ReturnHowTo } from "@/components/store/account/after-sales-ui";
@@ -46,7 +46,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
-  const shipping = order.shippingSelected as { displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted" } | null;
+  const shipping = order.shippingSelected as { provider?: string; displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted"; etaDays?: number | null; estimated?: boolean; dispatchDays?: number | null } | null;
   const at = (d: Date) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   return (<div className="mx-auto max-w-2xl">
     <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Pedido confirmado.</p>
@@ -83,6 +83,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(order.subtotalCents)}</dd></div>
         {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {order.couponCode})</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
         <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
+        {/* R-183: o prazo prometido na revisão (despacho + transporte), gravado no pedido; pedido antigo sem despacho não mostra linha nova */}
+        {/* B6/B8 da revisão do #190: só enquanto o prazo ainda corre (enviado → só o transporte; entregue/cancelado/estornado → nada); `div`, não `p`, dentro do `dl` */}
+        {shipping?.dispatchDays && !["delivered", "cancelled", "refunded"].includes(order.status) ? <div className="text-sm text-st-muted">Prazo: {order.status === "shipped"
+          ? etaLabel(shipping.etaDays ?? null, true) ?? "informado no rastreio"
+          : deliveryPromise(shipping.dispatchDays, shipping.etaDays ?? null, shipping.estimated ?? false, shipping.provider === "pickup")}</div> : null}
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(order.totalCents)}</dd></div>
       </dl>
       <FiscalNotice whatsappUrl={contact.whatsappUrl} className="mt-4 border-t border-st-line pt-4" />

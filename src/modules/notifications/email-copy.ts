@@ -28,6 +28,8 @@ export type OrderCopyInput = {
   etaDays?: number | null;
   /** Prazo de despacho (dias úteis): o maior entre os itens (do produto ou o padrão da loja) — o mesmo que a página do produto mostra. */
   dispatchDays?: number | null;
+  /** Retirada na loja (`shippingSelected.provider === "pickup"`): o prazo é "pronto para retirar", sem envio (M1 da revisão do #190). */
+  pickup?: boolean;
   /** Página de Atendimento do site. */
   supportUrl: string;
 };
@@ -35,6 +37,15 @@ export type OrderCopyInput = {
 const bold = (text: string) => ({ b: text });
 const para = (...text: (string | { b: string })[]): EmailBlock => ({ kind: "p", text });
 const days = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
+/**
+ * R-183: a frase do prazo prometido no checkout, igual em todos os e-mails. Retirada: "pronto para retirada" (sem envio); entrega: despacho
+ * + transporte, com o transporte como estimativa da transportadora (M1 e M2 da revisão do #190).
+ */
+function promiseText(dispatchDays: number, etaDays: number | null | undefined, pickup = false) {
+  if (pickup) return `o pedido fica pronto para retirada na loja em até ${days(dispatchDays)} depois da confirmação do pagamento.`;
+  const transport = etaDays == null ? "." : etaDays === 0 ? ", e a entrega é no mesmo dia do envio." : `, e a entrega leva até ${days(etaDays)} depois do envio (prazo estimado pela transportadora).`;
+  return `o pedido é despachado em até ${days(dispatchDays)} depois da confirmação do pagamento${transport}`;
+}
 
 /** "Onde pedir ajuda": só a página de Atendimento do site (o rodapé leva os contatos de Empresa, quando o e-mail pode ter). */
 export const helpBlock = (supportUrl: string): EmailBlock => para(`Ficou com alguma dúvida? Fale com a gente pela página de Atendimento: ${supportUrl}`);
@@ -77,6 +88,8 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       before: [
         para(bold("Falta só o pagamento."), " Para pagar, abra o pedido pelo botão abaixo e escolha pagar com o Mercado Pago (cartão ou Pix): o pagamento acontece na página do Mercado Pago e a loja não recebe os dados do seu cartão."),
         para(bold("Por quanto tempo os itens ficam separados?"), ` Por ${checkoutConfig.reservationTtlMinutes} minutos a partir do pedido. Se esse prazo passar sem o pagamento, os itens voltam para a venda; se você pagar depois, conferimos se ainda temos tudo e, se faltar algum item, falamos com você antes de enviar.`),
+        // R-183: o prazo prometido no checkout é despacho + transporte — o e-mail repete os dois, nunca só o da transportadora
+        ...(o.dispatchDays ? [para(bold("Prazo:"), ` ${promiseText(o.dispatchDays, o.etaDays, o.pickup)}`)] : []),
       ],
       after: [para(bold("E depois?"), " Quando o pagamento for confirmado, você recebe um e-mail de confirmação, nós preparamos o pedido e avisamos de novo quando ele for enviado, com o código de rastreio."), help],
     };
@@ -84,7 +97,8 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       intro: "Seu pagamento foi aprovado. Já vamos preparar o envio.",
       before: [
         para(bold("O que acontece agora:"), " nossa equipe separa e embala o pedido e registra o envio. Quando ele for enviado, você recebe outro e-mail, com o código de rastreio."),
-        ...(o.dispatchDays ? [para(`O envio é feito em até ${days(o.dispatchDays)} (o prazo de despacho informado na página do produto).`)] : []),
+        // B1 da revisão do #190: o MESMO prazo do "pedido recebido" (despacho + entrega), não só o despacho
+        ...(o.dispatchDays ? [para(bold("Prazo informado na compra:"), ` ${promiseText(o.dispatchDays, o.etaDays, o.pickup)}`)] : []),
         para(bold("Você precisa fazer algo?"), " Não. Guarde este e-mail e acompanhe o andamento pelo botão abaixo. Não é preciso pagar de novo."),
       ],
       after: [help],
