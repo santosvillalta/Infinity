@@ -42,11 +42,21 @@ export function maxOrderableQuantity(i: { availableBaseUnits: number; packQty: n
  * número NÃO sai do servidor (`maxQuantity` null, `plenty` true). Sem teto de compra (encomenda) não há número nem "em estoque". O servidor continua
  * recusando o que passa do estoque real (`assertAddable`): acima do teto o "+" não para sozinho, quem passar do real recebe a recusa de sempre.
  */
-export function publicStockView(realMax: number | null, threshold: number): { maxQuantity: number | null; plenty: boolean } {
+export function publicStockView(realMax: number | null, availableBaseUnits: number, threshold: number): { maxQuantity: number | null; plenty: boolean } {
   if (realMax == null) return { maxQuantity: null, plenty: false };
-  const t = Number.isFinite(threshold) && threshold >= 0 ? Math.floor(threshold) : STOCK_DISPLAY_THRESHOLD_DEFAULT;
-  return realMax <= t ? { maxQuantity: realMax, plenty: false } : { maxQuantity: null, plenty: true };
+  return showStockNumber(availableBaseUnits, threshold) ? { maxQuantity: realMax, plenty: false } : { maxQuantity: null, plenty: true };
 }
+/**
+ * "Pouco" ou "muito" é decisão do PRODUTO, em UNIDADES BASE (o que o dono cadastrou), igual para todas as ofertas dele: com 9.999 unidades cadastradas,
+ * a oferta de 1.000 não pode mostrar "9 pacotes" (número derivado do fictício). Até o teto o número aparece; acima, nenhum número sai em lugar nenhum
+ * (nem nas recusas do servidor: `assertAddable`/`getCart` usam esta mesma regra).
+ */
+export function showStockNumber(availableBaseUnits: number, threshold: number): boolean {
+  const t = Number.isFinite(threshold) && threshold >= 0 ? Math.floor(threshold) : STOCK_DISPLAY_THRESHOLD_DEFAULT;
+  return availableBaseUnits <= t;
+}
+/** Recusa por falta de estoque SEM número (estoque acima do teto): o valor cadastrado, que pode ser fictício, não aparece. */
+export const SHORTAGE_NO_NUMBER = "Não temos essa quantidade disponível agora. Peça uma quantidade menor ou fale com a equipe.";
 /** Teto padrão do "mostrar o número" (unidades ou pacotes da oferta). Configurável em Painel → Estoque (`store.stock_display_threshold`). */
 export const STOCK_DISPLAY_THRESHOLD_DEFAULT = 20;
 

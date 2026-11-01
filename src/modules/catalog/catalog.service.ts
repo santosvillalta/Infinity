@@ -278,7 +278,7 @@ export async function getPublicProductPage(slug: string) {
       offer: { packQty: o.packQty, minQty: o.minQty, isActive: true }, hasPrice: price !== null });
     // só onde há compra: oferta sob consulta/sem preço/inativa não expõe número (estoque de item "sob consulta" é informação comercial)
     const realMax = availability === "quote_only" ? null : maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, allowBackorder: internal?.allowBackorder ?? false });
-    const { maxQuantity, plenty: plentyInStock } = publicStockView(realMax, displayThreshold);   // pouco estoque: o número real; muito: só "em estoque"
+    const { maxQuantity, plenty: plentyInStock } = publicStockView(realMax, stock.available, displayThreshold);   // pouco estoque: o número real; muito: só "em estoque"
     return { id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, isDefault: o.isDefault, price, availability, purchasable: offerPurchasable(availability), maxQuantity, plentyInStock };
   }));
   // selo da página: a MESMA regra do cartão (`publicAvailability`), com o mesmo retrato do estoque das ofertas acima

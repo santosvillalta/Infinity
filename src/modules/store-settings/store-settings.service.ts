@@ -171,7 +171,8 @@ export async function setStockDisplayThreshold(user: SessionUser, raw: unknown) 
   if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) throw new ValidationError("Informe um número inteiro.", "threshold");
   const parsed = stockDisplaySchema.safeParse(raw);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Valor inválido.", "threshold");
-  if (!(await db.setting.findUnique({ where: { key: STOCK_DISPLAY_KEY } }))) await db.setting.create({ data: { key: STOCK_DISPLAY_KEY, value: STOCK_DISPLAY_THRESHOLD_DEFAULT, type: "number", group: "store", label: "Estoque na loja: mostrar o número até" } });
+  // upsert: duas primeiras gravações ao mesmo tempo não colidem (L-1 da revisão do #196)
+  await db.setting.upsert({ where: { key: STOCK_DISPLAY_KEY }, update: {}, create: { key: STOCK_DISPLAY_KEY, value: STOCK_DISPLAY_THRESHOLD_DEFAULT, type: "number", group: "store", label: "Estoque na loja: mostrar o número até" } });
   await updateSetting(user, STOCK_DISPLAY_KEY, parsed.data);
   return { threshold: parsed.data };
 }

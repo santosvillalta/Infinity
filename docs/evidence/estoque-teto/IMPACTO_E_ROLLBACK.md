@@ -34,3 +34,12 @@ texto, > 100.000, vazio) e permissão. `publicStockView` e `stockLabel` com test
 
 ## Rollback
 Reverter o commit: volta a mostrar o número sempre (como no #173). A linha `store.stock_display_threshold` fica no banco, sem uso (inofensiva).
+
+## Revisão do #196 (correção obrigatória) — o que foi corrigido
+- **B-1 (bloqueante):** a recusa do servidor (`assertAddable`, usada ao adicionar e ao alterar a quantidade) NÃO diz mais o número acima do teto: "Não temos essa quantidade disponível agora. Peça uma quantidade menor ou fale com a equipe." Até o teto continua com o número ("Só temos estoque para N…").
+- **A-1:** o mesmo no carrinho montado (`getCart`): acima do teto a mensagem é a genérica e **não há** "Ajustar para N" (nem sugestão que revele o máximo). Abaixo do teto, com número e sugestão como no #173.
+- **A-2 (decisão):** "pouco/muito" é do PRODUTO, em **unidades base** (o que o dono cadastrou), igual para todas as ofertas (`showStockNumber(disponível em unidades, teto)`). Com 9.999 un., a oferta de 1.000 não mostra "9 pacotes" nem a de 500 "19 pacotes": nenhuma número derivado sai. O teto no painel passa a dizer "unidades do produto".
+- **M-1:** as mensagens do `checkout.service` (linhas ~436 e ~481) estão em `placeOrderFromQuote`, a conversão de orçamento feita pela EQUIPE no painel — não chegam ao cliente. O checkout do cliente (`placeOrder`) usa texto genérico. Não mexi (e evitei tocar em checkout.service com o #188 em curso).
+- **M-2 (documentado):** o selo "Poucas unidades" segue a regra própria dele (`max(estoque mínimo, 3)`); com o teto abaixo disso (ex.: 0) a página pode mostrar "Em estoque" ao lado do selo. É coerente com o pedido ("0 = nunca mostrar o número"); o painel avisa no texto do campo.
+- **L-1** gravação com `upsert` (duas primeiras gravações simultâneas não colidem). **L-3** sem `settings.write` o painel mostra só o valor atual, sem o formulário. **L-4 (limite conhecido):** quem tenta quantidades altas descobre o estoque aproximado por tentativa e erro (busca binária pelas recusas, que agora são genéricas). Isso é inerente a "o servidor recusa o excesso"; aceito.
+- **M-3:** testes novos em `tests/db/arq15-estoque-teto.test.ts` (12): oferta em pacote com 9.999 un.; recusas sem número (adicionar e alterar); aviso e sugestão do carrinho sem número acima do teto e COM número abaixo; unitários da regra por unidades base. CI ainda por rodar.

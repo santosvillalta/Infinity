@@ -16,12 +16,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <PageHeader title="Estoque" description="Disponível = em mãos − reservado para pedidos. Kits mostram o mínimo entre os componentes. O estoque anunciado no Mercado Livre não entra aqui." />
     <PageFeedback sp={sp} />
     <Section title="Estoque na loja" description="Quando você não sabe quanto o fornecedor tem e cadastra um número alto, a loja não deve anunciar esse número. Aqui você escolhe até quantas unidades a loja mostra o número exato (“3 unidades disponíveis”). Acima disso, mostra só “Em estoque”.">
-      <form action={stockDisplayAction} className="grid max-w-xl gap-3">
+      {!user.permissions.includes("settings.write") ? <p className="text-sm">Hoje a loja mostra o número de unidades até <b>{threshold.toLocaleString("pt-BR")}</b>. Só quem pode alterar as configurações da loja muda esse valor.</p>
+      : <form action={stockDisplayAction} className="grid max-w-xl gap-3">
         <ImpactPanel action="stock.display_threshold" compact />
-        <FieldLabel label="Mostrar o número de unidades até" hint="Padrão 20. Use 0 para nunca mostrar o número (só “Em estoque”).">
+        <FieldLabel label="Mostrar o número de unidades até" hint="Vale para o estoque total do produto, em unidades. Padrão 20. Use 0 para nunca mostrar o número (só “Em estoque”). O selo “Poucas unidades” da loja segue a regra própria dele.">
           <Input name="threshold" type="number" min={0} max={100000} step={1} inputMode="numeric" required defaultValue={threshold} className="max-w-40" /></FieldLabel>
         <div><Button type="submit">Salvar</Button></div>
-      </form>
+      </form>}
     </Section>
     <form><Toolbar>
       <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Produto ou código" /></FieldLabel>

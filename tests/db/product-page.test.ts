@@ -33,6 +33,9 @@ let pixSlug = ""; let rcvSlug = ""; let dhSlug = "";
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed(); clearShippingCache();
+  // estes testes cobrem o TETO do seletor (a conta do servidor), não o "só em estoque": o teto de exibição vai alto para o número aparecer
+  await db.setting.upsert({ where: { key: "store.stock_display_threshold" }, update: { value: 1_000_000 }, create: { key: "store.stock_display_threshold", value: 1_000_000, type: "number", group: "store", label: "teste" } });
+
   pixSlug = (await publish("PIX-P39-OUT", [[100, 4975], [1000, 34935]])).slug;
   rcvSlug = (await publish("RCV-MRV208N", [[1, 30000]])).slug;
   dhSlug = (await publish("RCV-DH7508", [[1, 25000]])).slug;
