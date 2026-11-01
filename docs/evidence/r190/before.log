@@ -1,0 +1,182 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r190-frete-gratis-teto.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90
+cotação com R$ 199,00: [
+  [ 'Correios PAC', 2450, 'quoted', '' ],
+  [ 'Correios SEDEX', 3890, 'quoted', '' ]
+]
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts (9 tests | 7 failed) 15492ms
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90 453ms
+     → expected { providerId: 'melhorenvio', …(6) } to match object { priceCents: +0, …(2) }
+(5 matching properties omitted from actual)
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > revisão, pedido e Checkout Pro batem: frete R$ 8,90, total R$ 207,90; o pedido guarda o abatimento 501ms
+     → expected [ 3890, 23790 ] to deeply equal [ 890, 20790 ]
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > PAC grátis pelo teto: pedido com frete R$ 0,00 marcado 'free' (frete grátis de verdade) 1270ms
+     → expected [ 2450, 22350 ] to deeply equal [ +0, 19900 ]
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis 76ms
+     → setFreeShipping is not a function
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > o dono muda o teto entre a revisão e o 'Finalizar' → recusa 'frete mudou', nada gravado 577ms
+     → setFreeShipping is not a function
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > cupom de frete grátis: com o PAC já grátis o cupom não é gasto; no SEDEX ele zera a diferença (R$ 8,90) 2083ms
+     → expected [ +0, 'FRETEC82D' ] to deeply equal [ +0, null ]
+   × R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > Melhor Envio fora → tabela: faixa de R$ 50,00 com pedido de R$ 199,00 → o cliente paga R$ 20,00 (antes saía inteira grátis) 305ms
+     → expected { providerId: 'internal_table', …(7) } to match object { priceCents: 2000, …(2) }
+(6 matching properties omitted from actual)
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > sem cotação nenhuma: continua 'a combinar'/bloqueado — nunca vira grátis pelo teto 335ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90
+AssertionError: expected { providerId: 'melhorenvio', …(6) } to match object { priceCents: +0, …(2) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "priceCents": 0,
+-   "priceStatus": "free",
+-   "storeSubsidyCents": 2450,
++   "priceCents": 2450,
++   "priceStatus": "quoted",
+  }
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:58:58
+     56|     const q = await Ship.quoteShipping(ZIP, packages, subtotalCents);
+     57|     console.log("cotação com R$ 199,00:", q.options.map((o) => [o.disp…
+     58|     expect(q.options.find((o) => o.serviceCode === "1")).toMatchObject…
+       |                                                          ^
+     59|     expect(q.options.find((o) => o.serviceCode === "2")).toMatchObject…
+     60|     expect(q.options.find((o) => o.serviceCode === "2")!.note).toConta…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > revisão, pedido e Checkout Pro batem: frete R$ 8,90, total R$ 207,90; o pedido guarda o abatimento
+AssertionError: expected [ 3890, 23790 ] to deeply equal [ 890, 20790 ]
+
+- Expected
++ Received
+
+  Array [
+-   890,
+-   20790,
++   3890,
++   23790,
+  ]
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:66:52
+     64|     const t = await cart(4);
+     65|     const { r, expected } = await reviewed(t, "melhorenvio:2");
+     66|     expect([r.shipping!.priceCents, r.totalCents]).toEqual([890, 19_90…
+       |                                                    ^
+     67|     const o = await placeOrder(t, null, form("melhorenvio:2", expected…
+     68|     const order = await db.order.findUniqueOrThrow({ where: { id: o.or…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > PAC grátis pelo teto: pedido com frete R$ 0,00 marcado 'free' (frete grátis de verdade)
+AssertionError: expected [ 2450, 22350 ] to deeply equal [ +0, 19900 ]
+
+- Expected
++ Received
+
+  Array [
+-   0,
+-   19900,
++   2450,
++   22350,
+  ]
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:84:53
+     82|     const o = await placeOrder(t, null, form("melhorenvio:1", expected…
+     83|     const order = await db.order.findUniqueOrThrow({ where: { id: o.or…
+     84|     expect([order.shippingCents, order.totalCents]).toEqual([0, 19_900…
+       |                                                     ^
+     85|     expect(order.shippingSelected).toMatchObject({ priceStatus: "free"…
+     86|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis
+TypeError: setFreeShipping is not a function
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:96:21
+     94| 
+     95|   it("teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50…
+     96|     await ShipAdmin.setFreeShipping(admin, { freeAboveCents: 15_000, c…
+       |                     ^
+     97|     expect((await ShipAdmin.getShippingSettings(admin)).freeShipping).…
+     98|     expect(await db.auditLog.count({ where: { action: "setting.updated…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > o dono muda o teto entre a revisão e o 'Finalizar' → recusa 'frete mudou', nada gravado
+TypeError: setFreeShipping is not a function
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:113:21
+    111|     const t = await cart(4);
+    112|     const { expected } = await reviewed(t, "melhorenvio:2");
+    113|     await ShipAdmin.setFreeShipping(admin, { freeAboveCents: 15_000, c…
+       |                     ^
+    114|     const before = await db.order.count();
+    115|     const e = await placeOrder(t, null, form("melhorenvio:2", expected…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > cupom de frete grátis: com o PAC já grátis o cupom não é gasto; no SEDEX ele zera a diferença (R$ 8,90)
+AssertionError: expected [ +0, 'FRETEC82D' ] to deeply equal [ +0, null ]
+
+- Expected
++ Received
+
+  Array [
+    0,
+-   null,
++   "FRETEC82D",
+  ]
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:127:47
+    125|     const a = await placeOrder(t1, null, form("melhorenvio:1"));
+    126|     const oa = await db.order.findUniqueOrThrow({ where: { id: a.order…
+    127|     expect([oa.shippingCents, oa.couponCode]).toEqual([0, null]);
+       |                                               ^
+    128|     const t2 = await cart(4); await Cart.applyCoupon(t2, code);
+    129|     const b = await placeOrder(t2, null, form("melhorenvio:2"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > Melhor Envio fora → tabela: faixa de R$ 50,00 com pedido de R$ 199,00 → o cliente paga R$ 20,00 (antes saía inteira grátis)
+AssertionError: expected { providerId: 'internal_table', …(7) } to match object { priceCents: 2000, …(2) }
+(6 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "priceCents": 2000,
+-   "priceStatus": "quoted",
+-   "storeSubsidyCents": 3000,
++   "priceCents": 0,
++   "priceStatus": "free",
+  }
+
+ ❯ tests/db/r190-frete-gratis-teto.test.ts:140:70
+    138|     const { packages, subtotalCents } = await Ship.packagesForCart(t);
+    139|     const q = await Ship.quoteShipping(ZIP, packages, subtotalCents);
+    140|     expect(q.options.find((o) => o.providerId === "internal_table")).t…
+       |                                                                      ^
+    141|     expect(q.options.find((o) => o.providerId === "pickup") ?? { price…
+    142|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 2 passed (9)
+   Start at  12:10:02
+   Duration  32.08s (transform 5.10s, setup 97ms, collect 15.13s, tests 15.49s, environment 1ms, prepare 535ms)
+

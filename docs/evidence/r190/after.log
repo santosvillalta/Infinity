@@ -1,0 +1,32 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r190-frete-gratis-teto.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r190-frete-gratis-teto.test.ts > R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90
+cotação com R$ 199,00: [
+  [ 'Correios PAC', 0, 'free', 'Frete grátis para este pedido' ],
+  [
+    'Correios SEDEX',
+    890,
+    'quoted',
+    'A loja paga R$ 30,00 deste frete'
+  ]
+]
+
+ ✓ tests/db/r190-frete-gratis-teto.test.ts (9 tests) 12532ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > pedido de R$ 199,00 com Melhor Envio: PAC (R$ 24,50) Grátis; SEDEX (R$ 38,90) → o cliente paga R$ 8,90 412ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > revisão, pedido e Checkout Pro batem: frete R$ 8,90, total R$ 207,90; o pedido guarda o abatimento 1184ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > PAC grátis pelo teto: pedido com frete R$ 0,00 marcado 'free' (frete grátis de verdade) 755ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > teto editável no painel (com auditoria): R$ 10,00 → PAC R$ 14,50 e SEDEX R$ 28,90; teto 0 → sem abatimento; vazio no 'a partir de' → sem frete grátis 334ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > o dono muda o teto entre a revisão e o 'Finalizar' → recusa 'frete mudou', nada gravado 542ms
+   ✓ R-190 — a loja paga até R$ 30,00 do frete a partir de R$ 150,00 > cupom de frete grátis: com o PAC já grátis o cupom não é gasto; no SEDEX ele zera a diferença (R$ 8,90) 1070ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  12:17:50
+   Duration  25.10s (transform 4.40s, setup 73ms, collect 11.84s, tests 12.53s, environment 0ms, prepare 202ms)
+
