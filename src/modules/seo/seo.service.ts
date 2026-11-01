@@ -161,7 +161,7 @@ function cutTitle(text: string, max: number) {
 }
 
 /**
- * Encurta o NOME do produto para o `<title>`, sem inventar palavra (o nome inteiro continua no `<h1>` e no JSON-LD):
+ * Encurta o NOME do produto para o título da página (title), sem inventar palavra (o nome inteiro continua no título principal (h1) e no JSON-LD):
  * 1. cabendo em `max`, fica como está;
  * 2. senão corta o fim em palavra inteira (sem reticências — o Google põe as dele) quando o que sai é só enfeite;
  * 3. se o fim cortado tem modelo, número, marca ou ambiente ("1921 Outdoor", "12 Hub75e"), tira em vez disso as palavras
