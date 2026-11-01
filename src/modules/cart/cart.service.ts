@@ -96,7 +96,7 @@ export async function getCart(token: string, customerId: string | null = null): 
 
     // R-188: o que bloqueia sai do teto do CHECKOUT (`sellCeiling`: kit pelas peças → a regra da peça), não só da marca do item — antes o
     // carrinho liberava o kit marcado com peça sem a marca e o checkout recusava em laço. O rótulo continua saindo do físico
-    const stock = await getSellableStock(p.id);
+    const stock = await getSellableStock(p.id, db, p.allowBackorder);
     const ceiling = stock.ceiling ?? Infinity;
     const needed = item.quantity * offer.packQty;
     let availabilityLabel: CartLine["availabilityLabel"] = "Disponível";
@@ -120,7 +120,8 @@ export async function getCart(token: string, customerId: string | null = null): 
       quantity: item.quantity, unitPriceCents, regularUnitPriceCents: regular, onSale: unitPriceCents !== null && regular !== null && unitPriceCents < regular,
       lineTotalCents: purchasable ? unitPriceCents! * item.quantity : 0,
       minQty: offer.minQty, qtyStep: offer.qtyStep, availabilityLabel, purchasable, problems,
-      maxQuantity: shownStock.maxQuantity, plentyInStock: shownStock.plenty,
+      // B-1 da r206: item sob encomenda (físico zerado) não aparece "Em estoque" ao mesmo tempo
+      maxQuantity: shownStock.maxQuantity, plentyInStock: shownStock.plenty && stock.available > 0,
       packQty: offer.packQty, baseUnit: baseUnitLabels[p.baseUnit] ?? baseUnitLabels.un,
     });
   }

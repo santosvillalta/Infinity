@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getStockMany, sellCeiling, sellsBeyondStock } from "@/modules/inventory/inventory.service";
-import { productAvailability, type ProductAvailability } from "@/modules/catalog/offer-availability";
+import { productAvailability, smallestPurchase, type ProductAvailability } from "@/modules/catalog/offer-availability";
 
 /**
  * Acesso PÚBLICO (loja). `select` explícito — NUNCA adicionar aqui: custos, margem, estoque exato,
@@ -74,7 +74,7 @@ export async function publicAvailabilityMany(productIds: string[]): Promise<Map<
   for (const p of rows) {
     const s = stock.get(p.id); if (!s) continue;
     const ceiling = sellCeiling(s, p.allowBackorder, (id) => partBackorder.get(id) ?? false);
-    out.set(p.id, productAvailability({ availableBaseUnits: s.available, saleMode: p.saleMode, allowBackorder: sellsBeyondStock({ available: s.available, ceiling }), stockMin: p.stockMin, offers: p.offers }));
+    out.set(p.id, productAvailability({ availableBaseUnits: s.available, saleMode: p.saleMode, allowBackorder: sellsBeyondStock({ available: s.available, ceiling }, smallestPurchase(p.offers)), stockMin: p.stockMin, offers: p.offers }));
   }
   return out;
 }

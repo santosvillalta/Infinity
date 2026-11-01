@@ -59,13 +59,13 @@ disponível…", "Sob encomenda"). Só muda **qual** aparece, e só para kit pel
 | A marca do kit ou da peça muda entre o carrinho e o pedido | o carrinho lê sem trava (só orienta); o `placeOrder` decide de novo sob a trava do kit e das peças (R-135), como antes. Pior caso: o mesmo erro claro de hoje, uma vez, e o carrinho já mostra o novo estado na volta |
 | Clique duplo / duas abas | o carrinho não reserva nada; o checkout continua idempotente por chave — nada muda |
 | Concorrência pela última peça | inalterada: trava das peças + gatilho (R-135) |
-| Kit + a mesma peça avulsa no mesmo carrinho (cada linha cabe, a soma não) | **fora do escopo** (pré-existente, igual a duas ofertas do mesmo produto): o carrinho confere linha a linha; o checkout soma e recusa com mensagem clara. Não é laço novo — ver §7 |
+| Kit + a mesma peça avulsa no mesmo carrinho (cada linha cabe, a soma não) | **fora do escopo, é laço pré-existente → R-191** (M-1 da r206): o carrinho confere linha a linha e só com a marca do próprio item; o checkout soma por produto físico e exige que TODO item que usa a peça aceite encomenda (RG-2). Ex.: kit sem a marca que cabe no livre + a mesma peça avulsa "Sob encomenda" → as duas linhas aparecem prontas e o checkout recusa sem apontar linha. Ver §7 |
 | Provedor fora / resposta perdida / atraso | não se aplica: nenhuma chamada externa, nenhum dinheiro |
 | Acesso de outra pessoa | não se aplica: só leitura de disponibilidade pública, já exposta como estado |
-| Peça apagada (`deletedAt`) | o checkout já recusa (`physicalLines` → "Produto"); o teto trata peça sem linha como "não aceita encomenda" (lado seguro) |
+| Peça apagada (`deletedAt`) que continua na composição | (corrigido na r206, B-3) lida **como as outras**: nem o checkout (`partBackorder`) nem o teto filtram `deletedAt` — carrinho e checkout leem a mesma marca, então não há laço. `physicalLines` só recusa o **kit** apagado |
 
-O lado seguro: na dúvida (peça não encontrada), a peça conta como **não** aceita encomenda → o carrinho recusa antes, nunca libera o que o
-checkout recusaria.
+Peça que não aparece na leitura das marcas (linha inexistente) conta como **não** aceita encomenda → o carrinho recusa antes, nunca libera o
+que o checkout recusaria.
 
 ## 5. Impacto
 - Para o cliente: o laço some; o kit mal configurado aparece como indisponível (ou com o teto certo) **antes** do checkout.
@@ -79,9 +79,12 @@ Reverter o commit (só código; nenhuma migration nem dado). Volta o comportamen
 feito com qualquer pedido em andamento: o checkout decide a reserva como antes.
 
 ## 7. Fora do escopo (anotado para a coordenação)
-- **Conferência agregada no carrinho**: duas linhas que usam o mesmo produto físico (kit + peça avulsa; duas ofertas do mesmo produto)
-  são conferidas uma a uma no carrinho e somadas só no checkout. Pré-existente, mensagem clara (sem laço: o carrinho mostra a linha
-  ajustável). Pede número de risco próprio se a coordenação quiser tratar.
+- **R-191 — conferência entre linhas no carrinho (aberto; M-1 da r206)**: duas linhas que usam o mesmo produto físico (kit + peça avulsa;
+  duas ofertas do mesmo produto) são conferidas uma a uma no carrinho e somadas só no checkout, que ainda exige que todo item que usa a peça
+  aceite encomenda (RG-2). Quando a soma passa do livre, o checkout recusa ("Esta quantidade não está mais disponível. Ajuste no carrinho.") e
+  **nenhuma linha** mostra problema — é laço, do mesmo tipo do R-188, pré-existente desde a RG-2. Correção sugerida pela revisão (PR próprio):
+  no `getCart`, calcular por produto físico a necessidade somada e o "todo item aceita" (a mesma conta do `placeOrder`) e passar ao
+  `sellCeiling` a marca **efetiva** de cada linha. Sem dinheiro envolvido (o checkout recusa sem gravar nada).
 - **Conversão de orçamento** (`placeOrderFromQuote`): decide só pela marca da **peça** (sem a do item). Pedido negociado pela equipe; não é
   o laço do R-188 e não muda aqui.
 - **Aviso no formulário do produto** (painel): avaliado — exige ler as peças no formulário e é texto novo do painel (captura com login e
@@ -112,3 +115,15 @@ WHERE k.kind = 'bundle' AND k.bundle_stock_mode = 'from_components' AND k.allow_
 | B-3 — limitador da auditoria em memória do processo | **documentado** (comentário no código e R-180 §9): cada instância grava a sua linha e um reinício zera a janela; não ler "1 recusa = 1 linha" |
 | B-4 — consultas extras na revisão do checkout | **documentado** (R-180 §9): só leitura, sem trava; rever se a revisão passar a ser chamada a cada mudança de CEP em carrinhos grandes |
 | B-5 — teste da auditoria dependia do rastro de outro teste | **corrigido**: o teste fixa o relógio (`Date.now`) e prova a janela — 1ª recusa grava, a 2ª dentro de 10 min não, a 3ª depois de 10 min grava |
+
+## 10. Revisão do #206 (`coordenacao/r206-revisao.md`, APROVADO COM RESSALVAS 0/0/2/5) — acompanhamento
+| Achado | Decisão |
+|---|---|
+| M-1 — RG-2 entre linhas: o carrinho não reproduz a regra; a doc dizia "sem laço" | **doc corrigida** (§4 e §7: é laço pré-existente) e risco **R-191** registrado como aberto (número reservado pela coordenação). A correção de código vem em PR próprio |
+| M-2 — página e cartão decidiam `out_of_stock` pelo físico: oferta em pacote maior que o teto aparecia "Sob encomenda", comprável, com `maxQuantity 0` | **corrigido**: `sellsBeyondStock(retrato, menorCompra)` exige que o teto caiba a menor compra (`minQty × packQty`) — a da oferta na página, a menor das ofertas no cartão (`smallestPurchase`, a mesma conta de `productAvailability`). Teste "M-2 da r206" em `r188-kit-encomenda-pecas` (antes: `r206-m2-before.log`) |
+| B-1 — kit misto com "Sob encomenda" e "Em estoque" ao mesmo tempo | **corrigido**: com o físico zerado, `plentyInStock` fica falso (carrinho e página). Sem texto novo |
+| B-2 — "Poucas unidades" em linha que passa do físico de uma peça | **mantido** (cosmético; o rótulo sai do físico do kit, decisão da §3) |
+| B-3 — "peça apagada" na doc × código sem filtro `deletedAt` | **doc corrigida** (§4): a peça apagada que continua na composição é lida como as outras, igual no carrinho e no checkout — sem laço |
+| B-4 — `sellCeiling` sem teste unitário; o laço da reserva sem teste que o alcance | **teste unitário** `src/modules/inventory/__tests__/sell-ceiling.test.ts` (a tabela da §3, `mayExceedStock`, `sellsBeyondStock`). A 2ª barreira (`InsufficientStockError` sob a trava) fica provada em `before.log` (código antigo do carrinho) — com o carrinho certo nenhum caminho normal a alcança; aceito e anotado |
+| B-5 — consulta redundante da marca do item | **corrigido**: `getSellableStock(produto, tx, allowBackorder?)` — o carrinho e a página passam a marca que já têm |
+| Notas — logs fora do PR | os `*.log` de `docs/evidence/r188/` passam a ir no PR (`git add -f`, como os demais 600+ logs do repositório) |

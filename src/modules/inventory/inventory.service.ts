@@ -146,12 +146,20 @@ export function sellCeiling(stock: StockSnapshot, allowBackorder: boolean, partA
   return limited.length ? Math.min(...limited.map((c) => Math.floor(c.available / c.quantityPerKit))) : null;
 }
 
-/** R-188: dá para vender além do físico (o "aceita encomenda" que a página e a vitrine mostram)? O teto do checkout passa do livre. */
-export const sellsBeyondStock = (s: { available: number; ceiling: number | null }) => s.ceiling === null || s.ceiling > s.available;
+/**
+ * R-188: dá para vender além do físico (o "aceita encomenda" que a página e a vitrine mostram)? O teto do checkout passa do livre E cabe a menor
+ * compra válida (`minQty × packQty`, em unidades base) — senão a oferta apareceria "Sob encomenda", comprável, e o carrinho recusaria (M-2 da r206).
+ */
+export const sellsBeyondStock = (s: { available: number; ceiling: number | null }, smallestPurchase = 1) =>
+  s.ceiling === null || (s.ceiling > s.available && s.ceiling >= smallestPurchase);
 
-/** `getStock` + o teto do checkout (`sellCeiling`), lidos agora e sem trava: só orienta — o `placeOrder` decide de novo sob a trava (R-135). */
-export async function getSellableStock(productId: string, tx: Tx | Db = db): Promise<StockSnapshot & { ceiling: number | null }> {
-  const [stock, p] = await Promise.all([getStock(productId, tx), tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } })]);
+/**
+ * `getStock` + o teto do checkout (`sellCeiling`), lidos agora e sem trava: só orienta — o `placeOrder` decide de novo sob a trava (R-135).
+ * `allowBackorder`: a marca do item, quando quem chama já a tem (carrinho, página — B-5 da r206: sem reler o produto).
+ */
+export async function getSellableStock(productId: string, tx: Tx | Db = db, allowBackorder?: boolean): Promise<StockSnapshot & { ceiling: number | null }> {
+  const [stock, p] = await Promise.all([getStock(productId, tx),
+    allowBackorder === undefined ? tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }) : { allowBackorder }]);
   const partIds = (stock.components ?? []).map((c) => c.productId);
   const parts = new Map(partIds.length ? (await tx.product.findMany({ where: { id: { in: partIds } }, select: { id: true, allowBackorder: true } })).map((x) => [x.id, x.allowBackorder]) : []);
   return { ...stock, ceiling: sellCeiling(stock, p?.allowBackorder ?? false, (id) => parts.get(id) ?? false) };

@@ -121,6 +121,27 @@ describe("R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine 
     expect(ok.line.availabilityLabel).toBe("Sob encomenda");
   });
 
+  it("M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava)", async () => {
+    await backorder(kitDuo.id, true); await backorder(pcb, true); await shelf(pcb, 0); await shelf(ctx.productId, 300);
+    const unit = kitDuo.offer;
+    const pack5 = await db.productOffer.upsert({ where: { productId_packQty: { productId: kitDuo.id, packQty: 5 } }, update: { isActive: true, needsReview: false, minQty: 1, qtyStep: 1 },
+      create: { productId: kitDuo.id, packQty: 5, label: "Pacote com 5 kits", minQty: 1, qtyStep: 1, needsReview: false } });
+    await setChannelPrice(admin, { channelCode: "site", offerId: pack5.id, regularPriceCents: 290_000 });
+    try {
+      const page = await getPublicProductPage(kitDuo.slug);
+      const o5 = page!.offers.find((o) => o.id === pack5.id)!; const o1 = page!.offers.find((o) => o.id === unit)!;
+      console.log("M-2 página: pacote de 5 →", o5.availability, o5.purchasable, o5.maxQuantity, "| unidade →", o1.availability, o1.maxQuantity);
+      expect([o5.availability, o5.purchasable]).toEqual(["out_of_stock", false]);
+      expect([o1.availability, o1.purchasable, o1.maxQuantity]).toEqual(["backorder", true, 3]);   // a unidade continua por encomenda, até 3
+      expect(await canAdd(pack5.id, 1)).toBe(false);                                             // o carrinho concorda
+      await db.productOffer.update({ where: { id: unit }, data: { isActive: false } });         // só o pacote de 5 à venda: o cartão também diz indisponível
+      expect((await publicAvailabilityMany([kitDuo.id])).get(kitDuo.id)).toBe("out_of_stock");
+    } finally {
+      await db.productOffer.update({ where: { id: unit }, data: { isActive: true } });
+      await db.productOffer.update({ where: { id: pack5.id }, data: { isActive: false } });
+    }
+  });
+
   it("kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda)", async () => {
     await backorder(rcv, true); await shelf(rcv, 0);
     const r = await cartAndCheckout(kitUno.offer, 1);
