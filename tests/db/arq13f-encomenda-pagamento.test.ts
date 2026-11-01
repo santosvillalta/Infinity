@@ -197,7 +197,10 @@ describe("RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob
     await db.cartItem.updateMany({ where: { cart: { sessionToken: t }, offerId: ofertaComum }, data: { quantity: livre + 1 } });
     const e = await placeOrder(t, null, { name: "Cliente Misto", email: `arq13f.${++n}@exemplo.com`, phone: "11999990000", address: ADDR, shippingOptionId: "internal_table:table" })
       .then(() => null, (x: Error) => x);
-    expect(e).not.toBeNull();
+    // B-4 da revisão do #188: recusado PELO ESTOQUE do item de prateleira (não por preço, frete ou validação)
+    const comumNome = (await db.product.findUniqueOrThrow({ where: { id: comum }, select: { name: true } })).name;
+    expect(e?.name).toBe("CheckoutBlockedError");
+    expect((e as { issues?: string[] } | null)?.issues?.some((i) => i.startsWith(comumNome) && /não está mais disponível/.test(i))).toBe(true);
     expect(await db.cartItem.count({ where: { cart: { sessionToken: t } } })).toBe(2);       // o carrinho tinha mesmo os dois itens
   });
 });

@@ -1,0 +1,118 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-reserva-visitante.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta
+M-1 revisão sem conta: { pronto: true, avisos: [] }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto
+B-3 reabrir pagamento de encomenda: StockUnavailableForPaymentError
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts (13 tests | 5 failed | 8 skipped) 12314ms
+   × R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 619ms
+     → expected true to be false // Object.is equality
+   × R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 550ms
+     → expected 'Pixel LED P3.9 indoor: sem entrar na …' to match /até 2 unidades deste item/
+   × R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 984ms
+     → expected 0 to be greater than or equal to 1
+   × R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 863ms
+     → expected 'Pixel/lâmpada LED P3.9 outdoor: sem e…' to match /até 1000 unidades/
+   × R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 758ms
+     → expected 'StockUnavailableForPaymentError' to be 'open' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:136:25
+    134|     const guest = await reviewOf(p2.offer1, 4, null);
+    135|     console.log("M-1 revisão sem conta:", { pronto: guest.ready, aviso…
+    136|     expect(guest.ready).toBe(false);
+       |                         ^
+    137|     expect(guest.issues.join(" ")).toMatch(/até 2 unidades/);
+    138|     expect((await reviewOf(p2.offer1, 2, null)).ready).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada
+AssertionError: expected 'Pixel LED P3.9 indoor: sem entrar na …' to match /até 2 unidades deste item/
+
+- Expected: 
+/até 2 unidades deste item/
+
++ Received: 
+"Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar só parte do estoque deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar esta quantidade."
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:145:69
+    143|     await shelf(p2.productId, 4);
+    144|     const r = await guestOrder(p2.offer1, 3);
+    145|     expect(!r.ok && (r.error as { issues?: string[] }).issues?.[0]).to…
+       |                                                                     ^
+    146|     expect((await guestOrder(p2.offer1, 2)).ok).toBe(true);
+    147|     const blocked = await guestOrder(p2.offer1, 1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min
+AssertionError: expected 0 to be greater than or equal to 1
+ ❯ tests/db/arq18-reserva-visitante.test.ts:158:25
+    156|     expect(rows.length - before).toBeLessThanOrEqual(1);
+    157|     if (rows.length > before) expect(rows[0].after).toMatchObject({ on…
+    158|     expect(rows.length).toBeGreaterThanOrEqual(1);
+       |                         ^
+    159|   });
+    160| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000
+AssertionError: expected 'Pixel/lâmpada LED P3.9 outdoor: sem e…' to match /até 1000 unidades/
+
+- Expected: 
+/até 1000 unidades/
+
++ Received: 
+"Pixel/lâmpada LED P3.9 outdoor: sem entrar na conta, dá para reservar só parte do estoque deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar esta quantidade."
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:168:30
+    166|     const t = Cart.newCartToken(); await Cart.addItem(t, null, ctx.off…
+    167|     const err = await placeOrder(t, null, form(guestEmail())).then(() …
+    168|     expect(err?.issues?.[0]).toMatch(/até 1000 unidades/);
+       |                              ^
+    169|     // com UM pacote de 1.000 só, a menor unidade de venda DESTE pedid…
+    170|     expect((await guestOrder(off1000, 1)).ok).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto
+AssertionError: expected 'StockUnavailableForPaymentError' to be 'open' // Object.is equality
+
+Expected: "open"
+Received: "StockUnavailableForPaymentError"
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:184:17
+    182|       const s = await CS.openCheckoutSession(a.orderId).then((x) => x.…
+    183|       console.log("B-3 reabrir pagamento de encomenda:", s);
+    184|       expect(s).toBe("open");
+       |                 ^
+    185|     } finally { CS.setCheckoutProForTests({ gateway: null, env: null, …
+    186|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 8 skipped (13)
+   Start at  00:24:24
+   Duration  20.39s (transform 2.68s, setup 68ms, collect 7.03s, tests 12.31s, environment 1ms, prepare 369ms)
+

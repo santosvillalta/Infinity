@@ -1,0 +1,159 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-reserva-visitante.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre
+R-180 tudo sem conta: { pedido: '1' }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto
+R-180 2º visitante: aceito
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+R-180 concorrência: [ 'aceito', 'aceito' ]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 revisão: { pronto: true, total: 0, avisos: [] }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado
+R-181 orçamento: undefined undefined
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts (7 tests | 6 failed) 18883ms
+   × R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 1022ms
+     → expected true to be false // Object.is equality
+   × R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 1443ms
+     → expected true to be false // Object.is equality
+   × R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 1993ms
+     → expected true to be false // Object.is equality
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 2706ms
+   × R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 1249ms
+     → expected [ { ok: true, …(4) }, …(1) ] to have a length of 1 but got 2
+   × R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 644ms
+     → expected true to be false // Object.is equality
+   × R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 1245ms
+     → expected undefined to be 'ValidationError' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:63:18
+     61|     const r = await guestOrder(p2.offer1, 4);
+     62|     console.log("R-180 tudo sem conta:", r.ok ? { pedido: r.orderNumbe…
+     63|     expect(r.ok).toBe(false);
+       |                  ^
+     64|     expect(!r.ok && r.error.name).toBe("CheckoutBlockedError");
+     65|     expect((await getStock(p2.productId)).available).toBe(4);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:73:23
+     71|     const second = await guestOrder(p2.offer1, 1);
+     72|     console.log("R-180 2º visitante:", second.ok ? "aceito" : second.e…
+     73|     expect(second.ok).toBe(false);
+       |                       ^
+     74|     await accountOrder(p2.offer1, 2);
+     75|     expect((await getStock(p2.productId)).available).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:81:49
+     79|     await shelf(p2.productId, 3);                              // meta…
+     80|     expect((await guestOrder(p2.offer1, 1)).ok).toBe(true);
+     81|     expect((await guestOrder(p2.offer1, 1)).ok).toBe(false);   // havi…
+       |                                                 ^
+     82|     await shelf(ctx.productId, 100);                           // um p…
+     83|     expect((await guestOrder(ctx.off100, 1)).ok).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+AssertionError: expected [ { ok: true, …(4) }, …(1) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:99:38
+     97|     const both = await Promise.all([guestOrder(p2.offer1, 2), guestOrd…
+     98|     console.log("R-180 concorrência:", both.map((r) => (r.ok ? "aceito…
+     99|     expect(both.filter((r) => r.ok)).toHaveLength(1);
+       |                                      ^
+    100|     expect((await getStock(p2.productId)).available).toBe(2);
+    101|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:113:26
+    111|     const review = await getCheckoutReview(t, id, "04567000", "pickup:…
+    112|     console.log("R-181 revisão:", { pronto: review.ready, total: revie…
+    113|     expect(review.ready).toBe(false);
+       |                          ^
+    114|     const err = await placeOrder(t, id, form(email, "pickup:pickup")).…
+    115|     console.log("R-181 pedido:", err?.name, (err as { issues?: string[…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado
+AssertionError: expected undefined to be 'ValidationError' // Object.is equality
+
+- Expected: 
+"ValidationError"
+
++ Received: 
+undefined
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:135:23
+    133|     const err = await placeOrderFromQuote(r.quoteId, { address: addr }…
+    134|     console.log("R-181 orçamento:", err?.name, err?.message);
+    135|     expect(err?.name).toBe("ValidationError");
+       |                       ^
+    136|     expect(await db.order.count({ where: { quoteId: r.quoteId } })).to…
+    137|     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  18:54:16
+   Duration  31.19s (transform 4.83s, setup 136ms, collect 10.96s, tests 18.88s, environment 1ms, prepare 475ms)
+
