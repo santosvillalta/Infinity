@@ -19,7 +19,7 @@ import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
-import { guestReacquireExceeded } from "@/modules/checkout/guest-hold";
+import { auditGuestHoldRefusal, guestReacquireExceeded } from "@/modules/checkout/guest-hold";
 import { assertOrderPayable } from "@/modules/orders/order-tombstone";
 import { env, type Env } from "@config/env";
 import {
@@ -288,7 +288,8 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     const stock = await allocateOrderStock(tx, order.id, "reserve", { releaseExpiredAt: now });
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
     // R-180: reserva vencida realocada de pedido sem conta passa pelo mesmo teto do checkout (a transação desfaz a realocação)
-    if (await guestReacquireExceeded(tx, order.id, stock.reacquired)) throw new StockUnavailableForPaymentError();
+    const overHold = await guestReacquireExceeded(tx, order.id, stock.reacquired);
+    if (overHold.length) { await auditGuestHoldRefusal(overHold, "payment_start"); throw new StockUnavailableForPaymentError(); }
     // revisão do PR #9 (achado 1): vigência da preferência = reserva de estoque (decisão do dono), SEM extensão — o link
     // nunca vale além da reserva ATIVA mais curta do pedido (reserva realocada agora vale os 30 min inteiros)
     const held = await tx.stockReservation.findFirst({ where: { orderId: order.id, status: "active" }, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } });

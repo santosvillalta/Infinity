@@ -20,3 +20,7 @@ recusada, agora com mensagem. Nada muda em cobrança, estorno ou reserva.
 ## Testes
 `tests/db/arq18-acompanha-188.test.ts` (5; antes: `before.log` com 3 falhas pelo motivo certo), `arq13f-encomenda-pagamento` 15/15,
 `inventory` 14/14.
+
+## Junto: acompanhamento da revisão do #189
+Este PR também traz as ressalvas do `coordenacao/r189-revisao.md` (M-1, B-1 a B-4, B-6): ver
+`docs/03-funcionalidades/R-180_R-181_RESERVA_VISITANTE_TOTAL_ZERO.md` §8. Base: o #189 já junto com o pacote #193 (#188 + #184).

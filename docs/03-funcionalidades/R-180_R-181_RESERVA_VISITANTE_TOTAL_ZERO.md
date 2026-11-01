@@ -113,3 +113,20 @@ checkout já corrigido e a realocação ainda sem a regra).
 - A tela do orçamento deixa **enviar** ao cliente um orçamento de R$ 0,00 (desconto = itens, frete 0): o ideal é avisar já no envio
   (`quotes.service.ts`, área do Arq 15). Hoje a conversão recusa com mensagem clara.
 - O e-mail "pedido recebido" vai para o endereço que o visitante digitou (pode ser de outra pessoa): o teto reduz o volume, mas não o elimina.
+
+## 8. Revisão do #189 (`coordenacao/r189-revisao.md`) — acompanhamento
+
+- **M-1:** a revisão do checkout antecipa o teto: para o visitante, `getCheckoutReview` soma o que ESTE carrinho seguraria (`physicalNeeds`,
+  kit pelas peças) ao que já está segurado sem conta e, se passar do teto, volta `ready: false` com a mesma mensagem. Só leitura, sem trava:
+  a decisão final continua no `placeOrder`.
+- **B-1:** a mensagem diz quanto ainda cabe ("dá para reservar até N unidades deste item até o pagamento") ou, quando outros pedidos sem
+  conta já ocupam a parte sem conta, que ela está ocupada — sem dizer quanto os outros seguram. `guestShelfHold` devolve `allowedUnits`.
+- **B-2:** total ≤ 0 com frete "a combinar" explica o motivo certo (frete ainda sem valor) e manda ao WhatsApp.
+- **B-3:** ao reabrir o pagamento, a reserva realocada com a marca de encomenda do R-178 (`stock_reservations.allow_backorder`) fica fora
+  do teto — foi vendida sob encomenda, mesmo que a encomenda tenha sido desligada depois.
+- **B-4:** cada recusa deixa `checkout.guest_hold.refused` na auditoria (produto, físico, teto, segurado sem conta, fração; sem dado
+  pessoal), no máximo uma linha por produto a cada 10 min, fora da transação desfeita. Serve para calibrar `guestShelfHoldShare`.
+- **B-5:** orçamento de R$ 0,00 ainda pode ser ENVIADO (área do Arq 15); a conversão recusa, como antes.
+- **B-6:** teste de duas ofertas do mesmo produto no mesmo pedido (vale a menor unidade de venda). Kit pelas peças e `payOrder` usam o
+  mesmo código já testado (`physicalNeeds`, `guestReacquireExceeded`).
+- Provas: `docs/evidence/arq18-reserva-visitante/acompanha-before.log` (5 falhas no código do #189) e `acompanha-after.log` (13/13).

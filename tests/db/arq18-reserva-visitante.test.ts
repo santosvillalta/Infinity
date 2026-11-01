@@ -123,6 +123,69 @@ describe("R-180 — visitante não segura toda a prateleira", () => {
   });
 });
 
+describe("R-180 — acompanhamento da revisão do #189", () => {
+  const reviewOf = async (offerId: string, qty: number, customerId: string | null) => {
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, offerId, qty);
+    return getCheckoutReview(t, customerId, "04567000", "internal_table:table");
+  };
+
+  it("M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta", async () => {
+    await shelf(p2.productId, 4);
+    const guest = await reviewOf(p2.offer1, 4, null);
+    console.log("M-1 revisão sem conta:", { pronto: guest.ready, avisos: guest.issues });
+    expect(guest.ready).toBe(false);
+    expect(guest.issues.join(" ")).toMatch(/até 2 unidades/);
+    expect((await reviewOf(p2.offer1, 2, null)).ready).toBe(true);
+    expect((await reviewOf(p2.offer1, 4, await customer(`rev.${randomUUID().slice(0, 6)}@exemplo.com`))).ready).toBe(true);
+  });
+
+  it("B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada", async () => {
+    await shelf(p2.productId, 4);
+    const r = await guestOrder(p2.offer1, 3);
+    expect(!r.ok && (r.error as { issues?: string[] }).issues?.[0]).toMatch(/até 2 unidades deste item/);
+    expect((await guestOrder(p2.offer1, 2)).ok).toBe(true);
+    const blocked = await guestOrder(p2.offer1, 1);
+    expect(!blocked.ok && (blocked.error as { issues?: string[] }).issues?.[0]).toMatch(/ocupada por outros pedidos/);
+  });
+
+  it("B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min", async () => {
+    await shelf(p2.productId, 4);
+    const before = await db.auditLog.count({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId } });
+    await guestOrder(p2.offer1, 4); await guestOrder(p2.offer1, 4);
+    const rows = await db.auditLog.findMany({ where: { action: "checkout.guest_hold.refused", entityId: p2.productId }, orderBy: { createdAt: "desc" } });
+    expect(rows.length - before).toBeLessThanOrEqual(1);
+    if (rows.length > before) expect(rows[0].after).toMatchObject({ onHand: 4, ceiling: 2 });
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000", async () => {
+    await shelf(ctx.productId, 2_000);
+    const off1000 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: ctx.productId, packQty: 1_000 } } })).id;
+    await db.productOffer.update({ where: { id: off1000 }, data: { isActive: true, needsReview: false } });
+    await setChannelPrice(admin, { channelCode: "site", offerId: off1000, regularPriceCents: 40_000 });
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, ctx.off100, 1); await Cart.addItem(t, null, off1000, 1);
+    const err = await placeOrder(t, null, form(guestEmail())).then(() => null, (e: Error & { issues?: string[] }) => e);
+    expect(err?.issues?.[0]).toMatch(/até 1000 unidades/);
+    // com UM pacote de 1.000 só, a menor unidade de venda DESTE pedido é 1.000: passa (item de pacote único continua vendável sem conta)
+    expect((await guestOrder(off1000, 1)).ok).toBe(true);
+  });
+
+  it("B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto", async () => {
+    CS.setCheckoutProForTests({ gateway: new FakeCheckoutPro(), env: CP_ON, observed: CP_OBSERVED, contracts: null });
+    try {
+      await db.product.update({ where: { id: p2.productId }, data: { allowBackorder: true } });
+      await shelf(p2.productId, 0);
+      const a = await guestOrder(p2.offer1, 3); if (!a.ok) throw a.error;
+      await db.product.update({ where: { id: p2.productId }, data: { allowBackorder: false } });          // o dono desliga a encomenda
+      await db.stockReservation.updateMany({ where: { orderId: a.orderId }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+      expect(await expireReservations(new Date())).toBeGreaterThanOrEqual(1);
+      const s = await CS.openCheckoutSession(a.orderId).then((x) => x.state, (e: Error) => e.name);
+      console.log("B-3 reabrir pagamento de encomenda:", s);
+      expect(s).toBe("open");
+    } finally { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); }
+  });
+});
+
 describe("R-181 — pedido de R$ 0,00 não nasce", () => {
   it("cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado", async () => {
     await shelf(p2.productId, 4);
