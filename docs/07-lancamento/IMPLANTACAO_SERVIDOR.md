@@ -181,6 +181,14 @@ infinity-atualizar --conferir-dump <arquivo.dump> <commit>   # SÓ confere se o 
 ```
 Rode dentro do `tmux` (`tmux new -s deploy`): se o SSH cair no meio, a atualização continua e `tmux attach -t deploy` volta a ela.
 
+**Conferência depois de toda atualização (checklist):** `curl -s https://<domínio>/api/health` tem de dar 200 com `"db":"ok"` **e**
+`"worker":"ok"` em até ~1 min depois do `infinity-atualizar` (o batimento do worker — RG-10/R-185, `ALERTAS_SEGURANCA_EMAIL.md` §10).
+`"worker":"unknown"` só antes da 1ª versão com o batimento; `"worker":"stale"` = worker parado ou travado:
+`infinity-compose ps worker` e `infinity-compose logs --tail 50 worker` antes de qualquer outra coisa. Na prontidão, o item
+"Worker (tarefas automáticas) vivo" tem de estar PRONTO. O `/api/health` **puro** continua 200 com o worker parado (o `"worker":"stale"`
+vem só no corpo), de propósito: ele é a trava do `HEALTHCHECK` do Docker, do `infinity-atualizar`, do `infinity-pagamento` e do
+`05-proxy.sh`, que **seguem funcionando** com o worker parado (revisão do #186, ALTA-1). Só `/api/health?worker=1` (o do UptimeRobot) dá 503.
+
 Ordem: mostra os `ALERTA-*` → trava (uma execução por vez — a mesma do reinício do `infinity-segredo` e do `infinity-criar-admin`)
 → o banco é tirado do **próprio `DATABASE_URL`** do app (uma única linha no formato que o `06-env.sh` escreve, host `db`, sem `?`,
 usuário e banco simples; qualquer outra coisa **recusa**) e é **esse** usuário/banco que o `psql` da trava e o `pg_dump` usam →
@@ -370,7 +378,10 @@ aceitar digitar uma senha a mais nas atualizações.
 3. Criar o administrador (`infinity-criar-admin`) ✔, ligar as duas etapas ✔ (23/10/2026) e **trocar a senha inicial** (pendente).
 4. **Monitor externo do `/api/health`** (G-OBSERVABILITY, R-23), conta **do dono** num serviço grátis (UptimeRobot ou parecido):
    monitor HTTP(s) de `https://infinityled.com.br/api/health` a cada 5 minutos, alerta por e-mail ao dono. O `/api/health` fica
-   fora da senha de porta (conferido: 200 sem senha) e devolve 503 se o banco cair, então o monitor pega app **e** banco. Motivo:
+   fora da senha de porta (conferido: 200 sem senha) e devolve 503 se o banco cair. **Desde o RG-10 (R-185), o endereço do monitor é
+   `https://infinityled.com.br/api/health?worker=1`** (trocar no UptimeRobot depois do deploy do #186): esse dá 503 também se o
+   **worker** parar de bater há mais de `WORKER_HEARTBEAT_MAX_MINUTES` (padrão 20), então o monitor pega app, banco **e** worker — o
+   único aviso que sai com o worker morto (os alertas por e-mail da loja saem dele). O `/api/health` puro fica para os scripts. Motivo:
    em 23/10/2026 o VPS foi desligado duas vezes pela Hostinger (cortes às 15:30 e 15:59, de volta às 17:47), e ninguém seria
    avisado. Anotar a data em que o monitor foi criado; ele é uma das peças do `ALERTS_CONFIGURED_AT`, não todas.
 5. Painel → Empresa: razão social, CNPJ, endereço, CEP de origem, e-mails de contato, avisos de venda e alertas de segurança;

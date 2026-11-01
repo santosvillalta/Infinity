@@ -1,0 +1,41 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-reserva-visitante.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+R-180 reabrir pagamento: sessão aberta
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts (8 tests | 1 failed | 7 skipped) 14663ms
+   × R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 2653ms
+     → expected undefined to be 'StockUnavailableForPaymentError' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+AssertionError: expected undefined to be 'StockUnavailableForPaymentError' // Object.is equality
+
+- Expected: 
+"StockUnavailableForPaymentError"
+
++ Received: 
+undefined
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:109:25
+    107|       const err = await CS.openCheckoutSession(a.orderId).then(() => n…
+    108|       console.log("R-180 reabrir pagamento:", err?.name ?? "sessão abe…
+    109|       expect(err?.name).toBe("StockUnavailableForPaymentError");
+       |                         ^
+    110|       expect((await getStock(p2.productId)).available).toBe(2);       …
+    111|       await shelf(p2.productId, 4);                                   …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  19:08:49
+   Duration  26.56s (transform 4.46s, setup 102ms, collect 10.19s, tests 14.66s, environment 1ms, prepare 643ms)
+
