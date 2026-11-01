@@ -10,6 +10,7 @@
  */
 import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
+import { seoBusiness, type SeoBusiness } from "@config/seo-business";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
@@ -385,10 +386,22 @@ function logoUrl(v: string | null) {
   if (v.startsWith("/") && !v.startsWith("//")) return absoluteUrl(v);
   try { return new URL(v).protocol === "https:" ? v : null; } catch { return null; }
 }
-/** Só link https de verdade entra em `sameAs` (nada de javascript:, http ou texto solto). */
+/**
+ * Só link https de verdade entra em `sameAs` (nada de javascript:, http ou texto solto). Link com usuário/senha é recusado e o que sobra é
+ * `origem + caminho`: parâmetro de rastreio (`?utm_`, `?cplk=`) e fragmento (`#`) nunca vão ao Google.
+ */
 function httpsLinks(v: string) {
-  return lines(v).filter((u) => { try { const x = new URL(u); return x.protocol === "https:" && !!x.hostname; } catch { return false; } });
+  return [...new Set(lines(v).flatMap((u) => {
+    try {
+      const x = new URL(u);
+      if (x.protocol !== "https:" || !x.hostname || x.username || x.password) return [];
+      return [`${x.origin}${x.pathname === "/" ? "" : x.pathname}`];
+    } catch { return []; }
+  }))];
 }
+
+/** Identificador da empresa no dado estruturado: o `Organization` do rodapé e o `provider` do `Service` da manutenção são a MESMA entidade. */
+export const organizationId = () => absoluteUrl("/#organization");
 
 export function organizationFromData(d: OrganizationData): Json {
   const address = d.address || d.locality || d.region || d.postalCode
@@ -397,7 +410,7 @@ export function organizationFromData(d: OrganizationData): Json {
   // "LocalBusiness" só com endereço físico E cidade informados; sem isso é uma Organization (loja virtual) — nada inventado
   const local = !!(d.address && d.locality);
   return compact({
-    "@context": "https://schema.org", "@type": local ? "LocalBusiness" : "Organization",
+    "@context": "https://schema.org", "@type": local ? "LocalBusiness" : "Organization", "@id": organizationId(),
     name: d.name, url: absoluteUrl("/"),
     legalName: d.legalName, taxID: d.cnpj, address, email: d.email,
     telephone: d.whatsappDigits ? `+${e164Br(d.whatsappDigits)}` : null,
@@ -406,16 +419,22 @@ export function organizationFromData(d: OrganizationData): Json {
   });
 }
 
-/** Organization/LocalBusiness: só com os dados que existem em settings (razão social, CNPJ, contato, cidade, links). */
-export async function organizationJsonLd(): Promise<Json> {
+/**
+ * Organization/LocalBusiness: razão social, CNPJ e contato vêm de settings; cidade/UF, onde atende e links oficiais vêm de `seo.*` em settings
+ * quando reais, senão de `config/seo-business.ts` (revisado em PR). Rua e CEP só vão ao Google se `publishStreetAddress` for true na config (hoje true, por decisão
+ * do dono em 01/11/2026; `false` tira os dois). O padrão do PARÂMETRO é a config real.
+ */
+export async function organizationJsonLd(biz: SeoBusiness = seoBusiness): Promise<Json> {
   const contact = await storeContact();
   const [locality, region, postalCode, areas, sameAs, logo] = await Promise.all(
     ["seo.locality", "seo.region", "seo.postal_code", "seo.areas_served", "seo.same_as", "seo.logo_url"].map((k) => getSetting<string>(k, "")));
   const real = (v: unknown) => (isRealText(v) ? v.trim() : null);
   return organizationFromData({
-    name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: contact.address, email: contact.email, whatsappDigits: contact.whatsappDigits,
-    locality: real(locality), region: real(region), postalCode: real(postalCode),
-    areasServed: isRealText(areas) ? lines(areas) : [], sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : [], logoUrl: real(logo),
+    name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: biz.publishStreetAddress ? contact.address : null, email: contact.email, whatsappDigits: contact.whatsappDigits,
+    locality: real(locality) ?? biz.locality, region: real(region) ?? biz.region, postalCode: biz.publishStreetAddress ? real(postalCode) : null,
+    areasServed: isRealText(areas) ? lines(areas) : [...biz.areasServed],
+    sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : httpsLinks(biz.sameAs.join("\n")),
+    logoUrl: real(logo),
   });
 }
 
@@ -427,7 +446,7 @@ export function maintenanceServiceJsonLd(storeName: string, plans: readonly Main
   const offer = (name: string, description: string) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name, description } });
   return {
     "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
-    url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
+    url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", "@id": organizationId(), name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
     description: "Manutenção de painéis de LED para qualquer negócio, em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
     hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
       offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),

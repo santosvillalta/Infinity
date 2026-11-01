@@ -1,0 +1,44 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/seo/__tests__/seo.service.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (24) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (74 tests) 970ms
+   ✓ só as páginas públicas previstas podem ser indexadas > exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz 429ms
+   ✓ só as páginas públicas previstas podem ser indexadas > nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada) 357ms
+stdout | src/modules/seo/__tests__/merchant-feed.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (24) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > BAIXA-3: montagem falhou — serve o último arquivo bom por até 15 min; depois, erro (nunca preço velho por horas)
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > rota: XML, sem cache de navegador/CDN, fora do índice; erro = 503 em texto (o Merchant Center guarda o último arquivo bom)
+[merchant-feed] falha ao montar o arquivo banco fora
+
+ ✓ src/modules/seo/__tests__/merchant-feed.test.ts (41 tests) 104ms
+stdout | src/modules/seo/__tests__/maintenance-jsonld.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (24) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 28ms
+stdout | src/modules/seo/__tests__/title-sources-cache.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (24) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/seo/__tests__/title-sources-cache.test.ts (4 tests) 18ms
+stdout | src/components/store/__tests__/json-ld.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (24) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/store/__tests__/json-ld.test.ts (2 tests) 11ms
+
+ Test Files  5 passed (5)
+      Tests  128 passed (128)
+   Start at  12:21:23
+   Duration  8.76s (transform 981ms, setup 228ms, collect 1.81s, tests 1.13s, environment 3ms, prepare 2.51s)
+
