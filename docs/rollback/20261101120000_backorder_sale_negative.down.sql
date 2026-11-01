@@ -2,7 +2,8 @@
 -- Volta os dois triggers ao texto das migrations 20260917180001_domain_rules e 20260917180002_inventory_rules e tira a marca da reserva.
 -- Linhas já gravadas com saldo negativo continuam válidas (o trigger só olha INSERT); o produto negativo passa a aceitar só entradas
 -- até voltar a zero, e um novo pagamento de encomenda sem estoque volta a falhar como antes da correção.
--- ANTES: volte o código (reverter o commit) — o código novo lê a coluna `allow_backorder` da reserva.
+-- ANTES: volte o código (reverter o DEPLOY, B-2 da revisão do #188) — o código novo lê a coluna `allow_backorder` da reserva. Se a
+-- 20261101130000_backorder_sale_exact_reservation estiver aplicada, rode o down.sql dela antes deste.
 -- DEPOIS: apague a linha da migration para o Prisma não a considerar aplicada (último comando).
 
 DROP TRIGGER IF EXISTS stock_reservations_a_stamp_backorder ON stock_reservations;
