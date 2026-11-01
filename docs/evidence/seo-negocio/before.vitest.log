@@ -3,20 +3,26 @@ The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troub
  RUN  v2.1.9 <repo>
 
 stdout | src/modules/seo/__tests__/seo.service.test.ts
-◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
-◇ injected env (24) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (24) from .env // tip: ⌘ suppress logs { quiet: true }
 
- ❯ src/modules/seo/__tests__/seo.service.test.ts (69 tests | 4 failed | 65 skipped) 60ms
-   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness 43ms
+ ❯ src/modules/seo/__tests__/seo.service.test.ts (74 tests | 7 failed | 67 skipped) 111ms
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness 73ms
      → expected 'Organization' to be 'LocalBusiness' // Object.is equality
-   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha 7ms
-     → expected '{"@context":"https://schema.org","@ty…' not to match /Estrada|349|streetAddress/
-   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai 5ms
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha 10ms
+     → expected '{"@context":"https://schema.org","@ty…' not to match /Rua Exemplo|streetAddress/
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai 7ms
      → expected undefined to deeply equal [ 'https://a.exemplo.com' ]
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-2 (r207): link do painel sem rastreio, sem fragmento e sem usuário/senha; repetidos somem 9ms
+     → expected [ …(5) ] to deeply equal [ 'https://instagram.com/x', …(2) ]
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-3 (r207): com publishStreetAddress=false o CEP do painel também não sai (rua e CEP andam juntos) 3ms
+     → expected '{"@context":"https://schema.org","@ty…' not to match /01000|Rua Exemplo|postalCode|streetAd…/
+   × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-8 (r207): Organization e o provider do Service de manutenção são a MESMA entidade (@id) 2ms
+     → expected undefined to be 'https://infinityled.com.br/#organizat…' // Object.is equality
    × dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > com publishStreetAddress true e cidade, volta a ser LocalBusiness (empresa que tem loja aberta ao público) 2ms
      → expected 'Organization' to be 'LocalBusiness' // Object.is equality
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
 
  FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness
 AssertionError: expected 'Organization' to be 'LocalBusiness' // Object.is equality
@@ -24,34 +30,34 @@ AssertionError: expected 'Organization' to be 'LocalBusiness' // Object.is equal
 Expected: "LocalBusiness"
 Received: "Organization"
 
- ❯ src/modules/seo/__tests__/seo.service.test.ts:408:24
-    406|     h.contact = { ...h.contact, address: "Estrada Antiga do Mar, 349",…
-    407|     const o = await Seo.organizationJsonLd(real);
-    408|     expect(o["@type"]).toBe("LocalBusiness");
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:431:24
+    429|     h.contact = { ...h.contact, address: "Rua Exemplo, 100", legalName…
+    430|     const o = await Seo.organizationJsonLd(real);
+    431|     expect(o["@type"]).toBe("LocalBusiness");
        |                        ^
-    409|     expect(o.address).toEqual({ "@type": "PostalAddress", streetAddres…
-    410|     expect(o.areaServed).toEqual(["Brasil"]);
+    432|     expect(o.address).toEqual({ "@type": "PostalAddress", streetAddres…
+    433|     expect(o.areaServed).toEqual(["Brasil"]);
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
 
  FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha
-AssertionError: expected '{"@context":"https://schema.org","@ty…' not to match /Estrada|349|streetAddress/
+AssertionError: expected '{"@context":"https://schema.org","@ty…' not to match /Rua Exemplo|streetAddress/
 
 - Expected: 
-/Estrada|349|streetAddress/
+/Rua Exemplo|streetAddress/
 
 + Received: 
-"{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Infinity Technology\",\"url\":\"https://infinityled.com.br/\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Estrada Antiga do Mar, 349\",\"addressCountry\":\"BR\"},\"logo\":\"https://infinityled.com.br/brand/icon-512.png\"}"
+"{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Infinity Technology\",\"url\":\"https://infinityled.com.br/\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Rua Exemplo, 100\",\"addressCountry\":\"BR\"},\"logo\":\"https://infinityled.com.br/brand/icon-512.png\"}"
 
- ❯ src/modules/seo/__tests__/seo.service.test.ts:421:37
-    419|     const sem = await Seo.organizationJsonLd({ ...real, publishStreetA…
-    420|     expect(sem["@type"]).toBe("Organization");                        …
-    421|     expect(JSON.stringify(sem)).not.toMatch(/Estrada|349|streetAddress…
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:444:37
+    442|     const sem = await Seo.organizationJsonLd({ ...real, publishStreetA…
+    443|     expect(sem["@type"]).toBe("Organization");                        …
+    444|     expect(JSON.stringify(sem)).not.toMatch(/Rua Exemplo|streetAddress…
        |                                     ^
-    422|     expect(real.sameAs.every((u) => new URL(u).protocol === "https:"))…
-    423|   });
+    445|     expect(real.sameAs.every((u) => new URL(u).protocol === "https:"))…
+    446|   });
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
 
  FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai
 AssertionError: expected undefined to deeply equal [ 'https://a.exemplo.com' ]
@@ -64,15 +70,74 @@ Array [
 + Received: 
 undefined
 
- ❯ src/modules/seo/__tests__/seo.service.test.ts:431:57
-    429|     expect(o.sameAs).toEqual(["https://instagram.com/outro"]);
-    430|     h.settings = {};
-    431|     expect((await Seo.organizationJsonLd(base)).sameAs).toEqual(["http…
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:454:57
+    452|     expect(o.sameAs).toEqual(["https://instagram.com/outro"]);
+    453|     h.settings = {};
+    454|     expect((await Seo.organizationJsonLd(base)).sameAs).toEqual(["http…
        |                                                         ^
-    432|   });
-    433|   it("com publishStreetAddress true e cidade, volta a ser LocalBusines…
+    455|   });
+    456|   it("B-2 (r207): link do painel sem rastreio, sem fragmento e sem usu…
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-2 (r207): link do painel sem rastreio, sem fragmento e sem usuário/senha; repetidos somem
+AssertionError: expected [ …(5) ] to deeply equal [ 'https://instagram.com/x', …(2) ]
+
+- Expected
++ Received
+
+  Array [
+-   "https://instagram.com/x",
++   "https://instagram.com/x?utm_source=qr&cplk=abc#topo",
++   "https://user:senha@evil.exemplo.com/p",
+    "https://ok.exemplo.com/a/",
+-   "https://raiz.exemplo.com",
++   "https://ok.exemplo.com/a/?outro=1",
++   "https://raiz.exemplo.com/",
+  ]
+
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:459:22
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-3 (r207): com publishStreetAddress=false o CEP do painel também não sai (rua e CEP andam juntos)
+AssertionError: expected '{"@context":"https://schema.org","@ty…' not to match /01000|Rua Exemplo|postalCode|streetAd…/
+
+- Expected: 
+/01000|Rua Exemplo|postalCode|streetAddress/
+
++ Received: 
+"{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Infinity Technology\",\"url\":\"https://infinityled.com.br/\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Rua Exemplo, 100\",\"postalCode\":\"01000-000\",\"addressCountry\":\"BR\"},\"logo\":\"https://infinityled.com.br/brand/icon-512.png\"}"
+
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:467:41
+    465|     const base = { locality: "São Paulo", region: "SP", areasServed: […
+    466|     const fechado = await Seo.organizationJsonLd({ ...base, publishStr…
+    467|     expect(JSON.stringify(fechado)).not.toMatch(/01000|Rua Exemplo|pos…
+       |                                         ^
+    468|     const aberto = await Seo.organizationJsonLd({ ...base, publishStre…
+    469|     expect((aberto.address as { postalCode: string }).postalCode).toBe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > B-8 (r207): Organization e o provider do Service de manutenção são a MESMA entidade (@id)
+AssertionError: expected undefined to be 'https://infinityled.com.br/#organizat…' // Object.is equality
+
+- Expected: 
+"https://infinityled.com.br/#organization"
+
++ Received: 
+undefined
+
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:473:22
+    471|   it("B-8 (r207): Organization e o provider do Service de manutenção s…
+    472|     const o = await Seo.organizationJsonLd({ publishStreetAddress: fal…
+    473|     expect(o["@id"]).toBe("https://infinityled.com.br/#organization");
+       |                      ^
+    474|     const s = Seo.maintenanceServiceJsonLd("Infinity Technology", []) …
+    475|     expect(s.provider["@id"]).toBe(o["@id"]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
 
  FAIL  src/modules/seo/__tests__/seo.service.test.ts > dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026) > com publishStreetAddress true e cidade, volta a ser LocalBusiness (empresa que tem loja aberta ao público)
 AssertionError: expected 'Organization' to be 'LocalBusiness' // Object.is equality
@@ -80,18 +145,18 @@ AssertionError: expected 'Organization' to be 'LocalBusiness' // Object.is equal
 Expected: "LocalBusiness"
 Received: "Organization"
 
- ❯ src/modules/seo/__tests__/seo.service.test.ts:436:24
-    434|     h.contact = { ...h.contact, address: "Rua A, 10" };
-    435|     const o = await Seo.organizationJsonLd({ publishStreetAddress: tru…
-    436|     expect(o["@type"]).toBe("LocalBusiness");
+ ❯ src/modules/seo/__tests__/seo.service.test.ts:480:24
+    478|     h.contact = { ...h.contact, address: "Rua A, 10" };
+    479|     const o = await Seo.organizationJsonLd({ publishStreetAddress: tru…
+    480|     expect(o["@type"]).toBe("LocalBusiness");
        |                        ^
-    437|     expect((o.address as { streetAddress: string }).streetAddress).toB…
-    438|   });
+    481|     expect((o.address as { streetAddress: string }).streetAddress).toB…
+    482|   });
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
 
  Test Files  1 failed (1)
-      Tests  4 failed | 65 skipped (69)
-   Start at  11:46:00
-   Duration  1.79s (transform 415ms, setup 73ms, collect 544ms, tests 60ms, environment 1ms, prepare 434ms)
+      Tests  7 failed | 67 skipped (74)
+   Start at  12:21:14
+   Duration  2.27s (transform 653ms, setup 131ms, collect 803ms, tests 111ms, environment 0ms, prepare 428ms)
 

@@ -365,7 +365,7 @@ describe("descrição do produto (aproveita o espaço sem inventar)", () => {
 
 describe("JSON-LD", () => {
   it("Organization sem nenhum dado: só nome e URL", async () => {
-    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/", logo: "https://infinityled.com.br/brand/icon-512.png" });
+    expect(await Seo.organizationJsonLd()).toEqual({ "@context": "https://schema.org", "@type": "Organization", "@id": "https://infinityled.com.br/#organization", name: "Infinity Technology", url: "https://infinityled.com.br/", logo: "https://infinityled.com.br/brand/icon-512.png" });
   });
   it("placeholders [CONFIGURAR_…] e valores vazios não saem", async () => {
     h.settings = { "seo.locality": "[CONFIGURAR_CIDADE]", "seo.same_as": "[CONFIGURAR_LINKS]", "seo.areas_served": "  ", "seo.logo_url": "" };
@@ -426,10 +426,10 @@ describe("JSON-LD", () => {
 describe("dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026)", () => {
   it("config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness", async () => {
     const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
-    h.contact = { ...h.contact, address: "Estrada Antiga do Mar, 349", legalName: "Fulano MEI", cnpj: "11.222.333/0001-81", email: "oi@infinityled.com.br", whatsappDigits: "11912345678" };
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100", legalName: "Fulano MEI", cnpj: "11.222.333/0001-81", email: "oi@infinityled.com.br", whatsappDigits: "11912345678" };
     const o = await Seo.organizationJsonLd(real);
     expect(o["@type"]).toBe("LocalBusiness");
-    expect(o.address).toEqual({ "@type": "PostalAddress", streetAddress: "Estrada Antiga do Mar, 349", addressLocality: "São Paulo", addressRegion: "SP", addressCountry: "BR" });
+    expect(o.address).toEqual({ "@type": "PostalAddress", streetAddress: "Rua Exemplo, 100", addressLocality: "São Paulo", addressRegion: "SP", addressCountry: "BR" });
     expect(o.areaServed).toEqual(["Brasil"]);
     expect(o.sameAs).toEqual(["https://www.instagram.com/led_infinity", "https://lista.mercadolivre.com.br/_CustId_2966784249"]);
     expect(JSON.stringify(o.sameAs)).not.toMatch(/utm_|cplk|[?]/);                   // sem parâmetros de rastreio
@@ -438,10 +438,10 @@ describe("dados da empresa no Google — config/seo-business.ts (decisões do do
   it("config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha", async () => {
     const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
     expect(real.publishStreetAddress).toBe(true);
-    h.contact = { ...h.contact, address: "Estrada Antiga do Mar, 349" };
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100" };
     const sem = await Seo.organizationJsonLd({ ...real, publishStreetAddress: false });
     expect(sem["@type"]).toBe("Organization");                                        // desligado: a rua some e volta a ser loja virtual
-    expect(JSON.stringify(sem)).not.toMatch(/Estrada|349|streetAddress/);
+    expect(JSON.stringify(sem)).not.toMatch(/Rua Exemplo|streetAddress/);
     expect(real.sameAs.every((u) => new URL(u).protocol === "https:")).toBe(true);
   });
   it("valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai", async () => {
@@ -452,6 +452,27 @@ describe("dados da empresa no Google — config/seo-business.ts (decisões do do
     expect(o.sameAs).toEqual(["https://instagram.com/outro"]);
     h.settings = {};
     expect((await Seo.organizationJsonLd(base)).sameAs).toEqual(["https://a.exemplo.com"]);
+  });
+  it("B-2 (r207): link do painel sem rastreio, sem fragmento e sem usuário/senha; repetidos somem", async () => {
+    h.settings = { "seo.same_as": "https://instagram.com/x?utm_source=qr&cplk=abc#topo\nhttps://user:senha@evil.exemplo.com/p\nhttps://ok.exemplo.com/a/\nhttps://ok.exemplo.com/a/?outro=1\nhttps://raiz.exemplo.com/" };
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: false, locality: null, region: null, areasServed: [], sameAs: [] });
+    expect(o.sameAs).toEqual(["https://instagram.com/x", "https://ok.exemplo.com/a/", "https://raiz.exemplo.com"]);
+    expect(JSON.stringify(o)).not.toMatch(/utm_|cplk|senha|evil|#topo/);
+  });
+  it("B-3 (r207): com publishStreetAddress=false o CEP do painel também não sai (rua e CEP andam juntos)", async () => {
+    h.settings = { "seo.postal_code": "01000-000" };
+    h.contact = { ...h.contact, address: "Rua Exemplo, 100" };
+    const base = { locality: "São Paulo", region: "SP", areasServed: [], sameAs: [] };
+    const fechado = await Seo.organizationJsonLd({ ...base, publishStreetAddress: false });
+    expect(JSON.stringify(fechado)).not.toMatch(/01000|Rua Exemplo|postalCode|streetAddress/);
+    const aberto = await Seo.organizationJsonLd({ ...base, publishStreetAddress: true });
+    expect((aberto.address as { postalCode: string }).postalCode).toBe("01000-000");
+  });
+  it("B-8 (r207): Organization e o provider do Service de manutenção são a MESMA entidade (@id)", async () => {
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: false, locality: null, region: null, areasServed: [], sameAs: [] });
+    expect(o["@id"]).toBe("https://infinityled.com.br/#organization");
+    const s = Seo.maintenanceServiceJsonLd("Infinity Technology", []) as { provider: Record<string, unknown> };
+    expect(s.provider["@id"]).toBe(o["@id"]);
   });
   it("com publishStreetAddress true e cidade, volta a ser LocalBusiness (empresa que tem loja aberta ao público)", async () => {
     h.contact = { ...h.contact, address: "Rua A, 10" };
