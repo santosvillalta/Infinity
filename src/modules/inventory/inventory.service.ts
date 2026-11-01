@@ -370,7 +370,12 @@ export const movementInputSchema = z.object({
 async function assertManualExitKeepsReserved(tx: Tx, productId: string, quantity: number) {
   if (quantity >= 0) return;
   const s = await ownStock(tx, productId);
-  // passar de zero continua com a mensagem do banco ("ficaria negativo"); aqui só o caso em que a RESERVA é a causa
+  // B-3 da revisão do #188: passar de zero recebe mensagem para o dono (antes: erro cru do banco → "Erro inesperado"); o banco continua
+  // recusando por baixo. Físico já negativo = venda sob encomenda que ainda não teve entrada da mercadoria
+  if (s.onHand + quantity < 0)
+    throw new ValidationError(s.onHand < 0
+      ? `Não dá para retirar ${-quantity}: o estoque físico deste produto está em ${s.onHand} (vendas sob encomenda que ainda não tiveram entrada) e ficaria mais negativo. Registre primeiro a entrada da mercadoria.`
+      : `Não dá para retirar ${-quantity}: só há ${s.onHand} em estoque e o físico ficaria negativo.`, "quantity");
   if (s.reserved > 0 && s.onHand + quantity >= 0 && s.onHand + quantity < s.reserved)
     throw new ValidationError(`Não dá para retirar ${-quantity}: ${s.reserved} unidade(s) estão reservadas para pedidos aguardando pagamento e só ${Math.max(0, s.available)} estão livres. `
       + "Espere o pagamento ou o vencimento da reserva (até 1 hora), ou cancele o pedido, e tente de novo.", "quantity");
@@ -472,6 +477,9 @@ export async function adjustStock(user: SessionUser, raw: unknown) {
   if (i.kind === "correcao") return recordInventoryCount(user, { productId: i.productId, counted: i.quantity, note: `Correção: ${note}` });
   if (i.quantity === 0) throw new ValidationError("Informe uma quantidade maior que zero.", "quantity");
   const before = await getStock(i.productId);
-  if (i.kind === "saida" && i.quantity > before.onHand) throw new ValidationError(`Só há ${before.onHand} unidade(s) em estoque — não é possível retirar ${i.quantity}.`, "quantity");
+  if (i.kind === "saida" && i.quantity > before.onHand) throw new ValidationError(before.onHand < 0
+    // B-3 da revisão do #188: físico negativo é estado normal com encomenda — nada de "Só há -2 unidade(s)"
+    ? `O estoque físico deste produto está em ${before.onHand} (vendas sob encomenda que ainda não tiveram entrada). Registre primeiro a entrada da mercadoria; depois, a saída.`
+    : `Só há ${before.onHand} unidade(s) em estoque — não é possível retirar ${i.quantity}.`, "quantity");
   return recordMovement(user, { productId: i.productId, type: i.kind === "entrada" ? "in_" : "out", quantity: i.quantity, note });
 }

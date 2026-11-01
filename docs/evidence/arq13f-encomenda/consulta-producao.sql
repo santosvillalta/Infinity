@@ -48,6 +48,7 @@ SELECT o.number AS pedido, o.created_at AS criado_em, o.total_cents AS total_cen
   JOIN stock_reservations r ON r.order_id = o.id
   JOIN products pr ON pr.id = r.product_id
  WHERE o.status = 'awaiting_payment' AND pr.allow_backorder AND o.created_at >= '2026-10-26'
+   AND r.status = 'active'                      -- B-7 da revisão do #188: só a reserva viva (sem as liberadas/consumidas do mesmo pedido)
    AND COALESCE((SELECT sum(m.quantity) FROM inventory_movements m WHERE m.product_id = pr.id), 0) < r.quantity
  ORDER BY o.created_at DESC;
 
