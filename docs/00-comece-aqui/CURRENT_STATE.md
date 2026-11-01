@@ -167,6 +167,7 @@ lições V-54 a V-62; o #108 entrou junto), #110 (modelo de PR, README e `SECURI
 | #116 | só documentação: Cloudflare no `IMPLANTACAO_SERVIDOR.md`, `SEARCH_INDEXING` no roteiro, caixa do checklist de deploy por tipo, reservas e esta fila |
 | (Arq 21, 01/11) `claude/arq21-r188-kit-encomenda` | R-188: carrinho, página e vitrine seguem a regra da peça do checkout para kit sob encomenda (fim do laço carrinho × checkout) + BAIXAS da revisão do #198; sem migration, sem texto novo |
 | (Arq 21, 01/11) `claude/arq21-frete-subsidio` | R-190: frete grátis com teto (decisão do dono: a loja paga até R$ 30,00 do frete a partir de R$ 150,00; acima, o cliente paga a diferença), para todas as opções; seção nova "Frete grátis" em /admin/frete; sem migration |
+| (Arq 23, 01/11) `claude/arq23-produto-grade` | Página do produto, PR A: disposição ampla (miniaturas em pé \| foto \| coluna de compra no computador; foto \| compra no tablet; título menor; atalhos para as seções abaixo da foto). Só visual, sem dado novo; aguarda o "sim" visual com capturas reais. Seguem PR B (caixa de compra compacta e fixa) e PR C ("Comprar agora", revisão Fable) |
 | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho). **Estacionada por decisão do dono; ninguém mexe nesses PRs** |
 
 Sessões paralelas (Arquiteto, Visual, SEO técnico) abrem PRs novos o tempo todo; confira o GitHub antes de assumir que a tabela está
