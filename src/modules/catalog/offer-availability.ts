@@ -36,6 +36,20 @@ export function maxOrderableQuantity(i: { availableBaseUnits: number; packQty: n
   return min + Math.floor((packs - min) / step) * step;
 }
 
+/**
+ * O que o público vê do estoque (pedido do dono, 31/10): o dono cadastra um número alto fictício quando não sabe o estoque do fornecedor — mostrá-lo
+ * ("9.999 disponíveis") engana. Até o teto (`store.stock_display_threshold`, padrão 20) o cliente vê o número real; acima, só "em estoque", e o
+ * número NÃO sai do servidor (`maxQuantity` null, `plenty` true). Sem teto de compra (encomenda) não há número nem "em estoque". O servidor continua
+ * recusando o que passa do estoque real (`assertAddable`): acima do teto o "+" não para sozinho, quem passar do real recebe a recusa de sempre.
+ */
+export function publicStockView(realMax: number | null, threshold: number): { maxQuantity: number | null; plenty: boolean } {
+  if (realMax == null) return { maxQuantity: null, plenty: false };
+  const t = Number.isFinite(threshold) && threshold >= 0 ? Math.floor(threshold) : STOCK_DISPLAY_THRESHOLD_DEFAULT;
+  return realMax <= t ? { maxQuantity: realMax, plenty: false } : { maxQuantity: null, plenty: true };
+}
+/** Teto padrão do "mostrar o número" (unidades ou pacotes da oferta). Configurável em Painel → Estoque (`store.stock_display_threshold`). */
+export const STOCK_DISPLAY_THRESHOLD_DEFAULT = 20;
+
 /** Comprável pela página: tem preço, não é só orçamento e há estoque (ou encomenda permitida). */
 export const offerPurchasable = (a: OfferAvailability) => a === "in_stock" || a === "backorder";
 

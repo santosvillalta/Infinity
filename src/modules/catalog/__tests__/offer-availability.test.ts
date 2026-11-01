@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maxOrderableQuantity, offerAvailability, offerPurchasable } from "../offer-availability";
+import { maxOrderableQuantity, offerAvailability, offerPurchasable, publicStockView } from "../offer-availability";
 
 const base = { saleMode: "both", allowBackorder: false, hasPrice: true };
 const pack = (packQty: number, minQty = 1) => ({ packQty, minQty, isActive: true });
@@ -51,5 +51,21 @@ describe("maxOrderableQuantity — o teto do seletor é o MESMO número que o se
       expect(m).toBeLessThanOrEqual(Math.floor(avail / packQty));
       if (m > 0) { expect(m).toBeGreaterThanOrEqual(minQty); expect((m - minQty) % qtyStep).toBe(0); }
     }
+  });
+});
+
+describe("publicStockView — o número só sai quando o estoque é pequeno (pedido do dono, 31/10)", () => {
+  it("até o teto (inclusive): o número real e plenty false; acima: SEM número e plenty true (o número cadastrado não vaza)", () => {
+    expect(publicStockView(3, 20)).toEqual({ maxQuantity: 3, plenty: false });
+    expect(publicStockView(20, 20)).toEqual({ maxQuantity: 20, plenty: false });
+    expect(publicStockView(21, 20)).toEqual({ maxQuantity: null, plenty: true });
+    expect(publicStockView(9_999, 20)).toEqual({ maxQuantity: null, plenty: true });
+    expect(JSON.stringify(publicStockView(9_999, 20))).not.toContain("9999");
+  });
+  it("esgotado (0), sem teto (encomenda/sob consulta) e teto inválido", () => {
+    expect(publicStockView(0, 20)).toEqual({ maxQuantity: 0, plenty: false });
+    expect(publicStockView(null, 20)).toEqual({ maxQuantity: null, plenty: false });          // encomenda: nem número nem "em estoque"
+    expect(publicStockView(5, 0)).toEqual({ maxQuantity: null, plenty: true });                // teto 0: nunca mostra número
+    expect(publicStockView(5, Number.NaN)).toEqual({ maxQuantity: 5, plenty: false });         // teto inválido cai no padrão (20)
   });
 });

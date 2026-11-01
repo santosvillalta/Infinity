@@ -61,7 +61,7 @@ describe("24A.3B — DTO público", () => {
     // só as ofertas têm id (necessário para comprar); produto/categoria/marca não expõem ids internos
     expect(json).not.toMatch(/"(productId|categoryId|brandId)"/);
     expect(Object.keys(v.category!).sort()).toEqual(["name", "slug"]);
-    expect(Object.keys(v.offers[0]).sort()).toEqual(["availability", "id", "isDefault", "label", "maxQuantity", "minQty", "packQty", "price", "purchasable", "qtyStep"]);
+    expect(Object.keys(v.offers[0]).sort()).toEqual(["availability", "id", "isDefault", "label", "maxQuantity", "minQty", "packQty", "plentyInStock", "price", "purchasable", "qtyStep"]);
     expect(v.offers.map((o) => o.label)).toEqual(["100 unidades", "500 unidades", "1.000 unidades"]);
   });
   it("compatibilidade (atributos configurados) × especificações (demais + embalagens, unidade, medidas, peso) — só o que existe", async () => {
