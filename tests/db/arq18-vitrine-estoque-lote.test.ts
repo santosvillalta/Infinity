@@ -78,6 +78,11 @@ describe("R-186 — vitrine: mesmas listas do algoritmo antigo, sem ler o catál
     expect(got.items).toEqual(reference.items);
   });
 
+  it("B-5 da revisão do #192: página NaN, negativa ou fracionária vira página 1 (ou a parte inteira) também chamando o serviço direto", async () => {
+    for (const page of [Number.NaN, -3, 0]) expect((await catalogListing({ sort: "price_asc", page, pageSize: PAGE })).page).toBe(1);
+    expect((await catalogListing({ sort: "price_asc", page: 2.7, pageSize: PAGE })).page).toBe(2);
+  });
+
   it("o recorte cobre os casos que mudam o cartão (sanidade do cenário)", async () => {
     const cards = await allCards("featured");
     expect(cards).toHaveLength(14);

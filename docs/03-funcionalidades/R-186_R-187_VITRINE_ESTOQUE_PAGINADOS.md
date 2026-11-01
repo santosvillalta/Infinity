@@ -61,3 +61,19 @@ Reverter o commit. Nada é gravado no banco; o cache vive só na memória do pro
   `revalidateStore`) faz ler, e acessos simultâneos fazem uma conta só; (c) tela Estoque — página 1/2, total, "só abaixo do mínimo" e o
   estoque igual ao de `getStock`.
 - Medida antes/depois com 3.000 produtos: `docs/evidence/arq18-vitrine-estoque/`.
+
+## 7. Revisão do #192 (`coordenacao/r192-revisao.md`)
+
+- **M-1:** o modo por preço **não** pagina no SQL: a conta fria lê as chaves leves de todo o recorte (O(N), sem textos/fotos) e o ganho
+  grande vem do cache. Status do R-186 corrigido para **mitigado**, com o resíduo escrito. Medida fria com 3.000 produtos: 0,8–1,3 s
+  (cresce linear: ~4–8 s com 20 mil, por recorte, a cada 60 s). Próximo passo, quando o catálogo crescer (importação do ML/planilha): preço
+  "a partir de" materializado + `ORDER BY`/`LIMIT` no SQL, ou teto de produtos nesse modo, e limite por IP nas listagens filtradas.
+- **M-2 (decisão do dono):** "só disponíveis" e a faixa de preço podem mostrar, por até 60 s, um cartão "Esgotado" ou fora da faixa quando
+  a mudança não passou pelo painel (venda, expiração de reserva, promoção agendada). O cartão, a página do produto, o carrinho e o checkout
+  estão sempre certos. Se o dono não aceitar: baixar o prazo para 20–30 s em `config/storefront.ts` (`catalogSortCache.ttlMs`).
+- **B-1/B-3:** tela Estoque — página além do fim mostra "Esta página está vazia" com link para a última página (antes: "Nenhum produto
+  encontrado").
+- **B-5:** `safePage` — página `NaN`, negativa ou fracionária vira inteiro ≥ 1 também quando o serviço é chamado direto.
+- **B-7:** ramo morto do script de medida removido.
+- **B-2** (janela de números + anterior/próxima nas listas do painel), **B-4** (guardar só `{ id, preço, comprável }` no cache) e **B-6**
+  (cache das facetas) ficam para quando o catálogo crescer, junto com o M-1.

@@ -56,7 +56,7 @@ async function medir() {
   await time("vitrine preço crescente, 10 em paralelo", () => Promise.all(Array.from({ length: 10 }, () => catalogListing({ sort: "price_asc" }))));
   await cold(); await time("vitrine preço crescente, 10 em paralelo (frio)", () => Promise.all(Array.from({ length: 10 }, () => catalogListing({ sort: "price_asc" }))));
   const all = await time("Estoque p1", () => listStockOverview(admin, {}));
-  console.log("  linhas:", "rows" in all ? `${all.rows.length} de ${all.total}` : (all as unknown[]).length);
+  console.log("  linhas:", `${all.rows.length} de ${all.total}`);
   await time("Estoque só abaixo do mínimo", () => listStockOverview(admin, { lowOnly: true }));
 }
 

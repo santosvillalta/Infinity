@@ -32,7 +32,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             <TD label="Situação" m="badge"><StatusBadge value={r.status} dict={productStatusLabels} /></TD>
           </TR>))}</TBody>
       </DataTable>
-      {rows.length === 0 && <EmptyState title="Nenhum produto encontrado" description="Ajuste a busca ou cadastre produtos no catálogo." />}
+      {/* B-1/B-3 da revisão do #192: página além do fim não é "nenhum produto" — diz que a página está vazia e leva à última */}
+      {rows.length === 0 && (total > 0
+        ? <EmptyState title="Esta página está vazia" description={`A lista tem ${pages} ${pages === 1 ? "página" : "páginas"}.`} action={<Link href={pageHref(pages)} className="ui-link">Ir para a última página</Link>} />
+        : <EmptyState title="Nenhum produto encontrado" description="Ajuste a busca ou cadastre produtos no catálogo." />)}
       {pages > 1 && <nav aria-label="Páginas do estoque" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-slate-500">{total} produtos ·</span>
         {Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={pageHref(n)} aria-current={n === page ? "page" : undefined} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</nav>}

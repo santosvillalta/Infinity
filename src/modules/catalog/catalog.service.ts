@@ -110,10 +110,13 @@ function listingWhere(f: CatalogFilter, rankedIds: string[] | null): Prisma.Prod
     ...(rankedIds ? { id: { in: rankedIds } } : {}), ...(attrs.length ? { AND: attrs } : {}) };
 }
 
+/** Página pedida → inteiro ≥ 1 (B-5 da revisão do #192: `Math.max(1, NaN)` dava NaN quando o serviço era chamado direto). */
+const safePage = (p: number | undefined) => (p != null && Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1);
+
 /** Lista uma página. Sem dependência de preço (ordenação/filtro por preço, "só disponíveis"), pagina NO BANCO e
  *  resolve preço só dos itens da página; com dependência, resolve todos (o preço só existe no servidor, por oferta). */
 async function runBrowse(f: CatalogFilter, rankedIds: string[] | null) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   const where = listingWhere(f, rankedIds);
   const sort: CatalogSort = f.sort === "relevance" && !rankedIds ? "featured" : f.sort ?? (rankedIds ? "relevance" : "featured");
   const orderBy: Prisma.ProductOrderByWithRelationInput[] = sort === "name" ? [{ name: "asc" }, { id: "asc" }]
@@ -155,7 +158,7 @@ async function runBrowse(f: CatalogFilter, rankedIds: string[] | null) {
 }
 
 export async function browseCatalog(f: CatalogFilter = {}) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   let rankedIds: string[] | null = null;
   if (f.q) { rankedIds = (await searchIds(f.q, 200)).ids; if (rankedIds.length === 0) return { items: [], total: 0, page, pageSize }; }
   return runBrowse(f, rankedIds);
@@ -206,7 +209,7 @@ async function facetsFor(f: CatalogFilter, rankedIds: string[] | null): Promise<
 
 /** Página de catálogo completa (lista + facetas) com UMA busca textual. Usada por `/c`, `/c/<categoria>` e `/buscar`. */
 export async function catalogListing(f: CatalogFilter) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   const outcome = f.q ? await searchIds(f.q, 200) : null;
   const rankedIds = outcome ? outcome.ids : null;
   const search = outcome ? publicMeta(outcome) : null;
