@@ -158,13 +158,14 @@ describe("23B — frete comercial", () => {
     await expect(Ship.addTableRule(admin, { zipFrom: "09999-999", zipTo: "01000-000", maxWeightKg: 1, priceCents: 1000 })).rejects.toThrow(/CEP inicial/);
     await expect(Ship.addTableRule(admin, { zipFrom: "0100", zipTo: "01999-999", maxWeightKg: 1, priceCents: 1000 })).rejects.toThrow(/8 dígitos/);
     await Ship.addTableRule(admin, { zipFrom: "01000-000", zipTo: "09999-999", maxWeightKg: 5, priceCents: 2500, etaDays: 3 });
-    await Ship.setTableOptions(admin, { displayName: "Envio padrão", freeAboveCents: null, isActive: true });
+    await Ship.setTableOptions(admin, { displayName: "Envio padrão", isActive: true });
+    await Ship.setFreeShipping(admin, { freeAboveCents: null, capCents: 3_000 });          // R-190: o frete grátis saiu das opções da tabela
     const pacote = { weightKg: 1, heightCm: 10, widthCm: 10, lengthCm: 10 };
 
     const cobrado = await Ship.testShippingQuote(admin, { destinationZip: "04567-000", ...pacote, subtotalCents: 999_999 });
     expect(cobrado.options.find((o) => o.providerId === "internal_table")).toMatchObject({ priceCents: 2500, priceStatus: "quoted" }); // sem regra de grátis: cobra
 
-    await Ship.setTableOptions(admin, { displayName: "Envio padrão", freeAboveCents: 50_000, isActive: true });
+    await Ship.setFreeShipping(admin, { freeAboveCents: 50_000, capCents: 3_000 });        // R-190: faixa de R$ 25,00 ≤ teto de R$ 30,00 → grátis
     const gratis = await Ship.testShippingQuote(admin, { destinationZip: "04567-000", ...pacote, subtotalCents: 60_000 });
     expect(gratis.options.find((o) => o.providerId === "internal_table")).toMatchObject({ priceCents: 0, priceStatus: "free" });
 

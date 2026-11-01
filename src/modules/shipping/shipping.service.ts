@@ -16,6 +16,7 @@ import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhore
 import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
 import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
+import { applyFreeShipping, getFreeShippingPolicy } from "./free-shipping";
 
 export type { ShippingOption } from "./ports/shipping-provider";
 
@@ -88,8 +89,17 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
   return quoteShipping(destinationZipRaw, [pkg], unit * quantity);
 }
 
-/** Cotação com cache (config/shipping.ts) e fallback. Nunca lança por falha de provedor externo. */
+/**
+ * Cotação com cache (config/shipping.ts) e fallback. Nunca lança por falha de provedor externo. R-190: o frete grátis com teto entra aqui,
+ * DEPOIS do cache (o cache guarda o preço do provedor; a política é lida a cada chamada — mudar o teto vale na hora).
+ */
 export async function quoteShipping(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {
+  const quoted = await quoteProviders(destinationZipRaw, packages, subtotalCents);
+  if (quoted.options.length === 0) return quoted;
+  return { ...quoted, options: applyFreeShipping(quoted.options, subtotalCents, await getFreeShippingPolicy()) };
+}
+
+async function quoteProviders(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {
   const destinationZip = zipSchema.parse(destinationZipRaw);
   const originZip = await getOriginZip();
   if (!originZip) return { options: [], unavailableReason: "CEP de origem ainda não configurado pela loja.", usedFallback: false, originZip: null };
