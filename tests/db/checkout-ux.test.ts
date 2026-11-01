@@ -150,10 +150,15 @@ describe("24B.1 — divergência entre o revisado e o recalculado é RECUSADA (n
 
   it("estoque acabou entre a revisão e a finalização → bloqueado sem reserva nem pedido", async () => {
     const t = T(); await Cart.addItem(t, null, pcbOffer, 2);
-    const r = await getCheckoutReview(t, null, DADOS.address.zip, TABLE);
+    // R-180: sem conta, 2 das 3 peças passam do teto "sem conta" (metade do físico) — a revisão já avisa; o caso deste teste é COM conta
+    const guest = await getCheckoutReview(t, null, DADOS.address.zip, TABLE);
+    expect(guest).toMatchObject({ ready: false, shipping: null });
+    expect(guest.issues.join(" ")).toMatch(/sem entrar na conta/);
+    const me = (await db.customer.create({ data: { email: "estoque24@exemplo.com", name: "Cliente Revisão", isGuest: false, emailVerifiedAt: new Date() } })).id;
+    const r = await getCheckoutReview(t, me, DADOS.address.zip, TABLE);
     const avail = (await getStock(pcb)).available;
     await recordMovement(admin, { productId: pcb, type: "out", quantity: avail - 1, note: "vendido em outro canal" });
-    await expect(placeOrder(t, null, { ...DADOS, email: "estoque24@exemplo.com", shippingOptionId: TABLE, expected: expectedFrom(r) })).rejects.toThrow(/não está mais disponível/);
+    await expect(placeOrder(t, me, { ...DADOS, email: "estoque24@exemplo.com", shippingOptionId: TABLE, expected: expectedFrom(r) })).rejects.toThrow(/não está mais disponível/);
     expect(await orderCount("estoque24@exemplo.com")).toBe(0);
     await recordMovement(admin, { productId: pcb, type: "in_", quantity: avail - 1 });
   });
