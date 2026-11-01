@@ -283,6 +283,27 @@ describe("título do produto (até 60 caracteres, nada inventado)", () => {
   });
 });
 
+describe("página de Manutenção (PR-M)", () => {
+  const pagina = () => readFileSync("src/app/(storefront)/manutencao/page.tsx", "utf8");
+  it("descrição de SEO da /manutencao: até 155 e só com fatos já confirmados na página (o título segue a decisão D-10)", () => {
+    const description = /description: "([^"]+)"/.exec(pagina())?.[1] ?? "";
+    expect(description.length).toBeGreaterThan(80);
+    expect(description.length).toBeLessThanOrEqual(155);
+    expect(description).toMatch(/depois que o painel chega/);
+    expect(description).toMatch(/90 dias de garantia/);
+    // nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, "7 dias", certificado
+    expect(description).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
+  });
+  it("a página de Manutenção segue pedindo indexação e emite as migalhas Início › Manutenção", () => {
+    expect(pagina()).toMatch(/path: "\/manutencao", index: true/);
+    expect(pagina()).toContain('breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }])');
+  });
+  it("migalhas Início › Manutenção com URLs absolutas", () => {
+    const j = Seo.breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }]) as { itemListElement: { position: number; item: string }[] };
+    expect(j.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, "https://infinityled.com.br/"], [2, "https://infinityled.com.br/manutencao"]]);
+  });
+});
+
 describe("descrição do produto (aproveita o espaço sem inventar)", () => {
   const CAUDA = "Infinity Technology: peças e manutenção para painéis de LED.";
   it("descrição curta do cadastro ganha uma frase fixa com o nome da loja", async () => {

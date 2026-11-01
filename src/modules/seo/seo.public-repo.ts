@@ -40,7 +40,25 @@ export async function categoryBrandNames(categorySlug: string) {
   return rows.map((b) => b.name);
 }
 
-/** Produtos publicados: só o que decide o título (nome, SKU, título do painel, marca). Serve para garantir que dois produtos não saiam com o mesmo `<title>`. */
-export async function publishedProductTitleSources() {
+/** Quanto tempo a lista de títulos vale (M4 da revisão do #194): a página de produto não relê o catálogo inteiro a cada visita. */
+export const TITLE_SOURCES_TTL_MS = 60_000;
+let titleSources: { at: number; rows: Awaited<ReturnType<typeof loadTitleSources>> } | null = null;
+
+function loadTitleSources() {
   return db.product.findMany({ where: publicProduct, select: { slug: true, sku: true, name: true, seoTitle: true, brand: { select: { name: true } } }, orderBy: { slug: "asc" } });
 }
+
+/**
+ * Produtos publicados: só o que decide o título (nome, SKU, título do painel, marca). Serve para garantir que dois produtos não saiam com o mesmo
+ * `<title>`. Guardada por 60 s na memória do processo (só leitura bem-sucedida entra; erro não é guardado): renomear um produto vale em até 1 minuto
+ * para a checagem de título repetido, que é só uma rede de segurança — o título em si sempre sai do nome atual do produto.
+ */
+export async function publishedProductTitleSources(now = Date.now()) {
+  if (titleSources && now - titleSources.at < TITLE_SOURCES_TTL_MS) return titleSources.rows;
+  const rows = await loadTitleSources();
+  titleSources = { at: now, rows };
+  return rows;
+}
+
+/** Esquece a lista guardada (testes e, se um dia for preciso, o salvamento de produto). */
+export function resetTitleSourcesCache() { titleSources = null; }

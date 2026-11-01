@@ -10,7 +10,7 @@ import { recordMovement } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { getPublicProductPage } from "@/modules/catalog/catalog.service";
 import * as Seo from "@/modules/seo/seo.service";
-import { categoryBrandNames, publishedProductTitleSources } from "@/modules/seo/seo.public-repo";
+import { categoryBrandNames, publishedProductTitleSources, resetTitleSourcesCache } from "@/modules/seo/seo.public-repo";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000e", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 let pix = ""; let off100 = ""; let inativo = "";
@@ -105,17 +105,20 @@ describe("Etapa 19 — SEO", () => {
   });
 
   it("A-1: as fontes de título são só de produto publicado e dois nomes iguais viram dois títulos diferentes (SKU)", async () => {
+    resetTitleSourcesCache();   // a lista vale 60 s na memória; o teste muda o catálogo e precisa ver na hora
     const fontes = await publishedProductTitleSources();
     expect(fontes.map((f) => f.slug)).toContain("pixel-led-p3-9-outdoor");
     expect(Object.keys(fontes[0]).sort()).toEqual(["brand", "name", "seoTitle", "slug", "sku"].sort());   // nada de custo/estoque/preço
     const antes = (await db.product.findUniqueOrThrow({ where: { id: inativo }, select: { status: true } })).status;
     try {
       await db.product.update({ where: { id: inativo }, data: { status: "inactive" } });
+      resetTitleSourcesCache();
       expect((await publishedProductTitleSources()).map((f) => f.slug)).not.toContain("pcb-modulo-led-p3-9");   // fora da loja não disputa título
       await db.product.update({ where: { id: inativo }, data: { status: "active" } });
       const nome = "Fonte chaveada profissional estabilizada de alta eficiência para uso interno e externo";
       await db.product.update({ where: { id: pix }, data: { name: `${nome} Alfa` } });
       await db.product.update({ where: { id: inativo }, data: { name: `${nome} Beta` } });
+      resetTitleSourcesCache();
       const a = (await Seo.productMetadata((await seoData("pixel-led-p3-9-outdoor"))!.p)).title as { absolute: string };
       const b = (await Seo.productMetadata((await seoData("pcb-modulo-led-p3-9"))!.p)).title as { absolute: string };
       expect(a.absolute).not.toBe(b.absolute);
@@ -124,6 +127,7 @@ describe("Etapa 19 — SEO", () => {
     } finally {
       await db.product.update({ where: { id: pix }, data: { name: "Pixel/lâmpada LED P3.9 outdoor" } });
       await db.product.update({ where: { id: inativo }, data: { status: antes, name: "PCB/módulo LED P3.9 indoor/outdoor" } });
+      resetTitleSourcesCache();
     }
   });
 
