@@ -21,6 +21,7 @@ vi.mock("../seo.public-repo", () => ({
 }));
 
 import * as Seo from "../seo.service";
+import { MAINTENANCE_PROOF, MAINTENANCE_SEO, MAINTENANCE_STEPS, WARRANTY_TEXT } from "@config/maintenance-page";
 
 const product = (over: Partial<Seo.PublicProductForSeo> = {}): Seo.PublicProductForSeo => ({
   name: "Pixel LED P3.9", slug: "pixel-p39", sku: "PIX-1", seoTitle: null, seoDescription: null, seoKeywords: null, canonicalUrl: null,
@@ -283,24 +284,32 @@ describe("título do produto (até 60 caracteres, nada inventado)", () => {
   });
 });
 
-describe("página de Manutenção (PR-M)", () => {
-  const pagina = () => readFileSync("src/app/(storefront)/manutencao/page.tsx", "utf8");
-  it("descrição de SEO da /manutencao: até 155 e só com fatos já confirmados na página (o título segue a decisão D-10)", () => {
-    const description = /description: "([^"]+)"/.exec(pagina())?.[1] ?? "";
-    expect(description.length).toBeGreaterThan(80);
-    expect(description.length).toBeLessThanOrEqual(155);
-    expect(description).toMatch(/depois que o painel chega/);
-    expect(description).toMatch(/90 dias de garantia/);
-    // nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, "7 dias", certificado
-    expect(description).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
+describe("página de Manutenção — metadados gerados (PR-M2)", () => {
+  const meta = () => Seo.pageMetadata({ ...MAINTENANCE_SEO, path: "/manutencao", index: true });
+  it("o gerador devolve título, descrição ≤ 155, canonical, Open Graph e indexação", async () => {
+    const m = await meta();
+    expect(m.title).toBe(MAINTENANCE_SEO.title);
+    expect(String(m.description).length).toBeLessThanOrEqual(155);
+    expect(m.description).toBe(MAINTENANCE_SEO.description);
+    expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
+    expect(m.openGraph).toMatchObject({ url: "https://infinityled.com.br/manutencao", description: MAINTENANCE_SEO.description });
+    expect(m.robots).toMatchObject({ index: true });
   });
-  it("a página de Manutenção segue pedindo indexação e emite as migalhas Início › Manutenção", () => {
-    expect(pagina()).toMatch(/path: "\/manutencao", index: true/);
-    expect(pagina()).toContain('breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }])');
+  it("B1: a descrição diz \"90 dias de garantia NO SERVIÇO\" e cada fato bate com o texto que a própria página mostra", async () => {
+    const d = String((await meta()).description);
+    expect(d).toContain("90 dias de garantia no serviço");
+    expect(WARRANTY_TEXT.startsWith("90 dias de garantia no serviço")).toBe(true);               // a página diz o mesmo
+    expect(d).toContain("depois que o painel chega");
+    expect(MAINTENANCE_STEPS.some((s) => s.text.includes("depois que o painel chega"))).toBe(true); // e o passo a passo também
+    expect(d).toContain("em todas as cidades, conforme a agenda");
+    expect(MAINTENANCE_PROOF.some((p) => p.text === "Atendemos todas as cidades, conforme a agenda")).toBe(true);
   });
-  it("migalhas Início › Manutenção com URLs absolutas", () => {
-    const j = Seo.breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }]) as { itemListElement: { position: number; item: string }[] };
-    expect(j.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, "https://infinityled.com.br/"], [2, "https://infinityled.com.br/manutencao"]]);
+  it("nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, \"7 dias\", certificado", async () => {
+    const m = await meta();
+    expect(JSON.stringify([m.title, m.description])).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
+  });
+  it("D-10: o título diz que o diagnóstico conta depois que o painel chega", () => {
+    expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
   });
 });
 

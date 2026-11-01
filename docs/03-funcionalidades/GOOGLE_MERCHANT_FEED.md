@@ -1,6 +1,6 @@
 # Feed de produtos para o Google Merchant Center (PR-C, Arquiteto 20)
 
-> Plano e motivos: [`SEO_PLANO.md`](SEO_PLANO.md) §3.11 e §7-B (guia do dono). Este documento é o **desenho, o impacto, os cenários de falha e o rollback** do arquivo
+> Plano e motivos: `SEO_PLANO.md` §3.11 (no PR #191 até entrar na `main`); guia do dono: [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md). Este documento é o **desenho, o impacto, os cenários de falha e o rollback** do arquivo
 > `GET /feeds/google-merchant.xml`, escrito antes do código (regra "dinheiro e segurança antes de prazo"). Risco: **R-189** (reserva pedida à coordenação; a linha entra no
 > `RISK_REGISTER.md` só com o número reservado).
 
@@ -41,14 +41,17 @@ Os outros pacotes do produto **não** viram item (um item por produto, o que a t
 
 ## 3. O que o arquivo NUNCA contém
 Custo, margem, quantidade em estoque, reserva, fornecedor, SKU interno de canal, notas, `needsReview`, dados de cliente, preço de custo de kit. O item só leva: `id` (SKU público), título (nome), descrição (do cadastro), link canônico,
-fotos públicas, disponibilidade em faixa (`in_stock`/`out_of_stock`), preço em BRL, condição `new`, marca (se houver e não for placeholder), GTIN (se cadastrado e válido), categoria (`product_type`), peso (se cadastrado).
-O teste de banco compara o XML inteiro com uma lista de campos permitidos.
+fotos públicas, disponibilidade em faixa (`in_stock`/`out_of_stock`), preço em BRL, condição `new`, marca (se houver e não for placeholder), GTIN (se cadastrado, válido e o item **não** for pacote),
+`identifier_exists = no` (sem GTIN), `multipack` (só pacote), categoria (`product_type`), peso (se cadastrado; no pacote, vezes o tamanho do pacote). São exatamente as 15 tags `g:` da lista fechada
+(`id, title, description, link, image_link, additional_image_link, availability, price, condition, brand, gtin, identifier_exists, multipack, product_type, shipping_weight`): o teste unitário e o de banco
+comparam o XML inteiro com essa lista. A única informação extra é um comentário XML com o **endereço (slug) e o código do motivo** dos itens omitidos (`quote_only`, `no_price`, `backorder`, `min_qty`, `no_image`) —
+sem preço, sem estoque, sem dado de cliente.
 
 ## 4. Identificadores (GTIN/MPN/marca) — decisões do dono
 - **GTIN:** só o cadastrado e **válido** (8/12/13/14 dígitos com dígito verificador). Sem GTIN → `identifier_exists = no` (aceito pelo Google para peça sem código de barras). Nunca inventado.
 - **MPN:** não existe no cadastro → não é enviado.
 - **Marca:** a do cadastro (marca placeholder `[CONFIRMAR_…]` não conta). Produto sem marca: `config/seo-feed.ts` → `brandFallback`. **Padrão `"none"` (não envia marca) até o dono confirmar** que o nome da loja pode servir de marca nos 4 produtos sem marca; ao confirmar, troca-se para `"store"` num commit de uma linha. Resposta do dono: **a confirmar**.
-- **Frete e devolução NÃO vão no arquivo:** "frete grátis acima de R$ 150" e "devolução em 7 dias" são configurados **na conta** do Merchant Center (guia `SEO_PLANO.md` §7-B). O valor do frete abaixo de R$ 150 também: **a confirmar** com o dono. **Atenção (R-190):** desde 01/11 o frete "grátis" a partir de R$ 150 tem teto (a loja paga até R$ 30,00; acima, o cliente paga a diferença) — a conta do Merchant Center não pode prometer frete grátis sem limite.
+- **Frete e devolução NÃO vão no arquivo:** "frete grátis acima de R$ 150" e "devolução em 7 dias" são configurados **na conta** do Merchant Center (guia [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md)). O valor do frete abaixo de R$ 150 também: **a confirmar** com o dono. **Atenção (R-190):** desde 01/11 o frete "grátis" a partir de R$ 150 tem teto (a loja paga até R$ 30,00; acima, o cliente paga a diferença) — a conta do Merchant Center não pode prometer frete grátis sem limite.
 
 ## 5. Cenários de falha (todos têm teste)
 | Cenário | Comportamento |
@@ -71,9 +74,9 @@ O teste de banco compara o XML inteiro com uma lista de campos permitidos.
 - **Código:** reverter o commit do PR remove a rota; nada a desfazer no banco (sem migration, sem dado gravado).
 
 ## 7. Como o dono liga (depois do merge e do deploy)
-`SEO_PLANO.md` §7-B. A URL do arquivo é `https://infinityled.com.br/feeds/google-merchant.xml`; confira no navegador antes de cadastrar no Merchant Center.
+Passo a passo clique a clique: [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md). A URL do arquivo é `https://infinityled.com.br/feeds/google-merchant.xml`; confira no navegador (preços iguais aos da loja) antes de cadastrar no Merchant Center.
 
 ## 8. Evidências e testes
 - Unitários (sem banco): `src/modules/seo/__tests__/merchant-feed.test.ts` — falhavam antes (módulo inexistente): `docs/evidence/merchant-feed/before.vitest.log`; depois: `after.vitest.log`.
 - Com banco (CI): `tests/db/merchant-feed.test.ts` — preço do feed = carrinho (`quoteOfferPrice`); **dois pacotes precificados com padrão ≠ mais barato**: feed = JSON-LD = carrinho, título/id/multipack/peso do pacote; rascunho/inativo/arquivado fora; XML sem dado interno; loja fechada vazia.
-- A conta do Merchant Center (frete grátis ≥ R$ 150, devolução 7 dias, frete abaixo de R$ 150) **não** é feita por este arquivo: `SEO_PLANO.md` §7-B.
+- A conta do Merchant Center (frete grátis ≥ R$ 150, devolução 7 dias, frete abaixo de R$ 150) **não** é feita por este arquivo: [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md).

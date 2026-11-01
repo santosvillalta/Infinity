@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, Award, CalendarDays, Check, Clock, FileText, Globe, MessageCircle, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { breadcrumbJsonLd, faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
+import { faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
 import { getPublicMaintenancePlans } from "@/modules/maintenance-plans/maintenance-plans.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
@@ -13,15 +13,11 @@ import { MaintenanceWizard } from "@/components/store/maintenance/maintenance-wi
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 import {
-  maintenanceFaq, MAINTENANCE_PROOF, MAINTENANCE_SEGMENTS, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
+  maintenanceFaq, MAINTENANCE_PROOF, MAINTENANCE_SEGMENTS, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
 } from "@config/maintenance-page";
 
-// Título: decisão D-10 do dono (o diagnóstico conta DEPOIS que o painel chega) — guardada por teste; encurtar só com o "sim" dele.
-// Descrição (até 155): só fatos que a página já afirma; sem "no local", prazo de reparo, preço nem "7 dias".
-export const generateMetadata = () => pageMetadata({
-  title: "Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega", path: "/manutencao", index: true,
-  description: "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia.",
-});
+// Título e descrição de SEO: `MAINTENANCE_SEO` (config/maintenance-page.ts), a mesma fonte dos testes.
+export const generateMetadata = () => pageMetadata({ ...MAINTENANCE_SEO, path: "/manutencao", index: true });
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 const ICON: Record<string, LucideIcon> = { award: Award, globe: Globe, truck: Truck, clock: Clock, file: FileText, shield: ShieldCheck, cal: CalendarDays, check: Check, wrench: Wrench };
@@ -53,7 +49,7 @@ export default async function MaintenancePage() {
   const whatsapp = wa(contact.whatsappUrl, MAINTENANCE_WHATSAPP);
 
   return (<div data-layout="full">
-    <JsonLd data={[maintenanceServiceJsonLd(contact.name, pk.plans), faqJsonLd(faq), breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }])]} />
+    <JsonLd data={[maintenanceServiceJsonLd(contact.name, pk.plans), faqJsonLd(faq)]} />
 
     {/* ===== 1. Herói: prova curta ===== */}
     <section className="border-b border-st-line bg-st-surface">
