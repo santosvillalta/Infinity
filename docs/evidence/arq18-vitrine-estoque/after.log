@@ -1,0 +1,22 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-vitrine-estoque-lote.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/arq18-vitrine-estoque-lote.test.ts (18 tests) 10007ms
+   ✓ R-186 — cache das chaves de ordenação (60 s em produção) > dentro do prazo a ORDEM pode ser a de antes, mas o preço do cartão é de agora; limpar o cache renova 328ms
+   ✓ R-187 — tela Estoque paginada, estoque em lote > páginas de 100 na ordem do SKU, total certo, estoque igual ao de getStock; 'só abaixo do mínimo' filtra antes de paginar 391ms
+stdout | src/modules/catalog/__tests__/sort-cache.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/catalog/__tests__/sort-cache.test.ts (5 tests) 30ms
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  21:10:50
+   Duration  17.61s (transform 2.03s, setup 60ms, collect 6.40s, tests 10.04s, environment 0ms, prepare 498ms)
+
