@@ -69,6 +69,8 @@ Legenda de esforço/risco: **B** baixo, **M** médio, **A** alto. "Dono" = preci
 | SEO-9 | **Peso do HTML** e imagens maiores/`srcset` | Médio p/ celular | M (toca vitrine do Arq 18) | Eu depois que o Arq 18 fechar | PR-F |
 | SEO-10 | **Páginas de marca** (`/marca/novastar`) e links internos "Veja também" | Médio | M (toca catálogo) | Eu depois do Arq 18 | PR-G |
 | SEO-11 | **Avaliações reais** (liga o `AggregateRating` sozinho quando houver) | Alto, mas depende de clientes e do #171/#175 | B | Já pronto; dono liga quando quiser | — |
+| SEO-12 | **Frente própria: Manutenção de painel de LED** (título/descrição da `/manutencao`, guias por sintoma, links dos produtos e categorias para a manutenção, Perfil da Empresa como serviço com área de atendimento) | Alto: é o serviço que mais se parece com o que o cliente digita | B | Eu (PR-M e PR-D) + **Dono** aprova textos | PR-M, PR-D |
+| SEO-13 | **Mapa palavra-chave → página** (§3.14): cada busca relevante tem uma página que a responde | Alto, organiza tudo | B | Eu; revisado todo mês com os dados reais do Search Console | §3.14 |
 
 ## 3. Detalhe por tema
 
@@ -138,6 +140,48 @@ Conferido nas páginas públicas (31/10): **GTIN: 0/9. Marca: 4/9 sem marca.**
 - Não consigo ver a conta do dono (e não vou pedir senha). O que se sabe de fora: o sitemap responde 200 com 21 URLs; todas as 21 são indexáveis (sem `noindex` por engano, sem bloqueio no robots).
 - O dono confere em *Páginas* quantas estão "Indexadas" e os motivos das "Não indexadas" (guia §7-A). Se aparecer "Rastreada, mas não indexada" em produto: costuma ser conteúdo curto/parecido ou site novo — o §3.9 e SEO-7 são a resposta.
 
+### 3.13 Manutenção de painel de LED — frente própria de SEO
+
+**Regra de ouro (2 linhas para o dono):** "aparecer em tudo" no Google se consegue com **uma página útil para cada coisa que a pessoa procura** — não com truque. Página repetida por cidade, texto escondido, palavra repetida à força ou avaliação falsa fazem o Google **derrubar** o site inteiro.
+
+**O que já existe (conferido em 31/10):** `/manutencao` com 1.263 palavras, `Service` + `FAQPage` em JSON-LD, formulário guiado, 3 pacotes preventivos, relatório técnico assinado, 90 dias de garantia (texto confirmado pelo dono em `config/maintenance-page.ts`). `areaServed` = Brasil (todas as cidades, conforme a agenda). Título de 99 caracteres (o Google corta).
+
+**O que a pesquisa de termos mostrou** (sugestões de preenchimento automático do Google Brasil, lidas em 1/11/2026 — **não são volumes de busca**; os números reais virão do Search Console em 2–4 semanas):
+- Existem buscas como "manutenção painel de led", "manutenção em painel de led outdoor", "**kit manutenção painel de led**", "**kit reparo painel de led**", "conserto de **módulo** de painel de led", "painel de led **piscando** como resolver", "fonte painel de led", "receiving card novastar mrv412 / mrv208-n / dh7512-s / dh7508".
+- **Cuidado — "painel de LED" também é a luminária de teto** ("painel de led embutir", "…piscando quando liga o chuveiro"). Para não atrair quem procura luminária, os textos devem dizer **"tela/painel de LED RGB, telão, módulo P3.9, receiving card"**; as buscas de luminária **não** são alvo.
+- Há buscas por **curso** de conserto de painel de LED (a loja não vende curso: ignorar) e por **manual/firmware** do receiving card (só vale se o dono tiver o que oferecer; ver guias).
+- Sem sugestão automática (volume baixo ou muito específico): "telão de led", "módulo de led queimado", "perto de mim", "são paulo", "C8455QP", "circuit paper". Não significa que ninguém procura: são buscas de **cauda longa**, que a página do produto/serviço ganha por ter o nome certo no título e no texto.
+
+**O que fazer (os M-n são rótulos deste plano):**
+- **M-1 (PR-M, código pequeno).** `<title>` da `/manutencao` ≤ 60: "Manutenção de painel de LED com 90 dias de garantia" (fatos já confirmados); descrição de ~150 com relatório técnico assinado + atendimento no Brasil; `BreadcrumbList` na página; bloco fixo "Precisa de ajuda para instalar ou consertar?" nas páginas de **produto** e **categoria**, apontando para `/manutencao` e para o guia certo (link real, não texto escondido). Os blocos nos produtos tocam `product-view`: só depois de combinar com o Arq 18.
+- **M-2 (PR-D, com captura para o "sim").** Um **guia curto por sintoma** (os mesmos do formulário: pontos/partes apagadas, cores erradas, áreas pretas, linhas/imagem piscando): "o que costuma causar", "o que você mesmo pode checar com segurança", "quando chamar a assistência", link para o orçamento e para as peças do catálogo que se aplicam. São 4 páginas de **intenções diferentes** (nada de "porta"). O conteúdo técnico geral é escrito por mim e **revisado pelo dono** (ele é o técnico).
+- **M-3 (PR-D).** Guias de **compra**: "como escolher a placa receptora (receiving card)", "qual pitch P escolher (P2.5, P3.9…)", "kit de manutenção: o que vem e quando usar", "pixel LED SMD 1921/2121". Cada guia liga às categorias/produtos reais e à `/manutencao`.
+- **M-4 (depende do dono).** `/manutencao/sao-paulo` **só se** o dono confirmar fatos locais reais (como funciona o atendimento presencial no polo, prazos, região atendida). É **uma** página para o polo, não uma por cidade. Se fosse só o mesmo texto com outro nome de cidade, **não faço**.
+- **M-5 (dono, guia §7-C).** Perfil da Empresa como **negócio de área de atendimento** (sem mostrar a rua): serviços "Manutenção de painel de LED", "Reparo de módulo", "Manutenção preventiva", "Venda de receiving card e peças"; área "São Paulo" + "Brasil"; descrição e fotos reais; posts com antes/depois quando houver.
+- **M-6 (dados estruturados).** `Service` já existe; **não** criar `LocalBusiness` (não há endereço público, e o Google o exige). `FAQPage`: manter só com perguntas **reais** que chegam no WhatsApp (já é a regra). Guias podem levar `Article` com a empresa como autora (opcional, sem ganho de posição garantido).
+
+**Conflito a resolver com o dono:** o texto da página diz que o atendimento **no local** vale para a manutenção **preventiva** e **não** cita visita no reparo avulso (`config/maintenance-page.ts`: "NÃO entra… atendimento no local no REPARO avulso"). O dono respondeu agora que "atende presencialmente em qualquer cidade do Brasil". Antes de publicar "atendemos no local", ele precisa confirmar **em quais casos** (preventiva, reparo avulso, ou os dois) e a **condição** (agenda, deslocamento cobrado?). Enquanto isso o texto não muda.
+
+### 3.14 Mapa de palavras-chave → página
+
+Cada grupo de busca tem **uma** página-alvo. Se não há página que responda bem, o mapa diz qual criar — e **onde não criar** (página vazia ou repetida só piora). Revisar todo mês com *Search Console → Desempenho → Consultas*.
+
+| Grupo de busca (intenção) | Exemplos de termos | Página que responde | Situação |
+|---|---|---|---|
+| **Contratar manutenção** | manutenção/conserto/reparo de painel de LED, assistência técnica de painel de LED, manutenção de telão/painel outdoor, manutenção preventiva | `/manutencao` | existe; título/descrição no PR-M |
+| **Manutenção + região** | … em São Paulo; conserto de painel de LED perto de mim | `/manutencao/sao-paulo` (condicionada, M-4) + **Perfil da Empresa** | pendente do dono |
+| **Sintoma** (a pessoa descreve o problema) | painel de LED apagado, piscando, cores erradas, linhas, área preta, módulo queimado | **4 guias por sintoma** (M-2) → orçamento | a criar (PR-D) |
+| **Peça com modelo/código** | novastar mrv412, receiving card dh7512-s, mrv208-n, dh7508-s, driver c8455qp | **página do produto** | existe; título/descrição melhorados no PR-A; GTIN/MPN no PR-B/C |
+| **Tipo de peça** | placa receptora para painel de LED, receiving card, pixel LED p3.9, módulo LED p2.5/p2.9, fonte para painel de LED | **categoria** com texto (placas e kits já têm produto; pixels/módulos/fonte só quando houver produto) | texto no PR-D; **não** criar categoria vazia |
+| **Kit/reparo** | kit manutenção painel de led, kit reparo painel de led, circuit paper led | `/c/kits-manutencao` + produtos kit | existe; texto no PR-D |
+| **Como escolher / comparar** | qual receiving card comprar, diferença entre P2.5 e P3.9, qual pixel SMD usar | **guias de compra** (M-3) | a criar (PR-D) |
+| **Marca** | novastar | página de marca (PR-G, depois do Arq 18) | a criar |
+| **Aprender** | curso de conserto de painel de led | — | fora do escopo (a loja não vende curso) |
+| **Luminária** | painel de led embutir/sobrepor | — | **não é o nosso público**; evitar termos ambíguos |
+| **Marketplace** | mercado livre … | loja no ML + link no `sameAs` | Instagram/ML entram no PR-E |
+
+**Regras para tudo isso** (diretrizes do Google): conteúdo útil e próprio; um assunto por página; nada de página "porta" (várias páginas quase iguais para pegar variações de busca ou de cidade); nada de texto escondido, palavra repetida à força ou avaliação falsa; afirmações só com o que o dono confirmou.
+
 ## 4. Sugestões de título e descrição (para o dono aprovar — **não gravadas em lugar nenhum**)
 
 Regras: fato do cadastro, até ~60 caracteres no título, sem preço, sem adjetivo inventado, modelo no começo. O dono edita em Painel → Produtos → *SEO* (campos Título/Descrição SEO).
@@ -197,8 +241,9 @@ Todos a partir do `origin/main`, um assunto por PR, sem migration (nenhum precis
 | **E** | Campos de cidade/UF/CEP/cidades atendidas/links oficiais/logo na tela **Empresa** | admin Empresa, `security-alerts` | — | `sameAs` só https; alerta ao dono; captura |
 | **F** | Peso do HTML (dados do React), `srcset` de imagens | vitrine/produto | **Arq 18** → só depois de ele fechar | medição antes/depois (Lighthouse) |
 | **G** | Páginas de marca + "veja também" | catálogo | **Arq 18** | canonical, noindex de filtros |
+| **M** | Manutenção (M-1): título/descrição ≤ 60/155, `BreadcrumbList`; bloco "precisa de ajuda?" nas páginas de produto/categoria (só depois do Arq 18) | `manutencao/page.tsx` (metadata), `seo.service.ts` | `product-view`/vitrine = **Arq 18** | título ≤ 60; breadcrumb; links reais |
 
-Ordem recomendada: **A → C (com B junto, se der) → E → D → F → G**. A e C não dependem de nada do dono além das respostas 3–5.
+Ordem recomendada: **A → M (só título/descrição/breadcrumb) → C (com B junto, se der) → E → D (textos de categoria e guias de sintoma/compra, com captura) → F → G**. A e C não dependem de nada do dono além das respostas 3–5.
 
 ### Impacto e rollback (valem para A–C; D–G ganham seção própria no PR)
 - **Impacto:** muda só o que sai no `<head>`, no sitemap, no JSON-LD e um arquivo novo `/feeds/google-merchant.xml`. Nada grava no banco. O risco real é **dado errado na frente do Google** (preço/disponibilidade/marca) e **expor dado interno**; mitigação: mesma função de preço da tela, testes de igualdade e de ausência de campos internos, loja fechada = tudo vazio.
