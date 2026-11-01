@@ -33,6 +33,7 @@
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`V-62_BLOQUEADOR_DE_ANUNCIOS.md`](03-funcionalidades/V-62_BLOQUEADOR_DE_ANUNCIOS.md) | listas do painel sumindo com AdBlock (classe `.ad-table` na EasyList): nomes trocados, varredura das telas e teste-guarda | referência |
 | | [`TEXTO_PROVISORIO_PUBLICACAO.md`](03-funcionalidades/TEXTO_PROVISORIO_PUBLICACAO.md) | texto provisório ([CONFIRMAR_…]) bloqueia a publicação: regra, produto legado, impacto e rollback | referência |
+| | [`SEO.md`](03-funcionalidades/SEO.md) · [`SEO_PLANO.md`](03-funcionalidades/SEO_PLANO.md) | SEO técnico (trava `SEARCH_INDEXING`, sitemap, robots, JSON-LD) e o diagnóstico/plano para aparecer no Google (Merchant Center, Search Console, Perfil da Empresa, títulos, dados da empresa) | vivo |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`B-10_AVISO_ORCAMENTO_PRONTO.md`](03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md) | B-10: e-mail automático de "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp" no painel | vivo |

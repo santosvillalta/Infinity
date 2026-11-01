@@ -1,5 +1,7 @@
 # SEO técnico — a loja pronta para o Google
 
+> **Diagnóstico da loja no ar e plano de melhorias (31/10/2026):** [`SEO_PLANO.md`](SEO_PLANO.md). Este arquivo descreve o que o código já faz; o plano diz o que falta e em que ordem.
+
 Código: `src/modules/seo/` (`seo.service.ts`, `seo.public-repo.ts`), `src/app/robots.ts`, `src/app/sitemap.ts`. Testes:
 `src/modules/seo/__tests__/seo.service.test.ts` (sem banco) e `tests/db/seo.test.ts` (com banco).
 
