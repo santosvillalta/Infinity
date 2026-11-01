@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   others: [] as { slug: string; sku: string; name: string; seoTitle: string | null; brand: { name: string } | null }[],
 }));
 vi.mock("@config/env", () => ({ env: h.env }));
+// config de negócio NEUTRA e com rua publicável para os testes antigos do Organization (comportamento por settings); a config REAL é testada abaixo
+vi.mock("@config/seo-business", () => ({ seoBusiness: { publishStreetAddress: true, locality: null, region: null, areasServed: [], sameAs: [] } }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
@@ -395,6 +397,44 @@ describe("JSON-LD", () => {
   it("BreadcrumbList numera a partir de 1 com URLs absolutas", () => {
     const b = Seo.breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }]) as { itemListElement: { position: number; item: string }[] };
     expect(b.itemListElement.map((i) => [i.position, i.item])).toEqual([[1, "https://infinityled.com.br/"], [2, "https://infinityled.com.br/c"]]);
+  });
+});
+
+describe("dados da empresa no Google — config/seo-business.ts (decisões do dono, 01/11/2026)", () => {
+  it("config REAL: endereço do painel público (decisão do dono), São Paulo/SP, atendimento no Brasil e os dois links oficiais → LocalBusiness", async () => {
+    const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
+    h.contact = { ...h.contact, address: "Estrada Antiga do Mar, 349", legalName: "Fulano MEI", cnpj: "11.222.333/0001-81", email: "oi@infinityled.com.br", whatsappDigits: "11912345678" };
+    const o = await Seo.organizationJsonLd(real);
+    expect(o["@type"]).toBe("LocalBusiness");
+    expect(o.address).toEqual({ "@type": "PostalAddress", streetAddress: "Estrada Antiga do Mar, 349", addressLocality: "São Paulo", addressRegion: "SP", addressCountry: "BR" });
+    expect(o.areaServed).toEqual(["Brasil"]);
+    expect(o.sameAs).toEqual(["https://www.instagram.com/led_infinity", "https://lista.mercadolivre.com.br/_CustId_2966784249"]);
+    expect(JSON.stringify(o.sameAs)).not.toMatch(/utm_|cplk|[?]/);                   // sem parâmetros de rastreio
+    expect(o.taxID).toBe("11.222.333/0001-81");                                       // o que já era público continua igual
+  });
+  it("config real: a rua só é publicada porque o dono aceitou (01/11/2026); desligar é uma linha", async () => {
+    const { seoBusiness: real } = await vi.importActual<typeof import("@config/seo-business")>("@config/seo-business");
+    expect(real.publishStreetAddress).toBe(true);
+    h.contact = { ...h.contact, address: "Estrada Antiga do Mar, 349" };
+    const sem = await Seo.organizationJsonLd({ ...real, publishStreetAddress: false });
+    expect(sem["@type"]).toBe("Organization");                                        // desligado: a rua some e volta a ser loja virtual
+    expect(JSON.stringify(sem)).not.toMatch(/Estrada|349|streetAddress/);
+    expect(real.sameAs.every((u) => new URL(u).protocol === "https:")).toBe(true);
+  });
+  it("valores reais de `seo.*` no painel valem mais que a config; link inseguro na config não sai", async () => {
+    h.settings = { "seo.locality": "Campinas", "seo.region": "SP", "seo.same_as": "https://instagram.com/outro" };
+    const base = { publishStreetAddress: false, locality: "São Paulo", region: "SP", areasServed: ["Brasil"], sameAs: ["https://a.exemplo.com", "http://inseguro.exemplo.com", "javascript:alert(1)"] };
+    const o = await Seo.organizationJsonLd(base);
+    expect((o.address as { addressLocality: string }).addressLocality).toBe("Campinas");
+    expect(o.sameAs).toEqual(["https://instagram.com/outro"]);
+    h.settings = {};
+    expect((await Seo.organizationJsonLd(base)).sameAs).toEqual(["https://a.exemplo.com"]);
+  });
+  it("com publishStreetAddress true e cidade, volta a ser LocalBusiness (empresa que tem loja aberta ao público)", async () => {
+    h.contact = { ...h.contact, address: "Rua A, 10" };
+    const o = await Seo.organizationJsonLd({ publishStreetAddress: true, locality: "Campinas", region: "SP", areasServed: [], sameAs: [] });
+    expect(o["@type"]).toBe("LocalBusiness");
+    expect((o.address as { streetAddress: string }).streetAddress).toBe("Rua A, 10");
   });
 });
 

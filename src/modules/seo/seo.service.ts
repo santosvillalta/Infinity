@@ -10,6 +10,7 @@
  */
 import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
+import { seoBusiness, type SeoBusiness } from "@config/seo-business";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
@@ -406,16 +407,21 @@ export function organizationFromData(d: OrganizationData): Json {
   });
 }
 
-/** Organization/LocalBusiness: só com os dados que existem em settings (razão social, CNPJ, contato, cidade, links). */
-export async function organizationJsonLd(): Promise<Json> {
+/**
+ * Organization/LocalBusiness: razão social, CNPJ e contato vêm de settings; cidade/UF, onde atende e links oficiais vêm de `seo.*` em settings
+ * quando reais, senão de `config/seo-business.ts` (revisado em PR). A RUA só vai ao Google se `publishStreetAddress` for true (padrão: não).
+ */
+export async function organizationJsonLd(biz: SeoBusiness = seoBusiness): Promise<Json> {
   const contact = await storeContact();
   const [locality, region, postalCode, areas, sameAs, logo] = await Promise.all(
     ["seo.locality", "seo.region", "seo.postal_code", "seo.areas_served", "seo.same_as", "seo.logo_url"].map((k) => getSetting<string>(k, "")));
   const real = (v: unknown) => (isRealText(v) ? v.trim() : null);
   return organizationFromData({
-    name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: contact.address, email: contact.email, whatsappDigits: contact.whatsappDigits,
-    locality: real(locality), region: real(region), postalCode: real(postalCode),
-    areasServed: isRealText(areas) ? lines(areas) : [], sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : [], logoUrl: real(logo),
+    name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: biz.publishStreetAddress ? contact.address : null, email: contact.email, whatsappDigits: contact.whatsappDigits,
+    locality: real(locality) ?? biz.locality, region: real(region) ?? biz.region, postalCode: real(postalCode),
+    areasServed: isRealText(areas) ? lines(areas) : [...biz.areasServed],
+    sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : httpsLinks(biz.sameAs.join("\n")),
+    logoUrl: real(logo),
   });
 }
 
