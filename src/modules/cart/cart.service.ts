@@ -14,7 +14,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
 import { validateCoupon } from "@/modules/coupons/coupons.service";
-import { getStock } from "@/modules/inventory/inventory.service";
+import { getSellableStock } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity, publicStockView, showStockNumber, SHORTAGE_NO_NUMBER } from "@/modules/catalog/offer-availability";
 import { getStockDisplayThreshold } from "@/modules/store-settings/store-settings.service";
 import { getSetting } from "@/modules/settings/settings.service";
@@ -94,22 +94,26 @@ export async function getCart(token: string, customerId: string | null = null): 
     const overLimit = unitPriceCents !== null ? lineLimitProblem({ unitPriceCents, quantity: item.quantity, packQty: offer.packQty }) : null;
     if (overLimit) problems.push({ code: "over_limit", message: overLimit });
 
-    const stock = await getStock(p.id);
+    // R-188: o que bloqueia sai do teto do CHECKOUT (`sellCeiling`: kit pelas peças → a regra da peça), não só da marca do item — antes o
+    // carrinho liberava o kit marcado com peça sem a marca e o checkout recusava em laço. O rótulo continua saindo do físico
+    const stock = await getSellableStock(p.id);
+    const ceiling = stock.ceiling ?? Infinity;
     const needed = item.quantity * offer.packQty;
     let availabilityLabel: CartLine["availabilityLabel"] = "Disponível";
     if (p.saleMode === "quote" || unitPriceCents === null) availabilityLabel = "Sob consulta";
-    else if (stock.available <= 0) { availabilityLabel = p.allowBackorder ? "Sob encomenda" : "Indisponível"; if (!p.allowBackorder) problems.push({ code: "out_of_stock", message: "Sem estoque no momento." }); }
-    else if (needed > stock.available && !p.allowBackorder) {
-      const max = Math.floor(stock.available / offer.packQty);
+    else if (ceiling <= 0) { availabilityLabel = "Indisponível"; problems.push({ code: "out_of_stock", message: "Sem estoque no momento." }); }
+    else if (needed > ceiling) {
+      const max = Math.floor(ceiling / offer.packQty);
       availabilityLabel = "Poucas unidades";
       // acima do teto de exibição o número NÃO aparece (nem na mensagem nem no "Ajustar para N"): o valor cadastrado pode ser fictício
-      const known = showStockNumber(stock.available, displayThreshold);
+      const known = showStockNumber(ceiling, displayThreshold);
       problems.push({ code: "insufficient_stock", message: max >= offer.minQty ? (known ? `Esta quantidade não está mais disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está mais disponível.", suggestedQuantity: max >= offer.minQty && known ? max : undefined });
-    } else if (stock.available - needed <= Math.max(p.stockMin, 3)) availabilityLabel = "Poucas unidades";
+    } else if (stock.available <= 0) availabilityLabel = "Sob encomenda";
+    else if (stock.available - needed <= Math.max(p.stockMin, 3)) availabilityLabel = "Poucas unidades";
 
     // só onde há compra: sob consulta, sem preço, produto/opção fora da loja → sem número (nem teto, nem "N disponíveis"); estoque grande → só "em estoque"
     const sellable = p.saleMode !== "quote" && unitPriceCents !== null && !problems.some((x) => x.code === "product_inactive" || x.code === "offer_inactive");
-    const shownStock = publicStockView(sellable ? maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: offer.packQty, minQty: offer.minQty, qtyStep: offer.qtyStep, allowBackorder: p.allowBackorder }) : null, stock.available, displayThreshold);
+    const shownStock = publicStockView(sellable ? maxOrderableQuantity({ availableBaseUnits: stock.ceiling ?? 0, packQty: offer.packQty, minQty: offer.minQty, qtyStep: offer.qtyStep, allowBackorder: stock.ceiling === null }) : null, stock.ceiling ?? stock.available, displayThreshold);
     const purchasable = problems.length === 0 && unitPriceCents !== null;
     lines.push({
       offerId: offer.id, productSlug: p.slug, productName: p.name, offerLabel: offer.label, imageUrl: p.images[0]?.url ?? null,
@@ -137,7 +141,7 @@ export async function getCart(token: string, customerId: string | null = null): 
 
 /** Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje. */
 async function assertAddable(offerId: string, quantity: number) {
-  const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, allowBackorder: true, id: true } } } });
+  const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, id: true } } } });
   if (!offer) throw new NotFoundError("Opção de compra");
   if (offer.product.deletedAt || offer.product.status !== "active") throw new ValidationError("Este produto não está disponível na loja.", "product");
   if (!offer.isActive) throw new ValidationError("Esta opção de embalagem não está disponível.", "offer");
@@ -148,11 +152,12 @@ async function assertAddable(offerId: string, quantity: number) {
   catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
   const overLimit = lineLimitProblem({ unitPriceCents: priced.unitPriceCents, quantity, packQty: offer.packQty });
   if (overLimit) throw new ValidationError(overLimit, "quantity");
-  if (!offer.product.allowBackorder) {
-    const stock = await getStock(offer.product.id);
-    const max = Math.floor(stock.available / offer.packQty);
+  // R-188: o mesmo teto do checkout (kit pelas peças → a regra da peça); `null` = encomenda, sem teto
+  const { ceiling } = await getSellableStock(offer.product.id);
+  if (ceiling !== null) {
+    const max = Math.floor(ceiling / offer.packQty);
     // acima do teto de exibição a recusa NÃO traz o número (o valor cadastrado pode ser fictício); até o teto continua com ele
-    if (quantity > max) throw new ValidationError(max >= offer.minQty ? (showStockNumber(stock.available, await getStockDisplayThreshold()) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
+    if (quantity > max) throw new ValidationError(max >= offer.minQty ? (showStockNumber(ceiling, await getStockDisplayThreshold()) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
   }
   return offer;
 }

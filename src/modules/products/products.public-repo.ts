@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getStockMany } from "@/modules/inventory/inventory.service";
+import { getStockMany, sellCeiling, sellsBeyondStock } from "@/modules/inventory/inventory.service";
 import { productAvailability, type ProductAvailability } from "@/modules/catalog/offer-availability";
 
 /**
@@ -57,10 +57,11 @@ export async function publicAvailability(productId: string): Promise<PublicAvail
 }
 
 /**
- * `publicAvailability` de uma LISTA (cartões da vitrine, do catálogo e da busca) com um número FIXO de consultas (~7, cada relação do Prisma é uma consulta),
+ * `publicAvailability` de uma LISTA (cartões da vitrine, do catálogo e da busca) com um número FIXO de consultas (~8, cada relação do Prisma é uma consulta),
  * em vez de ~4 por cartão
  * (M-2 da revisão do #159). Mesma regra; fora da loja ou inexistente → "quote_only". Estoque mínimo e "aceita encomenda" são
- * internos: lidos aqui e nunca devolvidos.
+ * internos: lidos aqui e nunca devolvidos. R-188: "aceita encomenda" é o teto do checkout (`sellCeiling`: kit pelas peças → a regra da
+ * peça), com +1 consulta (a marca das peças) para a lista inteira.
  */
 export async function publicAvailabilityMany(productIds: string[]): Promise<Map<string, PublicAvailability>> {
   const out = new Map<string, PublicAvailability>(productIds.map((id) => [id, "quote_only"]));
@@ -68,9 +69,12 @@ export async function publicAvailabilityMany(productIds: string[]): Promise<Map<
   const rows = await db.product.findMany({ where: { id: { in: productIds }, ...publicWhere }, select: { id: true, saleMode: true, allowBackorder: true, stockMin: true,
     offers: { where: { isActive: true }, select: { packQty: true, minQty: true } } } });
   const stock = await getStockMany(rows.filter((p) => p.saleMode !== "quote").map((p) => p.id));
+  const partIds = [...new Set([...stock.values()].flatMap((s) => (s.components ?? []).map((c) => c.productId)))];
+  const partBackorder = new Map(partIds.length ? (await db.product.findMany({ where: { id: { in: partIds } }, select: { id: true, allowBackorder: true } })).map((x) => [x.id, x.allowBackorder]) : []);
   for (const p of rows) {
     const s = stock.get(p.id); if (!s) continue;
-    out.set(p.id, productAvailability({ availableBaseUnits: s.available, saleMode: p.saleMode, allowBackorder: p.allowBackorder, stockMin: p.stockMin, offers: p.offers }));
+    const ceiling = sellCeiling(s, p.allowBackorder, (id) => partBackorder.get(id) ?? false);
+    out.set(p.id, productAvailability({ availableBaseUnits: s.available, saleMode: p.saleMode, allowBackorder: sellsBeyondStock({ available: s.available, ceiling }), stockMin: p.stockMin, offers: p.offers }));
   }
   return out;
 }
