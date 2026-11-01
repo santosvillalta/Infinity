@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maxOrderableQuantity, offerAvailability, offerPurchasable } from "../offer-availability";
+import { maxOrderableQuantity, offerAvailability, offerPurchasable, publicStockView, showStockNumber } from "../offer-availability";
 
 const base = { saleMode: "both", allowBackorder: false, hasPrice: true };
 const pack = (packQty: number, minQty = 1) => ({ packQty, minQty, isActive: true });
@@ -51,5 +51,31 @@ describe("maxOrderableQuantity — o teto do seletor é o MESMO número que o se
       expect(m).toBeLessThanOrEqual(Math.floor(avail / packQty));
       if (m > 0) { expect(m).toBeGreaterThanOrEqual(minQty); expect((m - minQty) % qtyStep).toBe(0); }
     }
+  });
+});
+
+describe("publicStockView — o número só sai quando o estoque do PRODUTO é pequeno (pedido do dono, 31/10; unidades base, A-2 da revisão do #196)", () => {
+  it("até o teto (inclusive), em unidades base: o número real da oferta; acima: SEM número em nenhuma oferta (o número cadastrado não vaza)", () => {
+    expect(publicStockView(3, 3, 20)).toEqual({ maxQuantity: 3, plenty: false });
+    expect(publicStockView(20, 20, 20)).toEqual({ maxQuantity: 20, plenty: false });
+    expect(publicStockView(21, 21, 20)).toEqual({ maxQuantity: null, plenty: true });
+    expect(publicStockView(9, 9_999, 20)).toEqual({ maxQuantity: null, plenty: true });        // 9.999 un. cadastradas: a oferta de 1.000 (9 pacotes) NÃO mostra "9 pacotes"
+    expect(JSON.stringify(publicStockView(19, 9_999, 20))).not.toMatch(/19|9999/);              // nem o 19 (500 un.) derivado do fictício
+  });
+  it("pacote pequeno com pouco estoque em unidades: todas as ofertas mostram número (e a de 1.000 não)", () => {
+    expect(publicStockView(0, 15, 20)).toEqual({ maxQuantity: 0, plenty: false });             // pacote de 1.000 com 15 un.: nenhuma cabe
+    expect(publicStockView(1, 15, 20)).toEqual({ maxQuantity: 1, plenty: false });             // pacote de 10 com 15 un.: 1 pacote
+  });
+  it("esgotado, sem teto de compra (encomenda/sob consulta) e teto inválido ou 0", () => {
+    expect(publicStockView(0, 0, 20)).toEqual({ maxQuantity: 0, plenty: false });
+    expect(publicStockView(null, 500, 20)).toEqual({ maxQuantity: null, plenty: false });      // encomenda: nem número nem "em estoque"
+    expect(publicStockView(5, 5, 0)).toEqual({ maxQuantity: null, plenty: true });             // teto 0: nunca mostra número
+    expect(publicStockView(5, 5, Number.NaN)).toEqual({ maxQuantity: 5, plenty: false });      // teto inválido cai no padrão (20)
+  });
+  it("N-3: pacote MAIOR que o estoque (cabe 0 pacotes) com estoque grande: 0, nunca 'Em estoque' ao lado de 'indisponível'", () => {
+    expect(publicStockView(0, 9_999, 20)).toEqual({ maxQuantity: 0, plenty: false });          // pacote de 10.000 un. com 9.999 em estoque
+  });
+  it("showStockNumber é a MESMA regra das recusas do servidor", () => {
+    expect([showStockNumber(20, 20), showStockNumber(21, 20), showStockNumber(0, 0), showStockNumber(1, 0)]).toEqual([true, false, true, false]);
   });
 });

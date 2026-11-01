@@ -12,7 +12,8 @@ import { realOrNull, toParagraphs } from "@/lib/text";
 import { baseUnitLabels, publicAvailabilityLabels } from "@config/labels";
 import { productPage } from "@config/storefront";
 import type { CatalogSort } from "./catalog.query";
-import { maxOrderableQuantity, offerAvailability, offerPurchasable, productAvailability, type OfferAvailability } from "./offer-availability";
+import { maxOrderableQuantity, offerAvailability, offerPurchasable, productAvailability, publicStockView, type OfferAvailability } from "./offer-availability";
+import { getStockDisplayThreshold } from "@/modules/store-settings/store-settings.service";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { publicCategoryWhere } from "./public-where";
 import { searchProducts, type SearchOutcome } from "@/modules/search/search.service";
@@ -28,6 +29,8 @@ export type PublicOffer = {
   /** Maior quantidade (em ofertas) que o servidor aceita hoje — mesma conta do carrinho, com reservas descontadas e kit pelas peças.
    *  null = sem teto (encomenda). Único número de estoque público (pedido do dono, 30/10): limita o seletor e mostra "N disponíveis". */
   maxQuantity: number | null;
+  /** Estoque ACIMA do teto de exibição (`store.stock_display_threshold`): a loja mostra só "Em estoque" e o número real NÃO sai do servidor (`maxQuantity` fica null). */
+  plentyInStock: boolean;
 };
 export type PublicCard = {
   id: string; sku: string; name: string; slug: string; imageUrl: string | null; imageAlt: string | null;
@@ -295,13 +298,15 @@ export async function getPublicProductPage(slug: string) {
   if (!p) return null;
   // estoque e "aceita encomenda" são INTERNOS: usados só para derivar o estado de cada oferta (mesma fonte do carrinho)
   const [stock, internal] = await Promise.all([getStock(p.id), db.product.findUnique({ where: { id: p.id }, select: { allowBackorder: true, stockMin: true } })]);
+  const displayThreshold = await getStockDisplayThreshold();
   const offers: PublicOffer[] = await Promise.all(p.offers.map(async (o) => {
     const price = await publicOfferPrice(o.id);
     const availability = offerAvailability({ availableBaseUnits: stock.available, saleMode: p.saleMode, allowBackorder: internal?.allowBackorder ?? false,
       offer: { packQty: o.packQty, minQty: o.minQty, isActive: true }, hasPrice: price !== null });
     // só onde há compra: oferta sob consulta/sem preço/inativa não expõe número (estoque de item "sob consulta" é informação comercial)
-    const maxQuantity = availability === "quote_only" ? null : maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, allowBackorder: internal?.allowBackorder ?? false });
-    return { id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, isDefault: o.isDefault, price, availability, purchasable: offerPurchasable(availability), maxQuantity };
+    const realMax = availability === "quote_only" ? null : maxOrderableQuantity({ availableBaseUnits: stock.available, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, allowBackorder: internal?.allowBackorder ?? false });
+    const { maxQuantity, plenty: plentyInStock } = publicStockView(realMax, stock.available, displayThreshold);   // pouco estoque: o número real; muito: só "em estoque"
+    return { id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, qtyStep: o.qtyStep, isDefault: o.isDefault, price, availability, purchasable: offerPurchasable(availability), maxQuantity, plentyInStock };
   }));
   // selo da página: a MESMA regra do cartão (`publicAvailability`), com o mesmo retrato do estoque das ofertas acima
   const availability = productAvailability({ availableBaseUnits: stock.available, saleMode: p.saleMode, allowBackorder: internal?.allowBackorder ?? false,

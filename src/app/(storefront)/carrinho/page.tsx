@@ -102,7 +102,7 @@ function CartItem({ line: l }: { line: CartLine }) {
       </div>
 
       <div className="col-span-2 sm:col-span-2 sm:col-start-2">
-        <CartLineControls offerId={l.offerId} productName={l.productName} quantity={l.quantity} minQty={l.minQty} qtyStep={l.qtyStep} packQty={l.packQty} baseUnit={l.baseUnit} suggestedQuantity={suggestion} maxQuantity={l.maxQuantity} />
+        <CartLineControls offerId={l.offerId} productName={l.productName} quantity={l.quantity} minQty={l.minQty} qtyStep={l.qtyStep} packQty={l.packQty} baseUnit={l.baseUnit} suggestedQuantity={suggestion} maxQuantity={l.maxQuantity} plentyInStock={l.plentyInStock} />
         {pack && <p className="mt-2 text-sm"><span className="text-st-muted">Total físico: </span><span className="font-semibold tabular-nums">{physicalText(l)}</span></p>}
         {l.problems.length > 0 && <ul className="mt-2 grid gap-1">{l.problems.map((p) => (<li key={p.code} className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{p.message}{!l.purchasable && shownTotal != null ? " Este item fica fora do total até ser ajustado." : ""}</li>))}</ul>}
