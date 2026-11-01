@@ -1,5 +1,6 @@
 import { db, Prisma } from "@/lib/db";
 import { slugify } from "@/lib/slug";
+import { recordSlugChange } from "@/modules/catalog/slug-redirects";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -131,6 +132,8 @@ export async function updateProductTx(tx: Tx, user: Actor, id: string, patch: Pr
   if ("brandId" in patch) data.brand = patch.brandId ? { connect: { id: patch.brandId } } : { disconnect: true };
   delete (data as Record<string, unknown>).categoryId; delete (data as Record<string, unknown>).brandId;
   const updated = await tx.product.update({ where: { id }, data });
+  // RG-9: o endereço antigo continua valendo (redirecionamento) — na mesma transação da troca, para o painel e para a planilha
+  await recordSlugChange(tx, "product", id, typeof before.slug === "string" ? before.slug : null, updated.slug);
   const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => before[k] !== v));
   await audit({ ...actorCtx(user), action: "product.updated", entityType: "product", entityId: id,
     before: Object.fromEntries(Object.keys(changed).map((k) => [k, before[k]])), after: { ...changed, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
