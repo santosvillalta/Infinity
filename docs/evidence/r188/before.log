@@ -1,0 +1,68 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 carrinho: Sob encomenda pronto: true | checkout: InsufficientStockError
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito
+misto 4 kits — carrinho pronto: true [] | checkout: InsufficientStockError
+
+ ❯ tests/db/r188-kit-encomenda-pecas.test.ts (5 tests | 2 failed) 13448ms
+   × R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço 846ms
+     → expected true to be false // Object.is equality
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit e peça COM a marca, peça zerada → Sob encomenda nos dois lados (inalterado) 1075ms
+   × R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito 788ms
+     → expected true to be false // Object.is equality
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda) 345ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > produto simples: com a marca e zerado → Sob encomenda; sem a marca e zerado → Indisponível (inalterado) 840ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/r188-kit-encomenda-pecas.test.ts:87:21
+     85|     console.log("R-188 carrinho:", r.line.availabilityLabel, "pronto:"…
+     86|     expect(r.order.ok).toBe(false);
+     87|     expect(r.ready).toBe(false);
+       |                     ^
+     88|     expect(r.line.availabilityLabel).toBe("Indisponível");
+     89|     expect(r.line.problems.map((p) => p.code)).toEqual(["out_of_stock"…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/r188-kit-encomenda-pecas.test.ts:113:24
+    111|     console.log("misto 4 kits — carrinho pronto:", over.ready, over.li…
+    112|     expect(over.order.ok).toBe(false);
+    113|     expect(over.ready).toBe(false);
+       |                        ^
+    114|     expect(over.line.problems.map((p) => [p.code, p.suggestedQuantity]…
+    115|     expect(over.line.maxQuantity).toBe(3);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  11:40:24
+   Duration  26.17s (transform 5.67s, setup 74ms, collect 11.37s, tests 13.45s, environment 0ms, prepare 534ms)
+

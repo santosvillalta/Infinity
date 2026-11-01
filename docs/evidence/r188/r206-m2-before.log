@@ -1,0 +1,45 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava)
+M-2 página: pacote de 5 → backorder true 0 | unidade → backorder 3
+
+ ❯ tests/db/r188-kit-encomenda-pecas.test.ts (6 tests | 1 failed | 5 skipped) 8667ms
+   × R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava) 440ms
+     → expected [ 'backorder', true ] to deeply equal [ 'out_of_stock', false ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava)
+AssertionError: expected [ 'backorder', true ] to deeply equal [ 'out_of_stock', false ]
+
+- Expected
++ Received
+
+  Array [
+-   "out_of_stock",
+-   false,
++   "backorder",
++   true,
+  ]
+
+ ❯ tests/db/r188-kit-encomenda-pecas.test.ts:134:49
+    132|       const o5 = page!.offers.find((o) => o.id === pack5.id)!; const o…
+    133|       console.log("M-2 página: pacote de 5 →", o5.availability, o5.pur…
+    134|       expect([o5.availability, o5.purchasable]).toEqual(["out_of_stock…
+       |                                                 ^
+    135|       expect([o1.availability, o1.purchasable, o1.maxQuantity]).toEqua…
+    136|       expect(await canAdd(pack5.id, 1)).toBe(false);                  …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  13:21:59
+   Duration  25.98s (transform 3.96s, setup 128ms, collect 15.01s, tests 8.67s, environment 0ms, prepare 1.30s)
+

@@ -1,0 +1,565 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+[e-mail:dev] para=arq13f.5@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pedido 6 recebido
+
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pedido 7 recebido
+
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+[e-mail:dev] para=arq13f.7@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=arq13f.8@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+[e-mail:dev] para=arq13f.9@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=arq13f.10@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=arq13f.11@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=arq13f.13@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pedido 14 recebido
+
+[e-mail:dev] para=arq13f.14@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+[e-mail:dev] para=arq13f.15@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq13f-encomenda-pagamento.test.ts:245:39
+
+  242   await expect(recordMovement(admin, { productId: produto, type: "out", quantity: 5, note: "x" })).rejects.toThrow(/negativo|reservad/);   // a trava do serviço (RG-1) ou o banco
+  243 });
+  244 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+→ 245   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 655a4d84-3a47-4ea6-9c18-305726d69e22 (atual -11, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\arq13f-encomenda-pagamento.test.ts:246:39
+
+  243 });
+  244 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+  245   await expect(db.inventoryMovement.create({ data: { productId: produto, type: "sale", quantity: -999 } })).rejects.toThrow(/negativo/);
+→ 246   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 99e36896-8173-407e-85c5-7fdbf530a8ed (atual 2, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/arq13f-encomenda-pagamento.test.ts (15 tests) 30970ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento 1495ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa 1242ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois 794ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque 826ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o físico reservado sumiu (dado anterior à trava do RG-1, ou movimento direto no banco): pago + exceção; nunca negativo 945ms
+   ✓ Arq13-f — pedido sob encomenda pago no site > R-178 (RG-7): encomenda DESLIGADA depois da venda — vale a marca da reserva: pago como encomenda, sem exceção 1353ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > parcial: físico 1, pedido 3, reserva vencida → pago, sem exceção, saldo −2 800ms
+   ✓ R-178 (RG-7) — encomenda paga DEPOIS de a reserva vencer > misto com as duas reservas vencidas e a prateleira vendida por fora: a encomenda baixa; só a prateleira vira exceção 1350ms
+   ✓ Arq13-f — pedido que já ficou 'pago sem estoque' (o caminho de hoje) > depois da correção, 'Alocar estoque agora' resolve a exceção de um item sob encomenda sem saldo 1132ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > o pedido sai, reserva os dois e o pagamento confirma (antes: 'quantidade não disponível' em laço) 1399ms
+   ✓ RG-2 (Revisor Geral) — carrinho MISTO: item de prateleira + item sob encomenda sem estoque > misto com o item de PRATELEIRA acima do estoque continua recusado (a regra vale por item) 467ms
+   ✓ RG-1 (Revisor Geral) — saída manual não invade o reservado > saída, perda e estorno de entrada que deixariam o físico abaixo do reservado são recusados; dentro do livre, passam 1145ms
+   ✓ Arq13-f — concorrência > dois pagamentos de encomenda aprovados ao mesmo tempo: os dois pagos, uma baixa cada, saldo exato 1385ms
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+R-180 2º visitante: CheckoutBlockedError
+
+prisma:error 
+Invalid `db.stockReservation.updateMany()` invocation in
+<repo>\tests\db\arq18-reserva-visitante.test.ts:40:29
+
+  37 }
+  38 /** Físico exato e nenhuma reserva ativa no produto (cada caso começa limpo). */
+  39 async function shelf(productId: string, onHand: number) {
+→ 40   await db.stockReservation.updateMany(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "40P01", message: "deadlock detected", severity: "ERROR", detail: Some("Process 518 waits for ShareLock on transaction 117059; blocked by process 519.\nProcess 519 waits for ShareLock on transaction 117058; blocked by process 518."), column: None, hint: Some("See server log for query details.") }), transient: false })
+
+M-1 revisão sem conta: {
+  pronto: false,
+  avisos: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+B-1 2º visitante com 3 de 10 (encomenda de outro visitante segura 3): aceito
+
+B-3 reabrir pagamento de encomenda: open
+
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts (14 tests | 10 failed) 69030ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 920ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 2098ms
+   × R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 5061ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 5083ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 5310ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 1690ms
+     → 
+Invalid `db.stockReservation.updateMany()` invocation in
+<repo>\tests\db\arq18-reserva-visitante.test.ts:40:29
+
+  37 }
+  38 /** Físico exato e nenhuma reserva ativa no produto (cada caso começa limpo). */
+  39 async function shelf(productId: string, onHand: number) {
+→ 40   await db.stockReservation.updateMany(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "40P01", message: "deadlock detected", severity: "ERROR", detail: Some("Process 518 waits for ShareLock on transaction 117059; blocked by process 519.\nProcess 519 waits for ShareLock on transaction 117058; blocked by process 518."), column: None, hint: Some("See server log for query details.") }), transient: false })
+   × R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 4861ms
+     → expected false to be true // Object.is equality
+   × R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 2686ms
+     → expected 'Pixel LED P3.9 indoor (Unidade): Esta…' to match /até 2 unidades deste item/
+   × R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 5059ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes 5475ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 5121ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 6224ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 3910ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 2137ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r135-kit-reservation.test.ts (10 tests) 13552ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 1059ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido 462ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada) 373ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > site: a última peça segura por outra reserva ainda não confirmada → a compra do kit é recusada; nunca acima do estoque 583ms
+   ✓ R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque 522ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > M-1: uma peça entra no kit NO MEIO da compra → a compra é recusada (a composição é relida sob a trava); nada reservado 459ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 940ms
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+[e-mail:dev] para=carlos@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=snap@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=hack@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=estoque@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 5 recebido
+
+[e-mail:dev] para=idem2@exemplo.com assunto=Pedido 6 recebido
+
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+[e-mail:dev] para=corrida1@exemplo.com assunto=Pedido 8 recebido
+
+[e-mail:dev] para=duas-ofertas@exemplo.com assunto=Pedido 9 recebido
+
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 10 recebido
+
+[e-mail:dev] para=logado@exemplo.com assunto=Pedido 11 recebido
+
+[e-mail:dev] para=expira@exemplo.com assunto=Pedido 12 recebido
+
+[e-mail:dev] para=consome@exemplo.com assunto=Pedido 13 recebido
+
+[e-mail:dev] para=conf@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout.test.ts (13 tests) 16600ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 704ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 616ms
+   ✓ Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor 459ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 518ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 663ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 1345ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 956ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 830ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 590ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 452ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 1436ms
+   ✓ Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos 496ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+[e-mail:dev] para=rev1@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=preco@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=baixo@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=replay@exemplo.com assunto=Pedido 4 recebido
+
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+[e-mail:dev] para=pii@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 26084ms
+   ✓ 24B.1 — carrinho: pacote × unidades > linha expõe packQty e unidade física; mensagem de estoque fala em pacotes quando é pack 609ms
+   ✓ 24B.1 — carrinho: pacote × unidades > alterar quantidade só vale para item que está NESTE carrinho (oferta de fora ou carrinho alheio → não encontrado) 552ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 1709ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > opção de frete inexistente/adulterada falha com campo 'shipping' — na revisão e no pedido 544ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa 1724ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > valor do frete mudou → 'shipping' (a tela recalcula a entrega) 692ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > carrinho mudou em outra aba (quantidade) ou oferta trocada no `expected` → 'cart' 1224ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado 1748ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > estoque acabou entre a revisão e a finalização → bloqueado sem reserva nem pedido 759ms
+   ✓ 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar) 1221ms
+   ✓ 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço 968ms
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/cart.test.ts (13 tests) 19251ms
+   ✓ Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor 527ms
+   ✓ Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas 405ms
+   ✓ Etapa 11 — carrinho > validações na entrada: oferta inexistente, quantidade inválida, abaixo do mínimo e fora do passo 392ms
+   ✓ Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque 815ms
+   ✓ Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 2619ms
+   ✓ Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado 737ms
+   ✓ Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade 585ms
+   ✓ Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 1435ms
+   ✓ Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística 999ms
+   ✓ Etapa 11 — carrinho > concorrência: duas adições simultâneas da mesma oferta não perdem quantidade nem duplicam linha 549ms
+   ✓ Etapa 11 — carrinho > o carrinho não expõe conceitos internos nem dados administrativos 379ms
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/product-page.test.ts (17 tests) 21125ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 521ms
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/catalog.test.ts (12 tests | 12 skipped)
+ ❯ tests/db/catalog.test.ts (12 tests | 12 skipped) 20024ms
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+R-188 carrinho: Indisponível pronto: false | checkout: CheckoutBlockedError
+
+R-188 vitrine: {
+  offer: 'out_of_stock',
+  purchasable: false,
+  page: 'out_of_stock',
+  card: 'out_of_stock'
+}
+
+misto 4 kits — carrinho pronto: false [
+  {
+    code: 'insufficient_stock',
+    message: 'Esta quantidade não está mais disponível. Só temos estoque para 3 unidades desta opção.',
+    suggestedQuantity: 3
+  }
+] | checkout: CheckoutBlockedError
+
+M-2 página: pacote de 5 → out_of_stock false 0 | unidade → backorder 3
+
+ ✓ tests/db/r188-kit-encomenda-pecas.test.ts (6 tests) 48525ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço 1189ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit e peça COM a marca, peça zerada → Sob encomenda nos dois lados (inalterado) 1670ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito 1725ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava) 460ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda) 529ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > produto simples: com a marca e zerado → Sob encomenda; sem a marca e zerado → Indisponível (inalterado) 1682ms
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/arq18-vitrine-estoque-lote.test.ts (19 tests) 15692ms
+   ✓ R-186 — vitrine: mesmas listas do algoritmo antigo, sem ler o catálogo inteiro > { sort: 'price_asc', page: 1 } → mesmos cartões, mesma ordem, mesmo total 436ms
+   ✓ R-186 — vitrine: mesmas listas do algoritmo antigo, sem ler o catálogo inteiro > B-5 da revisão do #192: página NaN, negativa ou fracionária vira página 1 (ou a parte inteira) também chamando o serviço direto 520ms
+   ✓ R-186 — cache das chaves de ordenação (60 s em produção) > dentro do prazo a ORDEM pode ser a de antes, mas o preço do cartão é de agora; limpar o cache renova 490ms
+   ✓ R-187 — tela Estoque paginada, estoque em lote > páginas de 100 na ordem do SKU, total certo, estoque igual ao de getStock; 'só abaixo do mínimo' filtra antes de paginar 536ms
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/merchant-feed.test.ts (6 tests) 8446ms
+   ✓ feed do Merchant Center — banco real > ALTA-1/2: produto com DOIS pacotes precificados (padrão ≠ mais barato) — feed e JSON-LD da página têm o mesmo preço e a mesma disponibilidade, e o item diz que é pacote 309ms
+   ✓ feed do Merchant Center — banco real > mudou o preço no painel: a próxima montagem traz o novo, igual ao carrinho (sem cache velho) 306ms
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/catalog-listing.test.ts (13 tests) 9595ms
+   ✓ 24A.3A — busca > por código, por tipo de peça (nome da categoria) e por nome 862ms
+   ✓ 24A.3A — busca > produto em rascunho nunca aparece — nem por busca, nem nas contagens 377ms
+   ✓ 24A.3A — categoria e filtros > atributo filtrável: número aceita ponto ou vírgula; texto sem diferenciar maiúsculas 331ms
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/arq13-vitrine-disponibilidade.test.ts (5 tests) 9140ms
+   ✓ Arq13 — vitrine e página do produto dizem a mesma coisa > estoque menor que o menor pacote → o cartão não promete o que a página não vende 411ms
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/catalog/__tests__/offer-availability.test.ts (16 tests) 43ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/arq13b-stock-many.test.ts (3 tests) 8842ms
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/catalog/__tests__/catalog.query.test.ts (11 tests) 10ms
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/inventory/__tests__/sell-ceiling.test.ts (12 tests) 8ms
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/catalog/__tests__/sort-cache.test.ts (5 tests) 25ms
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/catalog/__tests__/slug-redirect-pages.test.ts (4 tests) 9ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/catalog.test.ts [ tests/db/catalog.test.ts ]
+ FAIL  tests/db/catalog.test.ts [ tests/db/catalog.test.ts ]
+ FAIL  tests/db/product-page.test.ts [ tests/db/product-page.test.ts ]
+Error: Hook timed out in 10000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+PrismaClientUnknownRequestError: 
+Invalid `db.stockReservation.updateMany()` invocation in
+<repo>\tests\db\arq18-reserva-visitante.test.ts:40:29
+
+  37 }
+  38 /** Físico exato e nenhuma reserva ativa no produto (cada caso começa limpo). */
+  39 async function shelf(productId: string, onHand: number) {
+→ 40   await db.stockReservation.updateMany(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "40P01", message: "deadlock detected", severity: "ERROR", detail: Some("Process 518 waits for ShareLock on transaction 117059; blocked by process 519.\nProcess 519 waits for ShareLock on transaction 117058; blocked by process 518."), column: None, hint: Some("See server log for query details.") }), transient: false })
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ shelf tests/db/arq18-reserva-visitante.test.ts:40:3
+     38| /** Físico exato e nenhuma reserva ativa no produto (cada caso começa …
+     39| async function shelf(productId: string, onHand: number) {
+     40|   await db.stockReservation.updateMany({ where: { productId, status: "…
+       |   ^
+     41|   const s = await getStock(productId);
+     42|   if (s.onHand !== onHand) await recordMovement(admin, { productId, ty…
+ ❯ tests/db/arq18-reserva-visitante.test.ts:118:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:138:56
+    136|     expect(guest.ready).toBe(false);
+    137|     expect(guest.issues.join(" ")).toMatch(/até 2 unidades/);
+    138|     expect((await reviewOf(p2.offer1, 2, null)).ready).toBe(true);
+       |                                                        ^
+    139|     expect((await reviewOf(p2.offer1, 4, await customer(`rev.${randomU…
+    140|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada
+AssertionError: expected 'Pixel LED P3.9 indoor (Unidade): Esta…' to match /até 2 unidades deste item/
+
+- Expected: 
+/até 2 unidades deste item/
+
++ Received: 
+"Pixel LED P3.9 indoor (Unidade): Esta quantidade não está mais disponível. Só temos estoque para 2 unidades desta opção."
+
+ ❯ tests/db/arq18-reserva-visitante.test.ts:145:69
+    143|     await shelf(p2.productId, 4);
+    144|     const r = await guestOrder(p2.offer1, 3);
+    145|     expect(!r.ok && (r.error as { issues?: string[] }).issues?.[0]).to…
+       |                                                                     ^
+    146|     expect((await guestOrder(p2.offer1, 2)).ok).toBe(true);
+    147|     const blocked = await guestOrder(p2.offer1, 1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ Test Files  3 failed | 16 passed (19)
+      Tests  10 failed | 184 passed | 12 skipped (206)
+   Start at  13:23:52
+   Duration  379.00s (transform 5.28s, setup 486ms, collect 40.46s, tests 316.97s, environment 13ms, prepare 9.00s)
+
+
+=== Reexecução dos 3 arquivos que falharam acima por tempo-limite (5 s / hook 10 s) com o CI do pacote rodando no PC ===
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+R-180 2º visitante: CheckoutBlockedError
+
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+R-180 concorrência: [ 'CheckoutBlockedError', 'aceito' ]
+
+M-1 revisão sem conta: {
+  pronto: false,
+  avisos: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+B-1 2º visitante com 3 de 10 (encomenda de outro visitante segura 3): aceito
+
+B-3 reabrir pagamento de encomenda: open
+
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ✓ tests/db/arq18-reserva-visitante.test.ts (14 tests) 31087ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 662ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 1439ms
+   ✓ R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 2441ms
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 3481ms
+   ✓ R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 2713ms
+   ✓ R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 1317ms
+   ✓ R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 1259ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 1803ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 1593ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes 1285ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 1513ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 846ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 780ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 720ms
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/product-page.test.ts (17 tests) 9740ms
+   ✓ 24A.3B — disponibilidade por pack (estoque do produto em unidade base) > cliente manipulando a compra: pack indisponível ou quantidade além do estoque é recusada pelo servidor 320ms
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/catalog.test.ts (12 tests) 9804ms
+   ✓ Etapa 10 — catálogo público > produto ativo aparece; draft/inactive/archived e sem preço não aparecem como compráveis 512ms
+   ✓ Etapa 10 — catálogo público > produto sem custo continua público quando tem preço válido 301ms
+   ✓ Etapa 10 — catálogo público > busca: por nome, por SKU e por alias — sem expor o alias; tolera erro de digitação; injeção não quebra 357ms
+   ✓ Etapa 10 — catálogo público > filtros: categoria, marca, faixa de preço, só disponíveis; ordenação por preço 301ms
+
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+   Start at  13:30:34
+   Duration  65.50s (transform 2.82s, setup 123ms, collect 10.95s, tests 50.63s, environment 2ms, prepare 1.68s)
+
