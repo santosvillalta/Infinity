@@ -3,7 +3,7 @@
 > Complementa [`SEO.md`](SEO.md) (o que o módulo `src/modules/seo` já faz, a trava `SEARCH_INDEXING`, rollback). Este documento é o
 > **diagnóstico da loja no ar** (`https://infinityled.com.br`, aberta ao Google desde 26/10/2026) e a **ordem das melhorias**, da que dá mais
 > resultado com menos risco para a que dá menos. Nada aqui muda preço, estoque, checkout, pedido, estorno ou acesso.
-> Estado: **Etapa 1 (diagnóstico) — aguardando o "sim" do dono para a Etapa 2 (código)**.
+> Estado (1/11/2026): **plano aprovado pelo dono em 31/10/2026**; respostas do §5 em §5.1; Etapa 2 em andamento (PR-A = PR #194).
 
 ## 0. Resumo em linguagem simples
 
@@ -169,6 +169,20 @@ Texto de categoria (proposta para o dono editar/confirmar; só afirmações que 
 6. **Links oficiais** que posso listar no Google: Instagram, Facebook, YouTube, Mercado Livre (loja), Google Meu Negócio.
 7. Posso **escrever textos** de categoria e dois ou três **guias** ("como escolher placa receptora", "qual pitch P escolher") para você revisar antes de publicar? (Tudo com captura para o seu "sim".)
 8. Topa **pedir avaliação** aos clientes depois da entrega (já existe o convite automático, hoje desligado) para ligar as estrelas no Google quando houver avaliações reais?
+
+### 5.1 Respostas do dono (31/10 e 1/11/2026) e o que mudam
+
+| # | Resposta (resumo) | Consequência no plano |
+|---|---|---|
+| 1 | Pode mostrar **cidade e UF**. O endereço da rua **é a casa do dono**. | **Não** publicar a rua no Perfil da Empresa (negócio sem local aberto ao público, com área de atendimento). No site, o endereço do CNPJ no rodapé fica: o Decreto 7.962/2013 (comércio eletrônico) pede endereço físico do fornecedor — se o dono quiser tirá-lo, a saída é usar um endereço comercial/correspondência no cadastro, decisão dele. No schema (PR-E): sem rua, só cidade/UF e `areaServed`; segue `Organization` (nunca `LocalBusiness`). **Falta:** qual cidade/UF (a do CNPJ). |
+| 2 | Atende **presencialmente em qualquer cidade do Brasil** para manutenção; **polo principal: São Paulo**. | `areaServed` = Brasil (a `/manutencao` já diz isso); texto "polo em São Paulo" só depois de ele confirmar a frase (PR-D). Perfil da Empresa: área de atendimento "São Paulo" + Brasil. Nada de página por cidade (§8). |
+| 3 | Produtos **sem código de barras**. | Feed: `identifier_exists = no` (GTIN nunca inventado). |
+| 4 | NovaStar **confirmada** nos 2 produtos; os 4 sem marca **não têm marca**. "Dá um jeito se for útil." | Útil: o Merchant Center pede `brand`. No feed (PR-C), produto sem marca sai com o **nome da loja** como marca (regra do Google para item próprio/kit montado), **sem** mexer no cadastro e **sem** inventar marca de fabricante; o JSON-LD da página continua sem `brand`. Conferir no Diagnóstico do Merchant Center; se reclamar, ajusto. |
+| 5 | Devolução **7 dias** (lei). **Frete grátis acima de R$ 150**. | Merchant Center: política de 7 dias, link `/institucional/trocas`; frete grátis ≥ R$ 150,00. **Falta:** o valor do frete abaixo de R$ 150 (o checkout calcula por CEP; o Merchant Center pede um valor fixo ou tabela). No schema (PR-B): `hasMerchantReturnPolicy` com 7 dias e `shippingDetails` com a regra de R$ 150. |
+| 6 | Instagram `https://www.instagram.com/led_infinity` (guardado **sem** os parâmetros de rastreio do link recebido) e lista do Mercado Livre `https://lista.mercadolivre.com.br/_CustId_2966784249`. | Entram em `seo.same_as` no PR-E (tela Empresa, com captura e alerta de e-mail, por serem dado sensível). |
+| 7 | **Sim**, posso escrever textos de categoria e guias. | PR-D: proposta de textos com captura para o "sim" dele antes de publicar; nada vai ao ar sem aprovação. |
+
+**Perguntas que ficaram (sim/não ou dado):** (a) qual **cidade/UF** do CNPJ mostrar; (b) **frete abaixo de R$ 150**: valor fixo (qual?) ou tabela por região; (c) tudo bem usar o **nome da loja como marca** no feed dos 4 produtos sem marca?
 
 ## 6. Etapa 2 — PRs pequenos (só depois do "sim" do dono)
 
