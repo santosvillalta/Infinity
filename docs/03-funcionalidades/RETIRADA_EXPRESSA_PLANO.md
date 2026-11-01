@@ -21,14 +21,14 @@ Como vai funcionar, em 5 linhas:
 5. O direito de arrependimento (7 dias) continua e **conta a partir da retirada**.
 
 Entrega em **4 PRs de código** depois do subsídio de frete (R-190, Arquiteto 21), com a opção **desligada** até o painel de entrega
-estar pronto (§8). Nenhuma decisão do dono fica escondida: as perguntas de sim/não estão no §10.
+estar pronto (§8). Nenhuma decisão do dono fica escondida: as decisões do dono estão no §10.
 
 ## 1. O que já existe (conferido no código da `main` @ `769a96ff`)
 
 | Achado | Onde | Consequência para o plano |
 |---|---|---|
 | "Retirar na loja" existe: `PickupProvider` (id `pickup`), só com `store.pickup_address` preenchido; sempre entra na cotação | `src/integrations/shipping/pickup/pickup-provider.ts`, `shipping.service.ts` (`quoteShipping`, `registry`), `config/shipping.ts` | A retirada expressa é um **provedor novo** (`pickup_express`); o antigo continua como "retirar você mesmo, sem pressa" |
-| O **endereço completo vai no `note` da opção** e aparece no checkout **antes** do pagamento | `pickup-provider.ts` linha do `quote()`; `checkout-flow.tsx` (`o.note`) | O novo provedor **não** põe endereço no `note`. O antigo fica como está (o dono aceitou endereço público; decisão na pergunta 10) |
+| O **endereço completo vai no `note` da opção** e aparece no checkout **antes** do pagamento | `pickup-provider.ts` linha do `quote()`; `checkout-flow.tsx` (`o.note`) | O novo provedor **não** põe endereço no `note`. **O antigo também passa a esconder o endereço até o pagamento aprovado** (decisão do dono, 01/11 — §10, item 11): o `note` do `PickupProvider` deixa de levar o endereço e a página do pedido mostra o endereço (sem código) só com `canRevealPickup` (§3.2) |
 | Não existe horário de funcionamento em nenhuma configuração | busca por `store.hours` sem resultado | Criar configuração de horário (§2.5) |
 | **Pedido de retirada hoje não tem como ser "entregue" de forma limpa:** `paid → preparing → shipped` exige um registro de envio (`Shipment`: transportadora/rastreio) | `orders.service.ts` `changeOrderStatus` ("Registre a expedição… antes de marcar como enviado") e `config/order-status.ts` (`preparing → shipped`, nunca `→ delivered`) | Precisa de um caminho próprio e seguro "retirado" (§4.3), sem enviar falso rastreio |
 | O **estoque é baixado no pagamento** (`stockConsumedStatuses` inclui `paid`) | `config/order-status.ts` | "Baixa de estoque" na retirada **já aconteceu** no pagamento; marcar retirado não mexe em estoque (só cancelar/estornar devolve) |
@@ -47,10 +47,10 @@ estar pronto (§8). Nenhuma decisão do dono fica escondida: as perguntas de sim
 ### 2.1 Quando a opção existe (regra única no servidor, função pura testável)
 `expressPickupEligibility(cart|offer, destinationZip, now)` devolve `{ available, reasons[], openNow, readyBy }`:
 - chave geral **ligada** (`pickup.express.enabled`; o dono desliga num dia que não esteja na loja);
-- CEP de **São Paulo capital** (`01000-000…05999-999` e `08000-000…08499-999`, configurável; conferir os intervalos antes de publicar — pergunta 2);
+- CEP de **São Paulo capital** (`01000-000…05999-999` e `08000-000…08499-999`, configurável; conferir os intervalos antes de publicar — §10, item 2);
 - **todos** os itens em **estoque físico disponível** (nada sob encomenda, `backorder` ou reservado por outro) — o servidor confere com a mesma fonte de estoque do checkout;
 - **cabe em moto**: soma dos pesos ≤ `maxWeightGrams` (padrão proposto 10 kg) e maior lado ≤ `maxSideMm` (50 cm); produto sem peso/medida **não** é elegível (nada inventado);
-- dentro ou fora do horário **não impede a compra**, só muda o texto (§2.5; o dono pode preferir esconder — pergunta 6).
+- dentro ou fora do horário **não impede a compra**, só muda o texto (§2.5; decisão do dono: mostrar com aviso — §10, item 6).
 Preço sempre `0` com `priceStatus: "free"` (decisão do dono: grátis; a corrida é por conta do cliente). O subsídio de frete do R-190 **não se aplica** (não há frete da loja); o PR A prova isso com teste.
 
 ### 2.2 Vitrine (desenhos: `01-vitrine.html`)
@@ -94,7 +94,7 @@ Nada é cancelado nem estornado sozinho (regra do projeto: dinheiro só sai por 
 - **Segredo novo `PICKUP_CODE_SECRET`** em `config/env.ts` (mínimo 32 caracteres, produção exige), `.env.example`, segredos do servidor e prontidão (BLOCKED sem ele quando a chave está ligada). Trocar o segredo invalida códigos em aberto: por isso existe "gerar código novo" (§3.3) e a troca de segredo tem aviso no guia de operação.
 - **O dono nunca vê o código do cliente.** Digita o que o motorista falou. Isso protege contra sessão do painel tomada: o invasor não lê códigos.
 - **Conferência:** `timingSafeEqual`; tentativa conta **dentro da transação, com a linha travada** (`FOR UPDATE`): 5 erros → bloqueado até alguém usar "gerar código novo". Contador por pedido (não por IP), mais limite por usuário do painel. Tentativa errada grava na auditoria **só o resultado, nunca o texto digitado**.
-- 6 dígitos bastam porque o atacante precisa do **nº do pedido + código**, tem **5 chances por pedido** e o dono ainda olha para o motorista; 1 em 200 mil por pedido é o teto de um chute às cegas, e ele ainda precisaria saber o nº do pedido. A pergunta do §10 (valor alto) cobre o caso que o dono quiser mais forte.
+- 6 dígitos bastam porque o atacante precisa do **nº do pedido + código**, tem **5 chances por pedido** e o dono ainda olha para o motorista; 1 em 200 mil por pedido é o teto de um chute às cegas, e ele ainda precisaria saber o nº do pedido. A decisão do §10 (item 8, valor alto) cobre o caso que o dono quiser mais forte.
 
 ### 3.2 Nada sai antes do pagamento aprovado
 Um **único lugar** decide (`canRevealPickup(order)` e `canCollectPickup(order)`), usado pela página, pelo e-mail e pelo painel:
@@ -108,7 +108,7 @@ Um **único lugar** decide (`canRevealPickup(order)` e `canCollectPickup(order)`
 ### 3.4 Um app buscando o pedido de outra pessoa
 - Sem **nº do pedido + código** não há entrega. Código só aparece a quem tem o acesso do pedido (cookie/conta/código por e-mail).
 - Conferência suave: se o cliente informou "quem vai retirar", o painel mostra o nome para o dono comparar com o motorista; **divergência não bloqueia** (apps variam) mas fica registrada em nota.
-- **Pedido de valor alto** (limite configurável; proposta R$ 1.500, pergunta 8): o botão "entregar" só habilita depois de o dono marcar "confirmei com o cliente pelo WhatsApp", e isso fica gravado.
+- **Pedido de valor alto** (limite configurável; decisão do dono: R$ 1.500 — §10, item 8): o botão "entregar" só habilita depois de o dono marcar "confirmei com o cliente pelo WhatsApp", e isso fica gravado.
 - Aviso de **retirada não reconhecida** na página do pedido ("não reconheço esta retirada"), que abre conversa com a loja e marca o pedido para atenção.
 - Entrega no portão/calçada, nunca para dentro de casa; instruções de chegada no cartão (§2.4).
 
@@ -117,7 +117,7 @@ Um **único lugar** decide (`canRevealPickup(order)` e `canCollectPickup(order)`
 - O campo entra na **anonimização/limpeza por prazo** existente ([`R-08_LGPD_DIREITOS_DO_TITULAR.md`](../05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md), [`R-08_L4_GUARDA_E_REGISTRO.md`](../05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md)): some junto com o pedido anonimizado; entra na exportação "meus dados".
 - O código, o segredo e o texto digitado **nunca** vão para log, auditoria, e-mail, WhatsApp, URL ou analytics. Página do pedido continua `noindex`.
 - Mascaramento no painel como hoje (telefone completo só a quem tem `customers.read`).
-- O endereço da loja é do dono e ele aceitou que seja público; mesmo assim só aparece depois do pagamento (menos curiosos, menos raspagem). **Conferir** se o endereço de retirada é o mesmo do rodapé/Empresa/dados estruturados do SEO: se for, esconder antes do pagamento é só cosmético (pergunta 10) — o Decreto 7.962/2013 (art. 2º) exige endereço físico do fornecedor visível de qualquer forma.
+- O endereço da loja é do dono e ele aceitou que seja público; mesmo assim só aparece depois do pagamento (menos curiosos, menos raspagem). **Decisão do dono (01/11):** o endereço de retirada é o **mesmo** do rodapé/Empresa (residencial, aceito como público); então esconder antes do pagamento é **só cosmético** (RE-12) e o PR D/B não deve inventar endereço separado — o PR B só confere onde `store.address` aparece (rodapé, dados estruturados do SEO, feed do Google) para não haver surpresa. O Decreto 7.962/2013 (art. 2º) exige endereço físico do fornecedor visível de qualquer forma.
 
 ## 4. Painel do dono (desenhos: `04-painel.html`)
 
@@ -152,7 +152,7 @@ Em **Frete → "Retirada expressa"** (mesma tela, mesmo 2FA e painel de impacto 
 | **Informações do fornecedor** (Decreto 7.962 art. 2º) | Endereço físico e CNPJ continuam visíveis nos dados legais da loja; esconder o endereço de retirada antes do pagamento não pode ocultar o endereço legal. |
 | **Entrega a terceiro / risco** | Texto curto aceito no checkout: a loja entrega a quem apresentar o **nº e o código**, e isso vale como entrega ao cliente; a corrida é contratada pelo cliente — a loja **não contrata, não recomenda e não responde** pelo app ou pelo motorista. A loja responde por **conferir o código direito** (daí a conferência no servidor e a auditoria). Revisar o texto com advogado se o dono quiser (pergunta fora do sim/não). |
 | **Marcas de terceiros** | Citar "Uber, 99" apenas como referência, **sem logos** e sem sugerir parceria. |
-| **Publicidade comparativa** (CDC art. 37; regras do CONAR) | Só fatos verdadeiros e comprováveis ("a partir de 1–3 dias úteis"), **sem citar a marca** nem desmerecer. O dono confirma os fatos antes de publicar (pergunta 7). |
+| **Publicidade comparativa** (CDC art. 37; regras do CONAR) | Só fatos verdadeiros e comprováveis ("a partir de 1–3 dias úteis"), **sem citar a marca** nem desmerecer. O dono confirma os fatos antes de publicar (§10, item 7). |
 | **Nota fiscal** | Segue o fluxo atual (emitida à mão, declarada na prontidão). Combinar se a nota vai junto com a peça: o cartão "como pedir" não promete nota no ato (usar o aviso fiscal que já existe). |
 | **Pagamento** | Só Pix e cartão (boleto excluído). Retirada só **depois de APROVADO**; análise do cartão em andamento = não revela. |
 
@@ -217,7 +217,7 @@ Toca: cotação de frete, checkout, página do pedido (loja e conta), e-mails, a
 |---|---|---|---|
 | **0 (este)** | plano + desenhos | `docs/03-funcionalidades/RETIRADA_EXPRESSA_PLANO.md`, `docs/README.md`, `coordenacao/capturas-arq22/` | — |
 | **A — base** (sem tela para o cliente) | regras puras, provedor, config, segredo, prontidão | `config/pickup-express.ts` (novo), `src/modules/shipping/pickup-express-model.ts` (novo: elegibilidade, horário, código), `src/integrations/shipping/pickup-express/pickup-express-provider.ts` (novo), `shipping.service.ts` (`registry`), `config/shipping.ts`, `config/env.ts` + `.env.example` (`PICKUP_CODE_SECRET`), `src/modules/ops/readiness.ts`, `prisma/seed` (settings), testes | não |
-| **B — checkout e pedido** | migration, aceite, linha de retirada, cartão na página do pedido, e-mails, WhatsApp | `prisma/schema.prisma` + migration + `docs/rollback/*.down.sql`, `checkout.service.ts` (`placeOrder`), `src/modules/customers/order-view.ts`, `checkout-flow.tsx`, `purchase-model.ts`, `app/(storefront)/pedido/[id]/page.tsx` e `minha-conta/pedidos/[numero]/page.tsx`, `src/modules/notifications/email-copy.ts` + `notifications.service.ts`, `whatsapp-choice.tsx`, anonimização LGPD | **sim** (checkout e pedido) |
+| **B — checkout e pedido** | migration, aceite, linha de retirada, cartão na página do pedido, e-mails, WhatsApp, **e esconder o endereço do "Retirar na loja" antigo até o pagamento (§10, item 11)** | `prisma/schema.prisma` + migration + `docs/rollback/*.down.sql`, `checkout.service.ts` (`placeOrder`), `src/modules/customers/order-view.ts`, `checkout-flow.tsx`, `purchase-model.ts`, `app/(storefront)/pedido/[id]/page.tsx` e `minha-conta/pedidos/[numero]/page.tsx`, `src/modules/notifications/email-copy.ts` + `notifications.service.ts`, `whatsapp-choice.tsx`, `pickup-provider.ts` (`note` sem endereço), anonimização LGPD | **sim** (checkout e pedido) |
 | **C — painel de entrega** | conferir código, retirado, código novo, fila, configuração | `src/modules/orders/orders.service.ts` (`collectPickup`, `markPickupReady`, `resetPickupCode`), `config/order-status.ts` (`pickupCollectTransitions`), `app/(admin)/admin/pedidos/[id]/page.tsx` e `actions.ts`, `admin/pedidos/page.tsx`, `admin/frete/page.tsx` + `actions.ts`, `shipping-admin.service.ts`, `config/admin-actions.ts` + `admin-action-impact.ts` + step-up, `admin-menu.ts`, `config/attention.ts`, `config/security-alerts.ts`, aviso de venda, testes de banco | **sim** (painel) |
 | **D — vitrine** | faixa, home, produto, carrinho | `app/(storefront)/layout.tsx`, `app/(storefront)/page.tsx`, `src/components/store/product/purchase-panel.tsx` e `product-view.tsx`, `app/(storefront)/carrinho/`, `components/store/cart/`, `catalog.service.ts` (selo) | **sim** (pequenos checkpoints) |
 | **E — ligar** | guia curto para o dono, Manual do dono, plano de emergência, compra-teste real no sandbox/produção com Pix | `docs/07-lancamento/MANUAL_DO_DONO.md`, `PLANO_DE_EMERGENCIA.md`, `LAUNCH_READINESS.md` | não |
@@ -242,18 +242,25 @@ Ordem: A → B → C → D → E. D pode andar em paralelo a C (arquivos diferen
 | RE-12 | Endereço de retirada igual ao legal/SEO: segredo antes do pagamento é cosmético | BAIXA |
 | RE-13 | Alertas só por e-mail na Etapa 1: dono pode demorar a ver; destaque de pedido atrasado no painel | BAIXA (Etapa 2) |
 
-## 10. Perguntas de sim/não para o dono (também em `capturas-arq22/index.html`)
+## 10. Decisões do dono (perguntas de sim/não respondidas em 01/11/2026: "tudo recomendado")
 
-1. **Horário:** seg–sex 9h–18h, sábado 9h–13h, domingo fechado? (ou diga os seus)
-2. **Onde vale:** só CEP de **São Paulo capital** (01000–05999 e 08000–08499)? Ou incluir a Grande SP?
-3. **Selo e faixa "Precisa hoje?"** na home, produto e carrinho?
-4. **Limite para moto:** até **10 kg** e **50 cm** no maior lado?
-5. **Prazo prometido:** "pronto em até 60 min depois do pagamento, dentro do horário"?
-6. **Fora do horário:** mostrar a opção avisando "retira amanhã 9h" (recomendado) ou esconder?
-7. **Comparativo na home** ("a partir de 1–3 dias úteis"), **sem citar a marca** e só com fatos que o senhor confirmar: publicar?
-8. **Pedido de valor alto** (proposta: acima de R$ 1.500): exigir sua confirmação pelo WhatsApp com o cliente antes de entregar ao motorista?
-9. **Peça esquecida:** avisar o senhor depois de **3 dias** sem retirada (nada é cancelado sozinho)?
-10. **Endereço:** o endereço de retirada é o **mesmo** do rodapé/Empresa? O "Retirar na loja" antigo também deve esconder o endereço até pagar (hoje mostra no checkout)?
+Registrado pela Coordenação Infinity 7. Valem como configuração **padrão** dos PRs de código (tudo editável no painel depois). As telas ainda **não** têm o "sim" visual formal: as capturas dos PRs B, C e D vão para o "sim" do dono.
+
+| # | Pergunta | Decisão |
+|---|---|---|
+| 1 | Horário | **seg–sex 9h–18h, sábado 9h–13h**, domingo fechado |
+| 2 | Onde vale | **só São Paulo capital** no começo (CEPs 01000–05999 e 08000–08499; Grande SP fica para depois) |
+| 3 | Selo e faixa "Precisa hoje?" | **sim**: home, produto e carrinho |
+| 4 | Limite para moto | **10 kg e 50 cm** no maior lado |
+| 5 | Prazo prometido | **"pronto em até 60 min"** depois do pagamento, dentro do horário |
+| 6 | Fora do horário | **mostrar a opção com aviso** ("retira amanhã a partir das 9h") |
+| 7 | Comparativo com marketplace | **sim, sem citar a marca**, só fatos que o dono confirmar |
+| 8 | Valor alto | **acima de R$ 1.500**: confirmação extra pelo WhatsApp antes de entregar ao motorista |
+| 9 | Peça esquecida | **avisar o dono após 3 dias** sem retirada (nada é cancelado sozinho) |
+| 10 | Endereço de retirada | **é o mesmo do rodapé/Empresa** (residencial, aceito como público) — ver §3.5 e RE-12 |
+| 11 | "Retirar na loja" antigo | **também esconde o endereço até o pagamento aprovado** (muda `PickupProvider` e a página do pedido; entra no PR B) |
+
+Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e o cartão de endereço na página do pedido, sem código); o item 10 reduz o RE-12 a risco cosmético.
 
 ## 11. Decisões do dono já registradas
 - Etapa 1: contato cliente↔loja pelo **WhatsApp da loja**, mensagem já preenchida (nº do pedido etc.). Etapa 2: **chat próprio** dentro do site.
