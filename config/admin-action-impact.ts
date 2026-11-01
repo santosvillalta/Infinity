@@ -76,7 +76,6 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "precos/quickPriceAction": ["price.set"],
   "precos/advancedPriceAction": ["price.advanced"],
   "precos/tiersAction": ["price.tiers"],
-  "estoque/stockDisplayAction": ["stock.display_threshold"],
   "estoque/movementAction": ["inventory.adjust"],
   "estoque/countAction": ["inventory.adjust"],
   "estoque/reverseAction": ["inventory.reverse"],

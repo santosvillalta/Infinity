@@ -1,29 +1,14 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { listStockOverview } from "@/modules/inventory/inventory.service";
-import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Badge, Section } from "@/components/admin/ui";
-import { ImpactPanel } from "@/components/admin/impact-panel";
-import { PageFeedback } from "@/components/admin/page-feedback";
-import { getStockDisplayThreshold } from "@/modules/store-settings/store-settings.service";
-import { stockDisplayAction } from "./actions";
+import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Badge } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
 
-export default async function StockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; msg?: string; erro?: string; aviso?: string }> }) {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string }> }) {
   const user = await requireCurrentUser(); const sp = await searchParams;
-  const threshold = await getStockDisplayThreshold();
   const rows = await listStockOverview(user, { q: sp.q, lowOnly: sp.low === "1" });
   return (<div>
     <PageHeader title="Estoque" description="Disponível = em mãos − reservado para pedidos. Kits mostram o mínimo entre os componentes. O estoque anunciado no Mercado Livre não entra aqui." />
-    <PageFeedback sp={sp} />
-    <Section title="Estoque na loja" description="Quando você não sabe quanto o fornecedor tem e cadastra um número alto, a loja não deve anunciar esse número. Aqui você escolhe até quantas unidades a loja mostra o número exato (“3 unidades disponíveis”). Acima disso, mostra só “Em estoque”.">
-      {!user.permissions.includes("settings.write") ? <p className="text-sm">Hoje a loja mostra o número de unidades até <b>{threshold.toLocaleString("pt-BR")}</b>. Só quem pode alterar as configurações da loja muda esse valor.</p>
-      : <form action={stockDisplayAction} className="grid max-w-xl gap-3">
-        <ImpactPanel action="stock.display_threshold" compact />
-        <FieldLabel label="Mostrar o número de unidades até" hint="Vale para o estoque total do produto, em unidades. Padrão 20. Use 0 para nunca mostrar o número (só “Em estoque”). O selo “Poucas unidades” da loja segue a regra própria dele.">
-          <Input name="threshold" type="number" min={0} max={100000} step={1} inputMode="numeric" required defaultValue={threshold} className="max-w-40" /></FieldLabel>
-        <div><Button type="submit">Salvar</Button></div>
-      </form>}
-    </Section>
     <form><Toolbar>
       <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Produto ou código" /></FieldLabel>
       <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" name="low" value="1" defaultChecked={sp.low === "1"} className="h-4 w-4" /> Só abaixo do mínimo</label>

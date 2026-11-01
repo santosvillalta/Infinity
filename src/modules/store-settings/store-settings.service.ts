@@ -8,8 +8,6 @@ import { ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { alertConfig } from "@config/security-alerts";
-import { STOCK_DISPLAY_THRESHOLD_DEFAULT } from "@/modules/catalog/offer-availability";
-import { getNumberSetting } from "@/modules/settings/settings.service";
 
 const PENDENTE = (key: string) => `[CONFIGURAR_${key.replace(/^.*\./, "").toUpperCase()}]`;
 const real = (v: unknown) => (typeof v === "string" && v.trim() !== "" && !v.startsWith("[CONFIGURAR") ? v : "");
@@ -155,24 +153,4 @@ export function policyParagraphs(value: unknown): string[] {
   const t = real(value);
   if (!t) return [];
   return t.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-}
-
-// ------------------------------------------------------------------ estoque na loja: teto do "mostrar o número"
-export const STOCK_DISPLAY_KEY = "store.stock_display_threshold";
-/** Até quantas unidades (ou pacotes) da oferta a loja mostra o número; acima disso, só "em estoque". Padrão 20. */
-export async function getStockDisplayThreshold(): Promise<number> {
-  const v = await getNumberSetting(STOCK_DISPLAY_KEY, STOCK_DISPLAY_THRESHOLD_DEFAULT);
-  return Number.isInteger(v) && v >= 0 ? v : STOCK_DISPLAY_THRESHOLD_DEFAULT;
-}
-const stockDisplaySchema = z.coerce.number({ message: "Informe um número inteiro." }).int("Informe um número inteiro.").min(0, "Use 0 ou mais (0 = nunca mostrar o número).").max(100_000, "No máximo 100.000.");
-/** Painel → Estoque: o teto do número exibido na loja. O banco de produção não tem a linha (o seed não roda lá): a 1ª gravação cria. */
-export async function setStockDisplayThreshold(user: SessionUser, raw: unknown) {
-  requirePermission(user, "settings.write");
-  if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) throw new ValidationError("Informe um número inteiro.", "threshold");
-  const parsed = stockDisplaySchema.safeParse(raw);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Valor inválido.", "threshold");
-  // upsert: duas primeiras gravações ao mesmo tempo não colidem (L-1 da revisão do #196)
-  await db.setting.upsert({ where: { key: STOCK_DISPLAY_KEY }, update: {}, create: { key: STOCK_DISPLAY_KEY, value: STOCK_DISPLAY_THRESHOLD_DEFAULT, type: "number", group: "store", label: "Estoque na loja: mostrar o número até" } });
-  await updateSetting(user, STOCK_DISPLAY_KEY, parsed.data);
-  return { threshold: parsed.data };
 }

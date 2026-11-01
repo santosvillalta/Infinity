@@ -7,7 +7,7 @@ import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction } from "@/app/(storefront)/carrinho/actions";
 import { publicOfferAvailabilityLabels } from "@config/labels";
-import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
+import { availableText, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
 type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
 type Props = {
@@ -99,7 +99,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const canBuy = !demo && purchasable && offer.purchasable && !!offer.price && !!price && !priceError;
   const unavailableNow = !demo && offer.availability === "out_of_stock";
   const isPack = offer.packQty > 1;
-  const availNow = !demo && offer.purchasable ? stockLabel({ maxQuantity: offer.maxQuantity, plenty: offer.plentyInStock }, offer.packQty, baseUnit) : null;   // "3 unidades disponíveis" (pouco) ou "Em estoque" (muito: o número real não vem ao navegador)
+  const availNow = !demo && offer.purchasable ? availableText(offer.maxQuantity, offer.packQty, baseUnit) : null;   // "3 unidades disponíveis"
   const atMax = offer.maxQuantity != null && qty >= offer.maxQuantity;
   const offerStatus = publicOfferAvailabilityLabels[offer.availability] ?? availabilityLabel;
   const shown = price ? (qty > 1 ? price.lineTotalCents : price.unitPriceCents) : null;

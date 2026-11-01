@@ -43,7 +43,3 @@ Reverter o commit (nenhum dado persistido). O campo extra some do DTO; o carrinh
 `offer-availability.test.ts` (teto = servidor, mínimo/passo, encomenda), `purchase-model.test.ts` (seletor limitado, texto),
 `cart-model.test.ts` (ajuste), `tests/db/qtd-limite-estoque.test.ts` (limite entra / limite+1 recusado, reservas, kit, encomenda, estoque que
 cai), `tests/db/product-page.test.ts` (único número no DTO).
-
-## Atualização (01/11/2026) — número só quando é pouco
-O `maxQuantity` do DTO público/carrinho agora só traz o número quando o estoque é pequeno (≤ `store.stock_display_threshold`, padrão 20); acima, `plentyInStock` e "Em estoque".
-Ver [`../estoque-teto/IMPACTO_E_ROLLBACK.md`](../estoque-teto/IMPACTO_E_ROLLBACK.md). O parágrafo "Decisão que muda uma regra anterior" acima fica valendo só para estoque pequeno.
