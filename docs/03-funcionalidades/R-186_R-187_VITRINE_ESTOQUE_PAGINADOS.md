@@ -68,9 +68,9 @@ Reverter o commit. Nada é gravado no banco; o cache vive só na memória do pro
   grande vem do cache. Status do R-186 corrigido para **mitigado**, com o resíduo escrito. Medida fria com 3.000 produtos: 0,8–1,3 s
   (cresce linear: ~4–8 s com 20 mil, por recorte, a cada 60 s). Próximo passo, quando o catálogo crescer (importação do ML/planilha): preço
   "a partir de" materializado + `ORDER BY`/`LIMIT` no SQL, ou teto de produtos nesse modo, e limite por IP nas listagens filtradas.
-- **M-2 (decisão do dono):** "só disponíveis" e a faixa de preço podem mostrar, por até 60 s, um cartão "Esgotado" ou fora da faixa quando
+- **M-2 (aceito pelo dono em 31/10/2026):** "só disponíveis" e a faixa de preço podem mostrar, por até 60 s, um cartão "Esgotado" ou fora da faixa quando
   a mudança não passou pelo painel (venda, expiração de reserva, promoção agendada). O cartão, a página do produto, o carrinho e o checkout
-  estão sempre certos. Se o dono não aceitar: baixar o prazo para 20–30 s em `config/storefront.ts` (`catalogSortCache.ttlMs`).
+  estão sempre certos. O dono aceitou o atraso de até 1 min; se mudar de ideia, o prazo fica em `config/storefront.ts` (`catalogSortCache.ttlMs`).
 - **B-1/B-3:** tela Estoque — página além do fim mostra "Esta página está vazia" com link para a última página (antes: "Nenhum produto
   encontrado").
 - **B-5:** `safePage` — página `NaN`, negativa ou fracionária vira inteiro ≥ 1 também quando o serviço é chamado direto.
