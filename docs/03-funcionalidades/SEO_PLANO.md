@@ -3,7 +3,10 @@
 > Complementa [`SEO.md`](SEO.md) (o que o módulo `src/modules/seo` já faz, a trava `SEARCH_INDEXING`, rollback). Este documento é o
 > **diagnóstico da loja no ar** (`https://infinityled.com.br`, aberta ao Google desde 26/10/2026) e a **ordem das melhorias**, da que dá mais
 > resultado com menos risco para a que dá menos. Nada aqui muda preço, estoque, checkout, pedido, estorno ou acesso.
-> Estado (1/11/2026): **plano aprovado pelo dono em 31/10/2026**; respostas do §5 em §5.1; Etapa 2 em andamento (PR-A = PR #194).
+> Estado (2/11/2026): **plano aprovado pelo dono em 31/10/2026**; respostas do §5 em §5.1. **Etapa 2 em andamento — já na `main`:** PR-A (#194: títulos ≤ 60 únicos, descrições, fotos no sitemap),
+> PR-M (#195: descrição da Manutenção, cache dos títulos) e PR-C (#202: feed do Merchant Center `/feeds/google-merchant.xml`, R-189, com o JSON-LD do produto alinhado ao feed). Em revisão: #203 (textos de SEO da
+> Manutenção numa fonte só + guia do dono). **Guia clique a clique do Merchant Center: [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md)** (o §7-B abaixo é o resumo original).
+> Ainda **aguardando o dono:** cidade/UF, frete abaixo de R$ 150, nome da loja como marca dos 4 produtos sem marca, atendimento presencial (preventiva/avulso) e o "sim" para encurtar o título da Manutenção.
 
 ## 0. Resumo em linguagem simples
 
@@ -267,7 +270,7 @@ Use sempre a **mesma conta Google da empresa** nos três serviços (de preferên
 10. Menu **Configurações → Usuários e permissões**: confira que só você (e quem você confia) está na lista. **Não** adicione ninguém por pedido de e-mail estranho.
 
 ### B. Google Merchant Center (anúncios gratuitos de produtos)
-> Faça depois que o PR-C (feed) estiver no ar e antes tenha em mãos: respostas 3, 4 e 5 do §5. Hoje o feed ainda **não existe**.
+> **O guia atualizado, passo a passo e com o que fazer com cada aviso do diagnóstico, é o [`GUIA_MERCHANT_CENTER.md`](GUIA_MERCHANT_CENTER.md).** O feed já está na `main` (PR-C, #202); falta o deploy e as suas respostas (frete abaixo de R$ 150, marca). O resumo original segue abaixo.
 1. Abra `merchants.google.com` com a conta da empresa → *Começar* / *Criar conta*.
 2. **Informações da empresa:** nome *Infinity Technology*; país **Brasil**; endereço comercial (o que for usado em nota fiscal; o Google pode não mostrá-lo ao público); contato.
 3. **Site:** em *Configurações → Informações da empresa → Site*, informe `https://infinityled.com.br`, depois **Verificar e reivindicar**. O jeito mais simples: *Usar o Search Console* (já verificado no §7-A) → *Reivindicar*.
