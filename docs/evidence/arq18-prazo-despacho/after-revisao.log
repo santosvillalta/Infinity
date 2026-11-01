@@ -1,0 +1,50 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (25 tests) 87ms
+stdout | src/modules/customers/__tests__/order-view.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/customers/__tests__/order-view.test.ts (10 tests) 37ms
+stdout | tests/db/arq18-prazo-despacho.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/arq18-prazo-despacho.test.ts > R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3
+R-183 passo entrega: { despacho: 15 } revisão: {
+  id: 'internal_table:table',
+  name: 'Envio (teste)',
+  priceCents: 2500,
+  priceStatus: 'quoted',
+  etaDays: 3,
+  estimated: true,
+  note: 'Valor de tabela — confirmamos o envio depois',
+  dispatchDays: 15
+}
+
+stdout | tests/db/arq18-prazo-despacho.test.ts > R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3
+R-183 pedido: { etaDays: 3, dispatchDays: 15 }
+
+ ✓ tests/db/arq18-prazo-despacho.test.ts (6 tests) 18247ms
+   ✓ R-183 — prazo de despacho no checkout > sob encomenda com 'Envio em até 15 dias úteis' na página → a revisão e o pedido levam despacho 15 + frete 3 952ms
+   ✓ R-183 — prazo de despacho no checkout > carrinho com prateleira (padrão da loja, 2 dias) + encomenda (15) → o MAIOR 771ms
+   ✓ R-183 — prazo de despacho no checkout > retirada na loja: o pedido grava o despacho com o provedor 'pickup' (a tela e os e-mails dizem 'pronto para retirar') 548ms
+   ✓ R-183 — prazo de despacho no checkout > M3: pedido de ORÇAMENTO grava 'nenhum prazo prometido' (null) — o e-mail não recalcula uma promessa que o cliente não viu 646ms
+   ✓ R-183 — prazo de despacho no checkout > B4: item que o carrinho já invalidou (produto despublicado) não empurra o prazo do passo 'Entrega' 480ms
+stdout | src/components/store/product/__tests__/purchase-model.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/store/product/__tests__/purchase-model.test.ts (13 tests) 61ms
+
+ Test Files  4 passed (4)
+      Tests  54 passed (54)
+   Start at  00:09:47
+   Duration  32.66s (transform 2.59s, setup 111ms, collect 8.64s, tests 18.43s, environment 1ms, prepare 2.97s)
+

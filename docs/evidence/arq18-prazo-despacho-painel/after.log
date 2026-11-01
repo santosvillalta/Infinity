@@ -1,0 +1,35 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 2990ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 2625ms
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 2457ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 1055ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69) 322ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 1024ms
+stdout | src/components/admin/__tests__/frete-page.test.ts
+◇ injected env (4) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/admin/__tests__/frete-page.test.ts (26 tests) 14ms
+stdout | tests/db/arq18-prazo-despacho-painel.test.ts
+◇ injected env (4) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/arq18-prazo-despacho-painel.test.ts (3 tests) 7151ms
+   ✓ prazo de despacho padrão editável no painel > o dono troca para 3 e depois para 0 (mesmo dia): a página do produto acompanha; cada troca fica na auditoria 319ms
+
+ Test Files  4 passed (4)
+      Tests  80 passed (80)
+   Start at  00:59:10
+   Duration  23.59s (transform 2.59s, setup 129ms, collect 7.21s, tests 12.61s, environment 2ms, prepare 1.62s)
+

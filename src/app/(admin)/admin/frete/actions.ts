@@ -14,6 +14,11 @@ export async function saveOriginAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "shipping.origin"); const { stepUpCode: _c, ...data } = formToObject(fd); void _c; await S.setOriginAndPickup(u, data); });
   done(r, "Origem e retirada salvas.");
 }
+/** Prazo de despacho padrão (pedido do dono, 31/10): muda o prazo PROMETIDO ao cliente (CDC) — pede o código, como o resto do frete. */
+export async function saveDispatchDaysAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "shipping.dispatch_days"); await S.setDefaultDispatchDays(u, { days: fd.get("days") ?? "" }); });
+  done(r, "Prazo de despacho salvo.", "#despacho");
+}
 export async function addRuleAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
     await requireStepUp(u, fd, "shipping.table");                    // revisão do #69 (P-2): frete muda o que o cliente paga

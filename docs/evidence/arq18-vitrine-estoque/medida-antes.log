@@ -1,0 +1,11 @@
+# ANTES (main 3328c018), 3.000 produtos [PERF] + seed, banco descartável, scripts/dev/catalogo-grande.ts medir
+publicados: 3001 | total: 3014
+vitrine destaques p1: 114 ms
+vitrine preço crescente p1: 2275 ms
+vitrine preço crescente p5: 2443 ms
+vitrine só disponíveis + preço decrescente: 2532 ms
+vitrine faixa R$ 50–200: 2385 ms
+vitrine preço crescente, 10 em paralelo: 11697 ms
+Estoque p1: 11264 ms
+  linhas: 3014
+Estoque só abaixo do mínimo: 9853 ms

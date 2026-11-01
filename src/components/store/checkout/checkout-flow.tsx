@@ -1,7 +1,7 @@
 "use client";
 import { cloneElement, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound } from "lucide-react";
 import type { CartLine } from "@/modules/cart/cart.service";
 import type { CheckoutReview } from "@/modules/checkout/checkout.service";
 import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type CheckoutState, type ShippingOptionView } from "@/app/(storefront)/checkout/actions";
@@ -9,7 +9,7 @@ import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
-import { etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
+import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
 import type { AddressCandidate } from "@/modules/address/ports/address-lookup-provider";
@@ -22,7 +22,7 @@ import {
 } from "@/modules/checkout/checkout-request";
 
 type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; couponCode: string | null };
-type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean };
+type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null };
 type SavedAddress = Address & { id: string };
 /** Conta logada (24B.2): só dados da própria conta para PREENCHER; nada disso define preço/frete. */
 type Account = { name: string; email: string; phone: string; addresses: SavedAddress[] } | null;
@@ -105,7 +105,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     startQuote(async () => {
       const r = await checkoutShippingAction(zip);
       if (!r.ok) { setQuote(null); setQuoteMsg(r.message); return; }   // o formulário continua preenchido
-      setQuote({ zip: r.zip, options: r.options, unavailableReason: r.unavailableReason, unquotedAllowed: r.unquotedAllowed });
+      setQuote({ zip: r.zip, options: r.options, unavailableReason: r.unavailableReason, unquotedAllowed: r.unquotedAllowed, dispatchDays: r.dispatchDays });
       const keep = r.options.find((o) => o.id === optionId)?.id ?? (r.options.length === 1 ? r.options[0].id : null);
       setOptionId(keep); setReview(null);
       if (keep) fetchReview(r.zip, keep);
@@ -320,6 +320,10 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
               {quote.unquotedAllowed ? <p className="mt-1 text-st-muted">Você pode finalizar e combinamos o envio e o valor do frete antes do pagamento.</p>
                 : <p className="mt-1">Sem frete calculado não é possível fechar o pedido pelo site. <Link href="/institucional/contato" className="ui-link">Fale conosco</Link> para concluir a compra.</p>}
             </div>}
+            {/* R-183: os prazos das opções são do transporte; o despacho vem antes (o maior prazo dos itens, como na página do produto) */}
+            {/* B2 da revisão do #190: o aviso vale também sem opção cotada (frete a combinar) e diz o que vale para a retirada */}
+            {!quoting && quoteFresh && quote.dispatchDays ? <p className="mb-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>Este pedido fica pronto para envio ou retirada em até {businessDays(quote.dispatchDays)} depois do pagamento.{quote.options.some((o) => !o.id.startsWith("pickup:")) ? " Os prazos de entrega abaixo são da transportadora e contam a partir do envio." : ""}</span></p> : null}
             {!quoting && quoteFresh && quote.options.length > 0 && <div role="radiogroup" aria-label="Formas de entrega" className="grid gap-2.5">
               {quote.options.map((o) => { const on = o.id === optionId; const eta = etaLabel(o.etaDays, o.estimated); const pickup = o.id.startsWith("pickup:");
                 return (<label key={o.id} className={`relative flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : "border-st-line bg-st-surface hover:border-st-line-strong"}`}>
@@ -379,7 +383,10 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
               <span className="shrink-0 tabular-nums">{l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"}</span></li>))}</ul>
           </ReviewBlock>
           <ReviewBlock title="Entrega" edit={{ onClick: () => go(2) }}>
-            {review?.shipping ? <p>{review.shipping.name}{etaLabel(review.shipping.etaDays, review.shipping.estimated) ? ` · ${etaLabel(review.shipping.etaDays, review.shipping.estimated)}` : ""} · <span className="font-medium">{shippingPriceLabel(review.shipping)}</span></p>
+            {review?.shipping ? (() => { const s = review.shipping; const prazo = deliveryPromise(s.dispatchDays, s.etaDays, s.estimated, s.id.startsWith("pickup:"));
+              // R-183: sem despacho cadastrado, a linha fica como antes; com despacho, o prazo total (despacho + transporte) ganha linha própria
+              return s.dispatchDays ? <><p>{s.name} · <span className="font-medium">{shippingPriceLabel(s)}</span></p><p className="text-st-muted">Prazo: {prazo}</p></>
+                : <p>{s.name}{prazo ? ` · ${prazo}` : ""} · <span className="font-medium">{shippingPriceLabel(s)}</span></p>; })()
               : <p className="text-st-muted">{reviewing ? "Calculando…" : "—"}</p>}
           </ReviewBlock>
           <ReviewBlock title="Endereço" edit={{ onClick: () => go(2) }}>

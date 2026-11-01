@@ -55,11 +55,14 @@ describe("pedido — cada aviso explica o que aconteceu, o que vem agora e onde 
   it("02 pagamento aprovado: o que acontece agora, prazo de envio SÓ quando existe, nada a fazer, não pagar de novo", () => {
     const e = mail("payment_approved");
     has(e, "Seu pagamento foi aprovado. Já vamos preparar o envio.", "O que acontece agora:", "separa e embala o pedido e registra o envio",
-      "O envio é feito em até 2 dias úteis (o prazo de despacho informado na página do produto).", "outro e-mail, com o código de rastreio",
+      // R-183 (B1 da revisão do #190): o MESMO prazo prometido no checkout — despacho + entrega, com o transporte como estimativa
+      "Prazo informado na compra: o pedido é despachado em até 2 dias úteis depois da confirmação do pagamento, e a entrega leva até 5 dias úteis depois do envio (prazo estimado pela transportadora).",
+      "outro e-mail, com o código de rastreio",
       "Você precisa fazer algo?", "Não é preciso pagar de novo.", `página de Atendimento: ${SUP}`);
     expect(e.html).toContain(">Ver pedido<");
     expect(links(e.html)).toContain(`${SITE}/minha-conta/pedidos/1042`);
-    expect(mail("payment_approved", { dispatchDays: null }).text).not.toMatch(/dias? úteis/);   // sem prazo configurado, nada de número inventado
+    expect(mail("payment_approved", { dispatchDays: null }).text).not.toMatch(/dias? úteis/);   // sem prazo configurado (ou prazo 0 = mesmo dia, #197), nada de número inventado
+    expect(mail("payment_approved", { pickup: true, etaDays: null }).text).toContain("o pedido fica pronto para retirada na loja em até 2 dias úteis");   // retirada: sem "envio"
     expectSafeCopy("02", e);
   });
   it("03 saiu para entrega: está a caminho; o que é o código de rastreio e ONDE usá-lo; prazo da compra; outro e-mail na entrega", () => {

@@ -288,6 +288,9 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ frete, empresa e políticas (shipping-admin, store-settings)
   "shipping.origin": { stepUp: true, label: "Origem e retirada", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo.",
     customer: "Muda o frete calculado e a opção de retirada no checkout dos próximos pedidos.", operation: "Nenhuma.", money: "O frete cobrado muda nos próximos pedidos.", permission: "settings.write" },
+  "shipping.dispatch_days": { stepUp: true, label: "Prazo de despacho padrão", cls: "sensitive", reversibility: "reversible", undo: "Salve o prazo anterior.",
+    customer: "O prazo que a loja promete muda na hora: página do produto (“Envio em até N dias úteis”), checkout, pedido e e-mails, para os produtos sem prazo próprio. 0 = mesmo dia: o cliente vê só o prazo da transportadora. Pedidos já feitos mantêm o prazo prometido na compra.",
+    operation: "O prazo interno para despachar (avisos de atraso do painel e “Despachar até” da Operação) passa a usar o novo valor, inclusive nos pedidos já pagos e ainda não enviados: mudar o prazo pode fazê-los aparecer (ou deixar de aparecer) como atrasados na hora; com 0, a Operação mostra “no mesmo dia do pagamento” e não marca atraso.", money: "Nenhum.", permission: "settings.write" },
   "shipping.table": { stepUp: true, label: "Faixas da tabela de frete", cls: "financial", reversibility: "reversible", undo: "Remova ou recrie a faixa.",
     customer: "O valor do frete pela tabela (reserva quando a cotação real falha) muda para essas faixas de CEP e peso.", operation: "Nenhuma.", money: "O frete cobrado muda.", permission: "settings.write" },
   "shipping.free_above": { stepUp: true, label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",

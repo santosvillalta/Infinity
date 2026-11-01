@@ -16,6 +16,7 @@ import { maxOrderableQuantity, offerAvailability, offerPurchasable, productAvail
 import { getStock } from "@/modules/inventory/inventory.service";
 import { publicCategoryWhere } from "./public-where";
 import { searchProducts, type SearchOutcome } from "@/modules/search/search.service";
+import { cachedSortKeys } from "./sort-cache";
 
 export type PublicOffer = {
   id: string; label: string; packQty: number; minQty: number; qtyStep: number; isDefault: boolean;
@@ -43,18 +44,36 @@ async function toCards(rows: CardRow[]): Promise<PublicCard[]> {
   return rows.map((p) => toCard(p, availabilityOf.get(p.id) ?? "quote_only", p.offers.map((o) => priceOf.get(o.id) ?? null)));
 }
 
-function toCard(p: CardRow, availability: PublicAvailability, prices: (PublicOfferPrice | null)[]): PublicCard {
+/** Preço "a partir de" e "comprável" do cartão — UMA regra, usada pelo cartão e pela ordenação/filtro por preço (R-186). */
+function cardPricing(saleMode: CardRow["saleMode"], availability: PublicAvailability, prices: (PublicOfferPrice | null)[]) {
   const priced = prices.filter((x): x is PublicOfferPrice => x !== null);
   const best = priced.length ? priced.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a)) : null;
+  return {
+    fromPriceCents: best?.unitPriceCents ?? null, fromRegularCents: best?.regularPriceCents ?? null, onSale: best?.onSale ?? false,
+    availability, quoteOnly: saleMode === "quote" || availability === "quote_only",
+    purchasable: best !== null && saleMode !== "quote" && (availability === "in_stock" || availability === "low_stock" || availability === "backorder"),
+  };
+}
+
+function toCard(p: CardRow, availability: PublicAvailability, prices: (PublicOfferPrice | null)[]): PublicCard {
   const img = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   return {
     id: p.id, sku: p.sku, name: p.name, slug: p.slug, imageUrl: img?.url ?? null, imageAlt: img?.alt ?? null,
     // marca provisória ([CONFIRMAR_MARCA_*]) não é marca: o cartão esconde, como a página do produto
     categoryName: p.category?.name ?? null, brandName: realOrNull(p.brand?.name),
-    fromPriceCents: best?.unitPriceCents ?? null, fromRegularCents: best?.regularPriceCents ?? null, onSale: best?.onSale ?? false,
-    availability, quoteOnly: p.saleMode === "quote" || availability === "quote_only",
-    purchasable: best !== null && p.saleMode !== "quote" && (availability === "in_stock" || availability === "low_stock" || availability === "backorder"),
+    ...cardPricing(p.saleMode, availability, prices),
   };
+}
+
+/**
+ * R-186 (docs/03-funcionalidades/R-186_R-187_VITRINE_ESTOQUE_PAGINADOS.md): o que a ordenação e os filtros por preço/"só disponíveis"
+ * precisam de CADA produto do recorte — só id, modo de venda e ofertas ativas (sem textos, fotos, atributos, categoria e marca, que só os
+ * da página leem). Preço e disponibilidade em lote, pela MESMA regra do cartão (`cardPricing`). Na ordem do banco (`orderBy`).
+ */
+async function priceSortKeys(where: Prisma.ProductWhereInput, orderBy: Prisma.ProductOrderByWithRelationInput[]) {
+  const rows = await db.product.findMany({ where, orderBy, select: { id: true, saleMode: true, offers: PUBLIC_PRODUCT_SELECT.offers } });
+  const [availabilityOf, priceOf] = await Promise.all([publicAvailabilityMany(rows.map((p) => p.id)), publicOfferPriceMany(rows.flatMap((p) => p.offers.map((o) => o.id)))]);
+  return rows.map((p) => ({ id: p.id, ...cardPricing(p.saleMode, availabilityOf.get(p.id) ?? "quote_only", p.offers.map((o) => priceOf.get(o.id) ?? null)) }));
 }
 
 export type CatalogFilter = {
@@ -91,10 +110,13 @@ function listingWhere(f: CatalogFilter, rankedIds: string[] | null): Prisma.Prod
     ...(rankedIds ? { id: { in: rankedIds } } : {}), ...(attrs.length ? { AND: attrs } : {}) };
 }
 
+/** Página pedida → inteiro ≥ 1 (B-5 da revisão do #192: `Math.max(1, NaN)` dava NaN quando o serviço era chamado direto). */
+const safePage = (p: number | undefined) => (p != null && Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1);
+
 /** Lista uma página. Sem dependência de preço (ordenação/filtro por preço, "só disponíveis"), pagina NO BANCO e
  *  resolve preço só dos itens da página; com dependência, resolve todos (o preço só existe no servidor, por oferta). */
 async function runBrowse(f: CatalogFilter, rankedIds: string[] | null) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   const where = listingWhere(f, rankedIds);
   const sort: CatalogSort = f.sort === "relevance" && !rankedIds ? "featured" : f.sort ?? (rankedIds ? "relevance" : "featured");
   const orderBy: Prisma.ProductOrderByWithRelationInput[] = sort === "name" ? [{ name: "asc" }, { id: "asc" }]
@@ -117,21 +139,26 @@ async function runBrowse(f: CatalogFilter, rankedIds: string[] | null) {
     return { items: await toCards(rows), total, page, pageSize };
   }
 
-  const products = await db.product.findMany({ where, select: PUBLIC_PRODUCT_SELECT, orderBy });
-  let cards = await toCards(products);
-  if (byRank) { const rank = rankOf(rankedIds!); cards.sort((a, b) => rank(a.id) - rank(b.id)); }
-  if (f.minCents != null) cards = cards.filter((c) => c.fromPriceCents != null && c.fromPriceCents >= f.minCents!);
-  if (f.maxCents != null) cards = cards.filter((c) => c.fromPriceCents != null && c.fromPriceCents <= f.maxCents!);
-  if (f.onlyAvailable) cards = cards.filter((c) => c.purchasable);
+  // R-186: ordena e filtra pelas chaves leves de TODOS; só os produtos da PÁGINA são lidos por inteiro e viram cartão (antes: o catálogo
+  // inteiro com textos, fotos e atributos, a cada acesso). Mesma ordem e mesmo filtro de antes (teste de equivalência arq18-vitrine-lote)
+  let keys = [...await cachedSortKeys(JSON.stringify({ where, orderBy }), () => priceSortKeys(where, orderBy))];   // cópia: o guardado não muda
+  if (byRank) { const rank = rankOf(rankedIds!); keys.sort((a, b) => rank(a.id) - rank(b.id)); }
+  if (f.minCents != null) keys = keys.filter((c) => c.fromPriceCents != null && c.fromPriceCents >= f.minCents!);
+  if (f.maxCents != null) keys = keys.filter((c) => c.fromPriceCents != null && c.fromPriceCents <= f.maxCents!);
+  if (f.onlyAvailable) keys = keys.filter((c) => c.purchasable);
   if (sort === "price_asc" || sort === "price_desc") {
     const dir = sort === "price_asc" ? 1 : -1;
-    cards.sort((a, b) => (a.fromPriceCents == null ? 1 : b.fromPriceCents == null ? -1 : (a.fromPriceCents - b.fromPriceCents) * dir));
+    keys.sort((a, b) => (a.fromPriceCents == null ? 1 : b.fromPriceCents == null ? -1 : (a.fromPriceCents - b.fromPriceCents) * dir));
   }
-  return { items: cards.slice((page - 1) * pageSize, page * pageSize), total: cards.length, page, pageSize };
+  const pageIds = keys.slice((page - 1) * pageSize, page * pageSize).map((k) => k.id);
+  const at = new Map(pageIds.map((id, i) => [id, i]));
+  const rows = pageIds.length ? await db.product.findMany({ where: { ...where, id: { in: pageIds } }, select: PUBLIC_PRODUCT_SELECT }) : [];
+  rows.sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  return { items: await toCards(rows), total: keys.length, page, pageSize };
 }
 
 export async function browseCatalog(f: CatalogFilter = {}) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   let rankedIds: string[] | null = null;
   if (f.q) { rankedIds = (await searchIds(f.q, 200)).ids; if (rankedIds.length === 0) return { items: [], total: 0, page, pageSize }; }
   return runBrowse(f, rankedIds);
@@ -182,7 +209,7 @@ async function facetsFor(f: CatalogFilter, rankedIds: string[] | null): Promise<
 
 /** Página de catálogo completa (lista + facetas) com UMA busca textual. Usada por `/c`, `/c/<categoria>` e `/buscar`. */
 export async function catalogListing(f: CatalogFilter) {
-  const page = Math.max(1, f.page ?? 1); const pageSize = Math.min(48, f.pageSize ?? 24);
+  const page = safePage(f.page); const pageSize = Math.min(48, f.pageSize ?? 24);
   const outcome = f.q ? await searchIds(f.q, 200) : null;
   const rankedIds = outcome ? outcome.ids : null;
   const search = outcome ? publicMeta(outcome) : null;

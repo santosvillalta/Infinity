@@ -22,7 +22,7 @@ async function tableMethod() { return db.shippingMethod.findFirst({ where: { pro
 
 export async function getShippingSettings(user: SessionUser) {
   requirePermission(user, "settings.write");
-  const [origin, pickupRaw, method] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod()]);
+  const [origin, pickupRaw, method, dispatchRaw] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod(), getSetting<unknown>("shipping.default_lead_time_days", null)]);
   const cfg = (method?.config as TableConfig | null) ?? {};
   const semMedidas = await db.product.findMany({ where: { status: "active", deletedAt: null, OR: [{ weightGrams: null }, { heightMm: null }, { widthMm: null }, { lengthMm: null }] }, select: { id: true, sku: true, name: true } });
   return {
@@ -32,6 +32,8 @@ export async function getShippingSettings(user: SessionUser) {
       rules: [...(cfg.rules ?? [])].sort((a, b) => a.zipFrom.localeCompare(b.zipFrom) || a.maxWeightGrams - b.maxWeightGrams) },
     melhorEnvio: env.ME_CLIENT_SECRET ? (env.ME_SANDBOX ? "sandbox" : "producao") : "nao_configurado",
     activeProductsWithoutDimensions: semMedidas,
+    /** prazo de despacho padrão (dias úteis; 0 = mesmo dia); valor fora do formato → null (o campo aparece vazio) */
+    defaultDispatchDays: typeof dispatchRaw === "number" && Number.isInteger(dispatchRaw) && dispatchRaw >= 0 ? dispatchRaw : null,
   };
 }
 
@@ -43,6 +45,24 @@ export async function setOriginAndPickup(user: SessionUser, raw: unknown) {
   await updateSetting(user, "store.origin_zip", zip ? `${zip.slice(0, 5)}-${zip.slice(5)}` : "[CONFIGURAR_CEP_ORIGEM]");
   await updateSetting(user, "store.pickup_address", i.pickupAddress || "[CONFIGURAR_RETIRADA]");
   clearShippingCache();
+}
+
+/**
+ * Prazo de despacho PADRÃO da loja, em dias úteis depois do pagamento (pedido do dono, 31/10/2026; docs/03-funcionalidades/PRAZO_DESPACHO_PAINEL.md).
+ * Vale para todo produto sem prazo próprio (o do produto, em Produtos → Frete e medidas, continua para itens sob encomenda) — a página do
+ * produto, o checkout e os e-mails leem o mesmo setting. 0 = despacha no mesmo dia: nenhum prazo de despacho é somado ao da transportadora.
+ * Grava com `updateSetting` (auditoria `setting.updated` com antes e depois).
+ */
+export async function setDefaultDispatchDays(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  // B4 da revisão do #197: mensagem para o dono, sem o nome técnico do campo na frente
+  const txt = String((raw as { days?: unknown } | null)?.days ?? "").trim();
+  if (!/^\d{1,2}$/.test(txt)) throw new ValidationError("Informe um número inteiro de dias úteis (0 = no mesmo dia).", "days");
+  const days = Number(txt);
+  if (days > 60) throw new ValidationError("Use no máximo 60 dias úteis.", "days");
+  await updateSetting(user, "shipping.default_lead_time_days", days);
+  // B3: o rótulo do seed marcava pendência ("PROVISÓRIO [CONFIGURAR_…]"); depois que o dono define, deixa de ser provisório
+  await db.setting.updateMany({ where: { key: "shipping.default_lead_time_days", label: { contains: "[CONFIGURAR" } }, data: { label: "Prazo de despacho padrão (dias úteis)" } });
 }
 
 async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string) {
