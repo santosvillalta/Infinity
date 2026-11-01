@@ -10,6 +10,7 @@ import { recordMovement } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { getPublicProductPage } from "@/modules/catalog/catalog.service";
 import * as Seo from "@/modules/seo/seo.service";
+import { categoryBrandNames } from "@/modules/seo/seo.public-repo";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000e", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 let pix = ""; let off100 = ""; let inativo = "";
@@ -56,7 +57,7 @@ describe("Etapa 19 — SEO", () => {
     const d = (await seoData("pixel-led-p3-9-outdoor"))!;
     const m = await Seo.productMetadata(d.p);
     expect(m.title).toBe("Pixel/lâmpada LED P3.9 outdoor");                  // nome do catálogo, sem adjetivo inventado
-    expect(m.description).toBe("Pixel para reposição em painéis P3.9 outdoor.");
+    expect(m.description).toBe("Pixel para reposição em painéis P3.9 outdoor. Infinity Technology: peças e manutenção para painéis de LED.");   // descrição curta do cadastro + frase fixa da loja
     expect(m.keywords).toBe("pixel p3.9, led outdoor");
     expect(m.alternates?.canonical).toBe(Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor"));
     expect(m.openGraph).toMatchObject({ type: "website", locale: "pt_BR", url: Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor") });
@@ -84,6 +85,30 @@ describe("Etapa 19 — SEO", () => {
     expect(m.alternates?.canonical).toBe(Seo.absoluteUrl("/c/pixels-lampadas"));
     expect(m.robots).toMatchObject({ index: true });
     expect(m.description).toBe("Pixels / Lâmpadas LED: produtos para painéis de LED na Infinity Technology.");   // sem descrição: só o nome real da categoria
+  });
+
+  it("categoria sem texto: a descrição cita só marcas REAIS de produtos publicados; marca em revisão e produto inativo ficam fora", async () => {
+    const nova = await db.brand.findUniqueOrThrow({ where: { slug: "novastar" } });
+    const pendente = await db.brand.findUniqueOrThrow({ where: { slug: "marca-dh-pendente" } });
+    const antes = (await db.product.findUniqueOrThrow({ where: { id: pix }, select: { brandId: true } })).brandId;
+    try {
+      await db.product.update({ where: { id: pix }, data: { brandId: pendente.id } });
+      expect(await categoryBrandNames("pixels-lampadas")).toEqual([]);   // marca placeholder (needsReview) nunca vai ao Google
+      await db.product.update({ where: { id: pix }, data: { brandId: nova.id } });
+      expect(await categoryBrandNames("pixels-lampadas")).toEqual(["Novastar"]);
+      const c = await db.category.findUniqueOrThrow({ where: { slug: "pixels-lampadas" } });
+      const m = await Seo.categoryMetadata({ name: c.name, slug: c.slug, description: c.description, seoTitle: c.seoTitle, seoDescription: c.seoDescription });
+      expect(m.description).toBe("Pixels / Lâmpadas LED para painéis de LED (Novastar): veja modelos e disponibilidade na Infinity Technology.");
+      await db.product.update({ where: { id: pix }, data: { status: "inactive" } });
+      expect(await categoryBrandNames("pixels-lampadas")).toEqual([]);   // produto fora da loja não conta
+    } finally { await db.product.update({ where: { id: pix }, data: { brandId: antes, status: "active" } }); }
+  });
+
+  it("sitemap: o produto leva as fotos com URL absoluta; categoria e páginas não levam imagens", async () => {
+    const mapa = await Seo.buildSitemap();
+    const prod = mapa.find((e) => e.url === Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor"))!;
+    expect(prod.images).toEqual([Seo.absoluteUrl("/uploads/pixel.jpg")]);
+    expect(mapa.filter((e) => !e.url.includes("/p/")).every((e) => !("images" in e))).toBe(true);
   });
 
   it("canonical do produto respeita canonical_url quando o administrador define", async () => {

@@ -13,7 +13,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
 import type { MaintenancePlan } from "@config/maintenance-plans";
-import { sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
+import { categoryBrandNames, sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
@@ -115,14 +115,56 @@ export type PublicProductForSeo = {
   offers: { id: string; label: string; packQty: number; minQty: number }[];
 };
 
+/** O Google corta o título perto de 60 caracteres (limite em pixels, ~580 px). */
+export const TITLE_MAX = 60;
+/** Descrição abaixo disto ganha a frase da loja (o Google mostra até ~155 caracteres); acima, fica como o dono escreveu. */
+const DESCRIPTION_SHORT = 110;
+/** Sobra no fim do corte que não pode ficar: pontuação solta, "+", e ligações que deixam a frase pela metade ("... de", "... com"). */
+const TITLE_TAIL = /(?:[\s+\-–—,;:/&(]+|\s(?:de|do|da|dos|das|e|com|para|em|no|na|ou)$)$/i;
+
+/**
+ * Encurta o NOME do produto para o `<title>`: corta em palavra inteira (sem reticências — o Google põe as dele), tira sobra solta
+ * no fim e o parêntese aberto. Nunca inventa palavra; o nome inteiro continua no `<h1>` e no JSON-LD. Sem espaço para cortar
+ * (um código enorme) corta em `max` mesmo assim.
+ */
+export function fitTitle(name: string, max = TITLE_MAX) {
+  const text = name.replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  const head = text.slice(0, max + 1);
+  const space = head.lastIndexOf(" ");
+  let out = (space >= max / 2 ? head.slice(0, space) : text.slice(0, max));
+  for (;;) {
+    const open = out.lastIndexOf("(");
+    if (open !== -1 && out.indexOf(")", open) === -1) out = out.slice(0, open);
+    const next = out.replace(TITLE_TAIL, "");
+    if (next === out) return out.trimEnd();
+    out = next;
+  }
+}
+
+/**
+ * `<title>` da página de produto. Título escrito no painel (`seoTitle`) é do dono: nunca é cortado. Sem ele, o nome é encurtado
+ * (`fitTitle`). Cabendo com " | Nome da loja" em 60 caracteres, o layout acrescenta o sufixo; senão o título vai sozinho (absoluto).
+ */
+function productTitle(p: PublicProductForSeo, storeName: string) {
+  const base = p.seoTitle?.trim() || fitTitle(p.name);
+  const fits = base.length + 3 + storeName.length <= TITLE_MAX;
+  return { text: base, meta: fits ? base : { absolute: base } };
+}
+
 /**
  * Descrição do produto: a do cadastro; sem ela, uma frase montada SÓ com fatos estáveis do cadastro (nome, marca, categoria).
  * Preço NÃO entra: o Google guarda o trecho por semanas e um preço velho publicado obriga a loja (CDC art. 30); o preço
- * vai só no `Offer` do JSON-LD.
+ * vai só no `Offer` do JSON-LD. A descrição CURTA vinda do cadastro (não a de SEO) ganha no fim a frase fixa da loja, se couber
+ * em 160 caracteres — o texto do dono nunca é cortado para isso.
  */
 function productDescription(p: PublicProductForSeo, storeName: string) {
   const own = clamp(p.seoDescription ?? p.shortDescription ?? p.descriptionHtml, 160);
-  if (own) return own;
+  if (own) {
+    if (p.seoDescription || own.length >= DESCRIPTION_SHORT) return own;
+    const tail = `${storeName}: peças e manutenção para painéis de LED.`;
+    return own.length + 1 + tail.length <= 160 ? `${own} ${tail}` : own;
+  }
   const parts = [p.brand ? `${p.name}, marca ${p.brand.name}` : p.name];
   if (p.category) parts.push(`categoria ${p.category.name}`);
   return clamp(`${parts.join(" · ")}. Peças para painéis de LED na ${storeName}.`, 160);
@@ -131,13 +173,13 @@ function productDescription(p: PublicProductForSeo, storeName: string) {
 /** Metadata da página de produto. */
 export async function productMetadata(p: PublicProductForSeo): Promise<Metadata> {
   const { name: storeName } = await storeContact();
-  const title = p.seoTitle ?? p.name;
+  const { text: title, meta } = productTitle(p, storeName);
   const description = productDescription(p, storeName);
   const canonical = productCanonical(p);
   const image = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   const images = [image ? { url: absoluteUrl(image.url), alt: image.alt ?? p.name } : { url: absoluteUrl(DEFAULT_OG_IMAGE.url), alt: DEFAULT_OG_IMAGE.alt }];
   return {
-    title,
+    title: meta,
     ...(description ? { description } : {}),
     ...(p.seoKeywords ? { keywords: p.seoKeywords } : {}),
     alternates: { canonical },
@@ -147,10 +189,21 @@ export async function productMetadata(p: PublicProductForSeo): Promise<Metadata>
   };
 }
 
+/**
+ * Categoria sem texto do dono: a frase cita as MARCAS reais dos produtos publicados nela (até 3, em ordem alfabética; marca
+ * placeholder fica fora). Sem marca nenhuma, a frase de antes. Sem preço, sem quantidade, sem adjetivo.
+ */
+async function categoryFallbackDescription(c: { name: string; slug: string }, storeName: string) {
+  const brands = (await categoryBrandNames(c.slug)).filter((b) => isRealText(b)).slice(0, 3);
+  return clamp(brands.length
+    ? `${c.name} para painéis de LED (${brands.join(", ")}): veja modelos e disponibilidade na ${storeName}.`
+    : `${c.name}: produtos para painéis de LED na ${storeName}.`, 160);
+}
+
 export async function categoryMetadata(c: { name: string; slug: string; description: string | null; seoTitle: string | null; seoDescription: string | null }): Promise<Metadata> {
   const { name: storeName } = await storeContact();
   const title = c.seoTitle ?? c.name;
-  const description = clamp(c.seoDescription ?? c.description, 160) ?? clamp(`${c.name}: produtos para painéis de LED na ${storeName}.`, 160);
+  const description = clamp(c.seoDescription ?? c.description, 160) ?? (await categoryFallbackDescription(c, storeName));
   const canonical = absoluteUrl(categoryPath(c.slug));
   return {
     title, ...(description ? { description } : {}),
@@ -339,10 +392,11 @@ export function websiteJsonLd(storeName: string): Json {
 }
 
 // ------------------------------------------------------------------ sitemap
-export type SitemapEntry = { url: string; lastModified?: Date; changeFrequency?: "daily" | "weekly" | "monthly"; priority?: number };
+/** `images` = fotos do produto (URL absoluta) para o Google Imagens; só entra quando há foto. */
+export type SitemapEntry = { url: string; lastModified?: Date; changeFrequency?: "daily" | "weekly" | "monthly"; priority?: number; images?: string[] };
 
 type SitemapInput = {
-  products: { slug: string; updatedAt: Date }[];
+  products: { slug: string; updatedAt: Date; images?: { url: string }[] }[];
   categories: { slug: string; updatedAt: Date }[];
   /** páginas institucionais com texto real + a data da última edição do texto (quando conhecida) */
   institutional: { slug: string; updatedAt?: Date }[];
@@ -360,7 +414,10 @@ export function composeSitemap({ products, categories, institutional, portfolio 
     { url: absoluteUrl("/c"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/manutencao"), changeFrequency: "monthly", priority: 0.7 },   // 24A.4 — página pública de manutenção
     ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
-    ...products.map((p) => ({ url: absoluteUrl(productPath(p.slug)), lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.9 })),
+    ...products.map((p) => {
+      const images = (p.images ?? []).filter((i) => i.url).map((i) => absoluteUrl(i.url));
+      return { url: absoluteUrl(productPath(p.slug)), lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.9, ...(images.length ? { images } : {}) };
+    }),
     ...institutional.map((i) => ({ url: absoluteUrl(`/institucional/${i.slug}`), ...(i.updatedAt ? { lastModified: i.updatedAt } : {}), changeFrequency: "monthly" as const, priority: 0.3 })),
     ...portfolio.map((c) => ({ url: absoluteUrl(`/manutencao/trabalhos/${c.slug}`), lastModified: c.updatedAt, changeFrequency: "monthly" as const, priority: 0.5 })),
   ];

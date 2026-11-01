@@ -28,7 +28,12 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 
 - **Título e descrição únicos** por página: início, catálogo, categorias, produtos, institucionais, manutenção, orçamento. Produto
   sem descrição no cadastro ganha uma frase montada só com fatos estáveis do cadastro (nome, marca, categoria) — nunca adjetivo
-  inventado e **nunca preço** (o Google guarda o trecho por semanas; o preço vai só no JSON-LD, que ele atualiza). Categoria sem descrição: "Nome: produtos para painéis de LED na loja".
+  inventado e **nunca preço** (o Google guarda o trecho por semanas; o preço vai só no JSON-LD, que ele atualiza). Categoria sem descrição: com marcas reais publicadas nela, "Nome para painéis de LED (Marca1, Marca2): veja modelos e disponibilidade na loja" (até 3 marcas, ordem alfabética; marca em revisão/placeholder fica fora); sem marca, "Nome: produtos para painéis de LED na loja".
+- **Título do produto ≤ 60 caracteres (PR-A, Arq 20).** Título escrito no painel (`seoTitle`) é do dono e nunca é cortado. Sem ele, o NOME é encurtado em palavra inteira
+  (`fitTitle`: sem reticências, sem sobra solta como "+", "de", "com" ou parêntese aberto; sem espaço para cortar, corta em 60). Se o título cabe com " | Nome da loja"
+  em 60 caracteres, o layout acrescenta o sufixo; senão o título vai sozinho. `<h1>`, JSON-LD e pedido continuam com o nome inteiro.
+- **Descrição do produto:** a de SEO escrita no painel nunca muda. A descrição CURTA do cadastro, se tiver menos de 110 caracteres, ganha no fim a frase fixa
+  "<Loja>: peças e manutenção para painéis de LED." — só se o total couber em 160 (o texto do dono nunca é cortado para isso).
 - **Canonical** em páginas públicas; listagem com filtro/busca/paginação aponta para a versão limpa e fica `noindex, follow`.
   Sem canonical global no layout (antes todas as páginas sem canonical próprio apontavam para a Home).
 - **Open Graph e Twitter** em todas as páginas públicas; imagem principal do produto quando houver (`summary_large_image`).
@@ -39,6 +44,7 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
 - **Canonical seguro:** o `canonicalUrl` digitado no cadastro do produto só vale se for **https e do mesmo endereço da loja**; qualquer outro (outro site, http, lixo) cai no canonical padrão `/p/slug`. URLs de foto que já são absolutas (S3/CDN) passam inteiras.
 - **Sitemap** (`/sitemap.xml`): início, catálogo, manutenção, categorias com produto publicado, produtos ativos e páginas
   institucionais **que já têm texto real**. `lastModified` só onde a data é conhecida (produto, categoria, texto da política).
+  Cada produto leva até 6 fotos (`<image:image>`, URL absoluta, principal primeiro) para o Google Imagens; produto sem foto não leva o campo.
   Nunca: painel, conta, carrinho, checkout, pedido, orçamento, busca, dev, api.
 - **robots.txt** (aberto): bloqueia `/admin`, `/api`, conta e login, carrinho, checkout, pedidos, `/orcamento`, `/buscar`, `/dev` e
   qualquer URL com `?`. Imagens (`/uploads`) e `/_next` ficam liberados.
@@ -140,3 +146,11 @@ Hoje o painel permite mudar o *slug* de um produto, mas **não existe tabela de 
 - Imagem padrão de compartilhamento (não existe arquivo de marca no repositório; não foi inventada).
 - `Review`/`AggregateRating` (não há avaliações reais), `FAQ`, conteúdo editorial/blog e páginas por cidade (dependem das respostas da §5).
 - Lighthouse e o *Rich Results Test* (só com a loja aberta e acessível ao Google).
+
+## 11. PR-A (Arq 20) — título, descrição e imagens no sitemap: impacto e rollback
+
+- **O que muda:** só o `<title>`/Open Graph do produto (≤ 60), a descrição curta do produto e a da categoria sem texto, e o `sitemap.xml` (campo de imagens). Sem migration, sem tela, sem banco gravado. Preço, estoque, checkout, pedido, pagamento e acesso não são tocados.
+- **Leitura nova (só leitura):** `categoryBrandNames` (nomes de marca de produtos publicados da categoria) e as fotos públicas no `sitemapProducts`. Nada de custo, estoque, margem ou dado de cliente.
+- **Falhas consideradas:** nome sem espaço (corta em 60); título do dono enorme (mantém, só perde o sufixo); descrição do dono perto de 160 (não ganha a frase); categoria sem marca (frase antiga); marca placeholder/`needsReview` (fora); produto sem foto (sem campo); loja fechada (sitemap continua vazio); foto do S3/CDN (URL passa inteira); foto com URL vazia (descartada).
+- **Risco:** o Google pode reescrever o título por conta própria (é normal) e a mudança só aparece depois do próximo rastreamento. Nada é irreversível.
+- **Rollback:** reverter o commit do PR (volta ao título/descrição/sitemap de antes). Não há dado a desfazer.

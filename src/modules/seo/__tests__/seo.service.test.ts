@@ -7,14 +7,15 @@ const h = vi.hoisted(() => ({
   env: { NEXT_PUBLIC_SITE_URL: "https://infinityled.com.br", SEARCH_INDEXING: "on" } as { NEXT_PUBLIC_SITE_URL: string; SEARCH_INDEXING: string },
   settings: {} as Record<string, string>,
   contact: { name: "Infinity Technology", whatsappDigits: null, whatsappUrl: null, email: null, legalName: null, cnpj: null, address: null } as Record<string, string | null>,
-  products: [] as { slug: string; updatedAt: Date }[],
+  products: [] as { slug: string; updatedAt: Date; images?: { url: string }[] }[],
   categories: [] as { slug: string; updatedAt: Date }[],
+  brands: [] as string[],
 }));
 vi.mock("@config/env", () => ({ env: h.env }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
-  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, sitemapPortfolio: async () => [],
+  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, categoryBrandNames: async () => h.brands, sitemapPortfolio: async () => [],
   settingsUpdatedAt: async (keys: string[]) => new Map(keys.filter((k) => k in h.settings).map((k) => [k, new Date("2026-10-01T00:00:00Z")])),
 }));
 
@@ -28,7 +29,7 @@ const product = (over: Partial<Seo.PublicProductForSeo> = {}): Seo.PublicProduct
 beforeEach(() => {
   h.env.NEXT_PUBLIC_SITE_URL = "https://infinityled.com.br"; h.env.SEARCH_INDEXING = "on";
   h.settings = {}; h.contact = { name: "Infinity Technology", whatsappDigits: null, whatsappUrl: null, email: null, legalName: null, cnpj: null, address: null };
-  h.products = []; h.categories = [];
+  h.products = []; h.categories = []; h.brands = [];
 });
 
 describe("porta de abertura aos buscadores", () => {
@@ -170,10 +171,85 @@ describe("metadata de produto e categoria", () => {
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/c/fontes");
     expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png" }] });
   });
+  it("categoria sem descrição e com marcas REAIS publicadas: a frase cita as marcas (placeholder fica fora)", async () => {
+    h.brands = ["NovaStar", "[CONFIRMAR_MARCA_X]", "Colorlight"];
+    const m = await Seo.categoryMetadata({ name: "Placas receptoras", slug: "placas-receptoras", description: null, seoTitle: null, seoDescription: null });
+    expect(m.description).toBe("Placas receptoras para painéis de LED (NovaStar, Colorlight): veja modelos e disponibilidade na Infinity Technology.");
+    expect(m.description).not.toMatch(/CONFIRMAR|R\$/);
+  });
+  it("categoria com descrição ou seoDescription do painel: as marcas NÃO sobrescrevem o texto do dono", async () => {
+    h.brands = ["NovaStar"];
+    expect((await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: "Texto do dono.", seoTitle: null, seoDescription: null })).description).toBe("Texto do dono.");
+    expect((await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: "x", seoTitle: null, seoDescription: "SEO do dono." })).description).toBe("SEO do dono.");
+  });
   it("produto sem foto compartilha com a imagem da marca", async () => {
     const m = await Seo.productMetadata(product());
     expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
     expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
+  });
+});
+
+describe("título do produto (até 60 caracteres, nada inventado)", () => {
+  const LONGO = "Kit 1.000 Pixels Led P3.9 Indoor Smd #2121 Rgb Reposição Módulo Painel Led";   // 76 caracteres, nome real do catálogo
+  const absoluto = async (name: string) => ((await Seo.productMetadata(product({ name }))).title as { absolute: string }).absolute;
+  it("nome curto que cabe com o nome da loja: título normal (o layout acrescenta o sufixo)", async () => {
+    const m = await Seo.productMetadata(product({ name: "Kit 10 receiving cards DH7508-S" }));
+    expect(m.title).toBe("Kit 10 receiving cards DH7508-S");
+  });
+  it("nome longo: título absoluto de até 60 caracteres, cortado em palavra inteira, sem reticências e sem o sufixo", async () => {
+    const m = await Seo.productMetadata(product({ name: LONGO }));
+    const t = (m.title as { absolute: string }).absolute;
+    expect(t).toBe("Kit 1.000 Pixels Led P3.9 Indoor Smd #2121 Rgb Reposição");
+    expect(t.length).toBeLessThanOrEqual(60);
+    expect(LONGO.startsWith(t)).toBe(true);
+    expect(t).not.toMatch(/…|\.\.\./);
+    expect((m.openGraph as { title: string }).title).toBe(t);
+    expect((m.twitter as { title: string }).title).toBe(t);
+  });
+  it("o corte não deixa sobra solta no fim: '+', 'de', 'e', hífen, parêntese aberto", async () => {
+    expect(await absoluto("Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd 1921 Outdoor")).toBe("Kit Manutenção Led P3.9 Circuit Paper Pcb + 1.000 Pixel Smd");
+    expect(await absoluto("Placa receptora completa para painel de LED com portas HUB75E e de fábrica")).toBe("Placa receptora completa para painel de LED com portas");
+    expect(await absoluto("Receiving Card Novastar Mrv412 Placa Receptora Painel Led - 12 Hub75e")).toBe("Receiving Card Novastar Mrv412 Placa Receptora Painel Led");
+    expect(await absoluto("Placa receptora NovaStar MRV412 12 HUB75E (compatível com muitos painéis)")).toBe("Placa receptora NovaStar MRV412 12 HUB75E");   // parêntese aberto sai
+    for (const n of [LONGO, "Fonte 5V 40A para painel de LED indoor e outdoor com proteção contra curto-circuito"]) {
+      expect(await absoluto(n)).not.toMatch(/[\s+\-–—,;:/&(]$|\s(de|do|da|e|com|para|em)$/i);
+    }
+  });
+  it("sem espaço para cortar em palavra (um código enorme): corta em 60 mesmo assim, nunca passa disso", async () => {
+    expect(await absoluto("A".repeat(90))).toHaveLength(60);
+  });
+  it("título do painel (seoTitle) é do dono: nunca é cortado; só perde o sufixo se não couber", async () => {
+    const proprio = "Placa Receptora NovaStar MRV412 (Receiving Card) – 12 HUB75E";
+    expect((await Seo.productMetadata(product({ seoTitle: proprio }))).title).toEqual({ absolute: proprio });
+    expect((await Seo.productMetadata(product({ seoTitle: "Pixel LED P3.9 Indoor" }))).title).toBe("Pixel LED P3.9 Indoor");
+    const enorme = "T ".repeat(40).trim();
+    expect((await Seo.productMetadata(product({ seoTitle: enorme }))).title).toEqual({ absolute: enorme });
+  });
+  it("o nome inteiro continua no JSON-LD (só o <title> é encurtado)", () => {
+    expect((Seo.productJsonLd(product({ name: LONGO }), null, null) as { name: string }).name).toBe(LONGO);
+  });
+});
+
+describe("descrição do produto (aproveita o espaço sem inventar)", () => {
+  const CAUDA = "Infinity Technology: peças e manutenção para painéis de LED.";
+  it("descrição curta do cadastro ganha uma frase fixa com o nome da loja", async () => {
+    const m = await Seo.productMetadata(product({ shortDescription: "Kit com 1.000 pixels SMD 2121 RGB para reposição em módulos P3.9." }));
+    expect(m.description).toBe(`Kit com 1.000 pixels SMD 2121 RGB para reposição em módulos P3.9. ${CAUDA}`);
+    expect(String(m.description).length).toBeLessThanOrEqual(160);
+  });
+  it("descrição longa (110 ou mais) ou que estouraria 160 fica como está; nunca é cortada para caber a frase", async () => {
+    const longa = "Placa receptora NovaStar MRV412 para painel de LED: até 512x512 px por placa, 12 portas HUB75E, 24 grupos RGB e porta Gigabit.";
+    expect((await Seo.productMetadata(product({ shortDescription: longa }))).description).toBe(longa);
+    const quase = `${"x".repeat(100)}.`;   // 101 + 1 + 60 > 160 → sem frase
+    expect((await Seo.productMetadata(product({ shortDescription: quase }))).description).toBe(quase);
+  });
+  it("seoDescription escrita pelo dono nunca ganha frase", async () => {
+    expect((await Seo.productMetadata(product({ seoDescription: "Curta." }))).description).toBe("Curta.");
+  });
+  it("sem descrição nenhuma: continua a frase montada de antes (nome, marca, categoria), sem preço", async () => {
+    const m = await Seo.productMetadata(product({ brand: { name: "DH" }, category: { name: "Pixels", slug: "pixels", parent: null } }));
+    expect(m.description).toBe("Pixel LED P3.9, marca DH · categoria Pixels. Peças para painéis de LED na Infinity Technology.");
+    expect(m.description).not.toMatch(/R\$|\d+,\d{2}/);
   });
 });
 
@@ -302,6 +378,19 @@ describe("sitemap", () => {
     expect(by("https://infinityled.com.br/institucional/privacidade").lastModified).toEqual(new Date("2026-10-01T00:00:00Z"));
     expect(by("https://infinityled.com.br/institucional/contato")).not.toHaveProperty("lastModified");   // desconhecida → omitida
     expect(by("https://infinityled.com.br/manutencao")).not.toHaveProperty("lastModified");
+  });
+  it("imagens do produto entram no sitemap com URL absoluta; sem foto não há campo; foto do S3 passa inteira", async () => {
+    h.products = [
+      { slug: "com-foto", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: "/uploads/a.webp" }, { url: "https://cdn.exemplo.com/b.webp" }, { url: "" }] },
+      { slug: "sem-foto", updatedAt: new Date("2026-10-03T00:00:00Z"), images: [] },
+      { slug: "sem-lista", updatedAt: new Date("2026-10-04T00:00:00Z") },
+    ];
+    const map = await Seo.buildSitemap();
+    const by = (slug: string) => map.find((e) => e.url === `https://infinityled.com.br/p/${slug}`)!;
+    expect(by("com-foto").images).toEqual(["https://infinityled.com.br/uploads/a.webp", "https://cdn.exemplo.com/b.webp"]);
+    expect(by("sem-foto")).not.toHaveProperty("images");
+    expect(by("sem-lista")).not.toHaveProperty("images");
+    expect(map.filter((e) => !e.url.includes("/p/")).every((e) => !("images" in e))).toBe(true);   // só produto leva imagem
   });
   it("catálogo vazio: Home e catálogo sem data inventada", () => {
     const map = Seo.composeSitemap({ products: [], categories: [], institutional: [] });
