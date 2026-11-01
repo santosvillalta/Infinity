@@ -1,0 +1,59 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/arq18-prazo-despacho-painel.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/arq18-prazo-despacho-painel.test.ts (3 tests | 3 failed) 9556ms
+   × prazo de despacho padrão editável no painel > o dono troca para 3 e depois para 0 (mesmo dia): a página do produto acompanha; cada troca fica na auditoria 8ms
+     → setDefaultDispatchDays is not a function
+   × prazo de despacho padrão editável no painel > valor inválido (vazio, negativo, fracionário, texto, acima de 60) é recusado e nada muda 2ms
+     → setDefaultDispatchDays is not a function
+   × prazo de despacho padrão editável no painel > só quem pode mexer nas configurações (settings.write) 1ms
+     → setDefaultDispatchDays is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq18-prazo-despacho-painel.test.ts > prazo de despacho padrão editável no painel > o dono troca para 3 e depois para 0 (mesmo dia): a página do produto acompanha; cada troca fica na auditoria
+TypeError: setDefaultDispatchDays is not a function
+ ❯ tests/db/arq18-prazo-despacho-painel.test.ts:22:13
+     20| describe("prazo de despacho padrão editável no painel", () => {
+     21|   it("o dono troca para 3 e depois para 0 (mesmo dia): a página do pro…
+     22|     await S.setDefaultDispatchDays(admin, { days: "3" });
+       |             ^
+     23|     expect((await S.getShippingSettings(admin)).defaultDispatchDays).t…
+     24|     expect((await getPublicProductPage(slug))?.leadTimeDays).toBe(3);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/arq18-prazo-despacho-painel.test.ts > prazo de despacho padrão editável no painel > valor inválido (vazio, negativo, fracionário, texto, acima de 60) é recusado e nada muda
+TypeError: setDefaultDispatchDays is not a function
+ ❯ tests/db/arq18-prazo-despacho-painel.test.ts:33:13
+     31| 
+     32|   it("valor inválido (vazio, negativo, fracionário, texto, acima de 60…
+     33|     await S.setDefaultDispatchDays(admin, { days: "2" });
+       |             ^
+     34|     for (const days of ["", "-1", "1.5", "abc", "61"]) await expect(S.…
+     35|     expect((await S.getShippingSettings(admin)).defaultDispatchDays).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/arq18-prazo-despacho-painel.test.ts > prazo de despacho padrão editável no painel > só quem pode mexer nas configurações (settings.write)
+TypeError: setDefaultDispatchDays is not a function
+ ❯ tests/db/arq18-prazo-despacho-painel.test.ts:39:20
+     37| 
+     38|   it("só quem pode mexer nas configurações (settings.write)", async ()…
+     39|     await expect(S.setDefaultDispatchDays(estoque, { days: "1" })).rej…
+       |                    ^
+     40|   });
+     41| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  00:42:13
+   Duration  19.61s (transform 4.50s, setup 65ms, collect 8.97s, tests 9.56s, environment 0ms, prepare 377ms)
+

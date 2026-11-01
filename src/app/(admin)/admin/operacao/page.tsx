@@ -58,7 +58,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
             <div><dt className="text-xs text-slate-500">Frete cobrado</dt><dd>{money(r.shippingChargedCents)}</dd></div>
             {canSeeCost && <div><dt className="text-xs text-slate-500">Frete real</dt><dd>{r.shippingRealCostCents == null ? "não informado" : `${money(r.shippingRealCostCents)} (${r.shippingChargedCents - r.shippingRealCostCents >= 0 ? "sobra" : "subsídio"} ${money(Math.abs(r.shippingChargedCents - r.shippingRealCostCents))})`}</dd></div>}
             <div><dt className="text-xs text-slate-500">Transporte</dt><dd>{r.carrier ?? "—"}{r.service ? ` · ${r.service}` : ""}{r.trackingCode ? ` · ${r.trackingCode}` : ""}</dd></div>
-            <div><dt className="text-xs text-slate-500">Despachar até</dt><dd>{r.shipDeadline ? d(r.shipDeadline) : "prazo não configurado"} {r.late && <SeverityBadge s="acao" />}</dd></div>
+            <div><dt className="text-xs text-slate-500">Despachar até</dt><dd>{r.shipDeadline ? d(r.shipDeadline) : r.shipDeadlineNote === "same_day" ? "no mesmo dia do pagamento (prazo 0)" : r.shipDeadlineNote === "awaiting_payment" ? "conta a partir do pagamento" : "prazo não configurado"} {r.late && <SeverityBadge s="acao" />}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Próxima ação</dt><dd className="font-medium">{r.nextAction}</dd></div>
           </dl>
           <p className="mt-2 text-xs text-slate-500">Situação fiscal: não há emissão de nota integrada ao sistema.</p>

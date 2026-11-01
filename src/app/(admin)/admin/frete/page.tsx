@@ -11,7 +11,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { ShippingTest } from "@/components/admin/shipping-test";
-import { saveOriginAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction } from "./actions";
+import { saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
@@ -49,6 +49,19 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <FieldLabel label="Endereço para retirada na loja" hint="O cliente pode escolher retirar aqui, sem pagar frete. Deixe vazio para não oferecer retirada." className="md:col-span-2"><Textarea name="pickupAddress" rows={2} defaultValue={s.pickupAddress} placeholder="Rua das Flores, 100 — Centro, São Paulo/SP (seg. a sex., 9h às 17h)" /></FieldLabel>
         <div className="md:col-span-2"><StepUpField stepUp={su} id="su-origem" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
+      </form>
+    </Section>
+
+    {/* pedido do dono (31/10): o prazo de despacho padrão editável aqui — docs/03-funcionalidades/PRAZO_DESPACHO_PAINEL.md */}
+    <Section title="Prazo para despachar" description="Em quantos dias úteis, depois do pagamento, os pedidos saem da loja. O cliente vê esse prazo somado ao da transportadora.">
+      <div id="despacho" />
+      {s.defaultDispatchDays === null && <Feedback kind="warning">O prazo de despacho ainda não foi definido.</Feedback>}
+      <form action={saveDispatchDaysAction} className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="shipping.dispatch_days" /></div>
+        <FieldLabel label="Prazo de despacho padrão (dias úteis)" hint="0 = no mesmo dia: o cliente vê só o prazo da transportadora. Vale para os itens sem prazo próprio; o prazo de um item sob encomenda fica no cadastro dele (Frete e medidas).">
+          <Input name="days" type="number" inputMode="numeric" min={0} max={60} step={1} required defaultValue={s.defaultDispatchDays ?? ""} placeholder="0" /></FieldLabel>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-despacho" /></div>
+        <div className="md:col-span-2"><Button type="submit">Salvar prazo</Button></div>
       </form>
     </Section>
 

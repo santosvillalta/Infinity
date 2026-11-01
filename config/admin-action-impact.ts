@@ -98,6 +98,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "promocoes/deactivateEventAction": { fora: "Remove um lembrete do calendário: nenhum preço muda." },
   // ---------------------------------------------------------------- frete, empresa e políticas
   "frete/saveOriginAction": ["shipping.origin"],
+  "frete/saveDispatchDaysAction": ["shipping.dispatch_days"],
   "frete/addRuleAction": ["shipping.table"],
   "frete/removeRuleAction": ["shipping.table"],
   "frete/saveTableOptionsAction": ["shipping.free_above"],

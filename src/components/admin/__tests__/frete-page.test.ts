@@ -37,11 +37,11 @@ describe("Frete — a ordem em que as coisas acontecem", () => {
 });
 
 describe("Frete — nada do que o frete faz mudou", () => {
-  it("as mesmas cinco ações, nas mesmas formas", () => {
-    expect(page).toMatch(/import \{ saveOriginAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction \} from "\.\/actions"/);
-    for (const a of ["saveOriginAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction"]) expect(page).toMatch(new RegExp(`<form action=\\{${a}\\}`));
+  it("as mesmas cinco ações, nas mesmas formas — mais o prazo de despacho (pedido do dono, 31/10)", () => {
+    expect(page).toMatch(/import \{ saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction \} from "\.\/actions"/);
+    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction"]) expect(page).toMatch(new RegExp(`<form action=\\{${a}\\}`));
     expect(page).toMatch(/<ShippingTest action=\{testQuoteAction\}/);
-    for (const a of ["saveOriginAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "testQuoteAction"]) expect(acoes).toContain(`export async function ${a}`);
+    for (const a of ["saveOriginAction", "saveDispatchDaysAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "testQuoteAction"]) expect(acoes).toContain(`export async function ${a}`);
   });
   it("os mesmos campos enviados (nome de cada <input>)", () => {
     for (const campo of ["originZip", "pickupAddress", "displayName", "freeAbove", "isActive", "zipFrom", "zipTo", "maxWeightKg", "price", "etaDays", "index"]) expect(page).toContain(`name="${campo}"`);
