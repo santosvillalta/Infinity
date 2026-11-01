@@ -10,6 +10,7 @@ import { jsonLdOffer } from "@/modules/seo/google-offer";
 import { publicQuestions, publicReviews, reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 import { reviewsForJsonLd } from "@/modules/product-feedback/reviews.service";
 import { currentCustomer } from "@/lib/customer-session";
+import { publicFreeShippingPolicy } from "@/modules/shipping/shipping.service";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
 export const dynamic = "force-dynamic";
@@ -30,8 +31,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const all = sp.perguntas === "todas"; const page = Math.max(1, Math.min(500, Number.parseInt(sp.pagina ?? "1", 10) || 1));
   const allRev = sp.avaliacoes === "todas"; const pageRev = Math.max(1, Math.min(500, Number.parseInt(sp.pagina_av ?? "1", 10) || 1));
   const nota = Number.parseInt(sp.nota ?? "", 10); const stars = nota >= 1 && nota <= 5 ? nota : null;
-  const [view, seo, gtin, related, contact, qs, me, rs, rv, rld] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
-    publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug)]);
+  const [view, seo, gtin, related, contact, qs, me, rs, rv, rld, freeShipping] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
+    publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug), publicFreeShippingPolicy()]);
   if (!view || !seo) {
     // RG-9: o endereço mudou? vai para o atual (permanente), mantendo a paginação/filtros da URL; senão, 404 como sempre
     const to = await resolveSlugRedirect("product", slug);
@@ -47,7 +48,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       productJsonLd(seo as unknown as PublicProductForSeo, jsonLdOffer(view), gtin, rld),
       breadcrumbJsonLd(crumbs),
     ]} />
-    <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)}
+    <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping}
       questions={qs.enabled ? { items: qs.items, total: qs.total, all, page, loggedIn: !!me } : null}
       reviews={rs.enabled ? { summary: rs, items: rv.items, total: rv.total, stars, all: allRev, page: pageRev } : null} />
   </>);

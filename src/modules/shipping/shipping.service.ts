@@ -90,6 +90,15 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
 }
 
 /**
+ * R-190 para a vitrine (Arq 23, PR B): a MESMA política que `quoteShipping` aplica, só para mostrar "a loja paga até X do frete a partir de Y"
+ * na página do produto. `null` quando não há frete subsidiado (sem "a partir de" ou teto 0) — a página não mostra a linha.
+ */
+export async function publicFreeShippingPolicy(): Promise<{ capCents: number; freeAboveCents: number } | null> {
+  const p = await getFreeShippingPolicy();
+  return p.freeAboveCents != null && p.capCents > 0 ? { capCents: p.capCents, freeAboveCents: p.freeAboveCents } : null;
+}
+
+/**
  * Cotação com cache (config/shipping.ts) e fallback. Nunca lança por falha de provedor externo. R-190: o frete grátis com teto entra aqui,
  * DEPOIS do cache (o cache guarda o preço do provedor; a política é lida a cada chamada — mudar o teto vale na hora).
  */
