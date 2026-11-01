@@ -25,6 +25,7 @@ import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -325,14 +326,20 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // uma única reserva, respeitando o índice único (order_id, product_id) WHERE status = 'active'.
       const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
       // R-135: o que reservar fisicamente (kit de estoque pelas peças → as peças) vem da fonte única do estoque, a mesma do orçamento
-      const allowBackorderAll = items.every((it) => cart.items.find((c) => c.offerId === it.offerId)!.offer.product.allowBackorder);
       const needByProduct = await physicalNeeds(tx, items.map((it) => ({ productId: it.productId, baseUnits: it.baseUnits })));
+      // RG-2 (Revisor Geral, 31/10): a encomenda vale POR ITEM. Antes, um item de prateleira no carrinho impedia o item sob encomenda
+      // sem estoque ("todos os itens precisam permitir"): venda perdida em laço. Agora o produto físico pode passar do livre só se TODO
+      // item do carrinho que o usa aceita encomenda (o próprio produto, ou o kit que o tem como peça)
+      const itemsBackorder = new Map<string, boolean>();
+      for (const it of items) {
+        const itemBackorder = cart.items.find((c) => c.offerId === it.offerId)!.offer.product.allowBackorder;
+        for (const pid of (await physicalNeeds(tx, [{ productId: it.productId, baseUnits: 1 }])).keys()) itemsBackorder.set(pid, (itemsBackorder.get(pid) ?? true) && itemBackorder);
+      }
       for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
         const stock = await getStock(productId, tx);
-        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com
-        // erro cru; o site continua exigindo que todos os itens permitam (mais restritivo)
+        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com erro cru
         const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
-        if (quantity > stock.available && !(allowBackorderAll && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
+        if (quantity > stock.available && !(itemsBackorder.get(productId) && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
         await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
       }
 
@@ -425,6 +432,9 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
+      // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)
+      const overLimit = lineLimitProblem({ unitPriceCents: qi.unitPriceCents!, quantity: qi.quantity, packQty: offer.packQty });
+      if (overLimit) throw new CheckoutBlockedError([`${label}: ${overLimit}`]);
       if (!p.allowBackorder) {
         const stock = await getStock(p.id, tx);
         if (baseUnits > stock.available) {

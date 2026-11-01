@@ -1,0 +1,4 @@
+HOJE 1a tentativa: Estoque físico ficaria negativo para o produto 54b09c7c-3907-4f24-bd00-b486cb7bcd2c (atual 0, movimento -1) {"pedido":"awaiting_payment","pagamento":"pending"}
+HOJE reservas liberadas pelo job: 1
+HOJE 2a tentativa (depois de vencer): ok {"pedido":"paid","pagamento":"approved","excecoes":[{"kind":"paid_without_stock","status":"open"}]}
+      Tests  1 passed (1)

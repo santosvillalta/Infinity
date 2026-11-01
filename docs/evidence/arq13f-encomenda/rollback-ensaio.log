@@ -1,0 +1,51 @@
+== banco descartável infinity_arq13_rb_test, todas as migrations aplicadas
+20261101120000_backorder_sale_negative
+BEGIN
+INSERT 0 1
+INSERT 0 1
+-- marca carimbada na reserva (deve ser t)
+ allow_backorder 
+-----------------
+ t
+(1 row)
+
+-- desliga a encomenda DEPOIS da venda (R-178)
+UPDATE 1
+-- COM a migration: venda da reserva, estoque 0 (deve ACEITAR — vale a marca da reserva)
+INSERT 0 1
+ saldo 
+-------
+    -2
+(1 row)
+
+-- COM a migration: saída manual negativa (deve RECUSAR)
+SAVEPOINT
+ROLLBACK
+ROLLBACK
+ERROR:  Estoque físico ficaria negativo para o produto 11111111-1111-4111-8111-111111111111 (atual -2, movimento -1)
+CONTEXT:  PL/pgSQL function trg_movement_no_negative() line 13 at RAISE
+== ROLLBACK: docs/rollback/20261101120000_backorder_sale_negative.down.sql
+DROP TRIGGER
+DROP FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+ALTER TABLE
+DELETE 1
+0
+BEGIN
+INSERT 0 1
+INSERT 0 1
+-- DEPOIS do rollback: a mesma venda (deve RECUSAR — comportamento antigo)
+ROLLBACK
+ERROR:  Estoque físico ficaria negativo para o produto 11111111-1111-4111-8111-111111111111 (atual 0, movimento -2)
+CONTEXT:  PL/pgSQL function trg_movement_no_negative() line 7 at RAISE
+== reaplica a migration (prisma migrate deploy)
+Applying migration `20261101120000_backorder_sale_negative`
+The following migration(s) have been applied:
+All migrations have been successfully applied.
+BEGIN
+INSERT 0 1
+INSERT 0 1
+-- REAPLICADA: a mesma venda (deve ACEITAR)
+INSERT 0 1
+ROLLBACK

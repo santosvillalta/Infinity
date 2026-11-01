@@ -301,13 +301,17 @@ export async function getPublicProductPage(slug: string) {
  *  Superfície PÚBLICA: só oferta ativa de produto publicado (sem isso, o id de uma oferta de rascunho/inativo
  *  revelaria o preço cadastrado — `resolveUnitPrice` é também usado pelo painel e não filtra publicação). */
 export async function quoteOfferPrice(offerId: string, quantity: number) {
-  const { resolveUnitPrice, PriceUnavailableError } = await import("@/modules/pricing/pricing.service");
+  const { resolveUnitPrice, PriceUnavailableError, ZeroPriceError } = await import("@/modules/pricing/pricing.service");
   const offer = await db.productOffer.findFirst({ where: { id: offerId, isActive: true, product: PUBLIC_WHERE }, select: { id: true } });
   if (!offer) return { ok: false as const, reason: "Esta opção não está disponível." };
   try {
     const r = await resolveUnitPrice({ offerId, channelCode: "site", quantity });
     return { ok: true as const, unitPriceCents: r.unitPriceCents, lineTotalCents: r.lineTotalCents, regularPriceCents: r.regularPriceCents, onSale: r.unitPriceCents < r.regularPriceCents };
-  } catch (e) { if (e instanceof PriceUnavailableError) return { ok: false as const, reason: e.message }; throw e; }
+  } catch (e) {
+    // texto ao CLIENTE: nunca a mensagem interna (nome da promoção, "ajustar o preço") — a mesma frase do carrinho
+    if (e instanceof PriceUnavailableError) return { ok: false as const, reason: e instanceof ZeroPriceError ? "Este item está sob consulta. Fale conosco para um orçamento." : e.message };
+    throw e;
+  }
 }
 
 export async function homeData() {

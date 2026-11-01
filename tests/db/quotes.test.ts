@@ -237,7 +237,9 @@ describe("Etapa 16 — orçamentos", () => {
     await expect(Q.requestQuote({ ...ENDERECO, email: "gigante@exemplo.com", items: [{ offerId: off100, quantity: 999_999 }] })).rejects.toThrow(/limite do sistema/);
 
     // estoque insuficiente interrompe sem criar pedido nem reserva
-    const grande = await Q.requestQuote({ ...ENDERECO, email: "grande@exemplo.com", items: [{ offerId: off100, quantity: 40_000 }] });
+    // (o teto de valor por linha, R$ 400 mil — revisão do #184 —, agora vale antes do estoque: preço negociado baixo para a linha caber e o ESTOQUE ser o motivo da recusa)
+    const grande = await Q.requestQuote({ ...ENDERECO, email: "grande@exemplo.com", items: [{ offerId: off100, quantity: 11_000 }] });   // 1,1 milhão de unidades > 1.000.000 em estoque
+    await db.quoteItem.updateMany({ where: { quoteId: grande.quoteId }, data: { unitPriceCents: 1_000, totalCents: 11_000_000 } });
     await db.quote.update({ where: { id: grande.quoteId }, data: { status: "accepted", shippingCents: 0 } });
     await expect(Q.convertQuoteToOrder(atend, grande.quoteId, ENDERECO)).rejects.toThrow(/estoque insuficiente/i);
     expect(await db.order.count({ where: { quoteId: grande.quoteId } })).toBe(0);

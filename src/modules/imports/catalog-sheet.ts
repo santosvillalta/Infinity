@@ -9,6 +9,7 @@ import { fromDecimal } from "@/lib/money";
 import { looksLikeFormula, stripFormulaGuard } from "@/lib/csv";
 import { hasControlChars } from "@/lib/text";
 import { skuSchema } from "@/modules/products/products.schema";
+import { quantityLimits } from "@config/quantity-limits";
 
 export type ColumnKey = "sku" | "nome" | "categoria" | "marca" | "qtd_por_pacote" | "preco_site" | "custo_por_peca" | "estoque_contado"
   | "peso_g" | "altura_cm" | "largura_cm" | "comprimento_cm" | "gtin" | "resumo" | "garantia" | "prazo_dias" | "estoque_minimo" | "forma_de_venda"
@@ -130,12 +131,12 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
     if (c > MAX_MONEY_CENTS) return fail(k, "acima de R$ 1.000.000,00 — confira o valor.");
     return c;
   };
-  const int = (k: ColumnKey, min: number) => {
+  const int = (k: ColumnKey, min: number, maxValue = MAX_INT) => {
     const raw = get(k);
     if (!raw) return undefined;
     if (!/^\d+$/.test(raw) && !/^\d{1,3}(\.\d{3})+$/.test(raw)) return fail(k, `“${raw.slice(0, 20)}” não é um número inteiro.`);
     const n = Number(raw.replace(/\./g, ""));
-    if (!Number.isSafeInteger(n) || n < min || n > MAX_INT) return fail(k, `precisa ser um número inteiro de ${min} até ${MAX_INT}.`);
+    if (!Number.isSafeInteger(n) || n < min || n > maxValue) return fail(k, `precisa ser um número inteiro de ${min} até ${maxValue}.`);
     return n;
   };
   const cm = (k: ColumnKey) => {
@@ -178,7 +179,7 @@ export function parseSheetRow(cells: string[], index: Map<ColumnKey, number>, li
   const info: SheetRow["info"] = {};
   if (get("situacao")) info.situacao = get("situacao");
   if (get("estoque_atual")) info.estoque_atual = get("estoque_atual");
-  return { line, sku, skuTyped: skuRaw.slice(0, 40), packQty: int("qtd_por_pacote", 1) ?? null, priceCents: money("preco_site"), product, info, errors };
+  return { line, sku, skuTyped: skuRaw.slice(0, 40), packQty: int("qtd_por_pacote", 1, quantityLimits.maxPackQty) ?? null, priceCents: money("preco_site"), product, info, errors };
 }
 
 // ------------------------------------------------------------------ formatação (download e prévia)
