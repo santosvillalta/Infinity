@@ -210,25 +210,32 @@ export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browser
     if (next.h !== lay.h) { lay = next; s = makeScratch(env, lay); }
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); render();
   };
+  /** só anima com a aba à mostra, o canvas na tela e sem "reduzir movimento"; fora disso o laço PARA de verdade (sem rAF agendado) */
+  const canRun = () => !stopped && !mqReduce.matches && visible && !env.isHidden();
+  const halt = () => { if (raf) env.cancelAnimationFrame(raf); raf = 0; };
   const loop = (now: number) => {
-    if (stopped || mqReduce.matches) { raf = 0; return; }
+    if (!canRun()) { raf = 0; return; }
     raf = env.requestAnimationFrame(loop);
     if (mqSlow.matches && now - last < 30) return;                 // telas pequenas/toque: ~30 quadros por segundo
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now;       // nunca anda para trás nem salta
-    if (env.isHidden() || !visible) return;                          // aba escondida ou fora da tela: nada roda
     t += dt; render();
   };
-  const start = () => { if (!raf && !stopped && !mqReduce.matches) { last = env.now(); raf = env.requestAnimationFrame(loop); } };
-  const onReduce = () => { render(); start(); };
+  const start = () => { if (!raf && canRun()) { last = env.now(); raf = env.requestAnimationFrame(loop); } };
+  const sync = () => (canRun() ? start() : halt());
+  const onReduce = () => { render(); sync(); };
   const onTheme = () => render();
-  mqReduce.addEventListener?.("change", onReduce); mqDark.addEventListener?.("change", onTheme);
-  const offVis = env.onVisibility(() => { last = env.now(); });
-  const vis = env.observeVisible?.(canvas, (v) => { visible = v; });
-  const size = env.observeSize?.(canvas, resize);
-  resize(); start();
+  // DPR muda com zoom ou troca de monitor sem mudar a largura: refaz a resolução
+  let mqDpr = env.matchMedia(`(resolution: ${env.dpr()}dppx)`);
+  const onDpr = () => { mqDpr.removeEventListener?.("change", onDpr); mqDpr = env.matchMedia(`(resolution: ${env.dpr()}dppx)`); mqDpr.addEventListener?.("change", onDpr); resize(); };
+  mqReduce.addEventListener?.("change", onReduce); mqDark.addEventListener?.("change", onTheme); mqDpr.addEventListener?.("change", onDpr);
+  const offVis = env.onVisibility(sync);
+  const vis = env.observeVisible?.(canvas, (v) => { visible = v; sync(); });
+  const size = env.observeSize?.(canvas, resize);                    // o ResizeObserver já mede e desenha na 1ª observação
+  if (!size) resize();
+  start();
   return () => {
-    stopped = true; if (raf) env.cancelAnimationFrame(raf); raf = 0;
-    mqReduce.removeEventListener?.("change", onReduce); mqDark.removeEventListener?.("change", onTheme);
+    stopped = true; halt();
+    mqReduce.removeEventListener?.("change", onReduce); mqDark.removeEventListener?.("change", onTheme); mqDpr.removeEventListener?.("change", onDpr);
     offVis(); vis?.disconnect(); size?.disconnect();
   };
 }

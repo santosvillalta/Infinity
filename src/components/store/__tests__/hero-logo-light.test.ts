@@ -33,6 +33,17 @@ function fakeEnv(opts: { reduce: boolean; dark?: boolean }) {
   };
   return { env, counter, canvas: canvas(), listeners };
 }
+/** ambiente com observadores falsos: dá para simular canvas fora da tela, aba escondida e contar os `disconnect` */
+function fakeEnvWithObservers() {
+  const base = fakeEnv({ reduce: false });
+  const o = { visible: (() => {}) as (v: boolean) => void, sized: () => {}, tabChange: () => {}, hidden: false, disconnects: 0, frame: null as null | ((now: number) => void) };
+  base.env.requestAnimationFrame = (f) => { o.frame = f; return ++base.counter.rafs; };
+  base.env.isHidden = () => o.hidden;
+  base.env.onVisibility = (f) => { o.tabChange = f; return () => {}; };
+  base.env.observeVisible = (_el, f) => { o.visible = f; return { observe() {}, disconnect() { o.disconnects++; } }; };
+  base.env.observeSize = (_el, f) => { o.sized = f; return { observe() {}, disconnect() { o.disconnects++; } }; };
+  return { ...base, o };
+}
 
 describe("arte do topo da home — logo acendendo (2c v4)", () => {
   it("é decoração: canvas com aria-hidden, sem texto; quadro do painel antigo e faixa baixa no celular", () => {
@@ -61,6 +72,25 @@ describe("arte do topo da home — logo acendendo (2c v4)", () => {
     expect(canvas.height).toBe(Math.round(((560 * 300) / 440) * 2));   // sem altura do CSS: formato do painel (440×300)
     stop();
     expect(counter.cancels).toBe(1);
+  });
+
+  it("revisão do #211: fora da tela ou com a aba escondida o laço PARA (sem rAF) e volta sozinho; ao desmontar, desliga os observadores", () => {
+    const { env, counter, canvas, o } = fakeEnvWithObservers();
+    const stop = mountLogoLight(canvas, env);
+    o.sized();                                            // a 1ª medida vem do ResizeObserver (sem desenho em dobro)
+    expect(counter.rafs).toBe(1);
+    o.visible(false);                                     // rolou para fora da tela
+    expect(counter.cancels).toBe(1);
+    const strokes = counter.strokes; o.frame?.(16);       // um quadro que já estava a caminho não agenda outro nem desenha
+    expect(counter.rafs).toBe(1); expect(counter.strokes).toBe(strokes);
+    o.visible(true);                                      // voltou: retoma
+    expect(counter.rafs).toBe(2);
+    o.hidden = true; o.tabChange();                       // aba escondida: para
+    expect(counter.cancels).toBe(2);
+    o.hidden = false; o.tabChange();                      // aba de volta: retoma
+    expect(counter.rafs).toBe(3);
+    stop();
+    expect(o.disconnects).toBe(2);
   });
 
   it("respeita 'reduzir movimento': desenha a logo acesa parada e não agenda quadros", () => {

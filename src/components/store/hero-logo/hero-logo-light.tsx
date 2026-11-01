@@ -1,30 +1,49 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BrandLogo } from "../brand";
 
 /** Mostrar a arte do topo também no celular (< 640 px)? Sim, pequena e discreta numa faixa baixa (decisão do dono, 01/11/2026:
  *  "deixa essa animação pequena e de uma forma discreta no celular"). Com `false`, ela some no celular e nada é baixado. */
 export const HERO_ART_ON_PHONE = true;
 const PHONE_QUERY = "(max-width: 639px)";
 
+/** Roda `f` quando o navegador estiver ocioso (depois de hidratar e pintar a página); devolve o cancelamento. */
+function whenIdle(f: () => void): () => void {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+  if (w.requestIdleCallback) { const id = w.requestIdleCallback(f, { timeout: 3000 }); return () => w.cancelIdleCallback?.(id); }
+  const id = window.setTimeout(f, 1200); return () => window.clearTimeout(id);
+}
+
 /**
  * Arte animada do topo da home: o ∞ da Infinity acendendo (ver `logo-light.ts`). Decoração pura (`aria-hidden`).
  * Computador/tablet: o mesmo quadro do antigo painel de LED (440×300), à direita do título. Celular: faixa baixa (440×100).
- * O motor (`logo-light.ts`) só é baixado no navegador, depois da primeira pintura.
+ * O motor (`logo-light.ts`) só é baixado no navegador quando ele fica ocioso, depois de hidratar e pintar a página; se o
+ * download falhar (rede, versão nova no ar), fica a logo parada, sem erro.
  */
 export function HeroLogoLight({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const canvas = ref.current; if (!canvas) return;
-    let stop: (() => void) | null = null, cancelled = false;
+    let stop: (() => void) | null = null, cancelled = false, cancelIdle: (() => void) | null = null;
     const phone = window.matchMedia(PHONE_QUERY);
+    const want = () => HERO_ART_ON_PHONE || !phone.matches;
     const sync = () => {
-      const want = HERO_ART_ON_PHONE || !phone.matches;
-      if (want && !stop) import("./logo-light").then((m) => { if (!cancelled && !stop && (HERO_ART_ON_PHONE || !phone.matches)) stop = m.mountLogoLight(canvas); });
-      if (!want && stop) { stop(); stop = null; }
+      if (want() && !stop && !cancelIdle) cancelIdle = whenIdle(() => {
+        cancelIdle = null;
+        import("./logo-light")
+          .then((m) => { if (!cancelled && !stop && want()) stop = m.mountLogoLight(canvas); })
+          .catch(() => { if (!cancelled) setFailed(true); });
+      });
+      if (!want()) { cancelIdle?.(); cancelIdle = null; stop?.(); stop = null; }
     };
     sync(); phone.addEventListener?.("change", sync);
-    return () => { cancelled = true; phone.removeEventListener?.("change", sync); stop?.(); };
+    return () => { cancelled = true; phone.removeEventListener?.("change", sync); cancelIdle?.(); stop?.(); };
   }, []);
   const box = HERO_ART_ON_PHONE ? "block aspect-[440/100] sm:aspect-[440/300]" : "hidden aspect-[440/300] sm:block";
+  const still = HERO_ART_ON_PHONE ? "flex aspect-[440/100] sm:aspect-[440/300]" : "hidden aspect-[440/300] sm:flex";
+  if (failed) return (<div aria-hidden="true" className={`${still} items-center justify-center ${className}`}>
+    <BrandLogo variant="simbolo" label="" className="h-auto w-1/2 max-w-[18rem]" />
+  </div>);
   return <canvas ref={ref} aria-hidden="true" className={`${box} h-auto w-full ${className}`} />;
 }
