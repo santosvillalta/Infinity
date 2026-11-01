@@ -40,6 +40,11 @@ export async function getFreeShippingPolicy(): Promise<FreeShippingPolicy> {
   return { freeAboveCents: typeof above === "number" && Number.isInteger(above) && above >= 1 ? above : null, capCents: validCap(cap) };
 }
 
+/** Pura (Arq 23, PR B): o que a página do produto pode anunciar. Sem "a partir de" ou com teto 0 → `null` (a linha some). */
+export function freeShippingHighlight(p: FreeShippingPolicy): { capCents: number; freeAboveCents: number } | null {
+  return p.freeAboveCents != null && p.capCents > 0 ? { capCents: p.capCents, freeAboveCents: p.freeAboveCents } : null;
+}
+
 /**
  * Pura. Abaixo do valor, sem "a partir de" ou com teto 0: as opções como vieram. Senão, cada opção COTADA com preço > 0 perde até o teto:
  * zerou → "free" (frete grátis de verdade); sobrou → "quoted" com a diferença e a nota. Retirada (já "free") e "a combinar" ("not_quoted",

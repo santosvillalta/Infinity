@@ -32,7 +32,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const allRev = sp.avaliacoes === "todas"; const pageRev = Math.max(1, Math.min(500, Number.parseInt(sp.pagina_av ?? "1", 10) || 1));
   const nota = Number.parseInt(sp.nota ?? "", 10); const stars = nota >= 1 && nota <= 5 ? nota : null;
   const [view, seo, gtin, related, contact, qs, me, rs, rv, rld, freeShipping] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
-    publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug), publicFreeShippingPolicy()]);
+    publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug),
+    // r212 M-1: a linha do frete subsidiado é só informação — se a leitura falhar, a linha some e a página continua
+    publicFreeShippingPolicy().catch(() => null)]);
   if (!view || !seo) {
     // RG-9: o endereço mudou? vai para o atual (permanente), mantendo a paginação/filtros da URL; senão, 404 como sempre
     const to = await resolveSlugRedirect("product", slug);

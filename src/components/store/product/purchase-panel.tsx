@@ -159,8 +159,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         <span className="font-medium">{offerStatus}{demo ? " (exemplo)" : ""}</span></li>
       {leadTimeDays != null && <li className="inline-flex items-center gap-2 text-st-muted"><Clock className="h-4 w-4" aria-hidden />Envio em até {leadTimeDays} {leadTimeDays === 1 ? "dia útil" : "dias úteis"}</li>}
       {/* R-190: mesma regra que o checkout aplica (servidor); só texto aqui, o valor final do frete sai no checkout */}
-      {freeShipping && !demo && offer.price && <li className="flex w-full items-start gap-2"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--st-g-ui)]" aria-hidden />
-        <span><span className="font-medium">A loja paga até {formatBRL(freeShipping.capCents)} do frete</span> <span className="text-st-muted">a partir de {formatBRL(freeShipping.freeAboveCents)}</span></span></li>}
+      {freeShipping && canBuy && <li className="flex w-full items-start gap-2"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--st-g-ui)]" aria-hidden />
+        <span><span className="font-medium">A loja paga até {formatBRL(freeShipping.capCents)} do frete</span> <span className="text-st-muted">nos pedidos a partir de {formatBRL(freeShipping.freeAboveCents)}</span></span></li>}
     </ul>
     {shippingBadge}
 
@@ -232,7 +232,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
-    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
           <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>

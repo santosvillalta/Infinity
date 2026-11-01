@@ -16,7 +16,7 @@ import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhore
 import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
 import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
-import { applyFreeShipping, getFreeShippingPolicy } from "./free-shipping";
+import { applyFreeShipping, freeShippingHighlight, getFreeShippingPolicy } from "./free-shipping";
 
 export type { ShippingOption } from "./ports/shipping-provider";
 
@@ -94,8 +94,7 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
  * na página do produto. `null` quando não há frete subsidiado (sem "a partir de" ou teto 0) — a página não mostra a linha.
  */
 export async function publicFreeShippingPolicy(): Promise<{ capCents: number; freeAboveCents: number } | null> {
-  const p = await getFreeShippingPolicy();
-  return p.freeAboveCents != null && p.capCents > 0 ? { capCents: p.capCents, freeAboveCents: p.freeAboveCents } : null;
+  return freeShippingHighlight(await getFreeShippingPolicy());
 }
 
 /**
