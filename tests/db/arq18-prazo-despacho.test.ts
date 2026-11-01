@@ -9,7 +9,8 @@ import { db, truncateAll } from "./setup";
 import { admin, ctx, customer, setupStore, testGateway } from "./helpers/stage25";
 import * as Pay from "@/modules/payments/payments.service";
 import * as Cart from "@/modules/cart/cart.service";
-import { getCheckoutReview, getCheckoutSummary, placeOrder } from "@/modules/checkout/checkout.service";
+import { getCheckoutReview, getCheckoutSummary, placeOrder, placeOrderFromQuote } from "@/modules/checkout/checkout.service";
+import * as Q from "@/modules/quotes/quotes.service";
 import { getPublicProductPage } from "@/modules/catalog/catalog.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { clearShippingCache } from "@/modules/shipping/shipping.service";
@@ -60,6 +61,38 @@ describe("R-183 — prazo de despacho no checkout", () => {
     expect((await getCheckoutReview(t, null, "04567000", "internal_table:table")).shipping).toMatchObject({ dispatchDays: 15 });
     const t2 = await cartWith([ctx.off100, 1]);
     expect((await getCheckoutReview(t2, null, "04567000", "internal_table:table")).shipping).toMatchObject({ dispatchDays: 2 });
+  });
+
+  it("retirada na loja: o pedido grava o despacho com o provedor 'pickup' (a tela e os e-mails dizem 'pronto para retirar')", async () => {
+    await db.setting.upsert({ where: { key: "store.pickup_address" }, create: { key: "store.pickup_address", value: "Rua da Loja, 1", type: "string", group: "loja", label: "Retirada" }, update: { value: "Rua da Loja, 1" } });
+    try {
+      const t = await cartWith([p2.offer1, 1]);
+      const email = `retira.${randomUUID().slice(0, 6)}@exemplo.com`; const id = await customer(email);
+      const o = await placeOrder(t, id, { name: "Cliente Teste", email, phone: "11999990000", address: addr, shippingOptionId: "pickup:pickup" });
+      expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).shippingSelected).toMatchObject({ provider: "pickup", dispatchDays: 15 });
+    } finally { await db.setting.deleteMany({ where: { key: "store.pickup_address" } }); }
+  });
+
+  it("M3: pedido de ORÇAMENTO grava 'nenhum prazo prometido' (null) — o e-mail não recalcula uma promessa que o cliente não viu", async () => {
+    const email = `orc.${randomUUID().slice(0, 6)}@exemplo.com`;
+    const r = await Q.requestQuote({ name: "Cliente Orçamento", email, phone: "(11) 98888-7777", items: [{ offerId: p2.offer1, quantity: 1 }], idempotencyKey: randomUUID() });
+    const item = await db.quoteItem.findFirstOrThrow({ where: { quoteId: r.quoteId } });
+    await Q.changeQuoteStatus(admin, r.quoteId, "in_progress", undefined, { expectedFrom: "new_" });
+    await Q.updateQuoteItem(admin, item.id, { unitPriceCents: 3_000 }, { expectedFrom: "in_progress" });
+    await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: 1_500, validUntil: new Date(Date.now() + 5 * 86_400_000) }, { expectedFrom: "in_progress" });
+    await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: (await Q.quoteValuesFingerprintOf(r.quoteId)) ?? undefined }, { customerEmail: email }, { ip: "arq18-prazo" });
+    const o = await placeOrderFromQuote(r.quoteId, { address: addr });
+    const sel = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).shippingSelected as Record<string, unknown>;
+    expect(sel).toHaveProperty("dispatchDays", null);
+  });
+
+  it("B4: item que o carrinho já invalidou (produto despublicado) não empurra o prazo do passo 'Entrega'", async () => {
+    const t = await cartWith([ctx.off100, 1], [p2.offer1, 1]);
+    await db.product.update({ where: { id: p2.productId }, data: { status: "draft" } });
+    try {
+      expect((await getCheckoutSummary(t, null, "04567000") as { dispatchDays?: unknown }).dispatchDays).toBe(2);
+    } finally { await db.product.update({ where: { id: p2.productId }, data: { status: "active" } }); }
   });
 
   it("sem prazo no produto e sem padrão da loja → nada inventado (null)", async () => {

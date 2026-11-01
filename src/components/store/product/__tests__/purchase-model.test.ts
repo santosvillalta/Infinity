@@ -58,8 +58,9 @@ describe("página de produto — preço e frete", () => {
     expect(etaLabel(1, false)).toBe("até 1 dia útil");
     expect(etaLabel(5, true)).toBe("até 5 dias úteis (estimativa)");
     // R-183: despacho + transporte; sem despacho, o texto de antes; retirada; frete sem prazo; nada inventado
-    expect(deliveryPromise(15, 3, false)).toBe("até 18 dias úteis depois do pagamento (despacho em até 15 dias úteis + entrega em até 3 dias úteis)");
-    expect(deliveryPromise(1, 0, true)).toBe("até 1 dia útil depois do pagamento (despacho em até 1 dia útil + entrega no mesmo dia do envio) — estimativa");
+    // M2 da revisão do #190: com despacho, o total é SEMPRE "prazo estimado" (o prazo da transportadora não é da loja), venha ou não marcado
+    expect(deliveryPromise(15, 3, false)).toBe("até 18 dias úteis depois do pagamento, prazo estimado (despacho em até 15 dias úteis + entrega em até 3 dias úteis)");
+    expect(deliveryPromise(1, 0, true)).toBe("até 1 dia útil depois do pagamento, prazo estimado (despacho em até 1 dia útil + entrega no mesmo dia do envio)");
     expect(deliveryPromise(null, 3, false)).toBe("até 3 dias úteis");
     expect(deliveryPromise(15, null, false, true)).toBe("pronto para retirar em até 15 dias úteis depois do pagamento");
     expect(deliveryPromise(15, null, false)).toBe("despacho em até 15 dias úteis depois do pagamento");

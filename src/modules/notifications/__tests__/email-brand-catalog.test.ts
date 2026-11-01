@@ -90,10 +90,17 @@ describe("pedido: os seis avisos", () => {
   });
   it("R-183: pedido recebido repete o prazo do checkout — despacho + entrega; sem despacho, nenhuma linha de prazo", () => {
     expect(orderEmail("order_placed", { ...order, dispatchDays: 15, etaDays: 3 }, channels, brand).text)
-      .toContain("Prazo: o pedido é despachado em até 15 dias úteis depois da confirmação do pagamento, e a entrega leva até 3 dias úteis depois do envio.");
+      .toContain("Prazo: o pedido é despachado em até 15 dias úteis depois da confirmação do pagamento, e a entrega leva até 3 dias úteis depois do envio (prazo estimado pela transportadora).");
     expect(orderEmail("order_placed", { ...order, dispatchDays: 1, etaDays: null }, channels, brand).text)
       .toContain("Prazo: o pedido é despachado em até 1 dia útil depois da confirmação do pagamento.");
     expect(orderEmail("order_placed", { ...order, dispatchDays: null, etaDays: 3 }, channels, brand).text).not.toContain("Prazo:");
+    // M1 da revisão do #190: retirada — a palavra do checkout, sem "despacho" nem "envio"
+    const retirada = orderEmail("order_placed", { ...order, dispatchDays: 15, etaDays: null, pickup: true }, channels, brand).text;
+    expect(retirada).toContain("Prazo: o pedido fica pronto para retirada na loja em até 15 dias úteis depois da confirmação do pagamento.");
+    // B1: o "pagamento aprovado" repete o MESMO prazo (despacho + entrega), não só o despacho
+    expect(orderEmail("payment_approved", { ...order, dispatchDays: 15, etaDays: 3 }, channels, brand).text)
+      .toContain("Prazo informado na compra: o pedido é despachado em até 15 dias úteis depois da confirmação do pagamento, e a entrega leva até 3 dias úteis depois do envio (prazo estimado pela transportadora).");
+    expect(orderEmail("payment_approved", { ...order, dispatchDays: 15, etaDays: null, pickup: true }, channels, brand).text).not.toMatch(/despachado|envio é feito/);
   });
   it("sem rastreio no enviado: diz que o código ainda não foi informado (e não inventa um)", () => {
     const e = orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text;

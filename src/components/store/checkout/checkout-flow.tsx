@@ -9,7 +9,7 @@ import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
-import { deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
+import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
 import type { AddressCandidate } from "@/modules/address/ports/address-lookup-provider";
@@ -321,8 +321,9 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
                 : <p className="mt-1">Sem frete calculado não é possível fechar o pedido pelo site. <Link href="/institucional/contato" className="ui-link">Fale conosco</Link> para concluir a compra.</p>}
             </div>}
             {/* R-183: os prazos das opções são do transporte; o despacho vem antes (o maior prazo dos itens, como na página do produto) */}
-            {!quoting && quoteFresh && quote.options.length > 0 && quote.dispatchDays ? <p className="mb-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>Este pedido é despachado em até {quote.dispatchDays} {quote.dispatchDays === 1 ? "dia útil" : "dias úteis"} depois do pagamento. Os prazos abaixo são do transporte e contam a partir do envio.</span></p> : null}
+            {/* B2 da revisão do #190: o aviso vale também sem opção cotada (frete a combinar) e diz o que vale para a retirada */}
+            {!quoting && quoteFresh && quote.dispatchDays ? <p className="mb-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>Este pedido fica pronto para envio ou retirada em até {businessDays(quote.dispatchDays)} depois do pagamento.{quote.options.some((o) => !o.id.startsWith("pickup:")) ? " Os prazos de entrega abaixo são da transportadora e contam a partir do envio." : ""}</span></p> : null}
             {!quoting && quoteFresh && quote.options.length > 0 && <div role="radiogroup" aria-label="Formas de entrega" className="grid gap-2.5">
               {quote.options.map((o) => { const on = o.id === optionId; const eta = etaLabel(o.etaDays, o.estimated); const pickup = o.id.startsWith("pickup:");
                 return (<label key={o.id} className={`relative flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : "border-st-line bg-st-surface hover:border-st-line-strong"}`}>

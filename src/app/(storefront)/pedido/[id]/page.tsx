@@ -11,7 +11,7 @@ import { PaymentBox } from "@/components/store/payment-box";
 import { CheckoutProBox } from "@/components/store/checkout-pro-box";
 import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.service";
 import { ReturnNotice } from "@/components/store/product/return-notice";
-import { deliveryPromise, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
+import { deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
 import { orderLinkAfterSalesView } from "@/modules/after-sales/after-sales.service";
 import { AfterSalesActions, ReturnHowTo } from "@/components/store/account/after-sales-ui";
@@ -84,7 +84,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {order.couponCode})</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
         <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
         {/* R-183: o prazo prometido na revisão (despacho + transporte), gravado no pedido; pedido antigo sem despacho não mostra linha nova */}
-        {shipping?.dispatchDays ? <p className="text-sm text-st-muted">Prazo: {deliveryPromise(shipping.dispatchDays, shipping.etaDays ?? null, shipping.estimated ?? false, shipping.provider === "pickup")}</p> : null}
+        {/* B6/B8 da revisão do #190: só enquanto o prazo ainda corre (enviado → só o transporte; entregue/cancelado/estornado → nada); `div`, não `p`, dentro do `dl` */}
+        {shipping?.dispatchDays && !["delivered", "cancelled", "refunded"].includes(order.status) ? <div className="text-sm text-st-muted">Prazo: {order.status === "shipped"
+          ? etaLabel(shipping.etaDays ?? null, true) ?? "informado no rastreio"
+          : deliveryPromise(shipping.dispatchDays, shipping.etaDays ?? null, shipping.estimated ?? false, shipping.provider === "pickup")}</div> : null}
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(order.totalCents)}</dd></div>
       </dl>
       <FiscalNotice whatsappUrl={contact.whatsappUrl} className="mt-4 border-t border-st-line pt-4" />

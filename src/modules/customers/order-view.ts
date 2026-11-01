@@ -12,7 +12,7 @@ export type ViewInput = {
   payment: { status: string; method: string; creationStatus?: string } | null;
   shipment: { status: string; trackingCode: string | null; provider: string; serviceName: string; postedAt: Date | null; deliveredAt: Date | null } | null;
   /** `dispatchDays` (R-183): prazo de despacho mostrado no checkout; pedido anterior não tem. */
-  shippingSelected: { displayName?: string; etaDays?: number | null; priceStatus?: string; dispatchDays?: number | null } | null;
+  shippingSelected: { provider?: string; displayName?: string; etaDays?: number | null; priceStatus?: string; dispatchDays?: number | null } | null;
   /** R-37: dinheiro recebido fora do fluxo normal (exceção aberta) — mensagem humana, sem prometer envio. */
   attention?: "stock_review" | "paid_on_cancelled" | null;
   /** Cobrança vista no Mercado Pago e RETIDA pela conferência (ex.: `held_method`, CP-07): o dinheiro pode já ter saído — o cliente nunca é convidado a pagar de novo. */
@@ -140,7 +140,9 @@ export function deadlineText(o: ViewInput): string | null {
   if (o.status === "delivered" || o.status === "cancelled" || o.status === "refunded") return null;
   const d = o.shippingSelected?.etaDays; const disp = o.shippingSelected?.dispatchDays;
   const days = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
-  const transport = d == null ? null : d === 0 ? "entrega no mesmo dia do envio" : `entrega em até ${days(d)} após o envio`;
+  // M1 da revisão do #190: retirada usa a palavra do checkout ("pronto para retirar"); M2: o transporte é estimativa da transportadora
+  if (disp && disp > 0 && o.shippingSelected?.provider === "pickup") return `Pronto para retirar em até ${days(disp)} após o pagamento (prazo informado na compra)`;
+  const transport = d == null ? null : d === 0 ? "entrega no mesmo dia do envio" : `entrega estimada em até ${days(d)} após o envio`;
   if (disp && disp > 0 && o.status !== "shipped") return `Despacho em até ${days(disp)} após o pagamento${transport ? `; ${transport}` : ""} (prazos informados na compra)`;
   if (d == null) return null;
   return d === 0 ? "Retirada/entrega no mesmo dia (prazo informado na compra)" : `Até ${days(d)} após o envio (prazo informado na compra)`;

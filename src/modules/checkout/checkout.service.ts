@@ -470,7 +470,10 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents: subtotalCents - discountCents + shippingCents,
       customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document ?? quote.document },
       shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
-      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: false },
+      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: false,
+        // M3 da revisão do #190: o orçamento não mostra prazo de despacho ao cliente — o pedido grava "nenhum prazo prometido" (null) e os
+        // e-mails não recalculam uma promessa que ele não viu (`orderDispatchDays`: null gravado = sem linha de prazo)
+        dispatchDays: null },
       notesCustomer: input.notes ?? quote.message ?? null,
       items: { createMany: { data: items } },
     } });

@@ -14,8 +14,11 @@ export async function dispatchDaysFor(productIds: readonly string[], client: Pri
   return d.length ? Math.max(...d) : null;
 }
 
-/** O mesmo, para os itens do carrinho (pelo token, como `getCart`). */
+/**
+ * O mesmo, para os itens do carrinho (pelo token, como `getCart`). B4 da revisão do #190: só os itens que podem virar pedido (produto
+ * publicado e oferta ativa) — item que o carrinho já invalidou não empurra o prazo (o checkout o recusa de qualquer forma).
+ */
 export async function dispatchDaysForCart(cartToken: string): Promise<number | null> {
-  const items = await db.cartItem.findMany({ where: { cart: { sessionToken: cartToken } }, select: { productId: true } });
+  const items = await db.cartItem.findMany({ where: { cart: { sessionToken: cartToken }, offer: { isActive: true, product: { status: "active", deletedAt: null } } }, select: { productId: true } });
   return dispatchDaysFor(items.map((i) => i.productId));
 }

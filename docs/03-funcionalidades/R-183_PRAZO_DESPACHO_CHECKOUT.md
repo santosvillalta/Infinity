@@ -48,3 +48,19 @@ Reverter o commit. `dispatchDays` a mais no JSON de pedidos já gravados é igno
   (`email-brand-catalog.test.ts`). Depois: `after.log`, 51/51.
 - Capturas (computador e celular) do passo "Entrega", da revisão e da página do pedido, em banco de demonstração descartável, para o "sim" do
   dono: pasta da coordenação `capturas-arq18`. **Sem o "sim", não há merge.**
+
+## 6. Revisão do #190 (`coordenacao/r190-revisao.md`) — o que mudou
+
+- **M1 (retirada):** a mesma palavra em todo lugar — "pronto para retirar/retirada em até N dias úteis depois do pagamento" no checkout,
+  na confirmação do pedido, em "Minha conta" (`deadlineText` lê `shippingSelected.provider`) e nos e-mails (`OrderCopyInput.pickup`).
+- **M2 (estimativa):** o trecho da transportadora não é compromisso da loja. Com despacho, o total sai SEMPRE como "prazo estimado"
+  (inclusive no Melhor Envio, que devolve `estimated: false`); "Minha conta" diz "entrega estimada"; os e-mails, "prazo estimado pela
+  transportadora". O despacho continua firme (é da loja). O RISK_REGISTER passa a ser verdade ("marcado como estimativa").
+- **M3 (orçamento):** a página do orçamento não mostra prazo de despacho, então o pedido de orçamento grava `dispatchDays: null`
+  ("nenhum prazo prometido") e os e-mails não calculam um prazo que o cliente não viu.
+- **Baixas:** B1 — o "pagamento aprovado" repete o prazo inteiro (despacho + entrega); B2 — o aviso do passo "Entrega" aparece também sem
+  opção cotada e fala em "envio ou retirada"; B4 — item que o carrinho invalidou não conta no prazo; B6/B8 — a confirmação do pedido
+  esconde o prazo depois de entregue/cancelado/estornado, mostra só o transporte depois de enviado, e usa `div` dentro do `dl`; B7 — testes
+  de retirada, orçamento e item invalidado. **B3** não se aplica (a revisão chama `getCart`, não `getCheckoutSummary`: uma consulta só).
+  **B5** (prazo do kit não olha as peças, igual à página do produto) e **B9** (dias úteis sem feriados no prazo INTERNO do painel) ficam como
+  pendência de cadastro/pós-lançamento, sem código aqui.
