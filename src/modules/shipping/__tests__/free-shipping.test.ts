@@ -1,12 +1,22 @@
 /** R-190 — frete grátis com teto, função pura (docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md). Sem banco. */
 import { describe, expect, it, vi } from "vitest";
-import { applyFreeShipping, validCap, FREE_SHIPPING_CAP_DEFAULT_CENTS } from "../free-shipping";
+import { applyFreeShipping, freeShippingHighlight, validCap, FREE_SHIPPING_CAP_DEFAULT_CENTS } from "../free-shipping";
 import type { ShippingOption } from "../ports/shipping-provider";
 
 const opt = (serviceCode: string, priceCents: number, priceStatus: ShippingOption["priceStatus"] = "quoted", providerId = "melhorenvio"): ShippingOption =>
   ({ providerId, serviceCode, displayName: serviceCode, priceCents, priceStatus, etaDays: 3, estimated: false });
 const pac = opt("PAC", 2450); const sedex = opt("SEDEX", 3890);
 const pol = { freeAboveCents: 15_000, capCents: 3_000 };
+
+describe("freeShippingHighlight (linha da página do produto, Arq 23)", () => {
+  it("com 'a partir de' e teto > 0: anuncia os mesmos valores da política", () => {
+    expect(freeShippingHighlight(pol)).toEqual({ capCents: 3_000, freeAboveCents: 15_000 });
+  });
+  it("sem 'a partir de' ou com teto 0: não anuncia nada", () => {
+    expect(freeShippingHighlight({ freeAboveCents: null, capCents: 3_000 })).toBeNull();
+    expect(freeShippingHighlight({ freeAboveCents: 15_000, capCents: 0 })).toBeNull();
+  });
+});
 
 describe("applyFreeShipping", () => {
   it("a partir do valor: frete ≤ teto → Grátis; acima → a diferença, com a nota", () => {

@@ -6,6 +6,7 @@ import { TileGrid } from "../product-tile";
 import { artForCategory, type TileItem } from "../tile-model";
 import { ProductGallery } from "./product-gallery";
 import { PurchasePanel } from "./purchase-panel";
+import { StickyBox } from "./sticky-box";
 import { ReturnNotice } from "./return-notice";
 import { ProductQuestions } from "./product-questions";
 import { ProductReviews } from "./product-reviews";
@@ -29,7 +30,11 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null }) {
+export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
+  /** R-190 lido no servidor (`publicFreeShippingPolicy`); sem ele, a linha do frete subsidiado não aparece */
+  freeShipping?: { capCents: number; freeAboveCents: number } | null;
+  /** espaço do selo "Retirada expressa em SP" (#205), logo abaixo do frete na caixa de compra; hoje ninguém passa nada */
+  shippingBadge?: React.ReactNode }) {
   const rated = reviews && !p.demo && reviews.summary.count > 0 && reviews.summary.average !== null ? reviews.summary : null;
   const attendance = whatsappUrl ?? "/institucional/contato";
   const external = whatsappUrl ? { target: "_blank", rel: "noopener noreferrer" } : {};
@@ -68,40 +73,44 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews }: { p
         <ProductGallery images={p.images} name={p.name} art={artForCategory(p.category?.name ?? null)} />
       </div>
 
+      {/* PR B: caixa de compra em cartão, fixa ao rolar a partir do tablet (StickyBox decide grudar no topo ou pelo fim) */}
       <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
+        <StickyBox className="md:rounded-2xl md:border md:border-st-line md:bg-st-surface md:p-5 md:shadow-[var(--st-shadow)]">
         <h1 id="produto-nome" className="text-balance text-[1.45rem] font-semibold leading-[1.2] tracking-tight [overflow-wrap:anywhere] sm:text-[1.6rem] lg:text-[1.7rem]">{p.name}</h1>
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-st-muted">
+        <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-st-muted">
           <div className="flex gap-1.5"><dt>Código</dt><dd className="font-semibold text-st-ink [overflow-wrap:anywhere]">{p.sku}</dd></div>
           {p.brandName && <div className="flex gap-1.5"><dt>Marca</dt><dd className="font-semibold text-st-ink">{p.brandName}</dd></div>}
         </dl>
         {/* PR 3: estrelas reais (nunca antes da 1ª avaliação) com atalho para as seções */}
-        {rated && rated.average !== null && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.95rem]">
+        {rated && rated.average !== null && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.95rem]">
           <a href="#avaliacoes" className="inline-flex min-h-10 items-center gap-2"><Stars value={rated.average} /><b>{ratingText(rated.average)}</b>
             <span className="st-link py-0.5 text-st-muted">{rated.count === 1 ? "1 avaliação" : `${rated.count.toLocaleString("pt-BR")} avaliações`}</span></a>
           {questions && questions.total > 0 && <><span aria-hidden className="text-st-muted">·</span><a href="#perguntas" className="inline-flex min-h-10 items-center text-st-muted"><span className="st-link py-0.5">
             {questions.total === 1 ? "1 pergunta respondida" : `${questions.total.toLocaleString("pt-BR")} perguntas respondidas`}</span></a></>}
         </p>}
-        {p.shortDescription && <p className="mt-3 max-w-xl leading-relaxed text-st-muted">{p.shortDescription}</p>}
-
-        <div className="mt-6 border-t border-st-line pt-6">
+        <div className="mt-4 border-t border-st-line pt-4">
           <PurchasePanel offers={p.offers} baseUnit={p.baseUnit} purchasable={p.purchasable} availabilityLabel={p.availabilityLabel}
-            leadTimeDays={p.leadTimeDays} whatsappUrl={whatsappUrl} productName={p.name} demo={p.demo} askHref={askHref} />
+            leadTimeDays={p.leadTimeDays} whatsappUrl={whatsappUrl} productName={p.name} demo={p.demo} askHref={askHref}
+            freeShipping={freeShipping} shippingBadge={shippingBadge} />
         </div>
 
         {/* direito de arrependimento — discreto, logo abaixo da compra/frete; a página da política já existe */}
-        <div className="mt-6"><ReturnNotice policyHref={RETURNS_POLICY_HREF} /></div>
-        {facts.length > 0 && <ul className="mt-5 grid gap-2 text-sm text-st-muted">
+        <div className="mt-4 border-t border-st-line pt-3"><ReturnNotice policyHref={RETURNS_POLICY_HREF} compact /></div>
+        {facts.length > 0 && <ul className="mt-2 grid gap-1.5 text-sm text-st-muted">
           {facts.map((f) => <li key={f.text} className="flex gap-2.5"><f.icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{f.text}</li>)}
         </ul>}
-        <p className="mt-3 flex flex-wrap gap-x-5 text-sm">
+        <p className="mt-1 flex flex-wrap gap-x-5 text-sm">
           <Link href="/institucional/envio" className="inline-flex min-h-10 items-center text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Política de envio</span></Link>
         </p>
+        </StickyBox>
       </div>
 
       {/* ===== Abaixo da foto: atalhos + seções (no celular, depois da compra) ===== */}
       {/* linha 1 = altura da foto; a sobra da coluna de compra (que ocupa as 2 linhas) vai para a linha 2, sem esticar nada */}
       {/* @container: as seções (especificações, avaliações, perguntas) medem esta coluna, não a janela (r210 A-1/M-1) */}
       <div className="@container grid min-w-0 content-start gap-14 md:col-start-1 md:row-start-2">
+      {/* PR B: a descrição curta saiu da caixa de compra (para ela caber na tela) e abre a coluna das seções */}
+      {p.shortDescription && <p className="-mb-6 max-w-3xl text-[1.05rem] leading-relaxed text-st-muted">{p.shortDescription}</p>}
       <nav aria-label="Nesta página" className="-mb-6 flex flex-wrap gap-2">
         {jumps.map((j) => <a key={j.href} href={j.href} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-st-line bg-st-surface px-4 text-sm font-medium transition-colors hover:border-st-line-strong">
           {j.label}{j.count != null && j.count > 0 && <span className="tabular-nums text-st-muted">{j.count.toLocaleString("pt-BR")}</span>}</a>)}

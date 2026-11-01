@@ -44,6 +44,7 @@ test.describe("página de produto — desktop", () => {
     await expect(page.getByRole("heading", { name: "Especificações técnicas" })).toBeVisible();
     await page.getByLabel("Quantidade").fill("0"); await page.getByLabel("Quantidade").blur();
     await expect(page.getByLabel("Quantidade")).toHaveValue("1");                           // volta ao mínimo
+    await page.getByText("para o seu CEP").click();                                    // PR B (Arq 23): frete recolhido na caixa de compra
     await page.getByLabel("CEP de entrega").fill("123");
     await page.getByRole("button", { name: "Calcular" }).click();
     await expect(page.getByText("Informe um CEP com 8 dígitos.")).toBeVisible();
