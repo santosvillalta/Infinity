@@ -20,8 +20,8 @@ export function ProductReviews({ slug, summary, items, total, stars, all, page }
     {summary.count === 0 || summary.average === null
       ? <div className="grid max-w-2xl gap-1.5 rounded-[1.25rem] border border-dashed border-st-line-strong p-5"><p className="font-semibold">Ainda sem avaliações</p>
           <p className="text-sm text-st-muted">Quem comprar e receber este produto na Infinity poderá avaliar. Não mostramos nota antes disso.</p></div>
-      : <div className="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-12">
-        <aside className="h-fit rounded-[1.25rem] border border-st-line bg-st-surface p-5 lg:sticky lg:top-28">
+      : <div className="grid gap-8 @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:gap-12">
+        <aside className="h-fit rounded-[1.25rem] border border-st-line bg-st-surface p-5 @3xl:sticky @3xl:top-28">
           <div className="flex items-center gap-3.5"><span className="text-[2.8rem] font-bold leading-none tracking-tight">{ratingText(summary.average)}</span>
             <div><Stars value={summary.average} size="lg" /><p className="mt-1 text-sm text-st-muted">{plural(summary.count, "avaliação", "avaliações")}</p></div></div>
           <ul className="mt-4 grid gap-1" aria-label="Quantas avaliações por nota">{([5, 4, 3, 2, 1] as const).map((n) => {

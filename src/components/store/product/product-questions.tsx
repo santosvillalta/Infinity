@@ -15,8 +15,8 @@ export function ProductQuestions({ slug, items, total, all, page, loggedIn }: { 
     <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-st-muted">Perguntas públicas</p>
       <h2 id="perguntas-titulo" className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">Perguntas e respostas</h2>
       <p className="mt-1.5 max-w-2xl text-st-muted">Perguntas de outros clientes, respondidas pela equipe Infinity. Uma pergunta só aparece aqui depois de respondida.</p></div>
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-      <div className="min-w-0 lg:order-1">
+    <div className="grid gap-8 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:gap-12">
+      <div className="min-w-0 @3xl:order-1">
         {items.length === 0
           ? <div className="grid gap-1.5 rounded-[1.25rem] border border-dashed border-st-line-strong p-5"><p className="font-semibold">Ainda não há perguntas respondidas</p>
               <p className="text-sm text-st-muted">Seja o primeiro a perguntar. Para falar em particular, use &quot;Tire sua dúvida sobre este produto&quot;.</p></div>
@@ -33,7 +33,7 @@ export function ProductQuestions({ slug, items, total, all, page, loggedIn }: { 
           <Link key={n} href={`/p/${slug}?perguntas=todas&pagina=${n}#perguntas`} aria-current={n === page ? "page" : undefined}
             className={`st-btn min-h-11 min-w-11 px-3 ${n === page ? "st-btn-primary" : "st-btn-secondary"}`}>{n}</Link>))}</nav>}
       </div>
-      <div className="lg:order-2 lg:sticky lg:top-28 lg:self-start"><AskQuestionForm productSlug={slug} loggedIn={loggedIn} min={cfg.bodyMin} max={cfg.bodyMax} /></div>
+      <div className="@3xl:order-2 @3xl:sticky @3xl:top-28 @3xl:self-start"><AskQuestionForm productSlug={slug} loggedIn={loggedIn} min={cfg.bodyMin} max={cfg.bodyMax} /></div>
     </div>
   </section>);
 }
