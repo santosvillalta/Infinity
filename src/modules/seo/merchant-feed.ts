@@ -21,6 +21,8 @@ export const FEED_TTL_MS = 60_000;
 export const FEED_STALE_MAX_MS = 15 * 60_000;
 const CHUNK = 5;
 const MAX_EXTRA_IMAGES = 10;
+/** Limite do Google para `brand`. */
+const BRAND_MAX = 70;
 
 /** O que o feed lê de um produto publicado (subconjunto do que `getPublicProductPage` devolve). */
 export type FeedSource = {
@@ -78,7 +80,9 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
 
   const pack = offer.packQty > 1;   // o preço é o do PACOTE: o título diz qual, o Google recebe `multipack` e o peso do pacote inteiro
   const brandReal = isRealText(s.brandName) ? s.brandName.trim() : null;
-  const brand = brandReal ?? (ctx.brandFallback === "store" ? ctx.storeName : null);
+  // o nome da loja só serve de marca se for texto real (não placeholder) e couber no limite do Google (70 caracteres)
+  const storeBrand = ctx.brandFallback === "store" && isRealText(ctx.storeName) ? clamp(ctx.storeName, BRAND_MAX) : null;
+  const brand = brandReal ?? storeBrand;
   const gtin = !pack && s.gtin && gtinIsValid(s.gtin.trim()) ? s.gtin.trim() : null;   // o GTIN do cadastro é da unidade: não vale para o pacote
   const description = clamp(plainText(s.seoDescription) ?? plainText(s.shortDescription) ?? plainText(s.descriptionHtml), 5000)
     ?? `${brandReal ? `${s.name}, marca ${brandReal}` : s.name}. Peças para painéis de LED na ${ctx.storeName}.`;
