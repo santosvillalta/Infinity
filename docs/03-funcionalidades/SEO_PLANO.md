@@ -229,7 +229,14 @@ Texto de categoria (proposta para o dono editar/confirmar; só afirmações que 
 | 6 | Instagram `https://www.instagram.com/led_infinity` (guardado **sem** os parâmetros de rastreio do link recebido) e lista do Mercado Livre `https://lista.mercadolivre.com.br/_CustId_2966784249`. | Entram em `seo.same_as` no PR-E (tela Empresa, com captura e alerta de e-mail, por serem dado sensível). |
 | 7 | **Sim**, posso escrever textos de categoria e guias. | PR-D: proposta de textos com captura para o "sim" dele antes de publicar; nada vai ao ar sem aprovação. |
 
-**Perguntas que ficaram (sim/não ou dado):** (a) qual **cidade/UF** do CNPJ mostrar; (b) **frete abaixo de R$ 150**: valor fixo (qual?) ou tabela por região; (c) tudo bem usar o **nome da loja como marca** no feed dos 4 produtos sem marca?
+### 5.2 Segunda rodada de respostas do dono (2/11/2026)
+- Frete grátis a partir de R$ 150: o dono **vai configurar no painel** (`/admin/frete`). Atenção: só vale com a tabela própria; com cotação do Melhor Envio (o que a página de Envio descreve) não há frete grátis.
+- Frete abaixo de R$ 150: **varia por região** → tabela por região no Google (guia, passo 5; valores a preencher pelo dono).
+- **Marca dos 4 produtos sem marca = nome da loja** no feed (`brandFallback = store`, PR #204).
+- Devolução: a página `/institucional/trocas` já diz 7 dias corridos, postagem paga pela loja, valor integral com frete → o Google repete isso.
+- Cidade/UF: **São Paulo / SP** (só será aplicada depois que o dono decidir se o endereço completo, que é a casa dele e hoje aparece nas páginas de Trocas e de Envio como local de retirada, continua público).
+- **Sim** para encurtar o título da Manutenção (PR #204).
+- Ainda sem resposta: atendimento presencial (só preventiva, também reparo avulso, ou ambos), endereço público, prazos de manuseio/entrega no Google (a página de Envio diz: posta em até 1 dia útil após o pagamento aprovado).
 
 ## 6. Etapa 2 — PRs pequenos (só depois do "sim" do dono)
 
