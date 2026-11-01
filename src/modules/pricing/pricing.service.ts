@@ -10,6 +10,8 @@ import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
+import { quantityLimits } from "@config/quantity-limits";
+import { ZERO_PRICE_MSG } from "./line-limits";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { pricingConfig } from "@config/pricing";
 import { percentOf } from "@/lib/money";
@@ -32,6 +34,17 @@ export type ResolvedPrice = {
 
 export class PriceUnavailableError extends ValidationError {
   constructor(reason: string) { super(`Preço indisponível: ${reason}`, "price"); this.name = "PriceUnavailableError"; }
+}
+
+/**
+ * RG-3: preço final de R$ 0,00 NUNCA é vendido. Quando a regra de preço escolhe 0 (promoção "R$ X off" maior que o preço, 100% off), a opção
+ * fica "sob consulta" — a MESMA resposta da vitrine, da página, do carrinho e do checkout (a regra está em `pickUnitPrice`).
+ */
+export class ZeroPriceError extends PriceUnavailableError {
+  constructor(public readonly promotionName: string | null) {
+    super(promotionName ? `preço final zerado (R$ 0,00) pela promoção "${promotionName}" — a opção fica sob consulta até ajustar o preço ou a promoção` : "preço final zerado (R$ 0,00) — a opção fica sob consulta até ajustar o preço");
+    this.name = "ZeroPriceError";
+  }
 }
 
 // ------------------------------------------------------------------ resolução (leitura)
@@ -119,6 +132,8 @@ export function pickUnitPrice(cp: PriceRow, promos: PromoRow[], quantity: number
   const chosen = pricingConfig.strategy === "lowest_price"
     ? applicable.reduce((a, b) => (b.unitPriceCents < a.unitPriceCents ? b : a))
     : pricingConfig.unitPrecedence.map((s) => applicable.find((c) => c.source === s)).find(Boolean)!;
+  // piso: preço final > 0 (RG-3) — uma regra só, para carrinho/checkout/página/vitrine
+  if (chosen.unitPriceCents <= 0) throw new ZeroPriceError(chosen.source === "promotion" && bestPromo ? bestPromo.p.name : null);
 
   return { unitPriceCents: chosen.unitPriceCents, source: chosen.source, candidates, promotionId: chosen.source === "promotion" && bestPromo ? bestPromo.p.id : null };
 }
@@ -162,7 +177,9 @@ export async function publicOfferPriceMany(offerIds: string[], channelCode: "sit
   for (const o of priced) {
     const cp = cpOf.get(o.id); if (!cp) continue;
     const valid = promos.filter((p) => promotionApplies(p, o.product));       // a mesma regra de `resolveUnitPrice` (R-157)
-    const r = pickUnitPrice(cp, valid, o.minQty, at);                       // a menor compra válida, como em `publicOfferPrice`
+    let r: ReturnType<typeof pickUnitPrice>;
+    try { r = pickUnitPrice(cp, valid, o.minQty, at); }                     // a menor compra válida, como em `publicOfferPrice`
+    catch (e) { if (e instanceof ZeroPriceError) continue; throw e; }       // preço zerado = sem preço (a mesma resposta de `publicOfferPrice`)
     out.set(o.id, { unitPriceCents: r.unitPriceCents, regularPriceCents: cp.regularPriceCents, source: r.source, onSale: r.unitPriceCents < cp.regularPriceCents });
   }
   return out;
@@ -182,7 +199,16 @@ export const channelPriceInputSchema = z.object({
   reason: z.enum(["manual", "bulk", "import", "promotion", "sync"]).default("manual"),
 });
 
+const TOO_BIG_PRICE_MSG = "O preço máximo é R$ 1.000.000,00 (confira se não digitou a mais).";
 export function validatePriceRules(i: Pick<z.infer<typeof channelPriceInputSchema>, "regularPriceCents" | "promoPriceCents" | "promoStartsAt" | "promoEndsAt" | "wholesalePriceCents" | "wholesaleMinQty">, offer: { minQty: number; qtyStep: number }) {
+  // RG-3: nenhum preço gravado é R$ 0,00 (a planilha já recusava; o painel não)
+  const max = quantityLimits.maxUnitPriceCents;                        // B-7: preço de milhões estourava o inteiro do banco com erro cru
+  if (i.regularPriceCents > max) throw new ValidationError(TOO_BIG_PRICE_MSG, "regularPriceCents");
+  if (i.promoPriceCents != null && i.promoPriceCents > max) throw new ValidationError(TOO_BIG_PRICE_MSG, "promoPriceCents");
+  if (i.wholesalePriceCents != null && i.wholesalePriceCents > max) throw new ValidationError(TOO_BIG_PRICE_MSG, "wholesalePriceCents");
+  if (i.regularPriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "regularPriceCents");
+  if (i.promoPriceCents != null && i.promoPriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "promoPriceCents");
+  if (i.wholesalePriceCents != null && i.wholesalePriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "wholesalePriceCents");
   if (i.promoPriceCents != null && i.promoPriceCents >= i.regularPriceCents) throw new ValidationError("Preço promocional deve ser menor que o regular", "promoPriceCents");
   if (i.promoStartsAt && i.promoEndsAt && i.promoEndsAt <= i.promoStartsAt) throw new ValidationError("Fim da promoção deve ser depois do início", "promoEndsAt");
   if ((i.promoStartsAt || i.promoEndsAt) && i.promoPriceCents == null) throw new ValidationError("Período informado sem preço promocional", "promoPriceCents");
@@ -229,6 +255,60 @@ export async function writeChannelPriceTx(tx: Tx, user: SessionUser, args: { cha
 
 export const tierInputSchema = z.object({ minQty: z.coerce.number().int().min(2), unitPriceCents: z.coerce.number().int().min(0) });
 
+/**
+ * RG-3, aviso ao SALVAR um preço: com a promoção vigente, o preço final desta opção fica R$ 0,00? Devolve o texto para o painel (ou null).
+ * Não bloqueia (o piso já tira a opção da venda); o aviso evita que ela suma "em silêncio". Só leitura.
+ */
+export async function zeroPriceWarning(offerId: string, channelCode: "site" = "site"): Promise<string | null> {
+  const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { minQty: true } });
+  if (!offer) return null;
+  try { await resolveUnitPrice({ offerId, channelCode, quantity: offer.minQty }); }
+  catch (e) {
+    if (e instanceof ZeroPriceError) return `${e.promotionName ? `Com a promoção "${e.promotionName}" vigente` : "Com os descontos vigentes"} este preço fica R$ 0,00 e a opção sai da venda (sob consulta). Ajuste o preço ou a promoção.`;
+    if (e instanceof PriceUnavailableError) return null;
+    throw e;
+  }
+  // B-1 (revisão do #184): promoção AGENDADA que ainda vai começar e zera o preço — a opção sairia da venda nesse dia sem ninguém saber
+  const upcoming = await db.promotion.findMany({ where: { isActive: true, startsAt: { gt: new Date() }, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }, orderBy: { startsAt: "asc" }, take: 5, select: { name: true, startsAt: true } });
+  for (const p of upcoming) {
+    try { await resolveUnitPrice({ offerId, channelCode, quantity: offer.minQty, at: new Date(p.startsAt.getTime() + 1_000) }); }
+    catch (e) {
+      if (e instanceof ZeroPriceError) {
+        const day = p.startsAt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+        return `Com a promoção "${p.name}" (a partir de ${day}) este preço fica R$ 0,00 e a opção sai da venda (sob consulta) nessa data. Ajuste o preço ou a promoção.`;
+      }
+      if (!(e instanceof PriceUnavailableError)) throw e;
+    }
+  }
+  return null;
+}
+
+export type ZeroedOffer = { offerId: string; sku: string; productName: string; offerLabel: string; reason: "promotion" | "stored_zero"; promotionName: string | null };
+
+/**
+ * M-3 (revisão do #184): inventário do que o piso tirou da venda — opção ativa de produto na loja cujo preço final é R$ 0,00, seja por
+ * promoção ("R$ X off" maior que o preço: `promotion`) ou por preço já gravado em zero (regular, promocional, atacado ou faixa: `stored_zero`,
+ * dado antigo que o painel não grava mais). Mesma regra de preço (`pickUnitPrice`), em lote (poucas consultas). Só leitura. Alimenta a
+ * prontidão ("Preços zerados") e a tela de preços, para o dono saber o que sumiu da venda e por quê.
+ */
+export async function listZeroedOffers(channelCode: "site" = "site", at = new Date()): Promise<ZeroedOffer[]> {
+  const channel = await db.salesChannel.findUnique({ where: { code: channelCode } });
+  if (!channel) return [];
+  const cps = await db.channelPrice.findMany({ where: { channelId: channel.id, isActive: true, offer: { isActive: true, product: { status: "active", deletedAt: null } } },
+    include: { tiers: { orderBy: { minQty: "desc" } }, offer: { select: { id: true, label: true, minQty: true, product: { select: { id: true, sku: true, name: true, categoryId: true } } } } } });
+  if (cps.length === 0) return [];
+  const promos = await activePromotions(db, [...new Set(cps.map((c) => c.offer!.product.id))], at);
+  const out: ZeroedOffer[] = [];
+  for (const cp of cps) {
+    const o = cp.offer!; const base = { offerId: o.id, sku: o.product.sku, productName: o.product.name, offerLabel: o.label };
+    const storedZero = cp.regularPriceCents <= 0 || (cp.promoPriceCents != null && cp.promoPriceCents <= 0) || (cp.wholesalePriceCents != null && cp.wholesalePriceCents <= 0) || cp.tiers.some((t) => t.unitPriceCents <= 0);
+    if (storedZero) { out.push({ ...base, reason: "stored_zero", promotionName: null }); continue; }
+    try { pickUnitPrice(cp, promos.filter((p) => promotionApplies(p, o.product)), o.minQty, at); }
+    catch (e) { if (e instanceof ZeroPriceError) out.push({ ...base, reason: "promotion", promotionName: e.promotionName }); else throw e; }
+  }
+  return out.sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
 /** Substitui as faixas de quantidade de um preço. Validação: crescentes em qtd, decrescentes em preço, abaixo do regular, alcançáveis pelo passo. */
 export async function setPriceTiers(user: SessionUser, channelPriceId: string, rawTiers: unknown[]) {
   requirePermission(user, "products.write");
@@ -237,6 +317,7 @@ export async function setPriceTiers(user: SessionUser, channelPriceId: string, r
   if (!cp || !cp.offer) throw new NotFoundError("Preço");
   let lastQty = cp.offer.minQty; let lastPrice = cp.regularPriceCents;
   for (const t of tiers) {
+    if (t.unitPriceCents <= 0) throw new ValidationError(ZERO_PRICE_MSG, "unitPriceCents");     // RG-3: faixa a R$ 0,00 não existe
     if (t.minQty <= lastQty && t !== tiers[0]) throw new ValidationError("Faixas devem ter quantidades crescentes e distintas", "minQty");
     if (t.minQty <= cp.offer.minQty) throw new ValidationError(`Faixa deve começar acima da quantidade mínima da oferta (${cp.offer.minQty})`, "minQty");
     if ((t.minQty - cp.offer.minQty) % cp.offer.qtyStep !== 0) throw new ValidationError(`Faixa ${t.minQty} não é alcançável com passo ${cp.offer.qtyStep}`, "minQty");

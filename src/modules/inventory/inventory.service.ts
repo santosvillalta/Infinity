@@ -171,21 +171,45 @@ async function lockReservationProduct(tx: Tx, reservationId: string) {
   if (row) await tx.$queryRaw`SELECT id FROM products WHERE id = ${row.product_id}::uuid FOR UPDATE`;
 }
 
+/**
+ * R-175 (docs/04-pagamentos/ARQ13F_ENCOMENDA_PAGAMENTO.md) — a BAIXA de uma reserva (movimento `sale`), fonte única do consumo. Quem chama
+ * já travou o produto e a reserva. Com o físico suficiente, baixa como sempre. Sem o físico:
+ *  - produto que ACEITA ENCOMENDA → baixa assim mesmo (o saldo negativo é o que a loja deve entregar) e grava `inventory.backorder.sold`;
+ *    o trigger `trg_movement_no_negative` só permite esse caso;
+ *  - produto que NÃO aceita encomenda (estoque reservado retirado à mão, encomenda desligada depois do pedido) → NÃO baixa e devolve
+ *    `short`: a reserva continua ativa e quem chama decide (o pagamento vira `paid_without_stock`; nunca saldo negativo, nunca o
+ *    pagamento desfeito pelo erro do banco).
+ */
+async function saleFromReservation(tx: Tx, r: { id: string; product_id: string; quantity: number; allow_backorder: boolean }, note: string | undefined, orderId: string | null):
+  Promise<{ ok: true; movementId: string } | { ok: false; onHand: number }> {
+  const { onHand } = await ownStock(tx, r.product_id);
+  // R-178 (RG-7): vale a marca da RESERVA (vendida sob encomenda) — desligar "vender sem estoque" depois de vender não derruba a venda
+  const backorder = onHand < r.quantity
+    ? r.allow_backorder || ((await tx.product.findUnique({ where: { id: r.product_id }, select: { allowBackorder: true } }))?.allowBackorder ?? false)
+    : false;
+  if (onHand < r.quantity && !backorder) return { ok: false, onHand };
+  const m = await tx.inventoryMovement.create({ data: { productId: r.product_id, type: MovementType.sale, quantity: -r.quantity, referenceType: "stock_reservation", referenceId: r.id, note } });
+  await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.consumed } });
+  if (onHand < r.quantity) await audit({ actorType: "system", action: "inventory.backorder.sold", entityType: "product", entityId: r.product_id,
+    after: { orderId, reservationId: r.id, quantity: r.quantity, onHandBefore: onHand, onHandAfter: onHand - r.quantity } }, tx);
+  return { ok: true, movementId: m.id };
+}
+
 // ------------------------------------------------------------------ consumo (pagamento aprovado)
 /** Converte a reserva em saída definitiva (movimento `sale`). Idempotente: já consumida → devolve o movimento existente. */
 export async function consume(reservationId: string, ctx: { referenceNote?: string } = {}) {
   return db.$transaction(async (tx) => {
     await lockReservationProduct(tx, reservationId);
-    const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; product_id: string; quantity: number }[]>`SELECT id, status, product_id, quantity FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
+    const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; product_id: string; quantity: number; allow_backorder: boolean }[]>`SELECT id, status, product_id, quantity, allow_backorder FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
     if (!r) throw new NotFoundError("Reserva");
     if (r.status === ReservationStatus.consumed) {
       const m = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.sale } });
       return { movementId: m!.id, reused: true };
     }
     if (r.status === ReservationStatus.released) throw new ConflictError("Reserva já liberada — não pode ser consumida", "status");
-    const m = await tx.inventoryMovement.create({ data: { productId: r.product_id, type: MovementType.sale, quantity: -r.quantity, referenceType: "stock_reservation", referenceId: r.id, note: ctx.referenceNote } });
-    await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.consumed } });
-    return { movementId: m.id, reused: false };
+    const s = await saleFromReservation(tx, r, ctx.referenceNote, null);
+    if (!s.ok) throw new InsufficientStockError(r.product_id, s.onHand, r.quantity);   // sem encomenda e sem o físico: erro claro, nada muda
+    return { movementId: s.movementId, reused: false };
   });
 }
 
@@ -283,8 +307,8 @@ export async function allocateOrderStock(tx: Tx, orderId: string, mode: "reserve
   if (!lines.length) return { shortfall, reacquired, consumed: 0 };
   const ids = lines.map((l) => l.productId).sort();
   await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
-  const rs = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; status: ReservationStatus; customer_id: string | null; created_at: Date; expires_at: Date }[]>`
-    SELECT id, product_id, quantity, status, customer_id, created_at, expires_at FROM stock_reservations WHERE order_id = ${orderId}::uuid ORDER BY id FOR UPDATE`;
+  const rs = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; status: ReservationStatus; customer_id: string | null; created_at: Date; expires_at: Date; allow_backorder: boolean }[]>`
+    SELECT id, product_id, quantity, status, customer_id, created_at, expires_at, allow_backorder FROM stock_reservations WHERE order_id = ${orderId}::uuid ORDER BY id FOR UPDATE`;
   // `releaseExpiredAt` (só "reserve", ex.: abrir o Checkout Pro): reserva VENCIDA que o job ainda não liberou é liberada AQUI,
   // como o job faria (quem chama já garantiu que não há cobrança viva — o "hold" do R-37 não se aplica), e o pedido realoca
   // abaixo se houver saldo. Reserva ainda no prazo nunca é estendida. No modo "consume" (aprovação) nada disso acontece.
@@ -302,22 +326,27 @@ export async function allocateOrderStock(tx: Tx, orderId: string, mode: "reserve
     if (mine.some((r) => r.status === ReservationStatus.active || r.status === ReservationStatus.consumed)) continue;
     const last = mine.sort((a, b) => b.created_at.getTime() - a.created_at.getTime())[0];   // a quantidade da reserva mais recente
     const { available } = await ownStock(tx, productId);
-    if (last.quantity > available) {
-      const p = await tx.product.findUnique({ where: { id: productId }, select: { sku: true, name: true } });
-      shortfall.push({ productId, sku: p?.sku ?? "", name: p?.name ?? "", quantity: last.quantity, available: Math.max(0, available) });
+    // R-175: produto SOB ENCOMENDA realoca sempre (vende sem estoque — o trigger da reserva já aceita); antes virava falta falsa
+    const p = last.quantity > available ? await tx.product.findUnique({ where: { id: productId }, select: { sku: true, name: true, allowBackorder: true } }) : null;
+    // R-178 (RG-7): vendida sob encomenda (a marca da reserva liberada) realoca mesmo que o dono tenha desligado depois
+    if (p && !p.allowBackorder && !last.allow_backorder) {
+      shortfall.push({ productId, sku: p.sku, name: p.name, quantity: last.quantity, available: Math.max(0, available) });
       continue;
     }
-    await tx.stockReservation.create({ data: { productId, quantity: last.quantity, orderId, customerId: opts.customerId ?? last.customer_id ?? undefined, expiresAt } });
+    await tx.stockReservation.create({ data: { productId, quantity: last.quantity, orderId, customerId: opts.customerId ?? last.customer_id ?? undefined, expiresAt, allowBackorder: last.allow_backorder } });
     reacquired.push({ productId, quantity: last.quantity });
   }
   let consumed = 0;
   if (mode === "consume") {
-    const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
-      SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+    const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; allow_backorder: boolean }[]>`
+      SELECT id, product_id, quantity, allow_backorder FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
     for (const r of active) {
-      await tx.inventoryMovement.create({ data: { productId: r.product_id, type: MovementType.sale, quantity: -r.quantity, referenceType: "stock_reservation", referenceId: r.id, note: `pedido ${orderId}` } });
-      await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.consumed } });
-      consumed += 1;
+      const s = await saleFromReservation(tx, r, `pedido ${orderId}`, orderId);
+      if (s.ok) { consumed += 1; continue; }
+      // R-175: sem encomenda e sem o físico (retirado à mão, encomenda desligada): a reserva fica ATIVA e o pedido entra como falta —
+      // o pagamento é gravado e vira `paid_without_stock`, em vez de o erro do banco desfazer tudo
+      const prod = await tx.product.findUnique({ where: { id: r.product_id }, select: { sku: true, name: true } });
+      shortfall.push({ productId: r.product_id, sku: prod?.sku ?? "", name: prod?.name ?? "", quantity: r.quantity, available: Math.max(0, s.onHand) });
     }
   }
   return { shortfall, reacquired, consumed };
@@ -333,6 +362,20 @@ export const movementInputSchema = z.object({
   referenceId: z.string().uuid().optional(),
 });
 
+/**
+ * RG-1 (Revisor Geral, 31/10; R-175): saída MANUAL (saída, perda, ajuste negativo, estorno de entrada) nunca leva o físico abaixo do que
+ * está RESERVADO para pedidos aguardando pagamento — a mesma regra que a contagem (`recordInventoryCountTx`) já seguia. Antes, a unidade
+ * reservada saía e, quando o cliente pagava, a baixa da venda batia no trigger e a aprovação voltava inteira. Quem chama já travou o produto.
+ */
+async function assertManualExitKeepsReserved(tx: Tx, productId: string, quantity: number) {
+  if (quantity >= 0) return;
+  const s = await ownStock(tx, productId);
+  // passar de zero continua com a mensagem do banco ("ficaria negativo"); aqui só o caso em que a RESERVA é a causa
+  if (s.reserved > 0 && s.onHand + quantity >= 0 && s.onHand + quantity < s.reserved)
+    throw new ValidationError(`Não dá para retirar ${-quantity}: ${s.reserved} unidade(s) estão reservadas para pedidos aguardando pagamento e só ${Math.max(0, s.available)} estão livres. `
+      + "Espere o pagamento ou o vencimento da reserva (até 1 hora), ou cancele o pedido, e tente de novo.", "quantity");
+}
+
 /** Entrada/saída/ajuste/perda/devolução. Sinal: in_/return_ positivo; out/loss negativo; adjustment livre. */
 export async function recordMovement(user: SessionUser, raw: unknown) {
   requirePermission(user, "inventory.write");
@@ -344,6 +387,7 @@ export async function recordMovement(user: SessionUser, raw: unknown) {
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") throw new ValidationError("Kit com estoque derivado dos componentes: movimente os componentes", "productId");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+    await assertManualExitKeepsReserved(tx, input.productId, quantity);
     const before = await ownStock(tx, input.productId);
     const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
     await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.recorded", entityType: "product", entityId: input.productId, before: { onHand: before.onHand }, after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note } }, tx);
@@ -389,6 +433,7 @@ export async function reverseMovementTx(tx: Tx, user: SessionUser, orig: { id: s
   await tx.$queryRaw`SELECT id FROM products WHERE id = ${orig.productId}::uuid FOR UPDATE`;
   const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "movement_reversal", referenceId: orig.id } });
   if (already) return { movementId: already.id, reused: true };
+  await assertManualExitKeepsReserved(tx, orig.productId, -orig.quantity);   // estornar uma ENTRADA é uma saída
   const m = await tx.inventoryMovement.create({ data: { productId: orig.productId, type: MovementType.adjustment, quantity: -orig.quantity, referenceType: "movement_reversal", referenceId: orig.id, note: `estorno de ${orig.id}: ${note}`, createdById: user.id } });
   await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.reversed", entityType: "product", entityId: orig.productId, before: { movementId: orig.id, quantity: orig.quantity }, after: { movementId: m.id, quantity: m.quantity, note } }, tx);
   return { movementId: m.id, reused: false };
