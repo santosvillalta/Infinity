@@ -22,8 +22,9 @@ vi.mock("@/modules/catalog/catalog.service", () => ({
 }));
 
 import * as Feed from "../merchant-feed";
+import * as Seo from "../seo.service";
 import { jsonLdOffer } from "../google-offer";
-import type { MerchantFeedConfig } from "@config/seo-feed";
+import { merchantFeed, type MerchantFeedConfig } from "@config/seo-feed";
 import { GET } from "@/app/feeds/google-merchant.xml/route";
 
 const NONE: MerchantFeedConfig = { brandFallback: "none", maxItems: 300 };
@@ -87,7 +88,21 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(Feed.gtinIsValid("7891000100103")).toBe(true);
     expect(Feed.gtinIsValid("78910001001031")).toBe(false);
   });
-  it("marca: a do cadastro entra; placeholder não; sem marca depende de brandFallback (padrão: não envia)", () => {
+  it("decisão do dono (01/11/2026): o padrão de produção usa o nome da loja como marca dos produtos SEM marca; a marca real nunca é trocada", () => {
+    expect(merchantFeed.brandFallback).toBe("store");
+    const ctx = { brandFallback: merchantFeed.brandFallback, storeName: "Infinity Technology" };
+    expect(item({}, ctx).brand).toBe("Infinity Technology");
+    expect(item({ brandName: "[CONFIRMAR_MARCA_DH]" }, ctx).brand).toBe("Infinity Technology");   // placeholder = sem marca
+    expect(item({ brandName: "NovaStar" }, ctx).brand).toBe("NovaStar");
+  });
+  it("B3 (r204): o nome da loja só vira marca se for texto real e é cortado em 70 caracteres", () => {
+    expect(item({}, { brandFallback: "store", storeName: "[CONFIGURAR_LOJA]" }).brand).toBeUndefined();
+    expect(item({}, { brandFallback: "store", storeName: "   " }).brand).toBeUndefined();
+    const longa = item({}, { brandFallback: "store", storeName: "L".repeat(120) }).brand!;
+    expect(longa.length).toBeLessThanOrEqual(70);
+    expect(item({ brandName: "NovaStar" }, { brandFallback: "store", storeName: "[CONFIGURAR_LOJA]" }).brand).toBe("NovaStar");
+  });
+  it("marca: a do cadastro entra; placeholder não; sem marca depende de brandFallback (o teste usa 'none' para provar as duas formas)", () => {
     expect(item({ brandName: "NovaStar" }).brand).toBe("NovaStar");
     expect(item({ brandName: "[CONFIRMAR_MARCA_DH]" }).brand).toBeUndefined();
     expect(item({}).brand).toBeUndefined();
@@ -245,6 +260,36 @@ describe("montagem a partir do catálogo", () => {
   it("falha ao ler QUALQUER produto derruba a montagem (nunca um arquivo parcial)", async () => {
     h.slugs = ["a", "b"]; h.pages = { a: page("a"), b: page("b") }; h.failOn = "b";
     await expect(Feed.loadMerchantFeed()).rejects.toThrow("banco fora");
+  });
+});
+
+describe("marca da loja no arquivo, ponta a ponta (config padrão de produção)", () => {
+  const semMarca = (slug: string) => ({
+    slug, sku: `SKU-${slug}`, name: `Produto ${slug}`, canonicalUrl: null, shortDescription: "D.", seoDescription: null, descriptionHtml: null,
+    brand: null, category: null, weightGrams: null, saleMode: "both",
+    images: [{ url: `/uploads/${slug}.webp`, isPrimary: true, sortOrder: 0 }],
+    offers: [{ id: `o-${slug}`, label: "Unidade", packQty: 1, minQty: 1, isDefault: true, price: { unitPriceCents: 5000, regularPriceCents: 5000, onSale: false }, availability: "in_stock" }],
+  });
+  it("loadMerchantFeed/getMerchantFeedXml com a config padrão: produto sem marca sai com <g:brand> = nome da loja do painel; com marca real, a real", async () => {
+    h.slugs = ["a", "b"]; h.pages = { a: semMarca("a"), b: { ...semMarca("b"), brand: { name: "NovaStar" } } }; h.storeName = "Loja do Painel";
+    const { items } = await Feed.loadMerchantFeed();   // sem argumento = config de produção
+    expect(items.find((i) => i.id === "SKU-a")!.brand).toBe("Loja do Painel");
+    expect(items.find((i) => i.id === "SKU-b")!.brand).toBe("NovaStar");
+    const xml = await Feed.getMerchantFeedXml();
+    expect(xml).toContain("<g:brand>Loja do Painel</g:brand>");
+    expect(xml).toContain("<g:brand>NovaStar</g:brand>");
+  });
+  it("escape: nome da loja com &, aspas e < na marca não quebra o XML (tags HTML completas são tiradas)", async () => {
+    h.slugs = ["a"]; h.pages = { a: semMarca("a") }; h.storeName = "A&B \"Loja\" <3";
+    const xml = await Feed.getMerchantFeedXml();
+    expect(xml).toContain("<g:brand>A&amp;B &quot;Loja&quot; &lt;3</g:brand>");
+    expect(xml).not.toContain("<g:brand>A&B");
+  });
+  it("o JSON-LD da página só leva brand quando o cadastro tem marca (a marca da loja existe só no arquivo)", () => {
+    const base = { name: "Pixel", slug: "pixel", sku: "P-1", seoTitle: null, seoDescription: null, seoKeywords: null, canonicalUrl: null, shortDescription: null, descriptionHtml: null,
+      updatedAt: new Date(), category: null, images: [], offers: [] };
+    expect(Seo.productJsonLd({ ...base, brand: null }, null, null)).not.toHaveProperty("brand");
+    expect(Seo.productJsonLd({ ...base, brand: { name: "NovaStar" } }, null, null)).toMatchObject({ brand: { "@type": "Brand", name: "NovaStar" } });
   });
 });
 

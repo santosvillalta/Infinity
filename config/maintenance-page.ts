@@ -37,6 +37,20 @@ export const MAINTENANCE_STEPS = [
 
 export const WARRANTY_TEXT = "90 dias de garantia no serviço, conforme a lei.";
 
+/**
+ * Título e descrição de SEO da /manutencao (`<title>` e `description` do Google). Fonte única: a página e os testes leem daqui.
+ * Título: decisão D-10 do dono (o diagnóstico conta DEPOIS que o painel chega) — guardada por teste. Era 99 caracteres RENDERIZADOS (77 + sufixo da loja); o dono disse "sim" a encurtar
+ * (chat, 01/11/2026) e a revisão do #204 mostrou que a versão de 66 ainda renderizava 88 → agora 56, absoluto (sem sufixo). A descrição fica com "painel de LED" por extenso.
+ * Descrição (até 155 caracteres): só fatos que a própria página afirma (cidades conforme a agenda, diagnóstico depois que o painel chega,
+ * 90 dias de garantia NO SERVIÇO). Sem "no local", prazo de reparo, preço nem "7 dias".
+ */
+export const MAINTENANCE_SEO = {
+  title: "Manutenção de LED: diagnóstico depois que o painel chega",
+  /** Título ABSOLUTO: sem isso o modelo do layout acrescenta " | Infinity Technology" (+22) e o título renderizado passaria de 60. */
+  absoluteTitle: true as boolean,
+  description: "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia no serviço.",
+} as const;
+
 /** Mensagens prontas do WhatsApp (sem dado pessoal: o cliente escreve o resto). */
 export const planMessage = (name: string) => `Olá! Quero uma proposta do pacote ${name} de manutenção preventiva para o meu painel de LED.`;
 export const MAINTENANCE_WHATSAPP = "Olá! Quero falar sobre a manutenção do meu painel de LED.";

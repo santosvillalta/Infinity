@@ -159,13 +159,14 @@ Hoje o painel permite mudar o *slug* de um produto, mas **não existe tabela de 
 - **Risco:** o Google pode reescrever o título por conta própria (é normal) e a mudança só aparece depois do próximo rastreamento. Nada é irreversível.
 - **Rollback:** reverter o commit do PR (volta ao título/descrição/sitemap de antes). Não há dado a desfazer.
 
-## 12. PR-M (Arq 20) — página de Manutenção: título, descrição, migalhas e cache de títulos
+## 12. PR-M (Arq 20) — página de Manutenção: descrição, cache de títulos e (retirada) migalha
 
 - **O que muda:** descrição da `/manutencao` em até 155:
-  "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia." — só fatos que a própria página já afirma
+  "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia no serviço." — só fatos que a própria página já afirma
   (`config/maintenance-page.ts`). **Não** diz "no local", "presencial", prazo de reparo, preço, "7 dias" nem certificado: o texto sobre atendimento presencial espera a resposta do dono (preventiva, reparo avulso ou os dois).
-  `BreadcrumbList` Início › Manutenção no JSON-LD. A lista de títulos publicados ganha cache de 60 s (§11).
-- **Título NÃO mudou (de propósito):** continua "Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega" (99 caracteres; o Google corta). A frase "depois que o painel chega" é a decisão D-10 do dono e há teste que a exige no título (`maintenance-jsonld.test.ts`). Para encurtar é preciso o "sim" dele; opção a propor: "Manutenção de painel de LED: diagnóstico depois que o painel chega" (66).
+  A lista de títulos publicados ganha cache de 60 s (§11). ~~`BreadcrumbList` Início › Manutenção~~: **retirada** no PR seguinte (r195 M1): a página não desenha migalha e o Google pede que o dado estruturado reflita o que está visível; página de 1º nível não perde nada (o resultado já mostra `infinityled.com.br › manutencao`).
+  Título e descrição ficam em `MAINTENANCE_SEO` (`config/maintenance-page.ts`), a mesma fonte da página e dos testes (que agora testam o resultado de `pageMetadata`, não o texto do código). A descrição passa a dizer "90 dias de garantia **no serviço**" (r195 B1), como a página.
+- **Título encurtado com o "sim" do dono (01/11/2026):** de "Manutenção de painéis de LED — diagnóstico em horas depois que o painel chega" (**99 caracteres renderizados**: 77 + o sufixo " | Infinity Technology"; o Google corta) para **"Manutenção de LED: diagnóstico depois que o painel chega"** (**56, absoluto, sem sufixo**). Na primeira tentativa (66 caracteres) a revisão do #204 mostrou que o título renderizado ainda tinha 88; por isso o 56 e o teste agora mede o título final. "Painel de LED" por extenso fica na descrição e no restante da página. A frase "depois que o painel chega" é a decisão D-10 do dono e continua exigida por teste (`seo.service.test.ts` e `maintenance-jsonld.test.ts`).
 - **Fora deste PR:** o bloco "Precisa de ajuda para instalar ou consertar?" nas páginas de produto e categoria (toca `product-view`/vitrine do Arq 18) e os guias (PR-D, com captura para o "sim").
 - **Impacto e rollback:** só `<head>` e JSON-LD de uma página e uma leitura com cache; sem migration, sem tela, sem banco gravado. Reverter o commit volta ao título/descrição anteriores.
 
