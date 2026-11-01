@@ -94,7 +94,13 @@ um produto sob encomenda já é "Sob encomenda" sem estoque, então não muda.
 
 ## Rollback
 
-1. Reverter o commit (código).
+**Ordem obrigatória (B-2 da revisão do #188): reverter o DEPLOY antes de qualquer `down.sql`.** O código desta versão lê a coluna
+`stock_reservations.allow_backorder` em SQL cru; tirar a coluna com o código novo no ar quebra o pagamento. Se o acompanhamento
+(`20261101130000_backorder_sale_exact_reservation`, `docs/04-pagamentos/ARQ18_ACOMPANHA_188.md`) estiver aplicado, o `down.sql` dele vem
+antes do daqui. O `DROP COLUMN` apaga a marca das reservas (reconstruível pela configuração atual do produto, menos para reserva vendida
+com a encomenda ligada e depois desligada).
+
+1. Reverter o commit (código) e publicar.
 2. Voltar os triggers e tirar a marca da reserva: `docs/rollback/20261101120000_backorder_sale_negative.down.sql` (ensaiado num banco `_test`, log em
    `docs/evidence/arq13f-encomenda/`). Linhas já gravadas com saldo negativo continuam válidas (o trigger só olha INSERT); com o trigger
    antigo de volta, o produto negativo só aceita entradas até voltar a zero, e um novo pagamento de encomenda volta a falhar como hoje.
