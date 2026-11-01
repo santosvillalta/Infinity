@@ -5,7 +5,7 @@
 export type MerchantFeedConfig = {
   /**
    * Produto SEM marca no cadastro: `"none"` não envia marca (o Google pode reprovar o item); `"store"` envia o nome da loja como marca.
-   * **Decisão do dono (chat, 2/11/2026): `"store"`** — os produtos sem marca no cadastro (hoje 4) saem com o nome da loja como marca; o cadastro não é alterado e o JSON-LD da página segue sem `brand`.
+   * **Decisão do dono (chat, 01/11/2026): `"store"`** — os produtos sem marca no cadastro saem com o nome da loja (`store.name`) como marca; o cadastro não é alterado e o JSON-LD da página só leva `brand` quando o cadastro tem marca.
    */
   brandFallback: "none" | "store";
   /**

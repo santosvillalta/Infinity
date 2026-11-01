@@ -11,7 +11,7 @@
 1. **O arquivo está no ar.** Abra no navegador `https://infinityled.com.br/feeds/google-merchant.xml`. Deve aparecer um texto longo (XML) com os produtos. Confira 2 ou 3 preços ali com os da loja: **têm que ser iguais** (o arquivo repete o preço da página). Se aparecer "Feed indisponível" ou uma lista vazia, **pare** e avise.
 2. **Use a conta Google da empresa** (a mesma do Search Console), de preferência uma só da loja.
 3. **Search Console verificado** para `infinityled.com.br` (isso economiza o passo 3 abaixo). Se ainda não estiver: abra `search.google.com/search-console` com a conta da empresa → *Adicionar propriedade* → **Domínio** → `infinityled.com.br` → copie o texto `google-site-verification=…` → no Cloudflare: *DNS → Registros → Adicionar registro* → tipo **TXT**, nome `@`, conteúdo = o texto copiado → salvar → voltar e clicar **Verificar**. Depois, em *Sitemaps*, envie `sitemap.xml`.
-4. **Confira o frete e a devolução da loja ANTES** (situação em 2/11/2026: a página de trocas já diz **7 dias corridos do recebimento, com postagem paga pela loja e valor integral devolvido, inclusive o frete**; a página de envio diz que o frete é **cotado por CEP pelo Melhor Envio** e **não** fala em frete grátis — o dono vai configurar o frete grátis a partir de R$ 150,00 no painel) (o Google vai repetir o que você disser; o cliente precisa encontrar o mesmo no site):
+4. **Confira o frete e a devolução da loja ANTES.** O Google vai repetir o que você disser; o cliente precisa encontrar o mesmo no site. Situação em 01/11/2026: a página de trocas já diz **7 dias corridos do recebimento, com postagem paga pela loja e valor integral devolvido, inclusive o frete**; a página de envio diz que o frete é **cotado por CEP pelo Melhor Envio** e **não** fala em frete grátis.
    - Painel → **Frete** (`/admin/frete`) → campo *Frete grátis a partir de (R$)*. Se estiver **vazio**, a loja **não** dá frete grátis, e você **não** pode anunciar "frete grátis" no Google. Se for usar "a partir de R$ 150,00", o campo tem que estar com **150,00** e a tabela própria ligada. **Atenção:** quando o Melhor Envio cota o CEP, a tabela própria não é usada e **não há frete grátis**; nesse caso o Google mostraria "grátis" e o carrinho cobraria. Nesse caso, **não anuncie frete grátis** no Google (use só a tabela/valor do passo 5).
    - Abra `https://infinityled.com.br/institucional/trocas` e leia: deve dizer **7 dias** e como a devolução funciona. O que você disser no Google tem que ser igual a essa página.
 5. Tenha à mão as decisões marcadas **[a confirmar]**: frete abaixo de R$ 150, prazos de manuseio e entrega (passo 5).
@@ -19,7 +19,7 @@
 ## Passo 1 — Criar a conta
 1. Abra `merchants.google.com` e entre com a conta da empresa. Clique em **Começar** (ou **Criar conta**).
 2. **Nome da empresa:** `Infinity Technology`. **País:** Brasil. **Fuso horário:** Brasília.
-3. **Endereço da empresa:** o Google pede um endereço comercial para verificar a empresa. Use o **endereço do CNPJ**. Se a tela perguntar se pode mostrar o endereço ao público, **escolha não mostrar** (a rua é a sua casa; decisão do dono em 2/11/2026: **prefere não divulgar**). Se não houver essa opção, **pare e me mande a captura** antes de salvar.
+3. **Endereço da empresa:** o Google pede um endereço comercial para verificar a empresa. Use o **endereço do CNPJ**. O dono aceitou (01/11/2026) que o endereço da empresa seja público ("pode ser o endereço da minha casa mesmo"); se a tela perguntar se pode mostrá-lo ao público, a escolha é sua — se preferir esconder, o Google aceita "negócio com área de atendimento". Se não houver essa opção, **pare e me mande a captura** antes de salvar.
 4. Leia e aceite os **Termos de Serviço** (a aceitação é sua; eu não aceito por você).
 
 ## Passo 2 — Contato de atendimento
@@ -42,12 +42,12 @@
 
 | Valor do pedido | Frete |
 |---|---|
-| a partir de R$ 150,00 | **NÃO ANUNCIE por enquanto.** O dono configurou "Frete grátis a partir de" = 150,00 em `/admin/frete` e, ao testar um pedido, o frete grátis **não apareceu** (2/11/2026). Motivo no código (`shipping.service.ts`): o **Melhor Envio vem primeiro**; só se ele não responder entra a tabela própria — e o frete grátis só existe na tabela própria. Enquanto o Melhor Envio cotar o CEP, nunca há frete grátis. Até a coordenação resolver (veja "Decisão pendente" abaixo), deixe a linha de R$ 150 **fora** do Google. |
-| abaixo de R$ 150,00 | **Varia por região** (resposta do dono, 2/11/2026) → use a **tabela por região** abaixo. Valores: **[a confirmar]** |
+| a partir de R$ 150,00 | **NÃO ANUNCIE por enquanto.** O dono configurou "Frete grátis a partir de" = 150,00 em `/admin/frete` e, ao testar um pedido, o frete grátis **não apareceu** (01/11/2026). **Decisão do dono (01/11/2026): a loja pagará até R$ 30,00 de frete nos pedidos acima do mínimo e o cliente paga a diferença** — não é "frete grátis" para todo pedido; quem implementa é outro Arquiteto, com número de risco próprio. Motivo no código (`shipping.service.ts`): o **Melhor Envio vem primeiro**; só se ele não responder entra a tabela própria — e o frete grátis só existe na tabela própria. Enquanto o Melhor Envio cotar o CEP, nunca há frete grátis. **Só anuncie depois que a mudança estiver no servidor e testada no carrinho**; então atualizamos esta tabela (e o texto tem de dizer "frete subsidiado em até R$ 30,00", não "grátis"). |
+| abaixo de R$ 150,00 | **Varia por região** (resposta do dono, 01/11/2026) → use a **tabela por região** abaixo. Valores: **[a confirmar]** |
 
-> **Decisão pendente (frete grátis):** para ter frete grátis a partir de R$ 150 existem três caminhos, e quem escolhe é o dono com a coordenação (mexe em checkout e em dinheiro, então vira PR próprio com revisão): (a) **aplicar o frete grátis também sobre a cotação do Melhor Envio** (a loja paga a transportadora nos pedidos acima de R$ 150: some da sua margem); (b) **usar só a tabela própria por região** (é o que o dono descreveu: "varia por região"; o frete grátis passa a funcionar, e o valor é fixo por região, parecido com o que o Google aceita); (c) **manter o Melhor Envio sem frete grátis** (e não anunciar "grátis" em lugar nenhum). Em qualquer caminho, o Google tem que mostrar o que o carrinho cobra.
+> **Frete acima de R$ 150 — decidido (01/11/2026), ainda NÃO implementado:** o dono escolheu aplicar o benefício também sobre a cotação do Melhor Envio: a loja paga **até R$ 30,00** de frete nos pedidos acima do mínimo e o cliente paga a diferença. Isso mexe em checkout e dinheiro, então é um PR próprio de outro Arquiteto (com revisão financeira). Em qualquer caso, o Google tem que mostrar o que o carrinho cobra.
 
-**Tabela por região (preencha no Google *Frete → Tarifa por região/estado*):** o carrinho cota pelo CEP no Melhor Envio; para o Google, use o valor que o carrinho cobra, para um pedido típico (uma peça de uns 200 g), em cada região. Faça assim: no site, ponha um produto no carrinho, digite um CEP de cada região abaixo e anote o menor frete mostrado.
+**Tabela por região (preencha no Google *Frete → Tarifa por região/estado*):** o carrinho cota pelo CEP no Melhor Envio; para o Google, use o valor que o carrinho cobra, para um pedido típico (uma peça de uns 200 g), em cada região. Faça assim: no site, ponha um produto no carrinho, digite um CEP de cada região abaixo e anote o frete da opção **mais barata** que o carrinho mostrar.
 
 | Região | CEP de teste (exemplo) | Frete que o carrinho mostrou (R$) |
 |---|---|---|
@@ -61,12 +61,12 @@
 
 Mande a tabela preenchida (ou a captura do carrinho) e eu confiro antes de você salvar no Google.
 
-> O Google exige um valor fixo ou uma tabela; ele **não calcula pelo CEP** como o carrinho da loja. Se o valor do Google ficar diferente do frete que o carrinho cobra, o cliente vê um valor no Google e outro no site (**limitação conhecida**). Para diminuir a diferença, prefira uma **tabela por região** (o Google aceita) a um valor único, use valores iguais ou um pouco acima do que o carrinho cobra, e **me mostre a tabela antes de salvar**.
+> O Google exige um valor fixo ou uma tabela; ele **não calcula pelo CEP** como o carrinho da loja. Se o valor do Google ficar diferente do frete que o carrinho cobra, o cliente vê um valor no Google e outro no site (**limitação conhecida**). Para diminuir a diferença, prefira uma **tabela por região** (o Google aceita) a um valor único, use valores **iguais** aos da opção mais barata do carrinho (nunca abaixo, para o cliente não pagar mais do que o Google mostrou), e **me mostre a tabela antes de salvar**.
 
 ## Passo 6 — Devolução (7 dias)
 *Configurações → Frete e devoluções → Devoluções → Adicionar política de devolução*:
 - **País:** Brasil. **Prazo para devolver:** **7 dias** (direito de arrependimento, Código de Defesa do Consumidor, art. 49).
-- **Custo da devolução e quando o dinheiro volta:** devolução **sem custo para o cliente** (a loja paga a postagem), e o valor integral — inclusive o frete pago na compra — é devolvido **depois que o produto volta à loja e é conferido** (resposta do dono, 2/11/2026; a página `/institucional/trocas`, versão de 27/10/2026, diz "quando o produto voltar à loja, devolvemos o valor integral" e não menciona a conferência). Se o Google perguntar *quando* o reembolso é feito, escolha "depois de a loja receber o produto". **Sugestão (texto da página é seu, no painel Políticas):** acrescentar "e conferirmos que ele voltou em ordem" para a página dizer o mesmo que você pratica; para o arrependimento de 7 dias a lei é rígida — se quiser condicionar o estorno à conferência, confirme a redação com um contador ou advogado. Se o texto da página mudar, **a página vence**: ajuste aqui para ficar igual. Defeito/dano seguem a garantia (sem o prazo de 7 dias).
+- **Custo da devolução e quando o dinheiro volta:** devolução **sem custo para o cliente** (a loja paga a postagem), e o valor integral — inclusive o frete pago na compra — é devolvido **depois que o produto volta à loja e é conferido** (resposta do dono, 01/11/2026; a página `/institucional/trocas`, versão de 27/10/2026, diz "quando o produto voltar à loja, devolvemos o valor integral" e não menciona a conferência). Se o Google perguntar *quando* o reembolso é feito, escolha "depois de a loja receber o produto". **Sugestão (texto da página é seu, no painel Políticas):** acrescentar "e conferirmos que ele voltou em ordem" para a página dizer o mesmo que você pratica; para o arrependimento de 7 dias a lei é rígida — se quiser condicionar o estorno à conferência, confirme a redação com um contador ou advogado. Se o texto da página mudar, **a página vence**: ajuste aqui para ficar igual. Defeito/dano seguem a garantia (sem o prazo de 7 dias).
 - **Link da política:** `https://infinityled.com.br/institucional/trocas`.
 - Salve.
 
@@ -78,14 +78,14 @@ Mande a tabela preenchida (ou a captura do carrinho) e eu confiro antes de você
 5. **Frequência:** diária, de madrugada (por exemplo 3h), fuso **Brasília**. **Credenciais:** nenhuma (o arquivo é público).
 6. Salve e clique em **Buscar agora** (*Fetch now*). Espere alguns minutos e abra o resultado: deve mostrar **quantos produtos foram lidos** e se houve erro.
 
-> **Marca dos produtos sem marca:** decidido pelo dono em 2/11/2026 — o arquivo envia "Infinity Technology" como marca desses produtos (`brandFallback = store` em `config/seo-feed.ts`). O cadastro da loja não muda.
+> **Marca dos produtos sem marca:** decidido pelo dono em 01/11/2026 — o arquivo envia o **nome da loja** (`store.name`, hoje "Infinity Technology") como marca desses produtos (`brandFallback = store` em `config/seo-feed.ts`). O cadastro da loja não muda.
 
 ## Passo 8 — Ler o diagnóstico e corrigir
 *Produtos → Diagnóstico* (ou *Todos os produtos* → filtro "Com problemas"). O que aparece e o que fazer:
 
 | Aviso do Google | O que significa | Quem resolve |
 |---|---|---|
-| Falta o valor "marca" | produto sem marca | já resolvido: os produtos sem marca saem com o nome da loja como marca (decisão do dono, 2/11/2026). Se ainda reclamar, mande a captura |
+| Falta o valor "marca" | produto sem marca | já resolvido: os produtos sem marca saem com o nome da loja como marca (decisão do dono, 01/11/2026). Se ainda reclamar, mande a captura |
 | "GTIN ausente" | sem código de barras | já enviamos "sem GTIN" (`identifier_exists = no`); se ainda reclamar, me mande a captura |
 | "Valor divergente (rastreamento da página): preço" | o preço do Google é diferente do da página | **me avise na hora** (captura); pode ser promoção que acabou: clique em *Buscar agora* |
 | "Imagem pequena" ou "sem imagem" | foto ruim | **você** sobe foto maior (mínimo 800 px de largura) pelo painel |

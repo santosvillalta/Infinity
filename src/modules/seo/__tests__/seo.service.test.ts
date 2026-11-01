@@ -288,7 +288,7 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
   const meta = () => Seo.pageMetadata({ ...MAINTENANCE_SEO, path: "/manutencao", index: true });
   it("o gerador devolve título, descrição ≤ 155, canonical, Open Graph e indexação", async () => {
     const m = await meta();
-    expect(m.title).toBe(MAINTENANCE_SEO.title);
+    expect(m.title).toEqual({ absolute: MAINTENANCE_SEO.title });
     expect(String(m.description).length).toBeLessThanOrEqual(155);
     expect(m.description).toBe(MAINTENANCE_SEO.description);
     expect(m.alternates?.canonical).toBe("https://infinityled.com.br/manutencao");
@@ -308,10 +308,22 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     const m = await meta();
     expect(JSON.stringify([m.title, m.description])).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
   });
-  it("D-10: o título diz que o diagnóstico conta depois que o painel chega; versão curta aprovada pelo dono (2/11/2026), até 70 caracteres", () => {
+  it("D-10: o título diz que o diagnóstico conta depois que o painel chega", () => {
     expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
-    expect(MAINTENANCE_SEO.title).toBe("Manutenção de painel de LED: diagnóstico depois que o painel chega");
-    expect(MAINTENANCE_SEO.title.length).toBeLessThanOrEqual(70);
+  });
+  it("A1 (r204): o título RENDERIZADO tem até 60 caracteres — absoluto, sem o sufixo da loja que o modelo do layout acrescentaria", async () => {
+    const m = await meta();
+    expect(m.title).toEqual({ absolute: "Manutenção de LED: diagnóstico depois que o painel chega" });
+    const rendered = (m.title as { absolute: string }).absolute;
+    expect(rendered.length).toBeLessThanOrEqual(Seo.TITLE_MAX);
+    expect((m.openGraph as { title: string }).title).toBe(rendered);                     // o compartilhamento também sem sufixo
+    expect((m.twitter as { title: string }).title).toBe(rendered);
+    // sem o absoluteTitle o layout renderizaria "<título> | Infinity Technology" — foi exatamente o erro das 88 letras
+    const semAbsoluto = await Seo.pageMetadata({ title: MAINTENANCE_SEO.title, path: "/manutencao", index: true });
+    const layoutTemplate = readFileSync("src/app/layout.tsx", "utf8").match(/template: `%s \| \$\{storeDefaults\.name\}`/);
+    expect(layoutTemplate).not.toBeNull();                                               // o modelo existe: título sem "absolute" ganha o sufixo
+    expect(semAbsoluto.title).toBe(MAINTENANCE_SEO.title);
+    expect(MAINTENANCE_SEO.title.length + " | Infinity Technology".length).toBeGreaterThan(Seo.TITLE_MAX);
   });
 });
 
