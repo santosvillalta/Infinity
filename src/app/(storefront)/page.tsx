@@ -5,6 +5,7 @@ import { searchExamples, storefrontHome } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalog.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
+import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
 import { TileGrid } from "@/components/store/product-tile";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { homeCategoryView, pickSection, portfolioCaseView, tileFromCard } from "@/components/store/home-content";
@@ -81,8 +82,9 @@ export default async function HomePage() {
               className="inline-flex min-h-9 items-center rounded-full border border-st-line bg-st-bg px-3 text-st-ink transition-colors hover:border-st-ink">{q}</Link>)}
           </div>
         </div>
-        {/* No celular a arte sai do hero para as categorias e produtos subirem; a manutenção tem a sua própria. */}
-        <LedPanelArt id="arte-hero" className="mx-auto hidden w-full max-w-lg sm:block lg:max-w-none" />
+        {/* O ∞ da marca acendendo (decoração). No celular a arte sai do hero para as categorias e produtos subirem
+            (HERO_ART_ON_PHONE em hero-logo-light.tsx); a manutenção tem a sua própria. */}
+        <HeroLogoLight className="mx-auto max-w-lg lg:max-w-none" />
       </div>
     </section>
 
