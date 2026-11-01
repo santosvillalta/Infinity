@@ -252,7 +252,7 @@ describe("Etapa 22 — jobs e health", () => {
 
   it("health responde ok com banco e não expõe configuração", async () => {
     const { GET } = await import("@/app/api/health/route");
-    const res = await GET();
+    const res = await GET(new Request("http://127.0.0.1:3000/api/health"));
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ ok: true, db: "ok" });

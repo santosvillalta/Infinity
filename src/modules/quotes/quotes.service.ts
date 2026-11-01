@@ -33,6 +33,7 @@ import { grantMatches, type QuoteAccess } from "./quote-access";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { sendQuoteNoticeEmail } from "@/modules/notifications/notifications.service";
 import { notAnonymized } from "@/lib/anonymized-email";
+import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 /** Transições permitidas do orçamento (espelha o padrão da máquina de estados dos pedidos). */
 export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
@@ -293,6 +294,13 @@ export async function getQuote(user: SessionUser, quoteId: string) {
   return { ...q, number: String(q.number), totals, history, notice: await quoteNoticeState(quoteId, q.sentAt), convertedOrder: q.convertedOrder ? { ...q.convertedOrder, number: String(q.convertedOrder.number) } : null };
 }
 
+/** RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço > 0 e tetos de valor e de unidades da linha. */
+function assertQuoteLineLimits(unitPriceCents: number | null, quantity: number, packQty: number) {
+  if (unitPriceCents == null) return;                                   // vazio = "a precificar" (não é R$ 0,00)
+  const problem = lineLimitProblem({ unitPriceCents, quantity, packQty });
+  if (problem) throw new ValidationError(problem, unitPriceCents <= 0 ? "unitPriceCents" : "quantity");
+}
+
 export const quoteItemInputSchema = z.object({
   offerId: z.string().uuid().optional().nullable(),
   description: z.string().trim().max(200).optional().nullable(),
@@ -354,14 +362,15 @@ const assertItemOf = (opts: QuoteEditOpts, itemQuoteId: string) => { if (opts.qu
 export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
   const input = quoteItemInputSchema.parse(raw);
-  let productId: string | null = null; let description = (input.description ?? "").trim(); let unitPriceCents = input.unitPriceCents ?? null;
+  let productId: string | null = null; let description = (input.description ?? "").trim(); let unitPriceCents = input.unitPriceCents ?? null; let packQty = 1;
   if (input.offerId) {
     const offer = await db.productOffer.findUnique({ where: { id: input.offerId }, include: { product: { select: { id: true, name: true } } } });
     if (!offer) throw new ValidationError("Oferta inexistente.", "offerId");
-    productId = offer.product.id;
+    productId = offer.product.id; packQty = offer.packQty;
     description = description || `${offer.product.name} (${offer.label})`;
     if (unitPriceCents == null) unitPriceCents = (await publicOfferPrice(offer.id))?.unitPriceCents ?? null;
   } else if (description.length < 3) throw new ValidationError("Descreva o item.", "description");
+  assertQuoteLineLimits(unitPriceCents, input.quantity, packQty);
   return db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, quoteId, opts));
     const item = await tx.quoteItem.create({ data: { quoteId, productId, offerId: input.offerId ?? null, description, quantity: input.quantity, unitPriceCents, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, input.quantity) : null } });
@@ -383,6 +392,8 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
     if (!before) throw new NotFoundError("Item do orçamento");   // removido por outra tela enquanto esta esperava
     const quantity = input.quantity ?? before.quantity;
     const unitPriceCents = input.unitPriceCents === undefined ? before.unitPriceCents : input.unitPriceCents;
+    const packQty = before.offerId ? (await tx.productOffer.findUnique({ where: { id: before.offerId }, select: { packQty: true } }))?.packQty ?? 1 : 1;
+    assertQuoteLineLimits(unitPriceCents, quantity, packQty);
     const item = await tx.quoteItem.update({ where: { id: itemId }, data: { quantity, unitPriceCents, description: input.description?.trim() || before.description, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, quantity) : null } });
     await recalcQuote(ref.quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.updated", entityType: "quote", entityId: ref.quoteId, before: { quantity: before.quantity, unitPriceCents: before.unitPriceCents }, after: { quantity, unitPriceCents } }, tx);

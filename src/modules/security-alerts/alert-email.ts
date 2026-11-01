@@ -49,7 +49,8 @@ const OPS_LABEL: Record<string, string> = {
   "ops.webhook_error": "falha nossa ao tratar um aviso do Mercado Pago (ele manda de novo)",
   "ops.shipping_auth_failed": "o Melhor Envio recusou o token (vencido ou apagado?) — o frete caiu para a tabela própria ou a retirada",
   "email.failed": "e-mail ao cliente que não saiu", "checkout_session.create.failed": "o Mercado Pago recusou criar um pagamento no checkout",
-  "backup.offsite.failed": "backup fora do servidor falhou", "ops.backup_config_invalid": "configuração do backup fora do servidor inválida (o backup não roda)", "backup.retention.failed": "limpeza dos backups antigos falhou",
+  "backup.offsite.failed": "backup fora do servidor falhou", "ops.backup_config_invalid": "configuração do backup fora do servidor inválida (o backup não roda)",
+  "ops.worker_stalled": "as tarefas automáticas (worker) ficaram paradas — nesse tempo reservas não expiraram e pagamentos não foram buscados; confira os pedidos aguardando pagamento", "backup.retention.failed": "limpeza dos backups antigos falhou",
 };
 const FIELD_LABEL: Record<string, string> = {
   "store.whatsapp_number": "WhatsApp", "store.email": "E-mail de contato", "store.address": "Endereço", "store.pickup_address": "Endereço de retirada",

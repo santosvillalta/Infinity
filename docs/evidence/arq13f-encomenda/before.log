@@ -1,0 +1,296 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+[e-mail:dev] para=arq13f.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -2)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+[e-mail:dev] para=arq13f.2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -1)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -1)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+[e-mail:dev] para=arq13f.3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 1, movimento -2)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+[e-mail:dev] para=arq13f.4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o estoque reservado foi retirado à mão: pago + exceção de pago sem estoque; nunca negativo
+[e-mail:dev] para=arq13f.5@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o estoque reservado foi retirado à mão: pago + exceção de pago sem estoque; nunca negativo
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 86bbc93d-894c-4755-a0b6-3c7eb1d8e2de (atual 0, movimento -2)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > encomenda DESLIGADA entre o pedido e o pagamento: pago + exceção; o saldo não fica negativo por isso
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > encomenda DESLIGADA entre o pedido e o pagamento: pago + exceção; o saldo não fica negativo por isso
+[e-mail:dev] para=arq13f.6@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > saída manual que deixaria negativo continua recusada, mesmo em produto sob encomenda
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:348:42
+
+  345 return db.$transaction(async (tx) => {
+  346   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  347   const before = await ownStock(tx, input.productId);
+→ 348   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -5)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<worktree>\tests\db\arq13f-encomenda-pagamento.test.ts:130:39
+
+  127   await expect(recordMovement(admin, { productId: produto, type: "out", quantity: 5, note: "x" })).rejects.toThrow(/negativo/);
+  128 });
+  129 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+→ 130   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — a regra do banco (2ª barreira) > venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<worktree>\tests\db\arq13f-encomenda-pagamento.test.ts:131:39
+
+  128 });
+  129 it("venda sem reserva negativa é recusada; venda de reserva de produto SEM encomenda também", async () => {
+  130   await expect(db.inventoryMovement.create({ data: { productId: produto, type: "sale", quantity: -999 } })).rejects.toThrow(/negativo/);
+→ 131   await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 86bbc93d-894c-4755-a0b6-3c7eb1d8e2de (atual 0, movimento -999)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts (8 tests | 6 failed) 14670ms
+   × Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento 1085ms
+     → expected '\nInvalid `tx.inventoryMovement.creat…' to be null
+   × Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa 467ms
+     → expected PrismaClientUnknownRequestError{ …(5) } to be null
+   × Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois 471ms
+     → expected '\nInvalid `tx.inventoryMovement.creat…' to be null
+   × Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque 514ms
+     → expected 1 to be +0 // Object.is equality
+   × Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o estoque reservado foi retirado à mão: pago + exceção de pago sem estoque; nunca negativo 836ms
+     → expected PrismaClientUnknownRequestError{ …(5) } to be null
+   × Arq13-f — pedido sob encomenda pago no site > encomenda DESLIGADA entre o pedido e o pagamento: pago + exceção; o saldo não fica negativo por isso 978ms
+     → expected +0 to be 1 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 0 + encomenda: o pagamento aprovado confirma o pedido (pago) e grava o pagamento
+AssertionError: expected '\nInvalid `tx.inventoryMovement.creat…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\\src\\modules\\inventory\\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: \"23514\", message: \"Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -2)\", severity: \"ERROR\", detail: None, column: None, hint: None }), transient: false })"
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:73:37
+     71|     expect((await getStock(produto)).onHand).toBe(0);
+     72|     const r = await pedidoPago(2);
+     73|     expect(r.erro?.message ?? null).toBeNull();                       …
+       |                                     ^
+     74|     expect((await db.payment.findUniqueOrThrow({ where: { id: r.paymen…
+     75|     expect((await db.order.findUniqueOrThrow({ where: { id: r.orderId …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > idempotente: o mesmo aviso de novo não dá uma segunda baixa
+AssertionError: expected PrismaClientUnknownRequestError{ …(5) } to be null
+
+- Expected: 
+null
+
++ Received: 
+[PrismaClientUnknownRequestError: 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 0, movimento -1)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })]
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:82:39
+     80|     const r = await pedidoPago(1);
+     81|     const antes = (await getStock(produto)).onHand;
+     82|     expect(await aprova(r.paymentId)).toBeNull();
+       |                                       ^
+     83|     expect((await getStock(produto)).onHand).toBe(antes);
+     84|     expect(await db.inventoryMovement.count({ where: { type: "sale", n…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > estoque 1 e pede 2: pago; saldo −1; auditoria da venda sob encomenda com saldo antes e depois
+AssertionError: expected '\nInvalid `tx.inventoryMovement.creat…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\\src\\modules\\inventory\\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: \"23514\", message: \"Estoque físico ficaria negativo para o produto afc0426b-3bbb-4342-b5d0-00ab0d182442 (atual 1, movimento -2)\", severity: \"ERROR\", detail: None, column: None, hint: None }), transient: false })"
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:89:37
+     87|     await recordMovement(admin, { productId: produto, type: "in_", qua…
+     88|     const r = await pedidoPago(2);
+     89|     expect(r.erro?.message ?? null).toBeNull();
+       |                                     ^
+     90|     expect((await getStock(produto)).onHand).toBe(-1);
+     91|     const a = await db.auditLog.findFirst({ where: { action: "inventor…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > reserva VENCIDA e pago tarde (Pix): realoca e fica pago, sem exceção falsa de estoque
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:99:80
+     97|     expect(await aprova(r.paymentId)).toBeNull();
+     98|     expect((await db.order.findUniqueOrThrow({ where: { id: r.orderId …
+     99|     expect(await db.paymentException.count({ where: { orderId: r.order…
+       |                                                                                ^
+    100|     expect(await db.stockReservation.count({ where: { orderId: r.order…
+    101|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > SEM encomenda e o estoque reservado foi retirado à mão: pago + exceção de pago sem estoque; nunca negativo
+AssertionError: expected PrismaClientUnknownRequestError{ …(5) } to be null
+
+- Expected: 
+null
+
++ Received: 
+[PrismaClientUnknownRequestError: 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>\src\modules\inventory\inventory.service.ts:318:34
+
+  315 const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+  316   SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+  317 for (const r of active) {
+→ 318   await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 86bbc93d-894c-4755-a0b6-3c7eb1d8e2de (atual 0, movimento -2)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })]
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:105:39
+    103|     const r = await pedido(ofertaComum, 2, "comum");
+    104|     await recordMovement(admin, { productId: comum, type: "out", quant…
+    105|     expect(await aprova(r.paymentId)).toBeNull();                     …
+       |                                       ^
+    106|     expect((await db.payment.findUniqueOrThrow({ where: { id: r.paymen…
+    107|     expect((await db.order.findUniqueOrThrow({ where: { id: r.orderId …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/arq13f-encomenda-pagamento.test.ts > Arq13-f — pedido sob encomenda pago no site > encomenda DESLIGADA entre o pedido e o pagamento: pago + exceção; o saldo não fica negativo por isso
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/arq13f-encomenda-pagamento.test.ts:119:110
+    117|       expect(await aprova(r.paymentId)).toBeNull();
+    118|       expect((await db.order.findUniqueOrThrow({ where: { id: r.orderI…
+    119|       expect(await db.paymentException.count({ where: { orderId: r.ord…
+       |                                                                                                              ^
+    120|       expect((await getStock(produto)).onHand).toBe(base);
+    121|     } finally { await db.product.update({ where: { id: produto }, data…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+   Start at  14:10:46
+   Duration  25.65s (transform 4.22s, setup 79ms, collect 9.84s, tests 14.67s, environment 0ms, prepare 463ms)
+

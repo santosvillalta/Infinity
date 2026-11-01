@@ -9,6 +9,7 @@ import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.ser
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
 import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
+import { listZeroedOffers } from "@/modules/pricing/pricing.service";
 import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 import { requiresMfa } from "@/modules/auth/admin-security-rules";
 import { readdirSync } from "node:fs";
@@ -340,10 +341,13 @@ async function catalogChecks(): Promise<Check[]> {
   const semMedidas = vendaveis.filter((p) => !p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm).map((p) => p.sku);
   const semEstoque = vendaveis.filter((p) => p.stockOnHandCached <= 0 && !p.allowBackorder).map((p) => p.sku);
   const prontos = vendaveis.filter((p) => p.status === "active" && p.channelPrices.length && p.images.length && (p.shortDescription || p.descriptionHtml) && p.weightGrams && p.heightMm && p.widthMm && p.lengthMm && (p.stockOnHandCached > 0 || p.allowBackorder));
+  const zerados = await listZeroedOffers();   // M-3 (revisão do #184): o que o piso de preço tirou da venda
   const lista = (xs: string[]) => (xs.length ? xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "") : "");
   return [
     { id: "CATALOG_READY", area: "catálogo", label: "Produtos prontos para vender", status: prontos.length > 0 ? "READY" : "BLOCKED", detail: prontos.length > 0 ? `${prontos.length} produto(s) com preço, estoque, foto, descrição e medidas` : `nenhum produto ativo comercialmente completo (ativos: ${ativos.length}, rascunhos: ${candidatos.length - ativos.length})`, ref: "B16/B12/A2/A8" },
     { id: "CATALOG_PRICES", area: "catálogo", label: "Preços do site", status: semPreco.length ? "WARNING" : "READY", detail: semPreco.length ? `${semPreco.length} produto(s) sem preço: ${lista(semPreco)}` : "todos os produtos têm preço", ref: "B16" },
+    { id: "CATALOG_ZERO_PRICES", area: "catálogo", label: "Preços zerados (fora da venda)", status: zerados.length ? "WARNING" : "READY",
+      detail: zerados.length ? `${zerados.length} opção(ões) com preço final R$ 0,00, fora da venda (sob consulta): ${lista([...new Set(zerados.map((z) => z.sku))])} — ${zerados.some((z) => z.reason === "promotion") ? "promoção maior que o preço (ajuste o preço ou a promoção)" : "preço gravado em zero (defina o preço)"}` : "nenhuma", ref: "R-179" },
     { id: "CATALOG_STOCK", area: "catálogo", label: "Estoque físico", status: semEstoque.length ? "WARNING" : "READY", detail: semEstoque.length ? `${semEstoque.length} sem estoque físico: ${lista(semEstoque)}` : "ok", ref: "A8" },
     { id: "CATALOG_IMAGES", area: "catálogo", label: "Fotos e descrições", status: semFoto.length || semDescricao.length ? "WARNING" : "READY", detail: [semFoto.length ? `${semFoto.length} sem foto: ${lista(semFoto)}` : "", semDescricao.length ? `${semDescricao.length} sem descrição: ${lista(semDescricao)}` : ""].filter(Boolean).join(" · ") || "ok", ref: "B12" },
     { id: "CATALOG_DIMENSIONS", area: "frete", label: "Peso e medidas para frete", status: semMedidas.length ? "WARNING" : "READY", detail: semMedidas.length ? `${semMedidas.length} sem medidas: ${lista(semMedidas)}` : "ok", ref: "A2" },
@@ -424,6 +428,23 @@ async function legalChecks(): Promise<Check[]> {
     { id: "LEGAL_POLICIES", area: "legal", label: "Políticas publicadas (CDC/LGPD)", status: politicas.length ? "BLOCKED" : "READY", detail: politicas.length ? `faltam: ${politicas.join(", ")}` : "ok", ref: "C2/C3" },
     { id: "CONTACT_EMAIL", area: "legal", label: "E-mail de contato da loja", status: realSetting(email) ? "READY" : "WARNING", detail: realSetting(email) ? "definido" : "ausente" },
   ];
+}
+
+/**
+ * RG-10 (R-185; ALERTAS_SEGURANCA_EMAIL.md §10): o worker está vivo? Batimento velho = reservas que não expiram, pagamentos que não são
+ * buscados e alertas que não saem. Velho → BLOQUEADO em produção (AVISO fora); nenhum batimento → AVISO só em produção (dev e testes não
+ * têm worker).
+ */
+async function workerHeartbeatCheck(env: Env): Promise<Check> {
+  const base = { id: "WORKER_HEARTBEAT", area: "operação", label: "Worker (tarefas automáticas) vivo", ref: "R-185" } as const;
+  const { heartbeatMaxMinutes, heartbeatState, lastHeartbeat } = await import("./worker-heartbeat");
+  const last = await lastHeartbeat();
+  const state = heartbeatState(last, new Date(), env);
+  const max = heartbeatMaxMinutes(env);
+  if (state === "ok") return { ...base, status: "READY", detail: `último batimento há ${Math.max(0, Math.round((Date.now() - last!.getTime()) / 60_000))} min (prazo ${max} min)` };
+  if (state === "unknown") return { ...base, status: isProductionRuntime(env) ? "WARNING" : "READY", detail: "nenhum batimento registrado ainda — o worker nunca rodou com esta versão? (infinity-compose ps worker)" };
+  return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING",
+    detail: `o último batimento foi há ${Math.round((Date.now() - last!.getTime()) / 60_000)} min (prazo ${max} min): o worker está parado ou travado — reservas não expiram e pagamentos não são buscados (infinity-compose logs --tail 50 worker)` };
 }
 
 /** R-23: sem o e-mail de avisos do dono, os alertas de segurança (login errado, estorno, papéis, dados da Empresa) não saem. */
@@ -529,7 +550,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env), await workerHeartbeatCheck(env));
     const google = await googleSignInPolicyCheck(env);
     if (google) checks.push(google);
   } catch {
