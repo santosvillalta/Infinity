@@ -18,9 +18,9 @@ o número quando é pequeno (≤ teto) — e aí ele é justamente o que o clien
 - *Mandar sempre o número real e só esconder o texto*: o número fictício ficaria visível no código da página (inspecionar) — não resolve o problema.
 - *Mandar um teto "arredondado/em faixas"*: ainda vaza uma ordem de grandeza e complica; o dono pediu "Em estoque".
 
-**Consequência (aceita, a mais segura):** acima do teto o navegador não conhece o estoque real, então o "+" não para sozinho. Quem digitar mais que o real recebe a recusa de
-sempre do servidor (`assertAddable`: "Só temos estoque para N…" — a mensagem de recusa ainda traz o número real para quem insistir passar do estoque; é uma tentativa ativa,
-não aparece na navegação normal). Para não gerar surpresas: o carrinho só ajusta sozinho quando o estoque cai para o regime "pouco"; item com quantidade acima do estoque real
+**Consequência (aceita, a mais segura):** acima do teto o navegador não conhece o estoque real, então o "+" não para sozinho. Quem digitar mais que o real recebe a recusa do
+servidor — e, acima do teto, a recusa também NÃO diz o número ("Não temos essa quantidade disponível agora…"; ver a seção "Revisão do #196" abaixo). Só quem tenta valores
+altos e observa as recusas consegue estimar o estoque por tentativa e erro (limite conhecido, aceito). Para não gerar surpresas: o carrinho só ajusta sozinho quando o estoque cai para o regime "pouco"; item com quantidade acima do estoque real
 em regime "muito" fica com o aviso de sempre do carrinho e o botão "Ajustar para N".
 
 ## Impacto e lado seguro

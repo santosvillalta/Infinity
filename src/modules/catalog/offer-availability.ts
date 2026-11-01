@@ -38,12 +38,14 @@ export function maxOrderableQuantity(i: { availableBaseUnits: number; packQty: n
 
 /**
  * O que o público vê do estoque (pedido do dono, 31/10): o dono cadastra um número alto fictício quando não sabe o estoque do fornecedor — mostrá-lo
- * ("9.999 disponíveis") engana. Até o teto (`store.stock_display_threshold`, padrão 20) o cliente vê o número real; acima, só "em estoque", e o
- * número NÃO sai do servidor (`maxQuantity` null, `plenty` true). Sem teto de compra (encomenda) não há número nem "em estoque". O servidor continua
- * recusando o que passa do estoque real (`assertAddable`): acima do teto o "+" não para sozinho, quem passar do real recebe a recusa de sempre.
+ * ("9.999 disponíveis") engana. Até o teto (`store.stock_display_threshold`, padrão 20, medido em UNIDADES BASE do produto — `showStockNumber`) o cliente vê
+ * o número real da oferta; acima, só "em estoque", e o número NÃO sai do servidor (`maxQuantity` null, `plenty` true). Sem teto de compra (encomenda) não há
+ * número nem "em estoque". Oferta em que NENHUM pacote cabe (`realMax` 0) mostra 0 (indisponível), nunca "em estoque". O servidor continua recusando o que passa
+ * do estoque real (`assertAddable`): acima do teto o "+" não para sozinho, e a recusa também não diz o número (`SHORTAGE_NO_NUMBER`).
  */
 export function publicStockView(realMax: number | null, availableBaseUnits: number, threshold: number): { maxQuantity: number | null; plenty: boolean } {
   if (realMax == null) return { maxQuantity: null, plenty: false };
+  if (realMax === 0) return { maxQuantity: 0, plenty: false };                       // nenhum pacote desta oferta cabe: "indisponível", nunca "em estoque"
   return showStockNumber(availableBaseUnits, threshold) ? { maxQuantity: realMax, plenty: false } : { maxQuantity: null, plenty: true };
 }
 /**
@@ -57,7 +59,7 @@ export function showStockNumber(availableBaseUnits: number, threshold: number): 
 }
 /** Recusa por falta de estoque SEM número (estoque acima do teto): o valor cadastrado, que pode ser fictício, não aparece. */
 export const SHORTAGE_NO_NUMBER = "Não temos essa quantidade disponível agora. Peça uma quantidade menor ou fale com a equipe.";
-/** Teto padrão do "mostrar o número" (unidades ou pacotes da oferta). Configurável em Painel → Estoque (`store.stock_display_threshold`). */
+/** Teto padrão do "mostrar o número" (unidades base do produto). Configurável em Painel → Estoque (`store.stock_display_threshold`). */
 export const STOCK_DISPLAY_THRESHOLD_DEFAULT = 20;
 
 /** Comprável pela página: tem preço, não é só orçamento e há estoque (ou encomenda permitida). */

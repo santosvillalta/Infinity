@@ -72,6 +72,9 @@ describe("publicStockView — o número só sai quando o estoque do PRODUTO é p
     expect(publicStockView(5, 5, 0)).toEqual({ maxQuantity: null, plenty: true });             // teto 0: nunca mostra número
     expect(publicStockView(5, 5, Number.NaN)).toEqual({ maxQuantity: 5, plenty: false });      // teto inválido cai no padrão (20)
   });
+  it("N-3: pacote MAIOR que o estoque (cabe 0 pacotes) com estoque grande: 0, nunca 'Em estoque' ao lado de 'indisponível'", () => {
+    expect(publicStockView(0, 9_999, 20)).toEqual({ maxQuantity: 0, plenty: false });          // pacote de 10.000 un. com 9.999 em estoque
+  });
   it("showStockNumber é a MESMA regra das recusas do servidor", () => {
     expect([showStockNumber(20, 20), showStockNumber(21, 20), showStockNumber(0, 0), showStockNumber(1, 0)]).toEqual([true, false, true, false]);
   });

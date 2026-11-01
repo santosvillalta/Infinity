@@ -48,11 +48,13 @@ describe("o número só sai quando o estoque é pequeno", () => {
     await recordMovement(admin, { productId: pcb, type: "in_", quantity: 9_994 });          // 5 + 9.994 = 9.999
     const o = await view();
     expect(o).toMatchObject({ maxQuantity: null, plentyInStock: true, purchasable: true });
-    expect(JSON.stringify(await productPageView(slug))).not.toMatch(/9\.?999/);
+    // sem os UUIDs (aleatórios: poderiam conter "9999" por acaso) — o resto do que vai ao navegador não pode ter o número
+    expect(JSON.stringify(await productPageView(slug)).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "")).not.toMatch(/\b9\.?999\b/);
     const t = T(); await Cart.addItem(t, null, pcbOffer, 2);
     const line = (await Cart.getCart(t)).lines[0];
     expect(line).toMatchObject({ maxQuantity: null, plentyInStock: true, purchasable: true });
-    expect(JSON.stringify(line)).not.toMatch(/9999/);
+    // só os campos de estoque da linha (o JSON inteiro tem UUIDs aleatórios)
+    expect(JSON.stringify({ q: line.quantity, max: line.maxQuantity, muito: line.plentyInStock, problemas: line.problems })).not.toMatch(/\b9\.?999\b/);
   });
   it("o servidor continua a defesa final: acima do estoque REAL é recusado (adicionar e alterar), no limite entra", async () => {
     await expect(Cart.addItem(T(), null, pcbOffer, 10_000)).rejects.toThrow(/não está disponível|Só temos|Não temos essa quantidade/);
@@ -96,7 +98,8 @@ describe("revisão do #196 — nenhum número derivado do estoque grande aparece
   it("A-2: com 9.999 unidades cadastradas NENHUMA oferta mostra número — nem '9 pacotes' (1.000) nem '19 pacotes' (500) — e o JSON não traz nenhum derivado", async () => {
     const offers = await pixOffers();
     expect(offers.map((o) => [o.packQty, o.maxQuantity, o.plentyInStock])).toEqual([[100, null, true], [500, null, true], [1000, null, true]]);
-    expect(JSON.stringify(offers)).not.toMatch(/"maxQuantity":(9|19|99)|9.?999/);
+    // só os campos de estoque (os UUIDs aleatórios das ofertas ficam de fora)
+    expect(JSON.stringify(offers.map((o) => ({ pacote: o.packQty, max: o.maxQuantity, muito: o.plentyInStock })))).not.toMatch(/"max":(9|19|99)\b|\b9\.?999\b/);
   });
   it("B-1: a recusa ao adicionar/alterar acima do estoque NÃO diz o número (acima do teto); a mensagem é a genérica", async () => {
     const e1 = await Cart.addItem(T(), null, off100, 100_000).then(() => null, (x: Error) => x);
@@ -104,7 +107,7 @@ describe("revisão do #196 — nenhum número derivado do estoque grande aparece
     const t = T(); await Cart.addItem(t, null, off100, 2);
     const e2 = await Cart.setQuantity(t, off100, 100_000).then(() => null, (x: Error) => x);
     expect(e2?.message).toBe(SHORTAGE_NO_NUMBER);
-    for (const m of [e1?.message, e2?.message]) expect(m).not.toMatch(/d{2,}/);
+    for (const m of [e1?.message, e2?.message]) expect(m).not.toMatch(/\d{2,}/);
   });
   it("A-1: carrinho com quantidade ACIMA do estoque real (estoque ainda grande): o aviso e o 'Ajustar para N' não trazem o número", async () => {
     const t = T(); await Cart.addItem(t, null, off100, 50);                                      // 50 pacotes de 100 = 5.000 un. (cabem em 9.999)
@@ -113,7 +116,8 @@ describe("revisão do #196 — nenhum número derivado do estoque grande aparece
     const prob = line.problems.find((x) => x.code === "insufficient_stock")!;
     expect(prob.message).toBe(SHORTAGE_NO_NUMBER);
     expect(prob.suggestedQuantity).toBeUndefined();
-    expect(JSON.stringify(line)).not.toMatch(/40|4.?000/);
+    // só os campos de texto/quantidade: o JSON inteiro tem UUIDs aleatórios que podem conter "40" por acaso (N-1 da rerrevisão do #196)
+    for (const texto of [prob.message, String(prob.suggestedQuantity), String(line.maxQuantity)]) expect(texto).not.toMatch(/\b(40|4\.?000)\b/);
     expect(line).toMatchObject({ maxQuantity: null, plentyInStock: true });
   });
   it("B-1/A-1 abaixo do teto: a recusa e o aviso do carrinho CONTINUAM com o número (honesto) e a sugestão de ajuste", async () => {
