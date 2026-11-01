@@ -19,7 +19,7 @@
 ## Passo 1 — Criar a conta
 1. Abra `merchants.google.com` e entre com a conta da empresa. Clique em **Começar** (ou **Criar conta**).
 2. **Nome da empresa:** `Infinity Technology`. **País:** Brasil. **Fuso horário:** Brasília.
-3. **Endereço da empresa:** o Google pede um endereço comercial para verificar a empresa. Use o **endereço do CNPJ**. Se a tela perguntar se pode mostrar o endereço ao público, **escolha não mostrar** (a rua é a sua casa). Se não houver essa opção, **pare e me mande a captura** antes de salvar.
+3. **Endereço da empresa:** o Google pede um endereço comercial para verificar a empresa. Use o **endereço do CNPJ**. Se a tela perguntar se pode mostrar o endereço ao público, **escolha não mostrar** (a rua é a sua casa; decisão do dono em 2/11/2026: **prefere não divulgar**). Se não houver essa opção, **pare e me mande a captura** antes de salvar.
 4. Leia e aceite os **Termos de Serviço** (a aceitação é sua; eu não aceito por você).
 
 ## Passo 2 — Contato de atendimento
@@ -42,8 +42,10 @@
 
 | Valor do pedido | Frete |
 |---|---|
-| a partir de R$ 150,00 | **R$ 0,00 (grátis)** — decisão do dono, **[a confirmar] que a loja cumpre**: só vale se `/admin/frete` estiver com *Frete grátis a partir de* = **150,00** e a tabela própria for a usada no checkout (veja a "Antes de começar", item 4). Se não, **não anuncie** |
+| a partir de R$ 150,00 | **NÃO ANUNCIE por enquanto.** O dono configurou "Frete grátis a partir de" = 150,00 em `/admin/frete` e, ao testar um pedido, o frete grátis **não apareceu** (2/11/2026). Motivo no código (`shipping.service.ts`): o **Melhor Envio vem primeiro**; só se ele não responder entra a tabela própria — e o frete grátis só existe na tabela própria. Enquanto o Melhor Envio cotar o CEP, nunca há frete grátis. Até a coordenação resolver (veja "Decisão pendente" abaixo), deixe a linha de R$ 150 **fora** do Google. |
 | abaixo de R$ 150,00 | **Varia por região** (resposta do dono, 2/11/2026) → use a **tabela por região** abaixo. Valores: **[a confirmar]** |
+
+> **Decisão pendente (frete grátis):** para ter frete grátis a partir de R$ 150 existem três caminhos, e quem escolhe é o dono com a coordenação (mexe em checkout e em dinheiro, então vira PR próprio com revisão): (a) **aplicar o frete grátis também sobre a cotação do Melhor Envio** (a loja paga a transportadora nos pedidos acima de R$ 150: some da sua margem); (b) **usar só a tabela própria por região** (é o que o dono descreveu: "varia por região"; o frete grátis passa a funcionar, e o valor é fixo por região, parecido com o que o Google aceita); (c) **manter o Melhor Envio sem frete grátis** (e não anunciar "grátis" em lugar nenhum). Em qualquer caminho, o Google tem que mostrar o que o carrinho cobra.
 
 **Tabela por região (preencha no Google *Frete → Tarifa por região/estado*):** o carrinho cota pelo CEP no Melhor Envio; para o Google, use o valor que o carrinho cobra, para um pedido típico (uma peça de uns 200 g), em cada região. Faça assim: no site, ponha um produto no carrinho, digite um CEP de cada região abaixo e anote o menor frete mostrado.
 
@@ -64,7 +66,7 @@ Mande a tabela preenchida (ou a captura do carrinho) e eu confiro antes de você
 ## Passo 6 — Devolução (7 dias)
 *Configurações → Frete e devoluções → Devoluções → Adicionar política de devolução*:
 - **País:** Brasil. **Prazo para devolver:** **7 dias** (direito de arrependimento, Código de Defesa do Consumidor, art. 49).
-- **Custo da devolução:** **sem custo para o cliente** — conferido em 2/11/2026 na página `/institucional/trocas`: 7 dias corridos do recebimento, código de postagem pago pela loja, valor integral devolvido (inclusive o frete pago na compra). Se o texto dessa página mudar, **a página vence**: ajuste aqui para ficar igual. Defeito/dano seguem a garantia (sem o prazo de 7 dias).
+- **Custo da devolução e quando o dinheiro volta:** devolução **sem custo para o cliente** (a loja paga a postagem), e o valor integral — inclusive o frete pago na compra — é devolvido **depois que o produto volta à loja e é conferido** (resposta do dono, 2/11/2026; a página `/institucional/trocas`, versão de 27/10/2026, diz "quando o produto voltar à loja, devolvemos o valor integral" e não menciona a conferência). Se o Google perguntar *quando* o reembolso é feito, escolha "depois de a loja receber o produto". **Sugestão (texto da página é seu, no painel Políticas):** acrescentar "e conferirmos que ele voltou em ordem" para a página dizer o mesmo que você pratica; para o arrependimento de 7 dias a lei é rígida — se quiser condicionar o estorno à conferência, confirme a redação com um contador ou advogado. Se o texto da página mudar, **a página vence**: ajuste aqui para ficar igual. Defeito/dano seguem a garantia (sem o prazo de 7 dias).
 - **Link da política:** `https://infinityled.com.br/institucional/trocas`.
 - Salve.
 
