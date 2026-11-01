@@ -1,5 +1,5 @@
 /** R-190 — frete grátis com teto, função pura (docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md). Sem banco. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyFreeShipping, validCap, FREE_SHIPPING_CAP_DEFAULT_CENTS } from "../free-shipping";
 import type { ShippingOption } from "../ports/shipping-provider";
 
@@ -41,8 +41,13 @@ describe("applyFreeShipping", () => {
 });
 
 describe("validCap", () => {
-  it("inteiro de 0 a R$ 500,00 vale; o resto vira o padrão (R$ 30,00)", () => {
+  it("inteiro de 0 a R$ 500,00 vale; sem a linha, o padrão (R$ 30,00); gravado fora do formato falha FECHADO (0, sem abatimento) — B-2 da r208", () => {
     expect([validCap(0), validCap(1000), validCap(50_000)]).toEqual([0, 1000, 50_000]);
-    for (const bad of [-1, 50_001, 10.5, "3000", null, undefined, NaN]) expect(validCap(bad)).toBe(FREE_SHIPPING_CAP_DEFAULT_CENTS);
+    expect(validCap(undefined)).toBe(FREE_SHIPPING_CAP_DEFAULT_CENTS);
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      for (const bad of [-1, 50_001, 10.5, "3000", null, NaN]) expect(validCap(bad)).toBe(0);
+      expect(err).toHaveBeenCalledTimes(6);
+    } finally { err.mockRestore(); }
   });
 });

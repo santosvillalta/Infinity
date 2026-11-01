@@ -50,7 +50,7 @@ Onde fica cada número:
 | Clique duplo / retry | idempotência do pedido inalterada (mesma chave → mesmo pedido, sem recobrar frete) |
 | Melhor Envio fora / lento | cai na tabela (como hoje); o abatimento vale igual sobre o valor da tabela |
 | Nenhuma cotação | "a combinar" ou bloqueio, como hoje — **nunca** grátis |
-| Setting com valor estranho (texto, negativo, fracionado) | lida como o padrão (R$ 30,00); o painel só grava inteiro ≥ 0 e ≤ R$ 500,00 |
+| Setting com valor estranho (texto, negativo, fracionado) | **falha fechada** (B-2 da r208): nenhum abatimento e um log `shipping.free_shipping_cap.invalid`; só a linha **ausente** vale o padrão (R$ 30,00). O painel só grava inteiro ≥ 0 e ≤ R$ 500,00 |
 | Teto 0 | nenhum abatimento (frete grátis desligado na prática); o painel avisa |
 | Navegador manda preço de frete | ignorado, como hoje (só o id da opção) |
 | Acesso de outra pessoa | o painel exige `settings.write` + código de confirmação (step-up), com auditoria |
@@ -78,3 +78,11 @@ apagada). O "a partir de" continua no mesmo lugar e volta a valer só na tabela.
   (o frete pago) e o valor enviado ao Checkout Pro.
 - Ajustados ao R-190: `shipping.test.ts` (a tabela só dá o preço da faixa; o grátis vem da cotação da loja), `admin-ops.test.ts` (o frete grátis
   saiu das opções da tabela), `frete-page.test.ts` e `admin-step-up.test.ts` (seção e ação novas).
+
+## 8. Revisão do #208 (`coordenacao/r208-revisao.md`, APROVADO COM RESSALVAS 0/0/2/6) — acompanhamento
+- **M-1:** os logs `docs/evidence/r190/*.log` entraram no PR (`git add -f`; `*.log` é ignorado pelo Git).
+- **M-2:** decisões confirmadas pelo dono (registro no PR): telas, tabela própria com teto e "a partir de" antes do cupom.
+- **B-1 (corrigido):** `setFreeShipping` grava o teto e o "a partir de" numa transação só (`updateSetting` e `saveTable` aceitam a transação de quem chama).
+- **B-2 (corrigido):** teto gravado fora do formato falha fechado (sem abatimento) e deixa log; teste unitário e de banco.
+- **Para depois (anotado no PR):** B-3 (aviso na revisão quando o cupom de frete grátis não vale porque a opção já é grátis pelo teto), B-4 (página do produto cota só com o subtotal daquele item — conservador), B-5 (testes de `freeAboveCents` malformado e da action), B-6 (`quotedCents` agora é a diferença depois do abatimento; o cotado fica em `fullPriceCents`).
+- Provas: `docs/evidence/r190/r208-baixas-after.log`.

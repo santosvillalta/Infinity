@@ -16,8 +16,16 @@ export const FREE_SHIPPING_CAP_MAX_CENTS = 50_000;
 
 export type FreeShippingPolicy = { freeAboveCents: number | null; capCents: number };
 
-/** Teto válido (inteiro de 0 ao máximo); qualquer outra coisa gravada vale o padrão. */
-export const validCap = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= FREE_SHIPPING_CAP_MAX_CENTS ? v : FREE_SHIPPING_CAP_DEFAULT_CENTS);
+/**
+ * Teto gravado → centavos. Linha AUSENTE (`undefined`) = o padrão (decisão do dono); valor gravado fora do formato (texto, fracionado, negativo,
+ * acima do máximo) falha FECHADO: 0, a loja não abate nada (B-2 da revisão do #208 — em dinheiro, na dúvida, não paga).
+ */
+export function validCap(v: unknown): number {
+  if (v === undefined) return FREE_SHIPPING_CAP_DEFAULT_CENTS;
+  if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= FREE_SHIPPING_CAP_MAX_CENTS) return v;
+  console.error(JSON.stringify({ level: "error", event: "shipping.free_shipping_cap.invalid", key: FREE_SHIPPING_CAP_KEY, note: "teto do frete grátis fora do formato: sem abatimento até salvar de novo no painel" }));
+  return 0;
+}
 
 /**
  * A política vigente. "A partir de" continua em `shipping_methods.config.freeAboveCents` da tabela própria (onde o painel sempre gravou), lido
@@ -26,7 +34,7 @@ export const validCap = (v: unknown) => (typeof v === "number" && Number.isInteg
 export async function getFreeShippingPolicy(): Promise<FreeShippingPolicy> {
   const [method, cap] = await Promise.all([
     db.shippingMethod.findFirst({ where: { provider: "internal_table" }, select: { config: true } }),
-    getSetting<unknown>(FREE_SHIPPING_CAP_KEY, FREE_SHIPPING_CAP_DEFAULT_CENTS),
+    getSetting<unknown>(FREE_SHIPPING_CAP_KEY, undefined),
   ]);
   const above = (method?.config as { freeAboveCents?: unknown } | null)?.freeAboveCents;
   return { freeAboveCents: typeof above === "number" && Number.isInteger(above) && above >= 1 ? above : null, capCents: validCap(cap) };
