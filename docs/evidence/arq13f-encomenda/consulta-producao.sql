@@ -56,3 +56,8 @@ SELECT o.number AS pedido, o.created_at AS criado_em, o.total_cents AS total_cen
 SELECT count(*) AS produtos_sob_encomenda_publicados FROM products WHERE allow_backorder AND status = 'active' AND deleted_at IS NULL;
 
 ROLLBACK;
+
+-- RESULTADO EM PRODUÇÃO: rodou em 31/10/2026 (Arquiteto 19, autorização escrita do dono, main 59a31be4 no servidor, antes do deploy do
+-- #188): consultas 1 a 4 com 0 linhas (nenhum pedido travado, nenhuma exceção, nenhum aviso do MP com falha); consulta 5 = 0 produtos
+-- publicados sob encomenda — o R-175 não podia ocorrer em produção até alguém ligar a encomenda. A correção entrou no ar com a main
+-- 729e190f em 01/11/2026.

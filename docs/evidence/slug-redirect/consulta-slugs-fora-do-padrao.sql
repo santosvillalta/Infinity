@@ -10,4 +10,6 @@ SELECT 'categoria', slug, length(slug), (slug = lower(slug))
 ORDER BY 1, 2;
 -- resultado vazio = nenhum slug legado fora do padrão: todo item novo-trocado terá histórico.
 --
--- RESULTADO EM PRODUÇÃO: AINDA NÃO RODOU (pendente: Arq 19, com a autorização do dono, antes/no deploy do #187). Anote aqui a data e o resultado.
+-- RESULTADO EM PRODUÇÃO: rodou em 31/10/2026 (Arquiteto 19, autorização escrita do dono, main 59a31be4 no servidor), dentro de
+-- BEGIN TRANSACTION READ ONLY … ROLLBACK: 0 linhas — nenhum slug de produto ou categoria fora do padrão (16 produtos, 15 categorias).
+-- O #187 entrou no ar com a main 729e190f em 01/11/2026.
