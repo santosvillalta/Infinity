@@ -1,0 +1,5 @@
+ ✓ tests/db/pickup-express-checkout.test.ts (24 tests) 16078ms
+ ✓ src/modules/pickup-express/__tests__/model.test.ts (28 tests) 541ms
+ ✓ tests/db/pickup-express-status.test.ts (3 tests) 5969ms
+ Test Files  3 passed (3)
+      Tests  55 passed (55)

@@ -1,0 +1,9 @@
+   × lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /const keep = \{ q: sp\.q, status: sp\…/
+ Test Files  1 failed | 74 passed (75)
+      Tests  1 failed | 870 passed | 99 skipped (970)
+
+Rodada final: 75 arquivos, 870 passaram, 99 pulados, 1 falhou (orders-list-period: ordem dos filtros em `keep`).
+Depois da correção, nova rodada só do afetado: orders-list-period, risk-register, evidence-local-paths e pickup-express-collect: 45 de 45.
