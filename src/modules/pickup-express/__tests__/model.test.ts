@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "../model";
+import { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupRegionLine, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "../model";
 
 const SECRET = "s".repeat(32);
 const box = (weightGrams: number | null, side = 300, quantity = 1) => ({ weightGrams, heightMm: 100, widthMm: 100, lengthMm: side, quantity });
@@ -108,12 +108,16 @@ describe("isolamento do módulo (§7.6): fora dele, só a porta de entrada `@/mo
 
 describe("textos da parte B", () => {
   const f = { complete: true, inStock: true, missingItem: null, stockItem: null };
+  it("região: artigo padrão e o que o dono escrever", () => {
+    expect(pickupRegionLine("Jabaquara")).toBe("Retirada na região do Jabaquara, São Paulo/SP");
+    expect(pickupRegionLine("da Vila Mariana")).toBe("Retirada na região da Vila Mariana, São Paulo/SP");
+  });
   it("mensagem do WhatsApp: nº do pedido e espaço para o link; nunca código", () => {
     const t = pickupWhatsappText("1234");
     expect(t).toContain("pedido nº 1234"); expect(t).toContain("[cole aqui o link]"); expect(t).not.toMatch(/\d{6}/); expect(t).not.toMatch(/código/i);
   });
   it("opção: aberta com prazo; perto de fechar e fechada dizem quando retirar; sem dia aberto, nada", () => {
-    expect(pickupOptionText(sp("2026-11-02T10:00:00"))).toEqual({ closed: false, note: "Pronto em até 60 min depois do pagamento · hoje até 18h · São Paulo (capital)" });
+    expect(pickupOptionText(sp("2026-11-02T10:00:00"))).toEqual({ closed: false, note: "Pronto em até 60 min depois do pagamento · hoje até 18h" });
     expect(pickupOptionText(sp("2026-11-02T17:30:00"))).toEqual({ closed: true, note: "Hoje não dá mais tempo de separar. Você paga agora e retira amanhã a partir das 9h." });
     expect(pickupOptionText(sp("2026-11-02T20:00:00"))).toEqual({ closed: true, note: "Loja fechada agora. Você paga agora e retira amanhã a partir das 9h." });
     expect(pickupOptionText(sp("2026-11-02T10:00:00"), { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null })).toBeNull();

@@ -23,7 +23,7 @@ beforeAll(async () => {
   await truncateAll(); await setupStore(); await setSetting("store.pickup_address", ADDRESS);
   await db.user.upsert({ where: { id: admin.id }, create: { id: admin.id, email: admin.email, name: admin.name, passwordHash: "x" }, update: {} });
 }, 180_000);
-beforeEach(async () => { Ship.clearShippingCache(); env.PICKUP_CODE_SECRET = "s".repeat(32); await setSetting("pickup.express.enabled", true); await db.setting.deleteMany({ where: { key: { in: ["pickup.express.closed_dates", "pickup.express.arrival_note"] } } }); });
+beforeEach(async () => { Ship.clearShippingCache(); env.PICKUP_CODE_SECRET = "s".repeat(32); await setSetting("pickup.express.enabled", true); await db.setting.deleteMany({ where: { key: { in: ["pickup.express.closed_dates", "pickup.express.arrival_note", "pickup.express.region"] } } }); });
 afterAll(async () => { env.PICKUP_CODE_SECRET = undefined; await truncateAll(); await db.$disconnect(); });
 
 describe("vitrine atrás da chave (§2.2)", () => {
@@ -57,6 +57,31 @@ describe("vitrine atrás da chave (§2.2)", () => {
   });
   it("produto que não existe: sem selo", async () => {
     expect(await pickupOfferBadge(`nao-existe-${randomUUID().slice(0, 6)}`)).toEqual({ offerIds: [], label: null });
+  });
+});
+
+describe("região antes de pagar (decisão 16 do dono)", () => {
+  const option = async () => (await Ship.quoteOfferShipping(SP, ctx.off100, 1)).options.find((x) => x.providerId === EXPRESS);
+  it("padrão Jabaquara na opção e no selo; o endereço completo continua de fora", async () => {
+    await db.setting.deleteMany({ where: { key: "pickup.express.region" } });
+    const o = await option();
+    expect(o?.note).toContain("Retirada na região do Jabaquara, São Paulo/SP");
+    expect(JSON.stringify(o)).not.toContain("Rua da Loja");
+    expect((await pickupOfferBadge(await slug())).label).toContain("Jabaquara");
+  });
+  it("vale também fora do horário e num dia fechado", async () => {
+    await setPickupExpressConfig(admin, { enabled: true, arrivalNote: "", closedDates: todaySp() });
+    expect((await option())?.note).toContain("Retirada na região do Jabaquara, São Paulo/SP");
+  });
+  it("fonte única: mudar no painel muda em todo lugar; quem escreve o artigo decide", async () => {
+    await setPickupExpressConfig(admin, { enabled: true, arrivalNote: "", closedDates: "", region: "da Vila Mariana" });
+    expect((await option())?.note).toContain("Retirada na região da Vila Mariana, São Paulo/SP");
+    expect((await pickupOfferBadge(await slug())).label).toContain("Vila Mariana");
+    expect(await pickupExpressSettings(admin)).toMatchObject({ region: "da Vila Mariana" });
+    await setPickupExpressConfig(admin, { enabled: true, arrivalNote: "", closedDates: "", region: "Jabaquara" });
+  });
+  it.each(["", "x", "veja https://golpe.example", "y".repeat(61)])("região inválida %j: recusa", async (bad) => {
+    await expect(setPickupExpressConfig(admin, { enabled: true, arrivalNote: "", closedDates: "", region: bad })).rejects.toThrow();
   });
 });
 

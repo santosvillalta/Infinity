@@ -19,7 +19,7 @@ export async function saveOriginAction(fd: FormData) {
 export async function savePickupExpressAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
     await requireStepUp(u, fd, "shipping.pickup_express");
-    await setPickupExpressConfig(u, { enabled: fd.get("enabled") === "on", arrivalNote: String(fd.get("arrivalNote") ?? ""), closedDates: String(fd.get("closedDates") ?? "") });
+    await setPickupExpressConfig(u, { enabled: fd.get("enabled") === "on", arrivalNote: String(fd.get("arrivalNote") ?? ""), closedDates: String(fd.get("closedDates") ?? ""), region: String(fd.get("region") ?? "") });
   });
   done(r, "Retirada expressa salva.", "#retirada-expressa");
 }

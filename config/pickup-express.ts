@@ -26,6 +26,8 @@ export const pickupExpressConfig = {
   minSecretLength: 32,
   /** §3.1: 5 tentativas erradas bloqueiam até "gerar código novo" (com o código do aplicativo) */
   maxCodeAttempts: 5,
+  /** Decisão 16 do dono (02/11): a região aparece ANTES de pagar, para o cliente estimar a corrida; o endereço completo, só depois. Padrão do setting `pickup.express.region`. */
+  defaultRegion: "Jabaquara",
 } as const;
 
 /** "DD/MM às HH:MM" no fuso da loja: o comprovante da retirada (página do pedido, e-mail e painel falam igual — decisão 13 do dono). */

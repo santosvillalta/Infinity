@@ -13,7 +13,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getStock, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
-import { codeMatches, fitsMotorcycle, pickupCode, pickupGateReason, pickupOptionText, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
+import { codeMatches, fitsMotorcycle, pickupCode, pickupGateReason, pickupOptionText, pickupRegionLine, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
 
 /** Endereço de retirada: o mesmo campo do "Retirar na loja" (§10.10). Placeholder ou vazio = sem endereço. */
 export async function pickupAddress(): Promise<string | null> {
@@ -25,6 +25,12 @@ export async function pickupAddress(): Promise<string | null> {
 export async function pickupClosedDates(): Promise<string[]> {
   const v = await getSetting<unknown>("pickup.express.closed_dates", "");
   return typeof v === "string" ? v.split("\n").map((d) => d.trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+}
+
+/** Decisão 16: a região mostrada antes de pagar. Fonte única; sem valor no banco, o padrão aprovado pelo dono. */
+export async function pickupRegion(): Promise<string> {
+  const v = await getSetting<unknown>("pickup.express.region", cfg.defaultRegion);
+  return typeof v === "string" && v.trim() ? v.trim() : cfg.defaultRegion;
 }
 
 /** Vitrine (§2.2): chave ligada, segredo E endereço — a mesma condição do provedor. Fora disso, nada aparece. */
@@ -57,17 +63,19 @@ export async function pickupOfferBadge(slug: string, now = new Date()): Promise<
     const fit = fitsMotorcycle([{ weightGrams: product.weightGrams ? product.weightGrams * o.packQty : null, heightMm: product.heightMm, widthMm: product.widthMm, lengthMm: product.lengthMm, quantity: o.minQty }]);
     if (fit.ok && (await pickupFactsForOffer(o.id, o.minQty)).inStock) offerIds.push(o.id);
   }
-  return offerIds.length ? { offerIds, label: text.closed ? "Retirada expressa em SP: veja o horário no checkout" : `Retirada expressa em SP: pronto em até ${cfg.prepMinutes} min` } : none;
+  return offerIds.length ? { offerIds, label: `Retirada expressa em SP, ${pickupRegionLine(await pickupRegion()).replace("Retirada na região", "região").replace(", São Paulo/SP", "")}: ${text.closed ? "veja o horário no checkout" : `pronto em até ${cfg.prepMinutes} min`}` } : none;
 }
 
 const ymdValid = (d: string) => { const t = new Date(`${d}T12:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
 const configSchema = z.object({
   enabled: z.boolean(),
   arrivalNote: z.string().trim().max(300, "As instruções de chegada têm no máximo 300 caracteres.").refine((v) => !/(https?:|www\.)/i.test(v), "As instruções de chegada não podem ter endereço de site."),
+  region: z.string().trim().min(2, "Informe a região (o bairro).").max(60, "A região tem no máximo 60 caracteres.").refine((v) => !/(https?:|www\.|\d{3})/i.test(v), "Na região vai só o bairro: sem endereço de site nem número.").optional(),
   closedDates: z.string().max(2000).transform((v) => [...new Set(v.split(/\r?\n/).map((d) => d.trim()).filter(Boolean))]).refine((l) => l.every(ymdValid), "Use uma data por linha, no formato AAAA-MM-DD."),
 });
 const CONFIG_ROWS = [
   { key: "pickup.express.arrival_note", value: "", type: "string" as const, group: "shipping", label: "Retirada expressa: instruções de chegada" },
+  { key: "pickup.express.region", value: cfg.defaultRegion, type: "string" as const, group: "shipping", label: "Retirada expressa: região mostrada antes do pagamento" },
   { key: "pickup.express.closed_dates", value: "", type: "string" as const, group: "shipping", label: "Retirada expressa: dias fechados (AAAA-MM-DD, um por linha)" },
 ];
 
@@ -82,14 +90,15 @@ export async function setPickupExpressConfig(user: SessionUser, raw: unknown) {
     await updateSetting(user, cfg.enabledKey, i.enabled, tx);
     await updateSetting(user, "pickup.express.arrival_note", i.arrivalNote, tx);
     await updateSetting(user, "pickup.express.closed_dates", i.closedDates.join("\n"), tx);
+    if (i.region) await updateSetting(user, "pickup.express.region", i.region, tx);
   });
 }
 
 /** O que a tela de Frete mostra. */
 export async function pickupExpressSettings(user: SessionUser) {
   requirePermission(user, "settings.write");
-  const [st, address, closedDates, arrivalNote] = await Promise.all([pickupExpressStatus(), pickupAddress(), pickupClosedDates(), getSetting<string>("pickup.express.arrival_note", "")]);
-  return { enabled: st.switchOn, active: st.active && !!address, secretOk: st.secretOk, addressOk: !!address, closedDates, arrivalNote: arrivalNote ?? "" };
+  const [st, address, closedDates, arrivalNote, region] = await Promise.all([pickupExpressStatus(), pickupAddress(), pickupClosedDates(), getSetting<string>("pickup.express.arrival_note", ""), pickupRegion()]);
+  return { enabled: st.switchOn, active: st.active && !!address, secretOk: st.secretOk, addressOk: !!address, closedDates, arrivalNote: arrivalNote ?? "", region };
 }
 
 /** O que a cotação não sabe sozinha: todo item tem medidas e estoque físico (mesma fonte do checkout; encomenda não sai em 60 min). */

@@ -109,7 +109,7 @@ export function pickupOptionText(at: Date, hours = cfg.hours, closedDates: reado
   const w = pickupWindow(at, hours, closedDates);
   const { dow, minute, ymd } = local(at);
   const today = closedDates.includes(ymd) ? null : hours[dow];
-  if (w.readyNow && today) return { note: `Pronto em até ${cfg.prepMinutes} min depois do pagamento · hoje até ${clock(today[1])} · São Paulo (capital)`, closed: false };
+  if (w.readyNow && today) return { note: `Pronto em até ${cfg.prepMinutes} min depois do pagamento · hoje até ${clock(today[1])}`, closed: false };
   if (!w.nextOpenLabel) return null;
   const open = !!today && minute >= today[0] && minute < today[1];
   return { note: `${open ? "Hoje não dá mais tempo de separar" : "Loja fechada agora"}. Você paga agora e retira ${w.nextOpenLabel}.`, closed: true };
@@ -125,6 +125,9 @@ export function pickupSchedule(paidAt: Date, now: Date, hours = cfg.hours, close
     return { open: true, closeLabel: `hoje até ${clock(today[1])}`, readyFromLabel: waiting ? clock(local(readyAt).minute) : null };
   return { open: false, nextOpenLabel: pickupWindow(now, hours, closedDates).nextOpenLabel };
 }
+
+/** Decisão 16: a frase da região, igual em toda tela. "Jabaquara" vira "do Jabaquara"; quem precisa de outro artigo escreve ("da Vila Mariana"). */
+export const pickupRegionLine = (region: string) => `Retirada na região ${/^(da|de|do|das|dos)\s/i.test(region) ? region : `do ${region}`}, São Paulo/SP`;
 
 /** §2.4: mensagem pronta do WhatsApp. Nunca leva código, nome, e-mail ou endereço; o cliente cola o link da corrida no espaço marcado. */
 export const pickupWhatsappText = (orderNumber: string) =>

@@ -75,6 +75,7 @@ async function seedSettings() {
     { key: "notifications.alerts_email", value: "", type: "string", group: "notifications", label: "E-mail para alertas de segurança" },
     { key: "store.pickup_address", value: "[CONFIGURAR_RETIRADA]", type: "string", group: "shipping", label: "Endereço de retirada" },
     { key: "pickup.express.enabled", value: false, type: "boolean", group: "shipping", label: "Retirada expressa por app (Uber/99/motoboy) — ligada" },
+    { key: "pickup.express.region", value: "Jabaquara", type: "string", group: "shipping", label: "Retirada expressa: região mostrada antes do pagamento" },
     { key: "pickup.express.arrival_note", value: "", type: "string", group: "shipping", label: "Retirada expressa: instruções de chegada" },
     { key: "pickup.express.closed_dates", value: "", type: "string", group: "shipping", label: "Retirada expressa: dias fechados (AAAA-MM-DD, um por linha)" },
     { key: "finance.tax_regime", value: "MEI", type: "string", group: "finance", label: "Regime tributário (da planilha; alterável)" },
