@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck } from "lucide-react";
+import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck } from "lucide-react";
 import { formatBRL } from "@/lib/money";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
@@ -17,13 +17,17 @@ type Props = {
   demo?: boolean;
   /** "Tire sua dúvida sobre este produto" (PR 1): conversa particular do Atendimento ligada ao produto; logo abaixo da compra */
   askHref?: string;
+  /** R-190: "a loja paga até X do frete a partir de Y" — regra da loja lida no servidor (null = sem frete subsidiado) */
+  freeShipping?: { capCents: number; freeAboveCents: number } | null;
+  /** espaço reservado na caixa de compra, logo abaixo do frete: selo "Retirada expressa em SP" do plano #205 (hoje vazio) */
+  shippingBadge?: React.ReactNode;
 };
 
 /** "Tire sua dúvida sobre este produto" (PR 1): conversa particular do Atendimento ligada ao produto — com e sem compra possível. */
 function AskAboutProduct({ href }: { href: string }) {
-  return (<div className="grid gap-1.5">
-    <Link href={href} className="st-btn st-btn-brand min-h-12 w-full whitespace-normal py-2 text-center text-[0.95rem]"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
-    <p className="text-center text-sm text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
+  return (<div className="grid gap-1">
+    <Link href={href} className="st-btn st-btn-brand min-h-11 w-full whitespace-normal py-2 text-center text-[0.95rem]"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
+    <p className="text-center text-xs text-st-muted">Conversa particular com a equipe Infinity. A resposta chega na sua conta e por <span className="whitespace-nowrap">e-mail</span>.</p>
   </div>);
 }
 
@@ -35,7 +39,7 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
-export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref }: Props) {
+export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
   const offer = offers.find((o) => o.id === offerId);
@@ -109,13 +113,14 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const waHref = whatsappUrl ? `${whatsappUrl}?text=${encodeURIComponent(`Olá! Tenho interesse em ${productName} (${offer.label}).`)}` : null;
   const priceCaption = isPack ? (qty > 1 ? `Total de ${qty} pacotes de ${offer.label}` : `Preço do pacote de ${offer.label}`) : qty > 1 ? `Total de ${qty} ${baseUnit.many}` : "Preço";
 
-  return (<div className="grid gap-7">
+  // caixa de compra compacta (Arq 23, PR B): espaços menores para caber na tela e ficar fixa ao rolar
+  return (<div className="@container grid gap-4">
     {/* ===== 1. Preço em destaque ===== */}
     <div aria-live="polite">
       <p className="text-sm text-st-muted">{demo || !offer.price ? "Preço" : priceCaption}</p>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {demo ? <span className="text-[2.1rem] font-semibold leading-none tracking-tight text-st-muted sm:text-[2.5rem]">Preço a definir</span>
-          : shown != null ? <span className="text-[2.4rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2.9rem]">{formatBRL(shown)}</span>
+        {demo ? <span className="text-[2.1rem] font-semibold leading-none tracking-tight text-st-muted sm:text-[2.4rem]">Preço a definir</span>
+          : shown != null ? <span className="text-[2.4rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2.6rem]">{formatBRL(shown)}</span>
           : <span className="text-[2.1rem] font-semibold leading-none tracking-tight sm:text-[2.5rem]">Sob consulta</span>}
         {price?.onSale && <span className="text-base text-st-muted line-through tabular-nums">{formatBRL(qty > 1 ? price.regularPriceCents * qty : price.regularPriceCents)}</span>}
         {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g-ui)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">−{save}%</span>}
@@ -130,19 +135,19 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {/* ===== 2. Packs (ofertas do MESMO produto) ===== */}
     {offers.length > 1 && <fieldset>
       <legend id={ids.group} className="mb-3 text-sm font-semibold">Escolha o pack</legend>
-      {/* celular: lista (uma linha por pack, preço à direita); a partir de `sm`: cartões em 3 colunas */}
-      <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
+      {/* celular: lista (uma linha por pack, preço à direita); coluna com 28rem ou mais (@md, largura do bloco e não da tela): cartões em 3 colunas */}
+      <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-1 gap-2 @md:grid-cols-3 @md:gap-2.5">
         {offers.map((o) => { const on = o.id === offerId; const per = o.price ? perUnitLabel(o.price.unitPriceCents, o.packQty, baseUnit) : null;
           const out = o.availability === "out_of_stock";
-          return (<label key={o.id} className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl sm:min-h-[5.25rem] sm:flex-col sm:items-stretch sm:justify-center sm:gap-0 border px-4 py-3 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
+          return (<label key={o.id} className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl @md:min-h-[5.25rem] @md:flex-col @md:items-stretch @md:justify-center @md:gap-0 border px-4 py-3 @md:px-3.5 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
             {/* rádio nativo invisível cobrindo o cartão: clique/toque em qualquer ponto, teclado (setas) e leitor de tela */}
             <input type="radio" name="oferta" value={o.id} checked={on} onChange={() => chooseOffer(o)} className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-2xl opacity-0" />
             {/* celular estreito: o rótulo pode quebrar ("10.000 / unidades") em vez de encostar no círculo de seleção */}
-            <span className="min-w-0 text-[0.95rem] font-semibold leading-tight sm:pr-7 sm:whitespace-nowrap">{o.label}</span>
-            <span className="ml-auto flex flex-col items-end pr-7 text-right sm:ml-0 sm:items-start sm:pr-0 sm:text-left">
+            <span className="min-w-0 text-[0.95rem] font-semibold leading-tight @md:pr-6">{o.label}</span>
+            <span className="ml-auto flex flex-col items-end pr-7 text-right @md:ml-0 @md:items-start @md:pr-0 @md:text-left">
             <span className="mt-1 text-sm tabular-nums text-st-muted">{demo ? "Preço a definir" : o.price ? formatBRL(o.price.unitPriceCents) : "Sob consulta"}</span>
             {out ? <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Indisponível no momento</span> : per && <span className="text-xs text-st-muted">{per}</span>}</span>
-            <span aria-hidden className={`absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 sm:top-3 sm:translate-y-0 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
+            <span aria-hidden className={`absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 @md:top-3 @md:translate-y-0 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
           </label>); })}
       </div>
     </fieldset>}
@@ -153,26 +158,30 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       <li className="inline-flex items-center gap-2"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${offer.availability === "in_stock" ? "bg-[var(--st-g-ui)]" : offer.availability === "out_of_stock" ? "bg-amber-500" : "bg-st-line-strong"}`} />
         <span className="font-medium">{offerStatus}{demo ? " (exemplo)" : ""}</span></li>
       {leadTimeDays != null && <li className="inline-flex items-center gap-2 text-st-muted"><Clock className="h-4 w-4" aria-hidden />Envio em até {leadTimeDays} {leadTimeDays === 1 ? "dia útil" : "dias úteis"}</li>}
+      {/* R-190: mesma regra que o checkout aplica (servidor); só texto aqui, o valor final do frete sai no checkout */}
+      {freeShipping && canBuy && <li className="flex w-full items-start gap-2"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--st-g-ui)]" aria-hidden />
+        <span><span className="font-medium">A loja paga até {formatBRL(freeShipping.capCents)} do frete</span> <span className="text-st-muted">nos pedidos a partir de {formatBRL(freeShipping.freeAboveCents)}</span></span></li>}
     </ul>
+    {shippingBadge}
 
     {/* ===== 4. Quantidade + compra ===== */}
     <div ref={ctaRef} className="grid gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 @sm:flex-row @sm:items-end">
         <div className="shrink-0">
           {/* o seletor conta o que o carrinho conta: pacotes (pack) ou unidades (oferta unitária) */}
           <label htmlFor={ids.qty} className="mb-2 block text-sm font-semibold">{isPack ? "Quantidade de pacotes" : "Quantidade"}</label>
           <div className="inline-flex items-center rounded-full border border-st-line-strong bg-st-surface">
             <button type="button" aria-label="Diminuir" disabled={qty <= offer.minQty} onClick={() => commitQty(stepQuantity(qty, -1, offer.minQty, offer.qtyStep))}
-              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35"><Minus className="h-4 w-4" aria-hidden /></button>
+              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35 @sm:w-10"><Minus className="h-4 w-4" aria-hidden /></button>
             <span className="flex h-[3.25rem] items-center gap-1.5 px-1">
               <input id={ids.qty} inputMode="numeric" pattern="[0-9]*" value={qtyText} aria-describedby={ids.qtyHelp}
                 onChange={(e) => onType(e.target.value)} onBlur={() => commitQty(Number(qtyText))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitQty(Number(qtyText)); } }}
                 style={{ width: `${Math.max(3, qtyText.length) + 0.5}ch` }}
                 className="h-full bg-transparent text-right text-base font-semibold tabular-nums outline-none" />
-              <span aria-hidden className="min-w-[4.5rem] text-sm text-st-muted">{quantityNoun(qty, offer.packQty, baseUnit)}</span>
+              <span aria-hidden className="min-w-[4.5rem] text-sm text-st-muted @sm:min-w-[3.75rem]">{quantityNoun(qty, offer.packQty, baseUnit)}</span>
             </span>
             <button type="button" aria-label="Aumentar" disabled={atMax} onClick={() => commitQty(stepQuantity(qty, 1, offer.minQty, offer.qtyStep, offer.maxQuantity))}
-              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden /></button>
+              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35 @sm:w-10"><Plus className="h-4 w-4" aria-hidden /></button>
           </div>
         </div>
         <div className="min-w-0 flex-1">
@@ -180,8 +189,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
             <input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="quantity" value={qty} />
             {/* não desabilita durante o recálculo de preço: o blur do campo dispara o recálculo no meio do clique e o clique
                 se perdia (24B.1). Seguro: `addItem` revalida oferta, quantidade, preço e estoque no servidor. */}
-            <button disabled={adding} aria-describedby={ids.cartMsg} className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60">
-              <ShoppingBag className="h-5 w-5" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
+            <button disabled={adding} aria-describedby={ids.cartMsg} className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60 @sm:px-4 @sm:text-[0.95rem]">
+              <ShoppingBag className="h-5 w-5 @sm:hidden @lg:inline" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
           </form>
             : demo ? <button type="button" disabled className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Compra desativada no exemplo</button>
             : unavailableNow ? <button type="button" disabled aria-describedby={ids.qtyHelp} className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Indisponível no momento</button>
@@ -223,7 +232,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
-    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
           <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>
@@ -252,8 +261,12 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
     start(async () => setResult(await shippingForAction(digits, offerId, quantity)));
   };
 
-  return (<section aria-labelledby={`${ids.zip}-t`} className="border-t border-st-line pt-6">
-    <h2 id={`${ids.zip}-t`} className="flex items-center gap-2 text-sm font-semibold"><Truck className="h-4 w-4" aria-hidden />Frete e prazo</h2>
+  // recolhido (Arq 23, PR B): a caixa de compra fica curta; abre com clique/toque/teclado (details nativo, sem hover).
+  // Já abre aberto quando há resultado ou erro, para a resposta nunca ficar escondida.
+  return (<details open={result != null || undefined} className="group border-t border-st-line pt-3">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+      <Truck className="h-4 w-4" aria-hidden />Frete e prazo<span className="font-normal text-st-muted">para o seu CEP</span>
+      <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden /></summary>
     {disabled ? <p className="mt-2 text-sm text-st-muted">Esta opção é sob consulta: o frete é combinado junto com o orçamento.</p> : <>
       <form onSubmit={submit} className="mt-3 flex max-w-md gap-2" noValidate>
         <label htmlFor={ids.zip} className="sr-only">CEP de entrega</label>
@@ -277,5 +290,5 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
         </ul>}
       </div>
     </>}
-  </section>);
+  </details>);
 }

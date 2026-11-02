@@ -25,6 +25,12 @@ Implementação: função **pura** `applyFreeShipping(opções, subtotal, polít
 `resolveSelectedOption`, a revisão do checkout, o pedido, a página do produto e o "Testar frete" do painel passam todos por
 `quoteShipping`, todos veem o mesmo valor. A tabela própria deixa de ter regra de grátis própria (a regra passa a ser só esta).
 
+**Vitrine (Arq 23, PR B #212):** a caixa de compra da página do produto mostra "A loja paga até R$ X do frete nos pedidos a partir de R$ Y",
+lida de `shipping.service.publicFreeShippingPolicy()` → `getFreeShippingPolicy()` + `freeShippingHighlight()` (pura, testada): sem "a partir de"
+ou com teto 0 a linha some; só aparece quando a compra é possível; se a leitura falhar, a linha some e a página continua (`.catch`). Nada é
+calculado na tela — o valor final continua saindo de `quoteShipping` no checkout. Efeito colateral conhecido: teto gravado inválido faz o
+`console.error` de `validCap` também a cada visita à página do produto (r212 B-3; corrigir salvando o teto de novo no painel).
+
 Onde fica cada número:
 - "frete grátis a partir de": continua onde está hoje (`shipping_methods.config.freeAboveCents` da tabela, sem migration), agora lido
   **mesmo com a tabela desligada** — é a política da loja, não da tabela;

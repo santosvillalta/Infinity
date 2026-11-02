@@ -16,7 +16,7 @@ import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhore
 import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
 import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
-import { applyFreeShipping, getFreeShippingPolicy } from "./free-shipping";
+import { applyFreeShipping, freeShippingHighlight, getFreeShippingPolicy } from "./free-shipping";
 
 export type { ShippingOption } from "./ports/shipping-provider";
 
@@ -87,6 +87,14 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
   const unit = await resolveUnitPrice({ offerId, channelCode: "site", quantity }).then((r) => r.unitPriceCents).catch(() => 0);
   const pkg: ShippingPackage = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity, unitPriceCents: unit };
   return quoteShipping(destinationZipRaw, [pkg], unit * quantity);
+}
+
+/**
+ * R-190 para a vitrine (Arq 23, PR B): a MESMA política que `quoteShipping` aplica, só para mostrar "a loja paga até X do frete a partir de Y"
+ * na página do produto. `null` quando não há frete subsidiado (sem "a partir de" ou teto 0) — a página não mostra a linha.
+ */
+export async function publicFreeShippingPolicy(): Promise<{ capCents: number; freeAboveCents: number } | null> {
+  return freeShippingHighlight(await getFreeShippingPolicy());
 }
 
 /**
