@@ -284,6 +284,7 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
         {result && result.ok === false && result.field !== "zip" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{result.message}</p>}
         {result?.ok === true && result.options.length === 0 && <p className="rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">
           {result.unavailableReason ?? "Não foi possível calcular o frete para este CEP."} <Link href="/institucional/contato" className="ui-link">Fale conosco</Link> para combinar o envio.</p>}
+        {result?.ok === true && result.options.length > 0 && result.unavailableReason && <p className="rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">As outras formas de entrega não estão disponíveis agora: {result.unavailableReason}</p>}
         {result?.ok === true && result.options.length > 0 && <ul className="grid max-w-md gap-1.5">
           {result.options.map((o) => (<li key={o.id} className="flex items-start justify-between gap-3 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">
             <span className="min-w-0"><span className="block font-medium">{o.name}</span>

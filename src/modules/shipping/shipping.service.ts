@@ -112,7 +112,8 @@ export async function quoteShipping(destinationZipRaw: unknown, packages: Shippi
   const options = quoted.options.length === 0 ? quoted.options : applyFreeShipping(quoted.options, subtotalCents, await getFreeShippingPolicy());
   // retirada expressa (plano §2.1/§2.3): só com os fatos do carrinho, no topo da lista e sem subsídio (é grátis); desligada ou inelegível, o resultado fica como antes
   const express = pickupFacts ? await registry.pickup_express().quote({ originZip: quoted.originZip ?? "", destinationZip: zipSchema.parse(destinationZipRaw), packages, subtotalCents, pickupFacts }).catch(() => [] as ShippingOption[]) : [];
-  return express.length ? { ...quoted, options: [...express, ...options], unavailableReason: null } : { ...quoted, options };
+  // M-3 da revisão do #214: se só a expressa existe, o motivo de não haver as outras entregas continua no resultado (a tela avisa ao lado da opção)
+  return express.length ? { ...quoted, options: [...express, ...options] } : { ...quoted, options };
 }
 
 async function quoteProviders(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {

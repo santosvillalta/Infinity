@@ -97,8 +97,8 @@ export async function setPickupExpressConfig(user: SessionUser, raw: unknown) {
 /** O que a tela de Frete mostra. */
 export async function pickupExpressSettings(user: SessionUser) {
   requirePermission(user, "settings.write");
-  const [st, address, closedDates, arrivalNote, region] = await Promise.all([pickupExpressStatus(), pickupAddress(), pickupClosedDates(), getSetting<string>("pickup.express.arrival_note", ""), pickupRegion()]);
-  return { enabled: st.switchOn, active: st.active && !!address, secretOk: st.secretOk, addressOk: !!address, closedDates, arrivalNote: arrivalNote ?? "", region };
+  const [st, address, closedDates, arrivalNote, region, pending] = await Promise.all([pickupExpressStatus(), pickupAddress(), pickupClosedDates(), getSetting<string>("pickup.express.arrival_note", ""), pickupRegion(), pickupPendingCount()]);
+  return { enabled: st.switchOn, active: st.active && !!address, secretOk: st.secretOk, addressOk: !!address, closedDates, arrivalNote: arrivalNote ?? "", region, pending };
 }
 
 /** O que a cotação não sabe sozinha: todo item tem medidas e estoque físico (mesma fonte do checkout; encomenda não sai em 60 min). */
@@ -273,9 +273,13 @@ export async function pickupPanelForOrder(user: SessionUser, orderId: string): P
   return { orderStatus: o.status, paidAt: o.paidAt, note: h.pickupPersonNote, attempts: h.failedAttempts, attemptsLeft: Math.max(0, cfg.maxCodeAttempts - h.failedAttempts), locked: !!h.lockedAt, blockedReason: reason ? GATE_TEXT[reason] : null, highValue: o.totalCents > cfg.highValueCents, collected };
 }
 
+/** Retiradas pagas e não entregues: a fila do painel e o aviso do M-1 (trocar o segredo muda estes códigos). */
+export async function pickupPendingCount() {
+  const { PICKUP_WAITING_WHERE } = await import("@/modules/orders/orders.service");
+  return db.order.count({ where: PICKUP_WAITING_WHERE });
+}
 /** Fila do painel (§4.1): a mesma condição do filtro da lista. */
 export async function pickupWaitingCount(user: SessionUser) {
   requirePermission(user, "orders.read");
-  const { PICKUP_WAITING_WHERE } = await import("@/modules/orders/orders.service");
-  return db.order.count({ where: PICKUP_WAITING_WHERE });
+  return pickupPendingCount();
 }

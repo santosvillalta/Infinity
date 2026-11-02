@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { pickupHoursLabel } from "@config/pickup-express";
 import { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupRegionLine, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "../model";
 
 const SECRET = "s".repeat(32);
@@ -103,6 +104,21 @@ describe("isolamento do módulo (§7.6): fora dele, só a porta de entrada `@/mo
       "src/modules/shipping/ports/shipping-provider.ts",
       "src/modules/shipping/shipping.service.ts",
     ]);
+  });
+});
+
+describe("M-2 da revisão do #214: horário por extenso vem da configuração", () => {
+  it("os padrões do dono dão o texto aprovado", () => expect(pickupHoursLabel()).toBe("segunda a sexta, das 9h às 18h, e sábado, das 9h às 13h"));
+  it("mudou a configuração, muda o texto", () => {
+    expect(pickupHoursLabel({ 0: null, 1: [600, 1020], 2: null, 3: null, 4: null, 5: null, 6: null })).toBe("segunda, das 10h às 17h");
+    expect(pickupHoursLabel({ 0: [480, 720], 1: [540, 1080], 2: [540, 1110], 3: null, 4: null, 5: null, 6: null })).toBe("domingo, das 8h às 12h, segunda, das 9h às 18h, e terça, das 9h às 18h30");
+    expect(pickupHoursLabel({ 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null })).toBe("sem horário definido");
+  });
+  it("a tela não escreve horário nem os 7 dias à mão", () => {
+    for (const f of ["src/components/store/checkout/checkout-flow.tsx", "src/app/(admin)/admin/frete/page.tsx"]) {
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/das 9h às 18h/);
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/até 7 dias a partir da retirada/);
+    }
   });
 });
 

@@ -114,6 +114,8 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
 
 Fica **desligada** até você ligar em **Frete → Retirada expressa por aplicativo** (o painel pede o código do aplicativo). Para ligar, o endereço de retirada (seção 1 da mesma tela) e o segredo do servidor precisam existir: a tela avisa se faltar algum. Num dia em que não estiver na loja, é só desligar. Em feriado, coloque a data em "Dias fechados": o cliente é avisado de que só retira no próximo dia aberto. Em "Região", fica o bairro que o cliente vê antes de pagar (Jabaquara), para estimar a corrida; o endereço completo só aparece depois do pagamento aprovado.
 
+**Segredo do código (quem cuida do servidor):** gere uma vez com `openssl rand -base64 48` e coloque em `PICKUP_CODE_SECRET`, junto dos outros segredos do servidor (nunca no painel). **Não troque com retirada paga esperando:** todos os códigos em aberto mudam, sem aviso ao cliente. A tela de Frete e a prontidão avisam quando há retirada esperando.
+
 Quando chegar uma venda assim:
 
 1. Chega o e-mail "⚡ Retirada expressa nº N", dizendo a partir de que horas o motorista pode chegar. Em **Pedidos**, a faixa "retiradas expressas esperando" leva direto a elas.

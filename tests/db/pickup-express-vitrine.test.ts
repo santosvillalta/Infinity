@@ -8,6 +8,11 @@ import { admin, ctx, setupStore } from "./helpers/stage25";
 import { env } from "@config/env";
 import * as Ship from "@/modules/shipping/shipping.service";
 import { pickupExpressPublic, pickupOfferBadge, setPickupExpressConfig, pickupExpressSettings } from "@/modules/pickup-express";
+import * as Cart from "@/modules/cart/cart.service";
+import * as Pay from "@/modules/payments/payments.service";
+import { placeOrder } from "@/modules/checkout/checkout.service";
+import { runReadiness } from "@/modules/ops/readiness";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import type { SessionUser } from "@/modules/auth/rbac";
 
 vi.mock("@/integrations/shipping/melhorenvio/melhorenvio-provider", () => ({ MelhorEnvioProvider: class { id = "melhorenvio"; isConfigured() { return false; } async quote() { return []; } } }));
@@ -21,10 +26,11 @@ const todaySp = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Americ
 
 beforeAll(async () => {
   await truncateAll(); await setupStore(); await setSetting("store.pickup_address", ADDRESS);
+  setEmailSenderForTests({ id: "teste", isConfigured: () => true, send: async () => ({ id: null }) });
   await db.user.upsert({ where: { id: admin.id }, create: { id: admin.id, email: admin.email, name: admin.name, passwordHash: "x" }, update: {} });
 }, 180_000);
 beforeEach(async () => { Ship.clearShippingCache(); env.PICKUP_CODE_SECRET = "s".repeat(32); await setSetting("pickup.express.enabled", true); await db.setting.deleteMany({ where: { key: { in: ["pickup.express.closed_dates", "pickup.express.arrival_note", "pickup.express.region"] } } }); });
-afterAll(async () => { env.PICKUP_CODE_SECRET = undefined; await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { env.PICKUP_CODE_SECRET = undefined; setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
 
 describe("vitrine atrás da chave (§2.2)", () => {
   it("chave desligada: nada na vitrine e nada na estimativa do produto", async () => {
@@ -82,6 +88,37 @@ describe("região antes de pagar (decisão 16 do dono)", () => {
   });
   it.each(["", "x", "veja https://golpe.example", "y".repeat(61)])("região inválida %j: recusa", async (bad) => {
     await expect(setPickupExpressConfig(admin, { enabled: true, arrivalNote: "", closedDates: "", region: bad })).rejects.toThrow();
+  });
+});
+
+describe("revisão do #214", () => {
+  it("M-3: só a expressa na lista: o motivo das outras entregas não some", async () => {
+    const origin = await db.setting.findUniqueOrThrow({ where: { key: "store.origin_zip" } });
+    await setSetting("store.origin_zip", "[CONFIGURAR_CEP_ORIGEM]");
+    try {
+      const r = await Ship.quoteOfferShipping(SP, ctx.off100, 1);
+      expect(r.options.map((o) => o.providerId)).toEqual([EXPRESS]);
+      expect(r.unavailableReason).toMatch(/CEP de origem/);
+    } finally { await setSetting("store.origin_zip", origin.value); Ship.clearShippingCache(); }
+  });
+  it("M-3: com outras opções na lista, nenhum motivo aparece", async () => {
+    expect((await Ship.quoteOfferShipping(SP, ctx.off100, 1)).unavailableReason).toBeNull();
+  });
+  it("M-1: a prontidão avisa quando há retirada pendente; sem segredo com pendência, bloqueia mesmo com a chave desligada", async () => {
+    const check = async () => (await runReadiness()).checks.find((c) => c.id === "PICKUP_EXPRESS");
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, ctx.off100, 2);
+    const r = await placeOrder(t, null, { name: "Cliente RE", email: `re.${randomUUID().slice(0, 8)}@exemplo.com`, phone: "11999990000", address: { zip: SP, street: "Rua Teste", number: "1", district: "Centro", city: "São Paulo", state: "SP" }, shippingOptionId: "pickup_express:express", pickupTermsAccepted: true });
+    expect((await pickupExpressSettings(admin)).pending).toBe(0);
+    const p = await db.payment.create({ data: { orderId: r.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: r.totalCents } });
+    await Pay.applyPaymentStatus(p.id, "approved", { source: "manual" });
+    expect((await pickupExpressSettings(admin)).pending).toBe(1);
+    expect(await check()).toMatchObject({ status: "READY", detail: expect.stringMatching(/1 retirada.*não troque o PICKUP_CODE_SECRET/) });
+    await setSetting("pickup.express.enabled", false);
+    env.PICKUP_CODE_SECRET = undefined;
+    expect(await check()).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/1 retirada/) });
+    env.PICKUP_CODE_SECRET = "s".repeat(32);
+    await db.order.update({ where: { id: r.orderId }, data: { status: "cancelled", cancelledAt: new Date() } });
+    expect((await pickupExpressSettings(admin)).pending).toBe(0);
   });
 });
 

@@ -2,7 +2,8 @@
 import { cloneElement, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound, Zap } from "lucide-react";
-import { isPickupExpressOptionId } from "@config/pickup-express";
+import { isPickupExpressOptionId, pickupHoursLabel } from "@config/pickup-express";
+import { afterSalesConfig } from "@config/after-sales";
 import type { CartLine } from "@/modules/cart/cart.service";
 import type { CheckoutReview } from "@/modules/checkout/checkout.service";
 import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type CheckoutState, type ShippingOptionView } from "@/app/(storefront)/checkout/actions";
@@ -341,6 +342,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
                   {!express && <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span>}</label>
                   {express && on && <PickupExpressTerms closed={o.pickupClosed} accepted={pickupAck} onAccept={(v) => { setPickupAck(v); setQuoteMsg(null); }} />}</div>); })}
             </div>}
+            {/* M-3 da revisão do #214: só a expressa na lista — o cliente fica sabendo por que não há as outras entregas (sem expressa, o aviso de sempre, acima) */}
+            {!quoting && quoteFresh && quote.unavailableReason && quote.options.some((o) => isPickupExpressOptionId(o.id)) && <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="entregas-indisponiveis"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />As outras formas de entrega não estão disponíveis agora: {quote.unavailableReason}</p>}
             {!quoting && quoteFresh && quote.pickupNotice && <p className="mt-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm" data-testid="retirada-item-fora"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{quote.pickupNotice}</p>}
           </div>
         </fieldset>
@@ -463,10 +466,10 @@ function PickupExpressTerms({ closed, accepted, onAccept }: { closed: boolean; a
       <summary className="inline-flex min-h-10 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden"><span className="st-link py-0.5">Ver as regras completas</span></summary>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-st-muted">
         <li>Vale só para São Paulo (capital) e para itens em estoque que cabem em moto.</li>
-        <li>O prazo vale dentro do horário da loja: segunda a sexta, das 9h às 18h, e sábado, das 9h às 13h.</li>
+        <li>O prazo vale dentro do horário da loja: {pickupHoursLabel()}.</li>
         <li>A loja entrega a quem disser o número do pedido e o código, e isso vale como entrega a você.</li>
         <li>A corrida é contratada por você: a loja não contrata, não recomenda e não responde pelo app ou pelo motorista.</li>
-        <li>Você pode desistir da compra em até 7 dias a partir da retirada.</li>
+        <li>Você pode desistir da compra em até {afterSalesConfig.withdrawalDays} dias a partir da retirada.</li>
       </ul>
     </details>
     <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 font-medium">

@@ -205,6 +205,7 @@ Elegibilidade (CEP, estoque, peso, horário, fuso/virada de dia); código determ
 
 ### 7.4 Rollback
 1. **Primeiro passo, sempre:** desligar `pickup.express.enabled` (some do checkout/vitrine na hora; não depende de deploy).
+   **Segredo (M-1 da revisão do #214):** nunca trocar o `PICKUP_CODE_SECRET` com retirada pendente: o código vem dele, então todos os códigos em aberto mudam em silêncio. Antes de trocar, confira `/admin/pedidos?retirada=expressa` vazio; a prontidão e a tela de Frete avisam quando há pendência. Não há rotação automática. Exportar `pickup_handoffs` antes de rodar o `down.sql` (ele apaga também a linha dos já retirados; a prova segue na auditoria `order.pickup.collected`).
 2. Pedidos express já pagos e não retirados: o dono **resolve antes** (entrega, ou cancela com estorno) — o serviço `collectPickup` e a tela continuam no código enquanto houver pendência.
 3. Só com zero retiradas em aberto: reverter o código e rodar o `down.sql`. **Nunca** reverter o código com pedido express pago em aberto (ficaria sem caminho de entrega).
 4. Banco: tabela aditiva; sem alterar dados de pedido.
@@ -304,7 +305,7 @@ Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e 
 - `placeOrder`: reconfere o estoque físico com os produtos travados (produto que aceita encomenda não passa) e cria a linha na mesma transação. Sem prazo de despacho (`dispatchDays: null`): o prazo é o da opção.
 - Portão único `pickupGateReason` (§3.2): além de status e `settledPaymentId`, exige o pagamento que liquidou **ainda aprovado** (estorno parcial fecha), sem barreira de estorno/disputa, sem exceção aberta e sem cancelamento pedido. Leitura que falhou ou linha presa = fechado.
 - Página do pedido (`/pedido/[id]` e, só para pedido feito COM a conta — R-87, `minha-conta`): cartão no topo. Chave desligada depois do pagamento **não tira** o código de quem já pagou (§7.4); segredo perdido = sem código.
-- "Retirar na loja" antigo: endereço saiu do `note` (checkout e produto) e aparece no pedido só com o portão aberto; o e-mail de aprovado aponta para a página do pedido.
+- "Retirar na loja" antigo: endereço saiu do `note` (checkout e produto) e aparece no pedido só com o portão aberto (pedido entregue ou cancelado não mostra mais); o e-mail de aprovado aponta para a página do pedido.
 - E-mail de pagamento aprovado com o destaque, sem código nem endereço. Anonimização zera `pickup_person_note`.
 
 **Parte C — painel de entrega (feita; Arquiteto 25).**

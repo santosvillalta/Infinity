@@ -1,6 +1,7 @@
 -- ROLLBACK da migration 20261102090000_pickup_handoffs (retirada expressa — plano §7.4).
 -- ORDEM: 1) desligue a chave `pickup.express.enabled` no painel; 2) resolva TODO pedido expresso pago e não retirado (entrega ou cancelamento com estorno):
 --           a contagem abaixo precisa dar zero; 3) volte o CÓDIGO (git revert do merge + deploy); 4) rode este arquivo com `psql -v ON_ERROR_STOP=1 -f`.
+--        Antes de rodar, exporte a tabela: `\copy pickup_handoffs TO 'pickup_handoffs.csv' CSV HEADER` (a linha dos já retirados também some; a prova segue na auditoria).
 -- Efeito: apaga só a linha de retirada de cada pedido expresso (quem confirmou também fica na auditoria). Nada muda em pedido, pagamento ou estoque.
 BEGIN;
 DO $$

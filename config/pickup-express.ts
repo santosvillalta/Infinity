@@ -30,6 +30,21 @@ export const pickupExpressConfig = {
   defaultRegion: "Jabaquara",
 } as const;
 
+const hourText = (minute: number) => `${Math.floor(minute / 60)}h${minute % 60 ? String(minute % 60).padStart(2, "0") : ""}`;
+/** M-2 da revisão do #214: o horário por extenso sai da configuração, nunca escrito à mão (é texto que o cliente aceita antes de pagar). Dias seguidos com o mesmo horário viram "segunda a sexta". */
+export function pickupHoursLabel(hours: Record<number, readonly [number, number] | null> = pickupExpressConfig.hours) {
+  const names = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  const groups: { from: number; to: number; h: readonly [number, number] }[] = [];
+  for (let d = 0; d < 7; d++) {
+    const h = hours[d]; if (!h) continue;
+    const last = groups[groups.length - 1];
+    if (last && last.to === d - 1 && last.h[0] === h[0] && last.h[1] === h[1]) last.to = d; else groups.push({ from: d, to: d, h });
+  }
+  const parts = groups.map((g) => `${names[g.from]}${g.to > g.from ? ` a ${names[g.to]}` : ""}, das ${hourText(g.h[0])} às ${hourText(g.h[1])}`);
+  if (!parts.length) return "sem horário definido";
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")}, e ${parts[parts.length - 1]}`;
+}
+
 /** "DD/MM às HH:MM" no fuso da loja: o comprovante da retirada (página do pedido, e-mail e painel falam igual — decisão 13 do dono). */
 export function pickupWhenLabel(at: Date) {
   const f = (o: Intl.DateTimeFormatOptions) => at.toLocaleString("pt-BR", { timeZone: pickupExpressConfig.timeZone, ...o });

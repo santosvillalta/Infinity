@@ -14,7 +14,7 @@ import { ShippingTest } from "@/components/admin/shipping-test";
 import { saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, saveFreeShippingAction, testQuoteAction } from "./actions";
 import { savePickupExpressAction } from "./actions";
 import { pickupExpressSettings } from "@/modules/pickup-express";
-import { pickupExpressConfig } from "@config/pickup-express";
+import { pickupExpressConfig, pickupHoursLabel } from "@config/pickup-express";
 
 export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
@@ -59,6 +59,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
 
     {/* retirada expressa (plano §4.4): desligada por padrão; horário e limites seguem os padrões aprovados pelo dono (config/pickup-express.ts) */}
     <div id="retirada-expressa" className="scroll-mt-20"><Section title="Retirada expressa por aplicativo" description="O cliente de São Paulo (capital) paga no site, chama o Uber, o 99 ou um motoboy, e você entrega a peça a quem disser o código.">
+      {pickupCfg.pending > 0 && <Feedback kind="info">{pickupCfg.pending === 1 ? "Há 1 retirada paga esperando" : `Há ${pickupCfg.pending} retiradas pagas esperando`}. Não peça para trocar o segredo do código no servidor agora: os códigos desses clientes mudariam e a peça não sairia com o código antigo.</Feedback>}
       {pickupCfg.enabled && !pickupCfg.secretOk && <Feedback kind="warning">Está ligada, mas falta o segredo do código (PICKUP_CODE_SECRET) no servidor: a opção continua desligada para o cliente até ele existir.</Feedback>}
       {pickupCfg.enabled && !pickupCfg.addressOk && <Feedback kind="warning">Está ligada, mas falta o endereço para retirada na seção 1: a opção continua desligada para o cliente até ele ser preenchido.</Feedback>}
       <form action={savePickupExpressAction} className="grid gap-4 md:grid-cols-2">
@@ -67,7 +68,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <FieldLabel label="Região mostrada antes do pagamento" hint="Só o bairro, para o cliente estimar a corrida. O endereço completo aparece só depois do pagamento. Com outro artigo, escreva junto: da Vila Mariana." className="md:col-span-2"><Input name="region" required maxLength={60} defaultValue={pickupCfg.region} /></FieldLabel>
         <FieldLabel label="Instruções de chegada" hint="Aparece só na página do pedido pago. Exemplo: toque a campainha e aguarde na calçada."><Textarea name="arrivalNote" rows={3} maxLength={300} defaultValue={pickupCfg.arrivalNote} /></FieldLabel>
         <FieldLabel label="Dias fechados (feriados)" hint="Uma data por linha, no formato AAAA-MM-DD. Exemplo: 2026-12-25."><Textarea name="closedDates" rows={3} defaultValue={pickupCfg.closedDates.join("\n")} /></FieldLabel>
-        <p className="text-sm text-slate-600 md:col-span-2 dark:text-slate-300">Horário: segunda a sexta, das 9h às 18h, e sábado, das 9h às 13h. Pronto em até {pickupExpressConfig.prepMinutes} min. Limites: {pickupExpressConfig.maxWeightGrams / 1000} kg e {pickupExpressConfig.maxSideMm / 10} cm no maior lado. Confirmação extra acima de R$ {pickupExpressConfig.highValueCents / 100}.</p>
+        <p className="text-sm text-slate-600 md:col-span-2 dark:text-slate-300">Horário: {pickupHoursLabel()}. Pronto em até {pickupExpressConfig.prepMinutes} min. Limites: {pickupExpressConfig.maxWeightGrams / 1000} kg e {pickupExpressConfig.maxSideMm / 10} cm no maior lado. Confirmação extra acima de R$ {pickupExpressConfig.highValueCents / 100}.</p>
         <div className="md:col-span-2"><StepUpField stepUp={su} id="su-retirada-expressa" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
       </form>

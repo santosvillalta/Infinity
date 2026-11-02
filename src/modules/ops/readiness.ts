@@ -4,7 +4,7 @@
  * READY / WARNING / BLOCKED. Nunca devolve valor de segredo: só "presente/ausente/formato".
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
-import { pickupExpressStatus } from "@/modules/pickup-express";
+import { pickupExpressStatus, pickupPendingCount } from "@/modules/pickup-express";
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
@@ -310,10 +310,13 @@ async function migrationsCheck(): Promise<Check> {
  */
 async function pickupExpressCheck(): Promise<Check> {
   const base = { id: "PICKUP_EXPRESS", area: "entrega", label: "Retirada expressa por app" };
-  const s = await pickupExpressStatus();
-  if (!s.switchOn) return { ...base, status: "READY", detail: "desligada (padrão)" };
+  const [s, pending] = await Promise.all([pickupExpressStatus(), pickupPendingCount()]);
+  // M-1 da revisão do #214: o código vem do segredo; trocá-lo com retirada paga em aberto muda esses códigos em silêncio
+  const open = pending > 0 ? ` ${pending} ${pending === 1 ? "retirada paga pendente" : "retiradas pagas pendentes"}: não troque o PICKUP_CODE_SECRET agora.` : "";
+  if (pending > 0 && !s.secretOk) return { ...base, status: "BLOCKED", detail: `sem PICKUP_CODE_SECRET (≥ 32 caracteres) no servidor e com${open.replace(": não troque o PICKUP_CODE_SECRET agora.", "")}: o cliente não vê o código e a peça não sai até o segredo original voltar` };
+  if (!s.switchOn) return { ...base, status: "READY", detail: `desligada (padrão).${open}` };
   if (!s.secretOk) return { ...base, status: "BLOCKED", detail: "chave ligada sem PICKUP_CODE_SECRET (≥ 32 caracteres) no servidor — a opção fica desligada até o segredo existir" };
-  return { ...base, status: "READY", detail: "ligada, com segredo do código" };
+  return { ...base, status: "READY", detail: `ligada, com segredo do código.${open}` };
 }
 
 async function adminMfaCheck(): Promise<Check> {
