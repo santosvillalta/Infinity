@@ -21,6 +21,8 @@ export const envSchema = z.object({
   MP_WEBHOOK_SECRET: optional,
   ME_CLIENT_ID: optional,
   ME_CLIENT_SECRET: optional,
+  /** Retirada expressa (RETIRADA_EXPRESSA_PLANO.md §3): segredo do código de 6 dígitos; ≥ 32 caracteres. Sem ele a função fica desligada. */
+  PICKUP_CODE_SECRET: optional,
   ME_SANDBOX: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   RESEND_API_KEY: optional,
   EMAIL_FROM: z.string().default("Infinity Technology <no-reply@localhost>"),

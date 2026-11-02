@@ -284,3 +284,16 @@ Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e 
 - Etapa 1: contato cliente↔loja pelo **WhatsApp da loja**, mensagem já preenchida (nº do pedido etc.). Etapa 2: **chat próprio** dentro do site.
 - A loja fica em São Paulo/SP; o dono aceitou endereço residencial público. Ideia e propaganda contra marketplace: "opção clara", "pode servir de propaganda".
 - Subsídio de frete (R-190) vem antes e é independente.
+
+## 12. Andamento da implementação (Arquiteto 21, branch `claude/arq21-retirada-expressa`, um PR só, um commit por parte)
+
+**Parte A — base (feita, sem tela).**
+- `config/pickup-express.ts`: os padrões do §10 (horário, CEPs de SP capital, 10 kg/50 cm, 60 min, R$ 1.500, 3 dias).
+- `src/modules/pickup-express/model.ts` (puro): `isSpCapitalZip`, `fitsMotorcycle`, `pickupWindow` (fuso de São Paulo, feriados, "amanhã a partir das 9h"), `eligibility` (ordem: chave → segredo → CEP → itens → estoque), `pickupCode`/`codeMatches` (HMAC-SHA256, 6 dígitos, comparação em tempo constante), `canRevealPickup` (só pago/em preparo com pagamento liquidado).
+- `src/modules/pickup-express/index.ts`: única porta de entrada; `pickupExpressStatus()` = chave `pickup.express.enabled` (padrão **desligada**; seed cria `false`) **e** `PICKUP_CODE_SECRET` com ≥ 32 caracteres. Sem segredo, desligada mesmo com a chave ligada (falha fechada).
+- `PICKUP_CODE_SECRET` em `config/env.ts` e `.env.example` (gerado no servidor pelo Arq 19; nunca no painel). Prontidão `PICKUP_EXPRESS`: chave ligada sem segredo → BLOCKED.
+- **Mudança de ordem:** o provedor de frete `pickup_express` e o registro no `shipping.service` passam da A para a **B** — a opção só pode existir no checkout junto com a tabela `pickup_handoffs` (senão um pedido nasceria sem o registro da retirada).
+- Impacto: nenhum fluxo da loja muda (nada importa o módulo além da prontidão). Rollback: reverter o commit.
+- Testes: `src/modules/pickup-express/__tests__/model.test.ts` (CEP, moto, elegibilidade, código, horário, revelar, isolamento do módulo).
+
+**Falta:** B (checkout + pedido + migration `pickup_handoffs` + provedor), C (painel de entrega), D (vitrine), E (ligar). Antes de B/C: capturas do ANTES em `coordenacao/portfolio/2026-11-01-retirada/antes/`.

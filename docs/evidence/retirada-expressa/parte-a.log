@@ -1,0 +1,77 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/pickup-express/__tests__/model.test.ts (22 tests) 569ms
+   ✓ isolamento do módulo (§7.6): fora dele, só a porta de entrada `@/modules/pickup-express` > ninguém fora do módulo importa os arquivos internos 528ms
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+
+
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+
+
+ ❯ tests/db/pickup-express-status.test.ts (3 tests | 3 skipped) 300ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/pickup-express-status.test.ts [ tests/db/pickup-express-status.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ assertTestDatabase tests/db/setup.ts:9:22
+      7| async function assertTestDatabase() {
+      8|   // ::text — o adapter-pg 6.19 não desserializa o tipo `name` do Post…
+      9|   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT cur…
+       |                      ^
+     10|   if (!name.endsWith("_test")) throw new Error(`truncateAll recusado: …
+     11| }
+ ❯ Module.truncateAll tests/db/setup.ts:14:3
+ ❯ tests/db/pickup-express-status.test.ts:12:81
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/pickup-express-status.test.ts [ tests/db/pickup-express-status.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ assertTestDatabase tests/db/setup.ts:9:22
+      7| async function assertTestDatabase() {
+      8|   // ::text — o adapter-pg 6.19 não desserializa o tipo `name` do Post…
+      9|   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT cur…
+       |                      ^
+     10|   if (!name.endsWith("_test")) throw new Error(`truncateAll recusado: …
+     11| }
+ ❯ Module.truncateAll tests/db/setup.ts:14:3
+ ❯ tests/db/pickup-express-status.test.ts:13:60
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  22 passed | 3 skipped (25)
+   Start at  22:22:29
+   Duration  16.42s (transform 4.39s, setup 98ms, collect 14.49s, tests 868ms, environment 0ms, prepare 341ms)
+
