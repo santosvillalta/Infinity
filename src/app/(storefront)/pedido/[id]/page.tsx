@@ -22,6 +22,8 @@ import { ReturnCard } from "@/components/store/account/returns-ui";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { EntityConversation } from "@/components/store/account/entity-conversation";
 import { afterSalesConversationsForCustomer, getEntityConversationForCustomer } from "@/modules/support/support.service";
+import { pickupAddressForOrder, pickupCardForOrder } from "@/modules/pickup-express";
+import { PickupAddressCard, PickupExpressCard } from "@/components/store/pickup-express/pickup-express-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -36,6 +38,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
+  // retirada expressa e "Retirar na loja": código e endereço só depois daqui (acesso provado acima) e só com o pagamento aprovado (a regra está no módulo)
+  const [pickupCard, pickupAddr] = await Promise.all([pickupCardForOrder(id), pickupAddressForOrder(id)]);
   const [order, contact, payment, checkoutPro, pv, conv, pvConvs] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
     // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
     inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id),
@@ -46,13 +50,15 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
-  const shipping = order.shippingSelected as { provider?: string; displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted"; etaDays?: number | null; estimated?: boolean; dispatchDays?: number | null } | null;
+  const shipping = order.shippingSelected as { provider?: string; displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted"; etaDays?: number | null; estimated?: boolean; dispatchDays?: number | null; priceLabel?: string | null } | null;
   const at = (d: Date) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   return (<div className="mx-auto max-w-2xl">
     <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Pedido confirmado.</p>
     <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Pedido nº {order.number} recebido</h1>
     {/* Como vou acompanhar? — só canais que existem de fato. WhatsApp NÃO envia atualizações hoje (sem integração oficial). */}
     <p className="mt-2 flex items-start gap-2 text-st-muted"><Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />As atualizações importantes deste pedido são enviadas para o e-mail informado na compra.</p>
+    {/* retirada expressa: no topo (desenho 3a) — quem está com o motorista a caminho não pode rolar a página atrás do código */}
+    {pickupCard && <PickupExpressCard card={pickupCard} whatsappUrl={contact.whatsappUrl} />}
     {inAccount
       ? <Link href={`/minha-conta/pedidos/${order.number}`} className="st-btn st-btn-secondary mt-4 min-h-11"><UserRound className="h-4 w-4" aria-hidden />Acompanhar na minha conta<ArrowRight className="h-4 w-4" aria-hidden /></Link>
       : <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
@@ -82,7 +88,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4">
         <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(order.subtotalCents)}</dd></div>
         {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {order.couponCode})</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
-        <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus, priceLabel: shipping.priceLabel }) : formatBRL(order.shippingCents)}</dd></div>
         {/* R-183: o prazo prometido na revisão (despacho + transporte), gravado no pedido; pedido antigo sem despacho não mostra linha nova */}
         {/* B6/B8 da revisão do #190: só enquanto o prazo ainda corre (enviado → só o transporte; entregue/cancelado/estornado → nada); `div`, não `p`, dentro do `dl` */}
         {shipping?.dispatchDays && !["delivered", "cancelled", "refunded"].includes(order.status) ? <div className="text-sm text-st-muted">Prazo: {order.status === "shipped"
@@ -93,6 +99,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <FiscalNotice whatsappUrl={contact.whatsappUrl} className="mt-4 border-t border-st-line pt-4" />
     </section>
 
+    {pickupAddr && <PickupAddressCard address={pickupAddr} />}
+    {shipping?.provider === "pickup" && !pickupAddr && order.status === "awaiting_payment" && <p className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">O endereço de retirada aparece aqui depois do pagamento aprovado.</p>}
     <section aria-labelledby="entrega-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
       <h2 id="entrega-t" className="mb-1 text-lg font-semibold">Entrega</h2>
       <p>{addr.recipient}</p>

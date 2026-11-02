@@ -44,6 +44,7 @@ aplicativo" e um teste estático exige que toda server action ligada a essas cha
 | Dados da Empresa e WhatsApp | `store.company` (o WhatsApp é campo da Empresa) | `empresa/saveCompanyAction` (o aviso de venda do PR #64, `store.owner_notices`, entra quando o #64 for incorporado) |
 | Liberar códigos | `customer.unlock_codes` | `atendimento/codigos/unlockCodesAction` |
 | Pacotes da manutenção (24/10; texto que vira compromisso na loja, como a política) | `store.maintenance_plans` | `pacotes/saveMaintenancePlansAction` |
+| Retirada expressa: gerar código novo (destrava a entrega da peça; a conferência do código em si é isenta: `order.pickup_collect`, com o motivo no catálogo) e configuração (liga/desliga muda o que a loja promete) | `order.pickup_code_reset`, `shipping.pickup_express` | `pedidos/resetPickupCodeAction`, `frete/savePickupExpressAction` |
 | Usuários e papéis | `access.user_create`, `access.password_reset`, `access.roles`, `access.deactivate`, `access.reactivate`, `access.mfa_reset` (novo) | `usuarios/*` |
 | A própria segurança | `access.recovery_regenerate`, `access.mfa_change` (novos) | `seguranca/*` (trocar de celular e gerar novos códigos) |
 

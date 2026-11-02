@@ -13,6 +13,8 @@ import { BrandLogo } from "@/components/store/brand";
 import { FocusAware } from "@/components/store/focus-aware";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
+import { pickupExpressPublic } from "@/modules/pickup-express";
+import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 
 /** Só rotas que existem. "Portfólio" entra quando houver página própria (hoje não há). */
 const FOOTER_GROUPS = [
@@ -27,6 +29,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const token = await readCartToken();
   const cart = token ? await getCart(token) : null;
   const [organization, contact, categories, customer] = await Promise.all([organizationJsonLd(), storeContact(), navCategories(), currentCustomer()]);
+  const pickupOn = await pickupExpressPublic().catch(() => false);   // configuração fora do ar não derruba a loja: a faixa só não aparece
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
   // LGPD parte 1 (R-08 §12, D-7): a faixa discreta de estatística só aparece na 1ª visita — sem escolha feita e sem Sec-GPC/DNT (que já recusam)
   // (lê pelo `cookies()`, não pelo cabeçalho: logo depois do envio SEM JavaScript, a resposta do próprio envio já enxerga a escolha nova)
@@ -34,6 +37,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
+      {pickupOn && <PickupStrip />}
       <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
       <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>
       <FocusAware focus={<footer className="mt-12 border-t border-st-line text-xs text-st-muted">

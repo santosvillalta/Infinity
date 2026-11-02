@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, ImageOff, Info, Search, ShoppingBag, Truck } from "lucide-react";
 import { getCart, type CartLine } from "@/modules/cart/cart.service";
 import { readCartToken } from "@/modules/cart/cart.session";
+import { pickupExpressPublic } from "@/modules/pickup-express";
+import { PickupCartCheck } from "@/components/store/pickup-express/pickup-cart-check";
 import { currentCustomer } from "@/lib/customer-session";
 import { formatBRL } from "@/lib/money";
 import { CouponBox } from "@/components/store/coupon-box";
@@ -25,6 +27,7 @@ export default async function CartPage() {
   const token = await readCartToken();
   // R-146: o cupom é conferido para o cliente NA SESSÃO (o mesmo que o pedido vai usar)
   const cart = token ? await getCart(token, (await currentCustomer())?.id ?? null) : null;
+  const pickupOn = await pickupExpressPublic().catch(() => false);
   if (!cart || cart.lines.length === 0) return <EmptyCart />;
 
   const blocked = cart.problems.length > 0;
@@ -40,6 +43,7 @@ export default async function CartPage() {
       <section aria-label="Itens do carrinho" className="min-w-0">
         <ul className="grid gap-3">{cart.lines.map((l) => <CartItem key={`${l.offerId}:${l.quantity}`} line={l} />)}</ul>
         <Link href="/c" className="mt-5 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
+        {pickupOn && <PickupCartCheck />}
       </section>
 
       <aside aria-labelledby="resumo-t" className="lg:self-start">

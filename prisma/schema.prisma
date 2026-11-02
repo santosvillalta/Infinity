@@ -271,6 +271,8 @@ model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique
   passwordHash String     @map("password_hash")
+  pickupsCollected PickupHandoff[] @relation("PickupCollectedBy")
+  pickupsHighValue PickupHandoff[] @relation("PickupHighValueBy")
   name         String
   isActive     Boolean    @default(true) @map("is_active")
   lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz
@@ -1024,6 +1026,7 @@ model Order {
   paymentExceptions PaymentException[]
   checkoutSessions  CheckoutSession[]
   checkoutChargeObservations CheckoutChargeObservation[]
+  pickupHandoff     PickupHandoff?
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -2466,4 +2469,31 @@ model SlugRedirect {
   @@index([productId])
   @@index([categoryId])
   @@map("slug_redirects")
+}
+
+/// Retirada expressa por app (docs/03-funcionalidades/RETIRADA_EXPRESSA_PLANO.md §7.1): uma linha por pedido, criada na transação do pedido. O código não é guardado
+/// (HMAC do segredo + `codeVersion`). CHECKs no SQL da migration 20261102090000_pickup_handoffs: status, contadores, nota ≤ 60, retirado com data e quem confirmou.
+model PickupHandoff {
+  id                   String    @id @default(uuid()) @db.Uuid
+  orderId              String    @unique @map("order_id") @db.Uuid
+  codeVersion          Int       @default(1) @map("code_version")
+  /// pending · ready · collected · voided
+  status               String    @default("pending")
+  failedAttempts       Int       @default(0) @map("failed_attempts")
+  lockedAt             DateTime? @map("locked_at") @db.Timestamptz
+  readyAt              DateTime? @map("ready_at") @db.Timestamptz
+  collectedAt          DateTime? @map("collected_at") @db.Timestamptz
+  collectedByUserId    String?   @map("collected_by_user_id") @db.Uuid
+  /// Nome de quem vai retirar (opcional, dado de terceiro): zera junto com o pedido anonimizado.
+  pickupPersonNote     String?   @map("pickup_person_note")
+  termsAcceptedAt      DateTime  @map("terms_accepted_at") @db.Timestamptz
+  highValueConfirmedAt DateTime? @map("high_value_confirmed_at") @db.Timestamptz
+  highValueConfirmedBy String?   @map("high_value_confirmed_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  order                Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  collectedBy          User?     @relation("PickupCollectedBy", fields: [collectedByUserId], references: [id], onDelete: Restrict)
+  highValueBy          User?     @relation("PickupHighValueBy", fields: [highValueConfirmedBy], references: [id], onDelete: Restrict)
+
+  @@map("pickup_handoffs")
 }

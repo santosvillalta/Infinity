@@ -81,6 +81,8 @@ sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker
      código público do site, sem dado).
 
 ## 6. `.env.production` (`06-env.sh`)
+**`PICKUP_CODE_SECRET` (retirada expressa):** não é gerado por este passo. Gere uma vez, no servidor, com `openssl rand -base64 48`, antes de ligar a retirada. Não troque com retirada paga pendente: `pnpm ops:readiness` (linha `PICKUP_EXPRESS`) avisa (M-1 da revisão do #214).
+
 Gerado **no servidor**, nunca sobrescrito: senha do Postgres (hex 32 bytes), `AUTH_SECRET` (48 bytes), `APP_ENCRYPTION_KEY`
 (32 bytes) aleatórios e nunca impressos; `NODE_ENV=production`, `APP_ENV` vazio, `NEXT_PUBLIC_SITE_URL`/`AUTH_URL` =
 `https://infinityled.com.br`, `CLIENT_IP_SOURCE=x-real-ip`; **Checkout Pro e cobrança direta desligados**,

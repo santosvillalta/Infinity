@@ -15,6 +15,8 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhorenvio-provider";
 import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
 import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
+import { PickupExpressProvider } from "@/integrations/shipping/pickup-express/pickup-express-provider";
+import { pickupExpressStatus, pickupFactsForOffer, type PickupFacts } from "@/modules/pickup-express";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
 import { applyFreeShipping, freeShippingHighlight, getFreeShippingPolicy } from "./free-shipping";
 
@@ -37,6 +39,8 @@ const registry: Record<string, () => ShippingProvider> = {
   melhorenvio: () => new MelhorEnvioProvider(),
   internal_table: () => new InternalTableProvider(),
   pickup: () => new PickupProvider(),
+  // retirada expressa: registrada aqui, mas NÃO em `shippingConfig.providers` — roda fora do cache (`quoteShipping`), porque chave, estoque e horário valem na hora
+  pickup_express: () => new PickupExpressProvider(),
 };
 
 export const zipSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => /^\d{8}$/.test(v), "CEP deve ter 8 dígitos");
@@ -86,7 +90,9 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
   const { resolveUnitPrice } = await import("@/modules/pricing/pricing.service");
   const unit = await resolveUnitPrice({ offerId, channelCode: "site", quantity }).then((r) => r.unitPriceCents).catch(() => 0);
   const pkg: ShippingPackage = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity, unitPriceCents: unit };
-  return quoteShipping(destinationZipRaw, [pkg], unit * quantity);
+  // retirada expressa: a linha aparece só com a chave ligada e o item elegível; desligada, a estimativa fica como sempre foi (plano §2.2)
+  const pickupFacts = (await pickupExpressStatus()).active ? await pickupFactsForOffer(offerId, quantity) : undefined;
+  return quoteShipping(destinationZipRaw, [pkg], unit * quantity, pickupFacts);
 }
 
 /**
@@ -101,10 +107,13 @@ export async function publicFreeShippingPolicy(): Promise<{ capCents: number; fr
  * Cotação com cache (config/shipping.ts) e fallback. Nunca lança por falha de provedor externo. R-190: o frete grátis com teto entra aqui,
  * DEPOIS do cache (o cache guarda o preço do provedor; a política é lida a cada chamada — mudar o teto vale na hora).
  */
-export async function quoteShipping(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {
+export async function quoteShipping(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number, pickupFacts?: PickupFacts): Promise<QuoteResult> {
   const quoted = await quoteProviders(destinationZipRaw, packages, subtotalCents);
-  if (quoted.options.length === 0) return quoted;
-  return { ...quoted, options: applyFreeShipping(quoted.options, subtotalCents, await getFreeShippingPolicy()) };
+  const options = quoted.options.length === 0 ? quoted.options : applyFreeShipping(quoted.options, subtotalCents, await getFreeShippingPolicy());
+  // retirada expressa (plano §2.1/§2.3): só com os fatos do carrinho, no topo da lista e sem subsídio (é grátis); desligada ou inelegível, o resultado fica como antes
+  const express = pickupFacts ? await registry.pickup_express().quote({ originZip: quoted.originZip ?? "", destinationZip: zipSchema.parse(destinationZipRaw), packages, subtotalCents, pickupFacts }).catch(() => [] as ShippingOption[]) : [];
+  // M-3 da revisão do #214: se só a expressa existe, o motivo de não haver as outras entregas continua no resultado (a tela avisa ao lado da opção)
+  return express.length ? { ...quoted, options: [...express, ...options] } : { ...quoted, options };
 }
 
 async function quoteProviders(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {
@@ -134,8 +143,8 @@ async function quoteProviders(destinationZipRaw: unknown, packages: ShippingPack
 }
 
 /** Recota e valida a escolha do cliente. Só `providerId:serviceCode` vem do navegador; preço nunca. */
-export async function resolveSelectedOption(destinationZip: unknown, packages: ShippingPackage[], subtotalCents: number, selection: string | null | undefined): Promise<ShippingOption> {
-  const quote = await quoteShipping(destinationZip, packages, subtotalCents);
+export async function resolveSelectedOption(destinationZip: unknown, packages: ShippingPackage[], subtotalCents: number, selection: string | null | undefined, pickupFacts?: PickupFacts): Promise<ShippingOption> {
+  const quote = await quoteShipping(destinationZip, packages, subtotalCents, pickupFacts);
   if (quote.options.length === 0) {
     // ausência de cotação NUNCA vira frete grátis: ou bloqueia a finalização, ou sai marcada como "a combinar"
     if (!(await allowUnquotedShipping())) throw new ShippingUnavailableError(quote.unavailableReason ?? "Não foi possível calcular o frete para este endereço.");

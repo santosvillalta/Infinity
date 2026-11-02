@@ -25,6 +25,7 @@ import { chargeInProgress } from "@/modules/payments/checkout-sessions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { carrierTextSchema, trackingCodeSchema } from "@/modules/shipping/carrier-text";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
+import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { notAnonymized } from "@/lib/anonymized-email";
@@ -38,6 +39,18 @@ export const STOCK_EXCEPTION_BLOCK = "Pagamento recebido sem estoque disponível
 const civilDay = (edge: "start" | "end") => z.preprocess((v) => (v === "" ? undefined : v),
   z.string().trim().transform((s, ctx) => { try { return civilDayBounds(s)[edge]; } catch { ctx.addIssue({ code: "custom", message: "Data inválida" }); return z.NEVER; } }).optional());
 
+/** Retirada expressa paga e não entregue — a fila do painel. */
+export const PICKUP_WAITING_WHERE = { status: { in: ["paid", "preparing"] }, pickupHandoff: { is: { status: { in: ["pending", "ready"] } } } } satisfies Prisma.OrderWhereInput;
+/**
+ * Retirada expressa (plano §4.3): sem código não há entrega. O envio e os botões "enviado"/"entregue" recusam; o único caminho é `collectPickup`, no módulo `pickup-express`
+ * (o fluxo de envio e `orderTransitions` não mudam). Chamar com o pedido travado.
+ */
+export const PICKUP_EXPRESS_USE_CODE = "Pedido de retirada expressa: use “Conferir código e entregar”. Sem o código do motorista, a peça não sai.";
+async function refusePickupExpress(tx: Tx, orderId: string, field: string) {
+  const o = await tx.order.findUnique({ where: { id: orderId }, select: { shippingSelected: true } });
+  if ((o?.shippingSelected as { provider?: unknown } | null)?.provider === PICKUP_EXPRESS_PROVIDER) throw new ConflictError(PICKUP_EXPRESS_USE_CODE, field);
+}
+
 export const orderFilterSchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(["awaiting_payment", "paid", "preparing", "shipped", "delivered", "cancelled", "refunded"]).optional(),
@@ -46,6 +59,8 @@ export const orderFilterSchema = z.object({
   to: civilDay("end"),
   /** 26C.3: pedidos com estorno sem resultado confirmado pelo gateway (unknown / processing antigo). */
   estorno: z.enum(["sem_confirmacao"]).optional(),
+  /** Retirada expressa paga e ainda não entregue (fila do painel, plano §4.1). */
+  retirada: z.enum(["expressa"]).optional(),
   /** R-37: `sem_confirmacao` = cobrança de resultado não confirmado (tentativa `unknown` / `requesting` antiga);
    *  `excecao` = dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo). */
   pagamento: z.enum(["sem_confirmacao", "excecao"]).optional(),
@@ -58,6 +73,7 @@ export async function listOrders(user: SessionUser, raw: unknown) {
   requirePermission(user, "orders.read");
   const f = orderFilterSchema.parse(raw ?? {});
   const where: Prisma.OrderWhereInput = {
+    ...(f.retirada ? PICKUP_WAITING_WHERE : {}),
     ...(f.status ? { status: f.status } : {}),
     ...(f.estorno ? { refunds: { some: unconfirmedRefundWhere() } } : {}),
     ...(f.pagamento === "sem_confirmacao" ? { payments: { some: unconfirmedPaymentWhere() } } : {}),
@@ -199,6 +215,7 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
     const order = await lockOrder(tx, orderId);
     if (!order) throw new NotFoundError("Pedido");
     if (order.status === next) return { changed: false as const, before: order.status };
+    if (next === "shipped" || next === "delivered") await refusePickupExpress(tx, orderId, "status");
     if (!canTransition(order.status, next)) throw new ConflictError(`Não é possível ir de “${orderStatusLabels[order.status]?.label ?? order.status}” para “${orderStatusLabels[next]?.label ?? next}”.`, "status");
     // R-37: pagamento recebido SEM estoque alocado — não prepara nem envia até a resolução (trigger no banco = 2ª barreira)
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "status");
@@ -261,6 +278,7 @@ export async function registerShipment(user: SessionUser, orderId: string, raw: 
     // então "expedir" e "pedir cancelamento" ficam em série e cada um revalida o que o outro fez.
     const order = await lockOrder(tx, orderId);
     if (!order) throw new NotFoundError("Pedido");
+    await refusePickupExpress(tx, orderId, "shipment");
     if (!["paid", "preparing", "shipped"].includes(order.status)) throw new ConflictError("Só é possível expedir pedidos pagos.", "status");
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "shipment");
     // R-38: com ou sem rastreio — expedição de pedido cujo estorno ainda não convergiu fica bloqueada (o banco repete a regra

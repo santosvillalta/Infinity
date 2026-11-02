@@ -1,0 +1,43 @@
+   × cotação atrás da chave (§2.1, §7.6) > ligada: primeira da lista, em SP capital, grátis, sem subsídio e SEM o endereço; fora de SP não aparece 187ms
+   × cotação atrás da chave (§2.1, §7.6) > desligar a chave vale NA HORA, mesmo com a cotação em cache 162ms
+   × cotação atrás da chave (§2.1, §7.6) > item pesado demais: some e diz o motivo; o resto das entregas continua 155ms
+   × cotação atrás da chave (§2.1, §7.6) > sem estoque físico (venda sob encomenda): some, e a compra forjada é recusada 68ms
+   × pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > sem o 'Entendi': recusa e nada é gravado 163ms
+   × pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > com o aceite: linha pendente, data do aceite, prazo próprio (sem despacho) 148ms
+   × pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > repetir o pedido (duplo clique): mesmo pedido, uma linha só 143ms
+   × pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > entrega comum não cria linha e ignora o aceite 264ms
+   × pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > a revisão recota a opção e não fala de despacho 155ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > aguardando pagamento: nem código nem endereço 125ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > pago: código, endereço e mensagem do WhatsApp com o nº do pedido e SEM o código 119ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > exceção de estoque aberta (R-37): não revela 154ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > estorno parcial no pagamento que liquidou: não revela 124ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > cancelamento pedido e em andamento: não revela 111ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > pedido cancelado: sem cartão 128ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > segredo perdido depois do pagamento: não mostra código nenhum (falha fechada) 113ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > chave desligada depois do pagamento: o pedido pago continua com o código (§7.4) 110ms
+   × código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > e-mail de pagamento aprovado: destaque do link, sem código nem endereço 116ms
+   × 'Retirar na loja' antigo (§10.11) > o endereço sai do checkout e só aparece no pedido com o pagamento aprovado 137ms
+   × 'Retirar na loja' antigo (§10.11) > não se aplica a entrega comum 350ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/pickup-express-checkout.test.ts > cotação atrás da chave (§2.1, §7.6) > ligada: primeira da lista, em SP capital, grátis, sem subsídio e SEM o endereço; fora de SP não aparece
+ FAIL  tests/db/pickup-express-checkout.test.ts > cotação atrás da chave (§2.1, §7.6) > desligar a chave vale NA HORA, mesmo com a cotação em cache
+ FAIL  tests/db/pickup-express-checkout.test.ts > cotação atrás da chave (§2.1, §7.6) > item pesado demais: some e diz o motivo; o resto das entregas continua
+ FAIL  tests/db/pickup-express-checkout.test.ts > cotação atrás da chave (§2.1, §7.6) > sem estoque físico (venda sob encomenda): some, e a compra forjada é recusada
+ FAIL  tests/db/pickup-express-checkout.test.ts > pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > sem o 'Entendi': recusa e nada é gravado
+ FAIL  tests/db/pickup-express-checkout.test.ts > pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > com o aceite: linha pendente, data do aceite, prazo próprio (sem despacho)
+ FAIL  tests/db/pickup-express-checkout.test.ts > pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > repetir o pedido (duplo clique): mesmo pedido, uma linha só
+ FAIL  tests/db/pickup-express-checkout.test.ts > pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > entrega comum não cria linha e ignora o aceite
+ FAIL  tests/db/pickup-express-checkout.test.ts > pedido: aceite e linha da retirada na mesma transação (§2.3, §7.1) > a revisão recota a opção e não fala de despacho
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > aguardando pagamento: nem código nem endereço
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > pago: código, endereço e mensagem do WhatsApp com o nº do pedido e SEM o código
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > exceção de estoque aberta (R-37): não revela
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > estorno parcial no pagamento que liquidou: não revela
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > cancelamento pedido e em andamento: não revela
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > pedido cancelado: sem cartão
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > segredo perdido depois do pagamento: não mostra código nenhum (falha fechada)
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > chave desligada depois do pagamento: o pedido pago continua com o código (§7.4)
+ FAIL  tests/db/pickup-express-checkout.test.ts > código e endereço só com pagamento APROVADO e sem bloqueio (§3.2) > e-mail de pagamento aprovado: destaque do link, sem código nem endereço
+ FAIL  tests/db/pickup-express-checkout.test.ts > 'Retirar na loja' antigo (§10.11) > o endereço sai do checkout e só aparece no pedido com o pagamento aprovado
+ FAIL  tests/db/pickup-express-checkout.test.ts > 'Retirar na loja' antigo (§10.11) > não se aplica a entrega comum
+ Test Files  1 failed (1)
+      Tests  20 failed | 3 passed (23)

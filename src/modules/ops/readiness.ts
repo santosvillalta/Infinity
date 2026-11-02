@@ -4,6 +4,7 @@
  * READY / WARNING / BLOCKED. Nunca devolve valor de segredo: só "presente/ausente/formato".
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
+import { pickupExpressStatus, pickupPendingCount } from "@/modules/pickup-express";
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
@@ -303,6 +304,21 @@ async function migrationsCheck(): Promise<Check> {
 }
 
 /** B1 (R-02): produção não sobe com administrador ativo sem a verificação em duas etapas (docs/05-seguranca/R-02_2FA_PAINEL.md §4.7). */
+/**
+ * Retirada expressa (RETIRADA_EXPRESSA_PLANO.md §3): chave ligada sem `PICKUP_CODE_SECRET` utilizável → BLOCKED (a função fica desligada sozinha —
+ * `pickupExpressStatus` —, mas o dono precisa saber por que a opção não aparece). Desligada → READY.
+ */
+async function pickupExpressCheck(): Promise<Check> {
+  const base = { id: "PICKUP_EXPRESS", area: "entrega", label: "Retirada expressa por app" };
+  const [s, pending] = await Promise.all([pickupExpressStatus(), pickupPendingCount()]);
+  // M-1 da revisão do #214: o código vem do segredo; trocá-lo com retirada paga em aberto muda esses códigos em silêncio
+  const open = pending > 0 ? ` ${pending} ${pending === 1 ? "retirada paga pendente" : "retiradas pagas pendentes"}: não troque o PICKUP_CODE_SECRET agora.` : "";
+  if (pending > 0 && !s.secretOk) return { ...base, status: "BLOCKED", detail: `sem PICKUP_CODE_SECRET (≥ 32 caracteres) no servidor e com${open.replace(": não troque o PICKUP_CODE_SECRET agora.", "")}: o cliente não vê o código e a peça não sai até o segredo original voltar` };
+  if (!s.switchOn) return { ...base, status: "READY", detail: `desligada (padrão).${open}` };
+  if (!s.secretOk) return { ...base, status: "BLOCKED", detail: "chave ligada sem PICKUP_CODE_SECRET (≥ 32 caracteres) no servidor — a opção fica desligada até o segredo existir" };
+  return { ...base, status: "READY", detail: `ligada, com segredo do código.${open}` };
+}
+
 async function adminMfaCheck(): Promise<Check> {
   // revisão do #69 (P-1): toda pessoa ativa com permissão de ação crítica (a mesma regra da sessão), não só o Administrador
   const base = { id: "ADMIN_MFA", area: "segurança", label: "Verificação em duas etapas da equipe com ação crítica", ref: "R-02" } as const;
@@ -550,7 +566,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await requireFiscalRecord(checks, env);   // NF_EMITIDA_A_MAO.md §7: a declaração fiscal só vale com o registro do comando
     checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env), await workerHeartbeatCheck(env));
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck(), await privacyTombstonesCheck(env), await privacyRetentionRunCheck(env), await backupRetentionMaxCheck(env), await workerHeartbeatCheck(env), await pickupExpressCheck());
     const google = await googleSignInPolicyCheck(env);
     if (google) checks.push(google);
   } catch {

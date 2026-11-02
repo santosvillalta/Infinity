@@ -16,6 +16,8 @@ import { ItemThumb } from "@/components/store/account/item-thumb";
 import { openCaseForOrder } from "@/modules/support/support.service";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
+import { pickupAddressForOrder, pickupCardForOrder } from "@/modules/pickup-express";
+import { PickupAddressCard, PickupExpressCard } from "@/components/store/pickup-express/pickup-express-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido", robots: { index: false } };
@@ -34,6 +36,8 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
   try { await recordServerEvent(await analyticsContext({ create: false }), { type: "customer_order_opened" }); } catch { /* não bloqueia */ }
   const v = o.values; const a = o.address;
   const activeReq = o.afterSalesRequests.find((r) => r.active) ?? null;
+  // R-87: pedido feito sem entrar na conta — a conta não prova quem comprou: nem código nem endereço por aqui, só pela página do pedido (permissão ou código no e-mail)
+  const [pickupCard, pickupAddr] = o.placedWithoutAccount ? [null, null] : await Promise.all([pickupCardForOrder(o.id), pickupAddressForOrder(o.id)]);
 
   return (<div className="grid gap-6">
     <Link href="/minha-conta/pedidos" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Meus pedidos</Link>
@@ -56,6 +60,8 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
       {o.orderStatus === "awaiting_payment" && !o.chargeHeld && <Link href={`/meus-pedidos?numero=${o.number}`} className="st-btn st-btn-primary mt-3 min-h-11">Pagar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
     </div>}
 
+    {pickupCard && <PickupExpressCard card={pickupCard} whatsappUrl={contact.whatsappUrl} />}
+    {pickupAddr && <PickupAddressCard address={pickupAddr} />}
     {o.action && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100">
       <p className="flex items-start gap-2 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>{o.action.label}.</b> {o.action.hint}</span></p>
       <Link href={`/pedido/${o.id}`} className="st-btn st-btn-primary min-h-11">Ver e pagar</Link></div>}
@@ -110,7 +116,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
         <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4 text-sm">
           <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(v.subtotalCents)}</dd></div>
           {v.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto{v.couponCode ? ` (cupom ${v.couponCode})` : ""}</dt><dd className="tabular-nums">−{formatBRL(v.discountCents)}</dd></div>}
-          <div className="flex justify-between gap-3"><dt>Frete</dt><dd className="tabular-nums">{v.shippingStatus ? shippingPriceLabel({ priceCents: v.shippingCents, priceStatus: v.shippingStatus as "quoted" | "free" | "not_quoted" }) : formatBRL(v.shippingCents)}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Frete</dt><dd className="tabular-nums">{v.shippingStatus ? shippingPriceLabel({ priceLabel: v.shippingLabel, priceCents: v.shippingCents, priceStatus: v.shippingStatus as "quoted" | "free" | "not_quoted" }) : formatBRL(v.shippingCents)}</dd></div>
           <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(v.totalCents)}</dd></div>
         </dl>
         <p className="mt-3 flex items-start gap-1.5 text-xs text-st-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />Nomes, embalagens e preços como estavam no momento da compra.</p>

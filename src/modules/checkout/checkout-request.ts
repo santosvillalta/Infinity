@@ -54,7 +54,7 @@ export function addressErrors(a: Address): Partial<Record<keyof Address, string>
 export function stepForField(field: string | null | undefined): CheckoutStep {
   if (!field) return 4;
   if (["name", "email", "phone", "document", "contact"].includes(field)) return 1;
-  if (["zip", "street", "number", "complement", "district", "city", "state", "recipient", "address", "shipping"].includes(field)) return 2;
+  if (["zip", "street", "number", "complement", "district", "city", "state", "recipient", "address", "shipping", "pickup_terms"].includes(field)) return 2;
   if (field === "payment" || field === "paymentMethod") return 3;
   return 4;
 }
@@ -79,6 +79,7 @@ export const checkoutRequestSchema = z.object({
   contact: z.object({ name: str(120), email: str(160), phone: str(20), document: str(20) }).strict(),
   address: z.object({ zip: str(9), street: str(150), number: str(20), complement: str(60), district: str(80), city: str(80), state: str(2), recipient: str(120) }).strict(),
   shippingOptionId: z.string().max(120).nullable(),
+  pickupTermsAccepted: z.boolean().optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).nullable(),
   notes: str(500),
   idempotencyKey: z.string().uuid(),
@@ -97,7 +98,7 @@ export function toCheckoutInput(r: CheckoutRequest) {
     name: r.contact.name, email: r.contact.email, phone: r.contact.phone, document: opt(r.contact.document),
     address: { zip: r.address.zip, street: r.address.street, number: r.address.number, complement: opt(r.address.complement), district: r.address.district,
       city: r.address.city, state: r.address.state, recipient: opt(r.address.recipient) },
-    notes: opt(r.notes), shippingOptionId: r.shippingOptionId, idempotencyKey: r.idempotencyKey, expected: r.expected,
+    notes: opt(r.notes), shippingOptionId: r.shippingOptionId, pickupTermsAccepted: r.pickupTermsAccepted, idempotencyKey: r.idempotencyKey, expected: r.expected,
   };
 }
 

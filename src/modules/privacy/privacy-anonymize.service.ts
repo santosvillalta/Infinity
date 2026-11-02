@@ -228,6 +228,8 @@ export async function applyAnonymization(tx: Tx, i: { subject: Subject; anonEmai
   // pedidos: só o e-mail da foto (nome, documento e endereço ficam pela guarda fiscal, D-3)
   if (orderIds.length) await tx.$executeRaw`UPDATE orders SET customer_snapshot = jsonb_set(customer_snapshot, '{email}', to_jsonb(${anonEmail}::text)), updated_at = ${now}
     WHERE id = ANY(${orderIds}::uuid[])`;
+  // retirada expressa: o nome do motorista é dado de terceiro sem guarda fiscal — some junto (plano §3.5); data e quem confirmou a retirada ficam (prova de entrega)
+  if (orderIds.length) await tx.pickupHandoff.updateMany({ where: { orderId: { in: orderIds } }, data: { pickupPersonNote: null } });
   // orçamentos: e-mail de todos; os sem pedido perdem também nome, telefone, documento, empresa, CEP e mensagem
   await tx.quote.updateMany({ where: { id: { in: quoteIds } }, data: { email: anonEmail } });
   await tx.quote.updateMany({ where: { id: { in: quotesNoOrder } }, data: { name: REMOVED_NAME, phone: "", document: null, company: null, zip: null, message: null } });

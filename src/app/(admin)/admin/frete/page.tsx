@@ -12,6 +12,9 @@ import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { ShippingTest } from "@/components/admin/shipping-test";
 import { saveOriginAction, saveDispatchDaysAction, addRuleAction, removeRuleAction, saveTableOptionsAction, saveFreeShippingAction, testQuoteAction } from "./actions";
+import { savePickupExpressAction } from "./actions";
+import { pickupExpressSettings } from "@/modules/pickup-express";
+import { pickupExpressConfig, pickupHoursLabel } from "@config/pickup-express";
 
 export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
@@ -29,6 +32,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
   const su = stepUpView(user);   // B1 (revisão do #69, P-2/P-11): frete, frete grátis e retirada pedem o código
   const sp = await searchParams;
   const s = await getShippingSettings(user);
+  const pickupCfg = await pickupExpressSettings(user);
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { deletedAt: null, status: { in: ["active", "draft"] } } }, include: { product: { select: { name: true } } }, orderBy: [{ product: { name: "asc" } }, { packQty: "asc" }] });
   const ME: Record<string, readonly [string, "neutral" | "warning" | "success"]> = { nao_configurado: ["Não configurado", "neutral"], sandbox: ["Configurado (teste)", "warning"], producao: ["Configurado", "success"] };
   const ME_TEXTO: Record<string, string> = {
@@ -52,6 +56,23 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
       </form>
     </Section>
+
+    {/* retirada expressa (plano §4.4): desligada por padrão; horário e limites seguem os padrões aprovados pelo dono (config/pickup-express.ts) */}
+    <div id="retirada-expressa" className="scroll-mt-20"><Section title="Retirada expressa por aplicativo" description="O cliente de São Paulo (capital) paga no site, chama o Uber, o 99 ou um motoboy, e você entrega a peça a quem disser o código.">
+      {pickupCfg.pending > 0 && <Feedback kind="info">{pickupCfg.pending === 1 ? "Há 1 retirada paga esperando" : `Há ${pickupCfg.pending} retiradas pagas esperando`}. Não peça para trocar o segredo do código no servidor agora: os códigos desses clientes mudariam e a peça não sairia com o código antigo.</Feedback>}
+      {pickupCfg.enabled && !pickupCfg.secretOk && <Feedback kind="warning">Está ligada, mas falta o segredo do código (PICKUP_CODE_SECRET) no servidor: a opção continua desligada para o cliente até ele existir.</Feedback>}
+      {pickupCfg.enabled && !pickupCfg.addressOk && <Feedback kind="warning">Está ligada, mas falta o endereço para retirada na seção 1: a opção continua desligada para o cliente até ele ser preenchido.</Feedback>}
+      <form action={savePickupExpressAction} className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="shipping.pickup_express" /></div>
+        <label className="flex min-h-11 items-start gap-2.5 text-sm font-medium md:col-span-2"><input type="checkbox" name="enabled" defaultChecked={pickupCfg.enabled} className="mt-0.5 h-5 w-5 shrink-0" /><span>Oferecer a retirada expressa <span className="font-normal text-slate-500">(desligue num dia em que não estiver na loja)</span></span></label>
+        <FieldLabel label="Região mostrada antes do pagamento" hint="Só o bairro, para o cliente estimar a corrida. O endereço completo aparece só depois do pagamento. Com outro artigo, escreva junto: da Vila Mariana." className="md:col-span-2"><Input name="region" required maxLength={60} defaultValue={pickupCfg.region} /></FieldLabel>
+        <FieldLabel label="Instruções de chegada" hint="Aparece só na página do pedido pago. Exemplo: toque a campainha e aguarde na calçada."><Textarea name="arrivalNote" rows={3} maxLength={300} defaultValue={pickupCfg.arrivalNote} /></FieldLabel>
+        <FieldLabel label="Dias fechados (feriados)" hint="Uma data por linha, no formato AAAA-MM-DD. Exemplo: 2026-12-25."><Textarea name="closedDates" rows={3} defaultValue={pickupCfg.closedDates.join("\n")} /></FieldLabel>
+        <p className="text-sm text-slate-600 md:col-span-2 dark:text-slate-300">Horário: {pickupHoursLabel()}. Pronto em até {pickupExpressConfig.prepMinutes} min. Limites: {pickupExpressConfig.maxWeightGrams / 1000} kg e {pickupExpressConfig.maxSideMm / 10} cm no maior lado. Confirmação extra acima de R$ {pickupExpressConfig.highValueCents / 100}.</p>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-retirada-expressa" /></div>
+        <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
+      </form>
+    </Section></div>
 
     {/* pedido do dono (31/10): o prazo de despacho padrão editável aqui — docs/03-funcionalidades/PRAZO_DESPACHO_PAINEL.md */}
     <Section title="Prazo para despachar" description="Em quantos dias úteis, depois do pagamento, os pedidos saem da loja. O cliente vê esse prazo somado ao da transportadora.">

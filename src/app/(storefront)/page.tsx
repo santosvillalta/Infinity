@@ -6,6 +6,8 @@ import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalog.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
+import { pickupExpressPublic } from "@/modules/pickup-express";
+import { PickupHomeBlock } from "@/components/store/pickup-express/pickup-showcase";
 import { TileGrid } from "@/components/store/product-tile";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { homeCategoryView, pickSection, portfolioCaseView, tileFromCard } from "@/components/store/home-content";
@@ -56,6 +58,8 @@ export default async function HomePage() {
     ? { href: contact.whatsappUrl, external: true, text: "Fale pelo WhatsApp e tire dúvidas antes de comprar." }
     : { href: "/institucional/contato", external: false, text: "Veja os canais de contato e tire dúvidas antes de comprar." };
 
+  const pickupOn = await pickupExpressPublic().catch(() => false);
+
   return (<div data-layout="full">
     {/* ===== 1. Hero: a Infinity como um todo ===== */}
     <section className="relative overflow-hidden border-b border-st-line bg-st-surface">
@@ -89,6 +93,8 @@ export default async function HomePage() {
     </section>
 
     {/* ===== 2. Categorias ===== */}
+    {pickupOn && <PickupHomeBlock containerClass={CONTAINER} />}
+
     {categories && <section id="categorias" aria-labelledby="categorias-titulo" className={`${CONTAINER} scroll-mt-40 pt-12 md:pt-16`}>
       <SectionHead id="categorias-titulo" eyebrow="Catálogo" title="Categorias" action={{ href: "/c", label: "Ver todos os produtos" }} />
       {categories.preview && <DemoNotice>Categorias reais, ainda sem produto publicado — aviso visível só em desenvolvimento</DemoNotice>}

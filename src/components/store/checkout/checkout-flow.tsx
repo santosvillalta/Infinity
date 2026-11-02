@@ -1,7 +1,9 @@
 "use client";
 import { cloneElement, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound, Zap } from "lucide-react";
+import { isPickupExpressOptionId, pickupHoursLabel } from "@config/pickup-express";
+import { afterSalesConfig } from "@config/after-sales";
 import type { CartLine } from "@/modules/cart/cart.service";
 import type { CheckoutReview } from "@/modules/checkout/checkout.service";
 import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type CheckoutState, type ShippingOptionView } from "@/app/(storefront)/checkout/actions";
@@ -22,7 +24,7 @@ import {
 } from "@/modules/checkout/checkout-request";
 
 type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; couponCode: string | null };
-type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null };
+type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null; pickupNotice: string | null };
 type SavedAddress = Address & { id: string };
 /** Conta logada (24B.2): só dados da própria conta para PREENCHER; nada disso define preço/frete. */
 type Account = { name: string; email: string; phone: string; addresses: SavedAddress[] } | null;
@@ -54,6 +56,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteMsg, setQuoteMsg] = useState<string | null>(null);
   const [optionId, setOptionId] = useState<string | null>(null);
+  const [pickupAck, setPickupAck] = useState(false);   // retirada expressa: "Entendi" (plano §2.3); o servidor exige de novo
   const [payment, setPayment] = useState<PaymentChoice | null>(initialPaymentChoice(payMode));
   const [notes, setNotes] = useState("");
   const [review, setReview] = useState<CheckoutReview | null>(null);
@@ -105,7 +108,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     startQuote(async () => {
       const r = await checkoutShippingAction(zip);
       if (!r.ok) { setQuote(null); setQuoteMsg(r.message); return; }   // o formulário continua preenchido
-      setQuote({ zip: r.zip, options: r.options, unavailableReason: r.unavailableReason, unquotedAllowed: r.unquotedAllowed, dispatchDays: r.dispatchDays });
+      setQuote({ zip: r.zip, options: r.options, unavailableReason: r.unavailableReason, unquotedAllowed: r.unquotedAllowed, dispatchDays: r.dispatchDays, pickupNotice: r.pickupNotice });
       const keep = r.options.find((o) => o.id === optionId)?.id ?? (r.options.length === 1 ? r.options[0].id : null);
       setOptionId(keep); setReview(null);
       if (keep) fetchReview(r.zip, keep);
@@ -171,6 +174,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     if (Object.keys(aErr).length) { focusFirstInvalid(); return; }
     if (!quoteFresh) { setQuoteMsg(quoting ? "Aguarde o cálculo do frete." : "Calcule o frete para este CEP."); return; }
     if (!canLeave2) { setQuoteMsg(quote.options.length ? "Escolha uma forma de entrega." : "Sem forma de entrega para este CEP — fale conosco para concluir a compra."); return; }
+    if (isPickupExpressOptionId(optionId) && !pickupAck) { setQuoteMsg("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar."); return; }
+    setQuoteMsg(null);
     go(3);
   };
   const next3 = () => { go(4); fetchReview(zipDigits, optionId); };
@@ -182,7 +187,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
       lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) };
     startSubmit(async () => {
       let r: CheckoutState | undefined;
-      try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, paymentMethod: submittedPaymentChoice(payMode, payment), notes, idempotencyKey, expected }); }
+      try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, ...(isPickupExpressOptionId(optionId) ? { pickupTermsAccepted: pickupAck } : {}), paymentMethod: submittedPaymentChoice(payMode, payment), notes, idempotencyKey, expected }); }
       catch (e) { if (isRedirect(e)) throw e; r = { error: "Não foi possível concluir o pedido agora. Tente novamente — o pedido não será duplicado.", step: 4 }; }
       finally { sending.current = false; }
       if (!r) return;   // redirecionado para a página do pedido
@@ -323,17 +328,23 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
             {/* R-183: os prazos das opções são do transporte; o despacho vem antes (o maior prazo dos itens, como na página do produto) */}
             {/* B2 da revisão do #190: o aviso vale também sem opção cotada (frete a combinar) e diz o que vale para a retirada */}
             {!quoting && quoteFresh && quote.dispatchDays ? <p className="mb-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>Este pedido fica pronto para envio ou retirada em até {businessDays(quote.dispatchDays)} depois do pagamento.{quote.options.some((o) => !o.id.startsWith("pickup:")) ? " Os prazos de entrega abaixo são da transportadora e contam a partir do envio." : ""}</span></p> : null}
+              <span>Este pedido fica pronto para envio ou retirada em até {businessDays(quote.dispatchDays)} depois do pagamento.{quote.options.some((o) => !o.id.startsWith("pickup:") && !isPickupExpressOptionId(o.id)) ? " Os prazos de entrega abaixo são da transportadora e contam a partir do envio." : ""}{quote.options.some((o) => isPickupExpressOptionId(o.id)) ? " A retirada expressa tem prazo próprio, indicado na opção." : ""}</span></p> : null}
             {!quoting && quoteFresh && quote.options.length > 0 && <div role="radiogroup" aria-label="Formas de entrega" className="grid gap-2.5">
-              {quote.options.map((o) => { const on = o.id === optionId; const eta = etaLabel(o.etaDays, o.estimated); const pickup = o.id.startsWith("pickup:");
-                return (<label key={o.id} className={`relative flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : "border-st-line bg-st-surface hover:border-st-line-strong"}`}>
+              {quote.options.map((o) => { const on = o.id === optionId; const eta = etaLabel(o.etaDays, o.estimated); const pickup = o.id.startsWith("pickup:"); const express = isPickupExpressOptionId(o.id);
+                return (<div key={o.id} className="contents"><label className={`relative flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : "border-st-line bg-st-surface hover:border-st-line-strong"} ${express ? "bg-amber-50/60 dark:bg-amber-950/40" : ""}`}>
                   <input type="radio" name="entrega" value={o.id} checked={on} onChange={() => chooseOption(o.id)} className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-2xl opacity-0" />
                   <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
-                  {pickup ? <Store className="h-5 w-5 shrink-0 text-st-muted" aria-hidden /> : <Truck className="h-5 w-5 shrink-0 text-st-muted" aria-hidden />}
+                  {express ? <Zap className="h-5 w-5 shrink-0 text-amber-600" aria-hidden /> : pickup ? <Store className="h-5 w-5 shrink-0 text-st-muted" aria-hidden /> : <Truck className="h-5 w-5 shrink-0 text-st-muted" aria-hidden />}
                   <span className="min-w-0 flex-1"><span className="block font-medium leading-snug">{o.name}</span>
+                    {/* decisão 15 do dono: o rótulo da retirada expressa é uma frase; à direita, espremia a opção no celular */}
+                    {express && <span className="block font-semibold">{shippingPriceLabel(o)}</span>}
                     {(eta || o.note) && <span className="block text-sm text-st-muted">{[eta, o.note].filter(Boolean).join(" · ")}</span>}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span></label>); })}
+                  {!express && <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span>}</label>
+                  {express && on && <PickupExpressTerms closed={o.pickupClosed} accepted={pickupAck} onAccept={(v) => { setPickupAck(v); setQuoteMsg(null); }} />}</div>); })}
             </div>}
+            {/* M-3 da revisão do #214: só a expressa na lista — o cliente fica sabendo por que não há as outras entregas (sem expressa, o aviso de sempre, acima) */}
+            {!quoting && quoteFresh && quote.unavailableReason && quote.options.some((o) => isPickupExpressOptionId(o.id)) && <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="entregas-indisponiveis"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />As outras formas de entrega não estão disponíveis agora: {quote.unavailableReason}</p>}
+            {!quoting && quoteFresh && quote.pickupNotice && <p className="mt-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm" data-testid="retirada-item-fora"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{quote.pickupNotice}</p>}
           </div>
         </fieldset>
         <StepNav back={() => go(1)} next={next2} busy={quoting} />
@@ -386,7 +397,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
             {review?.shipping ? (() => { const s = review.shipping; const prazo = deliveryPromise(s.dispatchDays, s.etaDays, s.estimated, s.id.startsWith("pickup:"));
               // R-183: sem despacho cadastrado, a linha fica como antes; com despacho, o prazo total (despacho + transporte) ganha linha própria
               return s.dispatchDays ? <><p>{s.name} · <span className="font-medium">{shippingPriceLabel(s)}</span></p><p className="text-st-muted">Prazo: {prazo}</p></>
-                : <p>{s.name}{prazo ? ` · ${prazo}` : ""} · <span className="font-medium">{shippingPriceLabel(s)}</span></p>; })()
+                : <><p>{s.name}{prazo ? ` · ${prazo}` : ""} · <span className="font-medium">{shippingPriceLabel(s)}</span></p>{isPickupExpressOptionId(s.id) && s.note && <p className="text-st-muted">{s.note}</p>}</>; })()
               : <p className="text-st-muted">{reviewing ? "Calculando…" : "—"}</p>}
           </ReviewBlock>
           <ReviewBlock title="Endereço" edit={{ onClick: () => go(2) }}>
@@ -411,6 +422,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <label className="mt-5 block text-sm font-medium">Observações para a loja <span className="font-normal text-st-muted">(opcional)</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 500))} rows={2} className="mt-1.5 w-full rounded-xl border border-st-line bg-st-surface px-3.5 py-3 text-[0.95rem] outline-none focus:border-st-ink" /></label>
 
+        {/* plano §2.3: fora do horário, o aviso volta aqui, colado ao botão — o cliente nunca paga achando que retira em 1 hora */}
+        {review?.shipping && isPickupExpressOptionId(review.shipping.id) && review.shipping.pickupClosed && <p className="mt-5 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="retirada-fechada-final"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{review.shipping.note}</p>}
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <button type="button" onClick={() => go(3)} disabled={submitting} className="st-btn text-st-ink hover:bg-st-soft"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar</button>
           <button type="button" onClick={finalize} disabled={submitting || reviewing || !review || review.totalCents == null} aria-describedby="co-final-nota"
@@ -437,7 +450,35 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
 }
 
 // ---------------------------------------------------------------- peças
-function Values({ subtotal, discount, coupon, shipping, total, loading, large = false }: { subtotal: number; discount: number; coupon: string | null; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" } | null; total: number | null; loading: boolean; large?: boolean }) {
+/** Retirada expressa escolhida (plano §2.3, desenhos 2a/2b): como funciona, o aviso do código e o "Entendi". Nada de endereço aqui. */
+function PickupExpressTerms({ closed, accepted, onAccept }: { closed: boolean; accepted: boolean; onAccept: (v: boolean) => void }) {
+  return (<div className="rounded-2xl border border-amber-300 bg-amber-50/40 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30" data-testid="retirada-regras">
+    {closed && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">Se você precisa da peça <b>ainda hoje</b>, esta opção não serve. Escolha outra entrega ou fale no WhatsApp.</p>}
+    <p className="font-semibold">Como funciona:</p>
+    <ol className="mt-1 list-decimal space-y-1 pl-5">
+      <li>Você paga (Pix ou cartão). Só então mostramos o <b>endereço da loja</b> e o seu <b>código de retirada</b>.</li>
+      <li>Você chama um Uber, 99 ou motoboy. <b>O app e o valor da corrida são por sua conta</b>: a loja não cobra nada a mais.</li>
+      <li>O motorista diz o <b>nº do pedido e o código</b>. Conferimos e entregamos a peça.</li>
+    </ol>
+    <p className="mt-3 rounded-xl border border-amber-300 bg-amber-100/60 px-3.5 py-2.5 dark:border-amber-700 dark:bg-amber-900/40"><b>Atenção:</b> o <b>código é a confirmação de que a Infinity entregou o produto ao seu motorista</b>. Sem o código, a peça não sai. Não compartilhe com ninguém além do motorista que você chamou.</p>
+    <p className="mt-2 rounded-xl bg-blue-50 px-3.5 py-2.5 text-blue-950 dark:bg-blue-950 dark:text-blue-100">Depois de chamar o app, <b>mande o link de acompanhamento da corrida pelo WhatsApp da loja</b> (a gente mostra o botão depois do pagamento).</p>
+    <details className="mt-2">
+      <summary className="inline-flex min-h-10 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden"><span className="st-link py-0.5">Ver as regras completas</span></summary>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-st-muted">
+        <li>Vale só para São Paulo (capital) e para itens em estoque que cabem em moto.</li>
+        <li>O prazo vale dentro do horário da loja: {pickupHoursLabel()}.</li>
+        <li>A loja entrega a quem disser o número do pedido e o código, e isso vale como entrega a você.</li>
+        <li>A corrida é contratada por você: a loja não contrata, não recomenda e não responde pelo app ou pelo motorista.</li>
+        <li>Você pode desistir da compra em até {afterSalesConfig.withdrawalDays} dias a partir da retirada.</li>
+      </ul>
+    </details>
+    <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 font-medium">
+      <input type="checkbox" checked={accepted} onChange={(e) => onAccept(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--st-ink)]" />
+      <span>Entendi como funciona a retirada por aplicativo.</span></label>
+  </div>);
+}
+
+function Values({ subtotal, discount, coupon, shipping, total, loading, large = false }: { subtotal: number; discount: number; coupon: string | null; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; priceLabel?: string | null } | null; total: number | null; loading: boolean; large?: boolean }) {
   return (<dl className={`mt-4 grid gap-2 border-t border-st-line pt-4 ${large ? "text-[0.95rem]" : "text-sm"}`}>
     <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(subtotal)}</dd></div>
     {discount > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto{coupon ? ` (cupom ${coupon})` : ""}</dt><dd className="tabular-nums">−{formatBRL(discount)}</dd></div>}

@@ -87,7 +87,7 @@ describe("próxima ação × pendências de dinheiro (revisão do PR #54)", () =
   it("BAIXA-3: o nome acessível do botão diz que ele leva à seção (o texto visível vem primeiro)", () => {
     expect(nextStepLinkLabel({ label: "Separar e preparar", target: "situacao" })).toBe("Separar e preparar — ir para a seção “Situação”");
     expect(nextStepLinkLabel({ label: dispute.label, target: "mercadopago" })).toBe("Resolver a disputa no Mercado Pago — ir para a seção “Pagamento pelo Mercado Pago”");
-    expect([...NEXT_STEP_TARGETS].sort()).toEqual(["excecoes", "expedicao", "mercadopago", "pagamento", "situacao", "solicitacao"]);
+    expect([...NEXT_STEP_TARGETS].sort()).toEqual(["excecoes", "expedicao", "mercadopago", "pagamento", "retirada", "situacao", "solicitacao"]);
     for (const t of NEXT_STEP_TARGETS) expect(NEXT_STEP_SECTION[t]).toBeTruthy();
   });
 });

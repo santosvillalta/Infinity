@@ -15,7 +15,9 @@ import { orderNextStep } from "@/modules/orders/next-step";
 import { NextStepAction } from "@/components/admin/next-step-action";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
+import { pickupPanelForOrder } from "@/modules/pickup-express";
+import { PickupHandoffPanel } from "@/components/admin/pickup-handoff-panel";
+import { collectPickupAction, resetPickupCodeAction, markPickupReadyAction, changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
 import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
 import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, HELD_CHARGE_CANCEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
@@ -72,8 +74,13 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // (disputa, cobrança retida, estorno sem resultado confirmado, barreira de estorno) lidas com os MESMOS predicados do serviço
   // (revisão do PR #54, MÉDIA-1). A situação do pedido fica só no cartão "Pedido"
   const money = await orderMoneyAttention(user, o.id);
-  const step = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
+  const pickup = await pickupPanelForOrder(user, o.id);   // retirada expressa: a entrega é só pelo código (a expedição e os botões de envio não valem)
+  const generalStep = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
     openExceptions: openExceptions.length, cancelHold: hold, ...money });
+  const step = pickup && generalStep && (generalStep.target === "situacao" || generalStep.target === "expedicao") ? { label: "Conferir o código do motorista", target: "retirada" as const } : generalStep;
+  const customerDigits = (c.phone ?? "").replace(/\D/g, "");
+  const customerWhatsapp = pickup && customerDigits.length >= 10 && user.permissions.includes("customers.read")
+    ? `https://wa.me/${customerDigits.length <= 11 ? `55${customerDigits}` : customerDigits}?text=${encodeURIComponent(`Olá! Aqui é da Infinity, sobre a retirada do pedido nº ${o.number}.`)}` : null;
 
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
@@ -88,6 +95,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
+    {pickup && <div id="retirada" tabIndex={-1} className={anchor}><PickupHandoffPanel orderId={o.id} panel={pickup} canWrite={canWrite} stepUp={su} customerWhatsapp={customerWhatsapp} actions={{ collect: collectPickupAction, reset: resetPickupCodeAction, ready: markPickupReadyAction }} /></div>}
 
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
     {cpSessions.length > 0 && <section id="mercadopago" tabIndex={-1} aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className={`mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700 ${anchor}`}>
@@ -143,7 +151,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {/* 2ª passada da revisão final (B-1): o cliente aplicou cupom de frete grátis que não valeu nesta entrega */}
         {ship?.couponNotApplied && <p className="mt-1 text-xs">Cupom de frete grátis {ship.couponNotApplied.code} não aplicado: {ship.couponNotApplied.reason === "not_quoted"
           ? "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."
-          : "o frete já era grátis nesta entrega."}</p>}
+          : pickup ? "a retirada expressa não tem frete da loja para zerar." : "o frete já era grátis nesta entrega."}</p>}
       </Section>
     </div>
 
@@ -194,7 +202,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>
 
-    <Section title="Expedição" anchorId="expedicao">
+    {pickup ? null : <Section title="Expedição" anchorId="expedicao">
       {shipment ? <p className="mb-3 text-sm">{shipment.provider} · {shipment.serviceName} · {shipment.trackingCode ?? "sem rastreio"} · {labelFor(shipmentStatusLabels, shipment.status).label}
         {o.canSeeCost && shipment.costCents != null && <span className="block text-xs opacity-60">custo real do envio {formatBRL(shipment.costCents)}</span>}
         <span className="block text-xs opacity-70">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : "Sem rastreio automático."}</span></p> : <p className="mb-3 text-sm opacity-60">Ainda não expedido.</p>}
@@ -217,9 +225,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <label className="text-xs">Custo real (R$)<input name="costCents" defaultValue={shipment?.costCents != null ? (shipment.costCents / 100).toFixed(2).replace(".", ",") : ""} className={input} /></label>
         <label className="text-xs"><input type="checkbox" name="markShipped" /> marcar como enviado</label>
         <button className={btnGhost}>Salvar expedição</button></form>}
-    </Section>
+    </Section>}
 
-    {canWrite && <Section title="Situação" anchorId="situacao">
+    {canWrite && !pickup && <Section title="Situação" anchorId="situacao">
       {stockBlocked ? <p className="text-sm text-ad-danger">{STOCK_EXCEPTION_BLOCK}</p> :
       <div className="grid gap-3 md:grid-cols-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
         <form key={s} action={changeStatusAction} className="grid content-start gap-2"><H /><input type="hidden" name="status" value={s} />

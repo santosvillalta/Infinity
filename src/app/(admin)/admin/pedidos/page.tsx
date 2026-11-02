@@ -13,6 +13,8 @@ import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from "@config/labels";
+import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
+import { pickupWaitingCount } from "@/modules/pickup-express";
 
 
 
@@ -24,17 +26,21 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
   const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
   // filtros da tela que os atalhos de período e a paginação mantêm (só valores conhecidos vão para os links)
-  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined };
+  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined, retirada: sp.retirada === "expressa" ? sp.retirada : undefined };
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
     listOrders(user, { ...keep, from, to, page: sp.page }),
     orderCounters(user),
   ]);
-  const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+  const [semConfirmacao, cobrancasSemConfirmacao, excecoes, retiradas] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount(), pickupWaitingCount(user)]);
   const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
     <PageHeader title="Pedidos" description={`${plural(total, "pedido", "pedidos")} no período selecionado.`} />
     {dataInvalida && <Feedback kind="warning">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
+    {/* retirada expressa (plano §4.1): o motorista pode estar a caminho — a fila aparece antes de tudo, e some quando não há nenhuma */}
+    {sp.retirada === "expressa"
+      ? <Feedback kind="warning">Mostrando só retiradas expressas pagas e ainda não entregues. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
+      : retiradas > 0 && <Feedback kind="warning">⚡ {plural(retiradas, "retirada expressa esperando", "retiradas expressas esperando")}: pagas e prontas para entregar ao motorista. <Link className="ui-link" href="/admin/pedidos?retirada=expressa">Ver as retiradas</Link></Feedback>}
     {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
     {sp.estorno === "sem_confirmacao"
       ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
@@ -68,7 +74,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <TD label="Produtos" m="wide"><OrderProducts preview={previews[o.id]} /></TD>
           <TD label="Total">{formatBRL(o.totalCents)}</TD>
           <TD label="Pagamento">{p ? <span className="text-xs">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : "—"}</TD>
-          <TD label="Envio"><span className="text-xs">{s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>
+          <TD label="Envio"><span className="text-xs">{(o.shippingSelected as { provider?: string } | null)?.provider === PICKUP_EXPRESS_PROVIDER ? "⚡ Retirada expressa" : s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>
           <TD label="Situação" m="badge"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
     </TBody></DataTable>
     {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"

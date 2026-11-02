@@ -30,7 +30,7 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge }: { p: ProductPageView; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
+export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge }: { p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
   /** R-190 lido no servidor (`publicFreeShippingPolicy`); sem ele, a linha do frete subsidiado não aparece */
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço do selo "Retirada expressa em SP" (#205), logo abaixo do frete na caixa de compra; hoje ninguém passa nada */
@@ -91,7 +91,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
         <div className="mt-4 border-t border-st-line pt-4">
           <PurchasePanel offers={p.offers} baseUnit={p.baseUnit} purchasable={p.purchasable} availabilityLabel={p.availabilityLabel}
             leadTimeDays={p.leadTimeDays} whatsappUrl={whatsappUrl} productName={p.name} demo={p.demo} askHref={askHref}
-            freeShipping={freeShipping} shippingBadge={shippingBadge} />
+            freeShipping={freeShipping} shippingBadge={shippingBadge} pickupBadge={pickupBadge} />
         </div>
 
         {/* direito de arrependimento — discreto, logo abaixo da compra/frete; a página da política já existe */}

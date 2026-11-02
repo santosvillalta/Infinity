@@ -2,11 +2,10 @@
 
 > [Índice da documentação](../README.md) › Funcionalidades › **Retirada expressa — plano**
 
-> **Este documento é PLANEJAMENTO. Nada aqui está implementado nem autorizado.** Autor: Arquiteto 22 (01/11/2026), a pedido do dono,
+> **Plano, com a implementação em §12: partes A a E no código, chave DESLIGADA. Ligar depende de revisão, do segredo no servidor e da compra-teste real.** Autor do plano: Arquiteto 22 (01/11/2026), a pedido do dono,
 > coordenado pela Coordenação Infinity 7. Base: `main` @ `769a96ff`. Toca **dinheiro, pedido, estoque, acesso e dado pessoal** →
 > rito do `CLAUDE.md` (teste antes, cenários de falha, impacto e rollback escritos antes, revisão independente, revisão financeira
 > e de segurança). Desenhos das telas (para o "sim" do dono): `coordenacao\capturas-arq22\` (`index.html`).
-> Riscos novos estão listados **sem número** (§9): o R-xx só sai com reserva da coordenação.
 
 ## 0. Resumo em linguagem simples
 
@@ -14,7 +13,7 @@ O dono quer que, quem está em São Paulo e precisa da peça "agora", compre no 
 conta própria, e o motorista pegue a peça na loja falando o código. Isso vira diferencial (e propaganda) contra o Mercado Livre.
 
 Como vai funcionar, em 5 linhas:
-1. Uma entrega nova no checkout, **"Retirada expressa"**, grátis, só para CEP de São Paulo capital, só para itens em estoque físico e que cabem em moto.
+1. Uma entrega nova no checkout, **"Retirada expressa"**, sem cobrança da loja e com a **corrida por conta do cliente** (nunca aparece "Grátis": decisão 15), só para CEP de São Paulo capital, só para itens em estoque físico e que cabem em moto.
 2. O **endereço da loja e o código de 6 dígitos** só aparecem na página do pedido **depois do pagamento APROVADO**.
 3. O dono, no painel, digita o código que o motorista falou; o sistema confere (5 erros bloqueiam) e **só então** marca "entregue". **O código é a PROVA de que a Infinity entregou o produto ao motorista do cliente**: sem código, a peça não sai; data, hora e quem confirmou ficam registrados e o cliente vê "Retirado em DD/MM às HH:MM, confirmado com o código".
 4. Cliente e loja se falam pelo **WhatsApp da loja** com a mensagem já preenchida (Etapa 1). **Em destaque, junto com o código:** depois de chamar o Uber, 99 ou outro app, o cliente deve **mandar o LINK DE ACOMPANHAMENTO da corrida** pelo WhatsApp da loja. Chat próprio no site é a Etapa 2.
@@ -52,7 +51,7 @@ estar pronto (§8). Nenhuma decisão do dono fica escondida: as decisões do don
 - **todos** os itens em **estoque físico disponível** (nada sob encomenda, `backorder` ou reservado por outro) — o servidor confere com a mesma fonte de estoque do checkout;
 - **cabe em moto**: soma dos pesos ≤ `maxWeightGrams` (padrão proposto 10 kg) e maior lado ≤ `maxSideMm` (50 cm); produto sem peso/medida **não** é elegível (nada inventado);
 - dentro ou fora do horário **não impede a compra**, só muda o texto (§2.5; decisão do dono: mostrar com aviso — §10, item 6).
-Preço sempre `0` com `priceStatus: "free"` (decisão do dono: grátis; a corrida é por conta do cliente). O subsídio de frete do R-190 **não se aplica** (não há frete da loja); o PR A prova isso com teste.
+Preço sempre `0` com `priceStatus: "free"` só no cálculo (a loja não cobra); **na tela nunca é "Grátis"**: o rótulo próprio `priceLabel` mostra "Corrida por sua conta", com a linha "Você chama e paga o Uber, 99 ou motoboy direto no app" (decisão 15). O subsídio de frete do R-190 **não se aplica** (não há frete da loja); o PR A prova isso com teste.
 
 ### 2.2 Vitrine (desenhos: `01-vitrine.html`)
 - **Faixa** acima do cabeçalho em todas as páginas: "⚡ Precisa hoje? Retire em minutos em São Paulo" (liga/desliga no painel; some se a chave geral estiver desligada).
@@ -65,7 +64,7 @@ Preço sempre `0` com `priceStatus: "free"` (decisão do dono: grátis; a corrid
 - Passo "Entrega": cartão da retirada expressa **no topo da lista** (quando disponível), com: prazo ("pronto em ~1 h depois do pagamento, dentro do horário"), horário, "como funciona" em 3 linhas, e um **aviso fixo**: "entregamos o pedido a quem disser o código; não compartilhe com ninguém além do motorista".
 - O cartão diz com todas as letras (decisão do dono, 01/11): **"O código é a confirmação de que a Infinity entregou o produto ao seu motorista. Sem o código, a peça não sai"** e **"depois de chamar o app, mande o link de acompanhamento da corrida pelo WhatsApp da loja"**.
 - **Caixa de ciente obrigatória** ("Entendi como funciona a retirada por aplicativo", com link para as regras). O aceite fica gravado no pedido (data/hora, em `shippingSelected` e na linha de retirada — §7.1).
-- **Não** mostra o endereço da loja (só "São Paulo (capital)").
+- **Não** mostra o endereço da loja, só a região ("Retirada na região do Jabaquara, São Paulo/SP": decisão 16).
 - Fora do horário: o cartão diz "Loja fechada agora. Você paga hoje e retira amanhã a partir das 9h" e o botão repete a informação. O cliente nunca paga achando que retira em 1 h e descobre depois (CDC art. 31 e 35).
 - Item inelegível / CEP fora de SP / chave desligada: a opção **não aparece**; só quando algum item é o motivo, mostramos qual.
 - O preço e a elegibilidade são **recalculados no servidor** na finalização (como já é com o frete: o navegador só manda o identificador `pickup_express:express`).
@@ -206,6 +205,7 @@ Elegibilidade (CEP, estoque, peso, horário, fuso/virada de dia); código determ
 
 ### 7.4 Rollback
 1. **Primeiro passo, sempre:** desligar `pickup.express.enabled` (some do checkout/vitrine na hora; não depende de deploy).
+   **Segredo (M-1 da revisão do #214):** nunca trocar o `PICKUP_CODE_SECRET` com retirada pendente: o código vem dele, então todos os códigos em aberto mudam em silêncio. Antes de trocar, confira `/admin/pedidos?retirada=expressa` vazio; a prontidão e a tela de Frete avisam quando há pendência. Não há rotação automática. Exportar `pickup_handoffs` antes de rodar o `down.sql` (ele apaga também a linha dos já retirados; a prova segue na auditoria `order.pickup.collected`).
 2. Pedidos express já pagos e não retirados: o dono **resolve antes** (entrega, ou cancela com estorno) — o serviço `collectPickup` e a tela continuam no código enquanto houver pendência.
 3. Só com zero retiradas em aberto: reverter o código e rodar o `down.sql`. **Nunca** reverter o código com pedido express pago em aberto (ficaria sem caminho de entrega).
 4. Banco: tabela aditiva; sem alterar dados de pedido.
@@ -234,23 +234,23 @@ Toca: cotação de frete, checkout, página do pedido (loja e conta), e-mails, a
 
 Ordem: A → B → C → D → E. D pode andar em paralelo a C (arquivos diferentes). **Ninguém liga a chave** antes de C + E. Etapa 2 (chat) é trilha à parte, depois.
 
-## 9. Riscos novos (sem número — pedir reserva à coordenação com o SHA do PR)
+## 9. Riscos novos (R-193 a R-203 no RISK_REGISTER; R-204 e R-205 devolvidos à coordenação)
 
 | Rótulo provisório | Descrição | Severidade sugerida |
 |---|---|---|
-| RE-1 | Entrega à pessoa errada por código vazado/adivinhado; mitigação: 6 dígitos + 5 tentativas + nº do pedido + valor alto + auditoria | ALTA |
-| RE-2 | Revelar código/endereço com pagamento não aprovado, estornado ou em disputa (função única `canRevealPickup`, teste em todos os canais) | ALTA |
-| RE-3 | Nova transição `paid|preparing → delivered` fora do fluxo de envio pode burlar travas (R-37/R-38/disputa) — só pelo serviço, com teste de banco | ALTA |
-| RE-4 | Perda/troca do `PICKUP_CODE_SECRET` invalida códigos em aberto (operação) | MÉDIA |
-| RE-5 | Promessa de prazo (CDC art. 35): pedido pago sem preparar dentro do prazo gera direito a cancelar com estorno | MÉDIA |
-| RE-6 | Segurança física do dono (endereço, possivelmente residencial, e pessoas na porta): instruções de chegada, horário, entrega só no portão | MÉDIA |
-| RE-7 | Dado pessoal de terceiro (nome do motorista) fora da anonimização — precisa entrar na limpeza e na exportação | MÉDIA |
-| RE-8 | Disponibilidade/regras de apps de terceiros (moto para entrega, volume, valor da corrida); a loja não controla | BAIXA |
-| RE-9 | Item no baú/mochila: peso/medida do cadastro errado deixa passar item que não cabe | BAIXA |
-| RE-10 | Devolução de pedido retirado sem etiqueta (texto de "como devolver" fala de envio) | BAIXA |
-| RE-11 | Publicidade comparativa e uso de marcas (Uber, 99, Mercado Livre) | BAIXA |
-| RE-12 | Endereço de retirada igual ao legal/SEO: segredo antes do pagamento é cosmético | BAIXA |
-| RE-13 | Alertas só por e-mail na Etapa 1: dono pode demorar a ver; destaque de pedido atrasado no painel | BAIXA (Etapa 2) |
+| RE-1 (R-193) | Entrega à pessoa errada por código vazado/adivinhado; mitigação: 6 dígitos + 5 tentativas + nº do pedido + valor alto + auditoria | ALTA |
+| RE-2 (R-194) | Revelar código/endereço com pagamento não aprovado, estornado ou em disputa (função única `canRevealPickup`, teste em todos os canais) | ALTA |
+| RE-3 (R-195) | Nova transição `paid|preparing → delivered` fora do fluxo de envio pode burlar travas (R-37/R-38/disputa) — só pelo serviço, com teste de banco | ALTA |
+| RE-4 (R-196) | Perda/troca do `PICKUP_CODE_SECRET` invalida códigos em aberto (operação) | MÉDIA |
+| RE-5 (R-197) | Promessa de prazo (CDC art. 35): pedido pago sem preparar dentro do prazo gera direito a cancelar com estorno | MÉDIA |
+| RE-6 (R-198) | Segurança física do dono (endereço, possivelmente residencial, e pessoas na porta): instruções de chegada, horário, entrega só no portão | MÉDIA |
+| RE-7 (sem número: o campo ainda não existe; registrar quando o formulário entrar) | Dado pessoal de terceiro (nome do motorista) fora da anonimização — precisa entrar na limpeza e na exportação | MÉDIA |
+| RE-8 (R-199) | Disponibilidade/regras de apps de terceiros (moto para entrega, volume, valor da corrida); a loja não controla | BAIXA |
+| RE-9 (R-200) | Item no baú/mochila: peso/medida do cadastro errado deixa passar item que não cabe | BAIXA |
+| RE-10 (R-201) | Devolução de pedido retirado sem etiqueta (texto de "como devolver" fala de envio) | BAIXA |
+| RE-11 (R-202) | Publicidade comparativa e uso de marcas (Uber, 99, Mercado Livre) | BAIXA |
+| RE-12 (sem número: coberto pelo R-192, endereço público aceito pelo dono) | Endereço de retirada igual ao legal/SEO: segredo antes do pagamento é cosmético | BAIXA |
+| RE-13 (R-203) | Alertas só por e-mail na Etapa 1: dono pode demorar a ver; destaque de pedido atrasado no painel | BAIXA (Etapa 2) |
 
 ## 10. Decisões do dono (perguntas de sim/não respondidas em 01/11/2026: "tudo recomendado")
 
@@ -276,6 +276,8 @@ Registrado pela Coordenação Infinity 7. Valem como configuração **padrão** 
 |---|---|---|
 | 12 | Funcionalidade à parte | **Módulo próprio**, com **chave liga/desliga no painel, desligada por padrão**, que pode ser tirada sem afetar o resto da loja. **Volume baixo: sem otimização de escala agora** (§7.6) |
 | 13 | Código = prova de entrega | A entrega **só se conclui com o código digitado**; ficam registrados **data/hora e quem confirmou**; o cliente vê "**Retirado em DD/MM às HH:MM, confirmado com o código**". As telas do cliente deixam **claro** que o código é a confirmação de que a Infinity entregou o produto ao motorista dele; **sem código, a peça não sai** (§2.3, §2.4, §4.3) |
+| 16 | Região antes de pagar (02/11, nas palavras dele: "para a pessoa não ter a sensação de comprar e não saber aonde em SP isso fica") | Antes de pagar aparece **"Retirada na região do Jabaquara, São Paulo/SP"** (linha de apoio da opção no produto, no checkout e na revisão; o selo cita o bairro), para o cliente estimar a corrida. O **endereço completo continua só com o pagamento aprovado**. Fonte única: setting `pickup.express.region` (padrão em `config/pickup-express.ts`), editável em Frete → Retirada expressa. Reforça o RE-12: o rodapé já mostra o endereço legal quando preenchido |
+| 15 | Nunca "Grátis" (02/11, nas palavras dele: "para não gerar confusão… não aparecer que é grátis") | Na retirada expressa, **nenhuma** tela, e-mail, selo ou documento diz "Grátis" ou "Frete grátis": cálculo de frete do produto, passo Entrega, resumo, revisão, pedido. No lugar do preço: **"Corrida por sua conta"**, com a linha **"Você chama e paga o Uber, 99 ou motoboy direto no app"**. Vale sobre os desenhos de `capturas-arq22`, que ainda mostram "Grátis". O R-190 não incide e um teste trava isso |
 | 14 | Link do app em destaque | **Junto do código** (página do pedido pago, e-mail e mensagem pronta do WhatsApp): "depois de chamar o Uber, o 99 ou outro app, **mande o LINK DE ACOMPANHAMENTO da corrida pelo WhatsApp da loja**". O botão do WhatsApp leva o texto com o nº do pedido e um **espaço para colar o link** (§2.4) |
 
 Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e o cartão de endereço na página do pedido, sem código); o item 10 reduz o RE-12 a risco cosmético.
@@ -284,3 +286,42 @@ Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e 
 - Etapa 1: contato cliente↔loja pelo **WhatsApp da loja**, mensagem já preenchida (nº do pedido etc.). Etapa 2: **chat próprio** dentro do site.
 - A loja fica em São Paulo/SP; o dono aceitou endereço residencial público. Ideia e propaganda contra marketplace: "opção clara", "pode servir de propaganda".
 - Subsídio de frete (R-190) vem antes e é independente.
+
+## 12. Andamento da implementação (Arquiteto 21, branch `claude/arq21-retirada-expressa`, um PR só, um commit por parte)
+
+**Parte A — base (feita, sem tela).**
+- `config/pickup-express.ts`: os padrões do §10 (horário, CEPs de SP capital, 10 kg/50 cm, 60 min, R$ 1.500, 3 dias).
+- `src/modules/pickup-express/model.ts` (puro): `isSpCapitalZip`, `fitsMotorcycle`, `pickupWindow` (fuso de São Paulo, feriados, "amanhã a partir das 9h"), `eligibility` (ordem: chave → segredo → CEP → itens → estoque), `pickupCode`/`codeMatches` (HMAC-SHA256, 6 dígitos, comparação em tempo constante), `canRevealPickup` (só pago/em preparo com pagamento liquidado).
+- `src/modules/pickup-express/index.ts`: única porta de entrada; `pickupExpressStatus()` = chave `pickup.express.enabled` (padrão **desligada**; seed cria `false`) **e** `PICKUP_CODE_SECRET` com ≥ 32 caracteres. Sem segredo, desligada mesmo com a chave ligada (falha fechada).
+- `PICKUP_CODE_SECRET` em `config/env.ts` e `.env.example` (gerado no servidor pelo Arq 19; nunca no painel). Prontidão `PICKUP_EXPRESS`: chave ligada sem segredo → BLOCKED.
+- **Mudança de ordem:** o provedor de frete `pickup_express` e o registro no `shipping.service` passam da A para a **B** — a opção só pode existir no checkout junto com a tabela `pickup_handoffs` (senão um pedido nasceria sem o registro da retirada).
+- Impacto: nenhum fluxo da loja muda (nada importa o módulo além da prontidão). Rollback: reverter o commit.
+- Testes: `src/modules/pickup-express/__tests__/model.test.ts` (CEP, moto, elegibilidade, código, horário, revelar, isolamento do módulo).
+
+**Parte B — checkout e pedido (feita, atrás da chave desligada; Arquiteto 25).**
+- Migration `20261102090000_pickup_handoffs` (aditiva) e rollback `docs/rollback/20261102090000_pickup_handoffs.down.sql`, **ensaiado** em banco `_test` (`docs/evidence/retirada-expressa/parte-b-rollback.log`): recusa com retirada paga em aberto.
+- Provedor `src/integrations/shipping/pickup-express/`, registrado no `shipping.service` mas **fora do cache de cotação** e de `shippingConfig.providers`: chave, estoque e horário valem na hora (desligar a chave some com a opção mesmo com cotação em cache). Sem os fatos do carrinho (`pickupFacts`) a opção não existe: a página do produto só ganha a linha na parte D.
+- Checkout: opção no topo, regras, aviso do código, destaque do link, "Entendi" exigido também no servidor (`pickupTermsAccepted`; grava a data em `shippingSelected` e na linha); fora do horário o aviso volta colado ao "Finalizar". Item fora: diz qual e por quê.
+- `placeOrder`: reconfere o estoque físico com os produtos travados (produto que aceita encomenda não passa) e cria a linha na mesma transação. Sem prazo de despacho (`dispatchDays: null`): o prazo é o da opção.
+- Portão único `pickupGateReason` (§3.2): além de status e `settledPaymentId`, exige o pagamento que liquidou **ainda aprovado** (estorno parcial fecha), sem barreira de estorno/disputa, sem exceção aberta e sem cancelamento pedido. Leitura que falhou ou linha presa = fechado.
+- Página do pedido (`/pedido/[id]` e, só para pedido feito COM a conta — R-87, `minha-conta`): cartão no topo. Chave desligada depois do pagamento **não tira** o código de quem já pagou (§7.4); segredo perdido = sem código.
+- "Retirar na loja" antigo: endereço saiu do `note` (checkout e produto) e aparece no pedido só com o portão aberto (pedido entregue ou cancelado não mostra mais); o e-mail de aprovado aponta para a página do pedido.
+- E-mail de pagamento aprovado com o destaque, sem código nem endereço. Anonimização zera `pickup_person_note`.
+
+**Parte C — painel de entrega (feita; Arquiteto 25).**
+- `collectPickup` (`src/modules/pickup-express/service.ts`): **único** caminho para "entregue". Uma transação, pedido e linha travados; relê o portão sob a trava; código certo → `delivered` com `shippedAt = deliveredAt = agora`, quem e quando, sem envio de mentira; errado → conta (5 bloqueiam), auditoria sem o texto digitado; repetido → "já entregue", sem efeito. Bloqueios e segredo perdido não gastam tentativa.
+- `changeOrderStatus` (enviado/entregue) e `registerShipment` recusam pedido expresso ("use Conferir código e entregar"); "Em preparação" continua pelo caminho comum (`markPickupReady`). `orderTransitions` não mudou.
+- `resetPickupCode` com 2FA (`order.pickup_code_reset`): versão + 1, zera e desbloqueia. Valor alto (acima de R$ 1.500) exige marcar "confirmei com o cliente", gravado. Conferência isenta de 2FA, com o motivo no catálogo (a prova é o código; 5 tentativas por pedido e limite por usuário).
+- Painel: bloco "Entrega ao motorista" no topo do pedido (nunca mostra o código; esconde Expedição e Situação), próxima ação aponta para ele, faixa "⚡ N retiradas" + filtro `?retirada=expressa` em `/admin/pedidos`, aviso de venda "⚡ Retirada expressa nº N — cliente pode chegar …". Cliente vê "Retirado em DD/MM às HH:MM, confirmado com o código" (página e e-mail) e o botão "Não reconheço esta retirada" (abre o WhatsApp).
+- Testes: `tests/db/pickup-express-checkout.test.ts` (24) e `tests/db/pickup-express-collect.test.ts` (23), inclusive duas abas, tentativas simultâneas e cancelamento na corrida; logs em `docs/evidence/retirada-expressa/`.
+
+**Parte D — vitrine (feita, atrás da chave; Arquiteto 25).** Faixa acima do cabeçalho (fora do checkout), bloco "Painel parado?" com 3 passos na home, selo na página do produto (só nas opções em estoque que cabem em moto), linha "Retirada expressa" na estimativa de frete do produto e conferência por CEP no carrinho (usa a mesma cotação do checkout e diz qual item ficou de fora). **O comparativo com marketplace NÃO entrou:** a decisão 7 exige que o dono confirme os fatos antes de publicar. Com a chave desligada, nada disso aparece (`pickupExpressPublic`).
+
+**Parte E — configuração (feita; o resto de "ligar" é operação).** Em Frete → "Retirada expressa": liga/desliga, instruções de chegada e dias fechados (feriados), com o código do aplicativo e painel de impacto (`shipping.pickup_express`); avisa se falta o segredo ou o endereço. Feriado vale na opção, no cartão do pedido e no aviso de venda. Passo a passo no Manual do dono. **Falta para ligar:** gerar `PICKUP_CODE_SECRET` no servidor (Arquiteto 19), conferir os intervalos de CEP e fazer a compra-teste real com Pix.
+
+**Combinado que ficou para depois (a chave segue desligada; nada disso impede ligar, salvo decisão do dono):**
+- Horário de funcionamento, prazo e limites editáveis no painel: seguem os padrões aprovados (§10) em `config/pickup-express.ts`; mudar pede deploy.
+- Campo "Quem vai retirar" (a coluna e a limpeza LGPD existem; falta o formulário e a exportação "meus dados").
+- "Não reconheço" hoje só abre o WhatsApp: não marca o pedido para atenção. Contador no menu e item na central de atenção (§4.1) e destaque de pedido parado no painel: só a faixa da lista por enquanto. Texto "como devolver" de pedido retirado (RE-10).
+
+**Falta:** revisão independente (A+B+C+D+E), "sim" visual do dono, segredo no servidor e a compra-teste real.
