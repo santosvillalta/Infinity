@@ -335,8 +335,10 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
                   <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
                   {express ? <Zap className="h-5 w-5 shrink-0 text-amber-600" aria-hidden /> : pickup ? <Store className="h-5 w-5 shrink-0 text-st-muted" aria-hidden /> : <Truck className="h-5 w-5 shrink-0 text-st-muted" aria-hidden />}
                   <span className="min-w-0 flex-1"><span className="block font-medium leading-snug">{o.name}</span>
+                    {/* decisão 15 do dono: o rótulo da retirada expressa é uma frase; à direita, espremia a opção no celular */}
+                    {express && <span className="block font-semibold">{shippingPriceLabel(o)}</span>}
                     {(eta || o.note) && <span className="block text-sm text-st-muted">{[eta, o.note].filter(Boolean).join(" · ")}</span>}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span></label>
+                  {!express && <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span>}</label>
                   {express && on && <PickupExpressTerms closed={o.pickupClosed} accepted={pickupAck} onAccept={(v) => { setPickupAck(v); setQuoteMsg(null); }} />}</div>); })}
             </div>}
             {!quoting && quoteFresh && quote.pickupNotice && <p className="mt-3 flex items-start gap-2 rounded-xl bg-st-soft px-4 py-3 text-sm" data-testid="retirada-item-fora"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{quote.pickupNotice}</p>}

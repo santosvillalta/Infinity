@@ -26,7 +26,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
   const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
   // filtros da tela que os atalhos de período e a paginação mantêm (só valores conhecidos vão para os links)
-  const keep = { q: sp.q, status: sp.status, retirada: sp.retirada === "expressa" ? sp.retirada : undefined, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined };
+  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined, retirada: sp.retirada === "expressa" ? sp.retirada : undefined };
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
     listOrders(user, { ...keep, from, to, page: sp.page }),
     orderCounters(user),

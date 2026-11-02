@@ -2,11 +2,10 @@
 
 > [Índice da documentação](../README.md) › Funcionalidades › **Retirada expressa — plano**
 
-> **Este documento é PLANEJAMENTO. Nada aqui está implementado nem autorizado.** Autor: Arquiteto 22 (01/11/2026), a pedido do dono,
+> **Plano, com a implementação em §12: partes A a E no código, chave DESLIGADA. Ligar depende de revisão, do segredo no servidor e da compra-teste real.** Autor do plano: Arquiteto 22 (01/11/2026), a pedido do dono,
 > coordenado pela Coordenação Infinity 7. Base: `main` @ `769a96ff`. Toca **dinheiro, pedido, estoque, acesso e dado pessoal** →
 > rito do `CLAUDE.md` (teste antes, cenários de falha, impacto e rollback escritos antes, revisão independente, revisão financeira
 > e de segurança). Desenhos das telas (para o "sim" do dono): `coordenacao\capturas-arq22\` (`index.html`).
-> Riscos novos estão listados **sem número** (§9): o R-xx só sai com reserva da coordenação.
 
 ## 0. Resumo em linguagem simples
 
@@ -234,23 +233,23 @@ Toca: cotação de frete, checkout, página do pedido (loja e conta), e-mails, a
 
 Ordem: A → B → C → D → E. D pode andar em paralelo a C (arquivos diferentes). **Ninguém liga a chave** antes de C + E. Etapa 2 (chat) é trilha à parte, depois.
 
-## 9. Riscos novos (sem número — pedir reserva à coordenação com o SHA do PR)
+## 9. Riscos novos (R-193 a R-203 no RISK_REGISTER; R-204 e R-205 devolvidos à coordenação)
 
 | Rótulo provisório | Descrição | Severidade sugerida |
 |---|---|---|
-| RE-1 | Entrega à pessoa errada por código vazado/adivinhado; mitigação: 6 dígitos + 5 tentativas + nº do pedido + valor alto + auditoria | ALTA |
-| RE-2 | Revelar código/endereço com pagamento não aprovado, estornado ou em disputa (função única `canRevealPickup`, teste em todos os canais) | ALTA |
-| RE-3 | Nova transição `paid|preparing → delivered` fora do fluxo de envio pode burlar travas (R-37/R-38/disputa) — só pelo serviço, com teste de banco | ALTA |
-| RE-4 | Perda/troca do `PICKUP_CODE_SECRET` invalida códigos em aberto (operação) | MÉDIA |
-| RE-5 | Promessa de prazo (CDC art. 35): pedido pago sem preparar dentro do prazo gera direito a cancelar com estorno | MÉDIA |
-| RE-6 | Segurança física do dono (endereço, possivelmente residencial, e pessoas na porta): instruções de chegada, horário, entrega só no portão | MÉDIA |
-| RE-7 | Dado pessoal de terceiro (nome do motorista) fora da anonimização — precisa entrar na limpeza e na exportação | MÉDIA |
-| RE-8 | Disponibilidade/regras de apps de terceiros (moto para entrega, volume, valor da corrida); a loja não controla | BAIXA |
-| RE-9 | Item no baú/mochila: peso/medida do cadastro errado deixa passar item que não cabe | BAIXA |
-| RE-10 | Devolução de pedido retirado sem etiqueta (texto de "como devolver" fala de envio) | BAIXA |
-| RE-11 | Publicidade comparativa e uso de marcas (Uber, 99, Mercado Livre) | BAIXA |
-| RE-12 | Endereço de retirada igual ao legal/SEO: segredo antes do pagamento é cosmético | BAIXA |
-| RE-13 | Alertas só por e-mail na Etapa 1: dono pode demorar a ver; destaque de pedido atrasado no painel | BAIXA (Etapa 2) |
+| RE-1 (R-193) | Entrega à pessoa errada por código vazado/adivinhado; mitigação: 6 dígitos + 5 tentativas + nº do pedido + valor alto + auditoria | ALTA |
+| RE-2 (R-194) | Revelar código/endereço com pagamento não aprovado, estornado ou em disputa (função única `canRevealPickup`, teste em todos os canais) | ALTA |
+| RE-3 (R-195) | Nova transição `paid|preparing → delivered` fora do fluxo de envio pode burlar travas (R-37/R-38/disputa) — só pelo serviço, com teste de banco | ALTA |
+| RE-4 (R-196) | Perda/troca do `PICKUP_CODE_SECRET` invalida códigos em aberto (operação) | MÉDIA |
+| RE-5 (R-197) | Promessa de prazo (CDC art. 35): pedido pago sem preparar dentro do prazo gera direito a cancelar com estorno | MÉDIA |
+| RE-6 (R-198) | Segurança física do dono (endereço, possivelmente residencial, e pessoas na porta): instruções de chegada, horário, entrega só no portão | MÉDIA |
+| RE-7 (sem número: o campo ainda não existe; registrar quando o formulário entrar) | Dado pessoal de terceiro (nome do motorista) fora da anonimização — precisa entrar na limpeza e na exportação | MÉDIA |
+| RE-8 (R-199) | Disponibilidade/regras de apps de terceiros (moto para entrega, volume, valor da corrida); a loja não controla | BAIXA |
+| RE-9 (R-200) | Item no baú/mochila: peso/medida do cadastro errado deixa passar item que não cabe | BAIXA |
+| RE-10 (R-201) | Devolução de pedido retirado sem etiqueta (texto de "como devolver" fala de envio) | BAIXA |
+| RE-11 (R-202) | Publicidade comparativa e uso de marcas (Uber, 99, Mercado Livre) | BAIXA |
+| RE-12 (sem número: coberto pelo R-192, endereço público aceito pelo dono) | Endereço de retirada igual ao legal/SEO: segredo antes do pagamento é cosmético | BAIXA |
+| RE-13 (R-203) | Alertas só por e-mail na Etapa 1: dono pode demorar a ver; destaque de pedido atrasado no painel | BAIXA (Etapa 2) |
 
 ## 10. Decisões do dono (perguntas de sim/não respondidas em 01/11/2026: "tudo recomendado")
 
