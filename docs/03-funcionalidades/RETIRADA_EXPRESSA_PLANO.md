@@ -14,7 +14,7 @@ O dono quer que, quem está em São Paulo e precisa da peça "agora", compre no 
 conta própria, e o motorista pegue a peça na loja falando o código. Isso vira diferencial (e propaganda) contra o Mercado Livre.
 
 Como vai funcionar, em 5 linhas:
-1. Uma entrega nova no checkout, **"Retirada expressa"**, grátis, só para CEP de São Paulo capital, só para itens em estoque físico e que cabem em moto.
+1. Uma entrega nova no checkout, **"Retirada expressa"**, sem cobrança da loja e com a **corrida por conta do cliente** (nunca aparece "Grátis": decisão 15), só para CEP de São Paulo capital, só para itens em estoque físico e que cabem em moto.
 2. O **endereço da loja e o código de 6 dígitos** só aparecem na página do pedido **depois do pagamento APROVADO**.
 3. O dono, no painel, digita o código que o motorista falou; o sistema confere (5 erros bloqueiam) e **só então** marca "entregue". **O código é a PROVA de que a Infinity entregou o produto ao motorista do cliente**: sem código, a peça não sai; data, hora e quem confirmou ficam registrados e o cliente vê "Retirado em DD/MM às HH:MM, confirmado com o código".
 4. Cliente e loja se falam pelo **WhatsApp da loja** com a mensagem já preenchida (Etapa 1). **Em destaque, junto com o código:** depois de chamar o Uber, 99 ou outro app, o cliente deve **mandar o LINK DE ACOMPANHAMENTO da corrida** pelo WhatsApp da loja. Chat próprio no site é a Etapa 2.
@@ -52,7 +52,7 @@ estar pronto (§8). Nenhuma decisão do dono fica escondida: as decisões do don
 - **todos** os itens em **estoque físico disponível** (nada sob encomenda, `backorder` ou reservado por outro) — o servidor confere com a mesma fonte de estoque do checkout;
 - **cabe em moto**: soma dos pesos ≤ `maxWeightGrams` (padrão proposto 10 kg) e maior lado ≤ `maxSideMm` (50 cm); produto sem peso/medida **não** é elegível (nada inventado);
 - dentro ou fora do horário **não impede a compra**, só muda o texto (§2.5; decisão do dono: mostrar com aviso — §10, item 6).
-Preço sempre `0` com `priceStatus: "free"` (decisão do dono: grátis; a corrida é por conta do cliente). O subsídio de frete do R-190 **não se aplica** (não há frete da loja); o PR A prova isso com teste.
+Preço sempre `0` com `priceStatus: "free"` só no cálculo (a loja não cobra); **na tela nunca é "Grátis"**: o rótulo próprio `priceLabel` mostra "Corrida por sua conta", com a linha "Você chama e paga o Uber, 99 ou motoboy direto no app" (decisão 15). O subsídio de frete do R-190 **não se aplica** (não há frete da loja); o PR A prova isso com teste.
 
 ### 2.2 Vitrine (desenhos: `01-vitrine.html`)
 - **Faixa** acima do cabeçalho em todas as páginas: "⚡ Precisa hoje? Retire em minutos em São Paulo" (liga/desliga no painel; some se a chave geral estiver desligada).
@@ -276,6 +276,7 @@ Registrado pela Coordenação Infinity 7. Valem como configuração **padrão** 
 |---|---|---|
 | 12 | Funcionalidade à parte | **Módulo próprio**, com **chave liga/desliga no painel, desligada por padrão**, que pode ser tirada sem afetar o resto da loja. **Volume baixo: sem otimização de escala agora** (§7.6) |
 | 13 | Código = prova de entrega | A entrega **só se conclui com o código digitado**; ficam registrados **data/hora e quem confirmou**; o cliente vê "**Retirado em DD/MM às HH:MM, confirmado com o código**". As telas do cliente deixam **claro** que o código é a confirmação de que a Infinity entregou o produto ao motorista dele; **sem código, a peça não sai** (§2.3, §2.4, §4.3) |
+| 15 | Nunca "Grátis" (02/11, nas palavras dele: "para não gerar confusão… não aparecer que é grátis") | Na retirada expressa, **nenhuma** tela, e-mail, selo ou documento diz "Grátis" ou "Frete grátis": cálculo de frete do produto, passo Entrega, resumo, revisão, pedido. No lugar do preço: **"Corrida por sua conta"**, com a linha **"Você chama e paga o Uber, 99 ou motoboy direto no app"**. Vale sobre os desenhos de `capturas-arq22`, que ainda mostram "Grátis". O R-190 não incide e um teste trava isso |
 | 14 | Link do app em destaque | **Junto do código** (página do pedido pago, e-mail e mensagem pronta do WhatsApp): "depois de chamar o Uber, o 99 ou outro app, **mande o LINK DE ACOMPANHAMENTO da corrida pelo WhatsApp da loja**". O botão do WhatsApp leva o texto com o nº do pedido e um **espaço para colar o link** (§2.4) |
 
 Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e o cartão de endereço na página do pedido, sem código); o item 10 reduz o RE-12 a risco cosmético.

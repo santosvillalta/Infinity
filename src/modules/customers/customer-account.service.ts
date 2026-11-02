@@ -126,7 +126,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
     refunds: refunds.filter((x) => x.returnCaseId === rc.id) })));
   const elig = { status: o.status, shipmentStatus: o.shipments[0]?.status ?? null, deliveredAt: o.shipments[0]?.deliveredAt ?? o.deliveredAt, active: reqs.filter((r) => r.active) };
   const a = o.shippingAddress as Record<string, string | null>;
-  const sel = (o.shippingSelected ?? {}) as { displayName?: string; priceStatus?: string; etaDays?: number | null };
+  const sel = (o.shippingSelected ?? {}) as { displayName?: string; priceStatus?: string; etaDays?: number | null; priceLabel?: string | null };
   // R-87 (B revisada, decisão do dono): pedido feito sem entrar na conta — endereço, observação e nota fiscal de quem comprou
   // NUNCA saem do servidor para a conta (a dona do e-mail pode não ser quem comprou). Pós-venda e acompanhamento continuam.
   const hide = o.placedWithoutAccount;
@@ -134,7 +134,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
     ...toSummary(o), id: o.id,
     items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
     moreItems: 0,
-    values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, totalCents: o.totalCents },
+    values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, shippingLabel: sel.priceLabel ?? null, totalCents: o.totalCents },
     shippingMethod: sel.displayName ?? null,
     address: hide ? null : { recipient: a.recipient ?? "", street: a.street ?? "", number: a.number ?? "", complement: a.complement ?? null, district: a.district ?? "", city: a.city ?? "", state: a.state ?? "", zip: a.zip ?? "" },
     steps: steps(v), timeline: timeline(v), notes: hide ? null : o.notesCustomer, nextInfo: nextInfo(v), orderStatus: o.status,

@@ -4,6 +4,9 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { db, truncateAll } from "./setup";
 import { admin, available, ctx, setupStore, testGateway } from "./helpers/stage25";
 import { recordMovement } from "@/modules/inventory/inventory.service";
@@ -213,6 +216,42 @@ describe("código e endereço só com pagamento APROVADO e sem bloqueio (§3.2)"
       expect(body).not.toContain(code);
       expect(body).not.toContain("Rua da Loja");
     }
+  });
+});
+
+describe("nenhum 'Grátis' na retirada expressa (decisão 15 do dono)", () => {
+  const GRATIS = /gr[aá]tis/i; const LABEL = "Corrida por sua conta"; const HINT = "Você chama e paga o Uber, 99 ou motoboy direto no app";
+  it("cotação, revisão, pedido gravado e e-mails falam da corrida, nunca de grátis", async () => {
+    const t = await cart();
+    const o = (await getCheckoutSummary(t, null, SP)).shippingOptions[0];
+    expect(o.id).toBe(EXPRESS); expect(shippingPriceLabel(o)).toBe(LABEL); expect(o.note).toContain(HINT); expect(JSON.stringify(o)).not.toMatch(GRATIS);
+    const rv = await getCheckoutReview(t, null, SP, EXPRESS);
+    expect(shippingPriceLabel(rv.shipping!)).toBe(LABEL); expect(JSON.stringify(rv.shipping)).not.toMatch(GRATIS);
+    const r = await placeOrder(t, null, form(EXPRESS, { pickupTermsAccepted: true }));
+    const sel = (await db.order.findUniqueOrThrow({ where: { id: r.orderId } })).shippingSelected as { priceLabel?: string; priceStatus: "free" };
+    expect(shippingPriceLabel({ priceCents: 0, priceStatus: sel.priceStatus, priceLabel: sel.priceLabel })).toBe(LABEL);
+    await pay(r.orderId); await sendOrderEmail(r.orderId, "payment_approved");
+    const mine = sent.filter((m) => m.subject.includes(r.orderNumber));
+    expect(mine.length).toBeGreaterThan(0);
+    for (const m of mine) { expect(m.text).not.toMatch(GRATIS); expect(m.html).not.toMatch(GRATIS); }
+  });
+  it("R-190: com o frete grátis da loja ligado, a opção continua sem 'Grátis' e sem subsídio", async () => {
+    const before = await db.shippingMethod.findMany({ where: { provider: "internal_table" }, select: { id: true, config: true } });
+    await db.shippingMethod.updateMany({ where: { provider: "internal_table" }, data: { config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 500000, priceCents: 1000, etaDays: 3 }], freeAboveCents: 1 } } });
+    Ship.clearShippingCache();
+    try {
+      const o = (await getCheckoutSummary(await cart(), null, SP)).shippingOptions.find((x) => x.id === EXPRESS);
+      if (!o) throw new Error("opção sumiu");
+      expect(shippingPriceLabel(o)).toBe(LABEL); expect(o.storeSubsidyCents).toBeUndefined();
+    } finally { for (const m of before) await db.shippingMethod.update({ where: { id: m.id }, data: { config: m.config as never } }); Ship.clearShippingCache(); }
+  });
+  it("as outras opções continuam como sempre: retirada na loja segue 'Grátis'", () => {
+    expect(shippingPriceLabel({ priceCents: 0, priceStatus: "free" })).toBe("Grátis");
+  });
+  it("estático: nenhum texto da funcionalidade diz grátis", () => {
+    for (const dir of ["src/components/store/pickup-express", "src/integrations/shipping/pickup-express", "src/modules/pickup-express"])
+      for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isFile()) expect(readFileSync(p, "utf8"), p).not.toMatch(GRATIS); }
+    expect(readFileSync("src/components/admin/pickup-handoff-panel.tsx", "utf8")).not.toMatch(GRATIS);
   });
 });
 

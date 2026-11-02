@@ -68,8 +68,9 @@ export function savingsPercent(unitPriceCents: number, regularPriceCents: number
   return Math.floor(((regularPriceCents - unitPriceCents) / regularPriceCents) * 100);
 }
 
-/** Preço do frete: zero só é "Grátis" quando o servidor disse que é grátis; sem cotação é "a combinar". */
-export function shippingPriceLabel(o: { priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" }): string {
+/** Preço do frete: zero só é "Grátis" quando o servidor disse que é grátis; sem cotação é "a combinar". `priceLabel`: a opção diz o próprio rótulo (retirada expressa: a corrida é do cliente). */
+export function shippingPriceLabel(o: { priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; priceLabel?: string | null }): string {
+  if (o.priceLabel) return o.priceLabel;
   if (o.priceStatus === "free") return "Grátis";
   if (o.priceStatus === "not_quoted") return "A combinar";
   return formatBRL(o.priceCents);

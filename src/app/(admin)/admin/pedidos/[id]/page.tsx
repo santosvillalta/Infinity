@@ -151,7 +151,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {/* 2ª passada da revisão final (B-1): o cliente aplicou cupom de frete grátis que não valeu nesta entrega */}
         {ship?.couponNotApplied && <p className="mt-1 text-xs">Cupom de frete grátis {ship.couponNotApplied.code} não aplicado: {ship.couponNotApplied.reason === "not_quoted"
           ? "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."
-          : "o frete já era grátis nesta entrega."}</p>}
+          : pickup ? "a retirada expressa não tem frete da loja para zerar." : "o frete já era grátis nesta entrega."}</p>}
       </Section>
     </div>
 

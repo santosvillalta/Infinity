@@ -13,7 +13,7 @@ export async function priceForAction(offerId: string, quantity: number) {
 }
 
 export type ShippingEstimate =
-  | { ok: true; options: { id: string; name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; etaDays: number | null; estimated: boolean; note: string | null }[]; unavailableReason: string | null }
+  | { ok: true; options: { id: string; name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; etaDays: number | null; estimated: boolean; note: string | null; priceLabel: string | null }[]; unavailableReason: string | null }
   | { ok: false; field: "zip" | "offer" | "limit"; message: string };
 
 /** Cada estimativa pode chamar a transportadora: limite por IP (instância única — ver lib/rate-limit). */
@@ -26,7 +26,7 @@ export async function shippingForAction(zip: string, offerId: string, quantity: 
   try {
     const r = await quoteOfferShipping(zip, offerId, quantity);
     return { ok: true, unavailableReason: r.unavailableReason,
-      options: r.options.map((o) => ({ id: `${o.providerId}:${o.serviceCode}`, name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null })) };
+      options: r.options.map((o) => ({ id: `${o.providerId}:${o.serviceCode}`, name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null, priceLabel: o.priceLabel ?? null })) };
   } catch (e) {
     if (e instanceof ZodError) {
       const zipIssue = e.issues.some((i) => /CEP/.test(i.message));

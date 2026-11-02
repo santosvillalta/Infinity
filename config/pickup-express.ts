@@ -36,4 +36,7 @@ export function pickupWhenLabel(at: Date) {
 
 /** Identificador do provedor no frete e em `shippingSelected.provider`; constante pura porque a tela do checkout (cliente) também a usa. */
 export const PICKUP_EXPRESS_PROVIDER = "pickup_express";
+/** Decisão 15 do dono (02/11): nunca "Grátis" aqui — a loja não cobra, mas o cliente paga a corrida. É o que aparece no lugar do preço, em toda tela. */
+export const PICKUP_EXPRESS_PRICE_LABEL = "Corrida por sua conta";
+export const PICKUP_EXPRESS_PRICE_HINT = "Você chama e paga o Uber, 99 ou motoboy direto no app.";
 export const isPickupExpressOptionId = (id: string | null | undefined) => !!id && id.startsWith(`${PICKUP_EXPRESS_PROVIDER}:`);

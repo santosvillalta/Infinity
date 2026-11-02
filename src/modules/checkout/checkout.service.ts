@@ -180,7 +180,7 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
     shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null,
       // R-183: o prazo prometido é despacho (o maior dos itens, a regra da página do produto) + transporte — nunca só o da transportadora
       // retirada expressa: o prazo é o do `note` (minutos, dentro do horário), sem despacho
-      dispatchDays: o.providerId === PICKUP_EXPRESS_PROVIDER ? null : await dispatchDaysForCart(cartToken), pickupClosed: o.pickupClosed ?? false },
+      dispatchDays: o.providerId === PICKUP_EXPRESS_PROVIDER ? null : await dispatchDaysForCart(cartToken), pickupClosed: o.pickupClosed ?? false, priceLabel: o.priceLabel ?? null },
     // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
     couponNotice: s.notApplied === "not_quoted" ? FREE_SHIPPING_COUPON_NOT_QUOTED : null,
     totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
@@ -357,7 +357,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             // R-183: prazo de despacho mostrado na revisão (mesma regra), gravado para a página do pedido e os e-mails
             // retirada expressa: sem despacho (o prazo é o do cartão); o aceite fica aqui e na linha da retirada (plano §2.3)
             dispatchDays: pickupExpress ? null : await dispatchDaysFor(items.map((i) => i.productId), tx),
-            ...(pickupExpress ? { pickupTermsAcceptedAt: now.toISOString() } : {}),
+            ...(pickupExpress ? { pickupTermsAcceptedAt: now.toISOString(), priceLabel: chosen.priceLabel ?? null } : {}),
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
             // R-190: frete grátis com teto — quanto a loja pagou e o valor cotado (o cliente paga `costCents`; o estorno usa `shipping_cents`)

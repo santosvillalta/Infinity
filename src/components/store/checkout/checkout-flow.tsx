@@ -473,7 +473,7 @@ function PickupExpressTerms({ closed, accepted, onAccept }: { closed: boolean; a
   </div>);
 }
 
-function Values({ subtotal, discount, coupon, shipping, total, loading, large = false }: { subtotal: number; discount: number; coupon: string | null; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" } | null; total: number | null; loading: boolean; large?: boolean }) {
+function Values({ subtotal, discount, coupon, shipping, total, loading, large = false }: { subtotal: number; discount: number; coupon: string | null; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; priceLabel?: string | null } | null; total: number | null; loading: boolean; large?: boolean }) {
   return (<dl className={`mt-4 grid gap-2 border-t border-st-line pt-4 ${large ? "text-[0.95rem]" : "text-sm"}`}>
     <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(subtotal)}</dd></div>
     {discount > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto{coupon ? ` (cupom ${coupon})` : ""}</dt><dd className="tabular-nums">−{formatBRL(discount)}</dd></div>}

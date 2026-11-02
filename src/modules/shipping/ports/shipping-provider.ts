@@ -23,6 +23,8 @@ export type ShippingOption = {
   storeSubsidyCents?: number;
   /** Retirada expressa fora do horário: o `note` já diz quando retirar; a tela repete o aviso antes de pagar (plano §2.3). */
   pickupClosed?: boolean;
+  /** Rótulo próprio no lugar do preço, em toda tela (retirada expressa: "Corrida por sua conta", nunca o tratamento genérico de `priceStatus: "free"`). */
+  priceLabel?: string;
 };
 export interface ShippingProvider {
   id: string;
