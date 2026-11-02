@@ -28,9 +28,9 @@ const orderLimiter = createRateLimiter({ max: 10, windowMs: 10 * 60_000 });
 const underIpLimit = async (limiter: typeof quoteLimiter, prefix: string) => { const ip = await trustedRequestIp(); return !ip || limiter.hit(`${prefix}:${ip}`).allowed; };
 const LIMIT = "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
 
-export type ShippingOptionView = { id: string; name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; etaDays: number | null; estimated: boolean; note: string | null };
+export type ShippingOptionView = { id: string; name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; etaDays: number | null; estimated: boolean; note: string | null; pickupClosed: boolean };
 export type ShippingQuoteState =
-  | { ok: true; zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null }
+  | { ok: true; zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null; pickupNotice: string | null }
   | { ok: false; field: "zip" | "limit" | "cart" | "server"; message: string };
 
 /** Etapa "Entrega": só o CEP vem do navegador; volumes, subtotal e opções são do servidor (mesmo caminho do pedido). */
@@ -43,8 +43,8 @@ export async function checkoutShippingAction(rawZip: string): Promise<ShippingQu
   try {
     const s = await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, zip.data);
     if (s.empty) return { ok: false, field: "cart", message: "Seu carrinho está vazio." };
-    return { ok: true, zip: zip.data, unavailableReason: s.shippingUnavailableReason, dispatchDays: s.dispatchDays, unquotedAllowed: s.shippingOptions.length === 0 && (await allowUnquotedShipping()),
-      options: s.shippingOptions.map((o) => ({ id: o.id, name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null })) };
+    return { ok: true, zip: zip.data, unavailableReason: s.shippingUnavailableReason, dispatchDays: s.dispatchDays, pickupNotice: s.pickupNotice, unquotedAllowed: s.shippingOptions.length === 0 && (await allowUnquotedShipping()),
+      options: s.shippingOptions.map((o) => ({ id: o.id, name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null, pickupClosed: o.pickupClosed ?? false })) };
   } catch (e) {
     console.error("[checkout] frete", (e as Error).name);
     return { ok: false, field: "server", message: "Não foi possível calcular o frete agora. Tente de novo em instantes." };

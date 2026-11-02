@@ -16,6 +16,7 @@
  */
 import { checkoutConfig } from "@config/checkout";
 import { afterSalesConfig } from "@config/after-sales";
+import { pickupExpressConfig } from "@config/pickup-express";
 import { isSafeCarrierText, isSafeTrackingCode } from "@/modules/shipping/carrier-text";
 import type { EmailBlock } from "./email-layout";
 
@@ -30,9 +31,19 @@ export type OrderCopyInput = {
   dispatchDays?: number | null;
   /** Retirada na loja (`shippingSelected.provider === "pickup"`): o prazo é "pronto para retirar", sem envio (M1 da revisão do #190). */
   pickup?: boolean;
+  /** Retirada expressa (plano §2.4): o e-mail NUNCA leva o código nem o endereço, só manda à página do pedido (lição do R-111: e-mail digitado errado não pode entregar a peça). */
+  pickupExpress?: boolean;
   /** Página de Atendimento do site. */
   supportUrl: string;
 };
+
+/** Destaque da retirada expressa no e-mail de pagamento aprovado (decisão 14 do dono). Sem código, sem endereço. */
+const pickupExpressApproved = (): EmailBlock[] => [
+  para(bold("O endereço e o código de retirada estão na página do pedido"), " (botão abaixo). Por segurança, eles não vão neste e-mail."),
+  para(bold("Depois de chamar o Uber, o 99 ou outro app, mande o LINK DE ACOMPANHAMENTO da corrida pelo WhatsApp da loja."), " O botão do WhatsApp, com a mensagem pronta, também está na página do pedido."),
+  para(bold("O código é a prova de que a Infinity entregou o produto ao seu motorista."), " Sem ele, a peça não sai. Passe o código só ao motorista: a loja nunca pede o código por mensagem."),
+  para(bold("Prazo:"), ` pronto em até ${pickupExpressConfig.prepMinutes} minutos depois do pagamento, dentro do horário da loja. A corrida é contratada por você.`),
+];
 
 const bold = (text: string) => ({ b: text });
 const para = (...text: (string | { b: string })[]): EmailBlock => ({ kind: "p", text });
@@ -84,21 +95,27 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
   const help = helpBlock(o.supportUrl);
   switch (kind) {
     case "order_placed": return {
-      intro: "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.",
+      intro: o.pickupExpress ? "Recebemos seu pedido e separamos os itens. Assim que o pagamento for aprovado, o endereço da loja e o código de retirada aparecem na página do pedido." : "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.",
       before: [
         para(bold("Falta só o pagamento."), " Para pagar, abra o pedido pelo botão abaixo e escolha pagar com o Mercado Pago (cartão ou Pix): o pagamento acontece na página do Mercado Pago e a loja não recebe os dados do seu cartão."),
         para(bold("Por quanto tempo os itens ficam separados?"), ` Por ${checkoutConfig.reservationTtlMinutes} minutos a partir do pedido. Se esse prazo passar sem o pagamento, os itens voltam para a venda; se você pagar depois, conferimos se ainda temos tudo e, se faltar algum item, falamos com você antes de enviar.`),
         // R-183: o prazo prometido no checkout é despacho + transporte — o e-mail repete os dois, nunca só o da transportadora
         ...(o.dispatchDays ? [para(bold("Prazo:"), ` ${promiseText(o.dispatchDays, o.etaDays, o.pickup)}`)] : []),
       ],
-      after: [para(bold("E depois?"), " Quando o pagamento for confirmado, você recebe um e-mail de confirmação, nós preparamos o pedido e avisamos de novo quando ele for enviado, com o código de rastreio."), help],
+      after: [para(bold("E depois?"), o.pickupExpress ? " Quando o pagamento for aprovado, você recebe um e-mail de confirmação. Aí é só chamar o app e passar o número do pedido e o código ao motorista." : " Quando o pagamento for confirmado, você recebe um e-mail de confirmação, nós preparamos o pedido e avisamos de novo quando ele for enviado, com o código de rastreio."), help],
     };
-    case "payment_approved": return {
+    case "payment_approved": if (o.pickupExpress) return {
+      intro: "Seu pagamento foi aprovado. Já vamos separar sua peça para a retirada expressa.",
+      before: pickupExpressApproved(),
+      after: [help],
+    }; return {
       intro: "Seu pagamento foi aprovado. Já vamos preparar o envio.",
       before: [
         para(bold("O que acontece agora:"), " nossa equipe separa e embala o pedido e registra o envio. Quando ele for enviado, você recebe outro e-mail, com o código de rastreio."),
         // B1 da revisão do #190: o MESMO prazo do "pedido recebido" (despacho + entrega), não só o despacho
         ...(o.dispatchDays ? [para(bold("Prazo informado na compra:"), ` ${promiseText(o.dispatchDays, o.etaDays, o.pickup)}`)] : []),
+        // decisão do dono (§10.11): o endereço saiu do checkout e não vai no e-mail; o cliente precisa saber onde encontrar
+        ...(o.pickup ? [para(bold("Onde retirar:"), " o endereço está na página do pedido (botão abaixo).")] : []),
         para(bold("Você precisa fazer algo?"), " Não. Guarde este e-mail e acompanhe o andamento pelo botão abaixo. Não é preciso pagar de novo."),
       ],
       after: [help],

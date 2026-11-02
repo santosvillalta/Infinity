@@ -10,7 +10,7 @@ export class PickupProvider implements ShippingProvider {
   }
   async quote(): Promise<ShippingOption[]> {
     if (!(await this.isConfigured())) return [];
-    const address = await getSetting<string>("store.pickup_address", "");
-    return [{ providerId: this.id, serviceCode: "pickup", displayName: "Retirar na loja", priceCents: 0, priceStatus: "free", etaDays: null, estimated: false, note: address }];
+    // decisão do dono (plano da retirada expressa, §10.11): o endereço só aparece na página do pedido, com o pagamento aprovado
+    return [{ providerId: this.id, serviceCode: "pickup", displayName: "Retirar na loja", priceCents: 0, priceStatus: "free", etaDays: null, estimated: false, note: "O endereço aparece na página do pedido depois do pagamento aprovado" }];
   }
 }

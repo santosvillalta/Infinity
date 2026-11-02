@@ -25,3 +25,7 @@ export const pickupExpressConfig = {
   codeDigits: 6,
   minSecretLength: 32,
 } as const;
+
+/** Identificador do provedor no frete e em `shippingSelected.provider`; constante pura porque a tela do checkout (cliente) também a usa. */
+export const PICKUP_EXPRESS_PROVIDER = "pickup_express";
+export const isPickupExpressOptionId = (id: string | null | undefined) => !!id && id.startsWith(`${PICKUP_EXPRESS_PROVIDER}:`);

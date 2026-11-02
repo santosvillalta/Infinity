@@ -1,14 +1,17 @@
 /**
  * Retirada expressa por app — ÚNICA porta de entrada do módulo (docs/03-funcionalidades/RETIRADA_EXPRESSA_PLANO.md §7.6, §10.12): o resto da loja
- * importa só daqui. Tirar a funcionalidade = desligar a chave (na hora) e, se quiser, apagar o módulo. PR A: só regras e estado, sem tela.
+ * importa só daqui. Tirar a funcionalidade = desligar a chave (na hora) e, se quiser, apagar o módulo (telas e provedor: ver a lista do teste de isolamento).
  */
 import { env } from "@config/env";
 import { pickupExpressConfig } from "@config/pickup-express";
 import { getSetting } from "@/modules/settings/settings.service";
 import { usableSecret } from "./model";
 
-export { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupWindow, usableSecret } from "./model";
-export type { IneligibleReason, PickupPackage } from "./model";
+export { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
+export { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "./model";
+export type { IneligibleReason, PickupFacts, PickupPackage } from "./model";
+export { createPickupHandoff, pickupAddress, pickupAddressForOrder, pickupCardForOrder, pickupFactsForCart } from "./service";
+export type { PickupCard } from "./service";
 
 /**
  * Estado da funcionalidade. Ligada só com a chave do painel E o segredo utilizável — sem segredo fica DESLIGADA mesmo com a chave ligada

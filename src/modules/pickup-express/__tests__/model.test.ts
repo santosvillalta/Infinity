@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupWindow, usableSecret } from "../model";
+import { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "../model";
 
 const SECRET = "s".repeat(32);
 const box = (weightGrams: number | null, side = 300, quantity = 1) => ({ weightGrams, heightMm: 100, widthMm: 100, lengthMm: side, quantity });
@@ -76,9 +76,52 @@ describe("revelar endereço e código só com pagamento aprovado (§2)", () => {
 
 describe("isolamento do módulo (§7.6): fora dele, só a porta de entrada `@/modules/pickup-express`", () => {
   const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx)$/.test(f) ? [p] : []; });
+  const outside = () => files("src").map((f) => f.replace(/\\/g, "/")).filter((f) => !f.includes("src/modules/pickup-express/") && !f.includes("src/generated/"));
   it("ninguém fora do módulo importa os arquivos internos", () => {
-    const leaks = files("src").filter((f) => !f.replace(/\\/g, "/").includes("src/modules/pickup-express/"))
-      .filter((f) => /pickup-express\/(model|[a-z-]+)["']/.test(readFileSync(f, "utf8")));
-    expect(leaks).toEqual([]);
+    expect(outside().filter((f) => /modules\/pickup-express\/[a-z-]+["']/.test(readFileSync(f, "utf8")))).toEqual([]);
+  });
+  it("só os pontos de contato listados importam o módulo (tirar a funcionalidade = estes arquivos)", () => {
+    const users = outside().filter((f) => /from "@\/modules\/pickup-express"/.test(readFileSync(f, "utf8"))).sort();
+    expect(users).toEqual([
+      "src/app/(storefront)/minha-conta/pedidos/[numero]/page.tsx",
+      "src/app/(storefront)/pedido/[id]/page.tsx",
+      "src/components/store/pickup-express/pickup-express-card.tsx",
+      "src/integrations/shipping/pickup-express/pickup-express-provider.ts",
+      "src/modules/checkout/checkout.service.ts",
+      "src/modules/ops/readiness.ts",
+      "src/modules/shipping/ports/shipping-provider.ts",
+      "src/modules/shipping/shipping.service.ts",
+    ]);
+  });
+});
+
+describe("textos da parte B", () => {
+  const f = { complete: true, inStock: true, missingItem: null, stockItem: null };
+  it("mensagem do WhatsApp: nº do pedido e espaço para o link; nunca código", () => {
+    const t = pickupWhatsappText("1234");
+    expect(t).toContain("pedido nº 1234"); expect(t).toContain("[cole aqui o link]"); expect(t).not.toMatch(/\d{6}/); expect(t).not.toMatch(/código/i);
+  });
+  it("opção: aberta com prazo; perto de fechar e fechada dizem quando retirar; sem dia aberto, nada", () => {
+    expect(pickupOptionText(sp("2026-11-02T10:00:00"))).toEqual({ closed: false, note: "Pronto em até 60 min depois do pagamento · hoje até 18h · São Paulo (capital)" });
+    expect(pickupOptionText(sp("2026-11-02T17:30:00"))).toEqual({ closed: true, note: "Hoje não dá mais tempo de separar. Você paga agora e retira amanhã a partir das 9h." });
+    expect(pickupOptionText(sp("2026-11-02T20:00:00"))).toEqual({ closed: true, note: "Loja fechada agora. Você paga agora e retira amanhã a partir das 9h." });
+    expect(pickupOptionText(sp("2026-11-02T10:00:00"), { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null })).toBeNull();
+  });
+  it("horário do pedido pago: pronto a partir de, já pronto, e pago tarde demais para hoje", () => {
+    expect(pickupSchedule(sp("2026-11-02T10:00:00"), sp("2026-11-02T10:20:00"))).toEqual({ open: true, closeLabel: "hoje até 18h", readyFromLabel: "11h" });
+    expect(pickupSchedule(sp("2026-11-02T10:00:00"), sp("2026-11-02T17:50:00"))).toEqual({ open: true, closeLabel: "hoje até 18h", readyFromLabel: null });
+    expect(pickupSchedule(sp("2026-11-02T17:40:00"), sp("2026-11-02T17:45:00"))).toEqual({ open: false, nextOpenLabel: "amanhã a partir das 9h" });
+  });
+  it("portão: aprovado E nada bloqueando; qualquer coisa fora disso fecha", () => {
+    const ok = { status: "paid", settledPaymentId: "p", settledPaymentStatus: "approved", refundBlock: null, chargeBlock: null, cancelRequested: false, openExceptions: 0 };
+    expect(pickupGateOpen(ok)).toBe(true);
+    for (const bad of [{ status: "awaiting_payment" }, { settledPaymentId: null }, { settledPaymentStatus: "partially_refunded" }, { settledPaymentStatus: null }, { refundBlock: "x" }, { chargeBlock: "x" }, { cancelRequested: true }, { openExceptions: 1 }])
+      expect(pickupGateOpen({ ...ok, ...bad })).toBe(false);
+  });
+  it("aviso por item: diz qual e por quê; CEP e chave não geram aviso", () => {
+    expect(pickupItemNotice("stock", { ...f, stockItem: "Painel X" })).toContain("Painel X");
+    expect(pickupItemNotice("missing_dimensions", { ...f, missingItem: "Fonte Y" })).toContain("Fonte Y");
+    expect(pickupItemNotice("weight", f)).toContain("10 kg");
+    expect(pickupItemNotice("zip", f)).toBeNull(); expect(pickupItemNotice("disabled", f)).toBeNull();
   });
 });

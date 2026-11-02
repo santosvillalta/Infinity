@@ -23,6 +23,8 @@ import { checkoutConfig } from "@config/checkout";
 import { ReservationStatus } from "@/generated/prisma/enums";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
+import { createPickupHandoff, eligibility, pickupExpressStatus, pickupFactsForCart, pickupItemNotice, PICKUP_EXPRESS_PROVIDER, type PickupFacts, type PickupPackage } from "@/modules/pickup-express";
+import { env } from "@config/env";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { dispatchDaysFor, dispatchDaysForCart } from "@/modules/shipping/dispatch-days";
@@ -53,6 +55,8 @@ export const checkoutInputSchema = z.object({
   notes: z.string().trim().max(500).optional().nullable(),
   /** Identificador da opção escolhida ("provider:service"). Preço e prazo são recotados no servidor. */
   shippingOptionId: z.string().trim().max(120).optional().nullable(),
+  /** Retirada expressa: "Entendi como funciona" marcado na tela (plano §2.3). Só vale junto da opção; o servidor exige e grava a data. */
+  pickupTermsAccepted: z.boolean().optional(),
   /** Enviado pelo navegador só para desduplicar retries; nunca influencia valores. */
   idempotencyKey: z.string().uuid().optional(),
   /**
@@ -117,14 +121,26 @@ export class CheckoutBlockedError extends ValidationError {
   constructor(public readonly issues: string[]) { super(issues[0] ?? "Revise os itens do carrinho.", "cart"); this.name = "CheckoutBlockedError"; }
 }
 
+/** Fatos do carrinho para a retirada expressa. Chave desligada → `undefined`: a cotação e o checkout ficam como sempre foram (plano §7.6). */
+const activePickupFacts = async (cartToken: string) => ((await pickupExpressStatus()).active ? pickupFactsForCart(cartToken) : undefined);
+function pickupNoticeFor(f: PickupFacts, zip: string, packages: PickupPackage[]) {
+  const e = eligibility({ enabled: true, secret: env.PICKUP_CODE_SECRET, zip, packages, inStock: f.inStock });
+  if (!e.ok && e.reason === "zip") return null;                                   // fora de SP: a opção só não aparece, sem erro (desenho 2c)
+  if (!f.complete) return pickupItemNotice("missing_dimensions", f);              // `packages` não traz o item sem medidas: o motivo vem dos fatos
+  return e.ok ? null : pickupItemNotice(e.reason, f);
+}
+
 /** Resumo para a tela de revisão — sempre do servidor, nunca do navegador. */
 export async function getCheckoutSummary(cartToken: string, customerId: string | null = null, destinationZip?: string | null) {
   const cart = await getCart(cartToken, customerId);
   const { packages, missingDimensions, subtotalCents } = destinationZip ? await packagesForCart(cartToken) : { packages: [], missingDimensions: [] as string[], subtotalCents: cart.subtotalCents };
-  const quote = destinationZip ? await quoteShipping(destinationZip, packages, subtotalCents).catch(() => null) : null;
+  const pickupFacts = destinationZip ? await activePickupFacts(cartToken) : undefined;
+  const quote = destinationZip ? await quoteShipping(destinationZip, packages, subtotalCents, pickupFacts).catch(() => null) : null;
   const shippingOptions = quote?.options ?? [];
   return {
     shippingOptions: shippingOptions.map((o) => ({ ...o, id: optionId(o) })),
+    /** Retirada expressa que ficou de fora por causa de um item em CEP válido: qual e por quê (plano §2.3). */
+    pickupNotice: destinationZip && pickupFacts && !shippingOptions.some((o) => o.providerId === PICKUP_EXPRESS_PROVIDER) ? pickupNoticeFor(pickupFacts, destinationZip, packages) : null,
     /** R-183: o prazo das opções é do transporte; o pedido é despachado em até `dispatchDays` dias úteis depois do pagamento */
     dispatchDays: cart.lines.length ? await dispatchDaysForCart(cartToken) : null,
     shippingUnavailableReason: quote?.unavailableReason ?? (missingDimensions.length ? `Itens sem medidas cadastradas: ${missingDimensions.join(", ")}.` : null),
@@ -156,14 +172,15 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
     if (over.length) return { ...base, ready: false, issues: [...issues, ...over.map(guestHoldMessage)], shipping: null, couponNotice: null, totalCents: null };
   }
   const { packages, subtotalCents } = await packagesForCart(cartToken);
-  const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
+  const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId, await activePickupFacts(cartToken));
   const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
   // R-181: total ≤ 0 não vira pedido (o pagamento online não aceita R$ 0,00) — o cliente sabe aqui, antes de "Finalizar"
   if (cart.subtotalCents - cart.discountCents + s.shippingCents <= 0) return { ...base, ready: false, issues: [...issues, nothingToPay(s.priceStatus)], shipping: null, couponNotice: null, totalCents: null };
   return { ...base,
     shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null,
       // R-183: o prazo prometido é despacho (o maior dos itens, a regra da página do produto) + transporte — nunca só o da transportadora
-      dispatchDays: await dispatchDaysForCart(cartToken) },
+      // retirada expressa: o prazo é o do `note` (minutos, dentro do horário), sem despacho
+      dispatchDays: o.providerId === PICKUP_EXPRESS_PROVIDER ? null : await dispatchDaysForCart(cartToken), pickupClosed: o.pickupClosed ?? false },
     // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
     couponNotice: s.notApplied === "not_quoted" ? FREE_SHIPPING_COUPON_NOT_QUOTED : null,
     totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
@@ -253,7 +270,10 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
 
   // FRETE: recotado aqui, com as medidas reais e o CEP informado. O navegador só mandou o identificador.
   const { packages, subtotalCents: cartSubtotal } = await packagesForCart(cartToken);
-  const chosen = await resolveSelectedOption(input.address.zip, packages, cartSubtotal, input.shippingOptionId);
+  const chosen = await resolveSelectedOption(input.address.zip, packages, cartSubtotal, input.shippingOptionId, await activePickupFacts(cartToken));
+  const pickupExpress = chosen.providerId === PICKUP_EXPRESS_PROVIDER;
+  // plano §2.3: sem o aceite gravado não há pedido de retirada expressa (a tela já exige; o servidor não confia nela)
+  if (pickupExpress && input.pickupTermsAccepted !== true) throw new ValidationError("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar.", "pickup_terms");
 
   let createdOrderId = "";
   try {
@@ -335,7 +355,9 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             /** "quoted" | "free" | "not_quoted": distingue frete grátis real de frete ainda não cotado. */
             priceStatus: ship.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted",
             // R-183: prazo de despacho mostrado na revisão (mesma regra), gravado para a página do pedido e os e-mails
-            dispatchDays: await dispatchDaysFor(items.map((i) => i.productId), tx),
+            // retirada expressa: sem despacho (o prazo é o do cartão); o aceite fica aqui e na linha da retirada (plano §2.3)
+            dispatchDays: pickupExpress ? null : await dispatchDaysFor(items.map((i) => i.productId), tx),
+            ...(pickupExpress ? { pickupTermsAcceptedAt: now.toISOString() } : {}),
             // R-148: frete zerado pelo cupom — o valor cotado fica para a equipe (custo do envio), o cliente não paga
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
             // R-190: frete grátis com teto — quanto a loja pagou e o valor cotado (o cliente paga `costCents`; o estorno usa `shipping_cents`)
@@ -369,6 +391,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       }
       for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
         const stock = await getStock(productId, tx);
+        // retirada expressa: reconferido com os produtos travados — encomenda não sai em 60 min, mesmo que o item aceite venda sem estoque
+        if (pickupExpress && quantity > stock.available) throw new CheckoutBlockedError(["Um item acabou de sair do estoque físico e a retirada expressa não vale mais para este pedido. Volte e escolha outra entrega."]);
         // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com erro cru.
         // R-188: a regra é a de `mayExceedStock`, a MESMA que o carrinho, a página e a vitrine usam (`sellCeiling`)
         const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
@@ -381,6 +405,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
         if (over.length) { await auditGuestHoldRefusal(over, "checkout"); throw new CheckoutBlockedError(over.map(guestHoldMessage)); }
       }
 
+      if (pickupExpress) await createPickupHandoff(tx, order.id, now);
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       // R-87: o carrinho só é ligado à conta COM sessão (senão a dona do e-mail herdaria o carrinho de quem comprou ao entrar)
       await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, ...(customerId ? { customerId: customer.id } : {}) } });
@@ -421,7 +446,7 @@ export async function getOrderConfirmation(orderId: string) {
 }
 
 // ------------------------------------------------------------------ conversão de orçamento (Etapa 16)
-export const quoteOrderSchema = checkoutInputSchema.omit({ shippingOptionId: true, idempotencyKey: true }).partial({ name: true, email: true, phone: true });
+export const quoteOrderSchema = checkoutInputSchema.omit({ shippingOptionId: true, idempotencyKey: true, pickupTermsAccepted: true }).partial({ name: true, email: true, phone: true });
 
 /**
  * Cria um pedido a partir de um orçamento aceito, reaproveitando as MESMAS regras do checkout:

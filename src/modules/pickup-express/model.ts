@@ -87,3 +87,47 @@ export function eligibility(i: { enabled: boolean; secret: string | undefined | 
 
 /** §2: endereço e código só aparecem com o pagamento APROVADO (status pago ou em preparo) — leitura calculada, nunca um campo "ligado". */
 export const canRevealPickup = (o: { status: string; settledPaymentId: string | null }) => !!o.settledPaymentId && (o.status === "paid" || o.status === "preparing");
+
+/** §3.2: a decisão ÚNICA de revelar (e, na parte C, de entregar): aprovado no pagamento que liquidou E nada bloqueando. Na dúvida, fechado. */
+export function pickupGateOpen(i: { status: string; settledPaymentId: string | null; settledPaymentStatus: string | null; refundBlock: unknown; chargeBlock: unknown; cancelRequested: boolean; openExceptions: number }): boolean {
+  return canRevealPickup(i) && i.settledPaymentStatus === "approved" && !i.refundBlock && !i.chargeBlock && !i.cancelRequested && i.openExceptions === 0;
+}
+
+const clock = (minute: number) => `${Math.floor(minute / 60)}h${minute % 60 ? String(minute % 60).padStart(2, "0") : ""}`;
+
+/** Texto da opção no checkout (§2.3, §10.6): dentro do horário, o prazo; fora, a verdade antes de pagar. `null` = sem nenhum dia aberto (a opção não aparece). */
+export function pickupOptionText(at: Date, hours = cfg.hours, closedDates: readonly string[] = []): { note: string; closed: boolean } | null {
+  const w = pickupWindow(at, hours, closedDates);
+  const { dow, minute, ymd } = local(at);
+  const today = closedDates.includes(ymd) ? null : hours[dow];
+  if (w.readyNow && today) return { note: `Pronto em até ${cfg.prepMinutes} min depois do pagamento · hoje até ${clock(today[1])} · São Paulo (capital)`, closed: false };
+  if (!w.nextOpenLabel) return null;
+  const open = !!today && minute >= today[0] && minute < today[1];
+  return { note: `${open ? "Hoje não dá mais tempo de separar" : "Loja fechada agora"}. Você paga agora e retira ${w.nextOpenLabel}.`, closed: true };
+}
+
+/** Horário mostrado no pedido pago (§2.4): loja aberta com a peça pronta a tempo → "hoje até 18h" + "a partir de 14h40"; senão, quando dá para retirar. */
+export function pickupSchedule(paidAt: Date, now: Date, hours = cfg.hours, closedDates: readonly string[] = []): { open: true; closeLabel: string; readyFromLabel: string | null } | { open: false; nextOpenLabel: string | null } {
+  const { dow, minute, ymd } = local(now);
+  const today = closedDates.includes(ymd) ? null : hours[dow];
+  const readyAt = new Date(paidAt.getTime() + cfg.prepMinutes * 60_000);
+  const waiting = readyAt.getTime() > now.getTime();
+  if (today && minute >= today[0] && minute < today[1] && (!waiting || local(readyAt).minute <= today[1]))
+    return { open: true, closeLabel: `hoje até ${clock(today[1])}`, readyFromLabel: waiting ? clock(local(readyAt).minute) : null };
+  return { open: false, nextOpenLabel: pickupWindow(now, hours, closedDates).nextOpenLabel };
+}
+
+/** §2.4: mensagem pronta do WhatsApp. Nunca leva código, nome, e-mail ou endereço; o cliente cola o link da corrida no espaço marcado. */
+export const pickupWhatsappText = (orderNumber: string) =>
+  `Olá! Sou o cliente do pedido nº ${orderNumber} (retirada expressa). Chamei o app e o link de acompanhamento da corrida é: [cole aqui o link]. O motorista deve chegar por volta das ___h.`;
+
+export type PickupFacts = { complete: boolean; inStock: boolean; missingItem: string | null; stockItem: string | null };
+
+/** §2.3: só quando o motivo é um item, diz qual e por quê. CEP fora de SP e chave desligada não geram aviso nenhum. */
+export function pickupItemNotice(reason: IneligibleReason, f: PickupFacts): string | null {
+  if (reason === "stock") return `A retirada expressa não vale para ${f.stockItem ?? "um dos itens"}: sem estoque físico para sair agora. As outras entregas continuam.`;
+  if (reason === "missing_dimensions") return `A retirada expressa não vale para ${f.missingItem ?? "um dos itens"}: faltam peso e medidas no cadastro. As outras entregas continuam.`;
+  if (reason === "weight") return `A retirada expressa não vale para este pedido: passa de ${cfg.maxWeightGrams / 1000} kg, o limite para moto. As outras entregas continuam.`;
+  if (reason === "size") return `A retirada expressa não vale para este pedido: um item passa de ${cfg.maxSideMm / 10} cm, o limite para moto. As outras entregas continuam.`;
+  return null;
+}

@@ -3,6 +3,7 @@
  * banco) e só mostra o que ACONTECEU: nenhum evento, data ou previsão é estimado. Sem dado interno (custo, notas, etc.).
  */
 import { CHARGE_IN_PROGRESS_TEXT } from "@config/checkout-pro";
+import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ViewInput = {
@@ -73,7 +74,7 @@ export function deliveryLabel(o: ViewInput): { label: string; tone: Tone } {
   if (o.shipment) return { label: SHIPMENT[o.shipment.status] ?? "Em atualização", tone: o.shipment.status === "delivered" ? "success" : ["returned", "lost"].includes(o.shipment.status) ? "danger" : "info" };
   if (o.status === "delivered") return { label: "Entregue", tone: "success" };
   if (o.attention === "stock_review" && (o.status === "paid" || o.status === "preparing")) return { label: "Em análise", tone: "warning" };
-  if (o.status === "paid" || o.status === "preparing") return { label: "Aguardando envio", tone: "neutral" };
+  if (o.status === "paid" || o.status === "preparing") return { label: o.shippingSelected?.provider === PICKUP_EXPRESS_PROVIDER ? "Aguardando retirada" : "Aguardando envio", tone: "neutral" };
   if (o.status === "awaiting_payment") return { label: "Após o pagamento", tone: "neutral" };
   if (o.status === "cancelled" || o.status === "refunded") return { label: "Não será enviado", tone: "neutral" };
   return { label: "—", tone: "neutral" };
@@ -117,7 +118,7 @@ export function nextInfo(o: ViewInput): string {
   if (o.attention === "paid_on_cancelled" && o.status === "cancelled") return PAID_ON_CANCELLED_TEXT;
   switch (o.status) {
     case "awaiting_payment": return o.payment?.status === "in_analysis" ? "Seu pagamento está em análise. Avisaremos por e-mail quando for confirmado." : "Estamos aguardando a confirmação do pagamento.";
-    case "paid": case "preparing": return "Pagamento confirmado. Estamos preparando seu pedido para o envio.";
+    case "paid": case "preparing": return o.shippingSelected?.provider === PICKUP_EXPRESS_PROVIDER ? "Pagamento confirmado. Veja nesta página como retirar." : "Pagamento confirmado. Estamos preparando seu pedido para o envio.";
     case "shipped": return o.shipment?.trackingCode ? "Seu pedido foi enviado. Use o código de rastreio para acompanhar." : "Seu pedido foi enviado.";
     case "delivered": return "Seu pedido foi entregue.";
     case "cancelled": return "Este pedido foi cancelado.";

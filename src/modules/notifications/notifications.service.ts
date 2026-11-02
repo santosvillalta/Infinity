@@ -4,6 +4,7 @@
  */
 import { db } from "@/lib/db";
 import { env } from "@config/env";
+import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
 import { formatBRL } from "@/lib/money";
 import { audit } from "@/modules/audit/audit.service";
 import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
@@ -68,10 +69,12 @@ export type OrderEmailInput = { number: string; totalCents: number; items: { nam
   etaDays?: number | null; dispatchDays?: number | null;
   /** Retirada na loja: o prazo vira "pronto para retirada" (M1 da revisão do #190). */
   pickup?: boolean;
+  /** Retirada expressa: o destaque do link, nunca o código nem o endereço (plano §2.4). */
+  pickupExpress?: boolean;
   /** O botão do pedido (a mesma regra de acesso do R-87: conta → pedido na conta; sem conta → Meus pedidos + código). */
   follow?: NonNullable<EmailSpec["cta"]> };
 export function orderEmail(kind: OrderEmailKind, o: OrderEmailInput, channels: { whatsappUrl: string | null; supportUrl: string }, brand?: EmailBrand): RenderedEmail {
-  const copy = orderCopy(kind, { tracking: o.tracking, etaDays: o.etaDays, dispatchDays: o.dispatchDays, pickup: o.pickup, supportUrl: channels.supportUrl });
+  const copy = orderCopy(kind, { tracking: o.tracking, etaDays: o.etaDays, dispatchDays: o.dispatchDays, pickup: o.pickup, pickupExpress: o.pickupExpress, supportUrl: channels.supportUrl });
   const subject = SUBJECTS[kind](o.number);
   const marca = brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl });
   return renderEmail({ subject, title: subject, brand: NO_CONTACTS_KINDS.has(kind) ? withoutContacts(marca) : marca, blocks: [
@@ -121,11 +124,12 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   // configurações fora do ar não calam o aviso: sai sem os contatos de Empresa (WhatsApp, e-mail), com a página de Atendimento (revisão do PR #35)
   const contact = await storeContact().catch(() => null);
   const eta = (order.shippingSelected as { etaDays?: unknown } | null)?.etaDays;
-  const pickup = (order.shippingSelected as { provider?: unknown } | null)?.provider === "pickup";
+  const provider = (order.shippingSelected as { provider?: unknown } | null)?.provider;
+  const pickup = provider === "pickup"; const pickupExpress = provider === PICKUP_EXPRESS_PROVIDER;
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const content = orderEmail(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items,
     tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider, service: order.shipments[0].serviceName } : null,
-    etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" || kind === "order_placed" ? await orderDispatchDays(order.shippingSelected, order.items) : null, pickup,
+    etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" || kind === "order_placed" ? await orderDispatchDays(order.shippingSelected, order.items) : null, pickup, pickupExpress,
     follow: followUp(site, String(order.number), order) },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }, buildBrand(contact));
   const sender = getEmailSender();

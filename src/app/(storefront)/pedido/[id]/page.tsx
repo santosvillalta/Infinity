@@ -22,6 +22,8 @@ import { ReturnCard } from "@/components/store/account/returns-ui";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { EntityConversation } from "@/components/store/account/entity-conversation";
 import { afterSalesConversationsForCustomer, getEntityConversationForCustomer } from "@/modules/support/support.service";
+import { pickupAddressForOrder, pickupCardForOrder } from "@/modules/pickup-express";
+import { PickupAddressCard, PickupExpressCard } from "@/components/store/pickup-express/pickup-express-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -36,6 +38,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
+  // retirada expressa e "Retirar na loja": código e endereço só depois daqui (acesso provado acima) e só com o pagamento aprovado (a regra está no módulo)
+  const [pickupCard, pickupAddr] = await Promise.all([pickupCardForOrder(id), pickupAddressForOrder(id)]);
   const [order, contact, payment, checkoutPro, pv, conv, pvConvs] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
     // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
     inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id),
@@ -66,6 +70,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="ui-link" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
     {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
 
+    {pickupCard && <PickupExpressCard card={pickupCard} whatsappUrl={contact.whatsappUrl} />}
     {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}
     {order.status === "awaiting_payment" && (checkoutPro.enabled || checkoutPro.session)
       ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} chargeInProgress={checkoutPro.chargeInProgress} />
@@ -93,6 +98,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <FiscalNotice whatsappUrl={contact.whatsappUrl} className="mt-4 border-t border-st-line pt-4" />
     </section>
 
+    {pickupAddr && <PickupAddressCard address={pickupAddr} />}
+    {shipping?.provider === "pickup" && !pickupAddr && order.status === "awaiting_payment" && <p className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">O endereço de retirada aparece aqui depois do pagamento aprovado.</p>}
     <section aria-labelledby="entrega-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
       <h2 id="entrega-t" className="mb-1 text-lg font-semibold">Entrega</h2>
       <p>{addr.recipient}</p>
