@@ -88,10 +88,19 @@ export function eligibility(i: { enabled: boolean; secret: string | undefined | 
 /** §2: endereço e código só aparecem com o pagamento APROVADO (status pago ou em preparo) — leitura calculada, nunca um campo "ligado". */
 export const canRevealPickup = (o: { status: string; settledPaymentId: string | null }) => !!o.settledPaymentId && (o.status === "paid" || o.status === "preparing");
 
-/** §3.2: a decisão ÚNICA de revelar (e, na parte C, de entregar): aprovado no pagamento que liquidou E nada bloqueando. Na dúvida, fechado. */
-export function pickupGateOpen(i: { status: string; settledPaymentId: string | null; settledPaymentStatus: string | null; refundBlock: unknown; chargeBlock: unknown; cancelRequested: boolean; openExceptions: number }): boolean {
-  return canRevealPickup(i) && i.settledPaymentStatus === "approved" && !i.refundBlock && !i.chargeBlock && !i.cancelRequested && i.openExceptions === 0;
+export type PickupGateInput = { status: string; settledPaymentId: string | null; settledPaymentStatus: string | null; refundBlock: unknown; chargeBlock: unknown; cancelRequested: boolean; openExceptions: number };
+export type PickupGateReason = "payment" | "refund" | "charge" | "cancel" | "exception";
+
+/** §3.2: a decisão ÚNICA de revelar E de entregar: aprovado no pagamento que liquidou E nada bloqueando. `null` = aberto; na dúvida, fechado. */
+export function pickupGateReason(i: PickupGateInput): PickupGateReason | null {
+  if (!canRevealPickup(i) || i.settledPaymentStatus !== "approved") return "payment";
+  if (i.refundBlock) return "refund";
+  if (i.chargeBlock) return "charge";
+  if (i.cancelRequested) return "cancel";
+  if (i.openExceptions > 0) return "exception";
+  return null;
 }
+export const pickupGateOpen = (i: PickupGateInput) => pickupGateReason(i) === null;
 
 const clock = (minute: number) => `${Math.floor(minute / 60)}h${minute % 60 ? String(minute % 60).padStart(2, "0") : ""}`;
 

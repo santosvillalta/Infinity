@@ -20,6 +20,7 @@ export const NEXT_STEP_SECTION = {
   solicitacao: "Solicitação do cliente",
   situacao: "Situação",
   expedicao: "Expedição",
+  retirada: "Entrega ao motorista",
 } as const;
 export type NextStepTarget = keyof typeof NEXT_STEP_SECTION;
 export const NEXT_STEP_TARGETS = Object.keys(NEXT_STEP_SECTION) as NextStepTarget[];

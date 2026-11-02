@@ -1,12 +1,12 @@
 import { CheckCircle2, Clock, MapPin, MessageCircle, ShieldAlert, Zap } from "lucide-react";
 import type { PickupCard } from "@/modules/pickup-express";
 import { afterSalesConfig } from "@config/after-sales";
+import { pickupWhenLabel } from "@config/pickup-express";
 import { CopyButton, FullscreenCode } from "./pickup-code-actions";
 
 const PROOF = "Este código é a prova de que a Infinity entregou o produto ao seu motorista. Sem ele, a peça não sai.";
 const box = "mt-4 rounded-2xl border border-amber-300 bg-amber-50/60 p-4 text-sm sm:p-5 dark:border-amber-700 dark:bg-amber-950/40";
 const badge = <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 px-2.5 py-1 text-xs font-medium"><Zap className="h-3.5 w-3.5" aria-hidden />Retirada expressa</p>;
-const dateTime = (d: Date) => { const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", ...o }); return `${f({ day: "2-digit", month: "2-digit" })} às ${f({ hour: "2-digit", minute: "2-digit" })}`; };
 
 /** Cartão da retirada expressa (plano §2.4, desenhos 3a–3e). Só mostra o que o servidor já decidiu em `pickupCardForOrder`: aqui não há regra de revelar. */
 export function PickupExpressCard({ card, whatsappUrl }: { card: PickupCard; whatsappUrl: string | null }) {
@@ -20,8 +20,9 @@ export function PickupExpressCard({ card, whatsappUrl }: { card: PickupCard; wha
     <p className="mt-3 flex items-start gap-2"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>Estamos conferindo este pedido.</b> O endereço e o código aparecem aqui quando estiver tudo certo. A peça não sai antes disso. Se precisar, fale com a loja.</span></p>
   </section>);
   if (card.state === "collected") return (<section aria-label="Retirada expressa" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 text-sm sm:p-5" data-testid="retirada-feita">
-    <p className="flex items-center gap-2 font-semibold text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Retirado em {dateTime(card.collectedAt)}, confirmado com o código</p>
+    <p className="flex items-center gap-2 font-semibold text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Retirado em {pickupWhenLabel(card.collectedAt)}, confirmado com o código</p>
     <p className="mt-2">Entregue a quem apresentou o código. Se não foi você nem alguém que você chamou, fale com a loja agora.</p>
+    {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent("Olá! Não reconheço a retirada do meu pedido.")}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary mt-3 min-h-11"><MessageCircle className="h-4 w-4" aria-hidden />Não reconheço esta retirada</a>}
     <p className="mt-2 text-st-muted">Você pode desistir da compra em até {afterSalesConfig.withdrawalDays} dias a partir da retirada, sem justificar.</p>
   </section>);
 

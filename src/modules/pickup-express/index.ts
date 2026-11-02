@@ -10,8 +10,8 @@ import { usableSecret } from "./model";
 export { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
 export { canRevealPickup, codeMatches, eligibility, fitsMotorcycle, isSpCapitalZip, pickupCode, pickupGateOpen, pickupItemNotice, pickupOptionText, pickupSchedule, pickupWhatsappText, pickupWindow, usableSecret } from "./model";
 export type { IneligibleReason, PickupFacts, PickupPackage } from "./model";
-export { createPickupHandoff, pickupAddress, pickupAddressForOrder, pickupCardForOrder, pickupFactsForCart } from "./service";
-export type { PickupCard } from "./service";
+export { collectPickup, createPickupHandoff, markPickupReady, pickupAddress, pickupAddressForOrder, pickupCardForOrder, pickupFactsForCart, pickupPanelForOrder, pickupWaitingCount, resetPickupCode } from "./service";
+export type { PickupCard, PickupCollectResult, PickupPanel } from "./service";
 
 /**
  * Estado da funcionalidade. Ligada só com a chave do painel E o segredo utilizável — sem segredo fica DESLIGADA mesmo com a chave ligada

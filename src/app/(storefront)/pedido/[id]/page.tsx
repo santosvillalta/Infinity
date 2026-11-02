@@ -57,6 +57,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Pedido nº {order.number} recebido</h1>
     {/* Como vou acompanhar? — só canais que existem de fato. WhatsApp NÃO envia atualizações hoje (sem integração oficial). */}
     <p className="mt-2 flex items-start gap-2 text-st-muted"><Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />As atualizações importantes deste pedido são enviadas para o e-mail informado na compra.</p>
+    {/* retirada expressa: no topo (desenho 3a) — quem está com o motorista a caminho não pode rolar a página atrás do código */}
+    {pickupCard && <PickupExpressCard card={pickupCard} whatsappUrl={contact.whatsappUrl} />}
     {inAccount
       ? <Link href={`/minha-conta/pedidos/${order.number}`} className="st-btn st-btn-secondary mt-4 min-h-11"><UserRound className="h-4 w-4" aria-hidden />Acompanhar na minha conta<ArrowRight className="h-4 w-4" aria-hidden /></Link>
       : <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
@@ -70,7 +72,6 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="ui-link" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
     {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
 
-    {pickupCard && <PickupExpressCard card={pickupCard} whatsappUrl={contact.whatsappUrl} />}
     {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}
     {order.status === "awaiting_payment" && (checkoutPro.enabled || checkoutPro.session)
       ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} chargeInProgress={checkoutPro.chargeInProgress} />

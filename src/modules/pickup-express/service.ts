@@ -2,13 +2,15 @@
  * Retirada expressa — leituras com banco (parte B): fatos do carrinho para a cotação, a linha do pedido e o cartão da página do pedido. O CHAMADOR já provou o acesso ao
  * pedido (R-71/R-87). Revelar é sempre uma leitura calculada (`pickupGateOpen`), nunca um campo ligado; qualquer falha de leitura = fechado (§3.2).
  */
-import { db } from "@/lib/db";
+import { db, Prisma } from "@/lib/db";
 import { env } from "@config/env";
 import { PICKUP_EXPRESS_PROVIDER, pickupExpressConfig as cfg } from "@config/pickup-express";
-import type { Prisma } from "@/generated/prisma/client";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { audit } from "@/modules/audit/audit.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getStock, physicalNeeds } from "@/modules/inventory/inventory.service";
-import { pickupCode, pickupGateOpen, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts } from "./model";
+import { codeMatches, pickupCode, pickupGateReason, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
 
 /** Endereço de retirada: o mesmo campo do "Retirar na loja" (§10.10). Placeholder ou vazio = sem endereço. */
 export async function pickupAddress(): Promise<string | null> {
@@ -40,19 +42,24 @@ export function createPickupHandoff(tx: Prisma.TransactionClient, orderId: strin
 const ORDER_SELECT = { number: true, status: true, paidAt: true, settledPaymentId: true, shippingSelected: true, settledPayment: { select: { status: true } }, pickupHandoff: { select: { status: true, codeVersion: true, collectedAt: true } } } as const;
 type GateOrder = { status: string; settledPaymentId: string | null; settledPayment: { status: string } | null };
 
-/** §3.2, com o que barra a expedição hoje (R-37, R-38, disputa do Checkout Pro, cancelamento pedido). Linha presa ou leitura que falhou → fechado. */
-async function gateOpenFor(orderId: string, o: GateOrder): Promise<boolean> {
+/** §3.2, com o que barra a expedição hoje (R-37, R-38, disputa do Checkout Pro, cancelamento pedido): a mesma leitura para a página, o painel e a entrega. */
+async function gateReason(tx: Prisma.TransactionClient, orderId: string, o: GateOrder): Promise<PickupGateReason | null> {
+  const { orderFulfillmentBlocks, shippingHold } = await import("@/modules/orders/orders.service");
+  const blocks = await orderFulfillmentBlocks(tx, orderId);
+  const hold = await shippingHold(tx, orderId);
+  const openExceptions = await tx.paymentException.count({ where: { orderId, status: "open" } });
+  return pickupGateReason({ status: o.status, settledPaymentId: o.settledPaymentId, settledPaymentStatus: o.settledPayment?.status ?? null, refundBlock: blocks.refund, chargeBlock: blocks.checkoutCharge, cancelRequested: !!hold, openExceptions });
+}
+/** Só leitura, fora da entrega: linha presa ou leitura que falhou → "unknown" (fechado), nunca aberto por suposição. */
+async function readGate(orderId: string, o: GateOrder): Promise<PickupGateReason | "unknown" | null> {
   try {
-    const { orderFulfillmentBlocks, shippingHold } = await import("@/modules/orders/orders.service");
     return await db.$transaction(async (tx) => {
       await tx.$executeRaw`SET LOCAL lock_timeout = '3s'`;   // SET não aceita parâmetro: texto fixo, sem entrada externa
-      const blocks = await orderFulfillmentBlocks(tx, orderId);
-      const hold = await shippingHold(tx, orderId);
-      const openExceptions = await tx.paymentException.count({ where: { orderId, status: "open" } });
-      return pickupGateOpen({ status: o.status, settledPaymentId: o.settledPaymentId, settledPaymentStatus: o.settledPayment?.status ?? null, refundBlock: blocks.refund, chargeBlock: blocks.checkoutCharge, cancelRequested: !!hold, openExceptions });
+      return gateReason(tx, orderId, o);
     }, { timeout: 10_000, maxWait: 5_000 });
-  } catch { return false; }
+  } catch { return "unknown"; }
 }
+const gateOpenFor = async (orderId: string, o: GateOrder) => (await readGate(orderId, o)) === null;
 
 export type PickupCard =
   | { state: "awaiting" }
@@ -84,4 +91,108 @@ export async function pickupAddressForOrder(orderId: string): Promise<string | n
   if (!o || (o.shippingSelected as { provider?: unknown } | null)?.provider !== "pickup") return null;
   const open = await gateOpenFor(orderId, o.status === "shipped" ? { ...o, status: "preparing" } : o);
   return open ? pickupAddress() : null;
+}
+
+// ------------------------------------------------------------------ parte C: entrega ao motorista (plano §3.3, §4.2, §4.3)
+const NOT_EXPRESS = "Este pedido não é de retirada expressa.";
+const GATE_TEXT: Record<PickupGateReason | "unknown", string> = {
+  payment: "O pagamento deste pedido não está aprovado, ou já teve estorno. Não entregue.",
+  refund: "Há estorno deste pedido ainda não concluído no sistema. Não entregue: confira o estorno primeiro.",
+  charge: "O pagamento deste pedido está em disputa no Mercado Pago, ou deixou de passar na conferência. Não entregue até a revisão.",
+  cancel: "O cliente pediu o cancelamento deste pedido. Não entregue: resolva a solicitação primeiro.",
+  exception: "Este pedido tem um pagamento que exige ação (sem estoque ou sem vínculo). Não entregue: resolva a exceção primeiro.",
+  unknown: "Não foi possível conferir o pagamento agora. Não entregue: tente de novo em instantes.",
+};
+const HIGH_VALUE_TEXT = `Pedido acima de ${cfg.highValueCents / 100} reais: marque que confirmou com o cliente pelo WhatsApp antes de entregar.`;
+
+type Row = { status: string; code_version: number; failed_attempts: number; locked_at: Date | null; collected_at: Date | null };
+const lockHandoff = async (tx: Prisma.TransactionClient, orderId: string) => (await tx.$queryRaw<Row[]>`SELECT status, code_version, failed_attempts, locked_at, collected_at FROM pickup_handoffs WHERE order_id = ${orderId}::uuid FOR UPDATE`)[0] ?? null;
+
+export type PickupCollectResult = { outcome: "collected"; collectedAt: Date } | { outcome: "already"; collectedAt: Date | null } | { outcome: "wrong"; attempts: number; locked: boolean } | { outcome: "locked" };
+
+/**
+ * §4.3: o ÚNICO caminho de um pedido de retirada expressa para "entregue". Uma transação com o pedido e a linha travados: revalida tudo sob a trava; só o código certo entrega.
+ * Tentativa errada é gravada (transação confirmada, sem lançar), nunca o que foi digitado. Estoque não muda: foi baixado no pagamento. E-mail só depois do commit.
+ */
+export async function collectPickup(user: SessionUser, orderId: string, typed: string, opts: { highValueConfirmed?: boolean } = {}): Promise<PickupCollectResult> {
+  requirePermission(user, "orders.status");
+  const digits = String(typed ?? "").replace(/\s/g, "");
+  if (!new RegExp(`^\\d{${cfg.codeDigits}}$`).test(digits)) throw new ValidationError(`Digite os ${cfg.codeDigits} dígitos que o motorista falou.`, "code");
+  const { lockOrder } = await import("@/modules/orders/orders.service");
+  const out = await db.$transaction(async (tx): Promise<PickupCollectResult> => {
+    const locked = await lockOrder(tx, orderId);
+    if (!locked) throw new NotFoundError("Pedido");
+    const h = await lockHandoff(tx, orderId);
+    if (!h) throw new ValidationError(NOT_EXPRESS, "code");
+    if (h.status === "collected") return { outcome: "already", collectedAt: h.collected_at };
+    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, totalCents: true, settledPaymentId: true, settledPayment: { select: { status: true } } } });
+    const reason = await gateReason(tx, orderId, o);
+    if (reason) throw new ConflictError(GATE_TEXT[reason], "status");
+    if (h.locked_at) return { outcome: "locked" };
+    const secret = env.PICKUP_CODE_SECRET;
+    if (!usableSecret(secret)) throw new ConflictError("O segredo do código não está configurado no servidor. Não entregue: avise o responsável pelo servidor.", "status");
+    const highValue = o.totalCents > cfg.highValueCents;
+    if (highValue && !opts.highValueConfirmed) throw new ConflictError(HIGH_VALUE_TEXT, "code");
+    const now = new Date();
+    if (!codeMatches(secret, orderId, h.code_version, digits)) {
+      const attempts = h.failed_attempts + 1; const lockedNow = attempts >= cfg.maxCodeAttempts;
+      await tx.pickupHandoff.update({ where: { orderId }, data: { failedAttempts: attempts, ...(lockedNow ? { lockedAt: now } : {}) } });
+      await audit({ actorType: "user", actorId: user.id, action: "order.pickup.code_failed", entityType: "order", entityId: orderId, after: { attempts, locked: lockedNow } }, tx);
+      return { outcome: "wrong", attempts, locked: lockedNow };
+    }
+    await tx.order.update({ where: { id: orderId }, data: { status: "delivered", shippedAt: now, deliveredAt: now } });
+    await tx.pickupHandoff.update({ where: { orderId }, data: { status: "collected", collectedAt: now, collectedByUserId: user.id, ...(highValue ? { highValueConfirmedAt: now, highValueConfirmedBy: user.id } : {}) } });
+    await audit({ actorType: "user", actorId: user.id, action: "order.pickup.collected", entityType: "order", entityId: orderId, before: { status: o.status }, after: { status: "delivered", at: now.toISOString(), highValueConfirmed: highValue } }, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "order.status.delivered", entityType: "order", entityId: orderId, before: { status: o.status }, after: { status: "delivered", note: "retirada expressa, confirmada com o código" } }, tx);
+    return { outcome: "collected", collectedAt: now };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
+  if (out.outcome === "collected") {
+    const { sendOrderEmail } = await import("@/modules/notifications/notifications.service");
+    await sendOrderEmail(orderId, "order_delivered").catch(() => undefined);   // falha de e-mail não desfaz a entrega
+  }
+  return out;
+}
+
+/** §3.3: "gerar código novo" (a action pede o código do aplicativo). O antigo deixa de valer na hora; zera as tentativas e desbloqueia. Nunca mostra o código ao painel. */
+export async function resetPickupCode(user: SessionUser, orderId: string) {
+  requirePermission(user, "orders.status");
+  const { lockOrder } = await import("@/modules/orders/orders.service");
+  await db.$transaction(async (tx) => {
+    const o = await lockOrder(tx, orderId);
+    if (!o) throw new NotFoundError("Pedido");
+    const h = await lockHandoff(tx, orderId);
+    if (!h) throw new ValidationError(NOT_EXPRESS, "code");
+    if (h.status === "collected" || (o.status !== "paid" && o.status !== "preparing")) throw new ConflictError("Só dá para gerar código novo em pedido pago e ainda não retirado.", "status");
+    await tx.pickupHandoff.update({ where: { orderId }, data: { codeVersion: h.code_version + 1, failedAttempts: 0, lockedAt: null } });
+    await audit({ actorType: "user", actorId: user.id, action: "order.pickup.code_reset", entityType: "order", entityId: orderId, before: { codeVersion: h.code_version, attempts: h.failed_attempts, locked: !!h.locked_at }, after: { codeVersion: h.code_version + 1 } }, tx);
+  });
+}
+
+/** "Separei os itens": `paid → preparing` pelo caminho que já existe (com todas as barreiras); a linha só registra a hora. */
+export async function markPickupReady(user: SessionUser, orderId: string) {
+  const { changeOrderStatus } = await import("@/modules/orders/orders.service");
+  const r = await changeOrderStatus(user, orderId, "preparing");
+  await db.pickupHandoff.updateMany({ where: { orderId, status: "pending" }, data: { status: "ready", readyAt: new Date() } });
+  return r;
+}
+
+export type PickupPanel = { orderStatus: string; paidAt: Date | null; note: string | null; attempts: number; attemptsLeft: number; locked: boolean; blockedReason: string | null; highValue: boolean; collected: { at: Date; by: string | null } | null };
+
+/** Bloco "Entrega ao motorista" (§4.2): nunca traz o código. `null` = pedido sem retirada expressa. */
+export async function pickupPanelForOrder(user: SessionUser, orderId: string): Promise<PickupPanel | null> {
+  requirePermission(user, "orders.read");
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { status: true, paidAt: true, totalCents: true, settledPaymentId: true, settledPayment: { select: { status: true } },
+    pickupHandoff: { select: { status: true, failedAttempts: true, lockedAt: true, collectedAt: true, pickupPersonNote: true, collectedBy: { select: { name: true } } } } } });
+  const h = o?.pickupHandoff;
+  if (!o || !h) return null;
+  const collected = h.status === "collected" && h.collectedAt ? { at: h.collectedAt, by: h.collectedBy?.name ?? null } : null;
+  const reason = collected ? null : await readGate(orderId, o);
+  return { orderStatus: o.status, paidAt: o.paidAt, note: h.pickupPersonNote, attempts: h.failedAttempts, attemptsLeft: Math.max(0, cfg.maxCodeAttempts - h.failedAttempts), locked: !!h.lockedAt, blockedReason: reason ? GATE_TEXT[reason] : null, highValue: o.totalCents > cfg.highValueCents, collected };
+}
+
+/** Fila do painel (§4.1): a mesma condição do filtro da lista. */
+export async function pickupWaitingCount(user: SessionUser) {
+  requirePermission(user, "orders.read");
+  const { PICKUP_WAITING_WHERE } = await import("@/modules/orders/orders.service");
+  return db.order.count({ where: PICKUP_WAITING_WHERE });
 }

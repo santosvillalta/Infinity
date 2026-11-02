@@ -24,7 +24,15 @@ export const pickupExpressConfig = {
   /** §3: o código tem 6 dígitos; o segredo precisa de pelo menos 32 caracteres */
   codeDigits: 6,
   minSecretLength: 32,
+  /** §3.1: 5 tentativas erradas bloqueiam até "gerar código novo" (com o código do aplicativo) */
+  maxCodeAttempts: 5,
 } as const;
+
+/** "DD/MM às HH:MM" no fuso da loja: o comprovante da retirada (página do pedido, e-mail e painel falam igual — decisão 13 do dono). */
+export function pickupWhenLabel(at: Date) {
+  const f = (o: Intl.DateTimeFormatOptions) => at.toLocaleString("pt-BR", { timeZone: pickupExpressConfig.timeZone, ...o });
+  return `${f({ day: "2-digit", month: "2-digit" })} às ${f({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+}
 
 /** Identificador do provedor no frete e em `shippingSelected.provider`; constante pura porque a tela do checkout (cliente) também a usa. */
 export const PICKUP_EXPRESS_PROVIDER = "pickup_express";

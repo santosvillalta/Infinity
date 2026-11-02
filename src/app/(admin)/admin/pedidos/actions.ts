@@ -8,6 +8,9 @@ import { fromDecimal } from "@/lib/money";
 import { changeOrderStatus, registerShipment, cancelOrder, refundOrder, setInternalNote } from "@/modules/orders/orders.service";
 import { verifyPaymentCreation } from "@/modules/payments/payment-creation.service";
 import { acknowledgeException, allocateStockForException, verifyExceptionAtGateway } from "@/modules/payments/payment-exceptions.service";
+import { collectPickup, markPickupReady, resetPickupCode } from "@/modules/pickup-express";
+import { pickupExpressConfig } from "@config/pickup-express";
+import { createRateLimiter } from "@/lib/rate-limit";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
 const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
@@ -24,6 +27,31 @@ export async function shipmentAction(fd: FormData) {
     await registerShipment(u, id, { provider: fd.get("provider"), serviceName: fd.get("serviceName"), trackingCode: fd.get("trackingCode") || null, costCents: cost ? fromDecimal(cost) : null,
       markShipped: fd.get("markShipped") === "on", trackingProvider: fd.get("trackingProvider") ? String(fd.get("trackingProvider")) : null });
   }));
+}
+/** Retirada expressa: limite por usuário do painel, além das 5 tentativas por pedido (plano §3.1). O texto digitado nunca vai para log nem URL. */
+const pickupLimiter = createRateLimiter({ max: 30, windowMs: 10 * 60_000 });
+export async function collectPickupAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  let warning: string | undefined;
+  done(id, await runAdminAction(async (u) => {
+    if (!pickupLimiter.hit(`retirada:${u.id}`).allowed) return { error: "Muitas conferências seguidas. Aguarde alguns minutos." };
+    const r = await collectPickup(u, id, String(fd.get("code") ?? ""), { highValueConfirmed: fd.get("highValueConfirmed") === "on" });
+    if (r.outcome === "wrong") return { error: r.locked ? `Bloqueado por ${pickupExpressConfig.maxCodeAttempts} tentativas erradas. Pode ser alguém tentando adivinhar. Fale com o cliente pelo WhatsApp do pedido e, se ele confirmar, gere um código novo.`
+      : `Código não confere. Tentativa ${r.attempts} de ${pickupExpressConfig.maxCodeAttempts}. Não entregue. Peça para o motorista confirmar o código com o cliente.` };
+    if (r.outcome === "locked") return { error: "Pedido bloqueado por tentativas erradas. Fale com o cliente e gere um código novo." };
+    if (r.outcome === "already") warning = "Este pedido já estava entregue. Nada foi alterado.";
+  }), warning);
+}
+export async function resetPickupCodeAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  done(id, await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "order.pickup_code_reset");
+    await resetPickupCode(u, id);
+  }));
+}
+export async function markPickupReadyAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  done(id, await runAdminAction(async (u) => { await markPickupReady(u, id); }));
 }
 export async function cancelAction(fd: FormData) {
   const id = String(fd.get("orderId"));

@@ -24,6 +24,9 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   // ---------------------------------------------------------------- pedido
   "pedidos/changeStatusAction": ["order.prepare", "order.ship", "order.deliver"],
   "pedidos/shipmentAction": ["order.shipment_save", "order.ship"],
+  "pedidos/collectPickupAction": ["order.pickup_collect"],
+  "pedidos/resetPickupCodeAction": ["order.pickup_code_reset"],
+  "pedidos/markPickupReadyAction": ["order.prepare"],
   "pedidos/cancelAction": ["cancellation.execute"],
   "pedidos/refundAction": ["refund.execute"],
   "pedidos/noteAction": INTERNO,

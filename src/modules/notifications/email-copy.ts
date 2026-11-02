@@ -33,6 +33,8 @@ export type OrderCopyInput = {
   pickup?: boolean;
   /** Retirada expressa (plano §2.4): o e-mail NUNCA leva o código nem o endereço, só manda à página do pedido (lição do R-111: e-mail digitado errado não pode entregar a peça). */
   pickupExpress?: boolean;
+  /** Retirada expressa entregue: "DD/MM às HH:MM" da confirmação com o código (o comprovante). */
+  pickupCollectedLabel?: string | null;
   /** Página de Atendimento do site. */
   supportUrl: string;
 };
@@ -133,8 +135,9 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       ],
     };
     case "order_delivered": return {
-      intro: "Seu pedido foi entregue. Este aviso é enviado quando a nossa equipe marca o pedido como entregue.",
+      intro: o.pickupCollectedLabel ? `Retirado em ${o.pickupCollectedLabel}, confirmado com o código. O pedido foi entregue a quem apresentou o número do pedido e o código.` : "Seu pedido foi entregue. Este aviso é enviado quando a nossa equipe marca o pedido como entregue.",
       before: [
+        ...(o.pickupCollectedLabel ? [para(bold("Não foi você nem alguém que você chamou?"), " Fale com a loja agora, pela página do pedido (botão abaixo).")] : []),
         para(bold("Recebeu tudo certo?"), " Então não precisa fazer nada. Obrigado pela compra!"),
         para(bold("Não recebeu, ou veio com problema?"), " Se o pedido não chegou, veio com algo faltando, diferente do que você comprou ou com defeito, abra o pedido (botão abaixo) e use \"Cancelamento, troca e devolução\", ou fale com a gente pela página de Atendimento, informando o que aconteceu."),
         para(bold("Direito de arrependimento."), ` Você pode desistir da compra em até ${afterSalesConfig.withdrawalDays} dias a partir do recebimento (Código de Defesa do Consumidor, art. 49).`),

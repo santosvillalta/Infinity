@@ -39,6 +39,7 @@ describe("reautenticação nas ações críticas", () => {
       "bundle.change", "cancellation.refund",                                                // 2ª revisão do #69, N-3: kit e categoria
       "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
       "category.change", "customer.unlock_codes",
+      "order.pickup_code_reset",                                                             // retirada expressa: código novo destrava a entrega da peça
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
       "privacy.request_create", "privacy.request_status",                                    // LGPD PR-L4: registro dos pedidos do titular (dado pessoal)
       "product.category",                                                                    // N-3; 3ª revisão (R3-4): em qualquer situação do produto
@@ -56,7 +57,7 @@ describe("reautenticação nas ações críticas", () => {
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
-      "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
+      "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
       "privacidade/changeRequestStatusAction", "privacidade/registerRequestAction",
       "produtos/addBundleComponentAction", "produtos/planilha/applyCatalogAction", "produtos/planilha/rollbackCatalogAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",

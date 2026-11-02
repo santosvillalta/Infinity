@@ -9,6 +9,8 @@
  *    o que fazer agora, de onde vem o prazo, por que o cliente não aparece, onde ver. Aviso interno: SEM os contatos de Empresa no rodapé.
  */
 import { db } from "@/lib/db";
+import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
+import { pickupSchedule } from "@/modules/pickup-express";
 import { formatBRL } from "@/lib/money";
 import { getSetting } from "@/modules/settings/settings.service";
 import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
@@ -35,6 +37,8 @@ export async function ownerQuoteRequestsOn(): Promise<boolean> {
 
 // ------------------------------------------------------------------ montagem (pura; exportada para teste)
 export type SaleView = {
+  /** Retirada expressa: quando o motorista pode chegar ("a partir de 14h40"); `null`/ausente = venda comum. */
+  pickupWhen?: string | null;
   number: string; deadline: Date | null; totalCents: number; shipping: string | null; city: string | null; uf: string | null; adminUrl: string;
   items: { name: string; option: string | null; quantity: number; unitPriceCents: number; totalCents: number; photoUrl: string | null }[];
 };
@@ -52,6 +56,19 @@ const NOTICE_FOOTER = "Infinity Technology — aviso automático para a loja. Da
 
 /** `brand`: a marca SEM contatos de Empresa (aviso interno; sem marca informada, o layout usa a padrão, também sem contatos). */
 export function saleNoticeEmail(v: SaleView, brand?: EmailBrand): RenderedEmail {
+  // retirada expressa (plano §4.1): o aviso é o gatilho do dono — diz quando o motorista pode chegar; nunca leva o código
+  if (v.pickupWhen) return renderEmail({
+    subject: `⚡ Retirada expressa nº ${v.number} — cliente pode chegar ${v.pickupWhen}`, title: `⚡ Retirada expressa nº ${v.number}`, brand,
+    blocks: [
+      para(`Pagamento confirmado. O motorista do cliente pode chegar ${v.pickupWhen}.`),
+      para(bold("O que fazer agora:"), " separe os itens abaixo. Quando o motorista chegar, peça o número do pedido e o código, digite o código no painel (botão abaixo) e só então entregue. Sem código, a peça não sai."),
+      { kind: "items", photos: true,
+        rows: v.items.map((i) => ({ name: i.name, option: i.option, qty: i.quantity, unit: `${brl(i.unitPriceCents)} cada`, amount: brl(i.totalCents), imageUrl: i.photoUrl })),
+        totals: [{ label: "Total do pedido", value: brl(v.totalCents), strong: true }] },
+    ],
+    cta: { label: "Ver pedido no painel", href: v.adminUrl },
+    footer: SALE_FOOTER,
+  });
   const subject = v.deadline ? `Nova venda nº ${v.number} — prepare o pacote e despache até ${ddmm(v.deadline)}` : `Nova venda nº ${v.number} — prepare o pacote`;
   const where = v.city ? `${v.city}${v.uf ? `/${v.uf}` : ""}` : "não informado";
   return renderEmail({
@@ -165,7 +182,9 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     const deadline = await shipDeadline(o.paidAt, o.items.map((i) => i.product.leadTimeDays), fallback);
     const ship = o.shippingSelected as { displayName?: string; serviceName?: string; provider?: string } | null;
     const addr = (o.shippingAddress ?? {}) as { city?: string; state?: string };
-    return { to, mail: saleNoticeEmail({ number: String(o.number), deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
+    const when = ship?.provider === PICKUP_EXPRESS_PROVIDER && o.paidAt ? pickupSchedule(o.paidAt, new Date()) : null;
+    const pickupWhen = !when ? null : when.open ? `a partir de ${when.readyFromLabel ?? "agora"}` : when.nextOpenLabel;
+    return { to, mail: saleNoticeEmail({ number: String(o.number), pickupWhen, deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
       city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,
       items: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, photoUrl: abs(toThumb(i.product).url) })) }, brand) };
   }
