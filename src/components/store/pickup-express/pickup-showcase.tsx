@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Zap } from "lucide-react";
+import { FocusAware } from "@/components/store/focus-aware";
 
 const HOW = "/#retirada-expressa";
 
-/** Faixa acima do cabeçalho (plano §2.2, desenho 1a): só aparece com a retirada expressa ligada. Sem logos: a loja não contrata nem recomenda um app. */
+/** Faixa acima do cabeçalho (plano §2.2, desenho 1a): só aparece com a retirada expressa ligada, e nunca no checkout (modo foco). Sem logos: a loja não contrata nem recomenda um app. */
 export function PickupStrip() {
-  return (<p className="flex min-h-10 items-center justify-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-1.5 text-center text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="faixa-retirada">
+  return (<FocusAware focus={null}><p className="flex min-h-10 items-center justify-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-1.5 text-center text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="faixa-retirada">
     <Zap className="h-4 w-4 shrink-0" aria-hidden />
     <span><b>Precisa hoje?</b> Retire em minutos em São Paulo.</span>
     <Link href={HOW} className="ui-link inline-flex min-h-8 items-center whitespace-nowrap">Como funciona</Link>
-  </p>);
+  </p></FocusAware>);
 }
 
 /** Bloco da home (desenho 1a). O comparativo com marketplace fica de fora até o dono confirmar os fatos (decisão 7 do plano). */

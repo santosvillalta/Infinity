@@ -37,7 +37,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
-      {pickupOn && <FocusAware focus={null}><PickupStrip /></FocusAware>}
+      {pickupOn && <PickupStrip />}
       <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
       <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>
       <FocusAware focus={<footer className="mt-12 border-t border-st-line text-xs text-st-muted">

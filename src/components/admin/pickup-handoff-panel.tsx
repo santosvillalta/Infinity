@@ -16,14 +16,14 @@ type Actions = { collect: (fd: FormData) => Promise<void>; reset: (fd: FormData)
 export function PickupHandoffPanel({ orderId, panel: p, canWrite, stepUp, customerWhatsapp, actions }: { orderId: string; panel: PickupPanel; canWrite: boolean; stepUp: StepUpView; customerWhatsapp: string | null; actions: Actions }) {
   const H = () => <input type="hidden" name="orderId" value={orderId} />;
   const open = p.orderStatus === "paid" || p.orderStatus === "preparing";
-  return (<section aria-label="Entrega ao motorista" data-pickup-handoff className="mb-4 rounded-lg border border-amber-300 bg-amber-50/60 p-4 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-    <h2 className="flex items-center gap-2 text-base font-semibold"><Zap className="h-4 w-4 text-amber-600" aria-hidden />Entrega ao motorista</h2>
+  return (<section aria-label="Entrega ao motorista" data-pickup-handoff className="mb-4 rounded-lg border border-ad-warning/25 bg-ad-warning-bg/45 p-4 text-sm">
+    <h2 className="flex items-center gap-2 text-base font-semibold"><Zap className="h-4 w-4 text-ad-warning" aria-hidden />Entrega ao motorista</h2>
     {p.collected
-      ? <p className="mt-2 flex items-start gap-2 font-medium text-green-800 dark:text-green-300" data-pickup-done><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Retirado em {pickupWhenLabel(p.collected.at)}, confirmado com o código{p.collected.by ? ` por ${p.collected.by}` : ""}. O cliente recebeu o comprovante por e-mail.</span></p>
-      : !open ? <p className="mt-2 text-slate-600 dark:text-slate-300">Esta retirada só libera com o pagamento aprovado.</p>
+      ? <p className="mt-2 flex items-start gap-2 font-medium text-ad-success" data-pickup-done><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Retirado em {pickupWhenLabel(p.collected.at)}, confirmado com o código{p.collected.by ? ` por ${p.collected.by}` : ""}. O cliente recebeu o comprovante por e-mail.</span></p>
+      : !open ? <p className="mt-2 text-ad-muted">Esta retirada só libera com o pagamento aprovado.</p>
       : p.blockedReason ? <div className="mt-2"><Alert kind="error">{p.blockedReason}</Alert></div>
       : <>
-        <p className="mt-1 text-slate-600 dark:text-slate-300">{p.paidAt ? `Pago em ${pickupWhenLabel(p.paidAt)}. ` : ""}Pronto em até {cfg.prepMinutes} min, dentro do horário.{p.note ? ` Quem vai retirar: ${p.note} (só para conferir; diferença não bloqueia).` : ""}</p>
+        <p className="mt-1 text-ad-muted">{p.paidAt ? `Pago em ${pickupWhenLabel(p.paidAt)}. ` : ""}Pronto em até {cfg.prepMinutes} min, dentro do horário.{p.note ? ` Quem vai retirar: ${p.note} (só para conferir; diferença não bloqueia).` : ""}</p>
         {canWrite && p.orderStatus === "paid" && <form action={actions.ready} className="mt-3 grid gap-2 md:grid-cols-2"><H /><ImpactPanel action="order.prepare" compact /><div><button className={btnGhost}>✔ Separei os itens</button></div></form>}
         {p.locked
           ? <div className="mt-3"><Alert kind="error">Bloqueado por {cfg.maxCodeAttempts} tentativas erradas. Pode ser alguém tentando adivinhar. Fale com o cliente pelo WhatsApp do pedido e, se ele confirmar, gere um código novo.</Alert></div>
@@ -37,9 +37,9 @@ export function PickupHandoffPanel({ orderId, panel: p, canWrite, stepUp, custom
             </div>
             <ImpactPanel action="order.pickup_collect" compact />
           </form>}
-        {canWrite && <div className="mt-4 border-t border-amber-300 pt-3 dark:border-amber-700">
+        {canWrite && <div className="mt-4 border-t border-ad-warning/25 pt-3">
           <p className="font-semibold">Sem o código? Não entregue.</p>
-          <p className="mt-1 text-slate-600 dark:text-slate-300">Fale com o cliente. A loja nunca dita nem pede código por mensagem: o cliente vê o código na página do pedido.</p>
+          <p className="mt-1 text-ad-muted">Fale com o cliente. A loja nunca dita nem pede código por mensagem: o cliente vê o código na página do pedido.</p>
           {customerWhatsapp && <a href={customerWhatsapp} target="_blank" rel="noopener noreferrer" className={`${btnGhost} mt-2 inline-flex items-center gap-1.5`}><MessageCircle className="h-4 w-4" aria-hidden />Chamar o cliente no WhatsApp</a>}
           <form action={actions.reset} className="mt-3 grid gap-2 md:grid-cols-2"><H />
             <ImpactPanel action="order.pickup_code_reset" compact />

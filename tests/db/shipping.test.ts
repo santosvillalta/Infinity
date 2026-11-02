@@ -183,7 +183,10 @@ describe("Etapa 13 — frete", () => {
     await updateSetting(admin, "store.pickup_address", "Rua da Loja, 100 — São Paulo/SP");
     const [opt] = await p.quote();
     expect(opt).toMatchObject({ serviceCode: "pickup", priceCents: 0, etaDays: null });
-    expect(opt.note).toContain("Rua da Loja");
+    // decisão 11 do dono (plano da retirada expressa, §10): o endereço só aparece na página do pedido, com o pagamento aprovado
+    expect(opt.note).not.toContain("Rua da Loja");
+    expect(JSON.stringify(opt)).not.toContain("Rua da Loja");
+    expect(opt.note).toMatch(/depois do pagamento aprovado/);
   });
 
   it("cotação do serviço: opções ordenadas por preço, cache por CEP+volumes, fallback marcado", async () => {
