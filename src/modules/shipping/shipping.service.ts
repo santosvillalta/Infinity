@@ -16,7 +16,7 @@ import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhore
 import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
 import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
 import { PickupExpressProvider } from "@/integrations/shipping/pickup-express/pickup-express-provider";
-import type { PickupFacts } from "@/modules/pickup-express";
+import { pickupExpressStatus, pickupFactsForOffer, type PickupFacts } from "@/modules/pickup-express";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
 import { applyFreeShipping, freeShippingHighlight, getFreeShippingPolicy } from "./free-shipping";
 
@@ -90,7 +90,9 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
   const { resolveUnitPrice } = await import("@/modules/pricing/pricing.service");
   const unit = await resolveUnitPrice({ offerId, channelCode: "site", quantity }).then((r) => r.unitPriceCents).catch(() => 0);
   const pkg: ShippingPackage = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity, unitPriceCents: unit };
-  return quoteShipping(destinationZipRaw, [pkg], unit * quantity);
+  // retirada expressa: a linha aparece só com a chave ligada e o item elegível; desligada, a estimativa fica como sempre foi (plano §2.2)
+  const pickupFacts = (await pickupExpressStatus()).active ? await pickupFactsForOffer(offerId, quantity) : undefined;
+  return quoteShipping(destinationZipRaw, [pkg], unit * quantity, pickupFacts);
 }
 
 /**

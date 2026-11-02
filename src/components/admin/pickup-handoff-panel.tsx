@@ -33,7 +33,7 @@ export function PickupHandoffPanel({ orderId, panel: p, canWrite, stepUp, custom
               <input id="codigo-motorista" name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="000000" className={`${input} max-w-56 text-center font-mono text-2xl tracking-[0.2em]`} data-pickup-code />
               {p.attempts > 0 && <p className="font-medium text-ad-danger">Tentativa {p.attempts} de {cfg.maxCodeAttempts}: restam {p.attemptsLeft}.</p>}
               {p.highValue && <label className="flex min-h-10 items-start gap-2"><input type="checkbox" name="highValueConfirmed" required className="mt-0.5 h-5 w-5 shrink-0" /><span>Pedido de valor alto: <b>confirmei com o cliente pelo WhatsApp</b> que este motorista é dele.</span></label>}
-              <div><ConfirmButton message="Entregar a peça a este motorista? Se o código estiver certo, o pedido vira entregue, em seu nome, e não dá para desfazer.">Conferir código e entregar</ConfirmButton></div>
+              <div><ConfirmButton variant="primary" size="md" message="Entregar a peça a este motorista? Se o código estiver certo, o pedido vira entregue, em seu nome, e não dá para desfazer.">Conferir código e entregar</ConfirmButton></div>
             </div>
             <ImpactPanel action="order.pickup_collect" compact />
           </form>}

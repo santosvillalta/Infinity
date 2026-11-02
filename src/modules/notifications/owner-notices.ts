@@ -10,7 +10,7 @@
  */
 import { db } from "@/lib/db";
 import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
-import { pickupSchedule } from "@/modules/pickup-express";
+import { pickupClosedDates, pickupSchedule } from "@/modules/pickup-express";
 import { formatBRL } from "@/lib/money";
 import { getSetting } from "@/modules/settings/settings.service";
 import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
@@ -182,7 +182,7 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     const deadline = await shipDeadline(o.paidAt, o.items.map((i) => i.product.leadTimeDays), fallback);
     const ship = o.shippingSelected as { displayName?: string; serviceName?: string; provider?: string } | null;
     const addr = (o.shippingAddress ?? {}) as { city?: string; state?: string };
-    const when = ship?.provider === PICKUP_EXPRESS_PROVIDER && o.paidAt ? pickupSchedule(o.paidAt, new Date()) : null;
+    const when = ship?.provider === PICKUP_EXPRESS_PROVIDER && o.paidAt ? pickupSchedule(o.paidAt, new Date(), undefined, await pickupClosedDates()) : null;
     const pickupWhen = !when ? null : when.open ? `a partir de ${when.readyFromLabel ?? "agora"}` : when.nextOpenLabel;
     return { to, mail: saleNoticeEmail({ number: String(o.number), pickupWhen, deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
       city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,

@@ -46,7 +46,7 @@ describe("reautenticação nas ações críticas", () => {
       "promotion.publish", "promotion.resume", "promotion.update_live",
       "quote.convert", "quote.edit_sent", "quote.send", "quote.send_offline",                // P-2; N-3: orçamento já enviado
       "refund.confirm_manual", "refund.execute", "refund.return",
-      "shipping.dispatch_days", "shipping.free_above", "shipping.origin", "shipping.table",                            // P-2 e P-11
+      "shipping.dispatch_days", "shipping.free_above", "shipping.origin", "shipping.pickup_express", "shipping.table",                            // P-2 e P-11
       "store.company", "store.maintenance_plans", "store.owner_notices", "store.policy", "store.security_alerts",   // pacotes da manutenção: compromisso na loja, como a política (TRABALHOS_E_MANUTENCAO.md §11)
                      // P-11; N-1 do #64: o e-mail dos avisos de venda recebe cada venda paga; M-7 do #70: o destino dos alertas
     ]);
@@ -55,7 +55,7 @@ describe("reautenticação nas ações críticas", () => {
   it("as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
-      "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
+      "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/savePickupExpressAction", "frete/saveTableOptionsAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",

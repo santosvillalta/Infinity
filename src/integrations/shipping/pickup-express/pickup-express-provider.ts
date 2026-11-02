@@ -1,6 +1,6 @@
 import type { ShippingProvider, ShippingOption, QuoteInput } from "@/modules/shipping/ports/shipping-provider";
 import { env } from "@config/env";
-import { eligibility, pickupAddress, pickupExpressStatus, pickupOptionText, PICKUP_EXPRESS_PROVIDER } from "@/modules/pickup-express";
+import { eligibility, pickupAddress, pickupClosedDates, pickupExpressStatus, pickupOptionText, PICKUP_EXPRESS_PROVIDER } from "@/modules/pickup-express";
 
 /**
  * Retirada expressa por app (plano §2.1): grátis, só com a chave ligada, segredo, endereço configurado, CEP de SP capital e itens elegíveis. O endereço NUNCA vai no `note`.
@@ -13,7 +13,7 @@ export class PickupExpressProvider implements ShippingProvider {
     const f = input.pickupFacts;
     if (!f || !(await this.isConfigured())) return [];
     const e = eligibility({ enabled: true, secret: env.PICKUP_CODE_SECRET, zip: input.destinationZip, packages: input.packages, inStock: f.inStock });
-    const text = e.ok && f.complete ? pickupOptionText(new Date()) : null;
+    const text = e.ok && f.complete ? pickupOptionText(new Date(), undefined, await pickupClosedDates()) : null;
     if (!text) return [];
     return [{ providerId: this.id, serviceCode: "express", displayName: "Retirada expressa — Uber, 99 ou motoboy", priceCents: 0, priceStatus: "free", etaDays: null, estimated: false, note: text.note, pickupClosed: text.closed }];
   }

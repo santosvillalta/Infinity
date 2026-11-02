@@ -4,6 +4,7 @@ import { getPublicProductPage, productPageView, publicGtin, relatedProducts, sto
 import { JsonLd } from "@/components/store/json-ld";
 import { TrackEvent } from "@/components/store/track-event";
 import { ProductView } from "@/components/store/product/product-view";
+import { pickupOfferBadge } from "@/modules/pickup-express";
 import { tileFromCard } from "@/components/store/tile-model";
 import { productMetadata, productJsonLd, breadcrumbJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.service";
 import { jsonLdOffer } from "@/modules/seo/google-offer";
@@ -31,6 +32,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const all = sp.perguntas === "todas"; const page = Math.max(1, Math.min(500, Number.parseInt(sp.pagina ?? "1", 10) || 1));
   const allRev = sp.avaliacoes === "todas"; const pageRev = Math.max(1, Math.min(500, Number.parseInt(sp.pagina_av ?? "1", 10) || 1));
   const nota = Number.parseInt(sp.nota ?? "", 10); const stars = nota >= 1 && nota <= 5 ? nota : null;
+  const pickupBadge = await pickupOfferBadge(slug).catch(() => ({ offerIds: [] as string[], label: null }));   // selo é só informação: falha de leitura não derruba a página
   const [view, seo, gtin, related, contact, qs, me, rs, rv, rld, freeShipping] = await Promise.all([productPageView(slug), getPublicProductPage(slug), publicGtin(slug), relatedProducts(slug), storeContact(),
     publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug),
     // r212 M-1: a linha do frete subsidiado é só informação — se a leitura falhar, a linha some e a página continua
@@ -50,7 +52,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       productJsonLd(seo as unknown as PublicProductForSeo, jsonLdOffer(view), gtin, rld),
       breadcrumbJsonLd(crumbs),
     ]} />
-    <ProductView p={view} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping}
+    <ProductView p={view} pickupBadge={pickupBadge} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping}
       questions={qs.enabled ? { items: qs.items, total: qs.total, all, page, loggedIn: !!me } : null}
       reviews={rs.enabled ? { summary: rs, items: rv.items, total: rv.total, stars, all: allRev, page: pageRev } : null} />
   </>);

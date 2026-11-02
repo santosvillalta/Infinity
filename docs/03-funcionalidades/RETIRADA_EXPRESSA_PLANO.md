@@ -296,4 +296,30 @@ Consequências no plano: o item 11 amplia o PR B (o `note` do provedor antigo e 
 - Impacto: nenhum fluxo da loja muda (nada importa o módulo além da prontidão). Rollback: reverter o commit.
 - Testes: `src/modules/pickup-express/__tests__/model.test.ts` (CEP, moto, elegibilidade, código, horário, revelar, isolamento do módulo).
 
-**Falta:** B (checkout + pedido + migration `pickup_handoffs` + provedor), C (painel de entrega), D (vitrine), E (ligar). Antes de B/C: capturas do ANTES em `coordenacao/portfolio/2026-11-01-retirada/antes/`.
+**Parte B — checkout e pedido (feita, atrás da chave desligada; Arquiteto 25).**
+- Migration `20261102090000_pickup_handoffs` (aditiva) e rollback `docs/rollback/20261102090000_pickup_handoffs.down.sql`, **ensaiado** em banco `_test` (`docs/evidence/retirada-expressa/parte-b-rollback.log`): recusa com retirada paga em aberto.
+- Provedor `src/integrations/shipping/pickup-express/`, registrado no `shipping.service` mas **fora do cache de cotação** e de `shippingConfig.providers`: chave, estoque e horário valem na hora (desligar a chave some com a opção mesmo com cotação em cache). Sem os fatos do carrinho (`pickupFacts`) a opção não existe: a página do produto só ganha a linha na parte D.
+- Checkout: opção no topo, regras, aviso do código, destaque do link, "Entendi" exigido também no servidor (`pickupTermsAccepted`; grava a data em `shippingSelected` e na linha); fora do horário o aviso volta colado ao "Finalizar". Item fora: diz qual e por quê.
+- `placeOrder`: reconfere o estoque físico com os produtos travados (produto que aceita encomenda não passa) e cria a linha na mesma transação. Sem prazo de despacho (`dispatchDays: null`): o prazo é o da opção.
+- Portão único `pickupGateReason` (§3.2): além de status e `settledPaymentId`, exige o pagamento que liquidou **ainda aprovado** (estorno parcial fecha), sem barreira de estorno/disputa, sem exceção aberta e sem cancelamento pedido. Leitura que falhou ou linha presa = fechado.
+- Página do pedido (`/pedido/[id]` e, só para pedido feito COM a conta — R-87, `minha-conta`): cartão no topo. Chave desligada depois do pagamento **não tira** o código de quem já pagou (§7.4); segredo perdido = sem código.
+- "Retirar na loja" antigo: endereço saiu do `note` (checkout e produto) e aparece no pedido só com o portão aberto; o e-mail de aprovado aponta para a página do pedido.
+- E-mail de pagamento aprovado com o destaque, sem código nem endereço. Anonimização zera `pickup_person_note`.
+
+**Parte C — painel de entrega (feita; Arquiteto 25).**
+- `collectPickup` (`src/modules/pickup-express/service.ts`): **único** caminho para "entregue". Uma transação, pedido e linha travados; relê o portão sob a trava; código certo → `delivered` com `shippedAt = deliveredAt = agora`, quem e quando, sem envio de mentira; errado → conta (5 bloqueiam), auditoria sem o texto digitado; repetido → "já entregue", sem efeito. Bloqueios e segredo perdido não gastam tentativa.
+- `changeOrderStatus` (enviado/entregue) e `registerShipment` recusam pedido expresso ("use Conferir código e entregar"); "Em preparação" continua pelo caminho comum (`markPickupReady`). `orderTransitions` não mudou.
+- `resetPickupCode` com 2FA (`order.pickup_code_reset`): versão + 1, zera e desbloqueia. Valor alto (acima de R$ 1.500) exige marcar "confirmei com o cliente", gravado. Conferência isenta de 2FA, com o motivo no catálogo (a prova é o código; 5 tentativas por pedido e limite por usuário).
+- Painel: bloco "Entrega ao motorista" no topo do pedido (nunca mostra o código; esconde Expedição e Situação), próxima ação aponta para ele, faixa "⚡ N retiradas" + filtro `?retirada=expressa` em `/admin/pedidos`, aviso de venda "⚡ Retirada expressa nº N — cliente pode chegar …". Cliente vê "Retirado em DD/MM às HH:MM, confirmado com o código" (página e e-mail) e o botão "Não reconheço esta retirada" (abre o WhatsApp).
+- Testes: `tests/db/pickup-express-checkout.test.ts` (24) e `tests/db/pickup-express-collect.test.ts` (23), inclusive duas abas, tentativas simultâneas e cancelamento na corrida; logs em `docs/evidence/retirada-expressa/`.
+
+**Parte D — vitrine (feita, atrás da chave; Arquiteto 25).** Faixa acima do cabeçalho (fora do checkout), bloco "Painel parado?" com 3 passos na home, selo na página do produto (só nas opções em estoque que cabem em moto), linha "Retirada expressa" na estimativa de frete do produto e conferência por CEP no carrinho (usa a mesma cotação do checkout e diz qual item ficou de fora). **O comparativo com marketplace NÃO entrou:** a decisão 7 exige que o dono confirme os fatos antes de publicar. Com a chave desligada, nada disso aparece (`pickupExpressPublic`).
+
+**Parte E — configuração (feita; o resto de "ligar" é operação).** Em Frete → "Retirada expressa": liga/desliga, instruções de chegada e dias fechados (feriados), com o código do aplicativo e painel de impacto (`shipping.pickup_express`); avisa se falta o segredo ou o endereço. Feriado vale na opção, no cartão do pedido e no aviso de venda. Passo a passo no Manual do dono. **Falta para ligar:** gerar `PICKUP_CODE_SECRET` no servidor (Arquiteto 19), conferir os intervalos de CEP e fazer a compra-teste real com Pix.
+
+**Combinado que ficou para depois (a chave segue desligada; nada disso impede ligar, salvo decisão do dono):**
+- Horário de funcionamento, prazo e limites editáveis no painel: seguem os padrões aprovados (§10) em `config/pickup-express.ts`; mudar pede deploy.
+- Campo "Quem vai retirar" (a coluna e a limpeza LGPD existem; falta o formulário e a exportação "meus dados").
+- "Não reconheço" hoje só abre o WhatsApp: não marca o pedido para atenção. Contador no menu e item na central de atenção (§4.1) e destaque de pedido parado no painel: só a faixa da lista por enquanto. Texto "como devolver" de pedido retirado (RE-10).
+
+**Falta:** revisão independente (A+B+C+D+E), "sim" visual do dono, segredo no servidor e a compra-teste real.

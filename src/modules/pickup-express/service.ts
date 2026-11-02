@@ -2,20 +2,94 @@
  * Retirada expressa — leituras com banco (parte B): fatos do carrinho para a cotação, a linha do pedido e o cartão da página do pedido. O CHAMADOR já provou o acesso ao
  * pedido (R-71/R-87). Revelar é sempre uma leitura calculada (`pickupGateOpen`), nunca um campo ligado; qualquer falha de leitura = fechado (§3.2).
  */
+import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { env } from "@config/env";
+import { pickupExpressStatus } from "./status";
 import { PICKUP_EXPRESS_PROVIDER, pickupExpressConfig as cfg } from "@config/pickup-express";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { audit } from "@/modules/audit/audit.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getStock, physicalNeeds } from "@/modules/inventory/inventory.service";
-import { codeMatches, pickupCode, pickupGateReason, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
+import { updateSetting } from "@/modules/settings/settings.service";
+import { codeMatches, fitsMotorcycle, pickupCode, pickupGateReason, pickupOptionText, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
 
 /** Endereço de retirada: o mesmo campo do "Retirar na loja" (§10.10). Placeholder ou vazio = sem endereço. */
 export async function pickupAddress(): Promise<string | null> {
   const a = await getSetting<string>("store.pickup_address", "");
   return a && !a.startsWith("[CONFIGURAR") ? a : null;
+}
+
+/** Feriados e dias fechados (§4.4): uma data AAAA-MM-DD por linha, no fuso da loja. Valor estranho é ignorado (a gravação já recusa). */
+export async function pickupClosedDates(): Promise<string[]> {
+  const v = await getSetting<unknown>("pickup.express.closed_dates", "");
+  return typeof v === "string" ? v.split("\n").map((d) => d.trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+}
+
+/** Vitrine (§2.2): chave ligada, segredo E endereço — a mesma condição do provedor. Fora disso, nada aparece. */
+export async function pickupExpressPublic(): Promise<boolean> {
+  return (await pickupExpressStatus()).active && !!(await pickupAddress());
+}
+
+/** Estimativa na página do produto: os mesmos fatos do carrinho, para uma oferta. */
+export async function pickupFactsForOffer(offerId: string, quantity: number): Promise<PickupFacts> {
+  const offer = await db.productOffer.findUniqueOrThrow({ where: { id: offerId }, select: { packQty: true, productId: true, product: { select: { name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+  const p = offer.product;
+  const complete = !!(p.weightGrams && p.heightMm && p.widthMm && p.lengthMm);
+  let inStock = true;
+  try {
+    const needs = await physicalNeeds(db as unknown as Prisma.TransactionClient, [{ productId: offer.productId, baseUnits: quantity * offer.packQty }]);
+    for (const [productId, q] of needs) if (q > (await getStock(productId)).available) inStock = false;
+  } catch { inStock = false; }
+  return { complete, inStock, missingItem: complete ? null : p.name, stockItem: inStock ? null : p.name };
+}
+
+/** Selo da página do produto (§2.2): só nas opções em estoque físico que cabem em moto, na quantidade mínima. Quem decide de verdade é o checkout. */
+export async function pickupOfferBadge(slug: string, now = new Date()): Promise<{ offerIds: string[]; label: string | null }> {
+  const none = { offerIds: [], label: null };
+  if (!(await pickupExpressPublic())) return none;
+  const product = await db.product.findFirst({ where: { slug, status: "active", deletedAt: null }, select: { weightGrams: true, heightMm: true, widthMm: true, lengthMm: true, offers: { where: { isActive: true }, select: { id: true, packQty: true, minQty: true } } } });
+  const text = pickupOptionText(now, undefined, await pickupClosedDates());
+  if (!product || !text) return none;
+  const offerIds: string[] = [];
+  for (const o of product.offers) {
+    const fit = fitsMotorcycle([{ weightGrams: product.weightGrams ? product.weightGrams * o.packQty : null, heightMm: product.heightMm, widthMm: product.widthMm, lengthMm: product.lengthMm, quantity: o.minQty }]);
+    if (fit.ok && (await pickupFactsForOffer(o.id, o.minQty)).inStock) offerIds.push(o.id);
+  }
+  return offerIds.length ? { offerIds, label: text.closed ? "Retirada expressa em SP: veja o horário no checkout" : `Retirada expressa em SP: pronto em até ${cfg.prepMinutes} min` } : none;
+}
+
+const ymdValid = (d: string) => { const t = new Date(`${d}T12:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
+const configSchema = z.object({
+  enabled: z.boolean(),
+  arrivalNote: z.string().trim().max(300, "As instruções de chegada têm no máximo 300 caracteres.").refine((v) => !/(https?:|www\.)/i.test(v), "As instruções de chegada não podem ter endereço de site."),
+  closedDates: z.string().max(2000).transform((v) => [...new Set(v.split(/\r?\n/).map((d) => d.trim()).filter(Boolean))]).refine((l) => l.every(ymdValid), "Use uma data por linha, no formato AAAA-MM-DD."),
+});
+const CONFIG_ROWS = [
+  { key: "pickup.express.arrival_note", value: "", type: "string" as const, group: "shipping", label: "Retirada expressa: instruções de chegada" },
+  { key: "pickup.express.closed_dates", value: "", type: "string" as const, group: "shipping", label: "Retirada expressa: dias fechados (AAAA-MM-DD, um por linha)" },
+];
+
+/** Frete → Retirada expressa (§4.4). A action pede o código do aplicativo. Tudo numa transação, com a auditoria de `updateSetting`. Horário e limites seguem em `config/pickup-express.ts`. */
+export async function setPickupExpressConfig(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const parsed = configSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Confira os dados.", "pickupExpress");
+  const i = parsed.data;
+  await db.$transaction(async (tx) => {
+    await tx.setting.createMany({ data: [{ key: cfg.enabledKey, value: false, type: "boolean", group: "shipping", label: "Retirada expressa por app (Uber/99/motoboy) — ligada" }, ...CONFIG_ROWS], skipDuplicates: true });   // banco antigo, sem o seed novo
+    await updateSetting(user, cfg.enabledKey, i.enabled, tx);
+    await updateSetting(user, "pickup.express.arrival_note", i.arrivalNote, tx);
+    await updateSetting(user, "pickup.express.closed_dates", i.closedDates.join("\n"), tx);
+  });
+}
+
+/** O que a tela de Frete mostra. */
+export async function pickupExpressSettings(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const [st, address, closedDates, arrivalNote] = await Promise.all([pickupExpressStatus(), pickupAddress(), pickupClosedDates(), getSetting<string>("pickup.express.arrival_note", "")]);
+  return { enabled: st.switchOn, active: st.active && !!address, secretOk: st.secretOk, addressOk: !!address, closedDates, arrivalNote: arrivalNote ?? "" };
 }
 
 /** O que a cotação não sabe sozinha: todo item tem medidas e estoque físico (mesma fonte do checkout; encomenda não sai em 60 min). */
@@ -82,7 +156,7 @@ export async function pickupCardForOrder(orderId: string, now = new Date()): Pro
   if (!open || !usableSecret(secret) || !address || !o.paidAt) return { state: "review" };
   const days = Math.floor((now.getTime() - o.paidAt.getTime()) / 86_400_000);
   const note = await getSetting<string>("pickup.express.arrival_note", "");
-  return { state: "ready", orderNumber: String(o.number), code: pickupCode(secret, orderId, h.codeVersion), address, arrivalNote: note || null, schedule: pickupSchedule(o.paidAt, now), staleDays: days >= cfg.staleDays ? days : null, whatsappText: pickupWhatsappText(String(o.number)) };
+  return { state: "ready", orderNumber: String(o.number), code: pickupCode(secret, orderId, h.codeVersion), address, arrivalNote: note || null, schedule: pickupSchedule(o.paidAt, now, undefined, await pickupClosedDates()), staleDays: days >= cfg.staleDays ? days : null, whatsappText: pickupWhatsappText(String(o.number)) };
 }
 
 /** "Retirar na loja" antigo (§10.11): o endereço, sem código, com a mesma regra. `null` = outra entrega, ou ainda não aprovado. `shipped`: o painel antigo usa enviado para "pode retirar". */

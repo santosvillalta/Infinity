@@ -5,6 +5,7 @@ import { requireStepUp } from "@/modules/auth/step-up";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal } from "@/lib/money";
 import * as S from "@/modules/shipping/shipping-admin.service";
+import { setPickupExpressConfig } from "@/modules/pickup-express";
 import type { ShippingOption } from "@/modules/shipping/ports/shipping-provider";
 
 const done = (r: { error?: string }, ok: string, hash = "") => { revalidatePath("/admin/frete"); backWith(`/admin/frete${hash}`, r, ok); };
@@ -13,6 +14,14 @@ export async function saveOriginAction(fd: FormData) {
   // revisão do #69 (P-11): endereço de retirada é golpe em nome da loja se trocado por sessão roubada
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "shipping.origin"); const { stepUpCode: _c, ...data } = formToObject(fd); void _c; await S.setOriginAndPickup(u, data); });
   done(r, "Origem e retirada salvas.");
+}
+/** Retirada expressa (plano §4.4): liga/desliga muda o que a loja promete; pede o código, como o resto do frete. */
+export async function savePickupExpressAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "shipping.pickup_express");
+    await setPickupExpressConfig(u, { enabled: fd.get("enabled") === "on", arrivalNote: String(fd.get("arrivalNote") ?? ""), closedDates: String(fd.get("closedDates") ?? "") });
+  });
+  done(r, "Retirada expressa salva.", "#retirada-expressa");
 }
 /** Prazo de despacho padrão (pedido do dono, 31/10): muda o prazo PROMETIDO ao cliente (CDC) — pede o código, como o resto do frete. */
 export async function saveDispatchDaysAction(fd: FormData) {

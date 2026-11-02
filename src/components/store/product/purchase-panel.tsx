@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck } from "lucide-react";
+import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
 import { formatBRL } from "@/lib/money";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
@@ -11,6 +11,8 @@ import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quan
 
 type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
 type Props = {
+  /** Retirada expressa: opções com selo e o texto (o servidor decide; sem chave ligada, vazio). */
+  pickupBadge?: { offerIds: string[]; label: string | null };
   offers: PublicOffer[]; baseUnit: { one: string; many: string }; purchasable: boolean; availabilityLabel: string;
   leadTimeDays: number | null; whatsappUrl: string | null; productName: string;
   /** página de exemplo (dev): nada é enviado ao servidor; compra e frete desativados com aviso. */
@@ -39,7 +41,7 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
-export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge }: Props) {
+export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
   const offer = offers.find((o) => o.id === offerId);
@@ -157,6 +159,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       {/* estado do PACK selecionado (derivado no servidor), não do produto inteiro */}
       <li className="inline-flex items-center gap-2"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${offer.availability === "in_stock" ? "bg-[var(--st-g-ui)]" : offer.availability === "out_of_stock" ? "bg-amber-500" : "bg-st-line-strong"}`} />
         <span className="font-medium">{offerStatus}{demo ? " (exemplo)" : ""}</span></li>
+      {pickupBadge?.label && canBuy && pickupBadge.offerIds.includes(offer.id) && <li className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-amber-950 dark:bg-amber-950 dark:text-amber-100" data-testid="selo-retirada"><Zap className="h-3.5 w-3.5" aria-hidden />{pickupBadge.label}</li>}
       {leadTimeDays != null && <li className="inline-flex items-center gap-2 text-st-muted"><Clock className="h-4 w-4" aria-hidden />Envio em até {leadTimeDays} {leadTimeDays === 1 ? "dia útil" : "dias úteis"}</li>}
       {/* R-190: mesma regra que o checkout aplica (servidor); só texto aqui, o valor final do frete sai no checkout */}
       {freeShipping && canBuy && <li className="flex w-full items-start gap-2"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--st-g-ui)]" aria-hidden />

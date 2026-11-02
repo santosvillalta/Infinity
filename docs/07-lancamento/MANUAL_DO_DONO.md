@@ -110,6 +110,27 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
    data de entrega (é dela que contam os **7 dias de arrependimento**). Hoje a entrega **sempre** é confirmação sua: o site não marca
    entregue sozinho pelo rastreio.
 
+## 2.1 Retirada expressa por aplicativo (Uber, 99, motoboy)
+
+Fica **desligada** até você ligar em **Frete → Retirada expressa por aplicativo** (o painel pede o código do aplicativo). Para ligar, o endereço de retirada (seção 1 da mesma tela) e o segredo do servidor precisam existir: a tela avisa se faltar algum. Num dia em que não estiver na loja, é só desligar. Em feriado, coloque a data em "Dias fechados": o cliente é avisado de que só retira no próximo dia aberto.
+
+Quando chegar uma venda assim:
+
+1. Chega o e-mail "⚡ Retirada expressa nº N", dizendo a partir de que horas o motorista pode chegar. Em **Pedidos**, a faixa "retiradas expressas esperando" leva direto a elas.
+2. Abra o pedido. No topo está **Entrega ao motorista**. Separe os itens e clique em **Separei os itens**.
+3. O cliente pode mandar pelo WhatsApp o link de acompanhamento da corrida.
+4. O motorista chega e fala o **número do pedido e o código**. Digite o código em **Conferir código e entregar**. Só entregue a peça se aparecer que deu certo. Você nunca vê o código no painel: é de propósito.
+
+Se algo não bater:
+
+- **Código errado:** não entregue. Peça para o motorista confirmar com o cliente. Com 5 erros o pedido bloqueia.
+- **Sem código, ou bloqueado:** não entregue. Fale com o cliente pelo botão do WhatsApp. Se ele confirmar, use **Gerar código novo** (pede o código do aplicativo): o cliente vê o novo na página do pedido. Nunca dite nem peça código por mensagem.
+- **Botão sumiu, com um aviso vermelho** (estorno, disputa, cancelamento pedido): não entregue. Resolva o que o aviso diz.
+- **Pedido acima de R$ 1.500:** confirme com o cliente pelo WhatsApp e marque a caixa antes de conferir o código.
+- **Ninguém veio buscar:** nada é cancelado sozinho. Fale com o cliente e decida pelo caminho normal de cancelamento.
+
+Depois de entregue, os 7 dias de arrependimento contam a partir da retirada. Entrega ao motorista não se desfaz: se o cliente desistir, o caminho é a devolução.
+
 ## 3. Cancelar e estornar (devolver o dinheiro)
 **Pedido ainda NÃO pago** → **"Cancelar pedido"** (botão do pedido). O cliente recebe "Pedido cancelado"; os itens voltam para a venda; nada foi
 cobrado. Quem cancela é o administrador ou o atendimento (o financeiro não). O painel **recusa** cancelar enquanto a criação do pagamento no

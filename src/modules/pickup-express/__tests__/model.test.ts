@@ -83,10 +83,16 @@ describe("isolamento do módulo (§7.6): fora dele, só a porta de entrada `@/mo
   it("só os pontos de contato listados importam o módulo (tirar a funcionalidade = estes arquivos)", () => {
     const users = outside().filter((f) => /from "@\/modules\/pickup-express"/.test(readFileSync(f, "utf8"))).sort();
     expect(users).toEqual([
+      "src/app/(admin)/admin/frete/actions.ts",
+      "src/app/(admin)/admin/frete/page.tsx",
       "src/app/(admin)/admin/pedidos/[id]/page.tsx",
       "src/app/(admin)/admin/pedidos/actions.ts",
       "src/app/(admin)/admin/pedidos/page.tsx",
+      "src/app/(storefront)/carrinho/page.tsx",
+      "src/app/(storefront)/layout.tsx",
       "src/app/(storefront)/minha-conta/pedidos/[numero]/page.tsx",
+      "src/app/(storefront)/p/[slug]/page.tsx",
+      "src/app/(storefront)/page.tsx",
       "src/app/(storefront)/pedido/[id]/page.tsx",
       "src/components/admin/pickup-handoff-panel.tsx",
       "src/components/store/pickup-express/pickup-express-card.tsx",
