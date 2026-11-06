@@ -15,7 +15,7 @@ import { ZERO_PRICE_MSG } from "./line-limits";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { pricingConfig } from "@config/pricing";
 import { percentOf } from "@/lib/money";
-import { costAt, bundleCostAt } from "@/modules/costs/costs.service";
+import { costAt, bundleCostAt, saleUnitCostAtMany } from "@/modules/costs/costs.service";
 import { getMinMarginPercent, getTaxRatePercent } from "@/modules/settings/settings.service";
 import type { ChannelCode } from "@/generated/prisma/enums";
 
@@ -346,6 +346,24 @@ export type MarginEstimate = {
 };
 
 /**
+ * A CONTA da margem estimada (uma só, para `estimateMargin` e `estimateMarginMany`): receita − custo do pacote − imposto configurado − taxa do canal.
+ * Custo ausente → lucro/margem NULL + alerta (nunca zero). Frete não entra (é por pedido).
+ */
+function marginFrom(i: { unitPriceCents: number; packQty: number; unitCost: number | null; taxRate: number; fee: { feePercent: unknown; feeFixedCents: number } | null; minMargin: number }): MarginEstimate {
+  const costPerPack = i.unitCost === null ? null : i.unitCost * i.packQty;
+  const taxCents = percentOf(i.unitPriceCents, i.taxRate);
+  const feeCents = i.fee ? percentOf(i.unitPriceCents, Number(i.fee.feePercent)) + i.fee.feeFixedCents : 0;
+  const alerts: string[] = [];
+  if (costPerPack === null) alerts.push("Produto sem custo cadastrado — margem desconhecida");
+  const profitCents = costPerPack === null ? null : i.unitPriceCents - costPerPack - taxCents - feeCents;
+  const marginRatio = profitCents === null || i.unitPriceCents <= 0 ? null : profitCents / i.unitPriceCents;
+  const belowMinimum = marginRatio !== null && marginRatio * 100 < i.minMargin;
+  if (belowMinimum) alerts.push(`Margem ${(marginRatio! * 100).toFixed(1)}% abaixo do mínimo configurado (${i.minMargin}%)`);
+  if (profitCents !== null && profitCents < 0) alerts.push("Prejuízo: preço abaixo do custo + encargos");
+  return { unitPriceCents: i.unitPriceCents, packQty: i.packQty, unitCostCents: i.unitCost, costPerPackCents: costPerPack, taxCents, feeCents, profitCents, marginRatio, belowMinimum, alerts };
+}
+
+/**
  * Margem estimada de UMA unidade da oferta no canal, na data: receita − custo(pack) − taxa estimada do canal − imposto configurado.
  * Custo ausente → profit/margin NULL + alerta. Frete não entra (é por pedido).
  */
@@ -355,20 +373,37 @@ export async function estimateMargin(user: SessionUser, opts: { offerId: string;
   const r = await resolveUnitPrice({ offerId: opts.offerId, channelCode: opts.channelCode ?? "site", quantity, at });
   const offer = await db.productOffer.findUniqueOrThrow({ where: { id: opts.offerId }, include: { product: { select: { kind: true } } } });
   const unitCost = offer.product.kind === "bundle" ? await bundleCostAt(offer.productId, at) : await costAt(offer.productId, at);
-  const costPerPack = unitCost === null ? null : unitCost * offer.packQty;
   const taxRate = await getTaxRatePercent();
-  const taxCents = percentOf(r.unitPriceCents, taxRate);
   const fee = await db.channelFeeRule.findFirst({ where: { channelId: r.channelId, validFrom: { lte: at } }, orderBy: { validFrom: "desc" } });
-  const feeCents = fee ? percentOf(r.unitPriceCents, Number(fee.feePercent)) + fee.feeFixedCents : 0;
-  const alerts: string[] = [];
-  if (costPerPack === null) alerts.push("Produto sem custo cadastrado — margem desconhecida");
-  const profitCents = costPerPack === null ? null : r.unitPriceCents - costPerPack - taxCents - feeCents;
-  const marginRatio = profitCents === null || r.unitPriceCents <= 0 ? null : profitCents / r.unitPriceCents;
   const minMargin = await getMinMarginPercent();
-  const belowMinimum = marginRatio !== null && marginRatio * 100 < minMargin;
-  if (belowMinimum) alerts.push(`Margem ${(marginRatio! * 100).toFixed(1)}% abaixo do mínimo configurado (${minMargin}%)`);
-  if (profitCents !== null && profitCents < 0) alerts.push("Prejuízo: preço abaixo do custo + encargos");
-  return { unitPriceCents: r.unitPriceCents, packQty: offer.packQty, unitCostCents: unitCost, costPerPackCents: costPerPack, taxCents, feeCents, profitCents, marginRatio, belowMinimum, alerts };
+  return marginFrom({ unitPriceCents: r.unitPriceCents, packQty: offer.packQty, unitCost, taxRate, fee, minMargin });
+}
+
+/**
+ * `estimateMargin` de VÁRIAS ofertas do SITE, cada uma na SUA quantidade mínima (a tela Custos), com um número FIXO de consultas (Arq. 29; antes
+ * ~11 por oferta): preço pela vitrine em lote (`publicOfferPriceMany`, a mesma regra do carrinho), custo em lote (`saleUnitCostAtMany`) e imposto,
+ * taxa do canal e margem mínima lidos UMA vez. A conta é a mesma (`marginFrom`). Sem preço no site (a oferta que `estimateMargin` recusaria com
+ * `PriceUnavailableError`) → null. O teste `tests/db/arq29-custos-lote.test.ts` compara oferta a oferta.
+ */
+export async function estimateMarginMany(user: SessionUser, offerIds: string[], at: Date = new Date()): Promise<Map<string, MarginEstimate | null>> {
+  requirePermission(user, "costs.read");
+  const ids = [...new Set(offerIds)];
+  const out = new Map<string, MarginEstimate | null>(ids.map((id) => [id, null]));
+  if (ids.length === 0) return out;
+  const [priceOf, offers, channel, taxRate, minMargin] = await Promise.all([
+    publicOfferPriceMany(ids, "site", at),
+    db.productOffer.findMany({ where: { id: { in: ids } }, select: { id: true, packQty: true, product: { select: { id: true, kind: true } } } }),
+    db.salesChannel.findUnique({ where: { code: "site" } }),
+    getTaxRatePercent(), getMinMarginPercent(),
+  ]);
+  const priced = offers.filter((o) => priceOf.get(o.id));
+  if (!channel || priced.length === 0) return out;
+  const [costOf, fee] = await Promise.all([
+    saleUnitCostAtMany(priced.map((o) => o.product), at),
+    db.channelFeeRule.findFirst({ where: { channelId: channel.id, validFrom: { lte: at } }, orderBy: { validFrom: "desc" } }),
+  ]);
+  for (const o of priced) out.set(o.id, marginFrom({ unitPriceCents: priceOf.get(o.id)!.unitPriceCents, packQty: o.packQty, unitCost: costOf.get(o.product.id) ?? null, taxRate, fee, minMargin }));
+  return out;
 }
 
 export { Prisma };

@@ -128,6 +128,7 @@
 | "Entrar com o Google" — ligação | guia do dono para ligar a chave (#100); conta existente fora do Gmail só entra com código no e-mail (M-1, #101); chave segue desligada por padrão | PRs #100, #101 — `GUIA_ENTRAR_COM_O_GOOGLE.md`, `LOGIN_GOOGLE.md` |
 | Deploy fase 0 | roteiro e scripts de implantação no VPS (fechado, sem indexação, pagamento desligado) (#104); imagem `tools` com openssl para o Prisma (R-141, #105) | PRs #104, #105 — `IMPLANTACAO_SERVIDOR.md`, `R-141_PRISMA_MOTOR_IMAGEM.md` |
 | Processo e skills | skills de autor, coordenação, Windows e segurança (#65, #66); lições V-41 a V-53 (#95); `risk:summary` sem contagem à mão (#83); teste que barra caminho local do PC (#90) | PRs #65, #66, #95, #83, #90 — `.agents/skills/`, `RESERVAS.md` |
+| Loja mais rápida (Arq. 29) | prévia de promoção "loja inteira" 117→22 e tela Custos 141→19 consultas (número fixo), mesmos valores; estoque da devolução em lote; loja renovada após planilha/importação de vendas; histórico do Estoque com nomes em português; teste r72 estável. Os itens de vitrine/preço/estoque dos cartões já estavam feitos (Arq. 13-b/c/d) | PR do Arq. 29 — `ARQ29_LOJA_MAIS_RAPIDA_LOTE.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |

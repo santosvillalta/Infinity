@@ -5,10 +5,12 @@ import { runAdminAction } from "@/lib/admin-action";
 import { ValidationError } from "@/lib/errors";
 import { CSV_LIMITS } from "@/lib/csv";
 import { requireStepUp } from "@/modules/auth/step-up";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { applyCatalogImport, previewCatalogImport, rollbackCatalogImport } from "@/modules/imports/catalog-import.service";
 
 const back = (id: string, r: { error?: string }, ok: string) => {
   revalidatePath("/admin/produtos"); revalidatePath(`/admin/produtos/planilha/${id}`);
+  if (!r.error) revalidateStore();                     // aplicar/desfazer muda preço, custo e estoque em massa (Arq. 29, M-3 do #159): a loja é renovada SÓ se deu certo
   redirect(`/admin/produtos/planilha/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : `?ok=${ok}`}`);
 };
 

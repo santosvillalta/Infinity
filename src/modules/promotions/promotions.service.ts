@@ -20,9 +20,9 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { percentOf } from "@/lib/money";
 import { audit } from "@/modules/audit/audit.service";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
-import { costAt, bundleCostAt } from "@/modules/costs/costs.service";
+import { saleUnitCostAtMany } from "@/modules/costs/costs.service";
 import { getMinMarginPercent, getTaxRatePercent } from "@/modules/settings/settings.service";
-import { resolveUnitPrice, PriceUnavailableError, promotionApplies } from "@/modules/pricing/pricing.service";
+import { publicOfferPriceMany, promotionApplies } from "@/modules/pricing/pricing.service";
 import { pricingConfig } from "@config/pricing";
 import { promotionLimits as L, PROMOTION_STATUS, type PromotionStatus } from "@config/promotions";
 import { discountRatio, promoUnitPrice, statusOf, validateWindow } from "./promotion-model";
@@ -156,11 +156,21 @@ export async function previewPromotion(user: SessionUser, raw: unknown, opts: { 
   // a MESMA regra do preço cobrado (R-157; M-1 da revisão do #170): prévia e checkout não podem seguir textos diferentes
   const touches = (o: (typeof overlapping)[number], pid: string) => promotionApplies(o, { id: pid, categoryId: prodCategory.get(pid) ?? null });
 
+  // Arq. 29 ("loja mais rápida"): preço atual, faixas/atacado/preço manual e custo de TODAS as ofertas do escopo vêm em lote (antes: ~8 consultas
+  // por oferta; numa promoção para a loja inteira, milhares). O preço é o da MESMA regra do carrinho (`publicOfferPriceMany` → `pickUnitPrice`):
+  // sem preço (oferta sem preço ativo no site, preço final zerado) = a mesma resposta de antes (`PriceUnavailableError`), contada em "sem preço".
+  const strict = pricingConfig.strategy === "strict_precedence";
+  const [priceOf, channelPrices, costOf] = await Promise.all([
+    publicOfferPriceMany(offers.map((o) => o.id), "site", at),
+    strict ? db.channelPrice.findMany({ where: { offerId: { in: offers.map((o) => o.id) }, isActive: true, channel: { code: "site" } },
+      select: { offerId: true, wholesalePriceCents: true, wholesaleMinQty: true, promoPriceCents: true, promoStartsAt: true, promoEndsAt: true, tiers: { select: { minQty: true, unitPriceCents: true }, orderBy: { minQty: "asc" } } } }) : [],
+    showCost ? saleUnitCostAtMany(offers.map((o) => o.product), at) : new Map<string, number | null>(),
+  ]);
+  const cpOf = new Map(channelPrices.map((cp) => [cp.offerId, cp]));
   const rows: ImpactRow[] = []; let withoutPrice = 0;
   for (const o of offers) {
-    let r;
-    try { r = await resolveUnitPrice({ offerId: o.id, channelCode: "site", quantity: o.minQty, at }); }
-    catch (e) { if (e instanceof PriceUnavailableError) { withoutPrice++; continue; } throw e; }
+    const r = priceOf.get(o.id);
+    if (!r) { withoutPrice++; continue; }
     const promoCents = promoUnitPrice(r.regularPriceCents, i.type, i.value);
     const flags: ImpactFlag[] = [];
     // outras promoções no mesmo produto e janela: a de MENOR preço vence (nunca acumulam)
@@ -168,13 +178,13 @@ export async function previewPromotion(user: SessionUser, raw: unknown, opts: { 
     const better = rivals.filter((x) => x.price < promoCents).sort((a, b) => a.price - b.price)[0];
     const willApply = !better; const winnerNote: string | null = better ? `A promoção "${better.x.name}" dá desconto maior neste produto — esta não vale para ele enquanto a outra estiver ativa.` : null;
     // precedência estrita: promoção vence a faixa por quantidade mesmo quando a faixa é mais barata
-    const cheaperTierCandidates = await db.priceTier.findFirst({ where: { channelPrice: { offerId: o.id, isActive: true, channel: { code: "site" } }, unitPriceCents: { lt: promoCents } }, orderBy: { minQty: "asc" }, select: { minQty: true, unitPriceCents: true } });
-    if (pricingConfig.strategy === "strict_precedence" && cheaperTierCandidates) {
+    const cp = cpOf.get(o.id);                                             // preço do canal da oferta, já lido em lote
+    const cheaperTierCandidates = cp?.tiers.find((t) => t.unitPriceCents < promoCents);   // faixas em ordem crescente de quantidade: a PRIMEIRA mais barata que a promoção
+    if (strict && cheaperTierCandidates) {
       flags.push({ code: `tier:${o.id}`, level: "ack", message: `${o.product.name} (${o.label}): quem compra a partir de ${cheaperTierCandidates.minQty} pagaria o preço promocional, MAIS CARO que a faixa por quantidade (${(cheaperTierCandidates.unitPriceCents / 100).toFixed(2).replace(".", ",")}). Pela regra atual, a promoção vence a faixa.` });
     }
     // 26A: a MESMA precedência faz a promoção vencer atacado e preço promocional manual mais baratos — antes sem aviso
-    if (pricingConfig.strategy === "strict_precedence") {
-      const cp = await db.channelPrice.findFirst({ where: { offerId: o.id, isActive: true, channel: { code: "site" } }, select: { wholesalePriceCents: true, wholesaleMinQty: true, promoPriceCents: true, promoStartsAt: true, promoEndsAt: true } });
+    if (strict) {
       const brlS = (c: number) => (c / 100).toFixed(2).replace(".", ",");
       if (cp?.wholesalePriceCents != null && cp.wholesaleMinQty != null && cp.wholesalePriceCents < promoCents)
         flags.push({ code: `wholesale:${o.id}`, level: "ack", message: `${o.product.name} (${o.label}): quem compra a partir de ${cp.wholesaleMinQty} pagaria o preço promocional, MAIS CARO que o atacado (${brlS(cp.wholesalePriceCents)}). Pela regra atual, a promoção vence o atacado.` });
@@ -185,7 +195,7 @@ export async function previewPromotion(user: SessionUser, raw: unknown, opts: { 
     if (promoCents <= 0) flags.push({ code: `price_zero:${o.id}`, level: "block", message: `${o.product.name} (${o.label}): o desconto zera o preço.` });
     let unitCost: number | null = null; let profit: number | null = null; let margin: number | null = null;
     if (showCost) {
-      const c = o.product.kind === "bundle" ? await bundleCostAt(o.product.id, at) : await costAt(o.product.id, at);
+      const c = costOf.get(o.product.id) ?? null;
       unitCost = c; const packCost = c == null ? null : c * o.packQty;
       if (packCost != null) {
         const feeCents = fee ? percentOf(promoCents, Number(fee.feePercent)) + fee.feeFixedCents : 0;
