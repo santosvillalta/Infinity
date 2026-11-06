@@ -29,6 +29,13 @@ Visitante compra sem cadastro (cookie `infinity_cart`). `mergeGuestCart(guestTok
 ## Concorrência
 `addItem` roda em transação com `upsert` do carrinho pela chave única e `SELECT … FOR UPDATE` na linha do carrinho: duas adições simultâneas somam corretamente e não duplicam linha.
 
+## "Comprar agora" (R-210/R-211, 06/11/2026)
+`setItemForBuyNow` (botão "Comprar agora" da página do produto) usa o **mesmo** caminho interno de `addItem` (`writeLine`: trava, limite
+de linhas, `assertAddable` sobre a quantidade final), mas **define** a quantidade da linha como a escolhida em vez de somar —
+idempotente contra clique duplo e reenvio — e não mexe nas outras linhas. A ação leva ao checkout de sempre (`/checkout?via=comprar-agora`,
+que avisa quando o pedido inclui outros itens do carrinho). Detalhes, cenários de falha e rollback:
+[R-210_COMPRAR_AGORA.md](R-210_COMPRAR_AGORA.md); testes em `tests/db/buy-now.test.ts` e `tests/e2e/comprar-agora.spec.ts`.
+
 ## Cupom
 Só o código vem do cliente; `validateCoupon` roda no servidor a cada leitura (janela, mínimo, limite de uso). É desconto de **pedido** (R11), aplicado sobre o subtotal já resolvido. Cupom que deixa de valer vira aviso (`couponProblem`), sem desconto fantasma.
 

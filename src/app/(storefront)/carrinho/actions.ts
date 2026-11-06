@@ -1,9 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import * as Cart from "@/modules/cart/cart.service";
 import { ensureCartToken, readCartToken } from "@/modules/cart/cart.session";
+import { BUY_NOW_CHECKOUT_HREF } from "@/modules/cart/buy-now";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
@@ -28,6 +30,21 @@ export async function addToCartAction(_prev: CartActionState, fd: FormData): Pro
   const r = await run(async () => { await Cart.addItem(token, null, fd.get("offerId"), Number(fd.get("quantity"))); });
   if (r.ok) await trackCart("add_to_cart", String(fd.get("offerId") ?? ""), Number(fd.get("quantity")));
   return r;
+}
+/**
+ * "Comprar agora" (R-210/R-211): põe a oferta no carrinho com EXATAMENTE a quantidade escolhida (não soma: clique duplo e reenvio dão o
+ * mesmo carrinho) e leva ao checkout de sempre. As outras linhas ficam; o checkout avisa quando o pedido as inclui. Erro = mensagem na
+ * página do produto, sem sair dela. Só oferta + quantidade vêm do formulário; o carrinho é o do cookie.
+ */
+export async function buyNowAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
+  const token = await ensureCartToken();
+  const done: { previousQuantity: number; quantity: number }[] = [];
+  const r = await run(async () => { done.push(await Cart.setItemForBuyNow(token, null, fd.get("offerId"), Number(fd.get("quantity")))); });
+  if (!r.ok || !done[0]) return r;
+  // funil: conta só o AUMENTO da linha (o clique repetido não vira outro "adicionou"); o analítico nunca impede a compra
+  const { previousQuantity, quantity } = done[0];
+  if (quantity > previousQuantity) await trackCart("add_to_cart", String(fd.get("offerId") ?? ""), quantity - previousQuantity).catch(() => undefined);
+  redirect(BUY_NOW_CHECKOUT_HREF);
 }
 /** Evento do servidor a partir da oferta REAL (produto derivado no banco, não do formulário). */
 async function trackCart(type: "add_to_cart" | "remove_from_cart", offerId: string, quantity?: number) {

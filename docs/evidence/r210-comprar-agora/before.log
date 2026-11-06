@@ -1,0 +1,226 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/buy-now.test.ts
+
+ ❯ tests/db/buy-now.test.ts (14 tests | 14 failed) 22302ms
+   × R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > dois envios iguais seguidos → a linha fica com a quantidade escolhida (o 'Adicionar' somaria) 330ms
+     → setItemForBuyNow is not a function
+   × R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > envios SIMULTÂNEOS (duas abas / clique duplo antes da resposta) → um carrinho, uma linha, a quantidade escolhida 108ms
+     → setItemForBuyNow is not a function
+   × R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > duas abas com quantidades diferentes → serializadas pela trava do carrinho; vale uma delas, nunca a soma 80ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > as outras linhas ficam como estavam; a mesma oferta que já estava passa à quantidade escolhida 364ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > pack: a quantidade conta pacotes (como o carrinho); o total físico = pacotes × pack; preço recalculado no servidor 72ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > quantidade acima do estoque → recusa com a mensagem do carrinho; nada gravado; o que já estava fica 192ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > a linha que já estava acima do estoque também é conferida (não passa por ter sido posta antes) 75ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > esgotado → recusa; sem carrinho novo com linha 197ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > sob encomenda (vender sem estoque) → aceita sem teto, como o carrinho 190ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > R-188: kit com a marca e a peça SEM a marca, zerada → recusa pela regra da peça (a mesma do checkout) 119ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > produto fora da loja, oferta inativa, abaixo do mínimo e entrada inválida → recusa 133ms
+     → setItemForBuyNow is not a function
+   × R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > carrinho cheio → recusa linha nova; a mesma oferta que já está no carrinho continua aceita 88ms
+     → setItemForBuyNow is not a function
+   × R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > com conta: resumo pronto, pedido com a quantidade escolhida, carrinho esvaziado pelo pedido 78ms
+     → setItemForBuyNow is not a function
+   × R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > sem conta (visitante): o mesmo caminho, com o limite de reserva de visitante de hoje 79ms
+     → setItemForBuyNow is not a function
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > dois envios iguais seguidos → a linha fica com a quantidade escolhida (o 'Adicionar' somaria)
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:67:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > envios SIMULTÂNEOS (duas abas / clique duplo antes da resposta) → um carrinho, uma linha, a quantidade escolhida
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:77:55
+ ❯ tests/db/buy-now.test.ts:77:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > duas abas com quantidades diferentes → serializadas pela trava do carrinho; vale uma delas, nunca a soma
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:84:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > as outras linhas ficam como estavam; a mesma oferta que já estava passa à quantidade escolhida
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:93:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > pack: a quantidade conta pacotes (como o carrinho); o total físico = pacotes × pack; preço recalculado no servidor
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:99:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > quantidade acima do estoque → recusa com a mensagem do carrinho; nada gravado; o que já estava fica
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:107:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > a linha que já estava acima do estoque também é conferida (não passa por ter sido posta antes)
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:114:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > esgotado → recusa; sem carrinho novo com linha
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:123:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > sob encomenda (vender sem estoque) → aceita sem teto, como o carrinho
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:129:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > R-188: kit com a marca e a peça SEM a marca, zerada → recusa pela regra da peça (a mesma do checkout)
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:137:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > produto fora da loja, oferta inativa, abaixo do mínimo e entrada inválida → recusa
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:146:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — Comprar agora mantém o resto do carrinho e usa as mesmas regras do carrinho > carrinho cheio → recusa linha nova; a mesma oferta que já está no carrinho continua aceita
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:162:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > com conta: resumo pronto, pedido com a quantidade escolhida, carrinho esvaziado pelo pedido
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:172:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+
+ FAIL  tests/db/buy-now.test.ts > R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > sem conta (visitante): o mesmo caminho, com o limite de reserva de visitante de hoje
+TypeError: setItemForBuyNow is not a function
+ ❯ buyNow tests/db/buy-now.test.ts:33:66
+     31| const lines = async (t: string) => (await db.cartItem.findMany({ where…
+     32| const qtyOf = async (t: string, offerId: string) => (await lines(t)).f…
+     33| const buyNow = (t: string, offerId: unknown, q: unknown) => Cart.setIt…
+       |                                                                  ^
+     34| 
+     35| beforeAll(async () => {
+ ❯ tests/db/buy-now.test.ts:183:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+
+ Test Files  1 failed (1)
+      Tests  14 failed (14)
+   Start at  00:57:13
+   Duration  37.01s (transform 6.20s, setup 89ms, collect 13.29s, tests 22.30s, environment 0ms, prepare 523ms)
+
