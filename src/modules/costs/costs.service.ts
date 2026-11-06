@@ -54,14 +54,36 @@ export async function saleUnitCostAt(product: { id: string; kind: "simple" | "bu
 }
 
 /**
- * `saleUnitCostAt` de VÁRIOS produtos (Arq. 29: prévia de promoção e tela Custos): simples = `costAtMany` (uma consulta para todos); kit =
- * `bundleCostAt` (soma das peças, uma vez por kit). A mesma conta de `saleUnitCostAt`, sem repetir o produto a cada oferta.
+ * `bundleCostAt` de VÁRIOS kits com um número FIXO de consultas (composições de todos os kits + custo de todas as peças, de uma vez). A mesma
+ * conta de `bundleCostAt`: kit sem composição → null; peça sem custo → null (nunca zero); senão, Σ custo da peça × quantidade.
  */
-export async function saleUnitCostAtMany(products: { id: string; kind: string }[], at: Date, client: Reader = db): Promise<Map<string, number | null>> {
-  const unique = [...new Map(products.map((p) => [p.id, p])).values()];
-  const out = await costAtMany(unique.filter((p) => p.kind !== "bundle").map((p) => p.id), at, client);
-  await Promise.all(unique.filter((p) => p.kind === "bundle").map(async (p) => { out.set(p.id, await bundleCostAt(p.id, at, client)); }));
+export async function bundleCostAtMany(bundleIds: string[], at: Date = new Date(), client: Reader = db): Promise<Map<string, number | null>> {
+  const ids = [...new Set(bundleIds)];
+  const out = new Map<string, number | null>(ids.map((id) => [id, null]));
+  if (ids.length === 0) return out;
+  const items = await client.bundleItem.findMany({ where: { bundleProductId: { in: ids } } });
+  const costOf = await costAtMany(items.map((i) => i.componentProductId), at, client);
+  for (const id of ids) {
+    const mine = items.filter((i) => i.bundleProductId === id);
+    if (mine.length === 0) continue;                                            // sem composição: sem custo
+    let total = 0; let known = true;
+    for (const i of mine) { const c = costOf.get(i.componentProductId) ?? null; if (c === null) { known = false; break; } total += c * i.quantity; }
+    out.set(id, known ? total : null);
+  }
   return out;
+}
+
+/**
+ * `saleUnitCostAt` de VÁRIOS produtos (Arq. 29: prévia de promoção e tela Custos): simples = `costAtMany`, kit = `bundleCostAtMany` — número fixo de
+ * consultas, nunca uma por produto ou por kit. A mesma conta de `saleUnitCostAt`, sem repetir o produto a cada oferta.
+ */
+export async function saleUnitCostAtMany(products: { id: string; kind: "simple" | "bundle" }[], at: Date, client: Reader = db): Promise<Map<string, number | null>> {
+  const unique = [...new Map(products.map((p) => [p.id, p])).values()];
+  const [simple, bundles] = await Promise.all([
+    costAtMany(unique.filter((p) => p.kind !== "bundle").map((p) => p.id), at, client),
+    bundleCostAtMany(unique.filter((p) => p.kind === "bundle").map((p) => p.id), at, client),
+  ]);
+  return new Map([...simple, ...bundles]);
 }
 
 export async function setProductCost(user: SessionUser, raw: unknown) {

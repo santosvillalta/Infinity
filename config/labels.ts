@@ -143,7 +143,13 @@ export const movementTypeLabels: Record<string, string> = {
   loss: "Perda", inventory_count: "Contagem", import: "Importação de planilha", bundle_assembly: "Montagem de kit",
 };
 
-/** De onde veio o movimento (coluna "Origem" do histórico). Origem que a tela não conhece NÃO é mostrada em texto cru: fica em branco. */
+/** De onde veio o movimento (coluna "Origem" do histórico). Origem que a tela não conhece vira "Outra origem" (o valor cru só no `title`); sem origem, em branco. */
 export const movementOriginLabels: Record<string, string> = {
   stock_reservation: "Reserva de pedido", movement_reversal: "Estorno de movimento", return_decision: "Decisão de devolução",
 };
+
+/** Texto da coluna "Origem": o rótulo conhecido, "Outra origem" para um valor que a tela não conhece (linha antiga ou futura), ou vazio sem origem. */
+export function movementOriginText(referenceType: string | null | undefined): string {
+  if (!referenceType) return "";
+  return movementOriginLabels[referenceType] ?? "Outra origem";
+}

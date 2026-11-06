@@ -105,6 +105,7 @@ describe("Arq29 — prévia de promoção: mesmos valores, consultas em lote", (
     const r = await countQueries(() => previewPromotion(semCusto, draft(), { now: NOW }));
     expect(r.result.showCost).toBe(false);
     for (const row of r.result.rows) expect([row.unitCostCents, row.profitCents, row.marginRatio]).toEqual([null, null, null]);
+    expect(r.queries, "o contador precisa estar contando").toBeGreaterThan(0);
     expect(r.sql.some((q) => q.includes("product_cost_at"))).toBe(false);
   });
 
@@ -117,6 +118,7 @@ describe("Arq29 — prévia de promoção: mesmos valores, consultas em lote", (
 
   it("CONSULTAS: número fixo — não cresce quando o catálogo ganha produtos (antes: ~8 por oferta)", async () => {
     const base = await countQueries(() => previewPromotion(admin, draft(), { now: NOW }));
+    expect(base.queries, "o contador precisa estar contando (senão toda comparação abaixo passaria vazia)").toBeGreaterThan(0);
     const ofertas = base.result.rows.length;
     expect(ofertas).toBeGreaterThanOrEqual(7);
     // +30 produtos simples, cada um com uma oferta, preço e custo

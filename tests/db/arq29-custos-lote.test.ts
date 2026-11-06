@@ -12,7 +12,7 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 import { estimateMargin, estimateMarginMany, PriceUnavailableError, setChannelPrice } from "@/modules/pricing/pricing.service";
-import { bundleCostAt, costAt, costAtMany, saleUnitCostAtMany, setProductCost } from "@/modules/costs/costs.service";
+import { bundleCostAt, bundleCostAtMany, costAt, costAtMany, saleUnitCostAtMany, setProductCost } from "@/modules/costs/costs.service";
 import { setBundleItems } from "@/modules/products/products.service";
 import { listCostOverview } from "@/modules/costs/cost-overview.service";
 
@@ -110,8 +110,26 @@ describe("Arq29 — tela Custos: mesmos números, consultas em lote", () => {
     await expect(estimateMarginMany(semCusto, [ids.a])).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("bundleCostAtMany = bundleCostAt: kit completo, kit sem composição, kit com peça sem custo, lista vazia", async () => {
+    const cat = await db.category.findFirstOrThrow({});
+    const semCustoProd = await db.product.findUniqueOrThrow({ where: { sku: "ARQ29-SEM-CUSTO" } });
+    const aProd = await db.product.findFirstOrThrow({ where: { id: (await db.productOffer.findUniqueOrThrow({ where: { id: ids.a } })).productId } });
+    const mk = (sku: string) => db.product.create({ data: { sku, name: sku, slug: sku.toLowerCase(), categoryId: cat.id, status: "draft", kind: "bundle" } });
+    const kitOk = await mk("ARQ29-KIT-OK"); const kitVazio = await mk("ARQ29-KIT-VAZIO"); const kitSemCusto = await mk("ARQ29-KIT-SEMCUSTO");
+    await setBundleItems(admin, kitOk.id, [{ componentProductId: aProd.id, quantity: 3 }]);
+    await setBundleItems(admin, kitSemCusto.id, [{ componentProductId: aProd.id, quantity: 1 }, { componentProductId: semCustoProd.id, quantity: 1 }]);
+    const em = new Date(Date.now() + 1000);
+    const lote = await bundleCostAtMany([kitOk.id, kitVazio.id, kitSemCusto.id, kitOk.id], em);
+    for (const k of [kitOk, kitVazio, kitSemCusto]) expect(lote.get(k.id), k.sku).toEqual(await bundleCostAt(k.id, em));
+    expect(lote.get(kitOk.id)).toBe(3 * 20000);          // 3 peças de R$ 200,00
+    expect(lote.get(kitVazio.id)).toBeNull();            // sem composição
+    expect(lote.get(kitSemCusto.id)).toBeNull();         // uma peça sem custo: nunca zero
+    expect((await bundleCostAtMany([])).size).toBe(0);
+  });
+
   it("CONSULTAS: número fixo — não cresce quando o catálogo ganha produtos (antes: ~11 por opção)", async () => {
     const base = await countQueries(() => listCostOverview(admin));
+    expect(base.queries, "o contador precisa estar contando (senão toda comparação abaixo passaria vazia)").toBeGreaterThan(0);
     const opcoes = base.result.reduce((n, p) => n + p.offers.length, 0);
     const cat = await db.category.findFirstOrThrow({});
     for (let n = 0; n < 30; n++) {
@@ -120,9 +138,17 @@ describe("Arq29 — tela Custos: mesmos números, consultas em lote", () => {
       await preco(o.id, 1000 + n * 10);
       await setProductCost(admin, { productId: p.id, unitCostCents: 300 + n, note: "teste" });
     }
+    // + 12 kits de 2 peças cada: o custo do kit também é em lote (nada de uma consulta por kit)
+    const pecas = await db.product.findMany({ where: { sku: { startsWith: "ARQ29C-" } }, take: 2, select: { id: true } });
+    for (let n = 0; n < 12; n++) {
+      const k = await db.product.create({ data: { sku: `ARQ29K-${n}`, name: `Kit Arq29 ${n}`, slug: `kit-arq29-${n}`, categoryId: cat.id, status: "draft", kind: "bundle" } });
+      const o = await db.productOffer.create({ data: { productId: k.id, label: "Kit", packQty: 1, minQty: 1, qtyStep: 1, isDefault: true, isActive: true } });
+      await preco(o.id, 5000 + n);
+      await setBundleItems(admin, k.id, pecas.map((p) => ({ componentProductId: p.id, quantity: 2 })));
+    }
     const depois = await countQueries(() => listCostOverview(admin));
-    expect(depois.result.reduce((n, p) => n + p.offers.length, 0)).toBe(opcoes + 30);
-    console.log(`[Arq29] tela Custos: ${base.result.length} produtos / ${opcoes} opções → ${base.queries} consultas; ${depois.result.length} produtos / ${opcoes + 30} opções → ${depois.queries} consultas`);
+    expect(depois.result.reduce((n, p) => n + p.offers.length, 0)).toBe(opcoes + 30 + 12);
+    console.log(`[Arq29] tela Custos: ${base.result.length} produtos / ${opcoes} opções → ${base.queries} consultas; ${depois.result.length} produtos / ${opcoes + 30} opções → ${depois.queries} consultas (inclui 12 kits novos)`);
     expect(depois.queries, "o número de consultas não pode depender do tamanho do catálogo").toBeLessThanOrEqual(base.queries + 1);
     expect(depois.queries).toBeLessThanOrEqual(30);
   }, 120_000);

@@ -25,15 +25,15 @@ Contagem de comandos SQL que chegam ao Postgres (`tests/db/helpers/query-counter
 
 | Tela | Antes | Depois |
 |---|---|---|
-| Promoções → prévia "loja inteira" | 7 ofertas = **117** consultas · 37 ofertas = **417** (≈ 10 por oferta) | 7 ofertas = **25** · 37 ofertas = **25** (fixo) |
-| Custos | 16 opções = **141** consultas · 46 opções = **561** (≈ 14 por opção, mais o custo de cada produto) | 17 opções = **23** · 47 opções = **23** (fixo) |
+| Promoções → prévia "loja inteira" | 7 ofertas = **117** consultas · 37 ofertas = **417** (≈ 10 por oferta) | 7 ofertas = **22** · 37 ofertas = **22** (fixo) |
+| Custos | 16 opções = **141** consultas · 46 opções = **561** (≈ 14 por opção, mais o custo de cada produto) | 17 opções = **19** · 47 opções (com 12 kits novos) = **19** (fixo) |
 | Vitrine (cartões, 9 produtos) | já em lote: **22** consultas (a mesma conta item a item, pela página de cada produto, dá **188**) | sem mudança de código; o teste novo trava a conta |
 | Devolução (pós-venda) | 1 leitura de estoque por produto da devolução | 1 leitura para todos |
 
 Com o catálogo cheio (centenas de ofertas) a prévia de "loja inteira" e a tela Custos faziam milhares de idas ao banco a cada abertura.
 
 ### Como
-- **`costAtMany` / `saleUnitCostAtMany`** (`costs.service.ts`): o custo de todos os produtos numa consulta, chamando a MESMA função SQL
+- **`costAtMany` / `saleUnitCostAtMany`** (`costs.service.ts`): o custo de todos os produtos numa consulta (kits: `bundleCostAtMany`, composições e custo das peças de todos os kits de uma vez, mesma conta de `bundleCostAt`), chamando a MESMA função SQL
   `product_cost_at`; kit continua `bundleCostAt` (uma vez por kit).
 - **`estimateMarginMany`** (`pricing.service.ts`): a margem de várias ofertas do site, cada uma na sua quantidade mínima, com preço pela
   vitrine em lote (`publicOfferPriceMany`), custo em lote e imposto/taxa/margem mínima lidos uma vez. **A conta foi extraída para uma
@@ -59,8 +59,7 @@ Com o catálogo cheio (centenas de ofertas) a prévia de "loja inteira" e a tela
 
 **Corrigido:** Estoque → produto → histórico (e Produtos → aba Estoque): o tipo aparecia como `in_`, `out`, `return_`, `inventory_count`…
 e a coluna "Ref." como `stock_reservation`/`movement_reversal`/`return_decision`. Agora: "Entrada", "Saída", "Devolução", "Contagem"… e a coluna
-"Origem": "Reserva de pedido", "Estorno de movimento", "Decisão de devolução" (origem que a tela não conhece fica em branco, nunca em
-texto cru). Os textos moram em `config/labels.ts` (`movementTypeLabels`, `movementOriginLabels`) e um teste garante que todo tipo do banco tem
+"Origem": "Reserva de pedido", "Estorno de movimento", "Decisão de devolução" (origem que a tela não conhece vira "Outra origem", com o valor no `title`; sem origem fica em branco). Os textos moram em `config/labels.ts` (`movementTypeLabels`, `movementOriginLabels`) e um teste garante que todo tipo do banco tem
 texto. Esta é a **única mudança de tela** do PR (peça o "sim" visual do dono). Junto: a tabela do histórico ganhou espaço entre as colunas e passou a rolar **dentro do cartão** no celular (antes alargava a página inteira: 443 px num celular de 375 px, com o botão "estornar" cortado). Capturas antes/depois, desktop e celular, em `coordenacaoportfolio6-11-06-desempenho` (dados de teste, banco descartável).
 
 **Achados que NÃO mexi (decisão de quem manda):**
@@ -120,10 +119,10 @@ relacionadas (promoções, preços, catálogo, arq13/18, financeiro, r72) = 136 
 - **Importação de planilha de produtos** (`catalog-import.service.ts`): `getStock`/`costAt` por linha na prévia e na aplicação. É operação rara e já
   paginada em 1 MB; só vira problema com milhares de linhas.
 - **Página do produto**: um preço por oferta (poucas ofertas): fora de escopo aqui (o Arquiteto 28 trabalha nela).
-- **Kits no custo** (achado BAIXA da autorrevisão Opus): `saleUnitCostAtMany` ainda calcula cada kit com `bundleCostAt` (1 consulta + 1 por peça). Os kits
-  são poucos, mas um catálogo com centenas de kits faria centenas de consultas na tela Custos. Correção futura: ler todos os `bundleItem` de uma vez e
-  somar em memória usando `costAtMany`. A prévia também busca custo de ofertas sem preço (consultas a mais, sem efeito em valor).
+- **Prévia busca custo de ofertas sem preço** (BAIXA, B-4 da revisão r217): consultas a mais, sem efeito em valor; filtrar exigiria esperar o preço antes do custo (troca paralelismo por menos trabalho). Pós-lançamento.
+- **Tipo do produto em `saleUnitCostAtMany`** (B-5 da r217): agora `"simple" | "bundle"`, como em `saleUnitCostAt` (feito neste PR).
+- Kits: **resolvido neste PR** (B-1 da r217): `bundleCostAtMany` — custo de todos os kits com número fixo de consultas (teste: +12 kits não aumentam a conta; igual a `bundleCostAt` em kit completo, sem composição e com peça sem custo).
 
 ## 11. Revisão
-Autorrevisão por subagente Opus (06/11): nenhum achado BLOQUEIA/ALTA/MÉDIA; seis BAIXAS, nenhuma sobre dinheiro (a de kits acima é a única de desempenho que vale registrar).
+Autorrevisão por subagente Opus (06/11): nenhum achado BLOQUEIA/ALTA/MÉDIA; seis BAIXAS, nenhuma sobre dinheiro (a dos kits foi resolvida depois, junto com as BAIXAS da revisão independente r217: B-1, B-2, B-3 e B-5; B-4 fica pós-lançamento).
 A **revisão independente** (Fable, por tocar preço/estoque) e o CI ficam com a coordenação. Nenhum risco novo foi aberto (R-213/R-214 não usados).

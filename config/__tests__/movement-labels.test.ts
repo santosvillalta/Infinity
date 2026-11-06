@@ -1,7 +1,7 @@
 /** Arq. 29 — o histórico do Estoque não mostra nome interno ao dono: todo tipo de movimento tem texto em português. */
 import { describe, expect, it } from "vitest";
 import { MovementType } from "@/generated/prisma/enums";
-import { movementOriginLabels, movementTypeLabels } from "@config/labels";
+import { movementOriginLabels, movementOriginText, movementTypeLabels } from "@config/labels";
 
 describe("rótulos do histórico de estoque", () => {
   it("todo MovementType do banco tem texto, e nenhum texto é o nome interno", () => {
@@ -14,5 +14,12 @@ describe("rótulos do histórico de estoque", () => {
   it("origens conhecidas viram texto; nenhuma tem sublinhado nem caminho", () => {
     for (const [k, v] of Object.entries(movementOriginLabels)) { expect(k).toMatch(/_/); expect(v).not.toMatch(/[_/]/); }
     expect(Object.keys(movementOriginLabels).sort()).toEqual(["movement_reversal", "return_decision", "stock_reservation"]);
+  });
+  it("origem desconhecida vira \"Outra origem\" (nunca em branco, nunca texto cru); sem origem fica vazio", () => {
+    expect(movementOriginText("stock_reservation")).toBe("Reserva de pedido");
+    expect(movementOriginText("origem_futura_qualquer")).toBe("Outra origem");
+    expect(movementOriginText(null)).toBe("");
+    expect(movementOriginText(undefined)).toBe("");
+    expect(movementOriginText("")).toBe("");
   });
 });
