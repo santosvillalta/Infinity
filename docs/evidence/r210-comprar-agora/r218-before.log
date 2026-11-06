@@ -1,0 +1,71 @@
+
+Running 2 tests using 1 worker
+
+  x  1 tests\e2e\comprar-agora.spec.ts:87:7 › R-210 — Comprar agora (computador) › M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa 'tinha 3, agora 1' (1.0m)
+  x  2 tests\e2e\comprar-agora.spec.ts:100:7 › R-210 — Comprar agora (computador) › M-2 (r218): teclado na parte de baixo da caixa fixa (frete por CEP) — o item focado aparece na tela (7.5s)
+
+
+  1) tests\e2e\comprar-agora.spec.ts:87:7 › R-210 — Comprar agora (computador) › M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa 'tinha 3, agora 1' 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByTestId('adicionar-carrinho')
+
+
+      89 |     await page.getByRole("button", { name: "Aumentar" }).click(); await page.getByRole("button", { name: "Aumentar" }).click();
+      90 |     await expect(page.getByLabel("Quantidade de pacotes")).toHaveValue("3");
+    > 91 |     await page.getByTestId("adicionar-carrinho").click();
+         |                                                  ^
+      92 |     await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
+      93 |     await open(page, PIXEL);                                         // volta à página: a quantidade mostrada é 1
+      94 |     await comprarAgora(page).click();
+        at <repo>\tests\e2e\comprar-agora.spec.ts:91:50
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-2a0ea-kout-avisa-tinha-3-agora-1-\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-2a0ea-kout-avisa-tinha-3-agora-1-\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-2a0ea-kout-avisa-tinha-3-agora-1-\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests\e2e\comprar-agora.spec.ts:100:7 › R-210 — Comprar agora (computador) › M-2 (r218): teclado na parte de baixo da caixa fixa (frete por CEP) — o item focado aparece na tela 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    Call Log:
+    - Timeout 5000ms exceeded while waiting on the predicate
+
+      107 |     const inView = (sel: string) => page.evaluate((s) => { const r = document.querySelector(s)!.getBoundingClientRect();
+      108 |       return r.bottom <= innerHeight && r.top >= document.querySelector("header")!.getBoundingClientRect().bottom; }, sel);
+    > 109 |     await expect.poll(() => inView('[data-testid="caixa-compra"] summary')).toBe(true);
+          |     ^
+      110 |     await page.keyboard.press("Enter"); await page.keyboard.press("Tab");          // abre o frete e vai ao campo de CEP
+      111 |     await expect(page.getByLabel("CEP de entrega")).toBeFocused();
+      112 |     await expect.poll(() => inView('[data-testid="caixa-compra"] input[autocomplete="postal-code"]')).toBe(true);
+        at <repo>\tests\e2e\comprar-agora.spec.ts:109:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-43b46-item-focado-aparece-na-tela\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-43b46-item-focado-aparece-na-tela\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace e2e-artifacts\all\results\comprar-agora-R-210-—-Comp-43b46-item-focado-aparece-na-tela\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests\e2e\comprar-agora.spec.ts:87:7 › R-210 — Comprar agora (computador) › M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa 'tinha 3, agora 1' 
+    tests\e2e\comprar-agora.spec.ts:100:7 › R-210 — Comprar agora (computador) › M-2 (r218): teclado na parte de baixo da caixa fixa (frete por CEP) — o item focado aparece na tela 

@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import * as Cart from "@/modules/cart/cart.service";
 import { ensureCartToken, readCartToken } from "@/modules/cart/cart.session";
-import { BUY_NOW_CHECKOUT_HREF } from "@/modules/cart/buy-now";
+import { buyNowCheckoutHref } from "@/modules/cart/buy-now";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
@@ -43,8 +43,10 @@ export async function buyNowAction(_prev: CartActionState, fd: FormData): Promis
   if (!r.ok || !done[0]) return r;
   // funil: conta só o AUMENTO da linha (o clique repetido não vira outro "adicionou"); o analítico nunca impede a compra
   const { previousQuantity, quantity } = done[0];
-  if (quantity > previousQuantity) await trackCart("add_to_cart", String(fd.get("offerId") ?? ""), quantity - previousQuantity).catch(() => undefined);
-  redirect(BUY_NOW_CHECKOUT_HREF);
+  const offerId = String(fd.get("offerId") ?? "");   // já validado (UUID existente) pelo `setItemForBuyNow` que acabou de gravar
+  if (quantity > previousQuantity) await trackCart("add_to_cart", offerId, quantity - previousQuantity).catch(() => undefined);
+  // M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa a troca
+  redirect(buyNowCheckoutHref({ offerId, previousQuantity, quantity }));
 }
 /** Evento do servidor a partir da oferta REAL (produto derivado no banco, não do formulário). */
 async function trackCart(type: "add_to_cart" | "remove_from_cart", offerId: string, quantity?: number) {

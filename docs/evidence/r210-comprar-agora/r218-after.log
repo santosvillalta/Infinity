@@ -1,0 +1,27 @@
+
+Running 21 tests using 1 worker
+
+  ok 1 tests\e2e\comprar-agora.spec.ts:27:7 › R-210 — Comprar agora (computador) › visitante: o pack e a quantidade vão direto ao checkout; repetir não soma (R-211); um item só = sem aviso (6.3s)
+  ok 2 tests\e2e\comprar-agora.spec.ts:43:7 › R-210 — Comprar agora (computador) › com outro item no carrinho: os dois entram no pedido e o checkout avisa antes de pagar; nada some do carrinho (5.8s)
+  ok 3 tests\e2e\comprar-agora.spec.ts:59:7 › R-210 — Comprar agora (computador) › quantidade adulterada/acima do estoque: o servidor recusa, a mensagem aparece e o cliente fica na página; nada entra no carrinho (2.4s)
+  ok 4 tests\e2e\comprar-agora.spec.ts:73:7 › R-210 — Comprar agora (computador) › cliente com conta: Comprar agora leva ao checkout já preenchido com os dados da conta (4.6s)
+  ok 5 tests\e2e\comprar-agora.spec.ts:87:7 › R-210 — Comprar agora (computador) › M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa 'tinha 3, agora 1' (4.0s)
+  ok 6 tests\e2e\comprar-agora.spec.ts:100:7 › R-210 — Comprar agora (computador) › M-2 (r218): teclado na parte de baixo da caixa fixa (frete por CEP) — o item focado aparece na tela (2.7s)
+  ok 7 tests\e2e\comprar-agora.spec.ts:115:7 › R-210 — Comprar agora (computador) › R-212: ao rolar, o topo da caixa fica abaixo do cabeçalho, os dois botões na tela e o cabeçalho é opaco (2.1s)
+  ok 8 tests\e2e\comprar-agora.spec.ts:142:7 › R-212 — caixa de compra (tablet deitado, tela baixa com packs) › quando nem a compra cabe abaixo do cabeçalho, os botões continuam inteiros na tela (nada rola por dentro da caixa) (2.2s)
+  ok 9 tests\e2e\comprar-agora.spec.ts:155:7 › R-210 — Comprar agora (celular) › botões inteiros e tocáveis, sem vazar para os lados; Comprar agora leva ao checkout (2.1s)
+  -  10 tests\e2e\comprar-agora.spec.ts:165:7 › R-210 — Comprar agora (celular) › sem compra possível (página de exemplo) não há Comprar agora
+  ok 11 tests\e2e\lgpd-estatistica.spec.ts:13:7 › aviso discreto de estatística › 1ª visita mostra a faixa; 'Recusar estatística' a esconde, a escolha é lembrada e a página de privacidade deixa mudar (3.2s)
+  ok 12 tests\e2e\lgpd-estatistica.spec.ts:29:7 › aviso discreto de estatística › 'Entendi' esconde a faixa sem recusar; o canal 'Privacidade' aparece na página de privacidade (2.3s)
+  ok 13 tests\e2e\lgpd-estatistica.spec.ts:42:7 › aviso discreto de estatística › celular: a faixa cabe na tela, fica colada no rodapé, não cobre o botão de WhatsApp e os botões têm 44 px; teclado chega aos dois botões (1.5s)
+  ok 14 tests\e2e\lgpd-estatistica.spec.ts:68:7 › sem JavaScript › 'Recusar estatística' funciona como formulário comum: a página que volta do envio já não mostra a faixa e a escolha fica gravada (1.4s)
+  ok 15 tests\e2e\lgpd-estatistica.spec.ts:80:7 › celular, página de produto (com a barra fixa de compra) › a faixa fica acima da barra de compra e abaixo do botão de WhatsApp (não cobre nenhum dos dois) (4.6s)
+  ok 16 tests\e2e\produto.spec.ts:12:5 › produto em rascunho e inexistente não abrem (404, sem indexação) (1.4s)
+  -  17 tests\e2e\produto.spec.ts:21:7 › página de produto — desktop › packs por rádio, quantidade no passo, CEP validado; exemplo não compra
+  -  18 tests\e2e\produto.spec.ts:62:7 › página de produto — desktop › teclado: setas trocam a embalagem
+  -  19 tests\e2e\produto.spec.ts:69:7 › página de produto — desktop › Arq 23: atalhos abaixo da foto apontam para seções que existem; compra ao lado da foto
+  -  20 tests\e2e\produto.spec.ts:90:7 › página de produto — celular › sem overflow; compra, frete e ajuda acessíveis; sem barra fixa quando não há compra
+  -  21 tests\e2e\produto.spec.ts:100:7 › página de produto — celular › Arq 23: ordem do celular é foto → nome → preço/compra → atalhos e seções
+
+  6 skipped
+  15 passed (57.8s)

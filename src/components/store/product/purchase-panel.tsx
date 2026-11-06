@@ -57,7 +57,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const [buy, buyAction, buying] = useActionState(buyNowAction, {});
   const [lastAction, setLastAction] = useState<"add" | "buy">("add");
   const busy = adding || buying;
-  const shownError = lastAction === "buy" ? buy.error : cart.error;
+  // B-4 (r218): durante um novo envio o erro anterior some (a resposta nova decide o que mostrar)
+  const shownError = busy ? undefined : lastAction === "buy" ? buy.error : cart.error;
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
   // prévia UI/UX: posição do bloco de compra em relação à tela — "below" (ainda não chegou), "visible", "above" (já passou)
@@ -203,7 +204,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
             <button formAction={buyAction} onClick={() => setLastAction("buy")} disabled={busy} aria-describedby={ids.cartMsg} data-testid="comprar-agora"
               className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60">
               {buying ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Indo para o checkout…</> : "Comprar agora"}</button>
-            <button onClick={() => setLastAction("add")} disabled={busy} aria-describedby={ids.cartMsg} className="st-btn st-btn-secondary min-h-[3.25rem] w-full text-base disabled:opacity-60">
+            <button onClick={() => setLastAction("add")} disabled={busy} aria-describedby={ids.cartMsg} data-testid="adicionar-carrinho" className="st-btn st-btn-secondary min-h-[3.25rem] w-full text-base disabled:opacity-60">
               <ShoppingBag className="h-5 w-5" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
           </form>
             : demo ? <button type="button" disabled className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Compra desativada no exemplo</button>

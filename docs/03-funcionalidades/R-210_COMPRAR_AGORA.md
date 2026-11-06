@@ -50,6 +50,12 @@ A ação leva a `/checkout?via=comprar-agora`. Com mais de um item no carrinho, 
 outros itens que já estavam no seu carrinho. Para comprar só este produto, volte ao carrinho e remova os outros."* (só texto; o parâmetro
 não traz dado pessoal nem decide nada). Com um item só, nada aparece.
 
+**Mesma opção já no carrinho com outra quantidade (M-1 da revisão r218):** a ação sabe a quantidade anterior; quando ela era maior que
+zero e diferente da escolhida, o destino leva também `&item=<oferta>&antes=<N>` e o checkout avisa: *"Você já tinha 10 pacotes de X no
+carrinho; agora são 1 pacote, a quantidade que você escolheu. Se quiser outra quantidade, ajuste no carrinho antes de pagar."* A
+quantidade ATUAL do texto vem do carrinho (servidor); da URL vem só a anterior, validada (UUID de uma opção que está no carrinho, inteiro
+de 1 ao teto da linha, diferente da atual) — qualquer parâmetro estranho apenas não mostra o aviso (`buyNowQuantityNotice`, unitário).
+
 ### 3.4 Tela
 - Caixa de compra (desktop, tablet e celular): quantidade → **Comprar agora** (principal) → **Adicionar ao carrinho** (contorno), no mesmo
   formulário (o pack e a quantidade são os mesmos). Enquanto qualquer um dos dois envia, os **dois** ficam desativados.
@@ -89,8 +95,11 @@ não traz dado pessoal nem decide nada). Com um item só, nada aparece.
    a seção termina. Para caber em 1440×900 com 3 packs, a quantidade virou uma linha só (rótulo à esquerda, seletor à direita, como no
    protótipo aprovado; quebra em duas linhas na coluna estreita do tablet). Só se nem o essencial couber (tela baixa com muitos packs, ex. tablet deitado 1024×768) ela alinha o **fim da compra** ao pé
    da tela — os botões nunca somem; parte do título pode passar sob o cabeçalho (agora opaco), menos do que antes. Primeira tentativa
-   descartada nas capturas: a caixa com altura máxima e rolagem por dentro escondia os botões no tablet. Teclado (r212 M-2) mantido.
-   Celular: inalterado (a caixa não gruda).
+   descartada nas capturas: a caixa com altura máxima e rolagem por dentro escondia os botões no tablet. Teclado (r212 M-2 e r218 M-2):
+   foco num item atrás do cabeçalho → a caixa cola pelo topo; foco num item abaixo da tela (frete por CEP, dúvida, devolução) → a caixa
+   cola pelo FIM da caixa inteira até o foco voltar para cima ou sair dela (E2E com Tab até o CEP). Celular: inalterado (a caixa não gruda).
+   **Limitação para o "sim" do dono (B-2 da r218):** com o mouse, numa descrição longa, a parte de baixo da caixa ("Frete e prazo para o
+   seu CEP", "Tire sua dúvida", devolução) só aparece quando a descrição termina — em troca, preço e botões ficam sempre à vista.
 2. **Cabeçalho translúcido:** o fundo do cabeçalho (loja e checkout) passa a ser **opaco** (`bg-st-surface`, sem desfoque), então o
    texto da página não aparece por trás ao rolar.
 3. **Texto do "Pagar com Mercado Pago"** (`checkout-pro-box.tsx`): conferido com a configuração real — `excludedPaymentTypes: ["ticket"]`
@@ -101,7 +110,8 @@ não traz dado pessoal nem decide nada). Com um item só, nada aparece.
 
 ## 6. Impacto
 - Arquivos: `cart.service.ts` (função nova, `addItem` reorganizado sem mudar o resultado), `carrinho/actions.ts` (ação nova),
-  `purchase-panel.tsx` (botão), `checkout/page.tsx` (aviso), `sticky-box.tsx`, `product-view.tsx`, `site-header.tsx` (classes).
+  `buy-now.ts` (destino e avisos, funções puras), `purchase-panel.tsx` (botão), `checkout/page.tsx` (avisos), `sticky-box.tsx`,
+  `site-header.tsx` (classes).
 - **Sem migration, sem dado novo, sem configuração.** O checkout, `placeOrder`, reserva, frete, pagamento e webhook **não mudam**.
 - O cálculo de preço das listas/cartões (`publicOfferPrice` e afins) não é tocado (Arq 29 em paralelo).
 - Analítico: "Comprar agora" grava `add_to_cart` só quando a quantidade da linha **aumenta** (com o aumento), para o funil não contar em
@@ -117,3 +127,7 @@ válidos na versão antiga. Nada a desfazer no banco.
   no clique duplo. Prova em `docs/evidence/r210-comprar-agora/before.log`.
 - Depois: db (`buy-now.test.ts`), unitário do aviso, E2E `tests/e2e/comprar-agora.spec.ts` (visitante, com conta, pack, esgotado,
   outro item no carrinho, cabeçalho opaco e caixa abaixo do cabeçalho em 1440). Prova em `after.log`.
+- Revisão r218 (APROVADO COM RESSALVAS 0/0/2/5): M-1 (aviso de quantidade trocada: unitário + E2E), M-2 (teclado na parte de baixo:
+  E2E com Tab até o CEP — falhava no build anterior, `r218-before.log`; o E2E do M-1 falhava lá antes de chegar ao aviso, porque o
+  seletor novo `adicionar-carrinho` não existia — o unitário prova o aviso), B-1 (§6), B-2 (limitação acima), B-4 (erro antigo some
+  durante o novo envio), B-5 (seletor estável no E2E). Depois: `r218-after.log`.

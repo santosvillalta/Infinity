@@ -79,9 +79,37 @@ test.describe("R-210 — Comprar agora (computador)", () => {
     await page.waitForURL((u) => !u.pathname.startsWith("/entrar"));
     await open(page, PIXEL);
     await comprarAgora(page).click();
-    await page.waitForURL(/\/checkout\?via=comprar-agora$/);
+    await page.waitForURL(/\/checkout\?via=comprar-agora/);   // sem "$": o carrinho salvo da conta pode já ter este item (aviso M-1)
     await expect(page.getByText("Você está comprando com a sua conta.")).toBeVisible();
     await expect(page.getByLabel("E-mail da conta")).toHaveValue(email);
+  });
+
+  test("M-1 (r218): a mesma opção já estava no carrinho com outra quantidade → o checkout avisa 'tinha 3, agora 1'", async ({ page }) => {
+    await open(page, PIXEL);
+    await page.getByRole("button", { name: "Aumentar" }).click(); await page.getByRole("button", { name: "Aumentar" }).click();
+    await expect(page.getByLabel("Quantidade de pacotes")).toHaveValue("3");
+    await page.getByTestId("adicionar-carrinho").click();
+    await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
+    await open(page, PIXEL);                                         // volta à página: a quantidade mostrada é 1
+    await comprarAgora(page).click();
+    await page.waitForURL(/\/checkout\?via=comprar-agora&item=[0-9a-f-]+&antes=3$/);
+    await expect(page.getByTestId("aviso-quantidade-trocada")).toContainText("Você já tinha 3 pacotes de Pixel/lâmpada LED P3.9 outdoor no carrinho; agora são 1 pacote");
+    await expect(page.getByTestId("aviso-comprar-agora")).toHaveCount(0);   // um item só
+  });
+
+  test("M-2 (r218): teclado na parte de baixo da caixa fixa (frete por CEP) — o item focado aparece na tela", async ({ page }) => {
+    await open(page, PIXEL); await longDescription(page);
+    await page.mouse.wheel(0, 900); await page.waitForTimeout(300);
+    await comprarAgora(page).focus();
+    const frete = page.locator("summary", { hasText: "Frete e prazo" });
+    for (let i = 0; i < 15 && !(await frete.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(frete).toBeFocused();
+    const inView = (sel: string) => page.evaluate((s) => { const r = document.querySelector(s)!.getBoundingClientRect();
+      return r.bottom <= innerHeight && r.top >= document.querySelector("header")!.getBoundingClientRect().bottom; }, sel);
+    await expect.poll(() => inView('[data-testid="caixa-compra"] summary')).toBe(true);
+    await page.keyboard.press("Enter"); await page.keyboard.press("Tab");          // abre o frete e vai ao campo de CEP
+    await expect(page.getByLabel("CEP de entrega")).toBeFocused();
+    await expect.poll(() => inView('[data-testid="caixa-compra"] input[autocomplete="postal-code"]')).toBe(true);
   });
 
   test("R-212: ao rolar, o topo da caixa fica abaixo do cabeçalho, os dois botões na tela e o cabeçalho é opaco", async ({ page }) => {
@@ -103,7 +131,7 @@ const longDescription = (page: Page) => page.evaluate(() => {
 /** posições na tela: cabeçalho, topo da caixa, botões e a cor do fundo do cabeçalho */
 const measure = (page: Page) => page.evaluate(() => {
   const header = document.querySelector("header")!; const box = document.querySelector('[data-testid="caixa-compra"]')!;
-  const buy = document.querySelector('[data-testid="comprar-agora"]')!; const add = buy.nextElementSibling!;
+  const buy = document.querySelector('[data-testid="comprar-agora"]')!; const add = document.querySelector('[data-testid="adicionar-carrinho"]')!;
   return { headerBottom: header.getBoundingClientRect().bottom, boxTop: box.getBoundingClientRect().top, buyTop: buy.getBoundingClientRect().top,
     addBottom: add.getBoundingClientRect().bottom, vh: innerHeight, bg: getComputedStyle(header.querySelector(":scope > div[aria-hidden]")!).backgroundColor };
 });
