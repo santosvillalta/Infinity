@@ -135,3 +135,15 @@ export function importProblemText(problem: string | null | undefined): string {
   return problem.replace(/"pending_confirmation"/g, "aguardando sua confirmação").replace(/"ambiguous"/g, "ambíguo")
     .replace(/\s*\(NEEDS_REVIEW\)/g, "").replace(/\.\.$/, ".").trim();
 }
+
+/** Tipo do movimento de estoque, como o dono lê (Estoque → produto → histórico; Produtos → aba Estoque). Todo valor de `MovementType` tem texto
+ *  (teste em config/__tests__/movement-labels.test.ts); nenhum nome interno (`in_`, `return_`) aparece na tela. */
+export const movementTypeLabels: Record<string, string> = {
+  in_: "Entrada", out: "Saída", adjustment: "Ajuste", sale: "Venda", cancellation: "Cancelamento de venda", return_: "Devolução",
+  loss: "Perda", inventory_count: "Contagem", import: "Importação de planilha", bundle_assembly: "Montagem de kit",
+};
+
+/** De onde veio o movimento (coluna "Origem" do histórico). Origem que a tela não conhece NÃO é mostrada em texto cru: fica em branco. */
+export const movementOriginLabels: Record<string, string> = {
+  stock_reservation: "Reserva de pedido", movement_reversal: "Estorno de movimento", return_decision: "Decisão de devolução",
+};

@@ -22,6 +22,19 @@ export async function costAt(productId: string, at: Date = new Date(), client: R
   return r?.c ?? null;
 }
 
+/**
+ * `costAt` de VÁRIOS produtos numa consulta só (Arq. 29: a prévia de promoção pedia o custo produto a produto). A MESMA função SQL
+ * (`product_cost_at`) — nenhuma regra de custo é repetida aqui. Produto sem custo (ou inexistente) → null, como em `costAt`.
+ */
+export async function costAtMany(productIds: string[], at: Date = new Date(), client: Reader = db): Promise<Map<string, number | null>> {
+  const ids = [...new Set(productIds)];
+  const out = new Map<string, number | null>(ids.map((id) => [id, null]));
+  if (ids.length === 0) return out;
+  const rows = await client.$queryRaw<{ id: string; c: number | null }[]>`SELECT p.id::text AS id, product_cost_at(p.id, ${at}::timestamptz) AS c FROM unnest(${ids}::uuid[]) AS p(id)`;
+  for (const r of rows) out.set(r.id, r.c ?? null);
+  return out;
+}
+
 /** Custo de bundle = Σ custo vigente dos componentes × qtd; NULL se sem BOM ou se algum componente não tem custo. */
 export async function bundleCostAt(bundleId: string, at: Date = new Date(), client: Reader = db): Promise<number | null> {
   const items = await client.bundleItem.findMany({ where: { bundleProductId: bundleId } });
@@ -38,6 +51,17 @@ export async function bundleCostAt(bundleId: string, at: Date = new Date(), clie
  */
 export async function saleUnitCostAt(product: { id: string; kind: "simple" | "bundle" }, at: Date, client: Reader = db): Promise<number | null> {
   return product.kind === "bundle" ? bundleCostAt(product.id, at, client) : costAt(product.id, at, client);
+}
+
+/**
+ * `saleUnitCostAt` de VÁRIOS produtos (Arq. 29: prévia de promoção e tela Custos): simples = `costAtMany` (uma consulta para todos); kit =
+ * `bundleCostAt` (soma das peças, uma vez por kit). A mesma conta de `saleUnitCostAt`, sem repetir o produto a cada oferta.
+ */
+export async function saleUnitCostAtMany(products: { id: string; kind: string }[], at: Date, client: Reader = db): Promise<Map<string, number | null>> {
+  const unique = [...new Map(products.map((p) => [p.id, p])).values()];
+  const out = await costAtMany(unique.filter((p) => p.kind !== "bundle").map((p) => p.id), at, client);
+  await Promise.all(unique.filter((p) => p.kind === "bundle").map(async (p) => { out.set(p.id, await bundleCostAt(p.id, at, client)); }));
+  return out;
 }
 
 export async function setProductCost(user: SessionUser, raw: unknown) {
