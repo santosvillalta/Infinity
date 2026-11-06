@@ -11,6 +11,10 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **06/11/2026 — pentest do 2FA do painel (Arquiteto 26, pedido do dono de 03/11):** 33 tentativas de intrusão ao Authenticator
+  viraram teste de regressão (`tests/db/pentest-2fa.test.ts`), todas BARRADAS; nenhuma CRITICAL/HIGH/MEDIUM. Resíduos LOW R-204
+  (guard do middleware não olha `mustEnrollMfa` — defesa em profundidade, sem vazamento) e R-205 (login revela se a conta tem 2FA a
+  quem já tem a senha). Relatório: [`docs/05-seguranca/PENTEST_2FA_2026-11.md`](../05-seguranca/PENTEST_2FA_2026-11.md). PR próprio (só testes e docs), aguarda revisão Fable e CI pela coordenação.
 - **24/10/2026 — o que entrou na `main` de 16 a 24/10** (PRs #62 a #106; cada um está na linha de "CONCLUÍDO" abaixo ou no `RISK_REGISTER.md`):
   e-mails com a identidade da loja, aviso de venda e alertas de segurança ao dono (#68, #64, #70, #97); "Falar com o cliente" partes 1 e 2
   (#62, #79); 2FA no painel, plano de emergência e nota fiscal à mão com declaração registrada pelo comando (#69, #72, #88, #98);
