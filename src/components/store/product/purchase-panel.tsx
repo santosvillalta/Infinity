@@ -5,7 +5,7 @@ import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, Package
 import { formatBRL } from "@/lib/money";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
-import { addToCartAction } from "@/app/(storefront)/carrinho/actions";
+import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
 import { publicOfferAvailabilityLabels } from "@config/labels";
 import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
@@ -53,6 +53,12 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const [capNote, setCapNote] = useState<string | null>(null);
   const [pricing, startPricing] = useTransition();
   const [cart, addAction, adding] = useActionState(addToCartAction, {});
+  // "Comprar agora" (R-210): mesmo formulário (pack + quantidade); sucesso = o servidor leva ao checkout, erro = mensagem aqui
+  const [buy, buyAction, buying] = useActionState(buyNowAction, {});
+  const [lastAction, setLastAction] = useState<"add" | "buy">("add");
+  const busy = adding || buying;
+  // B-4 (r218): durante um novo envio o erro anterior some (a resposta nova decide o que mostrar)
+  const shownError = busy ? undefined : lastAction === "buy" ? buy.error : cart.error;
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
   // prévia UI/UX: posição do bloco de compra em relação à tela — "below" (ainda não chegou), "visible", "above" (já passou)
@@ -168,11 +174,13 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {shippingBadge}
 
     {/* ===== 4. Quantidade + compra ===== */}
+    {/* data-caixa-essencial (botões e mensagem): a caixa fixa (StickyBox, R-212) mantém na tela, abaixo do cabeçalho, tudo do topo até eles */}
     <div ref={ctaRef} className="grid gap-3">
-      <div className="flex flex-col gap-3 @sm:flex-row @sm:items-end">
-        <div className="shrink-0">
+      {/* PR C (R-210): quantidade (uma linha, quando cabe) → "Comprar agora" → "Adicionar ao carrinho" (desenho aprovado em 01/11) */}
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* o seletor conta o que o carrinho conta: pacotes (pack) ou unidades (oferta unitária) */}
-          <label htmlFor={ids.qty} className="mb-2 block text-sm font-semibold">{isPack ? "Quantidade de pacotes" : "Quantidade"}</label>
+          <label htmlFor={ids.qty} className="block text-sm font-semibold">{isPack ? "Quantidade de pacotes" : "Quantidade"}</label>
           <div className="inline-flex items-center rounded-full border border-st-line-strong bg-st-surface">
             <button type="button" aria-label="Diminuir" disabled={qty <= offer.minQty} onClick={() => commitQty(stepQuantity(qty, -1, offer.minQty, offer.qtyStep))}
               className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35 @sm:w-10"><Minus className="h-4 w-4" aria-hidden /></button>
@@ -187,13 +195,17 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
               className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35 @sm:w-10"><Plus className="h-4 w-4" aria-hidden /></button>
           </div>
         </div>
-        <div className="min-w-0 flex-1">
-          {canBuy ? <form id="form-carrinho" action={addAction} className="grid">
+        <div className="min-w-0" data-caixa-essencial>
+          {canBuy ? <form id="form-carrinho" action={addAction} className="grid gap-2">
             <input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="quantity" value={qty} />
             {/* não desabilita durante o recálculo de preço: o blur do campo dispara o recálculo no meio do clique e o clique
-                se perdia (24B.1). Seguro: `addItem` revalida oferta, quantidade, preço e estoque no servidor. */}
-            <button disabled={adding} aria-describedby={ids.cartMsg} className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60 @sm:px-4 @sm:text-[0.95rem]">
-              <ShoppingBag className="h-5 w-5 @sm:hidden @lg:inline" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
+                se perdia (24B.1). Seguro: `addItem`/`setItemForBuyNow` revalidam oferta, quantidade, preço e estoque no servidor.
+                Os DOIS ficam desativados enquanto qualquer um envia (R-211); o envio padrão do formulário (barra do celular) é o "Adicionar". */}
+            <button formAction={buyAction} onClick={() => setLastAction("buy")} disabled={busy} aria-describedby={ids.cartMsg} data-testid="comprar-agora"
+              className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60">
+              {buying ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Indo para o checkout…</> : "Comprar agora"}</button>
+            <button onClick={() => setLastAction("add")} disabled={busy} aria-describedby={ids.cartMsg} data-testid="adicionar-carrinho" className="st-btn st-btn-secondary min-h-[3.25rem] w-full text-base disabled:opacity-60">
+              <ShoppingBag className="h-5 w-5" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
           </form>
             : demo ? <button type="button" disabled className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Compra desativada no exemplo</button>
             : unavailableNow ? <button type="button" disabled aria-describedby={ids.qtyHelp} className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Indisponível no momento</button>
@@ -207,9 +219,9 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
           {isPack && <span className="text-st-muted"> ({qty} × {offer.label})</span>}</p>
         <p className="mt-0.5 text-xs text-st-muted">{offer.minQty > 1 ? `Mínimo de ${offer.minQty} ${quantityNoun(offer.minQty, offer.packQty, baseUnit)}` : ""}{offer.qtyStep > 1 ? `${offer.minQty > 1 ? ", " : ""}de ${offer.qtyStep} em ${offer.qtyStep}` : ""}</p>
       </div>
-      <div id={ids.cartMsg} aria-live="polite">
-        {cart.ok && <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-[color-mix(in_srgb,var(--st-g-ui)_12%,transparent)] px-3.5 py-2.5 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado ao carrinho. <Link href="/carrinho" className="ui-link">Ver carrinho</Link></p>}
-        {cart.error && <p role="alert" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{cart.error}</p>}
+      <div id={ids.cartMsg} aria-live="polite" data-caixa-essencial>
+        {lastAction === "add" && cart.ok && <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-[color-mix(in_srgb,var(--st-g-ui)_12%,transparent)] px-3.5 py-2.5 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado ao carrinho. <Link href="/carrinho" className="ui-link">Ver carrinho</Link></p>}
+        {shownError && <p role="alert" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{shownError}</p>}
       </div>
     </div>
 
@@ -241,7 +253,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
           <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>
         {ctaPos === "below"
           ? <button type="button" onClick={goToBuy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{offers.length > 1 ? "Escolher e comprar" : "Comprar"}</button>
-          : <button type="submit" form="form-carrinho" disabled={adding} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>}
+          : <button type="submit" form="form-carrinho" onClick={() => setLastAction("add")} disabled={busy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>}
       </div>
     </div>}
   </div>);

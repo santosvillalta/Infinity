@@ -1,0 +1,31 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/cart.test.ts
+
+ ✓ tests/db/cart.test.ts (13 tests) 11494ms
+   ✓ Etapa 11 — carrinho > adicionar, aumentar, diminuir e remover; subtotal sempre recalculado no servidor 450ms
+   ✓ Etapa 11 — carrinho > mesma oferta é consolidada em uma linha; ofertas diferentes do mesmo produto são linhas distintas 313ms
+   ✓ Etapa 11 — carrinho > estoque insuficiente bloqueia a adição e sugere o máximo possível — sem reservar estoque 307ms
+   ✓ Etapa 11 — carrinho > item deixa de ser comprável DEPOIS de estar no carrinho: nunca some, ganha motivo e sugestão 745ms
+   ✓ Etapa 11 — carrinho > preço alterado depois que o item entrou no carrinho: vale o preço atual, não o congelado 420ms
+   ✓ Etapa 11 — carrinho > faixa por quantidade muda o preço do carrinho conforme a quantidade 412ms
+   ✓ Etapa 11 — carrinho > cupom: validado no servidor, recalculado no subtotal, removível; desconto do cliente é ignorado 1105ms
+   ✓ Etapa 11 — carrinho > visitante: funciona sem cadastro; mesclagem visitante → logado é determinística 653ms
+stdout | tests/db/buy-now.test.ts
+
+ ✓ tests/db/buy-now.test.ts (14 tests) 10396ms
+   ✓ R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > dois envios iguais seguidos → a linha fica com a quantidade escolhida (o 'Adicionar' somaria) 371ms
+   ✓ R-211 — Comprar agora é idempotente (clique duplo, resposta perdida e reenvio não somam) > envios SIMULTÂNEOS (duas abas / clique duplo antes da resposta) → um carrinho, uma linha, a quantidade escolhida 612ms
+   ✓ R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > com conta: resumo pronto, pedido com a quantidade escolhida, carrinho esvaziado pelo pedido 623ms
+   ✓ R-210 — o checkout de hoje fecha o pedido com o que o Comprar agora deixou (sem caminho novo) > sem conta (visitante): o mesmo caminho, com o limite de reserva de visitante de hoje 597ms
+stdout | src/modules/cart/__tests__/buy-now.test.ts
+
+ ✓ src/modules/cart/__tests__/buy-now.test.ts (2 tests) 4ms
+
+ Test Files  3 passed (3)
+      Tests  29 passed (29)
+   Start at  02:00:17
+   Duration  33.94s (transform 3.43s, setup 158ms, collect 9.80s, tests 21.89s, environment 1ms, prepare 842ms)
+

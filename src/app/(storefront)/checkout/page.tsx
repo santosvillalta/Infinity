@@ -11,6 +11,7 @@ import { TrackEvent } from "@/components/store/track-event";
 import { CheckoutFlow } from "@/components/store/checkout/checkout-flow";
 import { currentCustomer } from "@/lib/customer-session";
 import { listCustomerAddresses } from "@/modules/customers/customer-account.service";
+import { BUY_NOW_OTHERS_NOTICE, buyNowQuantityNotice, showBuyNowOthersNotice } from "@/modules/cart/buy-now";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Finalizar pedido", robots: { index: false } };
@@ -20,9 +21,9 @@ export const metadata = { title: "Finalizar pedido", robots: { index: false } };
  * partida calculado no servidor; cada etapa que envolve dinheiro pergunta de novo ao servidor
  * (`checkoutShippingAction`, `checkoutReviewAction`) e `placeOrder` recalcula tudo na finalização.
  */
-export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ cep?: string }> }) {
+export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ cep?: string; via?: string | string[]; item?: string | string[]; antes?: string | string[] }> }) {
   const token = await readCartToken();
-  const { cep } = await searchParams;
+  const { cep, via, item, antes } = await searchParams;
   // R-146: o desconto mostrado é o do cliente NA SESSÃO (o mesmo que o pedido vai aplicar)
   const summary = token ? await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, null) : null;
   if (!summary || summary.empty) return (<div className="mx-auto max-w-lg py-12 text-center sm:py-16">
@@ -38,6 +39,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <Link href="/carrinho" className="st-btn st-btn-primary mt-6 min-h-12"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar ao carrinho</Link></div>);
 
   const [contact, me] = await Promise.all([storeContact(), currentCustomer()]);
+  const qtyNotice = buyNowQuantityNotice({ via, item, antes }, summary.lines);
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   // A-2: com o Checkout Pro oferecido a etapa de pagamento reflete o fluxo real (pagamento no Mercado Pago após finalizar)
   const checkoutPro = checkoutProOffered() ? { maxInstallments: checkoutProConfig.maxInstallments } : null;
@@ -48,6 +50,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <TrackEvent type="checkout_started" onceKey="checkout_started" />
     <nav aria-label="Você está em" className="mb-3 text-sm text-st-muted"><Link href="/carrinho" className="inline-flex min-h-10 items-center gap-1 hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Voltar ao carrinho</span></Link></nav>
     <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">Finalizar pedido</h1>
+    {/* R-210: veio do "Comprar agora" e o carrinho tinha outros itens — eles entram neste pedido; o cliente decide antes de pagar */}
+    {showBuyNowOthersNotice(via, summary.lines.length) && <p role="status" data-testid="aviso-comprar-agora" className="mb-5 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{BUY_NOW_OTHERS_NOTICE}</span></p>}
+    {/* M-1 (r218): a mesma opção já estava no carrinho com outra quantidade — a de agora vem do carrinho, a anterior só para o texto */}
+    {qtyNotice && <p role="status" data-testid="aviso-quantidade-trocada" className="mb-5 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{qtyNotice}</span></p>}
     <CheckoutFlow
       initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, couponCode: summary.coupon?.code ?? null }}
       initialZip={cep && /^\d{5}-?\d{3}$/.test(cep) ? cep : ""}
