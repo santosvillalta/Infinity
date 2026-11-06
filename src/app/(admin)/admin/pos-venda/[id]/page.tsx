@@ -13,7 +13,7 @@ import { listObservedProviderRefunds, listRefunds, refundSummary, returnRefundCe
 import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { reverseLabelProviders, selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
-import { getStock } from "@/modules/inventory/inventory.service";
+import { getStockMany } from "@/modules/inventory/inventory.service";
 import { ACTIVE_AFTER_SALES, AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, withdrawalBadge, WITHDRAW_IN_TRANSIT, withdrawalHint, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
@@ -89,7 +89,10 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
   const rEvents = rship ? await trackingEventsFor({ kind: "return", id: rship.id }) : [];
   const ceiling = rc && ["received", "inspecting", "resolved"].includes(rc.status) ? (await returnRefundCeiling(rc.id)).cents : null;
   const returnedCents = rc ? refunds.filter((x) => x.returnCaseId === rc.id && x.status !== "failed").reduce((a, x) => a + x.amountCents, 0) : 0;
-  const stockByProduct = rc ? new Map(await Promise.all([...new Set(rc.items.map((it) => it.orderItem.productId))].map(async (pid) => [pid, (await getStock(pid)).onHand] as const))) : new Map<string, number>();
+  // Arq. 29: o estoque em mãos de todos os produtos da devolução numa leitura só (antes: uma por produto — `getStock`; o pedido sempre aponta para um produto existente)
+  const returnedIds = rc ? [...new Set(rc.items.map((it) => it.orderItem.productId))] : [];
+  const stockMany = await getStockMany(returnedIds);
+  const stockByProduct = new Map(returnedIds.map((pid) => [pid, stockMany.get(pid)?.onHand ?? 0] as const));
   const history = [...r.history, ...(rc ? await db.auditLog.findMany({ where: { entityType: "return_case", entityId: rc.id }, orderBy: { createdAt: "asc" }, take: 100 }) : []).map((h) => ({ ...h, actorName: h.actorType === "system" ? "Sistema" : "Equipe" }))]
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const orderItems = await db.orderItem.findMany({ where: { orderId: o.id }, select: { id: true, nameSnapshot: true, quantity: true, packQtySnapshot: true, offerLabelSnapshot: true } });

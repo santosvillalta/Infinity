@@ -1,0 +1,205 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/analytics.test.ts
+
+stdout | tests/db/analytics.test.ts > 23C.2 — coleta de eventos > navegador NÃO fabrica carrinho, pagamento ou compra — nem pela aplicação, nem direto no banco
+prisma:error 
+Invalid `expect(db.analyticsEvent.create()` invocation in
+<repo>\tests\db\analytics.test.ts:97:36
+
+  94 for (const type of ["purchase_completed", "payment_started", "add_to_cart", "order_placed"]) {
+  95   expect(await C.ingestBrowserEvent(ctx(randomUUID()), { type, eventId: randomUUID(), productId: pixA })).toEqual({ accepted: false, reason: "invalid" });
+  96 }
+→ 97 await expect(db.analyticsEvent.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"analytics_events\" violates check constraint \"analytics_events_browser_scope\"", severity: "ERROR", detail: Some("Failing row contains (f7f66f94-3476-4f95-84a2-703f5aa5a74d, ea2345f5-10e8-4be5-bcdb-a1d7d5a6d776, purchase_completed, browser, 2026-11-06 05:01:08.309+00, 4364a971-ccb4-4366-9bff-c5ee2ddc4f59, 70f9b8d7-21a4-4099-bcff-cce4194cd2cc, null, null, null, site, unknown, unknown, f, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-4989374e-c16c-41b6-8d98-772d0bb7d8ab@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-9acaa9ed-9567-4cff-80f6-67eadd5c5c7a@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-9acaa9ed-9567-4cff-80f6-67eadd5c5c7a@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-c2b83599-68ef-4bbd-9fc6-56daaee7ce30@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-c2b83599-68ef-4bbd-9fc6-56daaee7ce30@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-21171923-962e-4c0e-9e5b-e4e788039e17@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-21171923-962e-4c0e-9e5b-e4e788039e17@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-4989374e-c16c-41b6-8d98-772d0bb7d8ab@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL
+[e-mail:dev] para=a-fccd5bd3-ecc3-4fa9-a50d-c44b8f92960c@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL
+[e-mail:dev] para=a-fccd5bd3-ecc3-4fa9-a50d-c44b8f92960c@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão
+[e-mail:dev] para=a-6f269dbc-5b86-4a8b-99e2-8ad5c3076d01@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão
+[e-mail:dev] para=a-6f269dbc-5b86-4a8b-99e2-8ad5c3076d01@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+ ✓ tests/db/analytics.test.ts (20 tests) 12281ms
+   ✓ 23C.2 — coleta de eventos > limite por sessão+IP barra abuso automatizado 980ms
+   ✓ 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item 855ms
+   ✓ 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL 751ms
+   ✓ 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão 851ms
+   ✓ 23C.2 — produto, comparação e canais > canais: TOTAL = Site + Mercado Livre; ML sem visualizações nem conversão inventadas 443ms
+stdout | tests/db/arq18-reserva-visitante.test.ts
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre
+R-180 tudo sem conta: {
+  erro: 'CheckoutBlockedError',
+  issues: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto
+R-180 2º visitante: CheckoutBlockedError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra)
+R-180 reabrir pagamento: StockUnavailableForPaymentError
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida)
+R-180 concorrência: [ 'aceito', 'CheckoutBlockedError' ]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta
+M-1 revisão sem conta: {
+  pronto: false,
+  avisos: [
+    'Pixel LED P3.9 indoor: sem entrar na conta, dá para reservar até 2 unidades deste item até o pagamento. Diminua a quantidade ou entre na sua conta para comprar mais.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes
+B-1 2º visitante com 3 de 10 (encomenda de outro visitante segura 3): aceito
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto
+B-3 reabrir pagamento de encomenda: open
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 revisão: {
+  pronto: false,
+  total: null,
+  avisos: [
+    'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+  ]
+}
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado
+R-181 pedido: CheckoutBlockedError [
+  'O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.'
+]
+
+stdout | tests/db/arq18-reserva-visitante.test.ts > R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado
+R-181 orçamento: DomainError O orçamento ficou em R$ 0,00 (o desconto cobre os itens e não há frete), e o pagamento online não aceita esse valor. Reabra para análise e ajuste os valores, ou combine a entrega com o cliente pelo WhatsApp.
+
+ ✓ tests/db/arq18-reserva-visitante.test.ts (14 tests) 17562ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante pede TODAS as unidades → recusado; nada é reservado e o produto continua livre 629ms
+   ✓ R-180 — visitante não segura toda a prateleira > visitante segura metade; o 2º visitante é recusado; quem tem conta compra o resto 1159ms
+   ✓ R-180 — visitante não segura toda a prateleira > estoque pequeno: o visitante sempre consegue UMA unidade de venda (1 peça; 1 pacote de 100), o próximo visitante não 1105ms
+   ✓ R-180 — visitante não segura toda a prateleira > produto SOB ENCOMENDA e pedido COM CONTA: sem teto 650ms
+   ✓ R-180 — visitante não segura toda a prateleira > desvio: deixar a reserva vencer e reabrir o pagamento NÃO passa do teto (a realocação confere a mesma regra) 806ms
+   ✓ R-180 — visitante não segura toda a prateleira > dois visitantes AO MESMO TEMPO pedindo metade cada → só um segura (trava do produto + soma relida) 417ms
+   ✓ R-180 — acompanhamento da revisão do #189 > M-1: a revisão já avisa o visitante (ready: false, com a mensagem); com conta, a mesma revisão segue pronta 705ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1: a mensagem diz quanto ainda cabe; quando outro visitante ocupa a parte sem conta, diz que está ocupada 1185ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-4: a recusa deixa rastro na auditoria (sem dado pessoal), no máximo uma linha por produto a cada 10 min 1286ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-1 (revisão do #198): reserva vendida SOB ENCOMENDA não ocupa a parte sem conta dos OUTROS visitantes 1143ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-6: duas ofertas do mesmo produto NO MESMO pedido (100 e 1.000): vale a menor unidade de venda (100) — 1.100 com 2.000 em estoque passa do teto de 1.000 1335ms
+   ✓ R-180 — acompanhamento da revisão do #189 > B-3: reserva vendida SOB ENCOMENDA (marca R-178), encomenda desligada depois: reabrir o pagamento não esbarra no teto 560ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > cupom fixo ≥ subtotal + retirada: a revisão avisa; o pedido é recusado; o cupom continua com o uso livre; nada é reservado 566ms
+   ✓ R-181 — pedido de R$ 0,00 não nasce > orçamento aceito com desconto = itens e frete 0 → a conversão é recusada e nada é gravado 413ms
+stdout | tests/db/checkout.test.ts
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+ ✓ tests/db/checkout.test.ts (13 tests) 12402ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 612ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 666ms
+   ✓ Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor 344ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 437ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 511ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 853ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 558ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 745ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 412ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 335ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 1005ms
+   ✓ Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos 419ms
+stdout | tests/db/checkout-ux.test.ts
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 13302ms
+   ✓ 24B.1 — carrinho: pacote × unidades > linha expõe packQty e unidade física; mensagem de estoque fala em pacotes quando é pack 356ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 792ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > opção de frete inexistente/adulterada falha com campo 'shipping' — na revisão e no pedido 367ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa 1033ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > valor do frete mudou → 'shipping' (a tela recalcula a entrega) 423ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > carrinho mudou em outra aba (quantidade) ou oferta trocada no `expected` → 'cart' 830ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado 1214ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > estoque acabou entre a revisão e a finalização → bloqueado sem reserva nem pedido 562ms
+   ✓ 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar) 1123ms
+   ✓ 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço 963ms
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 carrinho: Indisponível pronto: false | checkout: CheckoutBlockedError
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço
+R-188 vitrine: {
+  offer: 'out_of_stock',
+  purchasable: false,
+  page: 'out_of_stock',
+  card: 'out_of_stock'
+}
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito
+misto 4 kits — carrinho pronto: false [
+  {
+    code: 'insufficient_stock',
+    message: 'Esta quantidade não está mais disponível. Só temos estoque para 3 unidades desta opção.',
+    suggestedQuantity: 3
+  }
+] | checkout: CheckoutBlockedError
+
+stdout | tests/db/r188-kit-encomenda-pecas.test.ts > R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava)
+M-2 página: pacote de 5 → out_of_stock false 0 | unidade → backorder 3
+
+ ✓ tests/db/r188-kit-encomenda-pecas.test.ts (6 tests) 11867ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > R-188: kit COM a marca, peça SEM a marca e zerada → o carrinho já recusa (Indisponível); o checkout recusa; sem laço 618ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit e peça COM a marca, peça zerada → Sob encomenda nos dois lados (inalterado) 848ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit COM a marca; peça A com a marca (zerada) e peça B SEM a marca (livre p/ 3 kits): 4 → recusado nos dois lados com o teto 3; 3 → aceito 1046ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > M-2 da r206: kit misto vendido em PACOTE DE 5 com teto de 3 kits → a página e o cartão dizem indisponível (antes: 'Sob encomenda', comprável, e o carrinho recusava) 322ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > kit SEM a marca, peça com a marca e zerada → indisponível nos dois lados (inalterado: o item manda) 344ms
+   ✓ R-188 — kit pelas peças sob encomenda: carrinho, página e vitrine seguem a regra da peça > produto simples: com a marca e zerado → Sob encomenda; sem a marca e zerado → Indisponível (inalterado) 803ms
+
+ Test Files  5 passed (5)
+      Tests  65 passed (65)
+   Start at  02:00:53
+   Duration  86.32s (transform 4.42s, setup 111ms, collect 15.78s, tests 67.41s, environment 1ms, prepare 1.18s)
+

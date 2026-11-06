@@ -64,7 +64,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
   // Prévia UI/UX — checkout em "modo foco": só a marca e a garantia de compra segura. Sem menu, busca, categorias
   // nem rodapé completo (menos saídas no momento de pagar). "Voltar ao carrinho" continua dentro do próprio checkout.
   if (pathname.startsWith("/checkout")) return (<header className="sticky top-0 z-40 border-b border-st-line">
-    <div aria-hidden className="absolute inset-0 -z-10 bg-st-surface/85 backdrop-blur-md supports-[backdrop-filter]:bg-st-surface/75" />
+    <div aria-hidden className="absolute inset-0 -z-10 bg-st-surface" />
     <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-st-ink focus:px-4 focus:py-2 focus:text-st-bg">Ir para o conteúdo</a>
     <div className="mx-auto flex h-16 w-full max-w-[72rem] items-center justify-between gap-3 px-4">
       <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg" aria-label={`${name} — início`}><BrandLogo variant="compacta" className="h-7 w-auto md:h-8" /></Link>
@@ -73,10 +73,11 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
     <div className="st-rgb-line opacity-70" aria-hidden />
   </header>);
 
-  // O desfoque fica numa camada de fundo: `backdrop-filter` no próprio header prenderia o véu `fixed` do menu ao header.
+  // Fundo OPACO numa camada própria (R-212: o translúcido deixava o texto da página aparecer por trás ao rolar). Se voltar a ter
+  // desfoque, fica nesta camada: `backdrop-filter` no próprio header prenderia o véu `fixed` do menu ao header.
   return (<header className="sticky top-0 z-40 border-b border-st-line">
     {open && <button type="button" aria-label="Fechar menu" tabIndex={-1} className="fixed inset-0 -z-10 cursor-default bg-black/30 lg:hidden" onClick={() => setOpen(false)} />}
-    <div aria-hidden className="absolute inset-0 -z-10 bg-st-surface/85 backdrop-blur-md supports-[backdrop-filter]:bg-st-surface/75" />
+    <div aria-hidden className="absolute inset-0 -z-10 bg-st-surface" />
     <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-st-ink focus:px-4 focus:py-2 focus:text-st-bg">Ir para o conteúdo</a>
 
     <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 md:px-6 lg:gap-6 lg:px-8">

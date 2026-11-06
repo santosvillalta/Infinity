@@ -11,7 +11,7 @@ import { getProductSummary } from "@/modules/insights/insights.service";
 import { listCategories } from "@/modules/categories/categories.service";
 import { listBrands } from "@/modules/brands/brands.service";
 import { getStock, listMovements } from "@/modules/inventory/inventory.service";
-import { productStatusLabels } from "@config/labels";
+import { movementTypeLabels, productStatusLabels } from "@config/labels";
 import { Feedback, PageHeader, Section, StatusBadge, Button, ButtonLink, Input, Select, Textarea, FieldLabel, Card, Badge, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ConfirmButton } from "@/components/admin/confirm-button";
@@ -251,7 +251,6 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
 async function EstoqueTab({ productId, kind, stockMin, canAdjust, user, H }: { productId: string; kind: string; stockMin: number; canAdjust: boolean; user: Parameters<typeof listMovements>[0]; H: () => React.ReactNode }) {
   const [s, movs] = await Promise.all([getStock(productId), listMovements(user, productId, 15)]);
   const derivado = s.source === "from_components";
-  const TIPO: Record<string, string> = { in_: "Entrada", out: "Saída", adjustment: "Ajuste", loss: "Perda", return_: "Devolução", sale: "Venda", cancellation: "Cancelamento de venda", inventory_count: "Contagem", bundle_assembly: "Montagem de kit" };
   return (<>
     <div className="grid gap-3 sm:grid-cols-4">
       {[["Em estoque", s.onHand], ["Reservado para pedidos", s.reserved], ["Disponível para vender", s.available], ["Alerta abaixo de", stockMin]].map(([l, v]) => (
@@ -276,7 +275,7 @@ async function EstoqueTab({ productId, kind, stockMin, canAdjust, user, H }: { p
         <THead><TH>Quando</TH><TH>Tipo</TH><TH>Quantidade</TH><TH>Motivo</TH></THead>
         <TBody>{movs.map((m) => (<TR key={m.id}>
           <TD label="Quando"><span className="text-xs">{m.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
-          <TD label="Tipo">{TIPO[m.type] ?? "Movimento"}</TD>
+          <TD label="Tipo">{movementTypeLabels[m.type] ?? "Movimento"}</TD>
           <TD label="Quantidade"><span className={m.quantity < 0 ? "text-red-700" : "text-emerald-700"}>{m.quantity > 0 ? "+" : ""}{m.quantity}</span></TD>
           <TD label="Motivo"><span className="text-xs">{m.note ?? "—"}</span></TD></TR>))}</TBody>
       </DataTable>

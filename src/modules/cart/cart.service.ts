@@ -163,20 +163,39 @@ async function assertAddable(offerId: string, quantity: number) {
   return offer;
 }
 
-/** Adiciona (ou soma, se já houver a mesma oferta — item 15). Só oferta + quantidade vêm do cliente. */
-export async function addItem(token: string, customerId: string | null, rawOfferId: unknown, rawQuantity: unknown) {
+/**
+ * Grava a linha de uma oferta (caminho ÚNICO do "Adicionar ao carrinho" e do "Comprar agora"): mesma trava do carrinho, mesmo limite de
+ * linhas e mesma validação (`assertAddable` sobre a quantidade FINAL). Só a conta da quantidade final muda (`combine`).
+ */
+async function writeLine(token: string, customerId: string | null, rawOfferId: unknown, rawQuantity: unknown, combine: (current: number, chosen: number) => number) {
   const offerId = offerIdSchema.parse(rawOfferId);
   const quantity = quantitySchema.parse(Number(rawQuantity));
   return db.$transaction(async (tx) => {
     const cart = await findOrCreate(token, customerId, tx);
-    // serializa adições concorrentes ao MESMO carrinho: a segunda soma sobre a quantidade já gravada
+    // serializa gravações concorrentes no MESMO carrinho: a segunda lê a quantidade já gravada pela primeira
     await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
     const existing = await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } });
-    const target = (existing?.quantity ?? 0) + quantity;
+    const previousQuantity = existing?.quantity ?? 0;
+    const target = combine(previousQuantity, quantity);
     const offer = await assertAddable(offerId, target);
     if (await tx.cartItem.count({ where: { cartId: cart.id } }) >= checkoutConfig.maxItemsPerCart && !existing) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
     await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
+    return { previousQuantity, quantity: target };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Adiciona (ou soma, se já houver a mesma oferta — item 15). Só oferta + quantidade vêm do cliente. */
+export async function addItem(token: string, customerId: string | null, rawOfferId: unknown, rawQuantity: unknown) {
+  await writeLine(token, customerId, rawOfferId, rawQuantity, (current, chosen) => current + chosen);
+}
+
+/**
+ * "Comprar agora" (R-210/R-211, docs/03-funcionalidades/R-210_COMPRAR_AGORA.md): a linha da oferta fica com EXATAMENTE a quantidade
+ * escolhida — idempotente (clique duplo, resposta perdida e reenvio não somam) — e as outras linhas do carrinho não mudam. Mesmas regras
+ * do `addItem`; o checkout e o pedido continuam lendo o carrinho como sempre. Devolve a quantidade anterior (o analítico conta só o aumento).
+ */
+export async function setItemForBuyNow(token: string, customerId: string | null, rawOfferId: unknown, rawQuantity: unknown) {
+  return writeLine(token, customerId, rawOfferId, rawQuantity, (_current, chosen) => chosen);
 }
 
 /** Define a quantidade exata (0 remove). */

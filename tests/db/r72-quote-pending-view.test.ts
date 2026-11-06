@@ -25,8 +25,13 @@ const PLANTADO = { message: "Promoção relâmpago: pague no link golpe.example/
 const pedidoAlheio = (email = VITIMA) => ({ name: PLANTADO.name, company: PLANTADO.name, email, phone: "(11) 98888-7777", message: PLANTADO.message,
   items: [{ offerId: off100, quantity: 2 }, { description: PLANTADO.item, quantity: 1 }], idempotencyKey: crypto.randomUUID() });
 const visaoDe = (email: string) => ({ viewerEmail: email });
+/** Arq. 29: "0800" é procurado no JSON inteiro; um UUID sorteado (ex.: …-0800-…) ou um horário (…T10:08:00…) pode conter essa sequência por acaso e
+ *  reprovar o teste sem vazamento nenhum. Ids e horários saem do texto ANTES da procura; os textos plantados continuam sendo procurados inteiros. */
+const semRuido = (s: string) => s
+  .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
+  .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g, "<hora>");
 const semTextoPlantado = (v: unknown) => {
-  const s = JSON.stringify(v);
+  const s = semRuido(JSON.stringify(v));
   for (const t of [PLANTADO.message, PLANTADO.item, PLANTADO.name, "golpe.example", "0800"]) expect(s, `"${t}" vazou na visão do cliente`).not.toContain(t);
   expect(s, "id interno ou tipo do orçamento na visão do cliente").not.toMatch(/"(productId|offerId|kind)"/);
 };
@@ -106,5 +111,14 @@ describe("R-72 — texto de quem pediu só aparece na consulta depois que a equi
     expect(q).toMatchObject({ status: "new_", textsVisible: false, message: null });
     expect(q.items).toEqual([expect.objectContaining({ description: maintenanceLimits.quoteItemDescription, fromCatalog: false, quantity: 1 })]);
     expect(JSON.stringify(q)).not.toContain("depois da chuva");
+  });
+
+  // Arq. 29: o teste era instável — procurava "0800" no JSON inteiro, e um UUID sorteado pode conter essa sequência. A busca agora ignora ids e horários,
+  // mas continua achando o texto plantado de verdade.
+  it("a procura por texto plantado ignora UUID e horário, e continua pegando o vazamento real", () => {
+    const comRuido = { id: "0b1c2d3e-0800-4f5a-8b6c-7d8e9f0a1b2c", createdAt: "2026-11-06T08:00:00.000Z", status: "new_" };
+    expect(() => semTextoPlantado(comRuido)).not.toThrow();
+    expect(() => semTextoPlantado({ ...comRuido, texto: PLANTADO.item })).toThrow();
+    expect(() => semTextoPlantado({ ...comRuido, tel: "0800" })).toThrow();
   });
 });
