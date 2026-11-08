@@ -40,7 +40,7 @@ function Ext({ href, className, children }: { href: string; className: string; c
  * O fluxo de pedir avaliação continua o mesmo (`MaintenanceWizard`, `#solicitar`), assim como o WhatsApp e o "Acompanhar solicitação".
  */
 export default async function MaintenancePage() {
-  const [contact, published, pk] = await Promise.all([storeContact(), listPublishedCases(), getPublicMaintenancePlans()]);
+  const [contact, published, pk] = await Promise.all([storeContact(), listPublishedCases(undefined, { maintenance: true }), getPublicMaintenancePlans()]);
   const faq = maintenanceFaq(pk);
   const freqs = [...new Set(pk.plans.map((p) => p.frequency))];
   const WAY_ICON = [Wrench, Truck, Check];
@@ -187,6 +187,7 @@ export default async function MaintenancePage() {
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0">
         {cases.items.map((c) => <li key={c.key} className="w-[84%] shrink-0 snap-start sm:w-[60%] md:w-auto"><PortfolioCard item={c} /></li>)}
       </ul>
+      {!cases.demo && <Link href="/trabalhos" className="ui-link mt-5 inline-flex min-h-11 items-center gap-1.5 font-semibold">Ver todos os trabalhos, inclusive instalações<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
     </section>}
 
     {/* ===== 8. Fluxo guiado (o de hoje, sem mudança) ===== */}

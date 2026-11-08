@@ -2,7 +2,8 @@ import { Play } from "lucide-react";
 import { cn } from "./ui/cn";
 
 /** Endereço da foto/vídeo/capa no PAINEL (rota protegida: `portfolio.write`, `no-store`; rascunho também). A chave do arquivo nunca vem à tela. */
-export const adminMediaUrl = (id: string, poster = false) => `/admin/trabalhos/midia/${id}${poster ? "?v=capa" : ""}`;
+/** `rev` (só na capa) = versão da capa: trocar a capa muda o endereço e a tela mostra a nova na hora. */
+export const adminMediaUrl = (id: string, poster = false, rev?: string | null) => `/admin/trabalhos/midia/${id}${poster ? `?v=capa${rev ? `&c=${rev}` : ""}` : ""}`;
 
 type Cover = { id: string; video: boolean } | null;
 

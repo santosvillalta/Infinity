@@ -503,6 +503,8 @@ export function composeSitemap({ products, categories, institutional, portfolio 
     { url: absoluteUrl("/"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/c"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/manutencao"), changeFrequency: "monthly", priority: 0.7 },   // 24A.4 — página pública de manutenção
+    // Trabalhos (instalação, manutenção e outros — TRABALHOS_E_MANUTENCAO.md §12): data = o trabalho publicado mais recente
+    { url: absoluteUrl("/trabalhos"), ...(newest(portfolio.map((c) => c.updatedAt)) ? { lastModified: newest(portfolio.map((c) => c.updatedAt)) } : {}), changeFrequency: "weekly", priority: 0.6 },
     ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products.map((p) => {
       const images = (p.images ?? []).map((i) => sitemapImageUrl(i.url)).filter((u): u is string => u !== null);

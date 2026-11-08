@@ -17,8 +17,11 @@ export function buildSecurityHeaders(opts: { siteUrl: string; s3PublicUrl?: stri
     "style-src 'self' 'unsafe-inline' https://sdk.mercadopago.com",
     `img-src 'self' data: blob:${s3 ? ` ${s3}` : ""} ${mp}`,
     "font-src 'self' data:",
-    // vídeos dos Trabalhos (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §4.5): só da própria rota — já valia pelo default-src; fica escrito
-    "media-src 'self'",
+    // vídeos dos Trabalhos (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §4.5): só da própria rota — nunca de fora nem do S3.
+    // `blob:` (§12): o vídeo que o dono ESCOLHE no aparelho é aberto no painel por `URL.createObjectURL` para tirar a capa e para
+    // "escolher o quadro". Sem isto o navegador recusava o vídeo e a capa automática NUNCA funcionava (o dono tirava print).
+    // `blob:` só nasce de script da própria página (mesma origem) — o mesmo que o `img-src` já aceita para as fotos comprimidas.
+    "media-src 'self' blob:",
     `connect-src 'self' https://api.mercadopago.com ${mp}`,
     `frame-src ${mp}`,
     "frame-ancestors 'none'",

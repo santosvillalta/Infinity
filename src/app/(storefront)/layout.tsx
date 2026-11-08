@@ -19,7 +19,7 @@ import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 /** Só rotas que existem. "Portfólio" entra quando houver página própria (hoje não há). */
 const FOOTER_GROUPS = [
   { title: "Comprar", links: [{ href: "/c", label: "Produtos" }, { href: "/#categorias", label: "Categorias" }, { href: "/carrinho", label: "Carrinho" }] },
-  { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/orcamento", label: "Orçamento" }] },
+  { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/trabalhos", label: "Trabalhos" }, { href: "/orcamento", label: "Orçamento" }] },
   { title: "Cliente", links: [{ href: "/minha-conta", label: "Minha conta" }, { href: "/meus-pedidos", label: "Meus pedidos" }, { href: "/orcamento?acompanhar=1", label: "Acompanhar orçamento" }, { href: "/institucional/contato", label: "Atendimento" }] },
   { title: "Infinity", links: [{ href: "/institucional/sobre", label: "Sobre" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/garantia", label: "Garantia" }] },
   { title: "Políticas", links: [{ href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/termos", label: "Termos de uso" }] },

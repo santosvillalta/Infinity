@@ -1,0 +1,28 @@
+# DEPOIS — testes do Arquiteto 30 (tipos de serviço editáveis, capa do vídeo, /trabalhos, SEO, CSP) — banco _test local
+# 2026-11-08T15:53Z · branch claude/arq30-trabalhos-instalacao
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (75 tests) 203ms
+ ✓ src/modules/seo/__tests__/merchant-feed.test.ts (41 tests) 31ms
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 705ms
+ ✓ tests/db/portfolio-kinds-poster.test.ts (15 tests) 9586ms
+ ✓ tests/db/portfolio.test.ts (20 tests) 5849ms
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts (21 tests) 144ms
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts (12 tests) 27ms
+ ✓ tests/db/portfolio-upload-route.test.ts (8 tests) 2722ms
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 16ms
+ ✓ tests/db/portfolio-public.test.ts (4 tests) 3014ms
+ ✓ src/components/store/__tests__/home-content.test.ts (10 tests) 9ms
+ ✓ config/__tests__/portfolio-kinds.test.ts (6 tests) 12ms
+ ✓ src/components/admin/__tests__/video-poster.test.ts (5 tests) 10ms
+ ✓ src/modules/seo/__tests__/title-sources-cache.test.ts (4 tests) 5ms
+ Test Files  14 passed (14)
+      Tests  267 passed (267)
+
+## CSP (tests/db/ops.test.ts, só o teste dos cabeçalhos)
+      Tests  1 passed | 16 skipped (17)
+
+## E2E (Google Chrome + Chromium do Playwright sem H.264), loja local com build de produção e banco _test — 2026-11-08T16:20Z
+  ok trabalhos-sem-h264: navegador que NÃO abre o vídeo: pede o quadro ou uma foto — nunca print — e envia uma vez
+  ok trabalhos: computador e celular — instalação + vídeo sem capa manual → capa automática (não preta); trocar capa por um quadro
+  ok trabalhos: loja — /trabalhos com filtro por tipo; /manutencao sem a instalação; página do trabalho com os nomes do tipo
+  ok trabalhos: computador e celular — tipos editáveis: criar, renomear, duplicado recusado, vira opção, desativar, excluir sem uso
+  6 passed

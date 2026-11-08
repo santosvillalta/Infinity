@@ -16,16 +16,19 @@ import { slugify } from "@/lib/slug";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
-import { PORTFOLIO_KINDS, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits as L, type PortfolioPhaseCode } from "@config/portfolio";
-import type { PortfolioUpload } from "./media-validate";
-import { mediaSource, posterType } from "./portfolio-files";
+import { PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioKindLimits, portfolioLimits as L, type PortfolioPhaseCode } from "@config/portfolio";
+import { assertCaseKind } from "./portfolio-kinds.service";
+import type { PortfolioImage, PortfolioUpload } from "./media-validate";
+import { mediaSource, posterRev, posterType } from "./portfolio-files";
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 const PERM = "portfolio.write" as const;
-const LABEL: Record<string, string> = { panelType: "Tipo de painel", kind: "Modalidade", problem: "Problema encontrado", solution: "Solução aplicada", alt: "Descrição", version: "Versão" };
+/** nome do campo na mensagem (os dois textos mudam de nome com o tipo; a mensagem cita os dois jeitos) */
+const LABEL: Record<string, string> = { panelType: "Tipo de painel", kind: "Tipo de serviço", problem: "Problema / o que o cliente precisava",
+  solution: "Solução / o que foi feito", alt: "Descrição", version: "Versão" };
 const text = (max: number) => z.string().trim().min(1, "preencha este campo.").max(max, `use até ${max} caracteres.`);
 const caseSchema = z.object({
-  panelType: text(L.text.panelType), kind: z.enum(PORTFOLIO_KINDS, { message: "escolha Reparo avulso ou Manutenção preventiva." }),
+  panelType: text(L.text.panelType), kind: z.string({ message: "escolha um dos tipos da lista." }).trim().min(1, "escolha um dos tipos da lista.").max(portfolioKindLimits.codeMax, "escolha um dos tipos da lista."),
   problem: text(L.text.problem), solution: text(L.text.solution),
 });
 const uuid = z.string().uuid();
@@ -56,12 +59,12 @@ export async function listCasesForAdmin(user: SessionUser, filter: "all" | "publ
   requirePermission(user, PERM);
   const rows = await db.portfolioCase.findMany({
     where: filter === "all" ? {} : { status: filter }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, slug: true, panelType: true, kind: true, problem: true, status: true, sortOrder: true, updatedAt: true,
+    select: { id: true, slug: true, panelType: true, kind: true, kindRef: { select: { name: true } }, problem: true, status: true, sortOrder: true, updatedAt: true,
       media: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, phase: true, contentType: true } } },
   });
-  return rows.map(({ media, ...c }) => {
+  return rows.map(({ media, kindRef, ...c }) => {
     const first = (p: PortfolioPhaseCode) => { const m = media.find((x) => x.phase === p); return m ? { id: m.id, video: m.contentType === "video/mp4" } : null; };
-    return { ...c, photos: media.filter((m) => m.contentType !== "video/mp4").length, videos: media.filter((m) => m.contentType === "video/mp4").length,
+    return { ...c, kindName: kindRef.name, photos: media.filter((m) => m.contentType !== "video/mp4").length, videos: media.filter((m) => m.contentType === "video/mp4").length,
       cover: { before: first("before"), after: first("after") } };
   });
 }
@@ -69,10 +72,11 @@ export async function listCasesForAdmin(user: SessionUser, filter: "all" | "publ
 export async function getCaseForAdmin(user: SessionUser, caseId: string) {
   requirePermission(user, PERM);
   const c = await db.portfolioCase.findUnique({ where: { id: id(caseId, "Trabalho") },
-    select: { id: true, slug: true, panelType: true, kind: true, problem: true, solution: true, status: true, sortOrder: true, publishedAt: true, version: true, updatedAt: true,
-      media: { select: { id: true, phase: true, contentType: true, bytes: true, posterBytes: true, width: true, height: true, durationMs: true, alt: true, sortOrder: true, createdAt: true } } } });
+    select: { id: true, slug: true, panelType: true, kind: true, kindRef: { select: { code: true, name: true, maintenance: true, active: true } }, problem: true, solution: true, status: true, sortOrder: true, publishedAt: true, version: true, updatedAt: true,
+      media: { select: { id: true, phase: true, contentType: true, bytes: true, posterBytes: true, posterKey: true, width: true, height: true, durationMs: true, alt: true, sortOrder: true, createdAt: true } } } });
   if (!c) throw new NotFoundError("Trabalho");
-  const media = [...c.media].sort((a, b) => PORTFOLIO_PHASES.indexOf(a.phase as PortfolioPhaseCode) - PORTFOLIO_PHASES.indexOf(b.phase as PortfolioPhaseCode)
+  // a chave do arquivo não vai à tela: só a "versão" da capa, para o endereço mudar quando o dono troca a capa
+  const media = c.media.map(({ posterKey, ...m }) => ({ ...m, posterRev: posterKey ? posterRev(posterKey) : null })).sort((a, b) => PORTFOLIO_PHASES.indexOf(a.phase as PortfolioPhaseCode) - PORTFOLIO_PHASES.indexOf(b.phase as PortfolioPhaseCode)
     || a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime());
   return { ...c, media };
 }
@@ -90,6 +94,7 @@ export async function createCase(user: SessionUser, input: unknown) {
   const data = parse(caseSchema, input);
   return db.$transaction(async (tx) => {
     await lockQueue(tx, "order");
+    await assertCaseKind(tx, data.kind);                                         // tipo existente e ATIVO (§12)
     const last = await tx.portfolioCase.aggregate({ _max: { sortOrder: true } });
     const row = await tx.portfolioCase.create({ data: { ...data, slug: newSlug(data.panelType, data.problem), sortOrder: (last._max.sortOrder ?? -1) + 1, createdById: user.id, updatedById: user.id },
       select: { id: true, slug: true } });
@@ -107,6 +112,7 @@ export async function updateCase(user: SessionUser, caseId: string, input: unkno
   return db.$transaction(async (tx) => {
     const before = await tx.portfolioCase.findUnique({ where: { id: cid }, select: { panelType: true, kind: true, problem: true, solution: true, version: true, status: true } });
     if (!before) throw new NotFoundError("Trabalho");
+    await assertCaseKind(tx, data.kind, before.kind);                            // trocar de tipo: só para um ATIVO; manter um desativado pode
     if (before.status === "published" && !confirmPrivacy)
       throw new ValidationError("Este trabalho está publicado: o texto muda na loja na hora. Marque a confirmação de que ele não traz nome, cidade, contato nem outro dado do cliente.", "confirmPrivacy");
     const r = await tx.portfolioCase.updateMany({ where: { id: cid, version }, data: { ...data, version: { increment: 1 }, updatedById: user.id } });
@@ -278,6 +284,48 @@ export async function removeMedia(user: SessionUser, mediaId: string) {
     if (pending) await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.file_pending", entityType: "portfolio_media", entityId: mid, after: { key: pending } }, tx);
   });
   if (pending) throw new ValidationError("O arquivo foi removido, mas a capa do vídeo não pôde ser apagada do servidor agora. Ela ficou anotada para limpeza; avise o suporte.", "media");
+}
+
+/**
+ * TROCAR A CAPA de um vídeo já enviado (TRABALHOS_E_MANUTENCAO.md §12): um quadro do próprio vídeo, escolhido no painel, ou uma foto —
+ * sempre validada pelo CONTEÚDO antes de chegar aqui (`validatePortfolioPoster`). Mesmas regras do envio: só `portfolio.write`; trabalho
+ * PUBLICADO pede a confirmação de que não aparece cliente nem oficina (a capa vai à loja na hora — D-3); teto de espaço com a troca
+ * (nova − antiga). Ordem: grava a capa nova → troca a linha sob trava → apaga a antiga (3 tentativas; se falhar, fica anotada na
+ * auditoria `portfolio.media.file_pending`, como no remover). Falhou antes de trocar a linha = a capa nova sai do disco (nada órfão).
+ */
+export async function replacePoster(user: SessionUser, caseId: string, mediaId: string, input: { poster: PortfolioImage; confirmPrivacy?: boolean }) {
+  requirePermission(user, PERM);
+  const cid = id(caseId, "Trabalho"); const mid = id(mediaId, "Foto ou vídeo");
+  const storage = getPrivateFileStorage();
+  const key = `portfolio/${cid}/${randomUUID()}.${input.poster.ext}`;
+  await storage.put(key, input.poster.data);
+  let old = "";
+  try {
+    old = await db.$transaction(async (tx) => {
+      await lockQueue(tx, "media");
+      const { m, c } = await lockMedia(tx, mid);
+      if (m.caseId !== cid) throw new NotFoundError("Foto ou vídeo");
+      if (!m.posterKey) throw new ValidationError("Só vídeo tem capa.", "media");
+      const live = c.status === "published";
+      if (live && input.confirmPrivacy !== true)
+        throw new ValidationError("Este trabalho está publicado: a capa vai para a loja na hora. Marque a confirmação de que ela não mostra rosto, placa de carro, endereço nem dado do cliente (ou que o cliente autorizou) e não mostra a oficina.", "confirmPrivacy");
+      const before = await tx.portfolioMedia.findUniqueOrThrow({ where: { id: mid }, select: { posterBytes: true } });
+      const used = await tx.portfolioMedia.aggregate({ _sum: { bytes: true, posterBytes: true } });
+      if ((used._sum.bytes ?? 0) + (used._sum.posterBytes ?? 0) - (before.posterBytes ?? 0) + input.poster.data.length > L.totalMaxBytes)
+        throw new ValidationError(`O espaço para os trabalhos acabou (${Math.round(L.totalMaxBytes / 1024 / 1024)} MB). Apague fotos ou vídeos antigos.`, "file");
+      await tx.portfolioMedia.update({ where: { id: mid }, data: { posterKey: key, posterBytes: input.poster.data.length } });
+      await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.poster", entityType: "portfolio_media", entityId: mid,
+        before: { posterBytes: before.posterBytes }, after: { caseId: cid, posterBytes: input.poster.data.length, ...(live ? { confirmedNoClientData: true } : {}) } }, tx);
+      return m.posterKey;
+    });
+  } catch (e) {
+    await storage.delete(key).catch(() => undefined);                           // nada órfão
+    throw e;
+  }
+  let removed = false;
+  for (let i = 0; i < 3 && !removed; i++) removed = await storage.remove(old).then(() => true, () => false);
+  if (!removed) await audit({ actorType: "user", actorId: user.id, action: "portfolio.media.file_pending", entityType: "portfolio_media", entityId: mid, after: { key: old } });
+  return { id: mid, oldPosterPending: !removed };
 }
 
 export async function updateMedia(user: SessionUser, mediaId: string, input: unknown) {

@@ -11,7 +11,7 @@ import { SafeImg } from "@/components/store/safe-img";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { portfolioCaseView } from "@/components/store/home-content";
 import { MAINTENANCE_WHATSAPP } from "@config/maintenance-page";
-import { PORTFOLIO_KIND_LABEL, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES } from "@config/portfolio";
+import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES } from "@config/portfolio";
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 type Props = { params: Promise<{ slug: string }> };
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props) {
   if (!c) return { title: "Trabalho não encontrado", robots: { index: false, follow: false } };
   const cover = c.media.find((m) => m.phase === "after" && !m.video) ?? c.media.find((m) => !m.video);
   return pageMetadata({ title: `${c.panelType} — antes e depois`, path: `/manutencao/trabalhos/${c.slug}`, index: true,
-    description: `${PORTFOLIO_KIND_LABEL[c.kind]}. Problema: ${c.problem} Solução: ${c.solution}`,
+    description: `${c.kind.name}. ${kindText(c.kind).problemShort}: ${c.problem} ${kindText(c.kind).solutionShort}: ${c.solution}`,
     ...(cover ? { images: [{ url: cover.src, alt: cover.alt }] } : {}) });
 }
 
@@ -36,25 +36,30 @@ function Media({ m }: { m: PublicMedia }) {
   </figure>);
 }
 
-/** Página de um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.4): problema, solução, antes e depois, chamada e outros trabalhos. */
+/**
+ * Página de um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.4 e §12): os dois textos com os nomes do TIPO (problema/solução
+ * ou necessidade/o que foi feito), antes e depois, chamada e outros trabalhos. O endereço continua em /manutencao/trabalhos/ (já indexado);
+ * a trilha passa por "Trabalhos" (/trabalhos), que reúne todos os tipos.
+ */
 export default async function PortfolioCasePage({ params }: Props) {
   const c = await getPublishedCase((await params).slug);
   if (!c) notFound();
   const [contact, others] = await Promise.all([storeContact(), listPublishedCases(4)]);   // 3 outros + este, no máximo
   const more = others.filter((o) => o.id !== c.id).slice(0, 3).map(portfolioCaseView);
   const path = `/manutencao/trabalhos/${c.slug}`;
+  const kt = kindText(c.kind);
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
-    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Manutenção", path: "/manutencao" }, { name: c.panelType, path }])} />
+    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Trabalhos", path: "/trabalhos" }, { name: c.panelType, path }])} />
     <nav aria-label="Trilha de navegação" className="pt-6 text-sm text-st-muted">
       <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden>›</li>
-        <li><Link href="/manutencao" className="ui-link">Manutenção</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">Trabalho</li></ol>
+        <li><Link href="/trabalhos" className="ui-link">Trabalhos</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">Trabalho</li></ol>
     </nav>
     <header className="max-w-3xl pt-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{PORTFOLIO_KIND_LABEL[c.kind]}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{c.kind.name}</p>
       <h1 className="mt-2 text-balance text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">{c.panelType}</h1>
     </header>
     <div className="mt-5 grid gap-3.5 md:grid-cols-2">
-      {[["Problema encontrado", c.problem], ["Solução aplicada", c.solution]].map(([t, v]) => (
+      {[[kt.problem, c.problem], [kt.solution, c.solution]].map(([t, v]) => (
         <section key={t} className="rounded-2xl border border-st-line bg-st-surface p-5"><h2 className="text-xs font-bold uppercase tracking-[0.1em] text-st-muted">{t}</h2>
           <p className="mt-2 leading-relaxed">{v}</p></section>))}
     </div>

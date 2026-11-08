@@ -54,10 +54,10 @@ describe("Home — card real → tile", () => {
 
 describe("Trabalhos publicados → card", () => {
   const m = (video = false) => ({ src: "/manutencao/trabalhos/midia/x", poster: video ? "/manutencao/trabalhos/midia/x?v=capa" : null, video, alt: "a", width: 4, height: 3, durationMs: video ? 12_000 : null });
-  const base = { id: "c1", slug: "painel-p10-abc123", panelType: "Painel P10", problem: "p", solution: "s", kind: "repair" as const };
+  const base = { id: "c1", slug: "painel-p10-abc123", panelType: "Painel P10", problem: "p", solution: "s", kind: { code: "repair", name: "Reparo", maintenance: true } };
   it("leva à página do trabalho e conta o que existe além das duas capas", () => {
     const v = portfolioCaseView({ ...base, before: m(), after: m(true), photos: 4, videos: 2 });
-    expect(v).toMatchObject({ key: "c1", href: "/manutencao/trabalhos/painel-p10-abc123", kind: "repair", more: "+3 fotos · 1 vídeo" });
+    expect(v).toMatchObject({ key: "c1", href: "/manutencao/trabalhos/painel-p10-abc123", kind: { code: "repair", name: "Reparo", maintenance: true }, more: "+3 fotos · 1 vídeo" });
     expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 2, videos: 0 }).more).toBeNull();
     expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 3, videos: 1 }).more).toBe("+1 foto · 1 vídeo");
     expect(portfolioCaseView({ ...base, before: m(), after: m(), photos: 2, videos: 2 }).more).toBe("+2 vídeos");

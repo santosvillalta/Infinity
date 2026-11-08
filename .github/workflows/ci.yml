@@ -100,6 +100,10 @@ jobs:
       - name: Build de produção (sem acesso ao banco)
         run: DATABASE_URL=postgresql://nobody:nobody@127.0.0.1:1/none pnpm build
       - run: pnpm exec playwright install --with-deps chromium
+      # E2E de Trabalhos (tests/e2e/trabalhos.spec.ts — TRABALHOS_E_MANUTENCAO.md §12): o vídeo é H.264, que o Chromium do Playwright
+      # não abre; o spec usa o Google Chrome. O runner do GitHub já tem; o do PC (scripts/ci-runner) recebe pela instalação oficial.
+      - name: Google Chrome para o E2E de vídeo
+        run: command -v google-chrome >/dev/null || pnpm exec playwright install --with-deps chrome
       - name: E2E contra o build de produção (suítes main + endereco + checkout-pro, banco e fixtures recriados por suíte)
         id: e2e
         run: pnpm test:e2e

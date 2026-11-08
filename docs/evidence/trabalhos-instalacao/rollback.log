@@ -1,0 +1,91 @@
+# Ensaio do rollback de 20261106120000_portfolio_kinds (tipos de serviço editáveis) — banco descartável infinity_arq30_rb_test (Postgres 16, contêiner local)
+# 2026-11-08T15:54Z · branch claude/arq30-trabalhos-instalacao
+
+## 1. banco novo + todas as migrations (inclui a nova)
+NOTICE:  database "infinity_arq30_rb_test" does not exist, skipping
+58 migrations found in prisma/migrations
+Applying migration `20261106120000_portfolio_kinds`
+  └─ 20261106120000_portfolio_kinds/
+All migrations have been successfully applied.
+
+## 2. os 4 tipos iniciais; um tipo criado pelo dono; trabalhos de cada tipo; travas do banco
+     code     |     name      | sort_order | active | maintenance 
+--------------+---------------+------------+--------+-------------
+ repair       | Reparo        |          0 | t      | t
+ preventive   | Preventiva    |          1 | t      | t
+ installation | Instalação    |          2 | t      | f
+ other        | Outro serviço |          3 | t      | f
+(4 rows)
+
+INSERT 0 1
+INSERT 0 4
+ERROR:  insert or update on table "portfolio_cases" violates foreign key constraint "portfolio_cases_kind_fkey"
+DETAIL:  Key (kind)=(bogus) is not present in table "portfolio_kinds".
+ERROR:  duplicate key value violates unique constraint "portfolio_kinds_name_ci_key"
+DETAIL:  Key (lower(btrim(name)))=(instalação) already exists.
+ERROR:  new row for relation "portfolio_kinds" violates check constraint "portfolio_kinds_name_check"
+DETAIL:  Failing row contains (vazio,    , 0, t, f, 2026-11-08 15:55:02.740728+00, 2026-11-08 15:55:02.740728+00).
+ERROR:  update or delete on table "portfolio_kinds" violates foreign key constraint "portfolio_cases_kind_fkey" on table "portfolio_cases"
+DETAIL:  Key (code)=(installation) is still referenced from table "portfolio_cases".
+  slug  |        kind         
+--------+---------------------
+ inst-c | installation
+ loc-d  | locacao-para-evento
+ prev-b | preventive
+ rep-a  | repair
+(4 rows)
+
+
+## 3. rollback (docs/rollback/20261106120000_portfolio_kinds.down.sql)
+BEGIN
+INSERT 0 2
+UPDATE 2
+ALTER TABLE
+DROP INDEX
+ALTER TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+  slug  |    kind    | version 
+--------+------------+---------
+ inst-c | repair     |       2
+ loc-d  | repair     |       2
+ prev-b | preventive |       1
+ rep-a  | repair     |       1
+(4 rows)
+
+         action          |             before              
+-------------------------+---------------------------------
+ portfolio.kind.rollback | {"kind": "installation"}
+ portfolio.kind.rollback | {"kind": "locacao-para-evento"}
+(2 rows)
+
+ tabela_tipos | migracao_registrada 
+--------------+---------------------
+              |                   0
+(1 row)
+
+ERROR:  new row for relation "portfolio_cases" violates check constraint "portfolio_cases_kind_check"
+DETAIL:  Failing row contains (49358955-38df-4f70-be35-46cd1d03c84e, inst-f, Painel F, installation, p, s, draft, 0, null, 1, null, null, 2026-11-08 15:55:03.940173+00, 2026-11-08 15:55:03.940173+00).
+
+## 4. reaplicar (deploy de novo) — a tabela volta com os 4 tipos e os trabalhos continuam válidos
+Applying migration `20261106120000_portfolio_kinds`
+  └─ 20261106120000_portfolio_kinds/
+All migrations have been successfully applied.
+     code     |     name      
+--------------+---------------
+ repair       | Reparo
+ preventive   | Preventiva
+ installation | Instalação
+ other        | Outro serviço
+(4 rows)
+
+  slug  |    kind    
+--------+------------
+ inst-c | repair
+ loc-d  | repair
+ prev-b | preventive
+ rep-a  | repair
+(4 rows)
+
+# fim

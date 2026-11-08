@@ -165,8 +165,11 @@ export default async function HomePage() {
 
     {/* ===== 6. Portfólio: os Trabalhos publicados no painel (até 3, na ordem do painel) ===== */}
     {cases && <section id="portfolio" aria-labelledby="portfolio-titulo" className={`${CONTAINER} scroll-mt-40 pt-14 md:pt-20`}>
-      <SectionHead id="portfolio-titulo" eyebrow="Portfólio" title="Trabalhos de manutenção" text="Antes e depois de painéis consertados pela Infinity."
-        action={cases.demo ? undefined : { href: "/manutencao#trabalhos", label: "Ver todos os trabalhos" }} />
+      {/* só manutenção publicada = o texto de sempre; com instalação/outro serviço, o texto fala de todos (nunca promete o que não há) */}
+      <SectionHead id="portfolio-titulo" eyebrow="Portfólio" {...(published.every((c) => c.kind.maintenance)
+        ? { title: "Trabalhos de manutenção", text: "Antes e depois de painéis consertados pela Infinity." }
+        : { title: "Trabalhos da Infinity", text: "Antes e depois de painéis instalados e consertados pela Infinity." })}
+        action={cases.demo ? undefined : { href: "/trabalhos", label: "Ver todos os trabalhos" }} />
       {cases.demo && <DemoNotice>Estrutura de exemplo — ilustrações, não são trabalhos reais; só em desenvolvimento</DemoNotice>}
       {/* celular: trilho com rolagem lateral (sem depender de hover); desktop: grade de 3 */}
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">

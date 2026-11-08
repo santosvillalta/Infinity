@@ -3,8 +3,13 @@ import { ArrowRight, Play } from "lucide-react";
 import { LedPanelArt } from "./led-panel-art";
 import { SafeImg } from "./safe-img";
 import type { PortfolioCase, PortfolioMediaView } from "./home-content";
+import { kindText } from "@config/portfolio";
 
-const KIND = { repair: "Reparo", preventive: "Preventiva" } as const;
+/** Cor do selo dos tipos iniciais (texto ≥ 4,5:1 no claro e no escuro); tipo criado pelo dono = selo neutro. */
+const KIND_TONE: Record<string, string> = {
+  preventive: "bg-[#19c37d]/15 text-[#0f7a4f] dark:text-[#5fe0a5]",
+  installation: "bg-[#3b82f6]/15 text-[#1d4ed8] dark:text-[#93c5fd]",
+};
 
 /** Um lado do card: a foto (ou a capa do vídeo, com ▶ e a duração). Sem foto, ou se ela não carregar: a ilustração (marcada no card). */
 export function PortfolioSide({ id, media, label, diagnostic, eager = false }: { id: string; media: PortfolioMediaView | null | undefined; label: string; diagnostic: boolean;
@@ -19,9 +24,11 @@ export function PortfolioSide({ id, media, label, diagnostic, eager = false }: {
   </div>);
 }
 
-/** Card de trabalho de manutenção: antes/depois + modalidade, tipo de painel, problema e solução; leva à página do trabalho.
+/** Card de trabalho (manutenção, instalação ou outro serviço): antes/depois + tipo de serviço, tipo de painel e os dois textos com os nomes
+ *  do tipo (problema/solução ou necessidade/o que foi feito — config/portfolio.ts); leva à página do trabalho.
  *  Sem foto real, mostra ILUSTRAÇÃO (marcada como tal) — nunca uma imagem apresentada como trabalho realizado. */
 export function PortfolioCard({ item }: { item: PortfolioCase }) {
+  const kt = kindText(item.kind);
   const body = (<>
     <div className="relative grid grid-cols-2 gap-px overflow-hidden rounded-t-[inherit] bg-st-line">
       <PortfolioSide id={`${item.key}-antes`} media={item.before} label="Antes" diagnostic />
@@ -30,12 +37,12 @@ export function PortfolioCard({ item }: { item: PortfolioCase }) {
     </div>
     <div className="flex flex-1 flex-col p-5">
       <p className="flex flex-wrap items-center gap-2">
-        {item.kind && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${item.kind === "preventive" ? "bg-[#19c37d]/15 text-[#0f7a4f] dark:text-[#5fe0a5]" : "bg-st-soft"}`}>{KIND[item.kind]}</span>}
+        {item.kind && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${KIND_TONE[item.kind.code] ?? "bg-st-soft"}`}>{item.kind.name}</span>}
         <span className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{item.panelType}</span>
       </p>
       <dl className="mt-3 grid gap-2 text-[0.93rem]">
-        <div><dt className="inline font-medium">Problema: </dt><dd className="inline text-st-muted">{item.problem}</dd></div>
-        <div><dt className="inline font-medium">Solução: </dt><dd className="inline text-st-muted">{item.solution}</dd></div>
+        <div><dt className="inline font-medium">{kt.problemShort}: </dt><dd className="inline text-st-muted">{item.problem}</dd></div>
+        <div><dt className="inline font-medium">{kt.solutionShort}: </dt><dd className="inline text-st-muted">{item.solution}</dd></div>
       </dl>
       {item.more && <p className="mt-3 text-sm text-st-muted">{item.more}</p>}
       <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold">

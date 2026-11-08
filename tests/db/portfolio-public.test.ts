@@ -39,10 +39,10 @@ describe("leitura pública dos Trabalhos", () => {
     const list = await listPublishedCases();
     expect(list.map((c) => c.slug)).toEqual([pub.slug]);
     const c = list[0];
-    expect(c).toMatchObject({ panelType: "Painel de fachada P10", kind: "repair", photos: 2, videos: 1 });
+    expect(c).toMatchObject({ panelType: "Painel de fachada P10", kind: { code: "repair", name: "Reparo", maintenance: true }, photos: 2, videos: 1 });   // tipo da tabela editável (§12)
     expect(c.before?.src).toMatch(/^\/manutencao\/trabalhos\/midia\/[0-9a-f-]{36}$/);
     expect(c.after?.video).toBe(true);
-    expect(c.after?.poster).toMatch(/\?v=capa$/);
+    expect(c.after?.poster).toMatch(/\?v=capa&c=[0-9a-f]{10}$/);           // §12: a versão da capa no endereço (trocar a capa fura o cache)
     expect(JSON.stringify(list)).not.toMatch(/portfolio\/|storage|private/);
     expect(await listPublishedCases(0)).toEqual([]);
   });
