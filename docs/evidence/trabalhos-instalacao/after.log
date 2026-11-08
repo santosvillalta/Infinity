@@ -1,0 +1,36 @@
+# DEPOIS — testes do Arquiteto 30 (tipos editáveis, capa do vídeo, /trabalhos, SEO, CSP) + correções da revisão r220 — banco _test local
+# 2026-11-08T17:42Z · branch claude/arq30-trabalhos-instalacao
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (75 tests) 1504ms
+ ✓ src/modules/seo/__tests__/merchant-feed.test.ts (41 tests) 34ms
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 1243ms
+ ✓ tests/db/portfolio-kinds-poster.test.ts (16 tests) 12366ms
+ ✓ tests/db/portfolio.test.ts (20 tests) 6558ms
+ ✓ src/modules/portfolio/__tests__/mp4-inspect.test.ts (21 tests) 178ms
+ ✓ src/modules/portfolio/__tests__/media-validate.test.ts (12 tests) 32ms
+ ✓ tests/db/portfolio-upload-route.test.ts (8 tests) 3104ms
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 17ms
+ ✓ tests/db/portfolio-public.test.ts (4 tests) 4101ms
+ ✓ config/__tests__/portfolio-kinds.test.ts (6 tests) 11ms
+ ✓ src/components/store/__tests__/home-content.test.ts (10 tests) 11ms
+ ✓ src/components/admin/__tests__/video-poster.test.ts (5 tests) 11ms
+ ✓ src/modules/seo/__tests__/title-sources-cache.test.ts (4 tests) 12ms
+ ✓ config/__tests__/next-config-csp.test.ts (2 tests) 10ms
+ Test Files  15 passed (15)
+      Tests  270 passed (270)
+      Tests  1 passed | 16 skipped (17)
+
+## CSP no servidor real (build de produção, 2026-11-08T17:38Z): quantas CSP e o media-src de cada caminho
+  / → 1 CSP · media-src 'self'
+  /trabalhos → 1 CSP · media-src 'self'
+  /manutencao → 1 CSP · media-src 'self'
+  /admin → 1 CSP · media-src 'self' blob:
+  /admin/trabalhos → 1 CSP · media-src 'self' blob:
+  /admin/trabalhos/tipos → 1 CSP · media-src 'self' blob:
+  /adminx → 1 CSP · media-src 'self'
+
+## E2E (Google Chrome + Chromium do Playwright sem H.264), build de produção local com as correções r220
+  ok trabalhos-sem-h264: navegador que NÃO abre o vídeo: pede o quadro ou uma foto — nunca print — e envia uma vez
+  ok trabalhos: computador e celular — instalação + vídeo sem capa manual → capa automática (não preta); trocar capa por um quadro
+  ok trabalhos: loja — /trabalhos com filtro por tipo; /manutencao sem a instalação; página do trabalho com os nomes do tipo
+  ok trabalhos: computador e celular — tipos editáveis: criar, renomear, duplicado recusado, vira opção, desativar, excluir sem uso
+  6 passed

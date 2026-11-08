@@ -34,6 +34,18 @@ function cleanImage(bytes: Buffer, broken: string): PortfolioImage {
   } catch (e) { if (e instanceof InvalidImageError) throw fail(broken); throw e; }
 }
 
+const NO_POSTER = "Falta a capa do vídeo. Escolha um quadro do vídeo ou uma foto para capa.";
+/**
+ * CAPA de vídeo (no envio do vídeo e no "Trocar capa" — TRABALHOS_E_MANUTENCAO.md §12): foto JPG/PNG/WebP decidida pelo CONTEÚDO, até
+ * `posterMaxBytes`, percorrida e sem EXIF/GPS (a mesma limpeza das fotos). SVG, HTML, GIF e o resto: recusados.
+ */
+export function validatePortfolioPoster(poster: Buffer): PortfolioImage {
+  if (!poster.length) throw fail(NO_POSTER);
+  if (poster.length > L.posterMaxBytes) throw fail(`A capa do vídeo pode ter até ${mb(L.posterMaxBytes)} MB.`);
+  if (!detectImageType(poster)) throw fail("A capa do vídeo precisa ser uma foto JPG, PNG ou WebP.");
+  return cleanImage(poster, "A capa do vídeo está corrompida. Escolha outro quadro ou uma foto para capa.");
+}
+
 export function validatePortfolioFile(f: { bytes: Buffer; name?: string | null; declaredType?: string | null; poster?: Buffer | null }): PortfolioUpload {
   if (!f.bytes.length) throw fail("Arquivo vazio.");
   const nameExt = /\.([a-z0-9]{1,8})$/i.exec(String(f.name ?? ""))?.[1]?.toLowerCase();
@@ -55,12 +67,9 @@ export function validatePortfolioFile(f: { bytes: Buffer; name?: string | null; 
     let v;
     try { v = inspectAndCleanMp4(f.bytes, { maxMs: L.videoMaxMs }); }
     catch (e) { if (e instanceof InvalidVideoError) throw fail(e.message); throw e; }
-    const poster = f.poster ?? null;
-    if (!poster?.length) throw fail("Falta a capa do vídeo. Tente de novo ou escolha uma foto para capa.");
-    if (poster.length > L.posterMaxBytes) throw fail(`A capa do vídeo pode ter até ${mb(L.posterMaxBytes)} MB.`);
-    if (!detectImageType(poster)) throw fail("A capa do vídeo precisa ser uma foto JPG, PNG ou WebP.");
+    if (!f.poster?.length) throw fail(NO_POSTER);
     return { kind: "video", contentType: "video/mp4", ext: "mp4", data: v.data, width: v.width, height: v.height, durationMs: v.durationMs,
-      poster: cleanImage(poster, "A capa do vídeo está corrompida. Escolha uma foto para capa.") };
+      poster: validatePortfolioPoster(f.poster) };
   }
 
   throw fail("Tipo de arquivo não aceito. Envie foto JPG, PNG ou WebP, ou vídeo MP4.");

@@ -168,6 +168,12 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "trabalhos/removeMediaAction": ["portfolio.media_remove"],
   "trabalhos/moveMediaAction": APRESENTACAO,
   "trabalhos/updateMediaAction": APRESENTACAO,
+  // tipos de serviço dos Trabalhos (TRABALHOS_E_MANUTENCAO.md §12): só nomes de apresentação; tipo em uso não sai (FK) e sempre fica um ativo
+  "trabalhos/tipos/createKindAction": APRESENTACAO,
+  "trabalhos/tipos/updateKindAction": APRESENTACAO,
+  "trabalhos/tipos/setKindActiveAction": APRESENTACAO,
+  "trabalhos/tipos/moveKindAction": APRESENTACAO,
+  "trabalhos/tipos/deleteKindAction": { fora: "Apaga só um nome de tipo que NENHUM trabalho usa (o banco recusa tipo em uso): sem dinheiro, pedido, estoque, cliente ou acesso." },
   // ---------------------------------------------------------------- perguntas públicas (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2)
   "perguntas/publishQuestionAction": ["product_question.publish"],
   "perguntas/editAnswerAction": ["product_question.edit_answer"],

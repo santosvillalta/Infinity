@@ -92,7 +92,8 @@ describe("só as páginas públicas previstas podem ser indexadas", () => {
   it("exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz", () => {
     const optIn = appFiles().filter((f) => /(^|[/])page[.]tsx$/.test(f) && BUILDERS.test(readFileSync(join("src/app", f), "utf8"))).sort();
     expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx",
-      "(storefront)/manutencao/trabalhos/[slug]/page.tsx", /* página de cada Trabalho publicado (D-4, TRABALHOS_E_MANUTENCAO.md §5.4) */ "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx"]);
+      "(storefront)/manutencao/trabalhos/[slug]/page.tsx", /* página de cada Trabalho publicado (D-4, TRABALHOS_E_MANUTENCAO.md §5.4) */ "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx",
+      "(storefront)/trabalhos/page.tsx" /* todos os Trabalhos, com filtro por tipo (TRABALHOS_E_MANUTENCAO.md §12) */]);
   });
   it("nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada)", () => {
     for (const f of appFiles().filter((x) => /[.]tsx?$/.test(x))) expect(readFileSync(join("src/app", f), "utf8"), f).not.toMatch(/robots:[ ]*[{][^}]*index:[ ]*true/);
@@ -547,6 +548,12 @@ describe("sitemap", () => {
     expect(by("https://infinityled.com.br/institucional/privacidade").lastModified).toEqual(new Date("2026-10-01T00:00:00Z"));
     expect(by("https://infinityled.com.br/institucional/contato")).not.toHaveProperty("lastModified");   // desconhecida → omitida
     expect(by("https://infinityled.com.br/manutencao")).not.toHaveProperty("lastModified");
+    expect(urls).not.toContain("https://infinityled.com.br/trabalhos");                      // nenhum trabalho publicado → fora do sitemap (r220 B-3)
+  });
+  it("/trabalhos leva a data do trabalho publicado mais recente (§12)", () => {
+    const map = Seo.composeSitemap({ products: [], categories: [], institutional: [], portfolio: [
+      { slug: "a", updatedAt: new Date("2026-11-01T00:00:00Z") }, { slug: "b", updatedAt: new Date("2026-11-04T00:00:00Z") }] });
+    expect(map.find((e) => e.url === "https://infinityled.com.br/trabalhos")?.lastModified).toEqual(new Date("2026-11-04T00:00:00Z"));
   });
   it("imagens do produto entram no sitemap com URL absoluta; sem foto não há campo; foto do S3 passa inteira", async () => {
     h.products = [

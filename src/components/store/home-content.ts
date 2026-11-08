@@ -3,6 +3,9 @@
  * Regra central: DADO REAL SEMPRE VENCE. Demonstração só preenche seção vazia e só quando habilitada (dev).
  * Nada aqui consulta banco: recebe o que `catalog.service` já devolveu.
  */
+import type { PortfolioKindView } from "@config/portfolio";
+/** tipo de serviço como o card usa: nome (selo) e se é manutenção (textos do card) */
+export type PortfolioCardKind = Pick<PortfolioKindView, "code" | "name" | "maintenance">;
 export { artForCategory, tileFromCard, type TileArt, type TileItem } from "./tile-model";
 
 /** Foto ou capa de vídeo de um lado do card (antes/depois). Endereço da rota pública, nunca chave de arquivo. */
@@ -10,12 +13,12 @@ export type PortfolioMediaView = { src: string; poster: string | null; video: bo
 /** Caso de portfólio/manutenção: os Trabalhos PUBLICADOS no painel (sem eles, exemplos só em desenvolvimento). */
 export type PortfolioCase = {
   key: string; panelType: string; problem: string; solution: string; href: string | null; demo?: boolean;
-  kind?: "repair" | "preventive"; before?: PortfolioMediaView | null; after?: PortfolioMediaView | null; more?: string | null;
+  kind?: PortfolioCardKind; before?: PortfolioMediaView | null; after?: PortfolioMediaView | null; more?: string | null;
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Trabalho publicado → card. "+3 fotos · 1 vídeo" = o que existe além das duas capas mostradas no card. */
-export function portfolioCaseView(c: { id: string; slug: string; panelType: string; problem: string; solution: string; kind: "repair" | "preventive";
+export function portfolioCaseView(c: { id: string; slug: string; panelType: string; problem: string; solution: string; kind: PortfolioCardKind;
   before: PortfolioMediaView | null; after: PortfolioMediaView | null; photos: number; videos: number }): PortfolioCase {
   const shown = [c.before, c.after].filter((m): m is PortfolioMediaView => !!m);
   const photos = c.photos - shown.filter((m) => !m.video).length; const videos = c.videos - shown.filter((m) => m.video).length;

@@ -2335,7 +2335,7 @@ model PortfolioCase {
   id          String           @id @default(uuid()) @db.Uuid
   slug        String           @unique
   panelType   String           @map("panel_type")
-  /// repair | preventive
+  /// código do tipo de serviço (`portfolio_kinds.code`, FK RESTRICT — editável no painel; §12)
   kind        String           @default("repair")
   problem     String
   solution    String
@@ -2349,9 +2349,28 @@ model PortfolioCase {
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
   media       PortfolioMedia[]
+  kindRef     PortfolioKind    @relation(fields: [kind], references: [code], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status, sortOrder])
+  @@index([kind])
   @@map("portfolio_cases")
+}
+
+/// TIPO DE SERVIÇO dos Trabalhos, editável no painel (TRABALHOS_E_MANUTENCAO.md §12): `code` estável (filtro da loja, gravado nos trabalhos),
+/// `name` livre (único sem diferenciar maiúsculas — índice de EXPRESSÃO `portfolio_kinds_name_ci_key`, só no SQL da migration
+/// 20261106120000_portfolio_kinds). `maintenance` = aparece na página de Manutenção e usa "Problema encontrado / Solução aplicada".
+model PortfolioKind {
+  code        String          @id
+  name        String
+  sortOrder   Int             @default(0) @map("sort_order")
+  active      Boolean         @default(true)
+  maintenance Boolean         @default(false)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  cases       PortfolioCase[]
+
+  @@index([sortOrder], map: "portfolio_kinds_sort_idx")
+  @@map("portfolio_kinds")
 }
 
 /// Foto ou vídeo de um trabalho, no armazenamento PRIVADO (`portfolio/<caseId>/<uuid>.<ext>`, chave gerada no servidor). A loja só lê pela
