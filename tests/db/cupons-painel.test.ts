@@ -155,3 +155,39 @@ describe("VOLTEI10 criado pela tela → carrinho → pausar → recusado → rea
     expect(await db.coupon.count({ where: { code: "DUPLO" } })).toBe(1);
   });
 });
+
+describe("revisão r221", () => {
+  it("B-1: PAUSAR vence mesmo com a foto velha (freio de emergência); REATIVAR com foto velha é recusado", async () => {
+    const c = await createCoupon(admin, form({ code: "FREIO" }), NOW);
+    const old = (await getCouponForPanel(admin, c.id, NOW)).fingerprint;
+    await updateCoupon(admin, c.id, form({ code: "FREIO", value: "12" }), old, NOW);          // outra aba mudou o valor
+    await setCouponActive(admin, c.id, false, old);                                              // foto velha: pausa assim mesmo
+    expect((await db.coupon.findUniqueOrThrow({ where: { id: c.id } })).isActive).toBe(false);
+    expect(await err(setCouponActive(admin, c.id, true, old))).toBeInstanceOf(ConflictError);
+    expect((await db.coupon.findUniqueOrThrow({ where: { id: c.id } })).isActive).toBe(false);
+  });
+
+  it("B-2: editar cupom VENCIDO sem mexer no fim é aceito; trocar o fim por outra data passada é recusado", async () => {
+    const c = await createCoupon(admin, form({ code: "VENCEU", endsAt: "2026-12-01T23:59" }), NOW);
+    const depois = new Date("2026-12-05T12:00:00-03:00");
+    const fp = (await getCouponForPanel(admin, c.id, depois)).fingerprint;
+    await updateCoupon(admin, c.id, form({ code: "VENCEU", endsAt: "2026-12-01T23:59", maxUses: "5" }), fp, depois);
+    expect((await db.coupon.findUniqueOrThrow({ where: { id: c.id } })).maxUses).toBe(5);
+    const fp2 = (await getCouponForPanel(admin, c.id, depois)).fingerprint;
+    const e = await err(updateCoupon(admin, c.id, form({ code: "VENCEU", endsAt: "2026-12-03T23:59" }), fp2, depois));
+    expect((e as ValidationError).field).toBe("endsAt");
+  });
+
+  it("B-3: editar o cupom não muda o desconto nem o total de pedidos já feitos", async () => {
+    const c = await createCoupon(admin, form({ code: "ANTIGO", maxUsesPerCustomer: "" }), NOW);
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, (await db.productOffer.findFirstOrThrow({ where: { packQty: 100, product: { sku: "PIX-P39-OUT" } } })).id, 1);
+    await Cart.applyCoupon(t, "ANTIGO", A);
+    const { orderId } = await placeOrder(t, A, { name: "Cliente A", email: "conta-a@exemplo.com", phone: "11999990000", shippingOptionId: "internal_table:table",
+      address: { zip: "04567-000", street: "Rua Teste", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
+    const before = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { discountCents: true, totalCents: true, couponCode: true } });
+    expect(before.discountCents).toBeGreaterThan(0);
+    await updateCoupon(admin, c.id, form({ code: "ANTIGO", value: "40", maxUsesPerCustomer: "" }), (await getCouponForPanel(admin, c.id, NOW)).fingerprint, NOW);
+    await setCouponActive(admin, c.id, false, (await getCouponForPanel(admin, c.id, NOW)).fingerprint);
+    expect(await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { discountCents: true, totalCents: true, couponCode: true } })).toEqual(before);
+  });
+});

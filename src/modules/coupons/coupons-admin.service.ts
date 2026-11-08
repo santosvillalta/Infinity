@@ -10,7 +10,8 @@ import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
-import { heldUseWhere, PAID_ORDER_STATUSES } from "./coupons.service";
+import { PAID_ORDER_STATUSES } from "./coupons.service";
+import { checkoutConfig } from "@config/checkout";
 import { couponFingerprint, couponState, parseCouponForm, type CouponDraft } from "./coupon-rules";
 
 const PERM = "coupons.write" as const;
@@ -51,9 +52,10 @@ export async function createCoupon(user: SessionUser, raw: unknown, now = new Da
 /** Editar: o código nunca muda; o tipo só muda enquanto nenhum pedido usou; ligar/desligar é Pausar/Reativar. */
 export async function updateCoupon(user: SessionUser, id: string, raw: unknown, seen: string, now = new Date()) {
   requirePermission(user, PERM);
-  const d = parseCouponForm(raw, now);
   return db.$transaction(async (tx) => {
     const before = await lockById(tx, id);
+    // r221 (B-2): fim que a pessoa NÃO mexeu (cupom já vencido) não obriga a escolher outro
+    const d = parseCouponForm(raw, now, { keepEndsAt: before.endsAt });
     if (couponFingerprint(before) !== seen) throw new ConflictError(STALE, "version");
     if (d.code !== before.code) throw new ValidationError("O código de um cupom não muda (clientes e pedidos já o conhecem). Para outro código, crie um cupom novo.", "code");
     if (d.type !== before.type && (await tx.couponRedemption.count({ where: { couponId: id } })) > 0)
@@ -70,7 +72,9 @@ export async function setCouponActive(user: SessionUser, id: string, active: boo
   return db.$transaction(async (tx) => {
     const before = await lockById(tx, id);
     if (before.isActive === active) return before;                     // clique duplo: o 2º não grava nem audita de novo
-    if (couponFingerprint(before) !== seen) throw new ConflictError(STALE, "version");
+    // r221 (B-1): PAUSAR é o freio de emergência — vence sempre (só tira desconto). Reativar confere a foto: volta a dar desconto
+    // com as regras que a pessoa VIU.
+    if (active && couponFingerprint(before) !== seen) throw new ConflictError(STALE, "version");
     const c = await tx.coupon.update({ where: { id }, data: { isActive: active } });
     await audit({ actorType: "user", actorId: user.id, action: active ? "coupon.resumed" : "coupon.paused", entityType: "coupon", entityId: id, before: { isActive: before.isActive }, after: { isActive: active } }, tx);
     return c;
@@ -80,25 +84,28 @@ export async function setCouponActive(user: SessionUser, id: string, active: boo
 export type CouponUsage = { paidOrders: number; paidDiscountCents: number; pendingOrders: number; cancelledOrders: number; heldUses: number };
 const EMPTY: CouponUsage = { paidOrders: 0, paidDiscountCents: 0, pendingOrders: 0, cancelledOrders: 0, heldUses: 0 };
 
-/** Usos por cupom: pedidos pagos e desconto concedido neles; aguardando pagamento; cancelados/estornados; vagas ocupadas (R-213). */
+/**
+ * Usos por cupom, numa consulta só (r221, B-5: antes era 1 contagem por cupom): pedidos pagos e desconto concedido neles; aguardando
+ * pagamento; cancelados/estornados; vagas ocupadas do limite total (R-213 — a MESMA régua de `heldUseWhere`: pago, ou aguardando
+ * pagamento com reserva `active` ou criado há menos do TTL; o teste `r213` confere as duas pelo mesmo cenário).
+ */
 async function usageOf(ids: string[], now: Date): Promise<Map<string, CouponUsage>> {
   const out = new Map<string, CouponUsage>();
   if (!ids.length) return out;
   const paid = Prisma.join(PAID_ORDER_STATUSES.map((s) => Prisma.sql`${s}`));
-  const rows = await db.$queryRaw<{ coupon_id: string; paid: number; discount: number; pending: number; cancelled: number }[]>`
+  const ttlCutoff = new Date(now.getTime() - checkoutConfig.reservationTtlMinutes * 60_000);
+  const rows = await db.$queryRaw<{ coupon_id: string; paid: number; discount: number; pending: number; cancelled: number; held: number }[]>`
     SELECT cr.coupon_id::text AS coupon_id,
       count(*) FILTER (WHERE o.status::text IN (${paid}))::int AS paid,
       coalesce(sum(o.discount_cents) FILTER (WHERE o.status::text IN (${paid})), 0)::int AS discount,
       count(*) FILTER (WHERE o.status::text = 'awaiting_payment')::int AS pending,
-      count(*) FILTER (WHERE o.status::text IN ('cancelled', 'refunded'))::int AS cancelled
+      count(*) FILTER (WHERE o.status::text IN ('cancelled', 'refunded'))::int AS cancelled,
+      count(*) FILTER (WHERE o.status::text IN (${paid}) OR (o.status::text = 'awaiting_payment' AND (o.created_at > ${ttlCutoff}
+        OR EXISTS (SELECT 1 FROM stock_reservations r WHERE r.order_id = o.id AND r.status::text = 'active'))))::int AS held
     FROM coupon_redemptions cr JOIN orders o ON o.id = cr.order_id
     WHERE cr.coupon_id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))})
     GROUP BY cr.coupon_id`;
-  for (const r of rows) out.set(r.coupon_id, { paidOrders: r.paid, paidDiscountCents: r.discount, pendingOrders: r.pending, cancelledOrders: r.cancelled, heldUses: 0 });
-  await Promise.all(ids.map(async (id) => {
-    const held = await db.couponRedemption.count({ where: heldUseWhere(id, now) });
-    out.set(id, { ...(out.get(id) ?? EMPTY), heldUses: held });
-  }));
+  for (const r of rows) out.set(r.coupon_id, { paidOrders: r.paid, paidDiscountCents: r.discount, pendingOrders: r.pending, cancelledOrders: r.cancelled, heldUses: r.held });
   return out;
 }
 

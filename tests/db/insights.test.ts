@@ -13,7 +13,7 @@ import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
-import { upsertCoupon } from "@/modules/coupons/coupons.service";
+import { upsertCoupon } from "./helpers/coupons";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Cart from "@/modules/cart/cart.service";

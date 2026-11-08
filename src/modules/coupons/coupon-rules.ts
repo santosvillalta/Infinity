@@ -45,7 +45,8 @@ function cents(s: string, field: string): number {
 }
 
 /** Texto do formulário → cupom, já com todas as regras conferidas. `now` decide "no futuro". */
-export function parseCouponForm(raw: unknown, now = new Date()): CouponDraft {
+/** `keepEndsAt` (editar): o fim que o cupom JÁ tem — se o formulário manda o mesmo minuto, ele não precisa estar no futuro (r221, B-2). */
+export function parseCouponForm(raw: unknown, now = new Date(), opts: { keepEndsAt?: Date | null } = {}): CouponDraft {
   const f = couponFormSchema.parse(raw);
   const code = f.code.toUpperCase();
   if (!code) throw new ValidationError("Digite o código do cupom.", "code");
@@ -75,7 +76,9 @@ export function parseCouponForm(raw: unknown, now = new Date()): CouponDraft {
   const startsAt = spLocalToDate(f.startsAt, "startsAt");
   const endsAt = spLocalToDate(f.endsAt, "endsAt");
   if (startsAt && endsAt && endsAt <= startsAt) throw new ValidationError("O fim precisa ser depois do começo.", "endsAt");
-  if (endsAt && endsAt <= now) throw new ValidationError("O fim já passou. Escolha uma data futura (para parar o cupom agora, use Pausar).", "endsAt");
+  const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+  const untouched = !!endsAt && opts.keepEndsAt != null && minute(endsAt) === minute(opts.keepEndsAt);
+  if (endsAt && endsAt <= now && !untouched) throw new ValidationError("O fim já passou. Escolha uma data futura (para parar o cupom agora, use Pausar).", "endsAt");
   const limit = new Date(now.getTime() + C.maxDaysAhead * 86_400_000);
   if (endsAt && endsAt > limit) throw new ValidationError("O fim está longe demais (mais de 3 anos). Confira o ano.", "endsAt");
   if (startsAt && startsAt > limit) throw new ValidationError("O começo está longe demais (mais de 3 anos). Confira o ano.", "startsAt");

@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import * as Cart from "@/modules/cart/cart.service";
-import { upsertCoupon, validateCoupon } from "@/modules/coupons/coupons.service";
+import { validateCoupon } from "@/modules/coupons/coupons.service";
+import { upsertCoupon } from "./helpers/coupons";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import { expireReservations } from "@/modules/inventory/inventory.service";
 import { checkoutConfig } from "@config/checkout";
@@ -40,8 +41,12 @@ describe("R-213 — limite total de usos", () => {
     const o1 = await guestOrderWith("DOIS", "robo1@exemplo.com");
     await guestOrderWith("DOIS", "robo2@exemplo.com");
     expect(await ok("DOIS")).toBe(false);                    // lado seguro: enquanto seguram estoque, contam
+    const { getCouponForPanel: g } = await import("@/modules/coupons/coupons-admin.service");
+    const idDois = (await db.coupon.findUniqueOrThrow({ where: { code: "DOIS" } })).id;
+    expect((await g(admin, idDois)).usage.heldUses).toBe(2);
     await expireOrder(o1);
     expect(await ok("DOIS")).toBe(true);                     // ANTES da correção: false para sempre
+    expect((await g(admin, idDois)).usage.heldUses).toBe(1);   // a tela usa a mesma régua (B-5)
   });
 
   it("reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando", async () => {
@@ -88,6 +93,7 @@ describe("R-213 — limite total de usos", () => {
     const { overLimit } = await import("@/app/(admin)/admin/cupons/format");
     const c = await getCouponForPanel(admin, (await db.coupon.findUniqueOrThrow({ where: { code: "TARDIO" } })).id);
     expect(c.usage.paidOrders).toBe(2);
+    expect(c.usage.heldUses).toBe(2);                                    // r221 (B-5): a contagem em lote da tela = a do checkout
     expect(overLimit(c)).toBe(1);
     expect(c.state).toBe("exhausted");
   });

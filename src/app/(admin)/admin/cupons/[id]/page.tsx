@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
-import { requirePermission } from "@/modules/auth/rbac";
+import { hasPermission } from "@/modules/auth/rbac";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getCouponForPanel } from "@/modules/coupons/coupons-admin.service";
 import { COUPON_STATE, couponDiscountLabel } from "@/modules/coupons/coupon-rules";
@@ -25,7 +25,9 @@ const HIST: Record<string, string> = { "coupon.created": "Criado", "coupon.updat
  * reativar (salvar e reativar pedem o código do aplicativo). Nunca apaga: pedido e auditoria apontam para o cupom.
  */
 export default async function CouponDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = await requireCurrentUser(); requirePermission(user, "coupons.write");
+  const user = await requireCurrentUser();
+  // r221 (B-6): sem a permissão, a mesma mensagem amigável da lista (o middleware já barra a rota; o serviço recusa de novo)
+  if (!hasPermission(user, "coupons.write")) return (<div><BackLink href="/admin">Painel</BackLink><PageHeader title="Cupom" /><EmptyState title="Sem permissão" description="Os cupons são só da Administração." /></div>);
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const c = await getCouponForPanel(user, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
   const S = COUPON_STATE[c.state];

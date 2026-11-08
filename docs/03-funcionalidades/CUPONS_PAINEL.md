@@ -11,11 +11,12 @@ Escrito ANTES do código (CLAUDE.md, "Segurança e dinheiro vêm antes de prazo"
 | Tela | não existe | `/admin/cupons` (lista + novo + detalhe/editar + pausar/reativar + usos) |
 | Permissão | `products.write` (estoque também tinha) | **`coupons.write`**, só o Administrador (migration `20261108140000_coupons_permission`, só INSERT) |
 | Reautenticação | — | criar, editar e reativar pedem o código do Authenticator (`coupon.save`, `coupon.resume`); pausar não (só tira desconto) |
-| Validação no servidor | % 1–100, fixo ≥ 1 | % **1–50**; fixo **R$ 1,00–R$ 500,00** e exige compra mínima **maior** que o valor; frete grátis com valor 0; fim depois do início e no futuro (ao criar); usos por cliente ≤ limite total; código 3–30 letras/números/hífen, sem espaço, único sem diferença de maiúscula/minúscula (`config/coupons.ts`) |
+| Validação no servidor | % 1–100, fixo ≥ 1 | % **1–50**; fixo **R$ 1,00–R$ 500,00** e exige compra mínima **maior** que o valor; frete grátis com valor 0; fim depois do início e no futuro (ao criar, ou ao editar QUANDO a data de fim foi mudada — r221, B-2); usos por cliente ≤ limite total; código 3–30 letras/números/hífen, sem espaço, único sem diferença de maiúscula/minúscula (`config/coupons.ts`) |
+| Criar/editar (fonte de regra) | `upsertCoupon` (sem tetos) era a API do módulo | **uma fonte só**: `coupons-admin.service.ts` (tetos, foto, auditoria). `upsertCoupon`/`deactivateCoupon`/`listCoupons` saíram do código de produção; o `upsertCoupon` virou ajudante SÓ de teste (`tests/db/helpers/coupons.ts`, para os testes do checkout montarem cenários fora dos tetos). Teste estático `config/__tests__/coupons-single-writer.test.ts`: só esse service grava na tabela `coupons` (r221, M-1) |
 | Editar | `upsertCoupon` sobrescrevia tudo pelo código | código nunca muda; tipo só muda enquanto nenhum pedido usou; o resto muda com a "foto" que a tela viu (duas abas: a segunda é recusada) |
-| Apagar | não havia | continua **não havendo**: cupom usado fica para sempre (pedido e auditoria apontam para ele); pausar é o "desligar" |
+| Apagar | não havia | continua **não havendo**: cupom usado fica para sempre (pedido e auditoria apontam para ele); pausar é o "desligar" — e **pausar vence sempre**, mesmo com a foto velha (freio de emergência; reativar confere a foto — r221, B-1) |
 | Auditoria | `coupon.created/updated/deactivated` | + `coupon.paused`, `coupon.resumed`, com antes/depois |
-| Regra do desconto | `validateCoupon` | **a mesma** (nada duplicado); só a CONTAGEM do limite total muda (R-213, §3) |
+| Regra do desconto | `validateCoupon` | **a mesma** (nada duplicado); só a CONTAGEM do limite total muda (R-213, §3). A tela conta as vagas na mesma régua, numa consulta só (r221, B-5) |
 
 A tela reutiliza o service: `validateCoupon`, `lockCoupon` e o cálculo (`percentOf`, `Math.min`) não mudam. O checkout
 (`checkout.service.ts`) e o carrinho não são tocados.
@@ -95,7 +96,7 @@ O R-180 (visitante sem conta segura só parte da prateleira) continua limitando 
 | O quê | Onde |
 |---|---|
 | R-213: falha ANTES (2 de 6: vaga não volta após a reserva vencer; cancelado não devolve) e passa DEPOIS | `tests/db/r213-cupom-limite-total.test.ts`; `docs/evidence/cupons-painel/r213-before.log` e `r213-after.log` |
-| Painel: permissão (Estoque/Atendimento/Financeiro recusados), reautenticação por chave, tetos, código (espaço, acento, `_`/`%`, maiúscula), datas, VOLTEI10 do dono (10%, 1 por cliente só com conta, fim 28/02/2027 23:59 BRT), pausar (clique duplo = 1 auditoria) → recusado → reativar, editar (código fixo, foto velha recusada, tipo trava depois de usado), usos pagos e desconto concedido, duas abas, clique duplo em Criar | `tests/db/cupons-painel.test.ts` (10); `docs/evidence/cupons-painel/painel-db.log` |
+| Painel: permissão (Estoque/Atendimento/Financeiro recusados), reautenticação por chave, tetos, código (espaço, acento, `_`/`%`, maiúscula), datas, VOLTEI10 do dono (10%, 1 por cliente só com conta, fim 28/02/2027 23:59 BRT), pausar (clique duplo = 1 auditoria) → recusado → reativar, editar (código fixo, foto velha recusada, tipo trava depois de usado), usos pagos e desconto concedido, duas abas, clique duplo em Criar; r221: pausar com foto velha vence (reativar não), cupom vencido editado sem mexer no fim, pedido antigo intacto depois de editar/pausar | `tests/db/cupons-painel.test.ts` (13); `docs/evidence/cupons-painel/painel-db.log` |
 | Suítes antigas de cupom sem regressão | `r146-cupom-frete` (21), `r149-cupom-tentativas` (9), `pricing` (12), `cart` (13), `checkout` (13), `hardening` (11), `insights` (16) |
 | E2E: criar (recusa 60%) → cliente com conta aplica no celular → pausar → "Cupom inválido ou indisponível." → reativar com código → aplica de novo; Estoque não vê a tela | `tests/e2e/cupons.spec.ts` (local, servidor de desenvolvimento: `docs/evidence/cupons-painel/e2e-local.log`; a prova oficial é o CI) |
 | Estáticos: catálogo de reautenticação, painel de impacto, menu (item novo no fim do grupo) | `config/__tests__/admin-step-up.test.ts`, `admin-action-impact.test.ts`, `admin-menu.test.ts` |
@@ -116,3 +117,15 @@ Lida com `infinity-reviewer`, `infinity-financial-review` e `infinity-security-r
 - **Oráculo (R-149):** mensagens ao cliente inalteradas.
 - **Limite conhecido:** pagamento tardio pode passar o limite total por pouco (§3); R-214 (limite por cliente conta cancelado) fica
   documentado para depois.
+
+## 9. Revisão independente r221 (Fable, 08/11) — APROVADO COM RESSALVAS 0/0/1/6, tratadas no mesmo PR
+
+| Achado | O que mudou | Prova |
+|---|---|---|
+| M-1 porta lateral `upsertCoupon` sem tetos | saiu do código de produção (com `deactivateCoupon`/`listCoupons`); ajudante só de teste | `config/__tests__/coupons-single-writer.test.ts` |
+| B-1 pausar recusado por foto velha | pausar vence sempre; reativar confere a foto | `cupons-painel` "B-1" |
+| B-2 editar vencido exigia novo fim | a regra "fim no futuro" só vale se a data de fim mudou (ao minuto) | `cupons-painel` "B-2" |
+| B-3 pedido antigo não conferido | asserção: desconto, total e código do pedido iguais depois de editar e pausar | `cupons-painel` "B-3" |
+| B-4 E2E do Estoque fraco | `/admin/cupons` e `/admin/cupons/novo` → `/admin?sem-permissao=1` | `tests/e2e/cupons.spec.ts` |
+| B-5 N+1 em `usageOf` | vagas ocupadas no mesmo SQL agregado (mesma régua de `heldUseWhere`) | `r213`: tela = checkout nos casos 1 e 5 |
+| B-6 `ForbiddenError` cru em novo/detalhe | "Sem permissão" amigável, igual à lista | (o middleware já barra; ver B-4) |

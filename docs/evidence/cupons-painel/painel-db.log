@@ -3,31 +3,49 @@ The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troub
  RUN  v2.1.9 <repo>/
 
 stdout | tests/db/cupons-painel.test.ts
-◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
-◇ injected env (74) from .env // tip: ⌘ enable debugging { debug: true }
+◇ injected env (1) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (9) from .env // tip: ⌘ override existing { override: true }
 
-stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado
-[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 1 recebido
-
-stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado
-[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 1 aprovado
+stderr | tests/db/cupons-painel.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
 
 stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > clique duplo em Criar → um cupom só
 prisma:error 
 Invalid `tx.coupon.create()` invocation in
-<repo>/src\modules\coupons\coupons-admin.service.ts:41:33
+<repo>/src\modules\coupons\coupons-admin.service.ts:42:33
 
-  38 // (igualdade sobre upper(), nunca ILIKE: sem curinga — skill infinity-secure-change)
-  39 const clash = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM coupons WHERE upper(code) = ${d.code} LIMIT 1`;
-  40 if (clash.length) throw new ValidationError("Já existe um cupom com este código. Abra-o na lista para editar ou reativar.", "code");
-→ 41 const c = await tx.coupon.create(
+  39 // (igualdade sobre upper(), nunca ILIKE: sem curinga — skill infinity-secure-change)
+  40 const clash = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM coupons WHERE upper(code) = ${d.code} LIMIT 1`;
+  41 if (clash.length) throw new ValidationError("Já existe um cupom com este código. Abra-o na lista para editar ou reativar.", "code");
+→ 42 const c = await tx.coupon.create(
 Unique constraint failed on the fields: (`code`)
 
- ✓ tests/db/cupons-painel.test.ts (10 tests) 5420ms
-   ✓ VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado 633ms
+ ✓ tests/db/cupons-painel.test.ts (13 tests) 6277ms
+   ✓ VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado 977ms
+   ✓ revisão r221 > B-3: editar o cupom não muda o desconto nem o total de pedidos já feitos 572ms
+stdout | tests/db/r213-cupom-limite-total.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (9) from .env // tip: ⌘ enable debugging { debug: true }
 
- Test Files  1 passed (1)
-      Tests  10 passed (10)
-   Start at  13:20:47
-   Duration  13.61s (transform 1.81s, setup 68ms, collect 7.55s, tests 5.42s, environment 0ms, prepare 225ms)
+stderr | tests/db/r213-cupom-limite-total.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/r213-cupom-limite-total.test.ts (7 tests) 10302ms
+   ✓ R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta 1290ms
+   ✓ R-213 — limite total de usos > reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando 552ms
+   ✓ R-213 — limite total de usos > pedido cancelado devolve a vaga 517ms
+   ✓ R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo) 656ms
+   ✓ R-213 — limite total de usos > exceção aceita: o pedido que perdeu a vaga e é pago depois VOLTA a contar — a tela mostra 'passou do limite' 1517ms
+   ✓ R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10) 1478ms
+   ✓ R-213 — limite total de usos > guarda: o pedido de outro cupom não conta (orderFor sem cupom) 384ms
+stdout | config/__tests__/coupons-single-writer.test.ts
+◇ injected env (1) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (9) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/coupons-single-writer.test.ts (2 tests) 180ms
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  14:28:08
+   Duration  28.15s (transform 2.94s, setup 57ms, collect 9.95s, tests 16.76s, environment 1ms, prepare 489ms)
 

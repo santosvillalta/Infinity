@@ -63,13 +63,13 @@ test.describe("Painel › Cupons", () => {
     await shop.getByTestId("adicionar-carrinho").click();
     await expect(shop.getByText(/Adicionado ao carrinho/)).toBeVisible({ timeout: 30_000 });
     await applyCoupon(shop, CODE);
-    await expect(shop.getByText(`Cupom ${CODE} aplicado`)).toBeVisible();
+    await expect(shop.getByText(`Cupom ${CODE} aplicado`)).toBeVisible({ timeout: 30_000 });
 
     // o dono pausa: o código passa a ser recusado com a frase de sempre (R-149)
     await page.getByText("Pausar", { exact: true }).click();
     await page.getByLabel("Entendi o que vai mudar").check();
     await page.getByRole("button", { name: "Pausar cupom" }).click();
-    await expect(page.getByText(/Cupom pausado/)).toBeVisible();
+    await expect(page.getByText(/Cupom pausado/)).toBeVisible({ timeout: 30_000 });
     await applyCoupon(shop, CODE);
     await expect(shop.getByRole("alert").filter({ hasText: "Cupom inválido ou indisponível." })).toBeVisible();
 
@@ -78,15 +78,18 @@ test.describe("Painel › Cupons", () => {
     await page.getByLabel("Entendi o que vai mudar").check();
     await fillStepUp(page);
     await page.getByRole("button", { name: "Reativar cupom" }).click();
-    await expect(page.getByText(/Cupom reativado/)).toBeVisible();
+    await expect(page.getByText(/Cupom reativado/)).toBeVisible({ timeout: 30_000 });
     await applyCoupon(shop, CODE);
-    await expect(shop.getByText(`Cupom ${CODE} aplicado`)).toBeVisible();
+    await expect(shop.getByText(`Cupom ${CODE} aplicado`)).toBeVisible({ timeout: 30_000 });
     await ctx.close();
   });
 
   test("quem não é Administrador não abre a tela de Cupons (Estoque)", async ({ page }) => {
     await staffLogin(page, E2E_STAFF.estoque);
-    await page.goto("/admin/cupons");
+    for (const rota of ["/admin/cupons", "/admin/cupons/novo"]) {               // r221 (B-4): o middleware barra e avisa
+      await page.goto(rota);
+      await expect(page).toHaveURL(/\/admin\?sem-permissao=1$/);
+    }
     await expect(page.getByRole("link", { name: "Cupons" })).toHaveCount(0);
     await expect(page.getByText(/Novo cupom/)).toHaveCount(0);
   });

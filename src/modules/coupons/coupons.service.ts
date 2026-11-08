@@ -1,24 +1,8 @@
 /** Cupons: nível de PEDIDO (R11). Validação no servidor; desconto calculado sobre o subtotal já resolvido. */
-import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
-import { NotFoundError, ValidationError } from "@/lib/errors";
-import { audit } from "@/modules/audit/audit.service";
-import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { percentOf } from "@/lib/money";
 import { couponSubjectHash } from "@/modules/customers/customer-auth.service";
 import { checkoutConfig } from "@config/checkout";
-
-export const couponInputSchema = z.object({
-  code: z.string().trim().toUpperCase().min(3).max(30).regex(/^[A-Z0-9-]+$/),
-  type: z.enum(["percent", "fixed", "free_shipping"]),
-  value: z.coerce.number().int().min(0).default(0),
-  minSubtotalCents: z.coerce.number().int().min(0).default(0),
-  maxUses: z.coerce.number().int().positive().optional().nullable(),
-  maxUsesPerCustomer: z.coerce.number().int().positive().optional().nullable(),
-  startsAt: z.coerce.date().optional().nullable(),
-  endsAt: z.coerce.date().optional().nullable(),
-  isActive: z.coerce.boolean().default(true),
-});
 
 export type CouponResult = { valid: true; code: string; type: "percent" | "fixed" | "free_shipping"; discountCents: number; freeShipping: boolean } | { valid: false; reason: string };
 
@@ -85,22 +69,5 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
   return { valid: true, code: c.code, type: c.type, discountCents, freeShipping: c.type === "free_shipping" };
 }
 
-export async function upsertCoupon(user: SessionUser, raw: unknown) {
-  requirePermission(user, "coupons.write");
-  const i = couponInputSchema.parse(raw);
-  if (i.type === "percent" && (i.value < 1 || i.value > 100)) throw new ValidationError("Percentual entre 1 e 100", "value");
-  if (i.type === "fixed" && i.value < 1) throw new ValidationError("Valor fixo deve ser positivo", "value");
-  if (i.startsAt && i.endsAt && i.endsAt <= i.startsAt) throw new ValidationError("Fim deve ser depois do início", "endsAt");
-  return db.$transaction(async (tx) => {
-    const before = await tx.coupon.findUnique({ where: { code: i.code } });
-    const c = await tx.coupon.upsert({ where: { code: i.code }, update: i, create: i });
-    await audit({ actorType: "user", actorId: user.id, action: before ? "coupon.updated" : "coupon.created", entityType: "coupon", entityId: c.id, before, after: i }, tx);
-    return c;
-  });
-}
-export async function listCoupons(user: SessionUser) { requirePermission(user, "coupons.write"); return db.coupon.findMany({ orderBy: { code: "asc" }, include: { _count: { select: { redemptions: true } } } }); }
-export async function deactivateCoupon(user: SessionUser, code: string) {
-  requirePermission(user, "coupons.write");
-  const c = await db.coupon.findUnique({ where: { code } }); if (!c) throw new NotFoundError("Cupom");
-  await db.$transaction(async (tx) => { await tx.coupon.update({ where: { code }, data: { isActive: false } }); await audit({ actorType: "user", actorId: user.id, action: "coupon.deactivated", entityType: "coupon", entityId: c.id }, tx); });
-}
+// Criar, editar, pausar e reativar: SÓ por `coupons-admin.service.ts` (tetos, foto, auditoria; revisão r221, M-1). Os testes do
+// checkout que precisam de cupom fora dos tetos usam `tests/db/helpers/coupons.ts`.
