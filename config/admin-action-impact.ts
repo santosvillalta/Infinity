@@ -31,6 +31,11 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "pedidos/cancelAction": ["cancellation.execute"],
   "pedidos/refundAction": ["refund.execute"],
   "pedidos/noteAction": INTERNO,
+  // ---------------------------------------------------------------- cupons (docs/03-funcionalidades/CUPONS_PAINEL.md)
+  "cupons/createCouponAction": ["coupon.save"],
+  "cupons/updateCouponAction": ["coupon.save"],
+  "cupons/pauseCouponAction": ["coupon.pause"],
+  "cupons/resumeCouponAction": ["coupon.resume"],
   "pedidos/verifyPaymentCreationAction": ["payment.verify"],
   "pedidos/verifyCheckoutSessionAction": ["payment.verify"],
   "pedidos/verifyExceptionAction": ["exception.verify"],

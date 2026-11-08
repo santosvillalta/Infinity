@@ -4,7 +4,7 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { upsertCoupon } from "@/modules/coupons/coupons.service";
+import { upsertCoupon } from "./helpers/coupons";
 import { addImage, setProductStatus, updateProduct, updateOffer } from "@/modules/products/products.service";
 import { recordMovement, expireReservations, getStock, consumeOrder, cancelOrderStock } from "@/modules/inventory/inventory.service";
 import * as Cart from "@/modules/cart/cart.service";

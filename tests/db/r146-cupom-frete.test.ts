@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import * as Cart from "@/modules/cart/cart.service";
-import { upsertCoupon } from "@/modules/coupons/coupons.service";
+import { upsertCoupon } from "./helpers/coupons";
 import { getCheckoutReview, placeOrder } from "@/modules/checkout/checkout.service";
 import { changeAfterSalesStatus, createAfterSalesRequest, getAfterSales, listAfterSales, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
 import { authorizeReturn, receiveReturn } from "@/modules/returns/returns.service";

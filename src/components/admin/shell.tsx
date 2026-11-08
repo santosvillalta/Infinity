@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Menu, X, PanelLeftClose, PanelLeftOpen, LogOut, LayoutDashboard, Siren, Truck, ReceiptText, RotateCcw, MessagesSquare, FileText,
   Users, Package, Tags, BadgeDollarSign, Percent, Boxes, MapPinned, BarChart3, Wallet, Lightbulb, Search, Filter, GitCompare, Store,
-  Upload, Plug, Activity, Building2, ScrollText, UserCog, ShieldCheck, Images, ClipboardList, Circle, type LucideIcon,
+  Upload, Plug, Activity, Building2, ScrollText, UserCog, ShieldCheck, Images, ClipboardList, Circle, TicketPercent, type LucideIcon,
 } from "lucide-react";
 import { cn } from "./ui/cn";
 import { BrandLogo } from "@/components/store/brand";
@@ -19,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/custos": Wallet, "/admin/insights": Lightbulb, "/admin/busca": Search, "/admin/analytics": Filter, "/admin/analytics/produtos": GitCompare,
   "/admin/canais": Store, "/admin/importacao": Upload, "/admin/integracoes": Plug, "/admin/status": Activity, "/admin/empresa": Building2,
   "/admin/politicas": ScrollText, "/admin/usuarios": UserCog, "/admin/privacidade": ShieldCheck, "/admin/trabalhos": Images, "/admin/pacotes": ClipboardList,
+  "/admin/cupons": TicketPercent,
 };
 const ROLE_LABEL: Record<string, string> = { admin: "Administrador", financeiro: "Financeiro", estoque: "Estoque", atendimento: "Atendimento" };
 

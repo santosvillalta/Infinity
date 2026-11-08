@@ -1,0 +1,29 @@
+# Ensaio do rollback de 20261108140000_coupons_permission — banco descartável infinity_arq34_rb_test (2026-11-08T16:40:59Z)
+NOTICE:  database "infinity_arq34_rb_test" does not exist, skipping
+## 1) migrate deploy (todas) + seed
+Applying migration `20261108140000_coupons_permission`
+The following migration(s) have been applied:
+  └─ 20261108140000_coupons_permission/
+All migrations have been successfully applied.
+seed ok
+## 2) cupom de teste + permissão antes
+INSERT 0 1
+perm|1
+admin|1
+## 3) down.sql
+BEGIN
+DELETE 1
+DELETE 1
+DELETE 1
+COMMIT
+## 4) depois: permissão some, cupom fica, migration desmarcada
+perm|0
+cupom|1
+migration|0
+## 5) reaplicar (ida de novo)
+Applying migration `20261108140000_coupons_permission`
+The following migration(s) have been applied:
+  └─ 20261108140000_coupons_permission/
+All migrations have been successfully applied.
+perm|1
+banco descartado

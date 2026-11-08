@@ -26,7 +26,7 @@ Loja e empresa, Equipe e segurança.** Diferenças da sugestão da coordenação
 | **Início** | Visão geral · Centro de atenção · Insights *(vinha de Inteligência)* |
 | **Vendas** | Pedidos · Orçamentos · Funil de compra *(Inteligência)* · Importação *(Canais)* |
 | **Clientes** | Atendimento *(Vendas)* · Pós-venda *(Vendas)* · ["Cadastro de clientes": ainda não existe, fica escondido (o rótulo antigo, "Clientes", repetia o nome do grupo)] |
-| **Catálogo** | Produtos · Categorias e marcas · Preços · Promoções · Estoque *(Operação)* · Comparar produtos *(Inteligência)* · Busca inteligente *(Inteligência)* |
+| **Catálogo** | Produtos · Categorias e marcas · Preços · Promoções · Estoque *(Operação)* · Comparar produtos *(Inteligência)* · Busca inteligente *(Inteligência)* · Cupons *(08/11, Arq 34; só Administrador)* |
 | **Entregas** | Operação de hoje *(Vendas)* · Frete *(Operação)* |
 | **Financeiro** | Relatórios · Custos · Desempenho por canal *(Inteligência)* |
 | **Loja e empresa** | Status da loja · Dados da empresa · Políticas *(Administração)* · Integrações *(Canais)* |
