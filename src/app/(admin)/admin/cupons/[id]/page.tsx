@@ -7,13 +7,13 @@ import { stepUpView } from "@/modules/auth/step-up";
 import { getCouponForPanel } from "@/modules/coupons/coupons-admin.service";
 import { COUPON_STATE, couponDiscountLabel } from "@/modules/coupons/coupon-rules";
 import { orderStatusLabels } from "@config/labels";
-import { Badge, BackLink, Card, EmptyState, PageHeader, Section, StatCard, StatusBadge } from "@/components/admin/ui";
+import { Badge, BackLink, Card, EmptyState, Feedback, PageHeader, Section, StatCard, StatusBadge } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { CouponForm } from "@/components/admin/coupon-form";
 import { pauseCouponAction, resumeCouponAction, updateCouponAction } from "../actions";
-import { brl, couponToForm, fmtDateTime, limitsLabel } from "../format";
+import { brl, couponToForm, fmtDateTime, limitsLabel, overLimit } from "../format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cupom" };
@@ -35,6 +35,10 @@ export default async function CouponDetail({ params, searchParams }: { params: P
     <PageHeader title={c.code} description={`${couponDiscountLabel(c)} · ${limitsLabel(c)}`}
       meta={<><Badge tone={S.tone}>{S.label}</Badge><span className="text-sm text-ad-muted">{S.hint}</span></>} />
     <PageFeedback sp={sp} />
+    {overLimit(c) > 0 && <div className="mb-4"><Feedback kind="warning">
+      Este cupom passou do limite total: {c.usage.paidOrders} pedidos pagos para um limite de {c.maxUses}. Acontece quando um pedido não pago perdeu a
+      vaga (a reserva venceu) e o cliente pagou depois — o desconto dele foi mantido. O cupom já não aceita novos usos; se quiser, pause-o.
+    </Feedback></div>}
 
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="grid min-w-0 content-start gap-5">

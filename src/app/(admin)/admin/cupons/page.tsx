@@ -5,7 +5,7 @@ import { listCouponsForPanel } from "@/modules/coupons/coupons-admin.service";
 import { COUPON_STATE, couponDiscountLabel } from "@/modules/coupons/coupon-rules";
 import { Badge, ButtonLink, DataTable, EmptyState, PageHeader, TBody, TD, TH, THead, TR } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
-import { brl, fmtDateTime, limitsLabel } from "./format";
+import { brl, fmtDateTime, limitsLabel, overLimit } from "./format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cupons" };
@@ -38,7 +38,8 @@ export default async function CouponsPage({ searchParams }: { searchParams: Prom
             <TD label="Desconto" m="wide">{couponDiscountLabel(c)}<span className="block text-xs text-ad-muted">{limitsLabel(c)}</span></TD>
             <TD label="Validade">{c.endsAt ? `até ${fmtDateTime(c.endsAt)}` : "não vence"}{c.startsAt && c.startsAt > now && <span className="block text-xs text-ad-muted">começa {fmtDateTime(c.startsAt)}</span>}</TD>
             <TD label="Usos pagos"><span className="tabular-nums">{c.usage.paidOrders}{c.maxUses ? ` de ${c.maxUses}` : ""}</span>
-              {c.usage.pendingOrders > 0 && <span className="block text-xs text-ad-muted">+ {c.usage.pendingOrders} aguardando pagamento</span>}</TD>
+              {c.usage.pendingOrders > 0 && <span className="block text-xs text-ad-muted">+ {c.usage.pendingOrders} aguardando pagamento</span>}
+              {overLimit(c) > 0 && <span className="block text-xs font-medium text-ad-warning">passou {overLimit(c)} do limite (pagamento atrasado)</span>}</TD>
             <TD label="Desconto concedido"><span className="tabular-nums">{c.type === "free_shipping" ? "frete" : brl(c.usage.paidDiscountCents)}</span></TD>
           </TR>); })}</TBody>
       </DataTable>)}

@@ -72,6 +72,26 @@ describe("R-213 — limite total de usos", () => {
     expect(await ok("PAGO1")).toBe(false);
   });
 
+  it("exceção aceita: o pedido que perdeu a vaga e é pago depois VOLTA a contar — a tela mostra 'passou do limite'", async () => {
+    await upsertCoupon(admin, { code: "TARDIO", type: "percent", value: 10, maxUses: 1, isActive: true });
+    const o1 = await guestOrderWith("TARDIO", "tardio1@exemplo.com");
+    await expireOrder(o1);                                                // vaga devolvida
+    const o2 = await guestOrderWith("TARDIO", "tardio2@exemplo.com");     // outro cliente usa a vaga
+    const { applyPaymentStatus } = await import("@/modules/payments/payments.service");
+    for (const id of [o2, o1]) {                                          // o 1º paga DEPOIS (realoca o estoque)
+      const o = await db.order.findUniqueOrThrow({ where: { id } });
+      const p = await db.payment.create({ data: { orderId: id, gateway: "teste", method: "pix", status: "pending", amountCents: o.totalCents, externalId: `ext-${id}` } });
+      await applyPaymentStatus(p.id, "approved", { source: "manual" });
+    }
+    expect(await ok("TARDIO")).toBe(false);
+    const { getCouponForPanel } = await import("@/modules/coupons/coupons-admin.service");
+    const { overLimit } = await import("@/app/(admin)/admin/cupons/format");
+    const c = await getCouponForPanel(admin, (await db.coupon.findUniqueOrThrow({ where: { code: "TARDIO" } })).id);
+    expect(c.usage.paidOrders).toBe(2);
+    expect(overLimit(c)).toBe(1);
+    expect(c.state).toBe("exhausted");
+  });
+
   it("guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)", async () => {
     await upsertCoupon(admin, { code: "SEMLIMITE", type: "percent", value: 10, isActive: true });
     for (let i = 0; i < 3; i++) await guestOrderWith("SEMLIMITE", `robo-s${i}@exemplo.com`);

@@ -54,7 +54,9 @@ Não ocupa: pedido cancelado, estornado, ou não pago cuja reserva já venceu e 
 vaga só volta com a mesma prova que devolve o estoque.
 
 **Exceção aceita (a mesma já aprovada para o estoque):** um pedido que perdeu a vaga e é pago depois volta a contar; o limite
-pode passar por pouco. A tela mostra "usos pagos" × limite, então isso fica visível. Para o VOLTEI10 não importa: ele não tem
+pode passar por pouco. A tela mostra "usos pagos" × limite e, quando passa, avisa (na lista: "passou N do limite (pagamento
+atrasado)"; no detalhe: um aviso explicando o porquê) — pedido da coordenação, 08/11. Teste: `r213-cupom-limite-total.test.ts`
+("exceção aceita"). Tetos (1–50%; R$ 1–500 com compra mínima maior) e timestamp da migration confirmados pela coordenação (08/11). Para o VOLTEI10 não importa: ele não tem
 limite total.
 
 **Limite por cliente (R-214, BAIXA, sem código neste PR):** continua contando todo pedido do cliente, inclusive o cancelado. É
