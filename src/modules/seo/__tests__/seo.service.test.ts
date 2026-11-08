@@ -536,7 +536,7 @@ describe("sitemap", () => {
     const map = await Seo.buildSitemap();
     const urls = map.map((e) => e.url);
     expect(urls).toEqual([
-      "https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao", "https://infinityled.com.br/trabalhos", "https://infinityled.com.br/c/pixels",
+      "https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao", "https://infinityled.com.br/c/pixels",
       "https://infinityled.com.br/p/a", "https://infinityled.com.br/p/b", "https://infinityled.com.br/institucional/contato", "https://infinityled.com.br/institucional/privacidade",
     ]);
     for (const privada of Seo.PRIVATE_PATHS) expect(urls.some((u) => u.startsWith(`https://infinityled.com.br${privada}`))).toBe(false);
@@ -548,7 +548,7 @@ describe("sitemap", () => {
     expect(by("https://infinityled.com.br/institucional/privacidade").lastModified).toEqual(new Date("2026-10-01T00:00:00Z"));
     expect(by("https://infinityled.com.br/institucional/contato")).not.toHaveProperty("lastModified");   // desconhecida → omitida
     expect(by("https://infinityled.com.br/manutencao")).not.toHaveProperty("lastModified");
-    expect(by("https://infinityled.com.br/trabalhos")).not.toHaveProperty("lastModified");   // nenhum trabalho publicado → sem data
+    expect(urls).not.toContain("https://infinityled.com.br/trabalhos");                      // nenhum trabalho publicado → fora do sitemap (r220 B-3)
   });
   it("/trabalhos leva a data do trabalho publicado mais recente (§12)", () => {
     const map = Seo.composeSitemap({ products: [], categories: [], institutional: [], portfolio: [
@@ -580,7 +580,7 @@ describe("sitemap", () => {
   });
   it("catálogo vazio: Home e catálogo sem data inventada", () => {
     const map = Seo.composeSitemap({ products: [], categories: [], institutional: [] });
-    expect(map.map((e) => e.url)).toEqual(["https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao", "https://infinityled.com.br/trabalhos"]);
+    expect(map.map((e) => e.url)).toEqual(["https://infinityled.com.br/", "https://infinityled.com.br/c", "https://infinityled.com.br/manutencao"]);
     expect(map[0]).not.toHaveProperty("lastModified");
   });
   it("institucionais com placeholder ficam fora", async () => {

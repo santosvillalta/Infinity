@@ -31,6 +31,11 @@ export const portfolioLimits = {
 export type PortfolioKindCode = string;
 /** limites do cadastro de tipos (o CHECK do banco repete o tamanho do nome e o formato do código) */
 export const portfolioKindLimits = { nameMax: 40, codeMax: 40, maxKinds: 30 };
+/**
+ * Código do tipo que é o PADRÃO da coluna `portfolio_cases.kind` no banco (DEFAULT 'repair'): pode ser renomeado ou desativado, mas não
+ * excluído — senão um cadastro que dependa do padrão (seed, script) quebraria na chave estrangeira (revisão r220 B-4).
+ */
+export const PORTFOLIO_DEFAULT_KIND = "repair";
 /** formato do código do tipo (minúsculas, números e hífen) — o mesmo do CHECK */
 export const PORTFOLIO_KIND_CODE_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Tipo como a tela recebe (o banco é a fonte; isto é só o formato). */

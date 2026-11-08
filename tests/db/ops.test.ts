@@ -202,8 +202,11 @@ describe("Etapa 22 — headers de segurança", () => {
     expect(csp).toMatch(/script-src [^;]*https:\/\/sdk\.mercadopago\.com/);
     expect(csp).toMatch(/frame-src [^;]*mercadopago/);
     expect(csp).not.toContain("unsafe-eval");                       // só em desenvolvimento
-    // vídeos dos Trabalhos: só da própria rota (nunca de fora, nem do S3) + `blob:` do vídeo escolhido no painel (capa — TRABALHOS §12)
-    expect(csp).toMatch(/(^|; )media-src 'self' blob:(;|$)/);
+    expect(csp).toMatch(/(^|; )media-src 'self'(;|$)/);              // vídeos dos Trabalhos: só da própria rota (nunca de fora, nem do S3)
+    // painel: + `blob:` do vídeo escolhido no aparelho (capa — TRABALHOS §12, r220 B-2); o resto da CSP é IGUAL ao da loja
+    const painel = Object.fromEntries(buildSecurityHeaders({ siteUrl: "https://loja.dominio-real.com.br", s3PublicUrl: "https://cdn.dominio-real.com.br/x", mediaBlob: true }).map((h) => [h.key, h.value]));
+    expect(painel["Content-Security-Policy"]).toMatch(/(^|; )media-src 'self' blob:(;|$)/);
+    expect(painel["Content-Security-Policy"].replace("media-src 'self' blob:", "media-src 'self'")).toBe(csp);
     const http = Object.fromEntries(buildSecurityHeaders({ siteUrl: "http://localhost:3000" }).map((h) => [h.key, h.value]));
     expect(http["Strict-Transport-Security"]).toBeUndefined();
     expect(http["Content-Security-Policy"]).not.toContain("upgrade-insecure-requests");

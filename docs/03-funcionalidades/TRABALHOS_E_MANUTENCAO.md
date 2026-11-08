@@ -530,7 +530,7 @@ tipos ou modificar os existentes por nome" — os tipos deixaram de ser uma list
 | Banco: tabela `portfolio_kinds` + `portfolio_cases.kind` vira chave estrangeira (RESTRICT) no lugar do CHECK fixo; índice único de expressão no nome (`lower(btrim(name))`); nenhuma linha de trabalho muda | `prisma/migrations/20261106120000_portfolio_kinds`; rollback `docs/rollback/20261106120000_portfolio_kinds.down.sql` (ensaiado: `docs/evidence/trabalhos-instalacao/rollback.log`) |
 | Textos: dois jeitos, pela opção "É manutenção" do tipo — manutenção: Problema encontrado / Solução aplicada (os trabalhos já publicados não mudam de texto); qualquer outro tipo: O que o cliente precisava / O que foi feito (genérico para o que o dono criar) | `config/portfolio.ts` (`PORTFOLIO_TEXT`, `kindText`); o card deixou de ter cópia própria dos rótulos |
 | Painel: "Tipo de serviço" com os tipos ATIVOS da tabela (mais o atual do trabalho, se desativado), campos e dicas que mudam com o tipo, link "Criar ou renomear tipos", coluna "Tipo" e filtro por tipo na lista (`?tipo=<código>`), botão "Tipos de serviço" | `portfolio-case-form.tsx`, `admin/trabalhos/page.tsx`, `admin/trabalhos/[id]/page.tsx`, `admin/trabalhos/novo/page.tsx` |
-| **CSP**: `media-src 'self' blob:` (era `'self'`) — o vídeo escolhido no aparelho pode ser aberto no painel; `blob:` só nasce de script da própria página, o mesmo que o `img-src` já aceita | `config/security-headers.ts` (teste em `tests/db/ops.test.ts`) |
+| **CSP**: `media-src 'self' blob:` **só nas páginas do painel** (`/admin/...`); a loja continua `media-src 'self'` — uma CSP por resposta (revisão r220 B-2) | `config/security-headers.ts` (`mediaBlob`), `next.config.ts`; testes `tests/db/ops.test.ts` e `config/__tests__/next-config-csp.test.ts` (o mesmo casador de caminhos do Next) |
 | **Capa automática nova**: o `<video>` entra na página (2 px, invisível, sem clique), `load()` explícito, `play()` mudo para destravar o Safari, espera o quadro (`requestVideoFrameCallback`), tenta 1 s, 0,5 s, 2 s, ¼ e ½ do vídeo e **pula quadro preto/vazio** | `src/components/admin/video-poster.ts` (partes puras testadas) |
 | Se o navegador mesmo assim não conseguir: o item mostra **o próprio vídeo** — "Usar este quadro como capa" (um toque) ou "Escolher uma foto"; o vídeo só sobe depois, **uma vez** | `poster-picker.tsx`, `portfolio-uploader.tsx` |
 | **Trocar capa** de vídeo já enviado (quadro do vídeo ou foto); em trabalho publicado pede a confirmação de LGPD (D-3) | `poster-changer.tsx`; rota `POST /api/painel/trabalhos/[id]/midia/[mediaId]/capa`; `replacePoster` no serviço |
@@ -548,7 +548,7 @@ O endereço de cada trabalho continua `/manutencao/trabalhos/<slug>` (já indexa
 - Serviço: trava da fila de mídia + `FOR UPDATE` no trabalho; o vídeo precisa ser **daquele** trabalho (id trocado à mão = 404); foto
   não tem capa; publicado exige a confirmação; teto de espaço conta (nova − antiga). Ordem: grava a capa nova → troca a linha →
   apaga a antiga (3 tentativas; se falhar, `portfolio.media.file_pending` na auditoria). Falhou antes de trocar = a nova sai do disco.
-- **CSP afrouxada só em `media-src` com `blob:`**: um endereço `blob:` só existe se um script DA PRÓPRIA página o criou (mesma origem), então
+- **CSP afrouxada só em `media-src` com `blob:`, e só no PAINEL** (r220 B-2; a loja não recebe): um endereço `blob:` só existe se um script DA PRÓPRIA página o criou (mesma origem), então
   não abre fonte de fora; quem consegue rodar script na página já teria XSS. As rotas de arquivo continuam com a CSP própria e restrita
   (`default-src 'none'; …; sandbox`, `src/lib/media-range.ts`). `img-src` já tinha `blob:` desde a Etapa 22.
 - Nada de dependência nova nem ffmpeg no servidor: o quadro é tirado **no navegador**; o servidor só aceita a imagem que valida.
@@ -575,3 +575,15 @@ O endereço de cada trabalho continua `/manutencao/trabalhos/<slug>` (já indexa
   (gerador: `scripts/e2e/make-portfolio-video.ts`).
 - Provas: `docs/evidence/trabalhos-instalacao/{before,after,rollback}.log`. Capturas antes/depois (1440 e 390, claro e escuro): pasta
   `portfolio/2026-11-06-trabalhos-instalacao/` da coordenação.
+
+### 12.6 Revisão independente r220 (`ed8adec0`, APROVADO COM RESSALVAS 0/0/1/6) e correções
+
+| Achado | Correção |
+|---|---|
+| M-1 escopo maior que o CHECK | coberto: o próprio dono pediu tipos editáveis (06/11); a coordenação registra no PR |
+| B-1 rollback publicaria instalação como "Reparo" | o down.sql volta esses trabalhos a **rascunho** (`status = 'draft'`, sem data de publicação) e guarda tipo, situação e data antigos na auditoria; ensaiado de novo com instalação publicada (`rollback.log`) |
+| B-2 `blob:` no site inteiro | só nas páginas do painel: `next.config.ts` com duas regras que nunca se sobrepõem (`/:path((?!admin(?:/|$)).*)` e `/admin/:path*`); teste com o casador do Next prova uma CSP por caminho (o teste achou e eliminou uma regra `/admin` duplicada) |
+| B-3 `/trabalhos` vazia no Google | entra no sitemap e é indexável **só** com trabalho publicado |
+| B-4 tipo padrão da coluna excluível | "Reparo" (`PORTFOLIO_DEFAULT_KIND`, o DEFAULT da coluna) pode ser renomeado ou desativado, nunca excluído (serviço + tela + teste) |
+| B-5 RISK_REGISTER | junção com a `main` quando a coordenação pedir; R-208 não usado (a coordenação libera) |
+| B-6 restos | comentário do rodapé corrigido; aviso na tela de Tipos quando o tipo tem trabalho publicado e a opção "É manutenção" mudaria os textos e a página de Manutenção. O passo do Chrome no CI segue para conferir no runner do PC |

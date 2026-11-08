@@ -5,7 +5,7 @@ import { listKindsForAdmin } from "@/modules/portfolio/portfolio-kinds.service";
 import { BackLink, Badge, Button, Card, EmptyState, Field, Input, PageHeader } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PageFeedback } from "@/components/admin/page-feedback";
-import { portfolioKindLimits } from "@config/portfolio";
+import { PORTFOLIO_DEFAULT_KIND, portfolioKindLimits } from "@config/portfolio";
 import { createKindAction, deleteKindAction, moveKindAction, setKindActiveAction, updateKindAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -64,8 +64,13 @@ export default async function PortfolioKindsPage({ searchParams }: { searchParam
             <Button type="submit" variant="secondary" aria-label={`Salvar o tipo ${k.name}`}>Salvar</Button>
           </div>
           <label className="flex items-start gap-3 text-sm leading-relaxed">
-            <input type="checkbox" name="maintenance" defaultChecked={k.maintenance} className="mt-1 h-5 w-5 shrink-0 accent-[var(--ad-accent)]" /><span>{MAINT_SHORT}</span>
+            <input type="checkbox" name="maintenance" defaultChecked={k.maintenance} aria-describedby={k.published ? `k-aviso-${k.code}` : undefined}
+              className="mt-1 h-5 w-5 shrink-0 accent-[var(--ad-accent)]" /><span>{MAINT_SHORT}</span>
           </label>
+          {k.published > 0 && <p id={`k-aviso-${k.code}`} className="rounded-lg bg-ad-warning-bg px-3 py-2 text-xs text-ad-warning">
+            Atenção: {plural(k.published, "trabalho publicado usa", "trabalhos publicados usam")} este tipo. Mudar “É manutenção” muda na hora, na loja,
+            os textos dos cards ({k.maintenance ? "de “Problema / Solução” para “Necessidade / O que foi feito”" : "de “Necessidade / O que foi feito” para “Problema / Solução”"})
+            e {k.maintenance ? "tira esses trabalhos da" : "coloca esses trabalhos na"} página de Manutenção.</p>}
         </form>
         <div className="flex flex-wrap items-center gap-2 border-t border-ad-line pt-3">
           {(["up", "down"] as const).map((d) => (
@@ -78,7 +83,9 @@ export default async function PortfolioKindsPage({ searchParams }: { searchParam
             <input type="hidden" name="$code" value={k.code} />{!k.active && <input type="hidden" name="active" value="on" />}
             <Button type="submit" variant="secondary" disabled={k.active && activeCount <= 1}>{k.active ? "Desativar" : "Ativar"}</Button>
           </form>
-          {k.cases === 0
+          {k.code === PORTFOLIO_DEFAULT_KIND
+            ? <p className="text-xs text-ad-muted">Tipo padrão do sistema: dá para renomear ou desativar, mas não excluir.</p>
+            : k.cases === 0
             ? <form action={deleteKindAction}>
                 <input type="hidden" name="$code" value={k.code} />
                 <ConfirmButton size="md" message={`Excluir o tipo “${k.name}”? Nenhum trabalho usa este tipo.`}>Excluir</ConfirmButton>

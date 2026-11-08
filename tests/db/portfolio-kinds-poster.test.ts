@@ -105,6 +105,16 @@ describe("tipos de serviço editáveis (portfolio-kinds.service)", () => {
     expect(await db.auditLog.findFirst({ where: { action: "portfolio.kind.delete", entityId: k.code } })).not.toBeNull();
   });
 
+  it("o tipo PADRÃO da coluna (Reparo) nunca é excluído, mesmo sem trabalho — só renomear ou desativar (r220 B-4)", async () => {
+    await fresh();
+    expect(await db.portfolioCase.count({ where: { kind: "repair" } })).toBe(0);
+    await expect(deleteKind(admin, "repair")).rejects.toThrow(/tipo padrão do sistema/);
+    expect(await db.portfolioKind.findUnique({ where: { code: "repair" } })).not.toBeNull();
+    await updateKind(admin, "repair", { name: "Conserto", maintenance: true });            // renomear pode
+    expect((await listKinds()).find((k) => k.code === "repair")?.name).toBe("Conserto");
+    await resetKinds();
+  });
+
   it("desativar: some dos cadastros novos e dos filtros da loja, mas o trabalho continua (e pode manter o tipo); sempre fica um ativo", async () => {
     await fresh();
     const inst = await publishedWithVideo("installation", "Painel instalado");

@@ -17,8 +17,9 @@ import { PORTFOLIO_PAGE } from "@config/portfolio";
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 type Props = { searchParams: Promise<{ tipo?: string }> };
 
-export const generateMetadata = () => pageMetadata({ title: PORTFOLIO_PAGE.title, absoluteTitle: PORTFOLIO_PAGE.absoluteTitle,
-  description: PORTFOLIO_PAGE.description, path: "/trabalhos", index: true });
+/** Indexável só com trabalho publicado (revisão r220 B-3): sem nenhum, a página existe (link do rodapé) mas não vai ao Google. */
+export const generateMetadata = async () => pageMetadata({ title: PORTFOLIO_PAGE.title, absoluteTitle: PORTFOLIO_PAGE.absoluteTitle,
+  description: PORTFOLIO_PAGE.description, path: "/trabalhos", index: (await publishedCaseCount()) > 0 });
 
 export default async function PortfolioPage({ searchParams }: Props) {
   const { tipo } = await searchParams;

@@ -6,7 +6,8 @@
  *    o dono muda só o NOME, a opção "É manutenção", a ordem e se está ativo;
  *  - nome obrigatório, até 40 caracteres, texto puro (sem `<`, `>` nem caracteres de controle) e ÚNICO sem diferenciar maiúsculas
  *    (o índice do banco é a 2ª barreira — corrida entre duas abas vira a mesma mensagem);
- *  - tipo EM USO não sai (pede para mudar o tipo dos trabalhos antes — a FK RESTRICT é a 2ª barreira); sempre fica ao menos um tipo ATIVO.
+ *  - tipo EM USO não sai (pede para mudar o tipo dos trabalhos antes — a FK RESTRICT é a 2ª barreira); sempre fica ao menos um tipo ATIVO;
+ *    o tipo PADRÃO da coluna (`PORTFOLIO_DEFAULT_KIND`, "Reparo") nunca sai — só renomear ou desativar (r220 B-4).
  * Leitura sem permissão (`listKinds`) só devolve nome/código/opções — é o que a loja e os filtros mostram.
  */
 import { randomInt } from "node:crypto";
@@ -16,7 +17,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { slugify } from "@/lib/slug";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
-import { PORTFOLIO_KIND_CODE_RE, portfolioKindLimits as K, type PortfolioKindView } from "@config/portfolio";
+import { PORTFOLIO_DEFAULT_KIND, PORTFOLIO_KIND_CODE_RE, portfolioKindLimits as K, type PortfolioKindView } from "@config/portfolio";
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 const PERM = "portfolio.write" as const;
@@ -149,6 +150,7 @@ export async function deleteKind(user: SessionUser, rawCode: unknown) {
     await lock(tx);
     const k = await tx.portfolioKind.findUnique({ where: { code }, select: { name: true, active: true, maintenance: true } });
     if (!k) throw new NotFoundError("Tipo");
+    if (code === PORTFOLIO_DEFAULT_KIND) throw new ValidationError(`“${k.name}” é o tipo padrão do sistema: dá para renomear ou desativar, mas não excluir.`, "kind");
     const used = await tx.portfolioCase.count({ where: { kind: code } });
     if (used > 0) throw new ValidationError(`“${k.name}” está em ${used} ${used === 1 ? "trabalho" : "trabalhos"}. Mude o tipo ${used === 1 ? "dele" : "deles"} antes de excluir — ou só desative.`, "kind");
     if (k.active && (await tx.portfolioKind.count({ where: { active: true } })) <= 1)

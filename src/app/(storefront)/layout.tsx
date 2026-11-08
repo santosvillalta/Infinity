@@ -16,7 +16,7 @@ import { currentCustomer } from "@/lib/customer-session";
 import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 
-/** Só rotas que existem. "Portfólio" entra quando houver página própria (hoje não há). */
+/** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Trabalhos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
 const FOOTER_GROUPS = [
   { title: "Comprar", links: [{ href: "/c", label: "Produtos" }, { href: "/#categorias", label: "Categorias" }, { href: "/carrinho", label: "Carrinho" }] },
   { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/trabalhos", label: "Trabalhos" }, { href: "/orcamento", label: "Orçamento" }] },

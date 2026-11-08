@@ -1,5 +1,5 @@
 # Ensaio do rollback de 20261106120000_portfolio_kinds (tipos de serviço editáveis) — banco descartável infinity_arq30_rb_test (Postgres 16, contêiner local)
-# 2026-11-08T15:54Z · branch claude/arq30-trabalhos-instalacao
+# 2026-11-08T17:24Z · branch claude/arq30-trabalhos-instalacao
 
 ## 1. banco novo + todas as migrations (inclui a nova)
 NOTICE:  database "infinity_arq30_rb_test" does not exist, skipping
@@ -8,7 +8,7 @@ Applying migration `20261106120000_portfolio_kinds`
   └─ 20261106120000_portfolio_kinds/
 All migrations have been successfully applied.
 
-## 2. os 4 tipos iniciais; um tipo criado pelo dono; trabalhos de cada tipo; travas do banco
+## 2. os 4 tipos iniciais; um tipo criado pelo dono; trabalhos de cada tipo (instalação PUBLICADA); travas do banco
      code     |     name      | sort_order | active | maintenance 
 --------------+---------------+------------+--------+-------------
  repair       | Reparo        |          0 | t      | t
@@ -24,15 +24,15 @@ DETAIL:  Key (kind)=(bogus) is not present in table "portfolio_kinds".
 ERROR:  duplicate key value violates unique constraint "portfolio_kinds_name_ci_key"
 DETAIL:  Key (lower(btrim(name)))=(instalação) already exists.
 ERROR:  new row for relation "portfolio_kinds" violates check constraint "portfolio_kinds_name_check"
-DETAIL:  Failing row contains (vazio,    , 0, t, f, 2026-11-08 15:55:02.740728+00, 2026-11-08 15:55:02.740728+00).
+DETAIL:  Failing row contains (vazio,    , 0, t, f, 2026-11-08 17:25:00.297965+00, 2026-11-08 17:25:00.297965+00).
 ERROR:  update or delete on table "portfolio_kinds" violates foreign key constraint "portfolio_cases_kind_fkey" on table "portfolio_cases"
 DETAIL:  Key (code)=(installation) is still referenced from table "portfolio_cases".
-  slug  |        kind         
---------+---------------------
- inst-c | installation
- loc-d  | locacao-para-evento
- prev-b | preventive
- rep-a  | repair
+  slug  |        kind         |  status   
+--------+---------------------+-----------
+ inst-c | installation        | published
+ loc-d  | locacao-para-evento | draft
+ prev-b | preventive          | draft
+ rep-a  | repair              | published
 (4 rows)
 
 
@@ -46,18 +46,18 @@ ALTER TABLE
 DROP TABLE
 DELETE 1
 COMMIT
-  slug  |    kind    | version 
---------+------------+---------
- inst-c | repair     |       2
- loc-d  | repair     |       2
- prev-b | preventive |       1
- rep-a  | repair     |       1
+  slug  |    kind    |  status   | tem_data | version 
+--------+------------+-----------+----------+---------
+ inst-c | repair     | draft     | f        |       2
+ loc-d  | repair     | draft     | f        |       2
+ prev-b | preventive | draft     | f        |       1
+ rep-a  | repair     | published | t        |       1
 (4 rows)
 
-         action          |             before              
--------------------------+---------------------------------
- portfolio.kind.rollback | {"kind": "installation"}
- portfolio.kind.rollback | {"kind": "locacao-para-evento"}
+         action          |                       before                       | guardou_data |                 after                 
+-------------------------+----------------------------------------------------+--------------+---------------------------------------
+ portfolio.kind.rollback | {"kind": "installation", "status": "published"}    | t            | {"kind": "repair", "status": "draft"}
+ portfolio.kind.rollback | {"kind": "locacao-para-evento", "status": "draft"} | t            | {"kind": "repair", "status": "draft"}
 (2 rows)
 
  tabela_tipos | migracao_registrada 
@@ -66,7 +66,7 @@ COMMIT
 (1 row)
 
 ERROR:  new row for relation "portfolio_cases" violates check constraint "portfolio_cases_kind_check"
-DETAIL:  Failing row contains (49358955-38df-4f70-be35-46cd1d03c84e, inst-f, Painel F, installation, p, s, draft, 0, null, 1, null, null, 2026-11-08 15:55:03.940173+00, 2026-11-08 15:55:03.940173+00).
+DETAIL:  Failing row contains (8c4dc4cb-8fd9-489e-989f-6a93d413d4ab, inst-f, Painel F, installation, p, s, draft, 0, null, 1, null, null, 2026-11-08 17:25:01.581455+00, 2026-11-08 17:25:01.581455+00).
 
 ## 4. reaplicar (deploy de novo) — a tabela volta com os 4 tipos e os trabalhos continuam válidos
 Applying migration `20261106120000_portfolio_kinds`
