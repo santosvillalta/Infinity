@@ -4,6 +4,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getCaseForAdmin } from "@/modules/portfolio/portfolio.service";
+import { listKinds } from "@/modules/portfolio/portfolio-kinds.service";
 import { Badge, BackLink, Button, Card, EmptyState, Feedback, Input, PageHeader } from "@/components/admin/ui";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -11,9 +12,10 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { adminMediaUrl } from "@/components/admin/portfolio-media";
 import { PortfolioCaseForm } from "@/components/admin/portfolio-case-form";
 import { PortfolioUploader } from "@/components/admin/portfolio-uploader";
+import { PosterChanger } from "@/components/admin/poster-changer";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { portfolioCaseView, type PortfolioMediaView } from "@/components/store/home-content";
-import { PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits, type PortfolioKindCode, type PortfolioPhaseCode } from "@config/portfolio";
+import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioLimits, type PortfolioPhaseCode } from "@config/portfolio";
 import { deleteCaseAction, moveMediaAction, publishCaseAction, removeMediaAction, unpublishCaseAction, updateCaseAction, updateMediaAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +23,10 @@ export const metadata = { title: "Trabalho" };
 
 const size = (n: number) => `${(n / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
-const HINT: Record<PortfolioPhaseCode, string> = { before: "O painel com o defeito, como chegou.", after: "O painel consertado, funcionando." };
 
 /**
  * TRABALHOS — editar um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.2): texto, fotos e vídeos de antes e de depois
- * (envio pela rota `/api/painel/trabalhos/[id]/midia`, um arquivo por vez), descrição para leitor de tela, ordem por botões, publicar com a confirmação (D-3),
+ * (envio pela rota `/api/painel/trabalhos/[id]/midia`, um arquivo por vez; capa do vídeo automática e "Trocar capa" — §12), descrição para leitor de tela, ordem por botões, publicar com a confirmação (D-3),
  * tirar do ar e excluir. Tudo checado no serviço (`portfolio.write`).
  */
 export default async function PortfolioCasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; erro?: string }> }) {
@@ -36,13 +37,15 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
   let c: Awaited<ReturnType<typeof getCaseForAdmin>>;
   try { c = await getCaseForAdmin(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const byPhase = (p: PortfolioPhaseCode) => c.media.filter((m) => m.phase === p);
+  const kt = kindText(c.kindRef);
+  const kinds = (await listKinds()).filter((k) => k.active || k.code === c.kind);
   const published = c.status === "published";
   const ready = { text: true, before: byPhase("before").length > 0, after: byPhase("after").length > 0 };
   const canPublish = ready.before && ready.after;
   // prévia do card da loja (o MESMO componente), com os arquivos pela rota do painel (rascunho também)
   const view = (p: PortfolioPhaseCode): PortfolioMediaView | null => { const m = byPhase(p)[0]; if (!m) return null; const video = m.contentType === "video/mp4";
-    return { src: adminMediaUrl(m.id), poster: video ? adminMediaUrl(m.id, true) : null, video, alt: m.alt, width: m.width, height: m.height, durationMs: m.durationMs }; };
-  const preview = { ...portfolioCaseView({ id: c.id, slug: c.slug, panelType: c.panelType, problem: c.problem, solution: c.solution, kind: c.kind as PortfolioKindCode,
+    return { src: adminMediaUrl(m.id), poster: video ? adminMediaUrl(m.id, true, m.posterRev) : null, video, alt: m.alt, width: m.width, height: m.height, durationMs: m.durationMs }; };
+  const preview = { ...portfolioCaseView({ id: c.id, slug: c.slug, panelType: c.panelType, problem: c.problem, solution: c.solution, kind: c.kindRef,
     before: view("before"), after: view("after"), photos: c.media.filter((m) => m.contentType !== "video/mp4").length, videos: c.media.filter((m) => m.contentType === "video/mp4").length }),
     ...(published ? {} : { href: null }) };
 
@@ -57,13 +60,13 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
       <Card as="section" className="p-4 sm:p-6" aria-labelledby="t-sobre">
         <h2 id="t-sobre" className="mb-4 flex items-center gap-2 text-base font-semibold"><Step n={1} />Sobre o serviço</h2>
         <PortfolioCaseForm action={updateCaseAction} id={c.id} version={c.version} published={published}
-          initial={{ panelType: c.panelType, kind: c.kind as PortfolioKindCode, problem: c.problem, solution: c.solution }} />
+          initial={{ panelType: c.panelType, kind: c.kind, problem: c.problem, solution: c.solution }} kinds={kinds} />
       </Card>
 
       {PORTFOLIO_PHASES.map((p, n) => (
         <Card as="section" key={p} className="p-4 sm:p-6" aria-labelledby={`t-${p}`}>
           <h2 id={`t-${p}`} className="flex items-center gap-2 text-base font-semibold"><Step n={n + 2} />{PORTFOLIO_PHASE_LABEL[p]}</h2>
-          <p className="mt-1 text-sm text-ad-muted">{HINT[p]} Fotos JPG, PNG ou WebP; vídeos MP4 de até {secs(portfolioLimits.videoMaxMs)} e {size(portfolioLimits.videoMaxBytes)}.
+          <p className="mt-1 text-sm text-ad-muted">{kt[p]} Fotos JPG, PNG ou WebP; vídeos MP4 de até {secs(portfolioLimits.videoMaxMs)} e {size(portfolioLimits.videoMaxBytes)}.
             A localização das fotos e o som dos vídeos são retirados.</p>
           {n === 0 && <div className="mt-3"><Feedback kind="warning">Enquadre só o painel. Não mostre a oficina, rostos, placas de carro nem o nome do cliente sem autorização.
             Cortou o vídeo no celular? Salve como <strong>vídeo novo</strong> antes de enviar: alguns celulares só escondem o trecho cortado, e ele continua no arquivo.</Feedback></div>}
@@ -72,7 +75,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
             return (<li key={m.id} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 rounded-xl border border-ad-line p-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
               <div className="self-start overflow-hidden rounded-lg bg-[#0c0d10]">
                 {video
-                  ? <video src={adminMediaUrl(m.id)} poster={adminMediaUrl(m.id, true)} controls muted playsInline preload="none" className="aspect-[4/3] w-full object-cover" aria-label={m.alt} />
+                  ? <video src={adminMediaUrl(m.id)} poster={adminMediaUrl(m.id, true, m.posterRev)} controls muted playsInline preload="none" className="aspect-[4/3] w-full object-cover" aria-label={m.alt} />
                   : <>{/* eslint-disable-next-line @next/next/no-img-element -- arquivo PRIVADO servido pela rota protegida do painel */}
                     <img src={adminMediaUrl(m.id)} alt={m.alt} loading="lazy" className="aspect-[4/3] w-full object-cover" /></>}
               </div>
@@ -99,6 +102,8 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
                   </form>
                 </div>
               </div>
+              {/* trocar capa na LINHA INTEIRA: na coluna estreita ao lado da miniatura, o vídeo e os botões passavam da tela no celular */}
+              {video && <div className="col-span-2 min-w-0"><PosterChanger caseId={c.id} mediaId={m.id} videoSrc={adminMediaUrl(m.id)} published={published} /></div>}
             </li>);
           })}</ol>}
           <PortfolioUploader caseId={c.id} phase={p} label={PORTFOLIO_PHASE_LABEL[p]} published={published} />
@@ -117,7 +122,7 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
           : <form action={publishCaseAction} className="mt-4 grid gap-3">
               <input type="hidden" name="$id" value={c.id} />
               <ul className="grid gap-1.5 text-sm">
-                <Check ok={ready.text}>Tipo de painel, problema e solução preenchidos</Check>
+                <Check ok={ready.text}>Tipo de painel, “{kt.problem}” e “{kt.solution}” preenchidos</Check>
                 <Check ok={ready.before}>Pelo menos 1 foto ou vídeo de antes</Check>
                 <Check ok={ready.after}>Pelo menos 1 foto ou vídeo de depois</Check>
               </ul>

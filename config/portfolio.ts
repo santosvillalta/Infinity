@@ -22,10 +22,47 @@ export const portfolioLimits = {
   text: { panelType: 80, problem: 300, solution: 600, alt: 160 },
 };
 
-export const PORTFOLIO_KINDS = ["repair", "preventive"] as const;
-export type PortfolioKindCode = (typeof PORTFOLIO_KINDS)[number];
-export const PORTFOLIO_KIND_LABEL: Record<PortfolioKindCode, string> = { repair: "Reparo avulso", preventive: "Manutenção preventiva" };
-export const PORTFOLIO_KIND_SHORT: Record<PortfolioKindCode, string> = { repair: "Reparo", preventive: "Preventiva" };
+/**
+ * TIPOS DE SERVIÇO — EDITÁVEIS NO PAINEL (tabela `portfolio_kinds`, Arquiteto 30, 06/11; pedido do dono: "deixa eu poder escrever novos
+ * tipos ou modificar os existentes por nome"). Aqui ficam só as REGRAS e os TEXTOS; os tipos em si vêm do banco
+ * (`portfolio-kinds.service.ts`). Os 4 iniciais (Reparo, Preventiva, Instalação, Outro serviço) nascem na migration
+ * `20261106120000_portfolio_kinds`. `code` é estável (endereço do filtro e chave gravada no trabalho); o dono muda só o NOME.
+ */
+export type PortfolioKindCode = string;
+/** limites do cadastro de tipos (o CHECK do banco repete o tamanho do nome e o formato do código) */
+export const portfolioKindLimits = { nameMax: 40, codeMax: 40, maxKinds: 30 };
+/**
+ * Código do tipo que é o PADRÃO da coluna `portfolio_cases.kind` no banco (DEFAULT 'repair'): pode ser renomeado ou desativado, mas não
+ * excluído — senão um cadastro que dependa do padrão (seed, script) quebraria na chave estrangeira (revisão r220 B-4).
+ */
+export const PORTFOLIO_DEFAULT_KIND = "repair";
+/** formato do código do tipo (minúsculas, números e hífen) — o mesmo do CHECK */
+export const PORTFOLIO_KIND_CODE_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** Tipo como a tela recebe (o banco é a fonte; isto é só o formato). */
+export type PortfolioKindView = { code: string; name: string; maintenance: boolean; active: boolean };
+
+/**
+ * Textos que mudam com o tipo (as colunas do banco continuam `problem`/`solution`). Dois jeitos, escolhidos por tipo com a opção
+ * "É manutenção": manutenção fala em problema e solução (os trabalhos já publicados não mudam de texto); qualquer outro tipo — instalação
+ * ou o que o dono criar — fala no que o cliente precisava e no que foi feito. `before`/`after` = dica de cada lado no painel.
+ */
+export type PortfolioKindText = { problem: string; solution: string; problemShort: string; solutionShort: string; before: string; after: string };
+export const PORTFOLIO_TEXT: Record<"maintenance" | "service", PortfolioKindText> = {
+  maintenance: { problem: "Problema encontrado", solution: "Solução aplicada", problemShort: "Problema", solutionShort: "Solução",
+    before: "O painel como chegou ou antes da revisão.", after: "O painel consertado ou revisado, funcionando." },
+  service: { problem: "O que o cliente precisava", solution: "O que foi feito", problemShort: "Necessidade", solutionShort: "O que foi feito",
+    before: "Como estava antes do serviço (o local, a fachada, o painel).", after: "Como ficou depois do serviço." },
+};
+export const kindText = (k: { maintenance: boolean } | null | undefined): PortfolioKindText => PORTFOLIO_TEXT[k?.maintenance === false ? "service" : "maintenance"];
+
+/** Página pública `/trabalhos` (SEO pelo `pageMetadata`; título ABSOLUTO para não passar de 60 com o nome da loja). */
+export const PORTFOLIO_PAGE = {
+  title: "Trabalhos: instalação e manutenção de painéis de LED",
+  absoluteTitle: true as boolean,
+  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, com fotos e vídeos de cada serviço.",
+  heading: "Trabalhos da Infinity",
+  lead: "Antes e depois de cada serviço: tipo de painel, o que o cliente precisava e o que foi feito.",
+} as const;
 export const PORTFOLIO_PHASES = ["before", "after"] as const;
 export type PortfolioPhaseCode = (typeof PORTFOLIO_PHASES)[number];
 export const PORTFOLIO_PHASE_LABEL: Record<PortfolioPhaseCode, string> = { before: "Antes", after: "Depois" };

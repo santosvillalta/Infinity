@@ -38,7 +38,7 @@ describe("reautenticação nas ações críticas", () => {
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
       "bundle.change", "cancellation.refund",                                                // 2ª revisão do #69, N-3: kit e categoria
       "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
-      "category.change", "customer.unlock_codes",
+      "category.change", "coupon.resume", "coupon.save", "customer.unlock_codes",              // cupom: desconto no carrinho (CUPONS_PAINEL.md)
       "order.pickup_code_reset",                                                             // retirada expressa: código novo destrava a entrega da peça
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
       "privacy.request_create", "privacy.request_status",                                    // LGPD PR-L4: registro dos pedidos do titular (dado pessoal)
@@ -54,7 +54,7 @@ describe("reautenticação nas ações críticas", () => {
 
   it("as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
-      "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
+      "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "cupons/createCouponAction", "cupons/resumeCouponAction", "cupons/updateCouponAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/savePickupExpressAction", "frete/saveTableOptionsAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",

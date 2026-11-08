@@ -14,7 +14,7 @@ vi.mock("@/modules/cart/cart.session", () => ({ ensureCartToken: async () => h.t
 const { applyCouponAction } = await import("@/app/(storefront)/carrinho/actions");
 import { admin, customer, setupStore } from "./helpers/stage25";
 import * as Cart from "@/modules/cart/cart.service";
-import { upsertCoupon } from "@/modules/coupons/coupons.service";
+import { upsertCoupon } from "./helpers/coupons";
 import { getCheckoutReview, placeOrder } from "@/modules/checkout/checkout.service";
 import { setGatewayForTests } from "@/modules/payments/payments.service";
 import { updateSetting } from "@/modules/settings/settings.service";

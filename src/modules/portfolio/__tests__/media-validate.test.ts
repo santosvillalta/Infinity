@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { imageSize } from "../image-size";
-import { InvalidPortfolioFileError, validatePortfolioFile } from "../media-validate";
+import { InvalidPortfolioFileError, validatePortfolioFile, validatePortfolioPoster } from "../media-validate";
 import { GPS, jpeg, jpegWithTail, phoneVideo, TAIL_VIDEO } from "./mp4-fixture";
 import { portfolioLimits } from "@config/portfolio";
 
@@ -81,5 +81,23 @@ describe("arquivo enviado na tela Trabalhos", () => {
 
   it("capa precisa ser foto de verdade", () => {
     expect(() => validatePortfolioFile({ bytes: phoneVideo(), name: "v.mp4", poster: Buffer.from("<svg/>") })).toThrow(/capa/);
+  });
+});
+
+describe("validatePortfolioPoster — a capa do \"Trocar capa\" e do envio do vídeo (§12)", () => {
+  it("aceita JPG/PNG da capa tirada no navegador; mede a imagem e tira EXIF/GPS e o que vem depois do fim do JPEG", () => {
+    const p = validatePortfolioPoster(jpegWithTail(1280, 720));
+    expect(p).toMatchObject({ contentType: "image/jpeg", ext: "jpg", width: 1280, height: 720 });
+    expect(p.data.toString("latin1")).not.toContain(GPS);
+    expect(p.data.toString("latin1")).not.toContain(TAIL_VIDEO);
+  });
+  it("recusa vazio, grande demais, SVG, HTML, GIF e PDF — sempre pelo CONTEÚDO", () => {
+    expect(() => validatePortfolioPoster(Buffer.alloc(0))).toThrow(/Falta a capa/);
+    expect(() => validatePortfolioPoster(Buffer.concat([jpeg(), Buffer.alloc(portfolioLimits.posterMaxBytes)]))).toThrow(/2 MB/);
+    for (const b of [Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"), Buffer.from("<html><script>x</script></html>"),
+      Buffer.from("GIF89a\x01\0\x01\0", "latin1"), Buffer.from("%PDF-1.7\n", "latin1")]) expect(() => validatePortfolioPoster(b)).toThrow(InvalidPortfolioFileError);
+  });
+  it("JPEG quebrado (cabeçalho certo, corpo truncado) = recusado com a dica de escolher outro quadro", () => {
+    expect(() => validatePortfolioPoster(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]))).toThrow(/corrompida|capa/);
   });
 });

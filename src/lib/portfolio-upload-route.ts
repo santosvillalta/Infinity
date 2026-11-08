@@ -10,8 +10,8 @@ import { DomainError, NotFoundError } from "@/lib/errors";
 import { guardPanelUpload, isUploadFile as isFile, panelJson as json } from "@/lib/panel-upload-guard";
 import { createRateLimiter } from "@/lib/rate-limit";
 import type { SessionUser } from "@/modules/auth/rbac";
-import { addMedia } from "@/modules/portfolio/portfolio.service";
-import { validatePortfolioFile } from "@/modules/portfolio/media-validate";
+import { addMedia, replacePoster } from "@/modules/portfolio/portfolio.service";
+import { validatePortfolioFile, validatePortfolioPoster } from "@/modules/portfolio/media-validate";
 import { portfolioLimits as L } from "@config/portfolio";
 
 const limiter = createRateLimiter(L.uploadRate);
@@ -38,5 +38,36 @@ export async function handlePortfolioUpload(req: Request, user: SessionUser, cas
     if (e instanceof DomainError) return json(400, { error: e.message, field: e.field ?? null });
     console.error("[trabalhos:envio]", (e as Error).name);                     // sem conteúdo, nome de arquivo nem caminho
     return json(500, { error: "Não foi possível enviar agora. Tente de novo em instantes." });
+  }
+}
+
+/** Corpo do "Trocar capa": a foto (até `posterMaxBytes`) + folga do multipart. */
+const POSTER_REQUEST_MAX = L.posterMaxBytes + 256 * 1024;
+
+/**
+ * TROCAR A CAPA de um vídeo já enviado (`POST /api/painel/trabalhos/[id]/midia/[mediaId]/capa` — TRABALHOS_E_MANUTENCAO.md §12).
+ * As MESMAS defesas do envio, na mesma ordem (`guardPanelUpload`: mesma origem → tamanho declarado → permissão → multipart → limite
+ * por pessoa, que é o MESMO contador do envio), com teto de corpo de 2 MB + folga; depois a capa pelo CONTEÚDO (`validatePortfolioPoster`)
+ * e o serviço (trava, confirmação de publicado, teto de espaço, capa antiga apagada).
+ */
+export async function handlePortfolioPosterUpload(req: Request, user: SessionUser, caseId: string, mediaId: string): Promise<Response> {
+  const recusa = guardPanelUpload(req, user, { permission: "portfolio.write", requestMaxBytes: POSTER_REQUEST_MAX, tooBig: "A capa do vídeo pode ter até 2 MB.",
+    forbidden: "Sem permissão para a tela Trabalhos.", limiter, rateKey: "trabalhos" });
+  if (recusa) return recusa;
+
+  let form: FormData;
+  try { form = await req.formData(); } catch { return json(400, { error: "Não foi possível ler o envio." }); }
+  const poster = form.get("poster");
+  if (!isFile(poster) || poster.size === 0) return json(400, { error: "Escolha um quadro do vídeo ou uma foto para capa.", field: "file" });
+  if (poster.size > L.posterMaxBytes) return json(413, { error: "A capa do vídeo pode ter até 2 MB.", field: "file" });
+  try {
+    const image = validatePortfolioPoster(Buffer.from(await poster.arrayBuffer()));
+    const r = await replacePoster(user, caseId, mediaId, { poster: image, confirmPrivacy: form.get("confirmPrivacy") === "on" });
+    return json(200, { ok: true, id: r.id, ...(r.oldPosterPending ? { warning: "Capa trocada. A capa antiga não pôde ser apagada do servidor agora; ficou anotada para limpeza." } : {}) });
+  } catch (e) {
+    if (e instanceof NotFoundError) return json(404, { error: e.message });
+    if (e instanceof DomainError) return json(400, { error: e.message, field: e.field ?? null });
+    console.error("[trabalhos:capa]", (e as Error).name);                      // sem conteúdo, nome de arquivo nem caminho
+    return json(500, { error: "Não foi possível trocar a capa agora. Tente de novo em instantes." });
   }
 }

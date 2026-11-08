@@ -221,10 +221,11 @@ export function Toolbar({ children, className }: { children: React.ReactNode; cl
   return <div className={cn("mb-4 flex flex-wrap items-end gap-2", className)}>{children}</div>;
 }
 /** Abas de filtro por situação, com contagem opcional. */
-export function FilterTabs({ items, current }: { items: { label: string; href: string; count?: number; value?: string }[]; current?: string }) {
+/** `label` = nome do grupo para leitor de tela (padrão "Filtrar por situação"); duas faixas na mesma tela precisam de nomes diferentes. */
+export function FilterTabs({ items, current, label = "Filtrar por situação" }: { items: { label: string; href: string; count?: number; value?: string }[]; current?: string; label?: string }) {
   return (
     // prévia UI/UX: no celular as abas ficam numa faixa com rolagem horizontal (antes quebravam em até 3 linhas)
-    <nav aria-label="Filtrar por situação" className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-ad-line bg-ad-subtle p-1 text-sm [scrollbar-width:none] sm:inline-flex sm:flex-wrap sm:overflow-visible">
+    <nav aria-label={label} className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-ad-line bg-ad-subtle p-1 text-sm [scrollbar-width:none] sm:inline-flex sm:flex-wrap sm:overflow-visible">
       {items.map((i) => {
         const active = (i.value ?? "") === (current ?? "");
         return (

@@ -1,0 +1,24 @@
+# ANTES — os testes novos do Arquiteto 30 (versão final: tipos editáveis, capa do vídeo) rodados contra o código da main 60ab6a19, banco _test descartável
+# 2026-11-08T16:39Z · falham pelo motivo certo: sem tabela de tipos (tipo 'installation' recusado), sem validatePortfolioPoster/replacePoster/portfolio-kinds.service/video-poster, sem a migration
+   × validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > aceita JPG/PNG da capa tirada no navegador; mede a imagem e tira EXIF/GPS e o que vem depois do fim do JPEG 6ms
+     → validatePortfolioPoster is not a function
+   × validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > recusa vazio, grande demais, SVG, HTML, GIF e PDF — sempre pelo CONTEÚDO 4ms
+     → expected [Function] to throw error matching /Falta a capa/ but got 'validatePortfol…'
+   × validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > JPEG quebrado (cabeçalho certo, corpo truncado) = recusado com a dica de escolher outro quadro 1ms
+     → expected [Function] to throw error matching /corrompida|capa/ but got 'validatePortfol…'
+ FAIL  src/components/admin/__tests__/video-poster.test.ts [ src/components/admin/__tests__/video-poster.test.ts ]
+Error: Failed to load url ../video-poster (resolved id: ../video-poster) in <repo>/src/components/admin/__tests__/video-poster.test.ts. Does the file exist?
+ FAIL  config/__tests__/portfolio-kinds.test.ts [ config/__tests__/portfolio-kinds.test.ts ]
+Error: ENOENT: no such file or directory, open '<repo>\prisma\migrations\20261106120000_portfolio_kinds\migration.sql'
+ FAIL  tests/db/portfolio-kinds-poster.test.ts [ tests/db/portfolio-kinds-poster.test.ts ]
+Error: Cannot find module '@/modules/portfolio/portfolio-kinds.service' imported from '<repo>/tests/db/portfolio-kinds-poster.test.ts'.
+     12| import { getPrivateFileStorage, setPrivateFileStorageForTests } from "…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/portfolio/__tests__/media-validate.test.ts > validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > aceita JPG/PNG da capa tirada no navegador; mede a imagem e tira EXIF/GPS e o que vem depois do fim do JPEG
+TypeError: validatePortfolioPoster is not a function
+ FAIL  src/modules/portfolio/__tests__/media-validate.test.ts > validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > recusa vazio, grande demais, SVG, HTML, GIF e PDF — sempre pelo CONTEÚDO
+AssertionError: expected [Function] to throw error matching /Falta a capa/ but got 'validatePortfol…'
+ FAIL  src/modules/portfolio/__tests__/media-validate.test.ts > validatePortfolioPoster — a capa do "Trocar capa" e do envio do vídeo (§12) > JPEG quebrado (cabeçalho certo, corpo truncado) = recusado com a dica de escolher outro quadro
+AssertionError: expected [Function] to throw error matching /corrompida|capa/ but got 'validatePortfol…'
+ Test Files  4 failed (4)
+      Tests  3 failed | 9 passed (12)

@@ -41,6 +41,8 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Estoque", href: "/admin/estoque", permission: "inventory.write", description: "Entradas, saídas, inventário e alertas", stage: 8 },
     { label: "Comparar produtos", href: "/admin/analytics/produtos", permission: "finance.read", description: "Interesse, conversão, vendas e estoque lado a lado", stage: 23 },
     { label: "Busca inteligente", href: "/admin/busca", permission: "finance.read", description: "O que procuram, onde não encontram e termos sugeridos", stage: 24 },
+    // Arq 34 (08/11, docs/03-funcionalidades/CUPONS_PAINEL.md): item novo no FIM do grupo: cupons de desconto do carrinho (ex.: VOLTEI10 dos cartões das encomendas)
+    { label: "Cupons", href: "/admin/cupons", permission: "coupons.write", description: "Cupons de desconto: criar, pausar e ver os usos", stage: 30 },
   ] },
   { group: "Entregas", items: [
     { label: "Operação de hoje", href: "/admin/operacao", permission: "orders.read", description: "O que despachar e a próxima ação de cada pedido", stage: 23 },
@@ -91,6 +93,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/marcas", permission: "products.read" },
   { href: "/admin/precos", permission: "products.write" },
   { href: "/admin/promocoes", permission: "products.write" },
+  { href: "/admin/cupons", permission: "coupons.write" },
   { href: "/admin/estoque", permission: "inventory.write" },
   { href: "/admin/custos", permission: "costs.read" },
   { href: "/admin/pedidos", permission: "orders.read" },

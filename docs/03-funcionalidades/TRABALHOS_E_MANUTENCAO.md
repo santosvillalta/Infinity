@@ -500,3 +500,90 @@ Pacotes de manutenção** (`/admin/pacotes`).
   limites, sem preço, ids, leitura com padrão) e `tests/db/maintenance-plans.test.ts` (permissão, padrões sem linha no banco, salvar +
   auditoria, só ativos na loja, duas abas, HTML recusado sem gravar) — este roda no CI (a coordenação pediu para não rodar suíte com
   banco no PC durante a fila cheia de 24/10).
+
+## 12. Instalação, outros serviços e capa automática do vídeo (Arquiteto 30, 06/11/2026)
+
+Pedido do dono (06/11): "adicionar alguns dos meus trabalhos, mas não necessariamente são manutenções, mas sim instalações e etc […] também
+é muito chato a parte de adicionar vídeos, pois eu sempre preciso tirar um print da capa do vídeo". Base `main` 60ab6a19. **Tem migration
+(alto risco):** OK da Coordenação 8 antes de escrever. **Mudança do dono no meio (06/11, pela coordenação):** "deixa eu poder escrever novos
+tipos ou modificar os existentes por nome" — os tipos deixaram de ser uma lista fixa e viraram uma **tabela editável no painel**.
+
+### 12.1 O que existia (lido no código)
+
+- `portfolio_cases.kind` era texto com **CHECK** no banco (`IN ('repair','preventive')`, migration `20261029090000_portfolio`): "Instalação"
+  exigia migration. O card da loja tinha uma **cópia** própria dos rótulos ("Reparo"/"Preventiva"), fora de `config/portfolio.ts`.
+- A **capa automática já existia** (`portfolio-uploader.tsx`, `posterFrom`): `<video>` SOLTO (fora da página) + canvas no quadro de 1 s.
+  Falhava e caía em "Falta a capa do vídeo → Escolher foto de capa" (o "print" do dono). **Causa raiz (achada no teste): a CSP do site
+  (`media-src 'self'`, PR 2) recusa o vídeo aberto por `URL.createObjectURL` (endereço `blob:`)** — em QUALQUER navegador o `<video>`
+  dava erro na hora ("Media load rejected by URL safety check") e a capa nunca saía. Provado nas capturas ANTES (Chrome do computador e
+  celular). Agravantes também corrigidos: vídeo fora do documento (o Safari do iPhone não carrega nem decodifica), `preload` ignorado no iOS,
+  `play()` sem prazo, nenhuma espera pelo quadro, e o quadro de 1 s podia ser **preto** (vídeo que começa escuro).
+  Pior: sem capa, o vídeo inteiro (até 20 MB) subia, era recusado e subia de novo depois da foto.
+- Todo vídeo no banco **tem** capa (CHECK `portfolio_media_kind_check`): não há "vídeo sem capa" para consertar; as capas atuais são as
+  fotos/prints que o dono escolheu — **não foram tocadas**.
+
+### 12.2 O que mudou
+
+| Peça | Onde |
+|---|---|
+| **Tipos de serviço editáveis** (tabela `portfolio_kinds`: código estável, nome, ordem, ativo, "É manutenção"); 4 iniciais: Reparo, Preventiva, Instalação, Outro serviço. Tela **Trabalhos › Tipos de serviço** (`/admin/trabalhos/tipos`): criar, renomear (só o nome — o código/endereço fica), marcar "É manutenção", ordenar ↑ ↓, desativar (some dos cadastros novos e dos filtros; o trabalho fica) e excluir **só** tipo sem trabalho; nome obrigatório, até 40, texto puro, único sem diferenciar maiúsculas; sempre fica um ativo. `portfolio.write` + auditoria (`portfolio.kind.*`) | `src/modules/portfolio/portfolio-kinds.service.ts`, `src/app/(admin)/admin/trabalhos/tipos/` |
+| Banco: tabela `portfolio_kinds` + `portfolio_cases.kind` vira chave estrangeira (RESTRICT) no lugar do CHECK fixo; índice único de expressão no nome (`lower(btrim(name))`); nenhuma linha de trabalho muda | `prisma/migrations/20261106120000_portfolio_kinds`; rollback `docs/rollback/20261106120000_portfolio_kinds.down.sql` (ensaiado: `docs/evidence/trabalhos-instalacao/rollback.log`) |
+| Textos: dois jeitos, pela opção "É manutenção" do tipo — manutenção: Problema encontrado / Solução aplicada (os trabalhos já publicados não mudam de texto); qualquer outro tipo: O que o cliente precisava / O que foi feito (genérico para o que o dono criar) | `config/portfolio.ts` (`PORTFOLIO_TEXT`, `kindText`); o card deixou de ter cópia própria dos rótulos |
+| Painel: "Tipo de serviço" com os tipos ATIVOS da tabela (mais o atual do trabalho, se desativado), campos e dicas que mudam com o tipo, link "Criar ou renomear tipos", coluna "Tipo" e filtro por tipo na lista (`?tipo=<código>`), botão "Tipos de serviço" | `portfolio-case-form.tsx`, `admin/trabalhos/page.tsx`, `admin/trabalhos/[id]/page.tsx`, `admin/trabalhos/novo/page.tsx` |
+| **CSP**: `media-src 'self' blob:` **só nas páginas do painel** (`/admin/...`); a loja continua `media-src 'self'` — uma CSP por resposta (revisão r220 B-2) | `config/security-headers.ts` (`mediaBlob`), `next.config.ts`; testes `tests/db/ops.test.ts` e `config/__tests__/next-config-csp.test.ts` (o mesmo casador de caminhos do Next) |
+| **Capa automática nova**: o `<video>` entra na página (2 px, invisível, sem clique), `load()` explícito, `play()` mudo para destravar o Safari, espera o quadro (`requestVideoFrameCallback`), tenta 1 s, 0,5 s, 2 s, ¼ e ½ do vídeo e **pula quadro preto/vazio** | `src/components/admin/video-poster.ts` (partes puras testadas) |
+| Se o navegador mesmo assim não conseguir: o item mostra **o próprio vídeo** — "Usar este quadro como capa" (um toque) ou "Escolher uma foto"; o vídeo só sobe depois, **uma vez** | `poster-picker.tsx`, `portfolio-uploader.tsx` |
+| **Trocar capa** de vídeo já enviado (quadro do vídeo ou foto); em trabalho publicado pede a confirmação de LGPD (D-3) | `poster-changer.tsx`; rota `POST /api/painel/trabalhos/[id]/midia/[mediaId]/capa`; `replacePoster` no serviço |
+| Loja: página nova **`/trabalhos`** (todos os tipos, filtro por tipo com links `?tipo=<código>`, só tipos ATIVOS com trabalho publicado, na ordem e com o nome do painel; SEO pelo `pageMetadata`, canonical `/trabalhos`, no sitemap com a data do trabalho mais recente); `/manutencao` mostra só os tipos marcados "É manutenção" + "Ver todos os trabalhos, inclusive instalações"; início: título "Trabalhos da Infinity" **só** quando há trabalho publicado de tipo que não é manutenção (senão o texto de sempre), "Ver todos" → `/trabalhos`; página do trabalho com os nomes do tipo e trilha por "Trabalhos"; rodapé › Serviços › Trabalhos | `src/app/(storefront)/trabalhos/page.tsx`, `manutencao/page.tsx`, `page.tsx`, `manutencao/trabalhos/[slug]/page.tsx`, `layout.tsx`, `seo.service.ts` |
+| Endereço da capa com a "versão" (`?v=capa&c=<resumo da chave>`): trocar a capa fura o cache de 1 h do Cloudflare; a chave nunca vai à tela | `portfolio-files.ts` (`posterRev`), `portfolio.public-repo.ts`, `portfolio-media.tsx` |
+
+O endereço de cada trabalho continua `/manutencao/trabalhos/<slug>` (já indexado; nada de redirecionamento).
+
+### 12.3 Segurança do envio da capa (skill `infinity-security-review`)
+
+- A capa nova passa pelas **mesmas** defesas do envio de vídeo, na mesma ordem (`guardPanelUpload`: mesma origem → tamanho declarado
+  ≤ 2 MB + folga → `portfolio.write` → multipart → o MESMO limite por pessoa) e depois por `validatePortfolioPoster`: tipo pelo
+  **conteúdo** (JPG/PNG/WebP), até 2 MB, imagem percorrida e sem EXIF/GPS nem dado depois do fim do JPEG. SVG, HTML, GIF, PDF: recusados.
+  A mesma função valida a capa do envio do vídeo (uma regra só).
+- Serviço: trava da fila de mídia + `FOR UPDATE` no trabalho; o vídeo precisa ser **daquele** trabalho (id trocado à mão = 404); foto
+  não tem capa; publicado exige a confirmação; teto de espaço conta (nova − antiga). Ordem: grava a capa nova → troca a linha →
+  apaga a antiga (3 tentativas; se falhar, `portfolio.media.file_pending` na auditoria). Falhou antes de trocar = a nova sai do disco.
+- **CSP afrouxada só em `media-src` com `blob:`, e só no PAINEL** (r220 B-2; a loja não recebe): um endereço `blob:` só existe se um script DA PRÓPRIA página o criou (mesma origem), então
+  não abre fonte de fora; quem consegue rodar script na página já teria XSS. As rotas de arquivo continuam com a CSP própria e restrita
+  (`default-src 'none'; …; sandbox`, `src/lib/media-range.ts`). `img-src` já tinha `blob:` desde a Etapa 22.
+- Nada de dependência nova nem ffmpeg no servidor: o quadro é tirado **no navegador**; o servidor só aceita a imagem que valida.
+
+### 12.4 Riscos e o que fica de fora
+
+- O caminho do **iPhone de verdade** não tem prova automática (o E2E roda no Chrome; o caso "navegador que não abre o vídeo" usa o
+  Chromium sem H.264). Mesmo que a capa automática falhe num aparelho, o dono escolhe o quadro com um toque — nunca print. Confirmar no
+  celular do dono depois do deploy.
+- `/trabalhos?tipo=…` aponta o canonical para `/trabalhos` (uma página só para o Google).
+- Achado anterior a este PR (anotado na vigilância da coordenação): logo depois de "Criar e enviar fotos", o aviso flutuante tira `?msg` do endereço e o Next remonta a tela ~1 s depois; um arquivo escolhido nesse intervalo se perde (nada fica gravado pela metade). O E2E abre a página do trabalho limpa antes de enviar.
+- E2E do caso "navegador sem H.264" fica num arquivo próprio (`tests/e2e/trabalhos-sem-h264.spec.ts`): o Playwright só troca de navegador por arquivo, e o `trabalhos.spec.ts` usa o Google Chrome.
+- Rollback: código primeiro (`git revert` + deploy) e depois o `down.sql`, que passa todo trabalho de tipo que não é reparo/preventiva para `repair` (o tipo antigo de cada um fica na auditoria, `portfolio.kind.rollback`), apaga a tabela de tipos e volta o CHECK — sem apagar trabalho, foto ou vídeo.
+- Renomear tipo não muda endereço: o filtro usa o código estável (criado do nome na hora de criar). Tipo criado pelo dono ganha selo neutro (cinza); só Preventiva (verde) e Instalação (azul) têm cor.
+
+### 12.5 Testes e provas
+
+- `config/__tests__/portfolio-kinds.test.ts` (o que a migration cria e o rollback faz, textos, código, SEO), `src/components/admin/__tests__/video-poster.test.ts`
+  (instantes e quadro vazio), `media-validate.test.ts` (+3: capa pelo conteúdo), `tests/db/portfolio-kinds-poster.test.ts` (tipos editáveis: criar, nome único/limpo, renomear, excluir só sem uso, desativar, ordem, permissão, filtros da loja; tipos no
+  serviço e no banco, filtro da loja, trocar capa — serviço e rota), `seo.service.test.ts` (página indexável e sitemap).
+- E2E `tests/e2e/trabalhos.spec.ts` (Google Chrome — o CI instala): computador e celular cadastram instalação, enviam o vídeo sem escolher
+  capa (a capa vai junto e **não é preta**), trocam a capa por um quadro, publicam; a loja mostra em `/trabalhos` e não em `/manutencao`;
+  navegador sem H.264 pede quadro ou foto e envia o vídeo **uma vez**; gerenciador de tipos no computador e no celular (criar, renomear, duplicado recusado, vira opção no cadastro, desativar, excluir sem uso, "em uso" não exclui). Vídeo de exemplo desenhado: `tests/fixtures/trabalhos/exemplo-h264.mp4`
+  (gerador: `scripts/e2e/make-portfolio-video.ts`).
+- Provas: `docs/evidence/trabalhos-instalacao/{before,after,rollback}.log`. Capturas antes/depois (1440 e 390, claro e escuro): pasta
+  `portfolio/2026-11-06-trabalhos-instalacao/` da coordenação.
+
+### 12.6 Revisão independente r220 (`ed8adec0`, APROVADO COM RESSALVAS 0/0/1/6) e correções
+
+| Achado | Correção |
+|---|---|
+| M-1 escopo maior que o CHECK | coberto: o próprio dono pediu tipos editáveis (06/11); a coordenação registra no PR |
+| B-1 rollback publicaria instalação como "Reparo" | o down.sql volta esses trabalhos a **rascunho** (`status = 'draft'`, sem data de publicação) e guarda tipo, situação e data antigos na auditoria; ensaiado de novo com instalação publicada (`rollback.log`) |
+| B-2 `blob:` no site inteiro | só nas páginas do painel: `next.config.ts` com duas regras que nunca se sobrepõem (`/:path((?!admin(?:/|$)).*)` e `/admin/:path*`); teste com o casador do Next prova uma CSP por caminho (o teste achou e eliminou uma regra `/admin` duplicada) |
+| B-3 `/trabalhos` vazia no Google | entra no sitemap e é indexável **só** com trabalho publicado |
+| B-4 tipo padrão da coluna excluível | "Reparo" (`PORTFOLIO_DEFAULT_KIND`, o DEFAULT da coluna) pode ser renomeado ou desativado, nunca excluído (serviço + tela + teste) |
+| B-5 RISK_REGISTER | junção com a `main` quando a coordenação pedir; R-208 não usado (a coordenação libera) |
+| B-6 restos | comentário do rodapé corrigido; aviso na tela de Tipos quando o tipo tem trabalho publicado e a opção "É manutenção" mudaria os textos e a página de Manutenção. O passo do Chrome no CI segue para conferir no runner do PC |
