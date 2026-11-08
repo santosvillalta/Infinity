@@ -1,0 +1,9 @@
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+Running 2 tests using 1 worker
+
+[1A[2K◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+[1A[2K[1/2] tests\e2e\cupons.spec.ts:35:7 › Painel › Cupons › criar (recusa 60%) → cliente aplica → pausar → recusado → reativar com o código
+[1A[2K[2/2] tests\e2e\cupons.spec.ts:87:7 › Painel › Cupons › quem não é Administrador não abre a tela de Cupons (Estoque)
+[1A[2K  2 passed (37.4s)

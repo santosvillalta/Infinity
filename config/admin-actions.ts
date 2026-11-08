@@ -418,6 +418,18 @@ export const ADMIN_ACTIONS = {
     customer: "Nada.", operation: "A loja passa a ler anúncios e pedidos do Mercado Livre com esta conta (token guardado cifrado; só leitura — nada é escrito no canal).", money: "Nenhum.", permission: "integrations.write" },
   "ml.disconnect": { label: "Desconectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Conecte de novo com um token válido.",
     customer: "Nada.", operation: "A leitura de anúncios e pedidos para; nada já importado é apagado.", money: "Nenhum.", permission: "integrations.write" },
+  // ------------------------------------------------------------------ cupons (coupons-admin.service — docs/03-funcionalidades/CUPONS_PAINEL.md)
+  "coupon.save": { stepUp: true, label: "Salvar cupom", cls: "financial", reversibility: "reversible_until",
+    undo: "Edite de novo ou pause o cupom. Pedidos já feitos com o cupom mantêm o desconto que tiveram (isso não volta). Cupom nunca é apagado.",
+    customer: "Quem digitar o código no carrinho recebe o desconto, dentro das regras (validade, compra mínima, usos por cliente e limite total).",
+    operation: "Nenhuma mudança de estoque ou de pedido já feito.", money: "Receita menor nos pedidos que usarem o cupom (o desconto sai do valor dos produtos).",
+    permission: "coupons.write", risk: "Confira o valor e a data de fim antes de salvar: o desconto vale assim que o cupom estiver ativo." },
+  "coupon.pause": { stepUpExempt: "Tira o desconto do carrinho: não barateia nada (reativar pede o código).", label: "Pausar cupom", cls: "sensitive", reversibility: "reversible",
+    undo: "Reative quando quiser (pede o código do aplicativo).", customer: "O código passa a ser recusado no carrinho na hora (“Cupom inválido ou indisponível”). Pedidos já feitos não mudam.",
+    operation: "Nenhuma.", money: "Nenhum desconto novo com este cupom.", permission: "coupons.write" },
+  "coupon.resume": { stepUp: true, label: "Reativar cupom", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
+    customer: "O código volta a dar desconto no carrinho na hora (se estiver dentro da validade e dos limites).", operation: "Nenhuma.",
+    money: "Receita menor nos pedidos que usarem o cupom.", permission: "coupons.write" },
   // ------------------------------------------------------------------ busca da loja (search-aliases.service)
   "search.alias": { label: "Termo de busca da loja", cls: "safe_reversible", reversibility: "reversible", undo: "Desative o termo; o histórico fica e a busca volta a funcionar como antes.",
     customer: "A busca da loja passa a entender o termo (ou deixa de entender, ao desativar).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },

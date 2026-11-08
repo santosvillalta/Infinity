@@ -1,0 +1,92 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/r213-cupom-limite-total.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (74) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta
+[e-mail:dev] para=robo1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta
+[e-mail:dev] para=robo2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando
+[e-mail:dev] para=robo3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido cancelado devolve a vaga
+[e-mail:dev] para=robo4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s0@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s1@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s2@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: o pedido de outro cupom não conta (orderFor sem cupom)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 9 recebido
+
+ ❯ tests/db/r213-cupom-limite-total.test.ts (6 tests | 2 failed) 8115ms
+   × R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta 982ms
+     → expected false to be true // Object.is equality
+   ✓ R-213 — limite total de usos > reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando 364ms
+   × R-213 — limite total de usos > pedido cancelado devolve a vaga 341ms
+     → expected false to be true // Object.is equality
+   ✓ R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo) 508ms
+   ✓ R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10) 1080ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/r213-cupom-limite-total.test.ts:44:30
+     42|     expect(await ok("DOIS")).toBe(false);                    // lado s…
+     43|     await expireOrder(o1);
+     44|     expect(await ok("DOIS")).toBe(true);                     // ANTES …
+       |                              ^
+     45|   });
+     46| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido cancelado devolve a vaga
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/r213-cupom-limite-total.test.ts:61:30
+     59|     await db.stockReservation.updateMany({ where: { orderId: o }, data…
+     60|     await db.order.update({ where: { id: o }, data: { status: "cancell…
+     61|     expect(await ok("CANC")).toBe(true);
+       |                              ^
+     62|   });
+     63| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  13:09:03
+   Duration  19.04s (transform 3.90s, setup 65ms, collect 10.34s, tests 8.12s, environment 0ms, prepare 214ms)
+

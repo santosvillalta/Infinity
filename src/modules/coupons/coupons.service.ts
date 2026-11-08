@@ -6,6 +6,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { percentOf } from "@/lib/money";
 import { couponSubjectHash } from "@/modules/customers/customer-auth.service";
+import { checkoutConfig } from "@config/checkout";
 
 export const couponInputSchema = z.object({
   code: z.string().trim().toUpperCase().min(3).max(30).regex(/^[A-Z0-9-]+$/),
@@ -34,6 +35,22 @@ async function usesByCustomer(client: Client, couponId: string, customerId: stri
 
 type Client = Prisma.TransactionClient | typeof db;
 
+/** Pedido que já foi pago (o desconto foi de fato concedido). */
+export const PAID_ORDER_STATUSES = ["paid", "preparing", "shipped", "delivered"] as const;
+
+/**
+ * R-213 (docs/03-funcionalidades/CUPONS_PAINEL.md §3): o uso ocupa a vaga do limite TOTAL só se o pedido foi pago ou ainda segura
+ * estoque — reserva `active` (a mesma régua do estoque: o job só a libera depois do TTL e do teto da cobrança desconhecida, R-37)
+ * ou criado há menos do TTL (pedido sem reserva). Cancelado, estornado ou não pago com a reserva liberada devolve a vaga: um robô
+ * sem conta não esgota mais o cupom com pedidos que não paga. Na dúvida conta (lado seguro).
+ */
+export function heldUseWhere(couponId: string, at: Date): Prisma.CouponRedemptionWhereInput {
+  const ttlCutoff = new Date(at.getTime() - checkoutConfig.reservationTtlMinutes * 60_000);
+  return { couponId, order: { OR: [{ status: { in: [...PAID_ORDER_STATUSES] } },
+    { status: "awaiting_payment", OR: [{ createdAt: { gt: ttlCutoff } }, { reservations: { some: { status: "active" } } }] }] } };
+}
+async function heldUses(client: Client, couponId: string, at: Date) { return client.couponRedemption.count({ where: heldUseWhere(couponId, at) }); }
+
 /** R-146: sem sessão não há como saber QUEM usa — e procurar pelo e-mail digitado diria a qualquer um se aquele e-mail já comprou. */
 export const COUPON_NEEDS_ACCOUNT = "Este cupom é só para clientes com conta. Entre na sua conta para usar.";
 /** R-149: a mesma frase para cupom que não existe ou não serve mais (sem oráculo de existência). */
@@ -60,7 +77,7 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
   if (!c || !c.isActive) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (c.startsAt && c.startsAt > at) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (c.endsAt && c.endsAt <= at) return { valid: false, reason: COUPON_UNAVAILABLE };
-  if (c.maxUses != null && (await client.couponRedemption.count({ where: { couponId: c.id } })) >= c.maxUses) return { valid: false, reason: COUPON_UNAVAILABLE };
+  if (c.maxUses != null && (await heldUses(client, c.id, at)) >= c.maxUses) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (subtotalCents < c.minSubtotalCents) return { valid: false, reason: `Cupom válido a partir de R$ ${(c.minSubtotalCents / 100).toFixed(2)}` };
   if (c.maxUsesPerCustomer != null && !customerId) return { valid: false, reason: COUPON_NEEDS_ACCOUNT };
   if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(client, c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
@@ -69,7 +86,7 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
 }
 
 export async function upsertCoupon(user: SessionUser, raw: unknown) {
-  requirePermission(user, "products.write");
+  requirePermission(user, "coupons.write");
   const i = couponInputSchema.parse(raw);
   if (i.type === "percent" && (i.value < 1 || i.value > 100)) throw new ValidationError("Percentual entre 1 e 100", "value");
   if (i.type === "fixed" && i.value < 1) throw new ValidationError("Valor fixo deve ser positivo", "value");
@@ -81,9 +98,9 @@ export async function upsertCoupon(user: SessionUser, raw: unknown) {
     return c;
   });
 }
-export async function listCoupons(user: SessionUser) { requirePermission(user, "products.read"); return db.coupon.findMany({ orderBy: { code: "asc" }, include: { _count: { select: { redemptions: true } } } }); }
+export async function listCoupons(user: SessionUser) { requirePermission(user, "coupons.write"); return db.coupon.findMany({ orderBy: { code: "asc" }, include: { _count: { select: { redemptions: true } } } }); }
 export async function deactivateCoupon(user: SessionUser, code: string) {
-  requirePermission(user, "products.write");
+  requirePermission(user, "coupons.write");
   const c = await db.coupon.findUnique({ where: { code } }); if (!c) throw new NotFoundError("Cupom");
   await db.$transaction(async (tx) => { await tx.coupon.update({ where: { code }, data: { isActive: false } }); await audit({ actorType: "user", actorId: user.id, action: "coupon.deactivated", entityType: "coupon", entityId: c.id }, tx); });
 }

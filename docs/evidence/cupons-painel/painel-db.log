@@ -1,0 +1,33 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/cupons-painel.test.ts
+◇ injected env (1) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (74) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/cupons-painel.test.ts > VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > clique duplo em Criar → um cupom só
+prisma:error 
+Invalid `tx.coupon.create()` invocation in
+<repo>/src\modules\coupons\coupons-admin.service.ts:41:33
+
+  38 // (igualdade sobre upper(), nunca ILIKE: sem curinga — skill infinity-secure-change)
+  39 const clash = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM coupons WHERE upper(code) = ${d.code} LIMIT 1`;
+  40 if (clash.length) throw new ValidationError("Já existe um cupom com este código. Abra-o na lista para editar ou reativar.", "code");
+→ 41 const c = await tx.coupon.create(
+Unique constraint failed on the fields: (`code`)
+
+ ✓ tests/db/cupons-painel.test.ts (10 tests) 5420ms
+   ✓ VOLTEI10 criado pela tela → carrinho → pausar → recusado → reativar > editar: muda o que é seguro; código não muda; foto velha (outra aba) é recusada; tipo trava depois de usado 633ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  13:20:47
+   Duration  13.61s (transform 1.81s, setup 68ms, collect 7.55s, tests 5.42s, environment 0ms, prepare 225ms)
+

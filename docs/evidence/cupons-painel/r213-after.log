@@ -1,0 +1,50 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/r213-cupom-limite-total.test.ts
+◇ injected env (1) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (74) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta
+[e-mail:dev] para=robo1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta
+[e-mail:dev] para=robo2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando
+[e-mail:dev] para=robo3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido cancelado devolve a vaga
+[e-mail:dev] para=robo4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s0@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s1@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10)
+[e-mail:dev] para=robo-s2@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r213-cupom-limite-total.test.ts > R-213 — limite total de usos > guarda: o pedido de outro cupom não conta (orderFor sem cupom)
+[e-mail:dev] para=conta-a@exemplo.com assunto=Pedido 9 recebido
+
+ ✓ tests/db/r213-cupom-limite-total.test.ts (6 tests) 7640ms
+   ✓ R-213 — limite total de usos > 2 pedidos sem pagar seguram as 2 vagas enquanto a reserva vale; vencida e liberada, a vaga volta 946ms
+   ✓ R-213 — limite total de usos > reserva vencida mas ainda ATIVA (job não rodou, ou cobrança desconhecida segurando — R-37) continua contando 379ms
+   ✓ R-213 — limite total de usos > pedido cancelado devolve a vaga 386ms
+   ✓ R-213 — limite total de usos > pedido PAGO conta para sempre (mesmo sem reserva ativa e antigo) 498ms
+   ✓ R-213 — limite total de usos > guarda: sem limite total, pedidos sem pagar não atrapalham ninguém (VOLTEI10) 953ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  13:10:33
+   Duration  14.93s (transform 1.88s, setup 72ms, collect 6.66s, tests 7.64s, environment 0ms, prepare 224ms)
+
