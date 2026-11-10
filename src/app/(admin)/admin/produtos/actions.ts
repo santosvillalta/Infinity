@@ -90,7 +90,23 @@ export async function toggleOfferAction(fd: FormData) {
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };
     await P.updateOffer(u, offerId, { isActive });
   });
-  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.");
+  // desativou a PADRÃO: diz onde a loja e o Google abrem agora, para o dono escolher a nova padrão (OPCAO_PADRAO_PAINEL.md)
+  let aviso: string | undefined;
+  if (!r.error && !isActive && (await db.productOffer.findUnique({ where: { id: offerId }, select: { isDefault: true } }))?.isDefault) {
+    const abre = await P.storeOpeningOffer(id).catch(() => undefined);
+    if (abre !== undefined) aviso = abre
+      ? `Opção desativada. Ela era a padrão: agora a página do produto e o Google Shopping abrem em “${abre.label}”. Para escolher outra, use “Tornar padrão”.`
+      : "Opção desativada. Ela era a padrão e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.";
+  }
+  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.", true, aviso);
+}
+
+/** Opção padrão: a página do produto e o Google Shopping abrem nela (`setDefaultOffer`; OPCAO_PADRAO_PAINEL.md). */
+export async function setDefaultOfferAction(fd: FormData) {
+  const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
+  let label = "";
+  const r = await runAdminAction(async (u) => { label = (await P.setDefaultOffer(u, id, offerId)).label; });
+  back(id, "venda", r, `“${label}” agora é a opção padrão: a página do produto e o Google Shopping abrem nela.`);
 }
 
 /** Preço da opção: o mesmo `setChannelPrice` da tela de Preços (histórico + auditoria), preservando promo/atacado. */

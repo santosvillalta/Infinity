@@ -105,6 +105,10 @@ export const ADMIN_ACTIONS = {
     customer: "Nada até ela ter preço na loja.", operation: "Nenhuma.", money: "Nenhum até ter preço.", permission: "products.write" },
   "offer.toggle": { label: "Desativar ou reativar opção de venda", cls: "sensitive", reversibility: "reversible", undo: "Reative (ou desative) de novo.",
     customer: "Desativada, a opção some da loja e carrinhos com ela avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  // pedido do dono (10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md): setDefaultOffer
+  "offer.default": { label: "Tornar opção padrão", cls: "safe_reversible", reversibility: "reversible", undo: "Torne padrão a opção anterior (o histórico mostra qual era).",
+    customer: "A página do produto abre nesta opção, com o preço dela. O Google Shopping passa a mostrar o preço e a quantidade dela na próxima leitura (para o Google, é um item novo).",
+    operation: "Nenhuma: carrinhos, pedidos e estoque não mudam.", money: "Nenhum direto: o preço de cada opção continua o mesmo; muda só qual aparece primeiro.", permission: "products.write" },
   "bundle.change": { stepUp: true, label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
     customer: "A disponibilidade do kit passa a seguir as peças novas.", operation: "As próximas vendas do kit reservam e baixam as peças novas; pedidos já feitos não mudam.",
     money: "O custo do kit muda nos próximos pedidos.", permission: "products.write" },

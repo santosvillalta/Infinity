@@ -1,0 +1,10 @@
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > torna padrão uma opção à venda, desmarca a antiga e o histórico guarda qual era
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > clique duplo: a 2ª vez não muda nada nem repete o histórico
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > opção desativada não vira padrão (a loja não a mostra); nada muda
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > opção de OUTRO produto é recusada como não encontrada (anti-IDOR); nada muda nos dois
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > sem products.write é recusado
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > dado antigo com duas padrões: tornar padrão deixa só uma
+ ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > concorrência: dois cliques em opções diferentes ao mesmo tempo terminam com UMA padrão
+ ✓ tests/db/opcao-padrao.test.ts > storeOpeningOffer (aviso ao desativar a padrão) > diz em qual opção a loja abre: a padrão à venda com preço; sem ela, a primeira com preço; sem preço, nenhuma
+ Test Files  1 passed (1)
+      Tests  8 passed (8)

@@ -22,7 +22,7 @@ const fechado = (h: string) => /<details/.test(h);
  *  support.status (reabrir soma reabertura, grava mensagem de sistema e zera o "aguardando desde") e calendar.event/promotion.unschedule
  *  (a tela usa OpsAction, que é sempre aberto). */
 const PERMITIDOS = [
-  "brand.change", "offer.add", "offer.toggle", "product.archive", "product.unpublish", "promotion.draft",
+  "brand.change", "offer.add", "offer.default", "offer.toggle", "product.archive", "product.unpublish", "promotion.draft",
   "quote.edit_accepted", "quote.start", "search.alias", "support.deescalate", "support.escalate",
 ];
 

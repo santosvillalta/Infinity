@@ -10,6 +10,7 @@ import { ProductStatus } from "@/generated/prisma/enums";
 import { findPlaceholder, isRealText } from "@/lib/text";
 import { getStockMany } from "@/modules/inventory/inventory.service";
 import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
+import { offerForGoogle } from "@/modules/seo/google-offer";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -248,6 +249,39 @@ export async function updateOfferTx(tx: Tx, user: Actor, before: { id: string; p
   const o = await tx.productOffer.update({ where: { id: before.id }, data: input });
   await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
   return o;
+}
+
+/**
+ * Opção PADRÃO escolhida no painel (pedido do dono, 10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md): a página do produto
+ * abre nela e o Google recebe o preço e o pacote dela (`offerForGoogle`). Só opção À VENDA do PRÓPRIO produto (outra = "não encontrada").
+ * Trava o produto e relê as opções sob a trava: duas abas terminam com UMA padrão; clique duplo não grava nem repete o histórico.
+ * A troca é a do `updateOfferTx` (regra única); o histórico guarda a padrão anterior (`before.previousDefault`) para voltar atrás.
+ */
+export async function setDefaultOffer(user: Actor, productId: string, offerId: string): Promise<{ changed: boolean; label: string }> {
+  requirePermission(user, "products.write");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+    const offers = await tx.productOffer.findMany({ where: { productId }, select: { id: true, productId: true, label: true, packQty: true, isDefault: true, isActive: true } });
+    const o = offers.find((x) => x.id === offerId);
+    if (!o) throw new NotFoundError("Opção de venda");
+    if (!o.isActive) throw new ValidationError(`A opção “${o.label}” está desativada e não aparece na loja. Reative-a antes de torná-la padrão.`);
+    const previous = offers.filter((x) => x.isDefault);
+    if (o.isDefault && previous.length === 1) return { changed: false, label: o.label };
+    const before = { ...o, previousDefault: previous.filter((x) => x.id !== o.id).map((x) => ({ id: x.id, label: x.label, packQty: x.packQty, isActive: x.isActive })) };
+    await updateOfferTx(tx, user, before, { isDefault: true });   // o histórico grava o `before` inteiro (com a padrão anterior)
+    return { changed: true, label: o.label };
+  });
+}
+
+/**
+ * Em qual opção a página do produto (e o Google) abre AGORA: a mesma regra de `offerForGoogle` sobre as opções à venda, na ordem da loja
+ * (`PUBLIC_PRODUCT_SELECT`), com o preço público. `null` = nenhuma opção à venda com preço. Usada no aviso ao desativar a padrão e no painel.
+ */
+export async function storeOpeningOffer(productId: string): Promise<{ id: string; label: string; isDefault: boolean } | null> {
+  const offers = await db.productOffer.findMany({ where: { productId, isActive: true }, select: { id: true, label: true, isDefault: true }, orderBy: { sortOrder: "asc" } });
+  const prices = await publicOfferPriceMany(offers.map((o) => o.id));
+  const o = offerForGoogle(offers.map((x) => ({ ...x, price: prices.get(x.id) ?? null })));
+  return o ? { id: o.id, label: o.label, isDefault: o.isDefault } : null;
 }
 
 export async function addAlias(user: Actor, productId: string, raw: unknown) {
