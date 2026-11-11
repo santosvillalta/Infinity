@@ -35,7 +35,7 @@ O preço é o do **pacote**. Quando a oferta enviada tem `packQty > 1` o item di
 - `g:title` = "<nome> — <rótulo da oferta>" (ex.: "Pixel LED P3.9 — 100 unidades");
 - `g:id` = "<SKU>-<packQty>" (ex.: `PIX-P39-OUT-100`), para não trocar de preço sem o Google saber quando o dono mudar o pacote padrão;
 - `g:multipack` = `packQty`;
-- `g:shipping_weight` = peso da unidade × `packQty` (o peso cadastrado é da unidade; o frete por peso na conta do Merchant Center depende disso);
+- `g:shipping_weight` = peso do **pacote** quando preenchido no painel (aba Venda; R-216, `PESO_DO_PACOTE.md`), senão peso da unidade × `packQty` (`offerShippingWeightGrams`, a mesma precedência do frete da loja);
 - o GTIN cadastrado (da unidade) **não** é enviado para o pacote (`identifier_exists = no`).
 Os outros pacotes do produto **não** viram item (um item por produto, o que a tela mostra ao abrir). **Aviso operacional:** se o pacote padrão estiver sem estoque e outro tiver, o Google verá "sem estoque" — mantenha como padrão o pacote que a loja quer vender.
 

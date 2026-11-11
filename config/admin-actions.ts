@@ -105,6 +105,11 @@ export const ADMIN_ACTIONS = {
     customer: "Nada até ela ter preço na loja.", operation: "Nenhuma.", money: "Nenhum até ter preço.", permission: "products.write" },
   "offer.toggle": { label: "Desativar ou reativar opção de venda", cls: "sensitive", reversibility: "reversible", undo: "Reative (ou desative) de novo.",
     customer: "Desativada, a opção some da loja e carrinhos com ela avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  // R-216 (docs/03-funcionalidades/PESO_DO_PACOTE.md): setOfferPackage — mesmo nível do peso e medidas do produto (product.edit_live, R-134 a)
+  "offer.package": { stepUpExempt: "Mesmo nível do peso e das medidas do produto (R-134 a): muda só as próximas cotações de frete, que o checkout recalcula; não cobra, não estorna e não muda preço de produto.",
+    label: "Peso e medidas do pacote", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com os valores anteriores (o histórico guarda) ou deixe os quatro em branco para voltar ao peso da unidade × o pacote.",
+    customer: "O frete calculado para esta opção muda (página do produto, carrinho, checkout e retirada) e o Google Shopping recebe o peso novo na próxima leitura.",
+    operation: "Pedidos já feitos guardam o frete cotado e não mudam.", money: "O valor do frete das próximas compras desta opção muda (para mais ou para menos).", permission: "products.write" },
   // pedido do dono (10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md): moveOffer
   "offer.order": { label: "Mudar a ordem das opções de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Use as setas de novo (o histórico mostra a ordem anterior).",
     customer: "A página do produto mostra as opções nesta ordem e abre na primeira à venda com preço. O Google Shopping recebe essa mesma opção na próxima leitura (quando a primeira muda, para o Google é um item novo).",

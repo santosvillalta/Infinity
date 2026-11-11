@@ -1,0 +1,22 @@
+# Ensaio do rollback da migration 20261110200000_offer_package (R-216) — banco descartável infinity_rollback_test, 2026-11-11T01:01Z
+NOTICE:  database "infinity_rollback_test" does not exist, skipping
+## 1. migrate deploy (todas as migrations, inclusive a nova)
+Applying migration `20261110200000_offer_package`
+The following migration(s) have been applied:
+All migrations have been successfully applied.
+## 2. CHECK: pacote parcial e zero são recusados; completo e vazio passam
+recusado: package_weight_grams=5
+recusado: package_weight_grams=0, package_height_mm=1, package_width_mm=1, package_length_mm=1
+aceito:  package_weight_grams=90, package_height_mm=50, package_width_mm=100, package_length_mm=150
+aceito:  package_weight_grams=NULL, package_height_mm=NULL, package_width_mm=NULL, package_length_mm=NULL
+## 3. down.sql
+down.sql: ok
+colunas package_* restantes: 0
+constraint restante: 0
+registro da migration: 0
+opção continua (dado comum preservado): 1000 un / pack 1000
+## 4. reaplicar (subir de novo depois do rollback)
+Applying migration `20261110200000_offer_package`
+The following migration(s) have been applied:
+All migrations have been successfully applied.
+colunas package_* depois de reaplicar: 4

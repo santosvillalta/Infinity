@@ -13,7 +13,8 @@ import { storeContact } from "@/modules/settings/store-contact";
 import { getPublicProductPage, publicGtin } from "@/modules/catalog/catalog.service";
 import { absoluteUrl, clamp, productCanonical, productPath, searchIndexingOpen } from "./seo.service";
 import { offerForGoogle } from "./google-offer";
-import { publishedProductSlugs } from "./merchant-feed.public-repo";
+import { publicPackageWeights, publishedProductSlugs } from "./merchant-feed.public-repo";
+import { offerShippingWeightGrams } from "@/modules/shipping/offer-package";
 
 /** Por quanto tempo o arquivo montado vale na memória do processo: limita a carga no banco (cada produto usa a leitura completa da página). */
 export const FEED_TTL_MS = 60_000;
@@ -30,7 +31,9 @@ export type FeedSource = {
   shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
   brandName: string | null; categoryName: string | null; parentCategoryName: string | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
-  offers: { id: string; label: string; packQty: number; minQty: number; isDefault: boolean; price: { unitPriceCents: number } | null; availability: string }[];
+  offers: { id: string; label: string; packQty: number; minQty: number; isDefault: boolean; price: { unitPriceCents: number } | null; availability: string;
+    /** R-216: peso do PACOTE preenchido no painel (null = peso da unidade × pacote) */
+    packageWeightGrams?: number | null }[];
 };
 
 export type FeedItem = {
@@ -91,13 +94,15 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
   const own = absoluteUrl(productPath(s.slug));
   const canonical = productCanonical({ slug: s.slug, canonicalUrl: s.canonicalUrl });
   const link = (() => { try { return new URL(canonical).pathname === productPath(s.slug) ? canonical : own; } catch { return own; } })();
+  // R-216: o peso do frete é o do pacote preenchido no painel; senão, unidade × pacote (`offerShippingWeightGrams`, a regra de `offerPackage`)
+  const shippingGrams = offerShippingWeightGrams({ packQty: offer.packQty, packageWeightGrams: offer.packageWeightGrams ?? null }, s.weightGrams);
 
   return { item: {
     id: pack ? `${s.sku}-${offer.packQty}` : s.sku,
     title: clamp(pack ? `${s.name} — ${offer.label}` : s.name, 150) ?? s.sku,
     description, link, imageLink, additionalImageLinks: extra, availability: offer.availability, price: money(offer.price.unitPriceCents), condition: "new",
     ...(brand ? { brand } : {}), ...(gtin ? { gtin } : { identifierExists: false as const }),
-    ...(productType ? { productType } : {}), ...(s.weightGrams ? { shippingWeight: `${s.weightGrams * offer.packQty} g` } : {}),
+    ...(productType ? { productType } : {}), ...(shippingGrams ? { shippingWeight: `${shippingGrams} g` } : {}),
     ...(pack ? { multipack: offer.packQty } : {}),
   } };
 }
@@ -137,12 +142,13 @@ function sourceFromPage(p: {
   brand: { name: string } | null; category: { name: string; parent: { name: string } | null } | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
   offers: { id: string; label: string; packQty: number; minQty: number; isDefault: boolean; price: { unitPriceCents: number } | null; availability: string }[];
-}, gtin: string | null): FeedSource {
+}, gtin: string | null, packageWeights: ReadonlyMap<string, number | null> = new Map()): FeedSource {
   return {
     slug: p.slug, sku: p.sku, name: p.name, canonicalUrl: p.canonicalUrl, gtin, shortDescription: p.shortDescription, seoDescription: p.seoDescription, descriptionHtml: p.descriptionHtml,
     brandName: p.brand?.name ?? null, categoryName: p.category?.name ?? null, parentCategoryName: p.category?.parent?.name ?? null, weightGrams: p.weightGrams, saleMode: p.saleMode,
     images: p.images.map((i) => ({ url: i.url, isPrimary: i.isPrimary, sortOrder: i.sortOrder })),
-    offers: p.offers.map((o) => ({ id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, isDefault: o.isDefault, price: o.price ? { unitPriceCents: o.price.unitPriceCents } : null, availability: o.availability })),
+    offers: p.offers.map((o) => ({ id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, isDefault: o.isDefault, price: o.price ? { unitPriceCents: o.price.unitPriceCents } : null, availability: o.availability,
+      packageWeightGrams: packageWeights.get(o.id) ?? null })),
   };
 }
 
@@ -157,7 +163,7 @@ export async function loadMerchantFeed(cfg: MerchantFeedConfig = merchantFeed): 
   for (let i = 0; i < slugs.length && items.length < cfg.maxItems; i += CHUNK) {
     const batch = await Promise.all(slugs.slice(i, i + CHUNK).map(async (slug) => {
       const page = await getPublicProductPage(slug);
-      return page ? { slug, source: sourceFromPage(page, await publicGtin(slug)) } : null;
+      return page ? { slug, source: sourceFromPage(page, await publicGtin(slug), await publicPackageWeights(slug)) } : null;
     }));
     for (const b of batch) {
       if (!b || items.length >= cfg.maxItems) continue;

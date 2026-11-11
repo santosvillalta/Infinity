@@ -12,6 +12,7 @@ import { updateSetting, getSetting } from "@/modules/settings/settings.service";
 import { clearShippingCache, getOriginZip, quoteShipping } from "./shipping.service";
 import { env } from "@config/env";
 import { FREE_SHIPPING_CAP_DEFAULT_CENTS, FREE_SHIPPING_CAP_KEY, FREE_SHIPPING_CAP_MAX_CENTS, getFreeShippingPolicy } from "./free-shipping";
+import { offerPackage, productHasShippingData } from "./offer-package";
 
 export type TableRule = { zipFrom: string; zipTo: string; maxWeightGrams: number; priceCents: number; etaDays?: number | null };
 type TableConfig = { rules?: TableRule[]; freeAboveCents?: number | null };
@@ -25,7 +26,11 @@ export async function getShippingSettings(user: SessionUser) {
   requirePermission(user, "settings.write");
   const [origin, pickupRaw, method, dispatchRaw, freeShipping] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod(), getSetting<unknown>("shipping.default_lead_time_days", null), getFreeShippingPolicy()]);
   const cfg = (method?.config as TableConfig | null) ?? {};
-  const semMedidas = await db.product.findMany({ where: { status: "active", deletedAt: null, OR: [{ weightGrams: null }, { heightMm: null }, { widthMm: null }, { lengthMm: null }] }, select: { id: true, sku: true, name: true } });
+  // R-216: sem as medidas da unidade E com alguma opção à venda sem o próprio pacote (`productHasShippingData`)
+  const semMedidas = (await db.product.findMany({ where: { status: "active", deletedAt: null, OR: [{ weightGrams: null }, { heightMm: null }, { widthMm: null }, { lengthMm: null }] },
+    select: { id: true, sku: true, name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true,
+      offers: { where: { isActive: true }, select: { packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } } } }))
+    .filter((p) => !productHasShippingData(p, p.offers)).map((p) => ({ id: p.id, sku: p.sku, name: p.name }));
   return {
     originZip: origin,
     pickupAddress: pickupRaw && !pickupRaw.startsWith("[CONFIGURAR") ? pickupRaw : "",
@@ -158,9 +163,9 @@ export async function testShippingQuote(user: SessionUser, raw: unknown) {
   if (i.offerId) {
     const offer = await db.productOffer.findUnique({ where: { id: i.offerId }, include: { product: true } });
     if (!offer) throw new NotFoundError("Produto");
-    const p = offer.product;
-    if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) throw new ValidationError(`"${p.name}" não tem peso e medidas cadastrados — sem isso não há cotação.`, "offerId");
-    pkg = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity: i.quantity, unitPriceCents: 0 };
+    const v = offerPackage(offer);                                         // R-216: a mesma regra do carrinho
+    if (!v) throw new ValidationError(`"${offer.product.name}" não tem peso e medidas cadastrados — sem isso não há cotação.`, "offerId");
+    pkg = { weightGrams: v.weightGrams, heightMm: v.heightMm, widthMm: v.widthMm, lengthMm: v.lengthMm, quantity: i.quantity, unitPriceCents: 0 };
   } else {
     if (!i.weightKg || !i.heightCm || !i.widthCm || !i.lengthCm) throw new ValidationError("Escolha um produto ou informe peso e as três medidas do pacote.", "weightKg");
     pkg = { weightGrams: Math.round(i.weightKg * 1000), heightMm: Math.round(i.heightCm * 10), widthMm: Math.round(i.widthCm * 10), lengthMm: Math.round(i.lengthCm * 10), quantity: i.quantity, unitPriceCents: 0 };

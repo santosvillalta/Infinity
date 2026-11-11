@@ -22,6 +22,7 @@ import { backupOffsiteCheck, backupRestoreCheck, backupRetentionMaxCheck } from 
 import { customerLoginIpLogOn } from "@/lib/customer-login-ip";
 import { privacyRetentionMode } from "@/lib/privacy-retention-mode";
 import { declarerProblem } from "@/lib/declarations";
+import { productHasShippingData } from "@/modules/shipping/offer-package";
 import { FISCAL_DECISION_DATE, FISCAL_DECLARE_HOW, fiscalRecordProblem } from "@/modules/fiscal/manual-invoice-declaration";
 
 export type CheckStatus = "READY" | "WARNING" | "BLOCKED";
@@ -348,15 +349,17 @@ async function catalogChecks(): Promise<Check[]> {
   // Avalia ativos E rascunhos: são os rascunhos que precisam de preço/foto/medidas/estoque para poder ser ativados.
   const candidatos = await db.product.findMany({ where: { status: { in: ["active", "draft"] }, deletedAt: null },
     select: { sku: true, status: true, shortDescription: true, descriptionHtml: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true, stockOnHandCached: true, allowBackorder: true, saleMode: true,
-      images: { select: { id: true }, take: 1 }, channelPrices: { where: { channelId: site?.id, isActive: true }, select: { id: true }, take: 1 } } });
+      images: { select: { id: true }, take: 1 }, channelPrices: { where: { channelId: site?.id, isActive: true }, select: { id: true }, take: 1 },
+      offers: { where: { isActive: true }, select: { packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } } } });
   const ativos = candidatos.filter((p) => p.status === "active");
   const vendaveis = candidatos.filter((p) => p.saleMode !== "quote");
   const semPreco = vendaveis.filter((p) => p.channelPrices.length === 0).map((p) => p.sku);
   const semFoto = candidatos.filter((p) => p.images.length === 0).map((p) => p.sku);
   const semDescricao = candidatos.filter((p) => !p.shortDescription && !p.descriptionHtml).map((p) => p.sku);
-  const semMedidas = vendaveis.filter((p) => !p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm).map((p) => p.sku);
+  const temMedidas = (p: (typeof candidatos)[number]) => productHasShippingData(p, p.offers);   // R-216: unidade OU pacote em toda opção à venda
+  const semMedidas = vendaveis.filter((p) => !temMedidas(p)).map((p) => p.sku);
   const semEstoque = vendaveis.filter((p) => p.stockOnHandCached <= 0 && !p.allowBackorder).map((p) => p.sku);
-  const prontos = vendaveis.filter((p) => p.status === "active" && p.channelPrices.length && p.images.length && (p.shortDescription || p.descriptionHtml) && p.weightGrams && p.heightMm && p.widthMm && p.lengthMm && (p.stockOnHandCached > 0 || p.allowBackorder));
+  const prontos = vendaveis.filter((p) => p.status === "active" && p.channelPrices.length && p.images.length && (p.shortDescription || p.descriptionHtml) && temMedidas(p) && (p.stockOnHandCached > 0 || p.allowBackorder));
   const zerados = await listZeroedOffers();   // M-3 (revisão do #184): o que o piso de preço tirou da venda
   const lista = (xs: string[]) => (xs.length ? xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "") : "");
   return [
