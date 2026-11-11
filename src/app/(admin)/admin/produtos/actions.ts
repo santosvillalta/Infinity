@@ -85,12 +85,30 @@ export async function addOfferAction(fd: FormData) {
 }
 export async function toggleOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const isActive = fd.get("isActive") === "true";
+  // a página do produto abria NESTA opção? (para avisar onde passa a abrir — OPCAO_PADRAO_PAINEL.md); só informação: falha de leitura não bloqueia
+  const abriaNesta = !isActive && (await P.storeOpeningOffer(id).catch(() => null))?.id === offerId;
   const r = await runAdminAction(async (u) => {
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };
     await P.updateOffer(u, offerId, { isActive });
   });
-  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.");
+  let aviso: string | undefined;
+  if (!r.error && abriaNesta) {
+    const abre = await P.storeOpeningOffer(id).catch(() => undefined);
+    if (abre !== undefined) aviso = abre
+      ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
+      : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.";
+  }
+  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.", true, aviso);
+}
+
+/** Setas da coluna Ordem: a opção de cima (à venda, com preço) é a que a página do produto e o Google Shopping mostram primeiro (`moveOffer`). */
+export async function moveOfferAction(fd: FormData) {
+  const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const swapWith = String(fd.get("swapWith"));
+  const dir = fd.get("dir") === "up" ? "up" : "down";
+  let label = "";
+  const r = await runAdminAction(async (u) => { label = (await P.moveOffer(u, id, offerId, dir, swapWith)).label; });
+  back(id, "venda", r, `“${label}” ${dir === "up" ? "subiu" : "desceu"} na lista. A loja mostra as opções nesta ordem.`);
 }
 
 /** Preço da opção: o mesmo `setChannelPrice` da tela de Preços (histórico + auditoria), preservando promo/atacado. */

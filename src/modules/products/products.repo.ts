@@ -1,6 +1,7 @@
 import { db, Prisma } from "@/lib/db";
 import type { ProductListFilter } from "./products.schema";
 import { PLACEHOLDER_MARKERS } from "@/lib/text";
+import { OFFER_ORDER } from "./offer-order";
 
 /** Produto com texto provisório num campo que o cliente vê (mesmos campos da regra de publicação; o checklist confere o texto exato). */
 const hasVisiblePlaceholder: Prisma.ProductWhereInput[] = PLACEHOLDER_MARKERS.flatMap((m) => { const c = { contains: `[${m}` };
@@ -10,7 +11,7 @@ const hasVisiblePlaceholder: Prisma.ProductWhereInput[] = PLACEHOLDER_MARKERS.fl
 export const adminProductInclude = {
   category: true, brand: true,
   images: { orderBy: { sortOrder: "asc" as const } },
-  offers: { orderBy: { sortOrder: "asc" as const } },
+  offers: { orderBy: OFFER_ORDER },
   aliases: true,
   bundleItems: { include: { component: { select: { id: true, sku: true, name: true } } } },
   costs: { orderBy: { validFrom: "desc" as const }, take: 5 },

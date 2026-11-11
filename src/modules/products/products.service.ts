@@ -10,6 +10,8 @@ import { ProductStatus } from "@/generated/prisma/enums";
 import { findPlaceholder, isRealText } from "@/lib/text";
 import { getStockMany } from "@/modules/inventory/inventory.service";
 import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
+import { offerForGoogle } from "@/modules/seo/google-offer";
+import { OFFER_ORDER } from "./offer-order";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -248,6 +250,51 @@ export async function updateOfferTx(tx: Tx, user: Actor, before: { id: string; p
   const o = await tx.productOffer.update({ where: { id: before.id }, data: input });
   await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
   return o;
+}
+
+/**
+ * ORDEM das opções de venda pelas setas do painel (pedido do dono, 10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md): "eu defino
+ * qual fica em cima e qual fica em baixo". Troca a opção com a vizinha (`swapWith`, a que estava acima/abaixo quando a tela abriu), renumera
+ * a ordem do produto (0, 1, 2…) e deixa a marca de padrão SÓ na primeira opção À VENDA — assim a de cima é a que a página abre e a que vai ao
+ * Google (`offerForGoogle`, regra intocada: padrão com preço, senão a primeira com preço). Trava o produto e relê sob a trava:
+ *  - clique duplo/reenvio: a troca já feita não troca de volta (nada muda, sem histórico repetido);
+ *  - outra aba mudou a ordem: recusa ("a ordem mudou"), sem trocar a opção errada;
+ *  - opção ou vizinha de outro produto: "não encontrada" (anti-IDOR).
+ */
+export async function moveOffer(user: Actor, productId: string, offerId: string, direction: "up" | "down", swapWith: string): Promise<{ changed: boolean; label: string }> {
+  requirePermission(user, "products.write");
+  if (direction !== "up" && direction !== "down") throw new ValidationError("Direção inválida.");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+    const offers = await tx.productOffer.findMany({ where: { productId }, select: { id: true, label: true, sortOrder: true, isDefault: true, isActive: true }, orderBy: OFFER_ORDER });
+    const i = offers.findIndex((x) => x.id === offerId); const j = offers.findIndex((x) => x.id === swapWith);
+    if (i < 0 || j < 0 || i === j) throw new NotFoundError("Opção de venda");
+    const label = offers[i]!.label;
+    const done = direction === "up" ? i === j - 1 : i === j + 1;        // reenvio do mesmo clique: já está no lugar
+    if (done) return { changed: false, label };
+    if (direction === "up" ? i !== j + 1 : i !== j - 1) throw new ConflictError("A ordem das opções mudou em outra tela. Confira a lista e tente de novo.");
+    const next = [...offers]; [next[i], next[j]] = [next[j]!, next[i]!];
+    const top = next.find((x) => x.isActive)?.id ?? null;
+    for (const [pos, o] of next.entries()) {
+      const isDefault = o.id === top;
+      if (o.sortOrder !== pos || o.isDefault !== isDefault) await tx.productOffer.update({ where: { id: o.id }, data: { sortOrder: pos, isDefault } });
+    }
+    await audit({ ...actorCtx(user), action: "product.offer.reordered", entityType: "product", entityId: productId,
+      before: { order: offers.map((x) => x.label), defaults: offers.filter((x) => x.isDefault).map((x) => x.label) },
+      after: { order: next.map((x) => x.label), default: next.find((x) => x.id === top)?.label ?? null, moved: label, direction } }, tx);
+    return { changed: true, label };
+  });
+}
+
+/**
+ * Em qual opção a página do produto (e o Google) abre AGORA: a mesma regra de `offerForGoogle` sobre as opções à venda, na ordem da loja
+ * (`OFFER_ORDER`), com o preço público. `null` = nenhuma opção à venda com preço. Usada no painel e no aviso ao desativar a de cima.
+ */
+export async function storeOpeningOffer(productId: string): Promise<{ id: string; label: string; isDefault: boolean } | null> {
+  const offers = await db.productOffer.findMany({ where: { productId, isActive: true }, select: { id: true, label: true, isDefault: true }, orderBy: OFFER_ORDER });
+  const prices = await publicOfferPriceMany(offers.map((o) => o.id));
+  const o = offerForGoogle(offers.map((x) => ({ ...x, price: prices.get(x.id) ?? null })));
+  return o ? { id: o.id, label: o.label, isDefault: o.isDefault } : null;
 }
 
 export async function addAlias(user: Actor, productId: string, raw: unknown) {
