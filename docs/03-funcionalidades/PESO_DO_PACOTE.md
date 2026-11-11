@@ -23,13 +23,18 @@ Proposta aprovada pela Coordenação 8 no mesmo dia. PR empilhado sobre o #223 (
    ou as quatro nulas. Peso de pacote com medida da unidade continuaria errado, por isso nunca uma parte só.
 2. **Função única** `offerPackage(oferta)` (`src/modules/shipping/offer-package.ts`): com o pacote preenchido, usa peso e medidas do pacote;
    senão, a regra de sempre (peso da unidade × pacote, medidas da unidade); sem nenhum dos dois, `null`, e quem chama segue o caminho "sem peso
-   e medidas" que já existia (R-209: nunca some calado; a cotação diz que falta e a compra não fecha sem frete). Usada nos 7 lugares do §1.
+   e medidas" que já existia. Usada nos 7 lugares do §1. **R-209 (r224 ALTA-1), falha fechada:** se QUALQUER item do carrinho fica sem peso
+   e medidas, `packagesForCart` devolve o carrinho inteiro sem volume — não há opção de frete, o pedido não fecha (ou sai "a combinar", se a
+   loja ligou `checkout.allow_unquoted_shipping`) e o resumo diz qual produto falta. Antes, o item saía da conta e o checkout cobrava o frete
+   só dos outros, sem aviso.
 3. **"O produto tem peso e medidas?"** (`productHasShippingData`): sim quando o produto tem as medidas da unidade **ou** quando toda opção
    à venda tem o pacote. Usada no checklist de publicação, na prontidão (`readiness.ts`) e na lista "produtos sem medidas" da tela Frete.
 4. **Painel, aba Venda:** seção "Peso e medidas do pacote (opcional)": para cada opção, peso do pacote em gramas e altura, largura e
    comprimento em cm ("o pacote inteiro, como vai na caixa"), e a linha "Hoje o frete usa: …" com o cálculo em uso (do pacote, ou unidade ×
    pacote, ou "sem peso"). Salvar com os quatro em branco volta à regra da unidade. Serviço `setOfferPackage` (`products.write`, opção do
-   próprio produto, histórico `product.offer.package` com antes e depois). Painel de impacto `offer.package`.
+   próprio produto, histórico `product.offer.package` com antes e depois, lido sob a trava da opção). Peso do pacote só com dígitos ("1.200"
+   virava 1 g — r224 M-1) e a confirmação repete o pacote salvo ("Pacote salvo: 1,2 kg, 5 × 10 × 15 cm"). Peso acima de 30 kg fica em
+   destaque na linha "Hoje o frete usa". Painel de impacto `offer.package`.
 5. **Aba Frete e medidas:** peso por unidade que arredonda para 0 g é recusado com texto claro: "O peso por unidade ficou menor que 1 g…
    preencha o peso do pacote na aba Venda e deixe este campo em branco."
 6. **Código do aplicativo:** não pede, no mesmo nível do peso e das medidas do produto (`product.edit_live`, R-134 a): muda só as próximas
@@ -56,6 +61,8 @@ Proposta aprovada pela Coordenação 8 no mesmo dia. PR empilhado sobre o #223 (
 | Opção de outro produto no formulário | "Opção de venda não encontrado(a)"; nada muda |
 | Pessoa sem `products.write` | recusa no serviço (a seção nem aparece) |
 | Pacote preenchido e produto sem peso da unidade | cota pelo pacote; opção sem pacote nesse produto fica "sem peso e medidas" (R-209) |
+| Carrinho misto: um item com peso e outro sem peso nenhum | sem frete para o carrinho inteiro: o pedido não fecha (ou sai "a combinar") e o resumo diz qual produto falta (R-209) |
+| "1.200" digitado no peso do pacote (ponto de milhar) | recusado: "use só números inteiros em gramas, sem ponto nem vírgula (ex.: 1200)"; a confirmação repete o peso salvo (r224 M-1) |
 | Cotação em andamento durante a gravação | usa o valor lido; o checkout recota ao fechar |
 | Provedor de frete fora | inalterado: o fallback e o "sem opção, sem compra" de sempre |
 
@@ -68,8 +75,10 @@ Proposta aprovada pela Coordenação 8 no mesmo dia. PR empilhado sobre o #223 (
 
 ## 6. Testes
 
-- `tests/db/peso-do-pacote.test.ts`: pacote de 1.000 pixels de 90 g cota 90 g (não 90 kg) no carrinho, na página do produto, no "Testar
-  frete", na retirada e no feed; produto sem pacote mantém a regra antiga; sem peso nenhum cai no "sem peso e medidas"; CHECK "quatro ou
-  nenhum" no banco; serviço recusa parcial, outro produto e sem permissão; checklist e prontidão aceitam produto só com pacote. Falham antes
-  (`docs/evidence/peso-do-pacote/before.log`) e passam depois (`after.log`).
+- `tests/db/peso-do-pacote.test.ts` (15): pacote de 1.000 pixels de 90 g cota 90 g (não 90 kg) no carrinho, na página do produto
+  (`quoteOfferShipping`), no "Testar frete", nos fatos da retirada (`pickupFactsForOffer`, `pickupFactsForCart`) e no feed; produto sem pacote
+  mantém a regra antiga; sem peso nenhum cai no "sem peso e medidas"; **carrinho misto** sem frete e sem pedido (ou "a combinar"); "1.200"
+  recusado; serviço recusa parcial, outro produto e sem permissão; checklist aceita produto só com pacote. O selo da retirada na página
+  (`pickupOfferBadge`, que exige a retirada ligada) usa a mesma função, conferido pela leitura. Antes/depois: `before.log`, `r224-before.log`
+  e `after.log` em `docs/evidence/peso-do-pacote/`. O CHECK do banco é provado no `rollback.log` (no `before.log` as colunas não existiam).
 - Unitário de `offerPackage` e da recusa do peso que arredonda para 0 g.

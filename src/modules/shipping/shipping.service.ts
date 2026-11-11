@@ -71,6 +71,10 @@ export async function packagesForCart(cartToken: string): Promise<{ packages: Sh
     if (!v) { missingDimensions.push(offer.product.name); continue; }
     packages.push({ weightGrams: v.weightGrams, heightMm: v.heightMm, widthMm: v.widthMm, lengthMm: v.lengthMm, quantity: line.quantity, unitPriceCents: line.unitPriceCents ?? 0 });
   }
+  // R-209 (r224 ALTA-1): FALHA FECHADA — um item sem peso e medidas (nem da unidade nem do pacote) deixa o carrinho INTEIRO sem volume. Antes,
+  // o item só saía da conta e o checkout cobrava o frete dos outros (frete a menos, sem aviso). Sem volume, a cotação não tem opção e o
+  // pedido não fecha — ou sai "a combinar", se a loja ligou `checkout.allow_unquoted_shipping` —, a mesma saída do carrinho de item único.
+  if (missingDimensions.length) return { packages: [], missingDimensions, subtotalCents: view.subtotalCents };
   return { packages, missingDimensions, subtotalCents: view.subtotalCents };
 }
 

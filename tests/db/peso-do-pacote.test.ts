@@ -14,9 +14,11 @@ import * as P from "@/modules/products/products.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import * as Cart from "@/modules/cart/cart.service";
-import { packagesForCart } from "@/modules/shipping/shipping.service";
+import { packagesForCart, quoteOfferShipping, ShippingUnavailableError } from "@/modules/shipping/shipping.service";
+import { getCheckoutSummary, placeOrder } from "@/modules/checkout/checkout.service";
+import { updateSetting } from "@/modules/settings/settings.service";
 import { testShippingQuote } from "@/modules/shipping/shipping-admin.service";
-import { pickupFactsForOffer } from "@/modules/pickup-express/service";
+import { pickupFactsForCart, pickupFactsForOffer } from "@/modules/pickup-express/service";
 import { loadMerchantFeed, resetMerchantFeedCache } from "@/modules/seo/merchant-feed";
 import { merchantFeed } from "@config/seo-feed";
 
@@ -137,5 +139,63 @@ describe("setOfferPackage e a trava do banco", () => {
   it("CHECK no banco: só parte do pacote é recusado mesmo fora do serviço", async () => {
     await expect(db.productOffer.update({ where: { id: o100 }, data: { packageWeightGrams: 5, packageHeightMm: null, packageWidthMm: null, packageLengthMm: null } })).rejects.toThrow();
     await expect(db.productOffer.update({ where: { id: o100 }, data: { packageWeightGrams: 0, packageHeightMm: 1, packageWidthMm: 1, packageLengthMm: 1 } })).rejects.toThrow();
+  });
+});
+
+describe("revisão r224", () => {
+  const DADOS = { name: "Cliente Pacote", email: "pacote@exemplo.com", phone: "11999996666",
+    address: { zip: "04567-000", street: "Rua A", number: "10", district: "Centro", city: "São Paulo", state: "SP" } };
+  beforeAll(async () => {
+    await updateSetting(admin, "store.origin_zip", "01001-000");
+    await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio padrão",
+      config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 1_000_000, priceCents: 2500, etaDays: 3 }] } } });
+    await P.setOfferPackage(admin, pix, o1000, PACOTE_90G);
+    await db.product.update({ where: { id: pix }, data: { weightGrams: null } });   // o de 100 fica SEM peso nenhum (unidade nem pacote)
+  });
+  afterAll(async () => {
+    await db.product.update({ where: { id: pix }, data: { weightGrams: 90 } });
+    await updateSetting(admin, "checkout.allow_unquoted_shipping", false);
+  });
+
+  it("controle: carrinho só com a opção que tem pacote cota normalmente (a tabela está ligada)", async () => {
+    const t = token(); await Cart.addItem(t, null, o1000, 1);
+    expect((await getCheckoutSummary(t, null, "04567-000")).shippingOptions.map((o) => o.id)).toContain("internal_table:table");
+  });
+
+  it("ALTA-1/R-209: carrinho MISTO (um item com pacote + um sem peso nenhum) não cota só o primeiro — sem frete e o pedido não fecha", async () => {
+    const t = token(); await Cart.addItem(t, null, o1000, 1); await Cart.addItem(t, null, o100, 1);
+    const s = await getCheckoutSummary(t, null, "04567-000");
+    expect(s.shippingOptions).toEqual([]);                                     // antes: a tabela cotava só o pacote de 1.000
+    expect(s.shippingUnavailableReason).toMatch(/falta o peso e as medidas de Pixel\/lâmpada LED P3\.9 outdoor/);
+    expect((await pickupFactsForCart(t)).complete).toBe(false);
+    const pedidosAntes = await db.order.count();
+    await expect(placeOrder(t, null, { ...DADOS, shippingOptionId: "internal_table:table" } as never)).rejects.toBeInstanceOf(ShippingUnavailableError);
+    expect(await db.order.count()).toBe(pedidosAntes);
+  });
+
+  it("ALTA-1/R-209: com 'a combinar' ligado pela loja, o pedido misto sai A COMBINAR (nunca com o frete só de um item)", async () => {
+    await updateSetting(admin, "checkout.allow_unquoted_shipping", true);
+    const t = token(); await Cart.addItem(t, null, o1000, 1); await Cart.addItem(t, null, o100, 1);
+    const r = await placeOrder(t, null, { ...DADOS, email: "pacote2@exemplo.com", shippingOptionId: null } as never);
+    const o = await db.order.findUniqueOrThrow({ where: { id: r.orderId } });
+    expect(o.shippingCents).toBe(0);
+    expect(o.shippingSelected).toMatchObject({ provider: "provisional", provisional: true });
+  });
+
+  it("página do produto (quoteOfferShipping): a opção com pacote cota; a sem peso diz o motivo", async () => {
+    const com = await quoteOfferShipping("04567-000", o1000, 1);
+    expect(com.options.map((o) => o.providerId)).toContain("internal_table");
+    const sem = await quoteOfferShipping("04567-000", o100, 1);
+    expect(sem.options).toEqual([]);
+    expect(sem.unavailableReason).toMatch(/peso e medidas/);
+  });
+
+  it("M-1: '1.200' (ponto de milhar) no peso do pacote é recusado; '1200' grava 1.200 g", async () => {
+    await expect(P.setOfferPackage(admin, pix, o1000, { ...PACOTE_90G, weightGrams: "1.200" })).rejects.toThrow(/só números inteiros em gramas, sem ponto/);
+    await expect(P.setOfferPackage(admin, pix, o1000, { ...PACOTE_90G, weightGrams: "90,5" })).rejects.toBeInstanceOf(ValidationError);
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: o1000 } })).packageWeightGrams).toBe(90);
+    await P.setOfferPackage(admin, pix, o1000, { ...PACOTE_90G, weightGrams: "1200" });
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: o1000 } })).packageWeightGrams).toBe(1200);
+    await P.setOfferPackage(admin, pix, o1000, PACOTE_90G);
   });
 });

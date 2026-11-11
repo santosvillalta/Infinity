@@ -238,8 +238,10 @@ export async function addOfferTx(tx: Tx, user: Actor, productId: string, input: 
   return o;
 }
 
-/** Próxima posição da lista de opções do produto (fim): maior `sortOrder` + 1. */
+/** Próxima posição da lista de opções do produto (fim): maior `sortOrder` + 1. r224 B-4: sob a MESMA trava do produto que as setas usam
+ *  (`moveOffer`), então criar/reativar em duas abas não empata a ordem nem deixa a marca de padrão na opção errada. */
 async function nextOfferSortOrder(tx: Tx, productId: string): Promise<number> {
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
   const m = await tx.productOffer.aggregate({ where: { productId }, _max: { sortOrder: true } });
   return (m._max.sortOrder ?? -1) + 1;
 }
@@ -324,16 +326,21 @@ export async function setOfferPackage(user: Actor, productId: string, offerId: s
   if (vals.every(blank)) data = { packageWeightGrams: null, packageHeightMm: null, packageWidthMm: null, packageLengthMm: null };
   else {
     if (vals.some(blank)) throw new ValidationError("Preencha o peso e as três medidas do pacote, ou deixe os quatro em branco (aí o frete usa o peso da unidade × o pacote).", "packageWeightGrams");
-    const g = Math.round(num(raw.weightGrams));
-    if (!Number.isFinite(g) || g < 1 || g > PACKAGE_LIMITS.maxWeightGrams) throw new ValidationError(`Peso do pacote: de 1 g a ${PACKAGE_LIMITS.maxWeightGrams.toLocaleString("pt-BR")} g, só números.`, "packageWeightGrams");
+    // r224 M-1: gramas só com DÍGITOS. "1.200" (ponto de milhar) virava 1,2 → 1 g e o frete saía a menos; agora é recusado com exemplo
+    const gTxt = String(raw.weightGrams).trim();
+    if (!/^\d+$/.test(gTxt)) throw new ValidationError("Peso do pacote: use só números inteiros em gramas, sem ponto nem vírgula (ex.: 1200 para 1,2 kg).", "packageWeightGrams");
+    const g = Number(gTxt);
+    if (g < 1 || g > PACKAGE_LIMITS.maxWeightGrams) throw new ValidationError(`Peso do pacote: de 1 g a ${PACKAGE_LIMITS.maxWeightGrams.toLocaleString("pt-BR")} g.`, "packageWeightGrams");
     const mm = [raw.heightCm, raw.widthCm, raw.lengthCm].map((v) => { const cm = num(v);
       if (!Number.isFinite(cm) || cm < PACKAGE_LIMITS.minCm || cm > PACKAGE_LIMITS.maxCm) throw new ValidationError(`Medidas do pacote: de ${String(PACKAGE_LIMITS.minCm).replace(".", ",")} cm a ${PACKAGE_LIMITS.maxCm} cm, só números.`, "packageHeightMm");
       return Math.max(1, Math.round(cm * 10)); });
     data = { packageWeightGrams: g, packageHeightMm: mm[0]!, packageWidthMm: mm[1]!, packageLengthMm: mm[2]! };
   }
-  const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true, label: true, packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } });
-  if (!offer || offer.productId !== productId) throw new NotFoundError("Opção de venda");
   return db.$transaction(async (tx) => {
+    // r224 B-5: o "antes" do histórico é lido SOB a trava da opção (duas abas gravando: cada histórico guarda o valor que ela de fato trocou)
+    await tx.$queryRaw`SELECT id FROM product_offers WHERE id = ${offerId}::uuid FOR UPDATE`;
+    const offer = await tx.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true, label: true, packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } });
+    if (!offer || offer.productId !== productId) throw new NotFoundError("Opção de venda");
     const o = await tx.productOffer.update({ where: { id: offerId }, data });
     await audit({ ...actorCtx(user), action: "product.offer.package", entityType: "product", entityId: productId,
       before: { offerId, label: offer.label, packageWeightGrams: offer.packageWeightGrams, packageHeightMm: offer.packageHeightMm, packageWidthMm: offer.packageWidthMm, packageLengthMm: offer.packageLengthMm },

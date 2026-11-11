@@ -34,6 +34,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]["key"];
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
+const PESO_ALTO_G = 30_000;
 /** R-216: peso legível — 90 g, 1,5 kg, 90 kg */
 const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
 
@@ -256,7 +257,8 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
         const usa = !v ? "sem peso e medidas: o frete desta opção não é calculado" : v.source === "package" ? `o peso do pacote, ${pesoTexto(v.weightGrams)}` : `o peso da unidade × ${o.packQty.toLocaleString("pt-BR")} = ${pesoTexto(v.weightGrams)}`;
         return (<li key={o.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
           <p className="text-sm font-medium">{o.label}{!o.isActive && <span className="ml-1.5 text-xs font-normal text-slate-500">(desativada)</span>}</p>
-          <p className={`mt-0.5 text-xs ${v ? "text-slate-600 dark:text-slate-400" : "text-amber-800 dark:text-amber-300"}`}>Hoje o frete usa: {usa}.</p>
+          {/* r224 B-6c: peso acima de 30 kg (limite usual das transportadoras) pede conferência — costuma ser o peso da unidade × um pacote grande */}
+          <p className={`mt-0.5 text-xs ${v && v.weightGrams <= PESO_ALTO_G ? "text-slate-600 dark:text-slate-400" : "text-amber-800 dark:text-amber-300"}`}>Hoje o frete usa: {usa}.{v && v.weightGrams > PESO_ALTO_G && <> Peso alto: confira o peso da unidade ou preencha o pacote abaixo.</>}</p>
           {canWrite ? <form action={A.setOfferPackageAction} className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-5"><H /><input type="hidden" name="offerId" value={o.id} />
             <FieldLabel label="Peso do pacote (g)"><Input name="packageWeightGrams" inputMode="numeric" defaultValue={o.packageWeightGrams ?? ""} /></FieldLabel>
             <FieldLabel label="Altura (cm)"><Input name="packageHeightCm" inputMode="decimal" defaultValue={num(o.packageHeightMm, 10)} /></FieldLabel>

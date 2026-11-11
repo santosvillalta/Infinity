@@ -89,32 +89,40 @@ export async function addOfferAction(fd: FormData) {
 }
 export async function toggleOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const isActive = fd.get("isActive") === "true";
-  let abriaNesta = false;
+  let antes: { id: string } | null | undefined;
   const r = await runAdminAction(async (u) => {
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };
-    // a página abria NESTA opção? (para avisar onde passa a abrir — OPCAO_PADRAO_PAINEL.md). r223 B-5: só DEPOIS da sessão conferida;
-    // só informação: falha de leitura não bloqueia
-    abriaNesta = !isActive && (await P.storeOpeningOffer(id).catch(() => null))?.id === offerId;
+    // onde a página abria ANTES (para avisar se mudou — OPCAO_PADRAO_PAINEL.md). r223 B-5: só DEPOIS da sessão conferida;
+    // só informação: falha de leitura não bloqueia (undefined = não sabe, e não avisa)
+    antes = await P.storeOpeningOffer(id).catch(() => undefined);
     await P.updateOffer(u, offerId, { isActive });
   });
   let aviso: string | undefined;
-  if (!r.error && abriaNesta) {
+  if (!r.error && antes !== undefined) {
     const abre = await P.storeOpeningOffer(id).catch(() => undefined);
-    if (abre !== undefined) aviso = abre
-      ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
-      : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.";
+    // r224 B-3: desativar OU reativar — se a opção em que a página abre mudou, o painel diz qual é a nova (preço exibido e item do Google mudam)
+    if (abre !== undefined && abre?.id !== antes?.id) aviso = !isActive
+      ? (abre ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
+        : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.")
+      : (abre ? `Opção reativada (foi para o fim da lista). A página do produto e o Google Shopping passam a abrir em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
+        : "Opção reativada (foi para o fim da lista).");
   }
   back(id, "venda", r, isActive ? "Opção de venda reativada. Ela foi para o fim da lista; use as setas para mudar a posição." : "Opção de venda desativada.", true, aviso);
 }
+
+const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
+const cmTexto = (mm: number | null) => (mm == null ? "" : (mm / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
 
 /** R-216: peso e medidas do PACOTE inteiro de uma opção (aba Venda). Os quatro em branco = volta à regra da unidade × pacote. */
 export async function setOfferPackageAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
   const raw = { weightGrams: fd.get("packageWeightGrams"), heightCm: fd.get("packageHeightCm"), widthCm: fd.get("packageWidthCm"), lengthCm: fd.get("packageLengthCm") };
-  let limpou = false;
-  const r = await runAdminAction(async (u) => { const o = await P.setOfferPackage(u, id, offerId, raw); limpou = o.packageWeightGrams === null; });
-  back(id, "venda", r, limpou ? "Pacote em branco: o frete desta opção volta a usar o peso da unidade × o tamanho do pacote." : "Peso e medidas do pacote salvos. As próximas cotações de frete já usam esses valores.");
+  let salvo = "";
+  const r = await runAdminAction(async (u) => { const o = await P.setOfferPackage(u, id, offerId, raw);
+    // r224 M-1: a confirmação REPETE o que foi gravado (um "1.200" lido errado aparece na hora, não só na linha "Hoje o frete usa")
+    salvo = o.packageWeightGrams === null ? "" : `${pesoTexto(o.packageWeightGrams)}, ${cmTexto(o.packageHeightMm)} × ${cmTexto(o.packageWidthMm)} × ${cmTexto(o.packageLengthMm)} cm`; });
+  back(id, "venda", r, salvo ? `Pacote salvo: ${salvo}. As próximas cotações de frete já usam esses valores.` : "Pacote em branco: o frete desta opção volta a usar o peso da unidade × o tamanho do pacote.");
 }
 
 /** Setas da coluna Ordem: a opção de cima (à venda, com preço) é a que a página do produto e o Google Shopping mostram primeiro (`moveOffer`). */
