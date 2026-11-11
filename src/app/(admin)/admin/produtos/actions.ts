@@ -12,6 +12,7 @@ import { setChannelPrice, zeroPriceWarning } from "@/modules/pricing/pricing.ser
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
+import { unitWeightGramsFromKg } from "@/modules/products/weight-input";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
@@ -48,7 +49,10 @@ export async function updateProductAction(fd: FormData) {
   // medidas chegam em unidades de gente (kg, cm) e viram g/mm no servidor
   if (tab === "medidas") {
     const g = (k: string, f: number) => { const v = String(fd.get(k) ?? "").replace(",", ".").trim(); return v ? Math.round(Number(v) * f) : null; };
-    Object.assign(raw, { weightGrams: g("weightKg", 1000), heightMm: g("heightCm", 10), widthMm: g("widthCm", 10), lengthMm: g("lengthCm", 10) });
+    // R-216: peso por unidade que arredonda para 0 g é recusado com texto claro (o caminho é o peso do pacote, na aba Venda)
+    const peso = unitWeightGramsFromKg(fd.get("weightKg"));
+    if ("error" in peso) return back(id, tab, { error: peso.error }, "", false);
+    Object.assign(raw, { weightGrams: peso.grams, heightMm: g("heightCm", 10), widthMm: g("widthCm", 10), lengthMm: g("lengthCm", 10) });
     for (const k of ["weightKg", "heightCm", "widthCm", "lengthCm"]) delete raw[k];
   }
   const r = await runAdminAction(async (u) => {
@@ -85,30 +89,50 @@ export async function addOfferAction(fd: FormData) {
 }
 export async function toggleOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const isActive = fd.get("isActive") === "true";
-  // a página do produto abria NESTA opção? (para avisar onde passa a abrir — OPCAO_PADRAO_PAINEL.md); só informação: falha de leitura não bloqueia
-  const abriaNesta = !isActive && (await P.storeOpeningOffer(id).catch(() => null))?.id === offerId;
+  let antes: { id: string } | null | undefined;
   const r = await runAdminAction(async (u) => {
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };
+    // onde a página abria ANTES (para avisar se mudou — OPCAO_PADRAO_PAINEL.md). r223 B-5: só DEPOIS da sessão conferida;
+    // só informação: falha de leitura não bloqueia (undefined = não sabe, e não avisa)
+    antes = await P.storeOpeningOffer(id).catch(() => undefined);
     await P.updateOffer(u, offerId, { isActive });
   });
   let aviso: string | undefined;
-  if (!r.error && abriaNesta) {
+  if (!r.error && antes !== undefined) {
     const abre = await P.storeOpeningOffer(id).catch(() => undefined);
-    if (abre !== undefined) aviso = abre
-      ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
-      : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.";
+    // r224 B-3: desativar OU reativar — se a opção em que a página abre mudou, o painel diz qual é a nova (preço exibido e item do Google mudam)
+    if (abre !== undefined && abre?.id !== antes?.id) aviso = !isActive
+      ? (abre ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
+        : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.")
+      : (abre ? `Opção reativada (foi para o fim da lista). A página do produto e o Google Shopping passam a abrir em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
+        : "Opção reativada (foi para o fim da lista).");
   }
-  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.", true, aviso);
+  back(id, "venda", r, isActive ? "Opção de venda reativada. Ela foi para o fim da lista; use as setas para mudar a posição." : "Opção de venda desativada.", true, aviso);
+}
+
+const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
+const cmTexto = (mm: number | null) => (mm == null ? "" : (mm / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
+
+/** R-216: peso e medidas do PACOTE inteiro de uma opção (aba Venda). Os quatro em branco = volta à regra da unidade × pacote. */
+export async function setOfferPackageAction(fd: FormData) {
+  const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
+  const raw = { weightGrams: fd.get("packageWeightGrams"), heightCm: fd.get("packageHeightCm"), widthCm: fd.get("packageWidthCm"), lengthCm: fd.get("packageLengthCm") };
+  let salvo = "";
+  const r = await runAdminAction(async (u) => { const o = await P.setOfferPackage(u, id, offerId, raw);
+    // r224 M-1: a confirmação REPETE o que foi gravado (um "1.200" lido errado aparece na hora, não só na linha "Hoje o frete usa")
+    salvo = o.packageWeightGrams === null ? "" : `${pesoTexto(o.packageWeightGrams)}, ${cmTexto(o.packageHeightMm)} × ${cmTexto(o.packageWidthMm)} × ${cmTexto(o.packageLengthMm)} cm`; });
+  back(id, "venda", r, salvo ? `Pacote salvo: ${salvo}. As próximas cotações de frete já usam esses valores.` : "Pacote em branco: o frete desta opção volta a usar o peso da unidade × o tamanho do pacote.");
 }
 
 /** Setas da coluna Ordem: a opção de cima (à venda, com preço) é a que a página do produto e o Google Shopping mostram primeiro (`moveOffer`). */
 export async function moveOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const swapWith = String(fd.get("swapWith"));
   const dir = fd.get("dir") === "up" ? "up" : "down";
-  let label = "";
-  const r = await runAdminAction(async (u) => { label = (await P.moveOffer(u, id, offerId, dir, swapWith)).label; });
-  back(id, "venda", r, `“${label}” ${dir === "up" ? "subiu" : "desceu"} na lista. A loja mostra as opções nesta ordem.`);
+  let label = ""; let changed = false;
+  const r = await runAdminAction(async (u) => { ({ label, changed } = await P.moveOffer(u, id, offerId, dir, swapWith)); });
+  // r223 B-6: reenvio (clique duplo) que não mudou nada não diz "subiu" nem renova a loja
+  back(id, "venda", r, changed ? `“${label}” ${dir === "up" ? "subiu" : "desceu"} na lista. A loja mostra as opções nesta ordem.` : "A lista já estava nessa ordem.", changed);
 }
 
 /** Preço da opção: o mesmo `setChannelPrice` da tela de Preços (histórico + auditoria), preservando promo/atacado. */

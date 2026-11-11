@@ -1,0 +1,21 @@
+ ✓ tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > sem pacote: a regra antiga (unidade × pacote, medidas da unidade) — 90 g × 1.000 = 90 kg 473ms
+ × tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > com o pacote preenchido: o carrinho usa 90 g e as medidas do pacote; a opção sem pacote continua na regra antiga
+   → setOfferPackage is not a function
+ × tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > feed do Google: g:shipping_weight do pacote
+   → expected '90000 g' to be '90 g' // Object.is equality
+ × tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > produto SEM peso da unidade: a opção com pacote cota (carrinho, retirada, Testar frete); a sem pacote cai no 'sem peso e medidas' (R-209) 327ms
+   → expected undefined to match object { weightGrams: 90 }
+ × tests/db/peso-do-pacote.test.ts > 'tem peso e medidas?' no checklist de publicação > sem medidas da unidade: ok só quando TODA opção à venda tem pacote
+   → setOfferPackage is not a function
+ × tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > recusa parte do pacote, zero e valores absurdos; nada muda
+   → setOfferPackage is not a function
+ × tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > aceita vírgula nos centímetros
+   → setOfferPackage is not a function
+ × tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > opção de outro produto: não encontrada; sem products.write: recusa
+   → setOfferPackage is not a function
+ × tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > histórico com antes e depois
+   → setOfferPackage is not a function
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > CHECK no banco: só parte do pacote é recusado mesmo fora do serviço
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  8 failed | 2 passed (10)

@@ -1,0 +1,11 @@
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > controle: carrinho só com a opção que tem pacote cota normalmente (a tabela está ligada) 502ms
+ × tests/db/peso-do-pacote.test.ts > revisão r224 > ALTA-1/R-209: carrinho MISTO (um item com pacote + um sem peso nenhum) não cota só o primeiro — sem frete e o pedido não fecha 628ms
+   → expected [ { …(9) } ] to deeply equal []
+ × tests/db/peso-do-pacote.test.ts > revisão r224 > ALTA-1/R-209: com 'a combinar' ligado pela loja, o pedido misto sai A COMBINAR (nunca com o frete só de um item) 553ms
+   → Escolha uma forma de entrega.
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > página do produto (quoteOfferShipping): a opção com pacote cota; a sem peso diz o motivo
+ × tests/db/peso-do-pacote.test.ts > revisão r224 > M-1: '1.200' (ponto de milhar) no peso do pacote é recusado; '1200' grava 1.200 g
+   → promise resolved "{ …(16) }" instead of rejecting
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed | 10 skipped (15)

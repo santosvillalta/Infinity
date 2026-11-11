@@ -12,6 +12,7 @@ import { getStockMany } from "@/modules/inventory/inventory.service";
 import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
 import { offerForGoogle } from "@/modules/seo/google-offer";
 import { OFFER_ORDER } from "./offer-order";
+import { productHasShippingData } from "@/modules/shipping/offer-package";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -166,7 +167,8 @@ export async function publicationChecklist(id: string): Promise<ChecklistItem[]>
     { key: "offer", label: "Opção de venda ativa", ok: p.offers.some((o) => o.isActive), required: true, hint: "Ative ao menos uma opção de venda (ex.: 100 unidades).", tab: "venda" },
     { key: "price", label: "Preço no site", ok: p.channelPrices.length > 0, required: true, hint: "Defina o preço de venda de ao menos uma opção.", tab: "venda" },
     { key: "photo", label: "Foto", ok: p.images.length > 0, required: true, hint: "Envie ao menos uma foto.", tab: "fotos" },
-    { key: "dimensions", label: "Peso e medidas", ok: !!(p.weightGrams && p.heightMm && p.widthMm && p.lengthMm), required: true, hint: "Peso, altura, largura e comprimento — necessários para calcular o frete.", tab: "medidas" },
+    // R-216: as medidas da unidade OU o pacote em toda opção à venda (`productHasShippingData`, a mesma regra do frete)
+    { key: "dimensions", label: "Peso e medidas", ok: productHasShippingData(p, p.offers.filter((o) => o.isActive)), required: true, hint: "Peso, altura, largura e comprimento — necessários para calcular o frete. Peça muito leve vendida em pacote: preencha o peso e as medidas do pacote na aba Venda.", tab: "medidas" },
   );
   if (p.kind === "bundle") items.push({ key: "bundle", label: "Composição do kit", ok: p.bundleItems.length > 0, required: true, hint: "Informe quais peças formam o kit.", tab: "venda" });
   items.push(
@@ -229,9 +231,26 @@ export async function addOffer(user: Actor, productId: string, raw: unknown) {
 /** Miolo de `addOffer` (o painel e a planilha): quem chama já validou a oferta, a duplicidade do pack e o rótulo em produto na loja. */
 export async function addOfferTx(tx: Tx, user: Actor, productId: string, input: OfferInput, opts: { importId?: string } = {}) {
   if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
-  const o = await tx.productOffer.create({ data: { ...input, productId } });
-  await audit({ ...actorCtx(user), action: "product.offer.added", entityType: "product", entityId: productId, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  // r223 M-1: sem ordem informada (painel e planilha), a opção nova vai para o FIM — nunca empata com a de cima nem muda onde a página abre
+  const data = { ...input, sortOrder: input.sortOrder ?? (await nextOfferSortOrder(tx, productId)) };
+  const o = await tx.productOffer.create({ data: { ...data, productId } });
+  await audit({ ...actorCtx(user), action: "product.offer.added", entityType: "product", entityId: productId, after: { ...data, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
   return o;
+}
+
+/** Próxima posição da lista de opções do produto (fim): maior `sortOrder` + 1. r224 B-4: sob a MESMA trava do produto que as setas usam
+ *  (`moveOffer`), então criar/reativar em duas abas não empata a ordem nem deixa a marca de padrão na opção errada. */
+async function nextOfferSortOrder(tx: Tx, productId: string): Promise<number> {
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+  const m = await tx.productOffer.aggregate({ where: { productId }, _max: { sortOrder: true } });
+  return (m._max.sortOrder ?? -1) + 1;
+}
+
+/** "A de cima é a que abre": a marca de padrão fica SÓ na primeira opção à venda da ordem (`OFFER_ORDER`). Usada pelas setas e na reativação. */
+async function markFirstActiveAsDefaultTx(tx: Tx, productId: string) {
+  const offers = await tx.productOffer.findMany({ where: { productId }, select: { id: true, isActive: true, isDefault: true }, orderBy: OFFER_ORDER });
+  const top = offers.find((x) => x.isActive)?.id ?? null;
+  for (const o of offers) if (o.isDefault !== (o.id === top)) await tx.productOffer.update({ where: { id: o.id }, data: { isDefault: o.id === top } });
 }
 
 export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
@@ -247,8 +266,14 @@ export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
 /** Miolo de `updateOffer` (o painel e o desfazer da planilha, que só DESATIVA a opção que criou). */
 export async function updateOfferTx(tx: Tx, user: Actor, before: { id: string; productId: string }, input: Partial<OfferInput>, opts: { importId?: string } = {}) {
   if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
-  const o = await tx.productOffer.update({ where: { id: before.id }, data: input });
-  await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: { ...input, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
+  // r223 M-1: REATIVAR leva a opção para o FIM da lista e a marca de padrão volta para a 1ª à venda — uma padrão antiga reativada não
+  // passa a abrir a página no lugar da de cima. Quem informa a ordem (ou só desativa) não é afetado.
+  const reativa = input.isActive === true && input.sortOrder === undefined && input.isDefault === undefined
+    && (await tx.productOffer.findUnique({ where: { id: before.id }, select: { isActive: true } }))?.isActive === false;
+  const data = reativa ? { ...input, sortOrder: await nextOfferSortOrder(tx, before.productId) } : input;
+  const o = await tx.productOffer.update({ where: { id: before.id }, data });
+  if (reativa) await markFirstActiveAsDefaultTx(tx, before.productId);
+  await audit({ ...actorCtx(user), action: "product.offer.updated", entityType: "product", entityId: before.productId, before, after: { ...data, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
   return o;
 }
 
@@ -274,15 +299,53 @@ export async function moveOffer(user: Actor, productId: string, offerId: string,
     if (done) return { changed: false, label };
     if (direction === "up" ? i !== j + 1 : i !== j - 1) throw new ConflictError("A ordem das opções mudou em outra tela. Confira a lista e tente de novo.");
     const next = [...offers]; [next[i], next[j]] = [next[j]!, next[i]!];
-    const top = next.find((x) => x.isActive)?.id ?? null;
-    for (const [pos, o] of next.entries()) {
-      const isDefault = o.id === top;
-      if (o.sortOrder !== pos || o.isDefault !== isDefault) await tx.productOffer.update({ where: { id: o.id }, data: { sortOrder: pos, isDefault } });
-    }
+    for (const [pos, o] of next.entries()) if (o.sortOrder !== pos) await tx.productOffer.update({ where: { id: o.id }, data: { sortOrder: pos } });
+    // r223 B-1: a marca de padrão só muda quando a seta muda QUAL é a 1ª à venda (trocar a 2ª com a 3ª não mexe em onde a página abre)
+    const topAntes = offers.find((x) => x.isActive)?.id ?? null; const top = next.find((x) => x.isActive)?.id ?? null;
+    if (top !== topAntes) await markFirstActiveAsDefaultTx(tx, productId);
+    const defaults = await tx.productOffer.findMany({ where: { productId, isDefault: true }, select: { label: true } });
     await audit({ ...actorCtx(user), action: "product.offer.reordered", entityType: "product", entityId: productId,
       before: { order: offers.map((x) => x.label), defaults: offers.filter((x) => x.isDefault).map((x) => x.label) },
-      after: { order: next.map((x) => x.label), default: next.find((x) => x.id === top)?.label ?? null, moved: label, direction } }, tx);
+      after: { order: next.map((x) => x.label), defaults: defaults.map((x) => x.label), moved: label, direction } }, tx);
     return { changed: true, label };
+  });
+}
+
+/**
+ * Peso e medidas do PACOTE inteiro de uma opção (R-216 — docs/03-funcionalidades/PESO_DO_PACOTE.md): peça muito leve vendida em pacote
+ * (1.000 pixels = 90 g) não cabe no peso inteiro por unidade. Os quatro juntos ou nenhum (o banco também confere); os quatro em branco voltam à
+ * regra da unidade × pacote. Só opção do PRÓPRIO produto. Efeito: as próximas cotações de frete (`offerPackage`); pedido fechado não muda.
+ */
+export const PACKAGE_LIMITS = { maxWeightGrams: 1_000_000, minCm: 0.1, maxCm: 300 } as const;
+export async function setOfferPackage(user: Actor, productId: string, offerId: string, raw: { weightGrams?: unknown; heightCm?: unknown; widthCm?: unknown; lengthCm?: unknown }) {
+  requirePermission(user, "products.write");
+  const blank = (v: unknown) => v == null || String(v).trim() === "";
+  const num = (v: unknown) => (/^\d+([.,]\d+)?$/.test(String(v).trim()) ? Number(String(v).trim().replace(",", ".")) : NaN);
+  const vals = [raw.weightGrams, raw.heightCm, raw.widthCm, raw.lengthCm];
+  let data: { packageWeightGrams: number | null; packageHeightMm: number | null; packageWidthMm: number | null; packageLengthMm: number | null };
+  if (vals.every(blank)) data = { packageWeightGrams: null, packageHeightMm: null, packageWidthMm: null, packageLengthMm: null };
+  else {
+    if (vals.some(blank)) throw new ValidationError("Preencha o peso e as três medidas do pacote, ou deixe os quatro em branco (aí o frete usa o peso da unidade × o pacote).", "packageWeightGrams");
+    // r224 M-1: gramas só com DÍGITOS. "1.200" (ponto de milhar) virava 1,2 → 1 g e o frete saía a menos; agora é recusado com exemplo
+    const gTxt = String(raw.weightGrams).trim();
+    if (!/^\d+$/.test(gTxt)) throw new ValidationError("Peso do pacote: use só números inteiros em gramas, sem ponto nem vírgula (ex.: 1200 para 1,2 kg).", "packageWeightGrams");
+    const g = Number(gTxt);
+    if (g < 1 || g > PACKAGE_LIMITS.maxWeightGrams) throw new ValidationError(`Peso do pacote: de 1 g a ${PACKAGE_LIMITS.maxWeightGrams.toLocaleString("pt-BR")} g.`, "packageWeightGrams");
+    const mm = [raw.heightCm, raw.widthCm, raw.lengthCm].map((v) => { const cm = num(v);
+      if (!Number.isFinite(cm) || cm < PACKAGE_LIMITS.minCm || cm > PACKAGE_LIMITS.maxCm) throw new ValidationError(`Medidas do pacote: de ${String(PACKAGE_LIMITS.minCm).replace(".", ",")} cm a ${PACKAGE_LIMITS.maxCm} cm, só números.`, "packageHeightMm");
+      return Math.max(1, Math.round(cm * 10)); });
+    data = { packageWeightGrams: g, packageHeightMm: mm[0]!, packageWidthMm: mm[1]!, packageLengthMm: mm[2]! };
+  }
+  return db.$transaction(async (tx) => {
+    // r224 B-5: o "antes" do histórico é lido SOB a trava da opção (duas abas gravando: cada histórico guarda o valor que ela de fato trocou)
+    await tx.$queryRaw`SELECT id FROM product_offers WHERE id = ${offerId}::uuid FOR UPDATE`;
+    const offer = await tx.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true, label: true, packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } });
+    if (!offer || offer.productId !== productId) throw new NotFoundError("Opção de venda");
+    const o = await tx.productOffer.update({ where: { id: offerId }, data });
+    await audit({ ...actorCtx(user), action: "product.offer.package", entityType: "product", entityId: productId,
+      before: { offerId, label: offer.label, packageWeightGrams: offer.packageWeightGrams, packageHeightMm: offer.packageHeightMm, packageWidthMm: offer.packageWidthMm, packageLengthMm: offer.packageLengthMm },
+      after: { offerId, label: offer.label, ...data } }, tx);
+    return o;
   });
 }
 

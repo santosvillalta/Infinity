@@ -15,7 +15,8 @@ Melhor Envio e cola **direto no servidor**, com o comando `infinity-segredo`. A 
 - [ ] Painel da loja → **Frete → Origem e retirada**: o **CEP de origem** está preenchido. Sem ele, nada é cotado.
 - [ ] Painel da loja → **Empresa**: o **e-mail de contato** está preenchido. O Melhor Envio exige um e-mail de contato técnico
       em cada pedido de cotação, e a loja usa esse.
-- [ ] Os produtos que vão para entrega têm **peso e medidas** (sem eles, aquele produto não é cotado).
+- [ ] Os produtos que vão para entrega têm **peso e medidas** (por unidade na aba *Frete e medidas*, ou o pacote inteiro de cada opção na
+      aba *Venda*). Sem eles, o carrinho que tiver aquele produto fica sem frete e o pedido não fecha (R-209).
 
 ## 2. Gerar o token no Melhor Envio (no computador)
 Os nomes dos menus podem mudar um pouco. Se a tela estiver diferente, procure o nome parecido e anote o que viu.

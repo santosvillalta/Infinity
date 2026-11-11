@@ -48,7 +48,8 @@ export const offerInputSchema = z.object({
   isDefault: z.coerce.boolean().default(false),
   isActive: z.coerce.boolean().default(true),
   needsReview: z.coerce.boolean().default(false),
-  sortOrder: z.coerce.number().int().default(0),
+  // r223 M-1: sem ordem informada, a opção nova vai para o FIM da lista (`addOfferTx` grava max+1), nunca empata com a de cima
+  sortOrder: z.coerce.number().int().optional(),
 });
 export type OfferInput = z.infer<typeof offerInputSchema>;
 

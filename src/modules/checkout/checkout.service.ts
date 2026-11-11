@@ -143,7 +143,8 @@ export async function getCheckoutSummary(cartToken: string, customerId: string |
     pickupNotice: destinationZip && pickupFacts && !shippingOptions.some((o) => o.providerId === PICKUP_EXPRESS_PROVIDER) ? pickupNoticeFor(pickupFacts, destinationZip, packages) : null,
     /** R-183: o prazo das opções é do transporte; o pedido é despachado em até `dispatchDays` dias úteis depois do pagamento */
     dispatchDays: cart.lines.length ? await dispatchDaysForCart(cartToken) : null,
-    shippingUnavailableReason: quote?.unavailableReason ?? (missingDimensions.length ? `Itens sem medidas cadastradas: ${missingDimensions.join(", ")}.` : null),
+    // R-209: o item sem medidas é o motivo (e não o genérico da cotação vazia): o cliente e o dono sabem qual produto segura o frete
+    shippingUnavailableReason: missingDimensions.length ? `Não foi possível calcular o frete: falta o peso e as medidas de ${missingDimensions.join(", ")}.` : (quote?.unavailableReason ?? null),
     shippingMissingDimensions: missingDimensions,
     lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents,
     shipping: PROVISIONAL_SHIPPING, shippingCents: PROVISIONAL_SHIPPING.costCents,

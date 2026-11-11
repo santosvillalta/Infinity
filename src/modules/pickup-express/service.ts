@@ -13,6 +13,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getStock, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
+import { OFFER_PACKAGE_FIELDS, PRODUCT_DIMENSION_FIELDS, offerPackage } from "@/modules/shipping/offer-package";
 import { codeMatches, fitsMotorcycle, pickupCode, pickupGateReason, pickupOptionText, pickupRegionLine, pickupSchedule, pickupWhatsappText, usableSecret, type PickupFacts, type PickupGateReason } from "./model";
 
 /** Endereço de retirada: o mesmo campo do "Retirar na loja" (§10.10). Placeholder ou vazio = sem endereço. */
@@ -40,9 +41,9 @@ export async function pickupExpressPublic(): Promise<boolean> {
 
 /** Estimativa na página do produto: os mesmos fatos do carrinho, para uma oferta. */
 export async function pickupFactsForOffer(offerId: string, quantity: number): Promise<PickupFacts> {
-  const offer = await db.productOffer.findUniqueOrThrow({ where: { id: offerId }, select: { packQty: true, productId: true, product: { select: { name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+  const offer = await db.productOffer.findUniqueOrThrow({ where: { id: offerId }, select: { ...OFFER_PACKAGE_FIELDS, productId: true, product: { select: { name: true, ...PRODUCT_DIMENSION_FIELDS } } } });
   const p = offer.product;
-  const complete = !!(p.weightGrams && p.heightMm && p.widthMm && p.lengthMm);
+  const complete = offerPackage(offer) !== null;                                  // R-216: pacote do painel ou unidade × pacote
   let inStock = true;
   try {
     const needs = await physicalNeeds(db as unknown as Prisma.TransactionClient, [{ productId: offer.productId, baseUnits: quantity * offer.packQty }]);
@@ -55,12 +56,13 @@ export async function pickupFactsForOffer(offerId: string, quantity: number): Pr
 export async function pickupOfferBadge(slug: string, now = new Date()): Promise<{ offerIds: string[]; label: string | null }> {
   const none = { offerIds: [], label: null };
   if (!(await pickupExpressPublic())) return none;
-  const product = await db.product.findFirst({ where: { slug, status: "active", deletedAt: null }, select: { weightGrams: true, heightMm: true, widthMm: true, lengthMm: true, offers: { where: { isActive: true }, select: { id: true, packQty: true, minQty: true } } } });
+  const product = await db.product.findFirst({ where: { slug, status: "active", deletedAt: null }, select: { ...PRODUCT_DIMENSION_FIELDS, offers: { where: { isActive: true }, select: { ...OFFER_PACKAGE_FIELDS, id: true, minQty: true } } } });
   const text = pickupOptionText(now, undefined, await pickupClosedDates());
   if (!product || !text) return none;
   const offerIds: string[] = [];
   for (const o of product.offers) {
-    const fit = fitsMotorcycle([{ weightGrams: product.weightGrams ? product.weightGrams * o.packQty : null, heightMm: product.heightMm, widthMm: product.widthMm, lengthMm: product.lengthMm, quantity: o.minQty }]);
+    const v = offerPackage({ ...o, product });                                    // R-216: a mesma regra do carrinho
+    const fit = fitsMotorcycle([{ weightGrams: v?.weightGrams ?? null, heightMm: v?.heightMm ?? null, widthMm: v?.widthMm ?? null, lengthMm: v?.lengthMm ?? null, quantity: o.minQty }]);
     if (fit.ok && (await pickupFactsForOffer(o.id, o.minQty)).inStock) offerIds.push(o.id);
   }
   return offerIds.length ? { offerIds, label: `Retirada expressa em SP, ${pickupRegionLine(await pickupRegion()).replace("Retirada na região", "região").replace(", São Paulo/SP", "")}: ${text.closed ? "veja o horário no checkout" : `pronto em até ${cfg.prepMinutes} min`}` } : none;
@@ -103,8 +105,8 @@ export async function pickupExpressSettings(user: SessionUser) {
 
 /** O que a cotação não sabe sozinha: todo item tem medidas e estoque físico (mesma fonte do checkout; encomenda não sai em 60 min). */
 export async function pickupFactsForCart(cartToken: string): Promise<PickupFacts> {
-  const items = await db.cartItem.findMany({ where: { cart: { sessionToken: cartToken } }, select: { quantity: true, offer: { select: { packQty: true, productId: true, product: { select: { name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } } } });
-  const missing = items.find((i) => { const p = i.offer.product; return !p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm; });
+  const items = await db.cartItem.findMany({ where: { cart: { sessionToken: cartToken } }, select: { quantity: true, offer: { select: { ...OFFER_PACKAGE_FIELDS, productId: true, product: { select: { name: true, ...PRODUCT_DIMENSION_FIELDS } } } } } });
+  const missing = items.find((i) => offerPackage(i.offer) === null);              // R-216
   let stockItem: string | null = null; let inStock = items.length > 0;
   try {
     const needs = await physicalNeeds(db as unknown as Prisma.TransactionClient, items.map((i) => ({ productId: i.offer.productId, baseUnits: i.quantity * i.offer.packQty })));

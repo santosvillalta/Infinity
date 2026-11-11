@@ -1,0 +1,17 @@
+ ✓ tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > sem pacote: a regra antiga (unidade × pacote, medidas da unidade) — 90 g × 1.000 = 90 kg
+ ✓ tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > com o pacote preenchido: o carrinho usa 90 g e as medidas do pacote; a opção sem pacote continua na regra antiga 327ms
+ ✓ tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > feed do Google: g:shipping_weight do pacote
+ ✓ tests/db/peso-do-pacote.test.ts > offerPackage nos lugares que montam o volume do frete > produto SEM peso da unidade: a opção com pacote cota (carrinho, retirada, Testar frete); a sem pacote cai no 'sem peso e medidas' (R-209) 380ms
+ ✓ tests/db/peso-do-pacote.test.ts > 'tem peso e medidas?' no checklist de publicação > sem medidas da unidade: ok só quando TODA opção à venda tem pacote
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > recusa parte do pacote, zero e valores absurdos; nada muda
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > aceita vírgula nos centímetros
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > opção de outro produto: não encontrada; sem products.write: recusa
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > histórico com antes e depois
+ ✓ tests/db/peso-do-pacote.test.ts > setOfferPackage e a trava do banco > CHECK no banco: só parte do pacote é recusado mesmo fora do serviço
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > controle: carrinho só com a opção que tem pacote cota normalmente (a tabela está ligada) 310ms
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > ALTA-1/R-209: carrinho MISTO (um item com pacote + um sem peso nenhum) não cota só o primeiro — sem frete e o pedido não fecha 737ms
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > ALTA-1/R-209: com 'a combinar' ligado pela loja, o pedido misto sai A COMBINAR (nunca com o frete só de um item) 834ms
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > página do produto (quoteOfferShipping): a opção com pacote cota; a sem peso diz o motivo
+ ✓ tests/db/peso-do-pacote.test.ts > revisão r224 > M-1: '1.200' (ponto de milhar) no peso do pacote é recusado; '1200' grava 1.200 g
+ Test Files  1 passed (1)
+      Tests  15 passed (15)

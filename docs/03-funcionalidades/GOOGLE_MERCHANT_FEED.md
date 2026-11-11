@@ -33,11 +33,11 @@ Se o Google ler um preço antigo por até ~24 h, ele só reprova o item por "pre
 ### Produto vendido em pacotes (100, 500, 1.000 unidades)
 O preço é o do **pacote**. Quando a oferta enviada tem `packQty > 1` o item diz isso (revisão do #202, ALTA-2):
 - `g:title` = "<nome> — <rótulo da oferta>" (ex.: "Pixel LED P3.9 — 100 unidades");
-- `g:id` = "<SKU>-<packQty>" (ex.: `PIX-P39-OUT-100`), para não trocar de preço sem o Google saber quando o dono mudar o pacote padrão;
+- `g:id` = "<SKU>-<packQty>" (ex.: `PIX-P39-OUT-100`), para não trocar de preço sem o Google saber quando o dono mudar a opção de cima pelas setas da aba Venda (`OPCAO_PADRAO_PAINEL.md`);
 - `g:multipack` = `packQty`;
-- `g:shipping_weight` = peso da unidade × `packQty` (o peso cadastrado é da unidade; o frete por peso na conta do Merchant Center depende disso);
+- `g:shipping_weight` = peso do **pacote** quando preenchido no painel (aba Venda; R-216, `PESO_DO_PACOTE.md`), senão peso da unidade × `packQty` (`offerShippingWeightGrams`, a mesma precedência do frete da loja);
 - o GTIN cadastrado (da unidade) **não** é enviado para o pacote (`identifier_exists = no`).
-Os outros pacotes do produto **não** viram item (um item por produto, o que a tela mostra ao abrir). **Aviso operacional:** se o pacote padrão estiver sem estoque e outro tiver, o Google verá "sem estoque" — mantenha como padrão o pacote que a loja quer vender.
+Os outros pacotes do produto **não** viram item (um item por produto, o que a tela mostra ao abrir). **Aviso operacional:** se a opção de cima estiver sem estoque e outra tiver, o Google verá "sem estoque" — ponha em cima, pelas setas da aba Venda (selo "Aparece primeiro"), o pacote que a loja quer vender.
 
 ## 3. O que o arquivo NUNCA contém
 Custo, margem, quantidade em estoque, reserva, fornecedor, SKU interno de canal, notas, `needsReview`, dados de cliente, preço de custo de kit. O item só leva: `id` (SKU público), título (nome), descrição (do cadastro), link canônico,

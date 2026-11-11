@@ -19,6 +19,7 @@ import { PickupExpressProvider } from "@/integrations/shipping/pickup-express/pi
 import { pickupExpressStatus, pickupFactsForOffer, type PickupFacts } from "@/modules/pickup-express";
 import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
 import { applyFreeShipping, freeShippingHighlight, getFreeShippingPolicy } from "./free-shipping";
+import { OFFER_PACKAGE_FIELDS, PRODUCT_DIMENSION_FIELDS, offerPackage } from "./offer-package";
 
 export type { ShippingOption } from "./ports/shipping-provider";
 
@@ -63,13 +64,17 @@ export async function packagesForCart(cartToken: string): Promise<{ packages: Sh
   const view = await getCart(cartToken);
   const packages: ShippingPackage[] = []; const missingDimensions: string[] = [];
   for (const line of view.lines) {
-    const offer = await db.productOffer.findUnique({ where: { id: line.offerId }, include: { product: { select: { name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+    const offer = await db.productOffer.findUnique({ where: { id: line.offerId }, select: { ...OFFER_PACKAGE_FIELDS, product: { select: { name: true, ...PRODUCT_DIMENSION_FIELDS } } } });
     if (!offer) continue;
-    const p = offer.product;
-    if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) { missingDimensions.push(p.name); continue; }
-    // MVP: um volume por unidade da oferta, com as medidas da unidade base × pack (config/shipping.ts: one_volume_per_item)
-    packages.push({ weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity: line.quantity, unitPriceCents: line.unitPriceCents ?? 0 });
+    // R-216: um volume por pacote da linha — o do PACOTE preenchido no painel, senão unidade × pacote (config/shipping.ts: one_volume_per_item)
+    const v = offerPackage(offer);
+    if (!v) { missingDimensions.push(offer.product.name); continue; }
+    packages.push({ weightGrams: v.weightGrams, heightMm: v.heightMm, widthMm: v.widthMm, lengthMm: v.lengthMm, quantity: line.quantity, unitPriceCents: line.unitPriceCents ?? 0 });
   }
+  // R-209 (r224 ALTA-1): FALHA FECHADA — um item sem peso e medidas (nem da unidade nem do pacote) deixa o carrinho INTEIRO sem volume. Antes,
+  // o item só saía da conta e o checkout cobrava o frete dos outros (frete a menos, sem aviso). Sem volume, a cotação não tem opção e o
+  // pedido não fecha — ou sai "a combinar", se a loja ligou `checkout.allow_unquoted_shipping` —, a mesma saída do carrinho de item único.
+  if (missingDimensions.length) return { packages: [], missingDimensions, subtotalCents: view.subtotalCents };
   return { packages, missingDimensions, subtotalCents: view.subtotalCents };
 }
 
@@ -80,16 +85,16 @@ export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId:
   const offerId = z.string().uuid().parse(rawOfferId);
   const quantity = z.number().int().positive().max(100_000).parse(Number(rawQuantity));
   const offer = await db.productOffer.findFirst({ where: { id: offerId, isActive: true, product: { status: "active", deletedAt: null } },
-    include: { product: { select: { weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+    include: { product: { select: PRODUCT_DIMENSION_FIELDS } } });
   if (!offer) throw new ValidationError("Esta opção não está disponível.", "offer");
   if (quantity < offer.minQty || (quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError("Quantidade inválida para esta opção.", "quantity");
-  const p = offer.product;
-  if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) {
+  const v = offerPackage(offer);                                           // R-216: pacote do painel, senão unidade × pacote
+  if (!v) {
     return { options: [], unavailableReason: "Este produto ainda não tem peso e medidas cadastrados para calcular o frete.", usedFallback: false, originZip: await getOriginZip() };
   }
   const { resolveUnitPrice } = await import("@/modules/pricing/pricing.service");
   const unit = await resolveUnitPrice({ offerId, channelCode: "site", quantity }).then((r) => r.unitPriceCents).catch(() => 0);
-  const pkg: ShippingPackage = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity, unitPriceCents: unit };
+  const pkg: ShippingPackage = { weightGrams: v.weightGrams, heightMm: v.heightMm, widthMm: v.widthMm, lengthMm: v.lengthMm, quantity, unitPriceCents: unit };
   // retirada expressa: a linha aparece só com a chave ligada e o item elegível; desligada, a estimativa fica como sempre foi (plano §2.2)
   const pickupFacts = (await pickupExpressStatus()).active ? await pickupFactsForOffer(offerId, quantity) : undefined;
   return quoteShipping(destinationZipRaw, [pkg], unit * quantity, pickupFacts);

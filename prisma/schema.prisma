@@ -701,6 +701,11 @@ model ProductOffer {
   /// Oferta proposta a partir de anúncio não confirmado ([CONFIRMAR_*])
   needsReview       Boolean              @default(false) @map("needs_review")
   sortOrder         Int                  @default(0) @map("sort_order")
+  /// R-216: peso e medidas do PACOTE inteiro (como vai na caixa). Os quatro juntos ou nenhum (CHECK no banco); nulos = peso da unidade × pacote
+  packageWeightGrams Int?                @map("package_weight_grams")
+  packageHeightMm   Int?                 @map("package_height_mm")
+  packageWidthMm    Int?                 @map("package_width_mm")
+  packageLengthMm   Int?                 @map("package_length_mm")
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   product           Product              @relation(fields: [productId], references: [id], onDelete: Cascade)

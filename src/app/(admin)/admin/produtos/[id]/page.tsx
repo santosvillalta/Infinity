@@ -18,6 +18,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView, type StepUpView } from "@/modules/auth/step-up";
 import { ImageDropzone } from "@/components/admin/image-dropzone";
+import { offerPackage } from "@/modules/shipping/offer-package";
 import * as A from "../actions";
 import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
 import { resolveRange } from "@/modules/insights/insights.service";
@@ -33,6 +34,9 @@ const TABS = [
 type Tab = (typeof TABS)[number]["key"];
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
+const PESO_ALTO_G = 30_000;
+/** R-216: peso legível — 90 g, 1,5 kg, 90 kg */
+const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
   const user = await requireCurrentUser();
@@ -151,7 +155,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       {canWrite && <ImageDropzone productId={p.id} />}
     </Section>}
 
-    {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete.">
+    {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete. Peça muito leve vendida em pacote (menos de 1 g por unidade): deixe o peso em branco e preencha o peso e as medidas do pacote na aba Venda.">
       <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />
         {canWrite && p.status === "active" && <div className="sm:col-span-2 lg:col-span-4"><ImpactPanel action="product.edit_live" compact /></div>}
         <FieldLabel label="Peso (kg)" hint="Ex.: 0,250 para 250 g"><Input name="weightKg" inputMode="decimal" defaultValue={num(p.weightGrams, 1000)} disabled={!canWrite} /></FieldLabel>
@@ -213,7 +217,7 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
       {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2">{p.offers.length > 1 && <ImpactPanel action="offer.order" compact />}<ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
       {/* a página não abre na 1ª da lista (a de cima sem preço, ou ordem ainda não escolhida aqui): diz onde abre e como mudar */}
       {primeira && abre?.id !== primeira.id && <Feedback kind="warning">{abre
-        ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro.</>}</>
+        ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro: quando a de cima muda, a página passa a abrir nela (se ela já está em cima, desça e suba de novo).</>}</>
         : <>Nenhuma opção à venda tem preço no site: o produto aparece sem preço na loja.</>}</Feedback>}
       <DataTable caption="Opções de venda">
         <THead>{canWrite && p.offers.length > 1 && <TH>Ordem</TH>}<TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>
@@ -246,6 +250,24 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
         <FieldLabel label="Mín. por pedido"><Input name="minQty" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
         <Button type="submit" variant="secondary">Criar opção</Button></form>}
     </Section>
+    {/* R-216 (PESO_DO_PACOTE.md): peça muito leve vendida em pacote — o frete usa o peso e as medidas do pacote inteiro, quando preenchidos */}
+    {p.offers.length > 0 && <Section title="Peso e medidas do pacote (opcional)" description="Para peça muito leve vendida em pacote (ex.: 1.000 pixels = 90 g). Informe o pacote inteiro, como vai na caixa. Em branco, o frete usa o peso da unidade (aba Frete e medidas) vezes o tamanho do pacote.">
+      {canWrite && <div className="mb-3"><ImpactPanel action="offer.package" compact /></div>}
+      <ul className="grid gap-3">{p.offers.map((o) => { const v = offerPackage({ ...o, product: p });
+        const usa = !v ? "sem peso e medidas: o frete desta opção não é calculado" : v.source === "package" ? `o peso do pacote, ${pesoTexto(v.weightGrams)}` : `o peso da unidade × ${o.packQty.toLocaleString("pt-BR")} = ${pesoTexto(v.weightGrams)}`;
+        return (<li key={o.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+          <p className="text-sm font-medium">{o.label}{!o.isActive && <span className="ml-1.5 text-xs font-normal text-slate-500">(desativada)</span>}</p>
+          {/* r224 B-6c: peso acima de 30 kg (limite usual das transportadoras) pede conferência — costuma ser o peso da unidade × um pacote grande */}
+          <p className={`mt-0.5 text-xs ${v && v.weightGrams <= PESO_ALTO_G ? "text-slate-600 dark:text-slate-400" : "text-amber-800 dark:text-amber-300"}`}>Hoje o frete usa: {usa}.{v && v.weightGrams > PESO_ALTO_G && <> Peso alto: confira o peso da unidade ou preencha o pacote abaixo.</>}</p>
+          {canWrite ? <form action={A.setOfferPackageAction} className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-5"><H /><input type="hidden" name="offerId" value={o.id} />
+            <FieldLabel label="Peso do pacote (g)"><Input name="packageWeightGrams" inputMode="numeric" defaultValue={o.packageWeightGrams ?? ""} /></FieldLabel>
+            <FieldLabel label="Altura (cm)"><Input name="packageHeightCm" inputMode="decimal" defaultValue={num(o.packageHeightMm, 10)} /></FieldLabel>
+            <FieldLabel label="Largura (cm)"><Input name="packageWidthCm" inputMode="decimal" defaultValue={num(o.packageWidthMm, 10)} /></FieldLabel>
+            <FieldLabel label="Comprimento (cm)"><Input name="packageLengthCm" inputMode="decimal" defaultValue={num(o.packageLengthMm, 10)} /></FieldLabel>
+            <Button type="submit" variant="secondary" aria-label={`Salvar o pacote de “${o.label}”`}>Salvar</Button></form>
+            : o.packageWeightGrams != null && <p className="mt-1 text-xs">Pacote: {pesoTexto(o.packageWeightGrams)}, {num(o.packageHeightMm, 10)} × {num(o.packageWidthMm, 10)} × {num(o.packageLengthMm, 10)} cm</p>}
+        </li>); })}</ul>
+    </Section>}
     {p.kind === "bundle" && <Section title="Composição do kit" description="Quais peças formam o kit e quantas de cada. Informe somente quando a composição estiver confirmada.">
       {p.bundleItems.length === 0 && <EmptyState title="Composição ainda não informada" description="Sem ela o kit não pode ser publicado nem ter custo calculado." />}
       <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (

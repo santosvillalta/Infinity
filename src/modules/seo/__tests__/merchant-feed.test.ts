@@ -15,7 +15,7 @@ vi.mock("@config/env", () => ({ env: h.env }));
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (_k: string, fb: unknown) => fb }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: h.storeName }) }));
 vi.mock("../seo.public-repo", () => ({ sitemapProducts: async () => [], sitemapCategories: async () => [], sitemapPortfolio: async () => [], settingsUpdatedAt: async () => new Map() }));
-vi.mock("../merchant-feed.public-repo", () => ({ publishedProductSlugs: async () => { h.slugCalls += 1; return h.slugs; } }));
+vi.mock("../merchant-feed.public-repo", () => ({ publishedProductSlugs: async () => { h.slugCalls += 1; return h.slugs; }, publicPackageWeights: async () => new Map() }));   // R-216: sem pacote = unidade × pacote
 vi.mock("@/modules/catalog/catalog.service", () => ({
   getPublicProductPage: async (slug: string) => { h.pageCalls += 1; if (h.failOn === slug) throw new Error("banco fora"); return h.pages[slug] ?? null; },
   publicGtin: async (slug: string) => h.gtins[slug] ?? null,
