@@ -1,40 +1,24 @@
-TypeError: setDefaultOffer is not a function
- ❯ tests/db/opcao-padrao.test.ts:80:23
-     78|   it("dado antigo com duas padrões: tornar padrão deixa só uma", async…
-     79|     await db.productOffer.update({ where: { id: await id(kit, "Kit com…
-     80|     const r = await P.setDefaultOffer(admin, kit, await id(kit, "Kit c…
-       |                       ^
-     81|     expect(r.changed).toBe(true);
-     82|     expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
-
- FAIL  tests/db/opcao-padrao.test.ts > setDefaultOffer > concorrência: dois cliques em opções diferentes ao mesmo tempo terminam com UMA padrão
-TypeError: setDefaultOffer is not a function
- ❯ tests/db/opcao-padrao.test.ts:88:28
-     86|     const [a, b] = [await id(kit, "Kit com 10 unidades"), await id(kit…
-     87|     for (let i = 0; i < 5; i++) {
-     88|       await Promise.all([P.setDefaultOffer(admin, kit, b), P.setDefaul…
-       |                            ^
-     89|       expect((await padroes(kit)).length).toBe(1);
-     90|     }
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
-
- FAIL  tests/db/opcao-padrao.test.ts > storeOpeningOffer (aviso ao desativar a padrão) > diz em qual opção a loja abre: a padrão à venda com preço; sem ela, a primeira com preço; sem preço, nenhuma
-TypeError: setDefaultOffer is not a function
- ❯ tests/db/opcao-padrao.test.ts:96:13
-     94| describe("storeOpeningOffer (aviso ao desativar a padrão)", () => {
-     95|   it("diz em qual opção a loja abre: a padrão à venda com preço; sem e…
-     96|     await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 unid…
-       |             ^
-     97|     expect(await P.storeOpeningOffer(kit)).toBe("Kit com 10 unidades");
-     98|     await P.updateOffer(admin, await id(kit, "Kit com 10 unidades"), {…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
-
- Test Files  1 failed (1)
-      Tests  8 failed (8)
-   Start at  19:39:02
-   Duration  23.25s (transform 4.51s, setup 116ms, collect 12.83s, tests 7.66s, environment 0ms, prepare 1.71s)
-
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > antes: a loja abre no Kit com 20; subir o Kit com 10 unidades faz a loja e o Google abrirem nele, com histórico
+   → storeOpeningOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > clique duplo / reenvio: o mesmo clique não troca de volta nem repete o histórico
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > a ordem mudou em outra tela (vizinha antiga): recusa sem trocar nada
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > opção ou vizinha de OUTRO produto, ou inexistente: não encontrada (anti-IDOR); nada muda
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > sem products.write é recusado
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > opção desativada pode ir para cima, mas a loja abre na 1ª À VENDA (a marca segue a 1ª à venda)
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > moveOffer (setas) > concorrência: duas abas com a mesma tela movendo opções diferentes não embaralham — termina com UMA marca e ordem coerente
+   → moveOffer is not a function
+ × tests/db/opcao-padrao.test.ts > storeOpeningOffer (aviso ao desativar a de cima) > a 1ª à venda com preço; sem ela, nenhuma
+   → storeOpeningOffer is not a function
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: storeOpeningOffer is not a function
+TypeError: moveOffer is not a function
+TypeError: moveOffer is not a function
+TypeError: moveOffer is not a function
+TypeError: moveOffer is not a function
+TypeError: moveOffer is not a function
+TypeError: moveOffer is not a function

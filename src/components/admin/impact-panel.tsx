@@ -9,7 +9,7 @@ import { Badge } from "./ui";
  */
 export const IMPACT_COLLAPSIBLE: ReadonlySet<AdminActionKey> = new Set<AdminActionKey>([
   // re-revisão do #124: sem support.status (efeito externo) nem calendar.event/promotion.unschedule (tela com OpsAction)
-  "promotion.draft", "product.unpublish", "product.archive", "offer.add", "offer.toggle", "offer.default",
+  "promotion.draft", "product.unpublish", "product.archive", "offer.add", "offer.toggle", "offer.order",
   "brand.change", "quote.edit_accepted", "quote.start", "support.escalate", "support.deescalate", "search.alias",
 ]);
 /** Falha FECHADO: mesmo na lista, só recolhe se o catálogo AINDA disser reversível por completo, não financeira, sem risco, sem código

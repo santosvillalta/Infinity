@@ -200,25 +200,29 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
   const prices = await db.channelPrice.findMany({ where: { productId: p.id, channelId: site.id } });
   const comps = p.kind === "bundle" ? await db.product.findMany({ where: { kind: "simple", deletedAt: null, id: { not: p.id } }, select: { id: true, sku: true, name: true }, orderBy: { name: "asc" } }) : [];
-  // em qual opção a página do produto e o Google abrem HOJE (a mesma regra da loja: padrão à venda com preço, senão a 1ª com preço)
+  // em qual opção a página do produto e o Google abrem HOJE (a mesma regra da loja — `offerForGoogle`) e qual é a 1ª à venda da lista
   const abre = p.offers.some((o) => o.isActive) ? await storeOpeningOffer(p.id) : null;
+  const primeira = p.offers.find((o) => o.isActive);
+  // setas (pedido do dono, 10/11 — OPCAO_PADRAO_PAINEL.md): cada botão leva a vizinha de AGORA; se a ordem mudar em outra tela, o servidor recusa
+  const Seta = ({ i, dir }: { i: number; dir: "up" | "down" }) => { const o = p.offers[i]!; const viz = p.offers[dir === "up" ? i - 1 : i + 1];
+    return (<form action={A.moveOfferAction}><H /><input type="hidden" name="offerId" value={o.id} /><input type="hidden" name="dir" value={dir} /><input type="hidden" name="swapWith" value={viz?.id ?? ""} />
+      <Button size="sm" variant="secondary" type="submit" disabled={!viz} className="w-11 text-base" aria-label={`${dir === "up" ? "Subir" : "Descer"} “${o.label}”`}>{dir === "up" ? "↑" : "↓"}</Button></form>); };
   return (<>
-    <Section title="Opções de venda e preços" description="Cada opção é uma forma de vender (ex.: 100 unidades). O preço vale para a loja própria; o Mercado Livre tem preço separado. A opção padrão é a que aparece primeiro na página do produto e no Google Shopping.">
+    <Section title="Opções de venda e preços" description="Cada opção é uma forma de vender (ex.: 100 unidades). O preço vale para a loja própria; o Mercado Livre tem preço separado. A ordem da lista é a da página do produto: a primeira à venda com preço é a que aparece selecionada e a que vai para o Google Shopping.">
       {/* painel de impacto do preço (o mesmo da tela Preços — setChannelPrice) e da opção de venda */}
-      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2"><ImpactPanel action="offer.default" compact /><ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
-      {/* sem padrão à venda com preço: a loja cai em outra opção — diz qual e como escolher (pedido do dono, 10/11 — OPCAO_PADRAO_PAINEL.md) */}
-      {p.offers.some((o) => o.isActive) && !abre?.isDefault && <Feedback kind="warning">{abre
-        ? <>A opção padrão está desativada ou sem preço, por isso a página do produto e o Google Shopping abrem em “{abre.label}”.{canWrite && <> Para escolher a que aparece primeiro, use “Tornar padrão” na opção desejada.</>}</>
+      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2">{p.offers.length > 1 && <ImpactPanel action="offer.order" compact />}<ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
+      {/* a página não abre na 1ª da lista (a de cima sem preço, ou ordem ainda não escolhida aqui): diz onde abre e como mudar */}
+      {primeira && abre?.id !== primeira.id && <Feedback kind="warning">{abre
+        ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro.</>}</>
         : <>Nenhuma opção à venda tem preço no site: o produto aparece sem preço na loja.</>}</Feedback>}
       <DataTable caption="Opções de venda">
-        <THead><TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>
-        <TBody>{p.offers.map((o) => { const cp = prices.find((x) => x.offerId === o.id);
+        <THead>{canWrite && p.offers.length > 1 && <TH>Ordem</TH>}<TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>
+        <TBody>{p.offers.map((o, i) => { const cp = prices.find((x) => x.offerId === o.id);
           return (<TR key={o.id}>
+            {canWrite && p.offers.length > 1 && <TD label="Ordem"><div className="flex gap-1"><Seta i={i} dir="up" /><Seta i={i} dir="down" /></div></TD>}
             <TD label="Opção"><span className="font-medium">{o.label}</span>
-              {o.isDefault && <span className="ml-1.5"><Badge tone={o.isActive ? "info" : "warning"}>{o.isActive ? "Padrão" : "Padrão desativada"}</Badge></span>}
-              {abre?.id === o.id && <span className="block text-xs text-slate-500">A loja e o Google abrem nesta opção.</span>}
-              {canWrite && o.isActive && !o.isDefault && <form action={A.setDefaultOfferAction} className="mt-1"><H /><input type="hidden" name="offerId" value={o.id} />
-                <Button size="sm" variant="secondary" type="submit" aria-label={`Tornar “${o.label}” a opção padrão`}>Tornar padrão</Button></form>}
+              {abre?.id === o.id && <span className="ml-1.5"><Badge tone="info">Aparece primeiro</Badge></span>}
+              {abre?.id === o.id && <span className="block text-xs text-slate-500">A página do produto abre nesta opção e é ela que vai para o Google.</span>}
             </TD>
             <TD label="Unidades">{o.packQty}</TD>
             <TD label="Mín. por pedido">{o.minQty}{o.qtyStep > 1 && <span className="text-xs text-slate-500"> (de {o.qtyStep} em {o.qtyStep})</span>}</TD>

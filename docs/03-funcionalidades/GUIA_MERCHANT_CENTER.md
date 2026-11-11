@@ -98,7 +98,7 @@ Mande a tabela preenchida (ou a captura do carrinho) e eu confiro antes de você
 - **Mudou preço ou promoção?** O arquivo reflete em até 1 minuto, mas o Google lê 1 vez por dia: para acelerar, *Produtos → Feeds → Site Infinity → Buscar agora*.
 - **Produto sem estoque** continua listado como "sem estoque". **Produto despublicado** sai do arquivo.
 - **Produto novo:** entra sozinho no arquivo se estiver publicado, tiver **preço, foto e quantidade mínima 1**. Produtos só sob orçamento, sob encomenda ou vendidos só em quantidade mínima maior que 1 **ficam de fora de propósito** (o Google não tem como mostrar o preço certo).
-- **Produtos em pacotes** (100, 500, 1.000 unidades) aparecem **com o pacote no nome** (ex.: "Pixel LED P3.9 — 100 unidades"). O pacote que aparece é o que está como **padrão** no painel: em *Produto → aba Venda*, use **Tornar padrão** na opção que você quer vender primeiro (`OPCAO_PADRAO_PAINEL.md`).
+- **Produtos em pacotes** (100, 500, 1.000 unidades) aparecem **com o pacote no nome** (ex.: "Pixel LED P3.9 — 100 unidades"). O pacote que aparece é o **primeiro da lista** (à venda e com preço): em *Produto → aba Venda*, use as **setas ↑ ↓** da coluna Ordem para pôr em cima o que você quer vender primeiro; ele ganha o selo "Aparece primeiro" (`OPCAO_PADRAO_PAINEL.md`).
 
 ## Como pausar tudo
 *Produtos → Todos os produtos* → selecionar → **Pausar**; ou *Crescimento → Gerenciar programas → Listagens sem custo* → desativar. A loja continua funcionando normalmente.

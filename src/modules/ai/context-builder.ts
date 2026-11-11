@@ -27,7 +27,7 @@ export function untrusted(text: string | null | undefined, max = 120): string {
 // (nomes conferidos nos serviços; preço é coberto por price_history, auditado sob a entidade channel_price)
 const HISTORY_ACTIONS: Record<string, string> = {
   "product.status.changed": "situação do produto alterada", "product.updated": "cadastro alterado",
-  "product.offer.added": "opção de venda criada", "product.offer.updated": "opção de venda alterada",
+  "product.offer.added": "opção de venda criada", "product.offer.updated": "opção de venda alterada", "product.offer.reordered": "ordem das opções de venda mudada",
   "product.image.added": "foto adicionada", "product.image.removed": "foto removida", "product.image.primary": "foto principal trocada",
   "inventory.movement.recorded": "movimento de estoque", "inventory.count.recorded": "contagem de estoque",
 };

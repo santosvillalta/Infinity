@@ -24,6 +24,7 @@
 ## Como fazer
 - **Cadastrar um produto:** Produtos → Novo → SKU + nome (+ categoria) → Criar. Depois: dados, ofertas (packs), imagens, aliases; preço em *Preços* (Etapa 9); estoque em *Estoque* (Etapa 8) → Ativar.
 - **Adicionar uma oferta (pack):** na página do produto, "Adicionar oferta" (rótulo + unidades base). Cada oferta recebe preço próprio na Etapa 9.
+- **Escolher qual opção aparece primeiro:** aba Venda → setas ↑ ↓ da coluna Ordem. A primeira à venda com preço é a que a página do produto abre e a que vai ao Google Shopping (selo "Aparece primeiro"). Detalhes: [`OPCAO_PADRAO_PAINEL.md`](OPCAO_PADRAO_PAINEL.md).
 - **Trocar de storage:** definir `S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY/S3_PUBLIC_URL`; nada muda no código.
 
 ## Verificado (17/09/2026)

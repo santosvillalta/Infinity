@@ -1,10 +1,10 @@
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > torna padrão uma opção à venda, desmarca a antiga e o histórico guarda qual era
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > clique duplo: a 2ª vez não muda nada nem repete o histórico
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > opção desativada não vira padrão (a loja não a mostra); nada muda
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > opção de OUTRO produto é recusada como não encontrada (anti-IDOR); nada muda nos dois
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > sem products.write é recusado
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > dado antigo com duas padrões: tornar padrão deixa só uma
- ✓ tests/db/opcao-padrao.test.ts > setDefaultOffer > concorrência: dois cliques em opções diferentes ao mesmo tempo terminam com UMA padrão
- ✓ tests/db/opcao-padrao.test.ts > storeOpeningOffer (aviso ao desativar a padrão) > diz em qual opção a loja abre: a padrão à venda com preço; sem ela, a primeira com preço; sem preço, nenhuma
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > antes: a loja abre no Kit com 20; subir o Kit com 10 unidades faz a loja e o Google abrirem nele, com histórico
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > clique duplo / reenvio: o mesmo clique não troca de volta nem repete o histórico
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > a ordem mudou em outra tela (vizinha antiga): recusa sem trocar nada
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > opção ou vizinha de OUTRO produto, ou inexistente: não encontrada (anti-IDOR); nada muda
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > sem products.write é recusado
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > opção desativada pode ir para cima, mas a loja abre na 1ª À VENDA (a marca segue a 1ª à venda)
+ ✓ tests/db/opcao-padrao.test.ts > moveOffer (setas) > concorrência: duas abas com a mesma tela movendo opções diferentes não embaralham — termina com UMA marca e ordem coerente
+ ✓ tests/db/opcao-padrao.test.ts > storeOpeningOffer (aviso ao desativar a de cima) > a 1ª à venda com preço; sem ela, nenhuma
  Test Files  1 passed (1)
       Tests  8 passed (8)

@@ -1,6 +1,7 @@
 /**
- * Opção padrão escolhida no painel (pedido do dono, 10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md).
- * A página do produto e o Google (`offerForGoogle`) abrem na opção padrão à venda com preço; o painel não deixava escolher qual.
+ * Ordem das opções de venda pelas setas do painel (pedido do dono, 10/11/2026 — docs/03-funcionalidades/OPCAO_PADRAO_PAINEL.md):
+ * "eu defino qual fica em cima e qual fica em baixo". A de cima (à venda, com preço) é a que a página do produto abre e a que vai ao Google
+ * (`offerForGoogle`). O painel não deixava mudar a ordem nem a opção que abre.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
@@ -9,95 +10,103 @@ import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import * as P from "@/modules/products/products.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError } from "@/lib/errors";
 import { ForbiddenError } from "@/modules/auth/rbac";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000000e1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
-const semEscrita: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000000e2", roles: ["atendimento"], permissions: (roles.admin as readonly string[]).filter((p) => p !== "products.write") as SessionUser["permissions"] };
+const semEscrita: SessionUser = { ...admin, roles: ["atendimento"], permissions: (roles.admin as readonly string[]).filter((p) => p !== "products.write") as SessionUser["permissions"] };
 
 let kit = ""; let outro = "";
-const ofertas = async (productId: string) => db.productOffer.findMany({ where: { productId }, orderBy: { packQty: "asc" } });
-const padroes = async (productId: string) => (await ofertas(productId)).filter((o) => o.isDefault).map((o) => o.label);
-const id = async (productId: string, label: string) => (await db.productOffer.findFirstOrThrow({ where: { productId, label } })).id;
+const ANTIGO = "Kit com 10 (antigo)", DEZ = "Kit com 10 unidades", VINTE = "Kit com 20";
+const ordem = async (productId = kit) => (await db.productOffer.findMany({ where: { productId }, orderBy: [{ sortOrder: "asc" }, { packQty: "asc" }] })).map((o) => o.label);
+const padroes = async (productId = kit) => (await db.productOffer.findMany({ where: { productId, isDefault: true } })).map((o) => o.label);
+const id = async (label: string, productId = kit) => (await db.productOffer.findFirstOrThrow({ where: { productId, label } })).id;
+const historico = () => db.auditLog.count({ where: { entityId: kit, action: "product.offer.reordered" } });
 
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed();
   admin.id = (await db.user.findFirstOrThrow({ where: { email: "admin@infinity.local" } })).id;
   semEscrita.id = admin.id;
-  // o caso do dono: a padrão antiga está DESATIVADA, a loja cai no kit com 20
+  // o caso do dono (KIT-RCV-10): a padrão antiga está DESATIVADA e o "Kit com 20" vem antes do "Kit com 10 unidades" → a loja abre no de 20
   kit = (await P.createProduct(admin, { sku: "OP-KIT", name: "Kit de teste" })).id;
   await db.productOffer.deleteMany({ where: { productId: kit } });
-  await P.addOffer(admin, kit, { label: "Kit com 10 (antigo)", packQty: 1, isDefault: true, isActive: false });
-  await P.addOffer(admin, kit, { label: "Kit com 10 unidades", packQty: 10 });
-  await P.addOffer(admin, kit, { label: "Kit com 20", packQty: 20 });
-  for (const [label, cents] of [["Kit com 10 unidades", 148790], ["Kit com 20", 279730]] as const)
-    await setChannelPrice(admin, { channelCode: "site", offerId: await id(kit, label), regularPriceCents: cents });
+  await P.addOffer(admin, kit, { label: ANTIGO, packQty: 1, isDefault: true, isActive: false, sortOrder: 0 });
+  await P.addOffer(admin, kit, { label: VINTE, packQty: 20, sortOrder: 1 });
+  await P.addOffer(admin, kit, { label: DEZ, packQty: 10, sortOrder: 2 });
+  for (const [label, cents] of [[DEZ, 148790], [VINTE, 279730]] as const)
+    await setChannelPrice(admin, { channelCode: "site", offerId: await id(label), regularPriceCents: cents });
   outro = (await P.createProduct(admin, { sku: "OP-OUTRO", name: "Outro produto" })).id;
 });
 afterAll(async () => { await truncateAll(); });
 
-describe("setDefaultOffer", () => {
-  it("torna padrão uma opção à venda, desmarca a antiga e o histórico guarda qual era", async () => {
-    const r = await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 unidades"));
-    expect(r).toEqual({ changed: true, label: "Kit com 10 unidades" });
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
-    const log = await db.auditLog.findFirstOrThrow({ where: { entityId: kit, action: "product.offer.updated" }, orderBy: { createdAt: "desc" } });
-    expect(log.after).toMatchObject({ isDefault: true });
-    expect(log.before).toMatchObject({ label: "Kit com 10 unidades", previousDefault: [{ label: "Kit com 10 (antigo)" }] });
+describe("moveOffer (setas)", () => {
+  it("antes: a loja abre no Kit com 20; subir o Kit com 10 unidades faz a loja e o Google abrirem nele, com histórico", async () => {
+    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: VINTE });
+    const r = await P.moveOffer(admin, kit, await id(DEZ), "up", await id(VINTE));
+    expect(r).toEqual({ changed: true, label: DEZ });
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
+    expect(await padroes()).toEqual([DEZ]);                         // a marca fica só na 1ª À VENDA (a antiga desativada perde)
+    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: DEZ, isDefault: true });
+    const log = await db.auditLog.findFirstOrThrow({ where: { entityId: kit, action: "product.offer.reordered" } });
+    expect(log.before).toMatchObject({ order: [ANTIGO, VINTE, DEZ], defaults: [ANTIGO] });
+    expect(log.after).toMatchObject({ order: [ANTIGO, DEZ, VINTE], default: DEZ, moved: DEZ, direction: "up" });
   });
 
-  it("clique duplo: a 2ª vez não muda nada nem repete o histórico", async () => {
-    const antes = await db.auditLog.count({ where: { entityId: kit } });
-    const r = await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 unidades"));
-    expect(r).toEqual({ changed: false, label: "Kit com 10 unidades" });
-    expect(await db.auditLog.count({ where: { entityId: kit } })).toBe(antes);
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
+  it("clique duplo / reenvio: o mesmo clique não troca de volta nem repete o histórico", async () => {
+    const antes = await historico();
+    expect(await P.moveOffer(admin, kit, await id(DEZ), "up", await id(VINTE))).toEqual({ changed: false, label: DEZ });
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
+    expect(await historico()).toBe(antes);
   });
 
-  it("opção desativada não vira padrão (a loja não a mostra); nada muda", async () => {
-    const err = await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 (antigo)")).catch((e) => e);
-    expect(err).toBeInstanceOf(ValidationError);
-    expect(err.message).toMatch(/desativada.*Reative/);
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
+  it("a ordem mudou em outra tela (vizinha antiga): recusa sem trocar nada", async () => {
+    const err = await P.moveOffer(admin, kit, await id(VINTE), "up", await id(ANTIGO)).catch((e) => e);
+    expect(err).toBeInstanceOf(ConflictError);
+    expect(err.message).toMatch(/ordem das opções mudou/);
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
   });
 
-  it("opção de OUTRO produto é recusada como não encontrada (anti-IDOR); nada muda nos dois", async () => {
-    const deOutro = (await ofertas(outro))[0]!;
-    await expect(P.setDefaultOffer(admin, kit, deOutro.id)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(P.setDefaultOffer(admin, kit, "00000000-0000-4000-8000-00000000dead")).rejects.toBeInstanceOf(NotFoundError);
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
-    expect((await ofertas(outro)).map((o) => o.isDefault)).toEqual([deOutro.isDefault]);
+  it("opção ou vizinha de OUTRO produto, ou inexistente: não encontrada (anti-IDOR); nada muda", async () => {
+    const deOutro = (await db.productOffer.findFirstOrThrow({ where: { productId: outro } })).id;
+    await expect(P.moveOffer(admin, kit, deOutro, "up", await id(DEZ))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(P.moveOffer(admin, kit, await id(DEZ), "up", deOutro)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(P.moveOffer(admin, outro, deOutro, "up", "00000000-0000-4000-8000-00000000dead")).rejects.toBeInstanceOf(NotFoundError);
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
   });
 
   it("sem products.write é recusado", async () => {
-    await expect(P.setDefaultOffer(semEscrita, kit, await id(kit, "Kit com 20"))).rejects.toBeInstanceOf(ForbiddenError);
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
+    await expect(P.moveOffer(semEscrita, kit, await id(VINTE), "up", await id(DEZ))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
   });
 
-  it("dado antigo com duas padrões: tornar padrão deixa só uma", async () => {
-    await db.productOffer.update({ where: { id: await id(kit, "Kit com 20") }, data: { isDefault: true } });
-    const r = await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 unidades"));
-    expect(r.changed).toBe(true);
-    expect(await padroes(kit)).toEqual(["Kit com 10 unidades"]);
+  it("opção desativada pode ir para cima, mas a loja abre na 1ª À VENDA (a marca segue a 1ª à venda)", async () => {
+    await P.moveOffer(admin, kit, await id(ANTIGO), "down", await id(DEZ));
+    expect(await ordem()).toEqual([DEZ, ANTIGO, VINTE]);
+    await P.moveOffer(admin, kit, await id(ANTIGO), "up", await id(DEZ));
+    expect(await ordem()).toEqual([ANTIGO, DEZ, VINTE]);
+    expect(await padroes()).toEqual([DEZ]);
+    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: DEZ });
   });
 
-  it("concorrência: dois cliques em opções diferentes ao mesmo tempo terminam com UMA padrão", async () => {
-    const [a, b] = [await id(kit, "Kit com 10 unidades"), await id(kit, "Kit com 20")];
-    for (let i = 0; i < 5; i++) {
-      await Promise.all([P.setDefaultOffer(admin, kit, b), P.setDefaultOffer(admin, kit, a)]);
-      expect((await padroes(kit)).length).toBe(1);
-    }
+  it("concorrência: duas abas com a mesma tela movendo opções diferentes não embaralham — termina com UMA marca e ordem coerente", async () => {
+    const [a, b, c] = [await id(ANTIGO), await id(DEZ), await id(VINTE)];   // tela: ANTIGO, DEZ, VINTE
+    const rs = await Promise.allSettled([P.moveOffer(admin, kit, b, "up", a), P.moveOffer(admin, kit, c, "up", b)]);
+    const falhas = rs.filter((x) => x.status === "rejected").map((x) => (x as PromiseRejectedResult).reason);
+    expect(falhas.length).toBe(1);
+    expect(falhas[0]).toBeInstanceOf(ConflictError);
+    expect((await padroes()).length).toBe(1);
+    expect(new Set(await ordem()).size).toBe(3);
   });
 });
 
-describe("storeOpeningOffer (aviso ao desativar a padrão)", () => {
-  it("diz em qual opção a loja abre: a padrão à venda com preço; sem ela, a primeira com preço; sem preço, nenhuma", async () => {
-    await P.setDefaultOffer(admin, kit, await id(kit, "Kit com 10 unidades"));
-    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: "Kit com 10 unidades", isDefault: true });
-    await P.updateOffer(admin, await id(kit, "Kit com 10 unidades"), { isActive: false });   // desativou a padrão
-    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: "Kit com 20", isDefault: false });
-    await P.updateOffer(admin, await id(kit, "Kit com 20"), { isActive: false });
+describe("storeOpeningOffer (aviso ao desativar a de cima)", () => {
+  it("a 1ª à venda com preço; sem ela, nenhuma", async () => {
+    const [primeira, segunda] = (await ordem()).filter((l) => l !== ANTIGO);   // a ordem depende de qual aba ganhou acima
+    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: primeira });
+    await P.updateOffer(admin, await id(primeira!), { isActive: false });
+    expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: segunda });
+    await P.updateOffer(admin, await id(segunda!), { isActive: false });
     expect(await P.storeOpeningOffer(kit)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getStockMany, sellCeiling, sellsBeyondStock } from "@/modules/inventory/inventory.service";
 import { productAvailability, smallestPurchase, type ProductAvailability } from "@/modules/catalog/offer-availability";
+import { OFFER_ORDER } from "./offer-order";
 
 /**
  * Acesso PÚBLICO (loja). `select` explícito — NUNCA adicionar aqui: custos, margem, estoque exato,
@@ -15,7 +16,7 @@ export const PUBLIC_PRODUCT_SELECT = {
   category: { select: { id: true, name: true, slug: true, parent: { select: { id: true, name: true, slug: true } } } },
   brand: { select: { id: true, name: true, slug: true } },
   images: { select: { url: true, alt: true, isPrimary: true, sortOrder: true }, orderBy: { sortOrder: "asc" as const } },
-  offers: { where: { isActive: true }, select: { id: true, label: true, packQty: true, minQty: true, qtyStep: true, isDefault: true }, orderBy: { sortOrder: "asc" as const } },
+  offers: { where: { isActive: true }, select: { id: true, label: true, packQty: true, minQty: true, qtyStep: true, isDefault: true }, orderBy: OFFER_ORDER },
   attributes: { select: { valueText: true, valueNumber: true, attribute: { select: { name: true, slug: true, unit: true, type: true } } } },
 } as const;
 
