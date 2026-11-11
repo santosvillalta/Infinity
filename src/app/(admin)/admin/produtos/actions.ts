@@ -89,11 +89,13 @@ export async function addOfferAction(fd: FormData) {
 }
 export async function toggleOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const isActive = fd.get("isActive") === "true";
-  // a página do produto abria NESTA opção? (para avisar onde passa a abrir — OPCAO_PADRAO_PAINEL.md); só informação: falha de leitura não bloqueia
-  const abriaNesta = !isActive && (await P.storeOpeningOffer(id).catch(() => null))?.id === offerId;
+  let abriaNesta = false;
   const r = await runAdminAction(async (u) => {
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };
+    // a página abria NESTA opção? (para avisar onde passa a abrir — OPCAO_PADRAO_PAINEL.md). r223 B-5: só DEPOIS da sessão conferida;
+    // só informação: falha de leitura não bloqueia
+    abriaNesta = !isActive && (await P.storeOpeningOffer(id).catch(() => null))?.id === offerId;
     await P.updateOffer(u, offerId, { isActive });
   });
   let aviso: string | undefined;
@@ -103,7 +105,7 @@ export async function toggleOfferAction(fd: FormData) {
       ? `Opção desativada. A página do produto e o Google Shopping abriam nela e agora abrem em “${abre.label}”. Para mudar, use as setas da coluna Ordem.`
       : "Opção desativada. A página do produto abria nela e nenhuma outra opção à venda tem preço: o produto fica sem preço na loja.";
   }
-  back(id, "venda", r, isActive ? "Opção de venda reativada." : "Opção de venda desativada.", true, aviso);
+  back(id, "venda", r, isActive ? "Opção de venda reativada. Ela foi para o fim da lista; use as setas para mudar a posição." : "Opção de venda desativada.", true, aviso);
 }
 
 /** R-216: peso e medidas do PACOTE inteiro de uma opção (aba Venda). Os quatro em branco = volta à regra da unidade × pacote. */
@@ -119,9 +121,10 @@ export async function setOfferPackageAction(fd: FormData) {
 export async function moveOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const swapWith = String(fd.get("swapWith"));
   const dir = fd.get("dir") === "up" ? "up" : "down";
-  let label = "";
-  const r = await runAdminAction(async (u) => { label = (await P.moveOffer(u, id, offerId, dir, swapWith)).label; });
-  back(id, "venda", r, `“${label}” ${dir === "up" ? "subiu" : "desceu"} na lista. A loja mostra as opções nesta ordem.`);
+  let label = ""; let changed = false;
+  const r = await runAdminAction(async (u) => { ({ label, changed } = await P.moveOffer(u, id, offerId, dir, swapWith)); });
+  // r223 B-6: reenvio (clique duplo) que não mudou nada não diz "subiu" nem renova a loja
+  back(id, "venda", r, changed ? `“${label}” ${dir === "up" ? "subiu" : "desceu"} na lista. A loja mostra as opções nesta ordem.` : "A lista já estava nessa ordem.", changed);
 }
 
 /** Preço da opção: o mesmo `setChannelPrice` da tela de Preços (histórico + auditoria), preservando promo/atacado. */

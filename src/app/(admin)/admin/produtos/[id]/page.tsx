@@ -216,7 +216,7 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
       {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2">{p.offers.length > 1 && <ImpactPanel action="offer.order" compact />}<ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
       {/* a página não abre na 1ª da lista (a de cima sem preço, ou ordem ainda não escolhida aqui): diz onde abre e como mudar */}
       {primeira && abre?.id !== primeira.id && <Feedback kind="warning">{abre
-        ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro.</>}</>
+        ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro: quando a de cima muda, a página passa a abrir nela (se ela já está em cima, desça e suba de novo).</>}</>
         : <>Nenhuma opção à venda tem preço no site: o produto aparece sem preço na loja.</>}</Feedback>}
       <DataTable caption="Opções de venda">
         <THead>{canWrite && p.offers.length > 1 && <TH>Ordem</TH>}<TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>

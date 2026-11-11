@@ -50,7 +50,7 @@ describe("moveOffer (setas)", () => {
     expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: DEZ, isDefault: true });
     const log = await db.auditLog.findFirstOrThrow({ where: { entityId: kit, action: "product.offer.reordered" } });
     expect(log.before).toMatchObject({ order: [ANTIGO, VINTE, DEZ], defaults: [ANTIGO] });
-    expect(log.after).toMatchObject({ order: [ANTIGO, DEZ, VINTE], default: DEZ, moved: DEZ, direction: "up" });
+    expect(log.after).toMatchObject({ order: [ANTIGO, DEZ, VINTE], defaults: [DEZ], moved: DEZ, direction: "up" });
   });
 
   it("clique duplo / reenvio: o mesmo clique não troca de volta nem repete o histórico", async () => {
@@ -108,5 +108,69 @@ describe("storeOpeningOffer (aviso ao desativar a de cima)", () => {
     expect(await P.storeOpeningOffer(kit)).toMatchObject({ label: segunda });
     await P.updateOffer(admin, await id(segunda!), { isActive: false });
     expect(await P.storeOpeningOffer(kit)).toBeNull();
+  });
+});
+
+describe("revisão r223 (M-1, B-1, B-4)", () => {
+  let prod = "";
+  const ord = () => ordem(prod); const pad = () => padroes(prod); const oid = (l: string) => id(l, prod);
+  beforeAll(async () => {
+    prod = (await P.createProduct(admin, { sku: "OP-R223", name: "Produto r223" })).id;
+    await db.productOffer.deleteMany({ where: { productId: prod } });
+    for (const [label, packQty] of [["A 100", 100], ["B 500", 500], ["C 1000", 1000]] as const) {
+      await P.addOffer(admin, prod, { label, packQty });
+      await setChannelPrice(admin, { channelCode: "site", offerId: await oid(label), regularPriceCents: packQty * 10 });
+    }
+  });
+
+  it("M-1: opção criada sem ordem vai para o FIM (painel e planilha usam addOfferTx) e não muda onde a página abre", async () => {
+    expect(await ord()).toEqual(["A 100", "B 500", "C 1000"]);              // 0, 1, 2 — max+1 a cada criação
+    await P.moveOffer(admin, prod, await oid("C 1000"), "up", await oid("B 500"));
+    await P.moveOffer(admin, prod, await oid("C 1000"), "up", await oid("A 100"));
+    expect(await ord()).toEqual(["C 1000", "A 100", "B 500"]);
+    const abre = await P.storeOpeningOffer(prod);
+    await P.addOffer(admin, prod, { label: "D 50", packQty: 50 });           // packQty menor: antes empatava em 0 e ia para o topo
+    await setChannelPrice(admin, { channelCode: "site", offerId: await oid("D 50"), regularPriceCents: 500 });
+    expect(await ord()).toEqual(["C 1000", "A 100", "B 500", "D 50"]);
+    expect(await P.storeOpeningOffer(prod)).toEqual(abre);
+  });
+
+  it("M-1: reativar leva a opção para o fim e a marca de padrão volta para a 1ª à venda (padrão antiga reativada não toma o lugar da de cima)", async () => {
+    await P.updateOffer(admin, await oid("C 1000"), { isActive: false });   // a de cima sai: abre em A
+    expect(await P.storeOpeningOffer(prod)).toMatchObject({ label: "A 100" });
+    await db.productOffer.update({ where: { id: await oid("C 1000") }, data: { isDefault: true } });   // dado antigo: a desativada ficou marcada
+    await P.updateOffer(admin, await oid("C 1000"), { isActive: true });
+    expect(await ord()).toEqual(["A 100", "B 500", "D 50", "C 1000"]);     // foi para o fim
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: await oid("C 1000") } })).isDefault).toBe(false);
+    expect(await pad()).toEqual([(await ord())[0]]);
+    expect(await P.storeOpeningOffer(prod)).toMatchObject({ label: (await ord())[0] });
+  });
+
+  it("B-1: trocar a 2ª com a 3ª não mexe na marca de padrão; trocar a de cima, sim", async () => {
+    const [primeira, segunda, terceira] = await ord();
+    await db.productOffer.updateMany({ where: { productId: prod }, data: { isDefault: false } });
+    await db.productOffer.update({ where: { id: await oid(terceira!) }, data: { isDefault: true } });   // padrão fora do topo (produto antigo)
+    await P.moveOffer(admin, prod, await oid(segunda!), "down", await oid(terceira!));
+    expect(await pad()).toEqual([terceira]);                                  // a de cima não mudou: a marca fica onde estava
+    await P.moveOffer(admin, prod, await oid(primeira!), "down", await oid(terceira!));
+    expect(await pad()).toEqual([(await ord())[0]]);                          // a de cima mudou: a marca vai para ela
+  });
+
+  it("B-4: as setas esperam a trava do produto (outra transação segurando a linha) — sem o FOR UPDATE, este teste falha", async () => {
+    const [a, b] = await ord();
+    let travou!: () => void; const travado = new Promise<void>((r) => (travou = r));
+    let soltar!: () => void; const solto = new Promise<void>((r) => (soltar = r));
+    const segura = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${prod}::uuid FOR SHARE`;   // FOR SHARE: só conflita com a trava FOR UPDATE das setas (as chaves estrangeiras usam FOR KEY SHARE, que passa)
+      travou(); await solto;
+    }, { timeout: 20_000 });
+    await travado;
+    let terminou = false;
+    const seta = P.moveOffer(admin, prod, await oid(b!), "up", await oid(a!)).then((r) => { terminou = true; return r; });
+    await new Promise((r) => setTimeout(r, 800));
+    expect(terminou).toBe(false);                                             // esperando a trava
+    soltar(); await segura;
+    expect(await seta).toMatchObject({ changed: true });
+    expect((await ord())[0]).toBe(b);
   });
 });

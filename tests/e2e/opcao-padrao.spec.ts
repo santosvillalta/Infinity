@@ -8,10 +8,14 @@ import { staffLogin } from "./helpers/staff-login";
  */
 const PRODUTO = "/p/pixel-led-p3-9-outdoor";
 
-async function seta(page: Page, nome: string) {
+async function abaVenda(page: Page) {
   await page.goto("/admin/produtos?q=PIX-P39-OUT");
   await page.getByRole("link", { name: /Pixel\/lâmpada LED P3.9 outdoor/ }).first().click();
   await page.getByRole("navigation", { name: "Seções do produto" }).getByRole("link", { name: "Venda" }).click();
+}
+
+async function seta(page: Page, nome: string) {
+  await abaVenda(page);
   await page.getByRole("button", { name: nome }).click();
   await expect(page.getByText(/na lista\. A loja mostra as opções nesta ordem/)).toBeVisible();
 }
@@ -26,7 +30,11 @@ test("setas: a opção de cima é a que a página do produto abre", async ({ pag
     await page.goto(PRODUTO);
     await expect(page.getByRole("radio", { name: /^500 unidades/ })).toBeChecked();
   } finally {
-    await seta(page, "Subir “100 unidades”");
+    // r223 B-4: volta à ordem do seed SÓ se a 1ª seta chegou a mexer — se ela falhou antes, o botão está desligado e clicar
+    // esconderia o erro original atrás de um tempo esgotado
+    await abaVenda(page).catch(() => undefined);
+    const subir = page.getByRole("button", { name: "Subir “100 unidades”" });
+    if (await subir.isEnabled().catch(() => false)) { await subir.click(); await page.waitForURL(/msg=/).catch(() => undefined); }
   }
   await page.goto(PRODUTO);
   await expect(page.getByRole("radio", { name: /^100 unidades/ })).toBeChecked();

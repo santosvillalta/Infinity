@@ -460,7 +460,7 @@ async function applyPlan(tx: Tx, user: SessionUser, plan: SkuPlan, site: { id: s
     if (!plan.create && !same(offer?.id, pr.offerId)) throw stale(plan.sku, `A opção de ${pr.packQty}`);
     if (!offer) {
       const hasDefault = await tx.productOffer.count({ where: { productId, isDefault: true } });
-      offer = await addOfferTx(tx, user, productId, { label: pr.newOffer!.label, packQty: pr.packQty, minQty: 1, qtyStep: 1, isDefault: hasDefault === 0, isActive: pr.newOffer!.active && liveStatus !== ProductStatus.active, needsReview: false, sortOrder: 0 }, { importId });
+      offer = await addOfferTx(tx, user, productId, { label: pr.newOffer!.label, packQty: pr.packQty, minQty: 1, qtyStep: 1, isDefault: hasDefault === 0, isActive: pr.newOffer!.active && liveStatus !== ProductStatus.active, needsReview: false }, { importId });
       op.createdOfferIds.push(offer.id);
     }
     const cp = await tx.channelPrice.findFirst({ where: { channelId: site.id, offerId: offer.id }, include: { tiers: true } });

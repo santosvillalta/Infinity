@@ -1,0 +1,13 @@
+# r223 B-4 — prova de que o teste de concorrência depende da trava (11/11/2026, banco _test local)
+# Teste: tests/db/opcao-padrao.test.ts › "B-4: as setas esperam a trava do produto…"
+# Outra transação segura a linha do produto com FOR SHARE (conflita só com o FOR UPDATE das setas; as chaves
+# estrangeiras usam FOR KEY SHARE, que passa). A seta precisa ficar parada até a linha ser solta.
+# (Com o FOR UPDATE no segurador, o teste passava mesmo SEM a trava das setas — não provava nada; trocado.)
+
+== com o FOR UPDATE em moveOffer
+   ✓ B-4: as setas esperam a trava do produto (outra transação segurando a linha) — sem o FOR UPDATE, este teste falha 890ms
+      Tests  4 passed | 8 skipped (12)
+
+== SEM o FOR UPDATE em moveOffer (linha trocada por comentário só para a prova; arquivo restaurado depois)
+   × B-4: as setas esperam a trava do produto (outra transação segurando a linha) — sem o FOR UPDATE, este teste falha 874ms
+     → expected true to be false // Object.is equality
