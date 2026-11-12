@@ -19,6 +19,8 @@ export type ExternalVariation = {
 
 export type ExternalListingFull = {
   externalId: string; title: string; status: string | null; subStatus: string[]; permalink: string | null;
+  /** dono do anúncio no ML (`seller_id`) — conferido antes de gravar algo vindo de um aviso (§5.3, passo 3) */
+  sellerId?: string | null;
   listingType: string | null; logisticType: string | null; isFulfillment: boolean;
   userProductId: string | null; familyId: string | null;
   priceCents: number | null; promoPriceCents: number | null; availableQuantity: number | null;
@@ -42,6 +44,8 @@ export type ExternalBuyerRef = { id: string; nickname: string | null };
 
 export type ExternalOrderFull = {
   externalOrderId: string; packId: string | null; status: string; statusDetail: string | null; tags: string[];
+  /** vendedor do pedido no ML (`seller.id`) — conferido antes de gravar algo vindo de um aviso (§5.3, passo 3) */
+  sellerId?: string | null;
   orderedAt: Date; closedAt: Date | null; updatedAt: Date;
   shippingId: string | null; buyer: ExternalBuyerRef | null;
   items: ExternalOrderItemFull[];
@@ -54,4 +58,6 @@ export interface ListingMirrorReader {
   getOrder(externalOrderId: string): Promise<ExternalOrderFull>;
   /** por DATA DE ATUALIZAÇÃO (a busca do vendedor esconde cancelados — §4.4) */
   searchOrders(q: { updatedFrom: Date; offset: number }): Promise<{ items: ExternalOrderFull[]; nextOffset: number | null; total: number | null }>;
+  /** avisos que o ML não conseguiu entregar (guardados só 2 dias — §4.3); o corpo continua NÃO confiável */
+  getMissedNotifications?(): Promise<unknown[]>;
 }

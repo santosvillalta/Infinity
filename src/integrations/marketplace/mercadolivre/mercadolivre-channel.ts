@@ -158,6 +158,14 @@ export class MercadoLivreChannel implements SalesChannelReader, ListingMirrorRea
     return { items, nextOffset, total };
   }
 
+  /** Avisos que falharam (`GET /missed_feeds?app_id=`, guardados 2 dias — §4.3). Só devolve a lista crua: quem chama valida tudo. */
+  async getMissedNotifications(): Promise<unknown[]> {
+    if (!this.clientId || !/^\d{1,20}$/.test(this.clientId)) return [];
+    const r = (await this.get(`/missed_feeds?app_id=${this.clientId}`)) as { messages?: unknown; results?: unknown };
+    const list = Array.isArray(r.messages) ? r.messages : Array.isArray(r.results) ? r.results : Array.isArray(r) ? (r as unknown[]) : [];
+    return list.slice(0, 500);
+  }
+
   /** Renova se estiver para vencer (job de manutenção da conexão — evita os "4 meses sem chamada" do §4.2). */
   async refreshIfNeeded(): Promise<void> { await this.tokens(); }
 

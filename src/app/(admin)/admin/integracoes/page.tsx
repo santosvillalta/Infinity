@@ -7,6 +7,7 @@ import { connectAction, disconnectAction, readNowAction, readOrdersAction } from
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { StepUpField } from "@/components/admin/step-up-field";
+import { mercadoLivreNotificationStats } from "@/modules/marketplace/ml-notifications.service";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ const quando = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "A
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string; lido?: string }> }) {
   const user = await requireCurrentUser();
   const { erro, ok, vazio, ml, lido } = await searchParams;
-  const [status, outras] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user)]);
+  const [status, outras, avisos] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user), mercadoLivreNotificationStats(user)]);
   const estado = ESTADO[status.state] ?? { label: status.state, tone: "warn" as const };
   const volta = ml ? VOLTA[ml] : undefined;
   const ligado = status.state !== "not_configured" && status.state !== "not_connected" && status.state !== "reconnect_required";
@@ -73,6 +74,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         </div>}
         <div><dt className="inline text-ad-muted">Anúncios conhecidos: </dt><dd className="inline font-medium">{status.listingsKnown}</dd>
           {status.listingsNeedingReview > 0 && <span className="ml-1 text-ad-warning">({status.listingsNeedingReview} sem produto vinculado)</span>}</div>
+        {status.account && <div className="md:col-span-2"><dt className="inline text-ad-muted">Avisos automáticos do ML: </dt><dd className="inline">{!avisos.enabled ? "desligados (a loja lê sozinha a cada 10 minutos)"
+          : <>recebidos nas últimas 24 h: <b>{avisos.today}</b> · último: {quando(avisos.lastAt)} · atrasados: <b className={avisos.delayed > 0 ? "text-ad-warning" : undefined}>{avisos.delayed}</b></>}</dd></div>}
         <div><dt className="inline text-ad-muted">Pedidos importados: </dt><dd className="inline font-medium">{status.ordersImported}</dd>
           {status.lastImportAt && <span className="text-ad-muted"> · última importação {status.lastImportAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}</div>
       </dl>

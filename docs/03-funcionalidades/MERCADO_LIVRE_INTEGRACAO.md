@@ -1568,3 +1568,40 @@ cenário de variações que falhava na `main` (`before.log`). Capturas 1440/390 
 | 3 | Dinheiro | nada registrado no Financeiro; desconhecido = `null` e "desconhecido" na tela, nunca R$ 0,00 |
 | 4 | Concorrência | trava por pedido (`hashtext`), chave única, releitura sob a trava; job com trava própria |
 | 5 | Resíduos | (a) as tarifas e o frete do vendedor dependem de campos ainda não verificados (§5.8) — por isso o E1-c só liga com `infinity-financial-review`; (b) o vínculo pela tela ("vincular" com 1 clique) ficou fora: hoje é pelo "Identificador externo" do produto; (c) avisos (webhook) e `missed_feeds` são o PR C desta etapa — até lá o `poll` de 10 min cobre (R-174) |
+
+---
+
+## 21. Implementação — PR C "Avisos do Mercado Livre" (Arquiteto 37, 12/11/2026, empilhado sobre o E1-b)
+
+### 21.1 O que muda
+
+| Peça | Mudança |
+|---|---|
+| Rota | `POST /api/webhooks/mercadolivre`: só **valida e grava** (nenhuma chamada ao ML); corpo ≤ 8 KB (413), JSON (400), tópicos `orders_v2` e `items` com `resource` de formato **fechado** (`^/orders/\d{1,20}$`, `^/items/MLB\d{1,15}$` — impede caminho arbitrário); tudo que é aviso bem formado responde **200** (inclusive ignorado/repetido/acima do teto), porque o ML desativa tópicos que falham (R-174) |
+| Verificação (R-160) | `application_id` = `ML_CLIENT_ID` e `user_id` = conta conectada; diferente ⇒ gravado como `ignored`, nunca processado; `signature_valid = false` sempre e nunca usado como prova; grava só `{topic, resource, user_id, application_id, sent, attempts}` (sem cabeçalho, IP ou campo extra) |
+| Limites (M-5) | 120/min por IP confiável **e** teto global de 300 avisos não processados por minuto (vale mesmo sem `CLIENT_IP_SOURCE`); acima, 200 e não grava — o `poll` cobre |
+| Idempotência | `external_id = sha256(topic|resource|sent)`, único por provedor (`createMany … skipDuplicates`) |
+| Processamento | job `ml-inbox` (15 s) no `worker-ml`: lote com `FOR UPDATE SKIP LOCKED` + "aluguel" de 2 min (dois workers nunca pegam a mesma linha); busca o recurso **pela API** e confere o dono (`seller.id`/`seller_id`); falha passageira ⇒ `next_attempt_at` (Retry-After ou exponencial até 15 min); 8 falhas ou resposta inválida ⇒ `failed` |
+| Avisos perdidos | job `ml-missed-feeds` (1 h): `GET /missed_feeds?app_id=` pelo **mesmo** caminho de validação |
+| Interruptor | `channelsConfig.mercadoLivre.notificationsEnabled = false` (padrão): a rota responde 200 e descarta; o `ml-missed-feeds` não roda. Ligar = PR revisado depois de o `05-proxy.sh` liberar o caminho na senha da porta da fase 0 (ainda **não** mexido — script de produção pede ensaio próprio) |
+| Painel | Integrações mostra "Avisos automáticos do ML": desligados, ou recebidos em 24 h · último · atrasados (> 30 min sem processar) |
+| Migration | `20261112120000_ml_inbox` — **aditiva** (3 colunas com padrão + 1 índice na `webhook_inbox`; o Mercado Pago não as lê — suítes do MP verdes). Rollback ensaiado (`rollback-c.log`) |
+
+### 21.2 Impacto, falhas e rollback
+
+Impacto: nenhum em checkout, pagamento, estoque, pedido ou Financeiro; a tabela `webhook_inbox` ganha colunas que o Mercado Pago ignora.
+Falhas: aviso forjado no pior caso faz o sistema **reler** um recurso nosso pela API (nunca grava o corpo); enxurrada ⇒ tetos; ML fora ⇒
+fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min. Rollback: interruptor já desligado; reverter o PR; `.down.sql`.
+
+### 21.3 Provas
+
+`docs/evidence/ml-etapa1/after-c.log` — 73 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 16, `marketplace` 13,
+`stage26a-webhook` 16 do Mercado Pago, para provar que a mesma tabela segue igual para ele).
+
+### 21.4 Falta para fechar a Etapa 1 do plano
+
+1. **E1-c do plano** (registro automático no Financeiro, D-4): antes, a correção da chave do pedido (R-163, `pack_id` × `order.id`) e
+   `channel_order_adjustments` com as consultas do Financeiro (§5.8, B-R1); D-16 em aberto. Revisão `infinity-financial-review`.
+2. `05-proxy.sh`: caminho do webhook fora da senha da porta (ensaio do script) — só quando for ligar os avisos.
+3. Política de privacidade: frase do §5.7 (texto do dono) e limpeza por prazo do espelho de pedidos (PR-L4) antes de ligar o `worker-ml`.
+4. "Vincular" com um clique na tela de Anúncios (hoje: "Identificador externo" na aba Busca do produto).

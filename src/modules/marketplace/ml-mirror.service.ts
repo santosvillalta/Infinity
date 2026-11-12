@@ -25,6 +25,7 @@ export const ML_OPEN_ORDER_STATUSES = ["confirmed", "payment_required", "payment
 
 let mirrorOverride: ListingMirrorReader | null = null;
 export function setMirrorReaderForTests(r: ListingMirrorReader | null) { mirrorOverride = r; }
+export const mirrorReaderOverridden = () => mirrorOverride !== null;
 export function getMirrorReader(): ListingMirrorReader {
   if (mirrorOverride) return mirrorOverride;
   if (mlFixtureMode()) return new FixtureMercadoLivreMirror();

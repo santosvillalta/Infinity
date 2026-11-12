@@ -1637,8 +1637,13 @@ model WebhookInbox {
   receivedAt     DateTime  @default(now()) @map("received_at") @db.Timestamptz
   processedAt    DateTime? @map("processed_at") @db.Timestamptz
   error          String?
+  /// Mercado Livre PR C (MERCADO_LIVRE_INTEGRACAO.md §5.2): received | ignored | processed | failed — o Mercado Pago não lê
+  status         String    @default("received")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime? @map("next_attempt_at") @db.Timestamptz
 
   @@unique([provider, externalId])
+  @@index([provider, status, nextAttemptAt])
   @@map("webhook_inbox")
 }
 

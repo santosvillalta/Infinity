@@ -9,7 +9,7 @@ import type { BulkResult, ExternalListingFull, ExternalOrderFull, ExternalVariat
 type Attr = { id?: unknown; value_name?: unknown; name?: unknown };
 type MlVariation = { id?: unknown; price?: unknown; available_quantity?: unknown; attribute_combinations?: unknown; attributes?: unknown; seller_custom_field?: unknown; user_product_id?: unknown };
 type MlItem = { id?: unknown; title?: unknown; status?: unknown; sub_status?: unknown; permalink?: unknown; listing_type_id?: unknown; shipping?: { logistic_type?: unknown } | null;
-  user_product_id?: unknown; family_id?: unknown; price?: unknown; original_price?: unknown; available_quantity?: unknown; attributes?: unknown; seller_custom_field?: unknown; variations?: unknown };
+  user_product_id?: unknown; family_id?: unknown; seller_id?: unknown; price?: unknown; original_price?: unknown; available_quantity?: unknown; attributes?: unknown; seller_custom_field?: unknown; variations?: unknown };
 
 const str = (v: unknown, max = 200): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const idStr = (v: unknown): string | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? String(v) : typeof v === "string" && /^\d{1,20}$/.test(v) ? v : null);
@@ -44,7 +44,7 @@ export function mapItem(raw: unknown): ExternalListingFull | null {
   return {
     externalId: id, title: str(b.title, 300) ?? "", status: str(b.status, 30), subStatus: arr<unknown>(b.sub_status).map((x) => str(x, 40)).filter((x): x is string => !!x),
     permalink: (() => { const p = str(b.permalink, 500); return p && /^https:\/\/[a-z0-9.-]*mercadoli(vre|bre)\.com(\.br)?\//i.test(p) ? p : null; })(),
-    listingType: str(b.listing_type_id, 40), logisticType: logistic, isFulfillment: logistic === "fulfillment",
+    sellerId: idStr(b.seller_id), listingType: str(b.listing_type_id, 40), logisticType: logistic, isFulfillment: logistic === "fulfillment",
     userProductId: str(b.user_product_id, 40), familyId: str(b.family_id, 40),
     priceCents: cents(price), promoPriceCents: original != null && price != null && original > price ? cents(price) : null,
     availableQuantity: qty(b.available_quantity),
@@ -73,7 +73,7 @@ export function mapBulk(raw: unknown, askedIds: string[]): BulkResult {
 }
 
 type MlOrder = { id?: unknown; pack_id?: unknown; status?: unknown; status_detail?: unknown; tags?: unknown; date_created?: unknown; date_closed?: unknown; last_updated?: unknown; date_last_updated?: unknown;
-  shipping?: { id?: unknown } | null; buyer?: { id?: unknown; nickname?: unknown } | null;
+  shipping?: { id?: unknown } | null; buyer?: { id?: unknown; nickname?: unknown } | null; seller?: { id?: unknown } | null;
   order_items?: unknown };
 type MlOrderItem = { item?: { id?: unknown; variation_id?: unknown; seller_sku?: unknown; seller_custom_field?: unknown; title?: unknown } | null; quantity?: unknown; unit_price?: unknown; sale_fee?: unknown };
 
@@ -86,7 +86,7 @@ export function mapOrder(raw: unknown): ExternalOrderFull | null {
   const updated = date(o.date_last_updated) ?? date(o.last_updated) ?? created;
   const buyerId = idStr(o.buyer?.id);
   return {
-    externalOrderId: id, packId: idStr(o.pack_id), status, statusDetail: str(o.status_detail, 60),
+    externalOrderId: id, packId: idStr(o.pack_id), status, statusDetail: str(o.status_detail, 60), sellerId: idStr(o.seller?.id),
     tags: arr<unknown>(o.tags).map((t) => str(t, 40)).filter((t): t is string => !!t).slice(0, 20),
     orderedAt: created, closedAt: date(o.date_closed), updatedAt: updated, shippingId: idStr(o.shipping?.id),
     // LGPD (§5.7): só id e apelido — o resto do comprador NÃO é lido

@@ -11,6 +11,7 @@ import { env } from "@config/env";
 import { runWithLock, reportJobResult, log, type JobDef } from "./runner";
 import { isEntrypoint } from "./entrypoint";
 import { mirrorListingsTick, pollOrdersTick } from "@/modules/marketplace/ml-mirror.service";
+import { processMercadoLivreInboxTick, pullMissedFeedsTick } from "@/modules/marketplace/ml-notifications.service";
 import { mercadoLivreRateGate, mercadoLivreTokenStore, mlFixtureMode, ML_PROVIDER } from "@/modules/marketplace/ml-connection.service";
 import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 
@@ -27,11 +28,15 @@ async function tokenRefresh() {
 }
 
 export const ML_JOBS: JobDef[] = [
+  // PR C: avisos gravados pela rota (só um "toque"): busca o recurso na API e grava no espelho (prioridade sobre poll e varredura — §5.2)
+  { name: "ml-inbox", lockKey: 37_004, everySeconds: 15, run: () => processMercadoLivreInboxTick({ maxMs: ML_TICK_MAX_MS }) },
   { name: "ml-token-refresh", lockKey: 37_001, everySeconds: 300, run: tokenRefresh },
   // pedidos por data de ATUALIZAÇÃO + releitura dos abertos (a busca esconde os cancelados — §4.4); cobre os avisos perdidos (R-174)
   { name: "ml-orders-poll", lockKey: 37_002, everySeconds: 600, run: () => pollOrdersTick({ maxMs: ML_TICK_MAX_MS }) },
   // uma fatia da varredura de anúncios por tick (cursor no banco)
   { name: "ml-listings-scan", lockKey: 37_003, everySeconds: 300, run: () => mirrorListingsTick({ maxMs: ML_TICK_MAX_MS }) },
+  // avisos que o ML não conseguiu entregar (ele guarda só 2 dias — §4.3)
+  { name: "ml-missed-feeds", lockKey: 37_005, everySeconds: 3600, run: () => pullMissedFeedsTick() },
 ];
 
 async function loop() {

@@ -249,6 +249,9 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
   (cursores, `next_attempt_at`); `ml-mirror.service.ts` (ticks com teto de tempo, sem sleep); `ports/listing-mirror.ts`; mapeadores
   puros `mercadolivre-mappers.ts`; telas `/admin/integracoes/mercado-livre/anuncios` e `/vendas`; `worker-ml` próprio
   (`src/jobs/ml-runner.ts`, `pnpm jobs:ml`, perfil `ml` do compose, desligado por padrão). Nada no Financeiro (`autoRegisterSales` falso).
+- **PR C (12/11/2026, plano §21):** `POST /api/webhooks/mercadolivre` (só valida e grava em `webhook_inbox` com `status`/`attempts`/
+  `next_attempt_at`; `resource` em formato fechado; app e conta conferidos; teto por IP e global) e `ml-notifications.service.ts` (jobs
+  `ml-inbox` e `ml-missed-feeds` no `worker-ml`, relendo o recurso pela API e conferindo o dono). `notificationsEnabled` falso por padrão.
 
 ## 11l. Testes finais e validação — Etapa 21
 
