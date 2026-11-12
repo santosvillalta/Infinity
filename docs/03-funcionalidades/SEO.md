@@ -35,7 +35,7 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
   (1) cabendo em 60, fica; (2) senão corta o fim em palavra inteira (sem reticências, sem sobra solta) **se o que sai é só enfeite**; (3) se o fim cortado tem modelo, número, marca ou
   ambiente ("1921 Outdoor", "12 Hub75e", "Indoor"), tira em vez disso as palavras de menor valor (genéricas — de, para, painel, módulo, reposição — e depois as comuns, da direita para a esquerda,
   `led` por último), mantendo a ordem; a marca do cadastro e tudo com número ficam. **Unicidade:** se o título curto sair IGUAL ao de outro produto publicado, ganha o SKU entre
-  parênteses (o SKU é único), então dois produtos nunca repetem `<title>`. O sufixo " | Nome da loja" usa o mesmo `storeDefaults.name` do modelo de título do layout. `<h1>`, JSON-LD e pedido
+  parênteses (o SKU é único), então dois produtos nunca repetem `<title>`. O sufixo " | Nome da loja" usa o mesmo `storeDefaults.name` do modelo de título do layout ("Infinity LED" desde 11/11: +15 caracteres, cabe em título de até 45; `NOME_DA_LOJA_E_TERMOS.md`). `<h1>`, JSON-LD e pedido
   continuam com o nome inteiro. O melhor título continua sendo o escrito pelo dono no painel (sugestões em `SEO_PLANO.md` §4).
 - **Descrição do produto:** a de SEO escrita no painel nunca muda. A descrição CURTA do cadastro, se tiver menos de 110 caracteres, ganha no fim a frase fixa
   "<Loja>: peças e manutenção para painéis de LED." (com ponto final no texto do dono, se faltar) — só se o total couber em **155** (o texto do dono nunca é cortado para isso).

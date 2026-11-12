@@ -63,10 +63,13 @@ export const aliasInputSchema = z.object({
 
 export const bundleItemInputSchema = z.object({ componentProductId: uuid, quantity: z.coerce.number().int().min(1) });
 
+/** Campo de filtro vindo de formulário GET: "Todas" chega como `status=` (texto vazio) = sem filtro, não erro (digest 4073915450, 10/11). */
+const emptyAsAbsent = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
 export const productListFilterSchema = z.object({
   q: z.string().trim().max(120).optional(),
-  status: z.nativeEnum(ProductStatus).optional(),
-  categoryId: uuid.optional(),
+  status: z.preprocess(emptyAsAbsent, z.nativeEnum(ProductStatus).optional()),
+  categoryId: z.preprocess(emptyAsAbsent, uuid.optional()),
   needsReview: z.coerce.boolean().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),

@@ -29,11 +29,11 @@ const ENTRIES: DemoEntry[] = [
   { key: "pixel-p39", name: "Pixel P3.9 Indoor", category: { name: "Pixels / Lâmpadas LED", slug: "pixels-lampadas" }, application: "Reposição em módulos P3.9 · indoor", art: "pixel",
     detail: { offers: [["100 unidades", 100], ["200 unidades", 200], ["500 unidades", 500], ["1.000 unidades", 1000], ["10.000 unidades", 10000]],
       compat: [["Pitch", "3,9 mm"], ["Ambiente", "Indoor"]], specs: [], stockBaseUnits: 700 } },   // cobre o pack de 500, não o de 1.000
-  { key: "rcv-mrv208", name: "Placa receptora Novastar MRV208", category: { name: "Placas receptoras", slug: "placas-receptoras" }, application: "Sistemas Novastar", art: "card",
+  { key: "rcv-mrv208", name: "Receiver card NovaStar MRV208", category: { name: "Receiver cards", slug: "placas-receptoras" }, application: "Sistemas Novastar", art: "card",
     detail: { offers: [["Unidade", 1]], compat: [], specs: [], brand: "Novastar" } },
   { key: "fonte-5v", name: "Fonte 5V para painel de LED", category: { name: "Fontes", slug: "fontes" }, application: "Alimentação de módulos", art: "psu",
     detail: { offers: [["Unidade", 1]], compat: [], specs: [["Tensão", "5 V"]] } },
-  { key: "rcv-dh7508", name: "Placa receptora DH7508", category: { name: "Placas receptoras", slug: "placas-receptoras" }, application: "Sistemas DH", art: "card",
+  { key: "rcv-dh7508", name: "Receiver card DH7508", category: { name: "Receiver cards", slug: "placas-receptoras" }, application: "Sistemas DH", art: "card",
     detail: { offers: [["Unidade", 1]], compat: [], specs: [] } },
   { key: "pcb-p29", name: "PCB / módulo LED P2.9", category: { name: "Módulos / PCB", slug: "modulos-pcb" }, application: "Painéis P2.9", art: "module",
     detail: { offers: [["Unidade", 1]], compat: [["Pitch", "2,9 mm"]], specs: [] } },

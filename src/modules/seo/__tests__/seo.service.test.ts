@@ -131,7 +131,7 @@ describe("metadata de página", () => {
     const sem = await Seo.pageMetadata({ title: "X", path: "/x", index: true });
     expect(sem).not.toHaveProperty("description");
     // sem foto própria, a página compartilha com a imagem da marca (logo oficial 1200×630), nunca sem imagem
-    expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
+    expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity LED" }] });   // nome decidido pelo dono (10/11)
   });
   it("título absoluto ignora o modelo e a imagem vira summary_large_image com URL absoluta", async () => {
     const m = await Seo.pageMetadata({ title: "Infinity | Peças", absoluteTitle: true, path: "/", index: true, images: [{ url: "/uploads/a.jpg", alt: "A" }] });
@@ -189,7 +189,7 @@ describe("metadata de produto e categoria", () => {
   });
   it("produto sem foto compartilha com a imagem da marca", async () => {
     const m = await Seo.productMetadata(product());
-    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity Technology" }] });
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png", alt: "Infinity LED" }] });
     expect(m.twitter).toMatchObject({ card: "summary_large_image", images: ["https://infinityled.com.br/brand/og-infinity.png"] });
   });
 });
@@ -212,7 +212,9 @@ describe("título do produto (até 60 caracteres, nada inventado)", () => {
     expect((m.twitter as { title: string }).title).toBe(t);
   });
   it("o corte não deixa sobra solta no fim: '+', 'de', 'e', hífen, parêntese aberto", async () => {
-    expect(await absoluto("Placa receptora NovaStar MRV412 12 HUB75E (compatível com muitos painéis)")).toBe("Placa receptora NovaStar MRV412 12 HUB75E");   // parêntese aberto sai
+    // parêntese aberto sai; o resto (41) agora cabe com " | Infinity LED" (+15), então volta como título normal e o layout põe o sufixo
+    expect((await Seo.productMetadata(product({ name: "Placa receptora NovaStar MRV412 12 HUB75E (compatível com muitos painéis)" }))).title).toBe("Placa receptora NovaStar MRV412 12 HUB75E");
+    expect(await absoluto("Placa receptora NovaStar MRV412 12 HUB75E Gigabit (compatível com muitos painéis)")).toBe("Placa receptora NovaStar MRV412 12 HUB75E Gigabit");
     for (const n of [LONGO, "Fonte 5V 40A para painel de LED indoor e outdoor com proteção contra curto-circuito", "Cabo flat reforçado de ligação para módulos de painel de LED com conector e proteção extra"]) {
       const t = await absoluto(n);
       expect(t.length).toBeLessThanOrEqual(60);

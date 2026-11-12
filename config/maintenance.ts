@@ -78,7 +78,7 @@ export const MAINTENANCE_GROUPS: readonly IssueGroup[] = [
   { code: "component", label: "Tenho um palpite da peça", hint: "Para quem já conhece o painel — não é obrigatório", icon: "chip", secondary: true, issues: [
     { code: "suspect_ic", label: "Acho que é CI" },
     { code: "suspect_power_supply", label: "Acho que é a fonte" },
-    { code: "suspect_receiving_card", label: "Acho que é a placa receptora" },
+    { code: "suspect_receiving_card", label: "Acho que é a receiver card" },
     { code: "suspect_cable_connector", label: "Acho que é cabo ou conector" },
     { code: "suspect_module", label: "Acho que é o módulo" },
     { code: "suspect_led_pixel", label: "Acho que é pixel/LED" },

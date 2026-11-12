@@ -46,7 +46,7 @@ export const WARRANTY_TEXT = "90 dias de garantia no serviço, conforme a lei.";
  */
 export const MAINTENANCE_SEO = {
   title: "Manutenção de LED: diagnóstico depois que o painel chega",
-  /** Título ABSOLUTO: sem isso o modelo do layout acrescenta " | Infinity Technology" (+22) e o título renderizado passaria de 60. */
+  /** Título ABSOLUTO: sem isso o modelo do layout acrescenta " | {storeDefaults.name}" (" | Infinity LED", +15) e o título renderizado passaria de 60. */
   absoluteTitle: true as boolean,
   description: "Manutenção de painel de LED em todas as cidades, conforme a agenda: diagnóstico em poucas horas depois que o painel chega e 90 dias de garantia no serviço.",
 } as const;

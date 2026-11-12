@@ -55,7 +55,7 @@ describe("aviso de venda", () => {
     const m = saleNoticeEmail(sale, brand);
     expect(m.html).toContain("#ff3355");                                          // a marca (barra de cores do layout)
     expect(m.html + m.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);
-    expect(m.text).toContain("Infinity Technology — aviso automático de venda para a loja. Dados do cliente ficam no painel.");
+    expect(m.text).toContain("Infinity LED — aviso automático de venda para a loja. Dados do cliente ficam no painel.");
     for (const l of links(m.html)) expect(l.startsWith(SITE), l).toBe(true);
   });
   it("sem a marca informada, o aviso sai igualmente sem contatos (padrão seguro)", () => {

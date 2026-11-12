@@ -79,7 +79,7 @@ export function clamp(text: string | null | undefined, max: number) {
 /** Imagem de compartilhamento PADRÃO (1200×630, logo oficial sobre o fundo da marca): usada quando a página não tem foto própria. */
 /** Logo quadrado (512×512, zona segura) da Organization no JSON-LD quando o painel não define `seo.logo_url`. */
 export const DEFAULT_LOGO_PATH = "/brand/icon-512.png";
-export const DEFAULT_OG_IMAGE = { url: "/brand/og-infinity.png", alt: "Infinity Technology" } as const;
+export const DEFAULT_OG_IMAGE = { url: "/brand/og-infinity.png", alt: storeDefaults.name } as const;
 
 type PageMetaInput = {
   /** título da página (o layout raiz acrescenta " | Nome da loja"); `absolute` ignora o modelo */

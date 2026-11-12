@@ -7,6 +7,7 @@
  */
 import { categoryLabel } from "@config/support";
 import { escapeHtml, publicBaseUrl, renderEmail, type EmailBrand, type RenderedEmail } from "./email-layout";
+import { storeDefaults } from "@config/store";
 
 export { escapeHtml, publicBaseUrl, renderEmail };
 export type { RenderedEmail };
@@ -14,7 +15,7 @@ export type { RenderedEmail };
 // ---------------------------------------------------------------- atendimento (contexto MÍNIMO: nº, assunto, link)
 type CaseCtx = { number: string; category: string; orderNumber: string | null; link: string; brand?: EmailBrand };
 const about = (c: CaseCtx) => `${categoryLabel(c.category).toLowerCase()}${c.orderNumber ? ` do pedido #${c.orderNumber}` : ""}`;
-const SUPPORT_FOOTER = "Infinity Technology — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.";
+const SUPPORT_FOOTER = `${storeDefaults.name} — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.`;
 
 export const supportTemplates = {
   support_case_created: (c: CaseCtx) => renderEmail({
@@ -57,7 +58,7 @@ export function staffConversationEmail(c: { kind: "quote" | "order" | "after_sal
       ...(c.kind === "after_sales" ? [{ kind: "p", text: "Se o assunto for estorno: o estorno volta pelo mesmo meio de pagamento da compra, e a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar." } as const] : []),
     ],
     cta: { label: "Ver a mensagem", href: c.link },
-    footer: "Infinity Technology — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.",
+    footer: `${storeDefaults.name} — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.`,
   });
 }
 

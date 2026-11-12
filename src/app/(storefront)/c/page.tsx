@@ -11,7 +11,7 @@ type SP = { searchParams: Promise<Record<string, string | string[] | undefined>>
 export async function generateMetadata({ searchParams }: SP) {
   // filtro/busca/paginação: canonical na versão limpa e fora do índice (pageMetadata mantém o canonical mesmo sem indexar)
   return pageMetadata({ title: "Catálogo de produtos para painéis de LED", path: "/c", index: !hasQuery(await searchParams),
-    description: "Catálogo de pixels, módulos, placas receptoras e peças para painéis de LED." });
+    description: "Catálogo de pixels, módulos, receiver cards e peças para painéis de LED." });
 }
 
 export default async function CatalogPage({ searchParams }: SP) {

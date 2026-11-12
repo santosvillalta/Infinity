@@ -54,6 +54,7 @@ Rodar as rodadas E2E com:
 ## Corrigidos recentemente (referência)
 | ID | Bug | Commit |
 |---|---|---|
+| — | Painel › Produtos: "Filtrar" com Situação "Todas" mandava `status=` vazio → ZodError → "Application error" (digest 4073915450, produção 10/11); paginação perdia o filtro de revisão (`NOME_DA_LOJA_E_TERMOS.md` §4) | branch `claude/arq36-nome-loja-filtro` |
 | — | Navegação do painel presa (lista→detalhe, redirect de Server Action) por `admin/loading.tsx` | `34e9ec4` |
 | — | Landmark "Por canal", spec de produto dependente de ordem, spec de indicador 26A, overflow 320 px no atendimento | `34e9ec4` |
 | — | Teste de frete do painel resetava o formulário; E2E era falso positivo | `82e7d56` |

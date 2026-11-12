@@ -17,6 +17,7 @@ import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
 import { groupByCode } from "@config/maintenance";
 import { loadEmailBrand } from "./email-brand";
 import { publicBaseUrl, renderEmail, type EmailBlock, type EmailBrand, type RenderedEmail } from "./email-layout";
+import { storeDefaults } from "@config/store";
 
 export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
 /** `owner_product_doubt`: dúvida nova pela página do produto (enfileirada pelo Atendimento, na transação da conversa). */
@@ -51,8 +52,8 @@ const ddmm = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao
 
 const bold = (text: string) => ({ b: text });
 const para = (...text: (string | { b: string })[]): EmailBlock => ({ kind: "p", text });
-const SALE_FOOTER = "Infinity Technology — aviso automático de venda para a loja. Dados do cliente ficam no painel.";
-const NOTICE_FOOTER = "Infinity Technology — aviso automático para a loja. Dados do cliente ficam no painel.";
+const SALE_FOOTER = `${storeDefaults.name} — aviso automático de venda para a loja. Dados do cliente ficam no painel.`;
+const NOTICE_FOOTER = `${storeDefaults.name} — aviso automático para a loja. Dados do cliente ficam no painel.`;
 
 /** `brand`: a marca SEM contatos de Empresa (aviso interno; sem marca informada, o layout usa a padrão, também sem contatos). */
 export function saleNoticeEmail(v: SaleView, brand?: EmailBrand): RenderedEmail {

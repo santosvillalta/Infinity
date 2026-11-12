@@ -50,7 +50,7 @@ test.describe("manutenção — desktop", () => {
   test("B) cliente técnico: palpite de peça é opcional e secundário, sem afirmar causa", async ({ page }) => {
     await page.goto("/manutencao");
     await page.getByRole("button", { name: /Tenho um palpite da peça/ }).click();
-    for (const n of ["Acho que é CI", "Acho que é a fonte", "Acho que é a placa receptora"]) await page.getByRole("checkbox", { name: n, exact: true }).check();
+    for (const n of ["Acho que é CI", "Acho que é a fonte", "Acho que é a receiver card"]) await page.getByRole("checkbox", { name: n, exact: true }).check();
     await expect(page.getByText("A causa real só é definida na avaliação técnica.")).toBeVisible();
     await expect(page.getByRole("button", { name: /^Remover / })).toHaveCount(3);
   });
