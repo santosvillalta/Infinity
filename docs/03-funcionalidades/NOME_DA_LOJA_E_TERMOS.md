@@ -49,3 +49,25 @@ o nome do canal no seed.
 - 2FA: contas que já têm o aplicativo configurado continuam funcionando (o emissor é só o rótulo no aplicativo); contas novas
   aparecem como "Infinity LED".
 - **Rollback:** reverter o commit (nada a desfazer no banco).
+
+## 6. De onde vem o nome nos e-mails (ressalva M-2 da revisão do #225 — nota de 12/11/2026)
+Os e-mails mostram o nome da loja em **dois lugares com fontes diferentes**:
+
+| Onde no e-mail | De onde vem | Como muda |
+|---|---|---|
+| **Cabeçalho** (logo + "Infinity LED") e o rodapé quando o e-mail não define um próprio | o **nome do banco**: Painel › Empresa › "Nome da loja (nome fantasia)" (`store.name`); se estiver vazio, cai em `storeDefaults.name` (`email-layout.ts`) | o dono troca no painel (§3, passo 1) — vale na hora |
+| **Rodapé fixo** de atendimento, venda, avaliação, pergunta, nota fiscal e alertas de segurança | `storeDefaults.name` (`config/store.ts`), texto montado no código (`templates.ts`, `owner-notices.ts`, `alert-email.ts`, `fiscal-notice-email.ts`) | só com deploy |
+
+Hoje o banco ainda diz "Infinity Led" (L-e-d minúsculo) e o código diz "Infinity LED": **enquanto o dono não trocar o campo da
+Empresa, o cabeçalho e o rodapé desses e-mails aparecem com a grafia diferente**. Quando ele salvar `Infinity LED` no painel, os dois
+ficam iguais. Não é defeito de código: é dado ainda não atualizado (passo 1 do §3).
+
+## 7. Backup falhando por "Drive sem espaço" (item do Arq 38, 12/11/2026)
+Não é nome de loja; fica aqui só para o PR do Arq 38 ter um lugar único de impacto/rollback — o detalhe operacional está em
+`docs/07-lancamento/GUIA_BACKUP_GOOGLE_DRIVE.md` (§ "Backup falhou: Drive sem espaço") e em `docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md` §9.
+- **Impacto:** só o TEXTO do alerta/painel muda (e um campo `cause` na auditoria do `backup.offsite.failed`). O sistema continua
+  falhando o backup do mesmo jeito, **não apaga cópia antiga para abrir espaço** e não muda retenção, chave, cifra nem destino.
+- **Falhas consideradas:** 403 de limite de pedidos (`userRateLimitExceeded`) e 429 não viram "sem espaço" (mensagem genérica de antes);
+  erro do Drive nunca vai para o e-mail (só a frase fixa); `cause` desconhecido ou destino fora da lista → rótulo genérico; resposta do
+  provedor sem a razão estruturada mas com a mensagem de cota → também "sem espaço".
+- **Rollback:** reverter o commit. Linhas de auditoria já gravadas com `cause` continuam válidas (o campo extra é ignorado pelo código antigo).
