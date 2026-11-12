@@ -268,45 +268,45 @@ enum DocumentType {
 
 // ------------------------------------------------ IDENTIDADE E ACESSO
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  email        String     @unique
-  passwordHash String     @map("password_hash")
-  pickupsCollected PickupHandoff[] @relation("PickupCollectedBy")
-  pickupsHighValue PickupHandoff[] @relation("PickupHighValueBy")
-  name         String
-  isActive     Boolean    @default(true) @map("is_active")
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz
+  id                   String                @id @default(uuid()) @db.Uuid
+  email                String                @unique
+  passwordHash         String                @map("password_hash")
+  pickupsCollected     PickupHandoff[]       @relation("PickupCollectedBy")
+  pickupsHighValue     PickupHandoff[]       @relation("PickupHighValueBy")
+  name                 String
+  isActive             Boolean               @default(true) @map("is_active")
+  lastLoginAt          DateTime?             @map("last_login_at") @db.Timestamptz
   /// senha provisória (criada/redefinida pelo painel): sem permissões até o próprio usuário trocar
-  mustChangePassword Boolean @default(false) @map("must_change_password")
+  mustChangePassword   Boolean               @default(false) @map("must_change_password")
   /// sessões emitidas antes deste instante são recusadas
-  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz
+  passwordChangedAt    DateTime?             @map("password_changed_at") @db.Timestamptz
   /// B1 (R-02) — verificação em duas etapas: segredo TOTP CIFRADO (APP_ENCRYPTION_KEY), quando foi ativado e o último passo
   /// aceito (anti-repetição: o mesmo código não vale duas vezes). Ver docs/05-seguranca/R-02_2FA_PAINEL.md.
-  totpSecret        Bytes?    @map("totp_secret")
-  totpEnabledAt     DateTime? @map("totp_enabled_at") @db.Timestamptz
-  totpLastStep      BigInt?   @map("totp_last_step")
+  totpSecret           Bytes?                @map("totp_secret")
+  totpEnabledAt        DateTime?             @map("totp_enabled_at") @db.Timestamptz
+  totpLastStep         BigInt?               @map("totp_last_step")
   /// ativação em andamento (QR mostrado, código ainda não confirmado) — vale 15 min
-  totpPendingSecret Bytes?    @map("totp_pending_secret")
-  totpPendingAt     DateTime? @map("totp_pending_at") @db.Timestamptz
+  totpPendingSecret    Bytes?                @map("totp_pending_secret")
+  totpPendingAt        DateTime?             @map("totp_pending_at") @db.Timestamptz
   /// erros SEGUIDOS do 2º fator (zera no acerto) e bloqueio progressivo
-  mfaFailedCount    Int       @default(0) @map("mfa_failed_count")
-  mfaLockedUntil    DateTime? @map("mfa_locked_until") @db.Timestamptz
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
-  roles        UserRole[]
-  supportAssigned SupportCase[] @relation("SupportAssignee")
-  supportEscalated SupportCase[] @relation("SupportEscalatedBy")
-  productAnswers   ProductQuestion[] @relation("ProductQuestionAnsweredBy")
-  reviewReplies    ProductReview[] @relation("ProductReviewReplyBy")
-  reviewsHidden    ProductReview[] @relation("ProductReviewHiddenBy")
-  promotionsCreated Promotion[]  @relation("PromotionCreatedBy")
-  commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
-  supportMessages SupportMessage[]
-  adminSessions   AdminSession[]
+  mfaFailedCount       Int                   @default(0) @map("mfa_failed_count")
+  mfaLockedUntil       DateTime?             @map("mfa_locked_until") @db.Timestamptz
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+  roles                UserRole[]
+  supportAssigned      SupportCase[]         @relation("SupportAssignee")
+  supportEscalated     SupportCase[]         @relation("SupportEscalatedBy")
+  productAnswers       ProductQuestion[]     @relation("ProductQuestionAnsweredBy")
+  reviewReplies        ProductReview[]       @relation("ProductReviewReplyBy")
+  reviewsHidden        ProductReview[]       @relation("ProductReviewHiddenBy")
+  promotionsCreated    Promotion[]           @relation("PromotionCreatedBy")
+  commercialEvents     CommercialEvent[]     @relation("CommercialEventCreatedBy")
+  supportMessages      SupportMessage[]
+  adminSessions        AdminSession[]
   adminLoginChallenges AdminLoginChallenge[]
-  adminDevices    AdminDevice[]
-  privacyRequests PrivacyRequest[]
-  adminRecoveryCodes AdminRecoveryCode[]
+  adminDevices         AdminDevice[]
+  privacyRequests      PrivacyRequest[]
+  adminRecoveryCodes   AdminRecoveryCode[]
 
   @@map("users")
 }
@@ -353,24 +353,24 @@ model UserRole {
 /// Auth.js reemite o token; vencer (30 min parada / 8 h), sair, trocar a senha ou desativar revoga AQUI. Nasce "pendente" com um
 /// bilhete de uso único (só o hash) que o `authorize` consome. Sem IP cru: só o IP confiável (ou nulo), como a auditoria.
 model AdminSession {
-  id              String    @id @default(uuid()) @db.Uuid
-  userId          String    @map("user_id") @db.Uuid
-  deviceId        String?   @map("device_id") @db.Uuid
+  id              String       @id @default(uuid()) @db.Uuid
+  userId          String       @map("user_id") @db.Uuid
+  deviceId        String?      @map("device_id") @db.Uuid
   /// 2º fator conferido no login
-  mfa             Boolean   @default(false)
-  ticketHash      String?   @unique @map("ticket_hash")
-  ticketExpiresAt DateTime? @map("ticket_expires_at") @db.Timestamptz
-  activatedAt     DateTime? @map("activated_at") @db.Timestamptz
-  lastSeenAt      DateTime  @map("last_seen_at") @db.Timestamptz
-  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  mfa             Boolean      @default(false)
+  ticketHash      String?      @unique @map("ticket_hash")
+  ticketExpiresAt DateTime?    @map("ticket_expires_at") @db.Timestamptz
+  activatedAt     DateTime?    @map("activated_at") @db.Timestamptz
+  lastSeenAt      DateTime     @map("last_seen_at") @db.Timestamptz
+  expiresAt       DateTime     @map("expires_at") @db.Timestamptz
   /// última reautenticação (código de novo) — vale alguns minutos para as ações críticas
-  stepUpAt        DateTime? @map("step_up_at") @db.Timestamptz
-  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz
-  revokeReason    String?   @map("revoke_reason")
+  stepUpAt        DateTime?    @map("step_up_at") @db.Timestamptz
+  revokedAt       DateTime?    @map("revoked_at") @db.Timestamptz
+  revokeReason    String?      @map("revoke_reason")
   ip              String?
   /// só "Chrome no Windows" (nunca o user-agent inteiro)
-  deviceLabel     String?   @map("device_label")
-  createdAt       DateTime  @map("created_at") @db.Timestamptz
+  deviceLabel     String?      @map("device_label")
+  createdAt       DateTime     @map("created_at") @db.Timestamptz
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   device          AdminDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
 
@@ -423,46 +423,46 @@ model AdminRecoveryCode {
 }
 
 model Customer {
-  id                String             @id @default(uuid()) @db.Uuid
-  email             String             @unique
-  passwordHash      String?            @map("password_hash")
-  name              String
-  phone             String?
-  document          String?
-  documentType      DocumentType?      @map("document_type")
-  companyName       String?            @map("company_name")
-  isGuest           Boolean            @default(false) @map("is_guest")
+  id                 String                   @id @default(uuid()) @db.Uuid
+  email              String                   @unique
+  passwordHash       String?                  @map("password_hash")
+  name               String
+  phone              String?
+  document           String?
+  documentType       DocumentType?            @map("document_type")
+  companyName        String?                  @map("company_name")
+  isGuest            Boolean                  @default(false) @map("is_guest")
   /// e-mail comprovado por código de uso único (24B.2). Só conta verificada entra e vê pedidos.
-  emailVerifiedAt   DateTime?          @map("email_verified_at") @db.Timestamptz
+  emailVerifiedAt    DateTime?                @map("email_verified_at") @db.Timestamptz
   /// última troca/redefinição da senha (Argon2id em `passwordHash`)
-  passwordChangedAt DateTime?          @map("password_changed_at") @db.Timestamptz
+  passwordChangedAt  DateTime?                @map("password_changed_at") @db.Timestamptz
   /// R-99: senha do ÚLTIMO cadastro com este e-mail (Argon2id), válida até `pendingSignupUntil` — o login com ela responde
   /// "Falta confirmar seu e-mail", igual ao e-mail novo. Apagada ao confirmar, redefinir ou entrar com a senha certa.
-  pendingSignupHash  String?            @map("pending_signup_hash")
-  pendingSignupUntil DateTime?          @map("pending_signup_until") @db.Timestamptz
+  pendingSignupHash  String?                  @map("pending_signup_hash")
+  pendingSignupUntil DateTime?                @map("pending_signup_until") @db.Timestamptz
   /// 26A: última vez que o cliente abriu a LISTA do atendimento (apaga o indicador global; o "não lido" de cada conversa é separado)
-  supportInboxSeenAt DateTime?         @map("support_inbox_seen_at") @db.Timestamptz
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz
-  addresses         Address[]
-  consents          Consent[]
-  carts             Cart[]
-  orders            Order[]
-  quotes            Quote[]
-  couponRedemptions CouponRedemption[]
-  reservations      StockReservation[]
-  sessions          CustomerSession[]
-  afterSales        AfterSalesRequest[]
-  returnCases       ReturnCase[]
-  afterSalesFiles   AfterSalesAttachment[]
-  supportCases      SupportCase[]
-  productQuestions  ProductQuestion[]
-  productReviews    ProductReview[]
-  privacyRequests   PrivacyRequest[]
-  loginEvents       CustomerLoginEvent[]
-  deletionRequests  AccountDeletionRequest[]
-  emailChanges      CustomerEmailChange[]
+  supportInboxSeenAt DateTime?                @map("support_inbox_seen_at") @db.Timestamptz
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?                @map("deleted_at") @db.Timestamptz
+  addresses          Address[]
+  consents           Consent[]
+  carts              Cart[]
+  orders             Order[]
+  quotes             Quote[]
+  couponRedemptions  CouponRedemption[]
+  reservations       StockReservation[]
+  sessions           CustomerSession[]
+  afterSales         AfterSalesRequest[]
+  returnCases        ReturnCase[]
+  afterSalesFiles    AfterSalesAttachment[]
+  supportCases       SupportCase[]
+  productQuestions   ProductQuestion[]
+  productReviews     ProductReview[]
+  privacyRequests    PrivacyRequest[]
+  loginEvents        CustomerLoginEvent[]
+  deletionRequests   AccountDeletionRequest[]
+  emailChanges       CustomerEmailChange[]
 
   @@map("customers")
 }
@@ -500,21 +500,21 @@ model Consent {
 
 // ------------------------------------------------ CATÁLOGO
 model Category {
-  id             String      @id @default(uuid()) @db.Uuid
-  parentId       String?     @map("parent_id") @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  parentId       String?        @map("parent_id") @db.Uuid
   name           String
-  slug           String      @unique
+  slug           String         @unique
   description    String?
-  imageUrl       String?     @map("image_url")
-  sortOrder      Int         @default(0) @map("sort_order")
-  isActive       Boolean     @default(true) @map("is_active")
-  seoTitle       String?     @map("seo_title")
-  seoDescription String?     @map("seo_description")
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt      DateTime?   @map("deleted_at") @db.Timestamptz
-  parent         Category?   @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children       Category[]  @relation("CategoryTree")
+  imageUrl       String?        @map("image_url")
+  sortOrder      Int            @default(0) @map("sort_order")
+  isActive       Boolean        @default(true) @map("is_active")
+  seoTitle       String?        @map("seo_title")
+  seoDescription String?        @map("seo_description")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz
+  parent         Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Category[]     @relation("CategoryTree")
   products       Product[]
   promotions     Promotion[]
   searchAliases  SearchAlias[]
@@ -579,15 +579,15 @@ model Product {
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz
 
-  category          Category?               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  brand             Brand?                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  category          Category?                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand             Brand?                      @relation(fields: [brandId], references: [id], onDelete: Restrict)
   images            ProductImage[]
   attributes        ProductAttributeValue[]
   aliases           ProductAlias[]
   searchAliases     SearchAlias[]
   offers            ProductOffer[]
-  bundleItems       BundleItem[]            @relation("BundleParent")
-  usedInBundles     BundleItem[]            @relation("BundleComponent")
+  bundleItems       BundleItem[]                @relation("BundleParent")
+  usedInBundles     BundleItem[]                @relation("BundleComponent")
   costs             ProductCost[]
   channelPrices     ChannelPrice[]
   priceHistory      PriceHistory[]
@@ -598,6 +598,7 @@ model Product {
   orderItems        OrderItem[]
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
+  mlVariants        MarketplaceListingVariant[]
   channelOrderItems ChannelOrderItem[]
   supportCases      SupportCase[]
   questions         ProductQuestion[]
@@ -690,33 +691,34 @@ model SearchAlias {
 
 /// Como o produto é vendido no site (pack de 100 / 500 / 1000, unidade). Preço vem de channel_prices.
 model ProductOffer {
-  id                String               @id @default(uuid()) @db.Uuid
-  productId         String               @map("product_id") @db.Uuid
-  label             String
-  packQty           Int                  @map("pack_qty")
-  minQty            Int                  @default(1) @map("min_qty")
-  qtyStep           Int                  @default(1) @map("qty_step")
-  isDefault         Boolean              @default(false) @map("is_default")
-  isActive          Boolean              @default(true) @map("is_active")
+  id                 String                      @id @default(uuid()) @db.Uuid
+  productId          String                      @map("product_id") @db.Uuid
+  label              String
+  packQty            Int                         @map("pack_qty")
+  minQty             Int                         @default(1) @map("min_qty")
+  qtyStep            Int                         @default(1) @map("qty_step")
+  isDefault          Boolean                     @default(false) @map("is_default")
+  isActive           Boolean                     @default(true) @map("is_active")
   /// Oferta proposta a partir de anúncio não confirmado ([CONFIRMAR_*])
-  needsReview       Boolean              @default(false) @map("needs_review")
-  sortOrder         Int                  @default(0) @map("sort_order")
+  needsReview        Boolean                     @default(false) @map("needs_review")
+  sortOrder          Int                         @default(0) @map("sort_order")
   /// R-216: peso e medidas do PACOTE inteiro (como vai na caixa). Os quatro juntos ou nenhum (CHECK no banco); nulos = peso da unidade × pacote
-  packageWeightGrams Int?                @map("package_weight_grams")
-  packageHeightMm   Int?                 @map("package_height_mm")
-  packageWidthMm    Int?                 @map("package_width_mm")
-  packageLengthMm   Int?                 @map("package_length_mm")
-  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz
-  product           Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
-  aliases           ProductAlias[]
-  channelPrices     ChannelPrice[]
-  priceHistory      PriceHistory[]
-  cartItems         CartItem[]
-  orderItems        OrderItem[]
-  quoteItems        QuoteItem[]
-  listings          MarketplaceListing[]
-  channelOrderItems ChannelOrderItem[]
+  packageWeightGrams Int?                        @map("package_weight_grams")
+  packageHeightMm    Int?                        @map("package_height_mm")
+  packageWidthMm     Int?                        @map("package_width_mm")
+  packageLengthMm    Int?                        @map("package_length_mm")
+  createdAt          DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
+  product            Product                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  aliases            ProductAlias[]
+  channelPrices      ChannelPrice[]
+  priceHistory       PriceHistory[]
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
+  quoteItems         QuoteItem[]
+  listings           MarketplaceListing[]
+  mlVariants         MarketplaceListingVariant[]
+  channelOrderItems  ChannelOrderItem[]
 
   @@unique([productId, packQty])
   @@map("product_offers")
@@ -792,30 +794,30 @@ model PriceTier {
 }
 
 model Promotion {
-  id         String          @id @default(uuid()) @db.Uuid
-  name       String
-  type       PromotionType
-  value      Int
-  startsAt   DateTime        @map("starts_at") @db.Timestamptz
-  endsAt     DateTime?       @map("ends_at") @db.Timestamptz
-  isActive   Boolean         @default(true) @map("is_active")
-  scope      PromotionScope  @default(products)
-  categoryId String?         @map("category_id") @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String
+  type           PromotionType
+  value          Int
+  startsAt       DateTime        @map("starts_at") @db.Timestamptz
+  endsAt         DateTime?       @map("ends_at") @db.Timestamptz
+  isActive       Boolean         @default(true) @map("is_active")
+  scope          PromotionScope  @default(products)
+  categoryId     String?         @map("category_id") @db.Uuid
   /// 26A.4: NULL = rascunho (nunca vale para o cliente). CHECK: ativa ⇒ publicada.
-  publishedAt    DateTime? @map("published_at") @db.Timestamptz
+  publishedAt    DateTime?       @map("published_at") @db.Timestamptz
   description    String?
   /// manual | suggestion (criada a partir de uma sugestão da central)
-  origin         String    @default("manual")
-  suggestionType String?   @map("suggestion_type")
-  createdById    String?   @map("created_by_id") @db.Uuid
+  origin         String          @default("manual")
+  suggestionType String?         @map("suggestion_type")
+  createdById    String?         @map("created_by_id") @db.Uuid
   /// concorrência otimista (duas pessoas editando a mesma promoção)
-  version        Int       @default(1)
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
-  category   Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  createdBy  User?           @relation("PromotionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  items      PromotionItem[]
-  orderItems OrderItem[]
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdBy      User?           @relation("PromotionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items          PromotionItem[]
+  orderItems     OrderItem[]
 
   @@index([isActive, startsAt, endsAt])
   @@map("promotions")
@@ -904,18 +906,18 @@ model PriceHistory {
 // ------------------------------------------------ ESTOQUE
 /// Fonte da verdade do estoque físico. Quantidade em unidade base, positiva ou negativa, nunca zero.
 model InventoryMovement {
-  id            String       @id @default(uuid()) @db.Uuid
-  productId     String       @map("product_id") @db.Uuid
-  type          MovementType
-  quantity      Int
-  referenceType String?      @map("reference_type")
-  referenceId   String?      @map("reference_id") @db.Uuid
-  note          String?
-  createdById   String?      @map("created_by") @db.Uuid
-  importId      String?      @map("import_id") @db.Uuid
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  product       Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
-  import        Import?      @relation(fields: [importId], references: [id], onDelete: SetNull)
+  id              String               @id @default(uuid()) @db.Uuid
+  productId       String               @map("product_id") @db.Uuid
+  type            MovementType
+  quantity        Int
+  referenceType   String?              @map("reference_type")
+  referenceId     String?              @map("reference_id") @db.Uuid
+  note            String?
+  createdById     String?              @map("created_by") @db.Uuid
+  importId        String?              @map("import_id") @db.Uuid
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  product         Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  import          Import?              @relation(fields: [importId], references: [id], onDelete: SetNull)
   returnDecisions ReturnItemDecision[]
 
   @@index([productId, createdAt])
@@ -924,21 +926,21 @@ model InventoryMovement {
 
 /// Reserva transacional (R5: criada sob SELECT ... FOR UPDATE do produto).
 model StockReservation {
-  id         String            @id @default(uuid()) @db.Uuid
-  productId  String            @map("product_id") @db.Uuid
-  orderId    String?           @map("order_id") @db.Uuid
-  customerId String?           @map("customer_id") @db.Uuid
-  quantity   Int
-  status     ReservationStatus @default(active)
-  expiresAt  DateTime          @map("expires_at") @db.Timestamptz
+  id             String            @id @default(uuid()) @db.Uuid
+  productId      String            @map("product_id") @db.Uuid
+  orderId        String?           @map("order_id") @db.Uuid
+  customerId     String?           @map("customer_id") @db.Uuid
+  quantity       Int
+  status         ReservationStatus @default(active)
+  expiresAt      DateTime          @map("expires_at") @db.Timestamptz
   /// R-178 (RG-7): vendida sob encomenda? Carimbada pelo banco ao nascer (trigger) com o "vender sem estoque" do produto NAQUELE momento;
   /// a baixa e a realocação decidem por ela, não pela configuração na hora da aprovação.
-  allowBackorder Boolean       @default(false) @map("allow_backorder")
-  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz
-  product    Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
-  order      Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  customer   Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  allowBackorder Boolean           @default(false) @map("allow_backorder")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  product        Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  order          Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   @@index([productId, status])
   @@index([status, expiresAt])
@@ -977,61 +979,61 @@ model CartItem {
 }
 
 model Order {
-  id                String             @id @default(uuid()) @db.Uuid
-  number            BigInt             @unique @default(autoincrement())
-  channelId         String             @map("channel_id") @db.Uuid
-  customerId        String             @map("customer_id") @db.Uuid
-  status            OrderStatus        @default(awaiting_payment)
-  subtotalCents     Int                @map("subtotal_cents")
-  discountCents     Int                @default(0) @map("discount_cents")
-  shippingCents     Int                @default(0) @map("shipping_cents")
-  taxCents          Int                @default(0) @map("tax_cents")
-  totalCents        Int                @map("total_cents")
-  couponCode        String?            @map("coupon_code")
+  id                         String                      @id @default(uuid()) @db.Uuid
+  number                     BigInt                      @unique @default(autoincrement())
+  channelId                  String                      @map("channel_id") @db.Uuid
+  customerId                 String                      @map("customer_id") @db.Uuid
+  status                     OrderStatus                 @default(awaiting_payment)
+  subtotalCents              Int                         @map("subtotal_cents")
+  discountCents              Int                         @default(0) @map("discount_cents")
+  shippingCents              Int                         @default(0) @map("shipping_cents")
+  taxCents                   Int                         @default(0) @map("tax_cents")
+  totalCents                 Int                         @map("total_cents")
+  couponCode                 String?                     @map("coupon_code")
   /// Snapshots — alterações futuras no cadastro não mudam o histórico
-  customerSnapshot  Json               @map("customer_snapshot")
-  shippingAddress   Json               @map("shipping_address")
-  shippingSelected  Json?              @map("shipping_selected")
+  customerSnapshot           Json                        @map("customer_snapshot")
+  shippingAddress            Json                        @map("shipping_address")
+  shippingSelected           Json?                       @map("shipping_selected")
   /// Idempotência do checkout: retry do usuário reencontra o mesmo pedido em vez de criar outro (Etapa 12).
-  idempotencyKey    String?            @unique @map("idempotency_key")
+  idempotencyKey             String?                     @unique @map("idempotency_key")
   /// Origem do pedido: "site" (checkout) ou "quote" (orçamento convertido).
-  source            String             @default("site")
+  source                     String                      @default("site")
   /// R-87: feito SEM entrar na conta (checkout sem sessão ou orçamento). A sessão da conta não prova quem comprou: na conta,
   /// sem endereço, observação, nota fiscal e Pagar; a página pública exige a permissão do pedido (R-71). Padrão MARCADO
   /// (lado seguro, revisão do PR #38): o checkout grava o valor explicitamente.
-  placedWithoutAccount Boolean         @default(true) @map("placed_without_account")
-  quoteId           String?            @unique @map("quote_id") @db.Uuid
-  notesCustomer     String?            @map("notes_customer")
-  notesInternal     String?            @map("notes_internal")
-  placedAt          DateTime           @default(now()) @map("placed_at") @db.Timestamptz
-  paidAt            DateTime?          @map("paid_at") @db.Timestamptz
-  shippedAt         DateTime?          @map("shipped_at") @db.Timestamptz
-  deliveredAt       DateTime?          @map("delivered_at") @db.Timestamptz
-  cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz
+  placedWithoutAccount       Boolean                     @default(true) @map("placed_without_account")
+  quoteId                    String?                     @unique @map("quote_id") @db.Uuid
+  notesCustomer              String?                     @map("notes_customer")
+  notesInternal              String?                     @map("notes_internal")
+  placedAt                   DateTime                    @default(now()) @map("placed_at") @db.Timestamptz
+  paidAt                     DateTime?                   @map("paid_at") @db.Timestamptz
+  shippedAt                  DateTime?                   @map("shipped_at") @db.Timestamptz
+  deliveredAt                DateTime?                   @map("delivered_at") @db.Timestamptz
+  cancelledAt                DateTime?                   @map("cancelled_at") @db.Timestamptz
   /// R-38: pagamento que LIQUIDOU o pedido (identidade; nunca "o mais recente"). Nulo = não liquidado, ou legado ambíguo.
-  settledPaymentId  String?            @map("settled_payment_id") @db.Uuid
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  settledPayment    Payment?           @relation("OrderSettledPayment", fields: [settledPaymentId], references: [id], onDelete: Restrict)
-  channel           SalesChannel       @relation(fields: [channelId], references: [id], onDelete: Restrict)
-  customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  quote             Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  items             OrderItem[]
-  payments          Payment[]          @relation("OrderPayments")
-  shipments         Shipment[]
-  reservations      StockReservation[]
-  couponRedemptions CouponRedemption[]
-  documents         OrderDocument[]
-  accessCodes       CustomerAccessCode[]
-  afterSales        AfterSalesRequest[]
-  returnCases       ReturnCase[]
-  refunds           PaymentRefund[]
-  supportCases      SupportCase[]
-  reviews           ProductReview[]
-  paymentExceptions PaymentException[]
-  checkoutSessions  CheckoutSession[]
+  settledPaymentId           String?                     @map("settled_payment_id") @db.Uuid
+  createdAt                  DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                  DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
+  settledPayment             Payment?                    @relation("OrderSettledPayment", fields: [settledPaymentId], references: [id], onDelete: Restrict)
+  channel                    SalesChannel                @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  customer                   Customer                    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quote                      Quote?                      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  items                      OrderItem[]
+  payments                   Payment[]                   @relation("OrderPayments")
+  shipments                  Shipment[]
+  reservations               StockReservation[]
+  couponRedemptions          CouponRedemption[]
+  documents                  OrderDocument[]
+  accessCodes                CustomerAccessCode[]
+  afterSales                 AfterSalesRequest[]
+  returnCases                ReturnCase[]
+  refunds                    PaymentRefund[]
+  supportCases               SupportCase[]
+  reviews                    ProductReview[]
+  paymentExceptions          PaymentException[]
+  checkoutSessions           CheckoutSession[]
   checkoutChargeObservations CheckoutChargeObservation[]
-  pickupHandoff     PickupHandoff?
+  pickupHandoff              PickupHandoff?
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -1073,55 +1075,55 @@ model OrderItem {
 
 /// Nunca número completo de cartão nem CVV.
 model Payment {
-  id              String               @id @default(uuid()) @db.Uuid
-  orderId         String               @map("order_id") @db.Uuid
-  gateway         String
-  method          PaymentMethod
-  status          PaymentStatus        @default(pending)
-  amountCents     Int                  @map("amount_cents")
-  installments    Int                  @default(1)
-  externalId      String?              @unique @map("external_id")
-  gatewayFeeCents Int?                 @map("gateway_fee_cents")
-  netCents        Int?                 @map("net_cents")
-  pixQrCode       String?              @map("pix_qr_code")
-  pixQrBase64     String?              @map("pix_qr_base64")
-  pixExpiresAt    DateTime?            @map("pix_expires_at") @db.Timestamptz
-  boletoUrl       String?              @map("boleto_url")
-  boletoBarcode   String?              @map("boleto_barcode")
-  cardBrand       String?              @map("card_brand")
-  cardLast4       String?              @map("card_last4") @db.Char(4)
+  id                        String                        @id @default(uuid()) @db.Uuid
+  orderId                   String                        @map("order_id") @db.Uuid
+  gateway                   String
+  method                    PaymentMethod
+  status                    PaymentStatus                 @default(pending)
+  amountCents               Int                           @map("amount_cents")
+  installments              Int                           @default(1)
+  externalId                String?                       @unique @map("external_id")
+  gatewayFeeCents           Int?                          @map("gateway_fee_cents")
+  netCents                  Int?                          @map("net_cents")
+  pixQrCode                 String?                       @map("pix_qr_code")
+  pixQrBase64               String?                       @map("pix_qr_base64")
+  pixExpiresAt              DateTime?                     @map("pix_expires_at") @db.Timestamptz
+  boletoUrl                 String?                       @map("boleto_url")
+  boletoBarcode             String?                       @map("boleto_barcode")
+  cardBrand                 String?                       @map("card_brand")
+  cardLast4                 String?                       @map("card_last4") @db.Char(4)
   /// R-37: estado da TENTATIVA de criação — requesting · created · failed (evidência de que não criou) · unknown (pode ter criado)
-  creationStatus    String    @default("created") @map("creation_status")
+  creationStatus            String                        @default("created") @map("creation_status")
   /// chave de idempotência da tentativa (gravada ANTES da chamada ao gateway)
-  attemptKey        String?   @unique @map("attempt_key")
+  attemptKey                String?                       @unique @map("attempt_key")
   /// external_reference exclusivo da tentativa (conciliação sem depender de valor)
-  externalReference String?   @unique @map("external_reference")
-  failureCode       String?   @map("failure_code")
-  reconcileAttempts Int       @default(0) @map("reconcile_attempts")
-  lastReconciledAt  DateTime? @map("last_reconciled_at") @db.Timestamptz
-  nextReconcileAt   DateTime? @map("next_reconcile_at") @db.Timestamptz
-  lastReconcileCode String?   @map("last_reconcile_code")
+  externalReference         String?                       @unique @map("external_reference")
+  failureCode               String?                       @map("failure_code")
+  reconcileAttempts         Int                           @default(0) @map("reconcile_attempts")
+  lastReconciledAt          DateTime?                     @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt           DateTime?                     @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode         String?                       @map("last_reconcile_code")
   /// R-38 (4ª revisão): obrigação DURÁVEL dos efeitos do estorno/contestação (gravada pelo trigger do banco; nula = cumprida)
-  refundEffectsDueAt    DateTime? @map("refund_effects_due_at") @db.Timestamptz
+  refundEffectsDueAt        DateTime?                     @map("refund_effects_due_at") @db.Timestamptz
   /// R-38 (4ª revisão): última tentativa do job de convergência (fila justa: tentado vai para o fim)
-  refundSyncAttemptedAt DateTime? @map("refund_sync_attempted_at") @db.Timestamptz
+  refundSyncAttemptedAt     DateTime?                     @map("refund_sync_attempted_at") @db.Timestamptz
   /// R-38 (5ª revisão): versão da obrigação (toda mudança para refunded/chargeback ou reabertura incrementa; trigger do banco)
-  refundEffectsVersion  Int       @default(0) @map("refund_effects_version")
+  refundEffectsVersion      Int                           @default(0) @map("refund_effects_version")
   /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
-  refundEffectsHold     String?   @map("refund_effects_hold")
-  providerConfirmations PaymentProviderConfirmation[]
+  refundEffectsHold         String?                       @map("refund_effects_hold")
+  providerConfirmations     PaymentProviderConfirmation[]
   /// Checkout Pro: cobrança descoberta de uma sessão (preferência). Nulo = cobrança direta (R-37). Ver migration 20261017.
-  checkoutSessionId String?  @map("checkout_session_id") @db.Uuid
-  checkoutSession   CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  checkoutSessionId         String?                       @map("checkout_session_id") @db.Uuid
+  checkoutSession           CheckoutSession?              @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
   checkoutChargeObservation CheckoutChargeObservation?
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
-  order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
-  settledOrders   Order[]              @relation("OrderSettledPayment")
-  transactions    PaymentTransaction[]
-  refunds         PaymentRefund[]
-  exceptions      PaymentException[]
-  providerRefunds ProviderRefundObservation[]
+  createdAt                 DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
+  order                     Order                         @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
+  settledOrders             Order[]                       @relation("OrderSettledPayment")
+  transactions              PaymentTransaction[]
+  refunds                   PaymentRefund[]
+  exceptions                PaymentException[]
+  providerRefunds           ProviderRefundObservation[]
 
   @@index([orderId])
   @@index([checkoutSessionId])
@@ -1132,43 +1134,43 @@ model Payment {
 /// padrão. Estados, travas e exclusão mútua com `payments`: migration 20261016120000_checkout_pro_sessions (triggers e índice
 /// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/04-pagamentos/CHECKOUT_PRO.md.
 model CheckoutSession {
-  id                  String    @id @db.Uuid
-  orderId             String    @map("order_id") @db.Uuid
+  id                  String                      @id @db.Uuid
+  orderId             String                      @map("order_id") @db.Uuid
   gateway             String
   /// creating · open · term_elapsed · unknown · env_mismatch · failed · closed_proven
-  state               String    @default("creating")
-  amountCents         Int       @map("amount_cents")
+  state               String                      @default("creating")
+  amountCents         Int                         @map("amount_cents")
   /// credit_card · pix (boleto excluído)
   methods             String[]
-  idempotencyKey      String    @unique @map("idempotency_key")
-  externalReference   String    @unique @map("external_reference")
-  preferenceId        String?   @unique @map("preference_id")
-  checkoutUrl         String?   @map("checkout_url")
+  idempotencyKey      String                      @unique @map("idempotency_key")
+  externalReference   String                      @unique @map("external_reference")
+  preferenceId        String?                     @unique @map("preference_id")
+  checkoutUrl         String?                     @map("checkout_url")
   /// homologation · production — configuração do dono, nunca inferida do que o gateway devolve
-  expectedEnvironment String    @map("expected_environment")
-  expectedAccountId   String    @map("expected_account_id")
-  observedCollectorId String?   @map("observed_collector_id")
-  observedLiveMode    Boolean?  @map("observed_live_mode")
+  expectedEnvironment String                      @map("expected_environment")
+  expectedAccountId   String                      @map("expected_account_id")
+  observedCollectorId String?                     @map("observed_collector_id")
+  observedLiveMode    Boolean?                    @map("observed_live_mode")
   /// match · mismatch · unverified
-  envCheck            String?   @map("env_check")
-  envCheckDetail      String?   @map("env_check_detail")
-  termEndsAt          DateTime  @map("term_ends_at") @db.Timestamptz
-  failureCode         String?   @map("failure_code")
-  closedEvidence      Json?     @map("closed_evidence")
-  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
-  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
-  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
-  lastReconcileCode   String?   @map("last_reconcile_code")
+  envCheck            String?                     @map("env_check")
+  envCheckDetail      String?                     @map("env_check_detail")
+  termEndsAt          DateTime                    @map("term_ends_at") @db.Timestamptz
+  failureCode         String?                     @map("failure_code")
+  closedEvidence      Json?                       @map("closed_evidence")
+  reconcileAttempts   Int                         @default(0) @map("reconcile_attempts")
+  lastReconciledAt    DateTime?                   @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt     DateTime?                   @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode   String?                     @map("last_reconcile_code")
   /// 20261017: descoberta periódica de cobranças (backoff por idade) e pedido de expiração no cancelamento (efeito = K2)
-  nextDiscoveryAt     DateTime? @map("next_discovery_at") @db.Timestamptz
-  lastDiscoveredAt    DateTime? @map("last_discovered_at") @db.Timestamptz
-  discoveryAttempts   Int       @default(0) @map("discovery_attempts")
-  lastDiscoveryCode   String?   @map("last_discovery_code")
-  expireRequestedAt   DateTime? @map("expire_requested_at") @db.Timestamptz
-  expireRequestCode   String?   @map("expire_request_code")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  order               Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  nextDiscoveryAt     DateTime?                   @map("next_discovery_at") @db.Timestamptz
+  lastDiscoveredAt    DateTime?                   @map("last_discovered_at") @db.Timestamptz
+  discoveryAttempts   Int                         @default(0) @map("discovery_attempts")
+  lastDiscoveryCode   String?                     @map("last_discovery_code")
+  expireRequestedAt   DateTime?                   @map("expire_requested_at") @db.Timestamptz
+  expireRequestCode   String?                     @map("expire_request_code")
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                    @default(now()) @map("updated_at") @db.Timestamptz
+  order               Order                       @relation(fields: [orderId], references: [id], onDelete: Restrict)
   charges             Payment[]
   chargeObservations  CheckoutChargeObservation[]
 
@@ -1179,43 +1181,43 @@ model CheckoutSession {
 /// Checkout Pro: observação de cada cobrança do gateway ligada (ou candidata) a uma sessão — uma linha por id externo.
 /// `linked` = virou pagamento (máquina existente); `held_*` = não passou na validação: pendência visível, SEM efeito financeiro.
 model CheckoutChargeObservation {
-  id                String    @id @default(uuid()) @db.Uuid
-  externalId        String    @unique @map("external_id")
-  sessionId         String?   @map("session_id") @db.Uuid
-  orderId           String?   @map("order_id") @db.Uuid
-  paymentId         String?   @unique @map("payment_id") @db.Uuid
+  id                       String           @id @default(uuid()) @db.Uuid
+  externalId               String           @unique @map("external_id")
+  sessionId                String?          @map("session_id") @db.Uuid
+  orderId                  String?          @map("order_id") @db.Uuid
+  paymentId                String?          @unique @map("payment_id") @db.Uuid
   /// linked · held_identity · held_account · held_environment · held_currency · held_amount · held_method · held_conflict
-  verdict           String
-  verdictDetail     String?   @map("verdict_detail")
-  providerStatus    String?   @map("provider_status")
-  statusDetail      String?   @map("status_detail")
-  externalReference String?   @map("external_reference")
-  merchantOrderId   String?   @map("merchant_order_id")
-  collectorId       String?   @map("collector_id")
-  currencyId        String?   @map("currency_id")
-  amountCents       Int?      @map("amount_cents")
-  liveMode          Boolean?  @map("live_mode")
-  isTest            Boolean?  @map("is_test")
-  paymentTypeId     String?   @map("payment_type_id")
-  paymentMethodId   String?   @map("payment_method_id")
-  installments      Int?
-  disputeOpen       Boolean   @default(false) @map("dispute_open")
+  verdict                  String
+  verdictDetail            String?          @map("verdict_detail")
+  providerStatus           String?          @map("provider_status")
+  statusDetail             String?          @map("status_detail")
+  externalReference        String?          @map("external_reference")
+  merchantOrderId          String?          @map("merchant_order_id")
+  collectorId              String?          @map("collector_id")
+  currencyId               String?          @map("currency_id")
+  amountCents              Int?             @map("amount_cents")
+  liveMode                 Boolean?         @map("live_mode")
+  isTest                   Boolean?         @map("is_test")
+  paymentTypeId            String?          @map("payment_type_id")
+  paymentMethodId          String?          @map("payment_method_id")
+  installments             Int?
+  disputeOpen              Boolean          @default(false) @map("dispute_open")
   /// 20261018: in_mediation · charged_back (disputa persistente; encerramento só com evidência válida e atual)
-  disputeKind       String?   @map("dispute_kind")
-  disputeOpenedAt   DateTime? @map("dispute_opened_at") @db.Timestamptz
-  disputeProviderUpdatedAt DateTime? @map("dispute_provider_updated_at") @db.Timestamptz
+  disputeKind              String?          @map("dispute_kind")
+  disputeOpenedAt          DateTime?        @map("dispute_opened_at") @db.Timestamptz
+  disputeProviderUpdatedAt DateTime?        @map("dispute_provider_updated_at") @db.Timestamptz
   /// 20261018: atualidade — início da consulta e `date_last_updated` do provedor; versão (cada gravação incrementa, trigger)
-  queriedAt         DateTime? @map("queried_at") @db.Timestamptz
-  providerUpdatedAt DateTime? @map("provider_updated_at") @db.Timestamptz
-  version           Int       @default(1)
-  firstSource       String    @map("first_source")
-  lastSource        String    @map("last_source")
-  observations      Int       @default(1)
-  firstObservedAt   DateTime  @default(now()) @map("first_observed_at") @db.Timestamptz
-  lastObservedAt    DateTime  @default(now()) @map("last_observed_at") @db.Timestamptz
-  session           CheckoutSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  payment           Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  queriedAt                DateTime?        @map("queried_at") @db.Timestamptz
+  providerUpdatedAt        DateTime?        @map("provider_updated_at") @db.Timestamptz
+  version                  Int              @default(1)
+  firstSource              String           @map("first_source")
+  lastSource               String           @map("last_source")
+  observations             Int              @default(1)
+  firstObservedAt          DateTime         @default(now()) @map("first_observed_at") @db.Timestamptz
+  lastObservedAt           DateTime         @default(now()) @map("last_observed_at") @db.Timestamptz
+  session                  CheckoutSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  order                    Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment                  Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@index([sessionId])
   @@index([orderId])
@@ -1293,29 +1295,29 @@ model ShippingRule {
 
 /// Separa custo interno (cost_cents) do que o cliente pagou (orders.shipping_cents).
 model Shipment {
-  id           String         @id @default(uuid()) @db.Uuid
-  orderId      String         @map("order_id") @db.Uuid
-  provider     String
-  serviceName  String         @map("service_name")
-  trackingCode String?        @map("tracking_code")
-  labelUrl     String?        @map("label_url")
-  costCents    Int?           @map("cost_cents")
-  status       ShipmentStatus @default(pending)
-  events       Json?
-  postedAt     DateTime?      @map("posted_at") @db.Timestamptz
-  deliveredAt  DateTime?      @map("delivered_at") @db.Timestamptz
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  id                  String                  @id @default(uuid()) @db.Uuid
+  orderId             String                  @map("order_id") @db.Uuid
+  provider            String
+  serviceName         String                  @map("service_name")
+  trackingCode        String?                 @map("tracking_code")
+  labelUrl            String?                 @map("label_url")
+  costCents           Int?                    @map("cost_cents")
+  status              ShipmentStatus          @default(pending)
+  events              Json?
+  postedAt            DateTime?               @map("posted_at") @db.Timestamptz
+  deliveredAt         DateTime?               @map("delivered_at") @db.Timestamptz
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz
   /// Etapa 25 — rastreamento: código do adapter (config/logistics.ts); NULL = sem rastreio automático
-  trackingProvider    String?   @map("tracking_provider")
+  trackingProvider    String?                 @map("tracking_provider")
   /// só URL vinda de provider confiável e validada (https + host permitido)
-  trackingUrl         String?   @map("tracking_url")
-  trackingSyncedAt    DateTime? @map("tracking_synced_at") @db.Timestamptz
-  trackingAttemptedAt DateTime? @map("tracking_attempted_at") @db.Timestamptz
+  trackingUrl         String?                 @map("tracking_url")
+  trackingSyncedAt    DateTime?               @map("tracking_synced_at") @db.Timestamptz
+  trackingAttemptedAt DateTime?               @map("tracking_attempted_at") @db.Timestamptz
   /// só o CÓDIGO do erro (nunca mensagem/payload do provider)
-  trackingError       String?   @map("tracking_error")
-  order        Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  trackingEvents ShipmentTrackingEvent[]
+  trackingError       String?                 @map("tracking_error")
+  order               Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  trackingEvents      ShipmentTrackingEvent[]
 
   @@index([orderId])
   @@map("shipments")
@@ -1323,37 +1325,37 @@ model Shipment {
 
 // ------------------------------------------------ ORÇAMENTOS
 model Quote {
-  id             String      @id @default(uuid()) @db.Uuid
-  number         BigInt      @unique @default(autoincrement())
-  customerId     String?     @map("customer_id") @db.Uuid
-  name           String
-  email          String
-  phone          String
-  company        String?
-  document       String?
-  zip            String?     @db.Char(8)
-  message        String?
-  status         QuoteStatus @default(new_)
-  source         QuoteSource @default(site)
-  kind           QuoteKind   @default(products)
-  discountCents  Int         @default(0) @map("discount_cents")
-  shippingCents  Int?        @map("shipping_cents")
-  totalCents     Int?        @map("total_cents")
+  id               String               @id @default(uuid()) @db.Uuid
+  number           BigInt               @unique @default(autoincrement())
+  customerId       String?              @map("customer_id") @db.Uuid
+  name             String
+  email            String
+  phone            String
+  company          String?
+  document         String?
+  zip              String?              @db.Char(8)
+  message          String?
+  status           QuoteStatus          @default(new_)
+  source           QuoteSource          @default(site)
+  kind             QuoteKind            @default(products)
+  discountCents    Int                  @default(0) @map("discount_cents")
+  shippingCents    Int?                 @map("shipping_cents")
+  totalCents       Int?                 @map("total_cents")
   /// R-102: foto dos valores APROVADOS pelo cliente (total, subtotal, desconto, frete, itens) — conferida na conversão
-  acceptedSnapshot Json?   @map("accepted_snapshot")
-  validUntil     DateTime?   @map("valid_until") @db.Timestamptz
-  adminNotes     String?     @map("admin_notes")
-  sentAt         DateTime?   @map("sent_at") @db.Timestamptz
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz
-  customer       Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  items          QuoteItem[]
-  convertedOrder Order?
-  issues         QuoteIssue[]
-  maintenance    QuoteMaintenance?
-  attachments    QuoteAttachment[]
-  accessCodes    CustomerAccessCode[]
-  supportCases   SupportCase[]
+  acceptedSnapshot Json?                @map("accepted_snapshot")
+  validUntil       DateTime?            @map("valid_until") @db.Timestamptz
+  adminNotes       String?              @map("admin_notes")
+  sentAt           DateTime?            @map("sent_at") @db.Timestamptz
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  customer         Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items            QuoteItem[]
+  convertedOrder   Order?
+  issues           QuoteIssue[]
+  maintenance      QuoteMaintenance?
+  attachments      QuoteAttachment[]
+  accessCodes      CustomerAccessCode[]
+  supportCases     SupportCase[]
 
   @@index([email])
   @@map("quotes")
@@ -1418,17 +1420,19 @@ model QuoteItem {
 
 // ------------------------------------------------ CANAIS DE VENDA
 model SalesChannel {
-  id               String               @id @default(uuid()) @db.Uuid
-  code             ChannelCode          @unique
+  id               String                @id @default(uuid()) @db.Uuid
+  code             ChannelCode           @unique
   name             String
-  isActive         Boolean              @default(true) @map("is_active")
+  isActive         Boolean               @default(true) @map("is_active")
   adapter          String?
   config           Json?
   /// Sincronização automática desligada no MVP (item 12). Ligar exige confirmação explícita.
-  syncPriceEnabled Boolean              @default(false) @map("sync_price_enabled")
-  syncStockEnabled Boolean              @default(false) @map("sync_stock_enabled")
+  syncPriceEnabled Boolean               @default(false) @map("sync_price_enabled")
+  syncStockEnabled Boolean               @default(false) @map("sync_stock_enabled")
   feeRules         ChannelFeeRule[]
   listings         MarketplaceListing[]
+  mlOrders         MarketplaceOrder[]
+  mlSyncState      MarketplaceSyncState?
   channelOrders    ChannelOrder[]
   prices           ChannelPrice[]
   orders           Order[]
@@ -1453,30 +1457,37 @@ model ChannelFeeRule {
 
 /// Anúncio externo. Dados EXTERNOS (preço/estoque do canal) nunca viram dado interno automaticamente.
 model MarketplaceListing {
-  id                      String        @id @default(uuid()) @db.Uuid
-  channelId               String        @map("channel_id") @db.Uuid
-  productId               String?       @map("product_id") @db.Uuid
-  offerId                 String?       @map("offer_id") @db.Uuid
-  externalId              String?       @map("external_id")
-  externalSku             String?       @map("external_sku")
-  externalTitle           String        @map("external_title")
-  externalPriceCents      Int?          @map("external_price_cents")
-  externalPromoPriceCents Int?          @map("external_promo_price_cents")
-  externalStock           Int?          @map("external_stock")
-  externalStatus          String?       @map("external_status")
-  skuMismatch             Boolean       @default(false) @map("sku_mismatch")
-  titleIncomplete         Boolean       @default(false) @map("title_incomplete")
-  needsReview             Boolean       @default(false) @map("needs_review")
-  stockPolicy             StockPolicy   @default(shared) @map("stock_policy")
-  stockOffset             Int           @default(0) @map("stock_offset")
-  lastSyncedAt            DateTime?     @map("last_synced_at") @db.Timestamptz
-  lastError               String?       @map("last_error")
+  id                      String                      @id @default(uuid()) @db.Uuid
+  channelId               String                      @map("channel_id") @db.Uuid
+  productId               String?                     @map("product_id") @db.Uuid
+  offerId                 String?                     @map("offer_id") @db.Uuid
+  externalId              String?                     @map("external_id")
+  externalSku             String?                     @map("external_sku")
+  externalTitle           String                      @map("external_title")
+  externalPriceCents      Int?                        @map("external_price_cents")
+  externalPromoPriceCents Int?                        @map("external_promo_price_cents")
+  externalStock           Int?                        @map("external_stock")
+  externalStatus          String?                     @map("external_status")
+  skuMismatch             Boolean                     @default(false) @map("sku_mismatch")
+  titleIncomplete         Boolean                     @default(false) @map("title_incomplete")
+  needsReview             Boolean                     @default(false) @map("needs_review")
+  stockPolicy             StockPolicy                 @default(shared) @map("stock_policy")
+  stockOffset             Int                         @default(0) @map("stock_offset")
+  lastSyncedAt            DateTime?                   @map("last_synced_at") @db.Timestamptz
+  lastError               String?                     @map("last_error")
   raw                     Json?
-  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz
-  channel                 SalesChannel  @relation(fields: [channelId], references: [id], onDelete: Restrict)
-  product                 Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
-  offer                   ProductOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  createdAt               DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
+  channel                 SalesChannel                @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  product                 Product?                    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  offer                   ProductOffer?               @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  /// Mercado Livre E1-b: dado EXTERNO do anúncio (logística, tipo, User Product, família) e variações
+  logisticType            String?                     @map("logistic_type")
+  listingType             String?                     @map("listing_type")
+  userProductId           String?                     @map("user_product_id")
+  familyId                String?                     @map("family_id")
+  hasVariations           Boolean                     @default(false) @map("has_variations")
+  variants                MarketplaceListingVariant[]
 
   @@unique([channelId, externalId])
   @@index([productId])
@@ -1498,6 +1509,7 @@ model ChannelOrder {
   channel         SalesChannel       @relation(fields: [channelId], references: [id], onDelete: Restrict)
   import          Import?            @relation(fields: [importId], references: [id], onDelete: SetNull)
   items           ChannelOrderItem[]
+  mlOrders        MarketplaceOrder[]
 
   @@unique([channelId, externalOrderId])
   @@index([orderedAt])
@@ -1670,20 +1682,20 @@ model ImportRow {
 
 /// Etapa 23C.2 — eventos de analytics do site (mínimo necessário; ver migration 20260923120000).
 model AnalyticsEvent {
-  id         String    @id @default(uuid()) @db.Uuid
-  eventId    String    @unique @map("event_id")
+  id         String   @id @default(uuid()) @db.Uuid
+  eventId    String   @unique @map("event_id")
   type       String
   origin     String
-  occurredAt DateTime  @default(now()) @map("occurred_at") @db.Timestamptz
-  sessionId  String?   @map("session_id") @db.Uuid
-  productId  String?   @map("product_id") @db.Uuid
-  offerId    String?   @map("offer_id") @db.Uuid
-  orderId    String?   @map("order_id") @db.Uuid
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz
+  sessionId  String?  @map("session_id") @db.Uuid
+  productId  String?  @map("product_id") @db.Uuid
+  offerId    String?  @map("offer_id") @db.Uuid
+  orderId    String?  @map("order_id") @db.Uuid
   quantity   Int?
-  channel    String    @default("site")
-  device     String    @default("unknown")
-  source     String    @default("unknown")
-  isBot      Boolean   @default(false) @map("is_bot")
+  channel    String   @default("site")
+  device     String   @default("unknown")
+  source     String   @default("unknown")
+  isBot      Boolean  @default(false) @map("is_bot")
   meta       Json?
 
   @@index([occurredAt])
@@ -1714,27 +1726,27 @@ model AiInterpretation {
 
 /// Etapa 23D.3B — acompanhamento humano de um item do Centro de Atenção (sem métricas).
 model AttentionItem {
-  attentionId         String    @id @map("attention_id")
+  attentionId         String           @id @map("attention_id")
   family              String
-  productId           String?   @map("product_id") @db.Uuid
+  productId           String?          @map("product_id") @db.Uuid
   channel             String?
-  state               String    @default("aberto")
-  firstDetectedAt     DateTime  @map("first_detected_at") @db.Timestamptz
-  lastDetectedAt      DateTime  @map("last_detected_at") @db.Timestamptz
-  lastObservedDay     DateTime  @map("last_observed_day") @db.Date
-  observedDays        Int       @default(1) @map("observed_days")
-  signalTypes         String[]  @map("signal_types")
-  lastPriority        String    @map("last_priority")
-  resolutionSignature Json?     @map("resolution_signature")
-  newEvidenceAt       DateTime? @map("new_evidence_at") @db.Timestamptz
-  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz
-  ignoredAt           DateTime? @map("ignored_at") @db.Timestamptz
-  seenAt              DateTime? @map("seen_at") @db.Timestamptz
-  seenBy              String?   @map("seen_by") @db.Uuid
-  updatedBy           String?   @map("updated_by") @db.Uuid
-  version             Int       @default(1)
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  state               String           @default("aberto")
+  firstDetectedAt     DateTime         @map("first_detected_at") @db.Timestamptz
+  lastDetectedAt      DateTime         @map("last_detected_at") @db.Timestamptz
+  lastObservedDay     DateTime         @map("last_observed_day") @db.Date
+  observedDays        Int              @default(1) @map("observed_days")
+  signalTypes         String[]         @map("signal_types")
+  lastPriority        String           @map("last_priority")
+  resolutionSignature Json?            @map("resolution_signature")
+  newEvidenceAt       DateTime?        @map("new_evidence_at") @db.Timestamptz
+  resolvedAt          DateTime?        @map("resolved_at") @db.Timestamptz
+  ignoredAt           DateTime?        @map("ignored_at") @db.Timestamptz
+  seenAt              DateTime?        @map("seen_at") @db.Timestamptz
+  seenBy              String?          @map("seen_by") @db.Uuid
+  updatedBy           String?          @map("updated_by") @db.Uuid
+  version             Int              @default(1)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime         @default(now()) @map("updated_at") @db.Timestamptz
   events              AttentionEvent[]
 
   @@map("attention_items")
@@ -1771,23 +1783,23 @@ model CustomerSession {
 
 /// Código de uso único (confirmação de e-mail, redefinição de senha, consulta de pedido ou de orçamento sem conta). Só o HMAC do código.
 model CustomerAccessCode {
-  id          String    @id @default(uuid()) @db.Uuid
-  email       String
-  purpose     String
-  orderId     String?   @map("order_id") @db.Uuid
+  id                  String    @id @default(uuid()) @db.Uuid
+  email               String
+  purpose             String
+  orderId             String?   @map("order_id") @db.Uuid
   /// quote_access (SEC-01): o código só vale para este orçamento
-  quoteId     String?   @map("quote_id") @db.Uuid
-  codeHash    String    @map("code_hash") @db.Char(64)
+  quoteId             String?   @map("quote_id") @db.Uuid
+  codeHash            String    @map("code_hash") @db.Char(64)
   /// verify_email: SHA-256 do token do navegador que provou a senha (cookie httpOnly)
-  bindingHash String?   @map("binding_hash") @db.Char(64)
+  bindingHash         String?   @map("binding_hash") @db.Char(64)
   /// verify_email: Argon2id da senha escolhida nesse navegador; aplicada só ao confirmar (zerada ao consumir)
-  pendingPasswordHash String? @map("pending_password_hash")
-  attempts    Int       @default(0)
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
-  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  order       Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  quote       Quote?    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  pendingPasswordHash String?   @map("pending_password_hash")
+  attempts            Int       @default(0)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz
+  consumedAt          DateTime? @map("consumed_at") @db.Timestamptz
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  order               Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quote               Quote?    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([email, purpose, createdAt])
   @@index([quoteId])
@@ -1832,20 +1844,20 @@ model AccessCodeVerifyMark {
 /// Solicitação de pós-venda do cliente (24B.3): cancelamento ou devolução. Solicitação ≠ decisão ≠ efeito — nada aqui
 /// estorna, cancela envio, mexe em estoque ou em nota. Histórico em audit_logs. `internalNote` nunca vai ao cliente.
 model AfterSalesRequest {
-  id           String    @id @default(uuid()) @db.Uuid
-  orderId      String    @map("order_id") @db.Uuid
-  customerId   String    @map("customer_id") @db.Uuid
+  id           String                 @id @default(uuid()) @db.Uuid
+  orderId      String                 @map("order_id") @db.Uuid
+  customerId   String                 @map("customer_id") @db.Uuid
   type         String
-  status       String    @default("open")
+  status       String                 @default("open")
   reason       String
   details      String?
-  internalNote String?   @map("internal_note")
-  version      Int       @default(1)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz
-  order        Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  customer     Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  internalNote String?                @map("internal_note")
+  version      Int                    @default(1)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime               @default(now()) @map("updated_at") @db.Timestamptz
+  resolvedAt   DateTime?              @map("resolved_at") @db.Timestamptz
+  order        Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customer     Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
   returnCase   ReturnCase?
   attachments  AfterSalesAttachment[]
   refunds      PaymentRefund[]
@@ -1859,20 +1871,20 @@ model AfterSalesRequest {
 /// aprovada (1 por solicitação). Não gera etiqueta, estorno nem estoque por si. Estados: authorized → in_transit →
 /// received → inspecting → resolved; cancelled. Transições em config/returns.ts.
 model ReturnCase {
-  id                  String    @id @default(uuid()) @db.Uuid
-  orderId             String    @map("order_id") @db.Uuid
-  afterSalesRequestId String    @unique @map("after_sales_request_id") @db.Uuid
-  customerId          String    @map("customer_id") @db.Uuid
-  status              String    @default("authorized")
-  authorizedBy        String?   @map("authorized_by") @db.Uuid
-  authorizedAt        DateTime  @default(now()) @map("authorized_at") @db.Timestamptz
-  receivedBy          String?   @map("received_by") @db.Uuid
-  receivedAt          DateTime? @map("received_at") @db.Timestamptz
-  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz
-  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz
-  version             Int       @default(1)
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  id                  String            @id @default(uuid()) @db.Uuid
+  orderId             String            @map("order_id") @db.Uuid
+  afterSalesRequestId String            @unique @map("after_sales_request_id") @db.Uuid
+  customerId          String            @map("customer_id") @db.Uuid
+  status              String            @default("authorized")
+  authorizedBy        String?           @map("authorized_by") @db.Uuid
+  authorizedAt        DateTime          @default(now()) @map("authorized_at") @db.Timestamptz
+  receivedBy          String?           @map("received_by") @db.Uuid
+  receivedAt          DateTime?         @map("received_at") @db.Timestamptz
+  resolvedAt          DateTime?         @map("resolved_at") @db.Timestamptz
+  cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz
+  version             Int               @default(1)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime          @default(now()) @map("updated_at") @db.Timestamptz
   order               Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
   request             AfterSalesRequest @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
   customer            Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -1887,19 +1899,19 @@ model ReturnCase {
 
 /// Item devolvido — quantidade na MESMA unidade de order_items.quantity (pacotes ou unidades).
 model ReturnItem {
-  id               String    @id @default(uuid()) @db.Uuid
-  returnCaseId     String    @map("return_case_id") @db.Uuid
-  orderItemId      String    @map("order_item_id") @db.Uuid
-  quantityExpected Int       @map("quantity_expected")
+  id               String               @id @default(uuid()) @db.Uuid
+  returnCaseId     String               @map("return_case_id") @db.Uuid
+  orderItemId      String               @map("order_item_id") @db.Uuid
+  quantityExpected Int                  @map("quantity_expected")
   /// NULL = ainda não recebido; divergência registrada como veio
-  quantityReceived Int?      @map("quantity_received")
+  quantityReceived Int?                 @map("quantity_received")
   condition        String?
   /// nota INTERNA — nunca vai para o cliente
-  internalNote     String?   @map("internal_note")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  returnCase       ReturnCase @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
-  orderItem        OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  internalNote     String?              @map("internal_note")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime             @default(now()) @map("updated_at") @db.Timestamptz
+  returnCase       ReturnCase           @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  orderItem        OrderItem            @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   decisions        ReturnItemDecision[]
 
   @@unique([returnCaseId, orderItemId])
@@ -1910,15 +1922,15 @@ model ReturnItem {
 /// Decisão de estoque (ledger). restock/quarantine_release → 1 movimento `return_` (vendável); quarantine/damaged/
 /// quarantine_discard → nenhum movimento. Recebido sem decisão = análise necessária.
 model ReturnItemDecision {
-  id                  String    @id @default(uuid()) @db.Uuid
-  returnItemId        String    @map("return_item_id") @db.Uuid
+  id                  String             @id @default(uuid()) @db.Uuid
+  returnItemId        String             @map("return_item_id") @db.Uuid
   kind                String
   quantity            Int
-  inventoryMovementId String?   @map("inventory_movement_id") @db.Uuid
+  inventoryMovementId String?            @map("inventory_movement_id") @db.Uuid
   note                String?
-  decidedBy           String?   @map("decided_by") @db.Uuid
-  idempotencyKey      String    @unique @map("idempotency_key")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  decidedBy           String?            @map("decided_by") @db.Uuid
+  idempotencyKey      String             @unique @map("idempotency_key")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
   returnItem          ReturnItem         @relation(fields: [returnItemId], references: [id], onDelete: Restrict)
   movement            InventoryMovement? @relation(fields: [inventoryMovementId], references: [id], onDelete: Restrict)
 
@@ -1928,27 +1940,27 @@ model ReturnItemDecision {
 
 /// Envio REVERSO (separado de shipments). Etiqueta em armazenamento privado. No máximo 1 vivo por devolução.
 model ReturnShipment {
-  id                  String    @id @default(uuid()) @db.Uuid
-  returnCaseId        String    @map("return_case_id") @db.Uuid
+  id                  String                  @id @default(uuid()) @db.Uuid
+  returnCaseId        String                  @map("return_case_id") @db.Uuid
   provider            String
-  serviceName         String?   @map("service_name")
-  trackingCode        String?   @map("tracking_code")
-  trackingUrl         String?   @map("tracking_url")
-  externalId          String?   @map("external_id")
-  labelStorageKey     String?   @unique @map("label_storage_key")
-  labelContentType    String?   @map("label_content_type")
-  status              String    @default("label_created")
+  serviceName         String?                 @map("service_name")
+  trackingCode        String?                 @map("tracking_code")
+  trackingUrl         String?                 @map("tracking_url")
+  externalId          String?                 @map("external_id")
+  labelStorageKey     String?                 @unique @map("label_storage_key")
+  labelContentType    String?                 @map("label_content_type")
+  status              String                  @default("label_created")
   source              String
-  idempotencyKey      String    @unique @map("idempotency_key")
-  expiresAt           DateTime? @map("expires_at") @db.Timestamptz
-  trackingProvider    String?   @map("tracking_provider")
-  trackingSyncedAt    DateTime? @map("tracking_synced_at") @db.Timestamptz
-  trackingAttemptedAt DateTime? @map("tracking_attempted_at") @db.Timestamptz
-  trackingError       String?   @map("tracking_error")
-  createdBy           String?   @map("created_by") @db.Uuid
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  returnCase          ReturnCase @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  idempotencyKey      String                  @unique @map("idempotency_key")
+  expiresAt           DateTime?               @map("expires_at") @db.Timestamptz
+  trackingProvider    String?                 @map("tracking_provider")
+  trackingSyncedAt    DateTime?               @map("tracking_synced_at") @db.Timestamptz
+  trackingAttemptedAt DateTime?               @map("tracking_attempted_at") @db.Timestamptz
+  trackingError       String?                 @map("tracking_error")
+  createdBy           String?                 @map("created_by") @db.Uuid
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                @default(now()) @map("updated_at") @db.Timestamptz
+  returnCase          ReturnCase              @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
   trackingEvents      ShipmentTrackingEvent[]
 
   @@map("return_shipments")
@@ -1956,17 +1968,17 @@ model ReturnShipment {
 
 /// Evento de rastreio NORMALIZADO (envio original OU reverso — exatamente um). Sem payload bruto.
 model ShipmentTrackingEvent {
-  id               String    @id @default(uuid()) @db.Uuid
-  shipmentId       String?   @map("shipment_id") @db.Uuid
-  returnShipmentId String?   @map("return_shipment_id") @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
+  shipmentId       String?         @map("shipment_id") @db.Uuid
+  returnShipmentId String?         @map("return_shipment_id") @db.Uuid
   status           String
-  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz
+  occurredAt       DateTime        @map("occurred_at") @db.Timestamptz
   description      String?
   location         String?
-  providerEventId  String?   @map("provider_event_id")
-  dedupeKey        String    @map("dedupe_key")
+  providerEventId  String?         @map("provider_event_id")
+  dedupeKey        String          @map("dedupe_key")
   source           String
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
   shipment         Shipment?       @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
   returnShipment   ReturnShipment? @relation(fields: [returnShipmentId], references: [id], onDelete: Restrict)
 
@@ -1975,46 +1987,46 @@ model ShipmentTrackingEvent {
 
 /// Estorno (ledger por valor). Teto = pago − estornos vivos (serviço sob FOR UPDATE + trigger). Sem gateway → manual_pending.
 model PaymentRefund {
-  id                  String    @id @default(uuid()) @db.Uuid
-  paymentId           String    @map("payment_id") @db.Uuid
-  orderId             String    @map("order_id") @db.Uuid
-  afterSalesRequestId String?   @map("after_sales_request_id") @db.Uuid
-  returnCaseId        String?   @map("return_case_id") @db.Uuid
-  amountCents         Int       @map("amount_cents")
+  id                     String             @id @default(uuid()) @db.Uuid
+  paymentId              String             @map("payment_id") @db.Uuid
+  orderId                String             @map("order_id") @db.Uuid
+  afterSalesRequestId    String?            @map("after_sales_request_id") @db.Uuid
+  returnCaseId           String?            @map("return_case_id") @db.Uuid
+  amountCents            Int                @map("amount_cents")
   /// processing · succeeded · failed (evidência de NÃO executado) · manual_pending · unknown (26C.3: resultado desconhecido — valor reservado)
-  status              String
-  mode                String
-  reason              String
-  idempotencyKey      String    @unique @map("idempotency_key")
+  status                 String
+  mode                   String
+  reason                 String
+  idempotencyKey         String             @unique @map("idempotency_key")
   /// legado (Etapa 25): id do PAGAMENTO no gateway. O id do ESTORNO no gateway é `providerRefundId` (26C.3).
-  externalId          String?   @map("external_id")
-  failureCode         String?   @map("failure_code")
-  providerRefundId    String?   @map("provider_refund_id")
-  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
-  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
-  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
-  lastReconcileCode   String?   @map("last_reconcile_code")
-  requestedBy         String?   @map("requested_by") @db.Uuid
-  confirmedBy         String?   @map("confirmed_by") @db.Uuid
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  completedAt         DateTime? @map("completed_at") @db.Timestamptz
+  externalId             String?            @map("external_id")
+  failureCode            String?            @map("failure_code")
+  providerRefundId       String?            @map("provider_refund_id")
+  reconcileAttempts      Int                @default(0) @map("reconcile_attempts")
+  lastReconciledAt       DateTime?          @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt        DateTime?          @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode      String?            @map("last_reconcile_code")
+  requestedBy            String?            @map("requested_by") @db.Uuid
+  confirmedBy            String?            @map("confirmed_by") @db.Uuid
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime           @default(now()) @map("updated_at") @db.Timestamptz
+  completedAt            DateTime?          @map("completed_at") @db.Timestamptz
   /// R-38: efeitos do estorno CONCLUÍDO (pagamento/pedido/estoque/cancelamento) aplicados. `succeeded` + nulo = obrigação pendente
-  effectsAppliedAt    DateTime? @map("effects_applied_at") @db.Timestamptz
+  effectsAppliedAt       DateTime?          @map("effects_applied_at") @db.Timestamptz
   /// R-38: motivo de revisão operacional (legado ambíguo, associação antiga por valor, conflito de id do gateway)
-  reviewReason        String?   @map("review_reason")
+  reviewReason           String?            @map("review_reason")
   /// R-38: status ORIGINAL de uma linha legada reclassificada (proveniência; nunca reescrito depois)
-  legacyStatus        String?   @map("legacy_status")
+  legacyStatus           String?            @map("legacy_status")
   /// R-38 (2ª revisão): id do gateway atribuído pela conciliação ANTIGA (valor/data) — evidência histórica, NÃO identidade
-  legacyProviderRefundId String? @map("legacy_provider_refund_id")
+  legacyProviderRefundId String?            @map("legacy_provider_refund_id")
   /// R-38 (3ª revisão): valor que o GATEWAY informou para o id deste estorno (separado do solicitado; divergência = revisão)
-  providerAmountCents    Int?    @map("provider_amount_cents")
+  providerAmountCents    Int?               @map("provider_amount_cents")
   /// R-38 (3ª revisão): proveniência durável do `providerRefundId` — só 'post_response' (resposta ao NOSSO POST); CHECK no banco
-  providerRefundIdSource String? @map("provider_refund_id_source")
-  payment             Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
-  returnCase          ReturnCase?        @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  providerRefundIdSource String?            @map("provider_refund_id_source")
+  payment                Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  order                  Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  request                AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
+  returnCase             ReturnCase?        @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
 
   @@unique([paymentId, providerRefundId], map: "payment_refunds_provider_refund_uq")
   @@index([paymentId])
@@ -2024,13 +2036,13 @@ model PaymentRefund {
 
 /// Foto enviada pelo cliente para a PRÓPRIA solicitação (armazenamento privado; leitura só pelo servidor).
 model AfterSalesAttachment {
-  id                  String   @id @default(uuid()) @db.Uuid
-  afterSalesRequestId String   @map("after_sales_request_id") @db.Uuid
-  customerId          String   @map("customer_id") @db.Uuid
-  storageKey          String   @unique @map("storage_key")
-  contentType         String   @map("content_type")
-  sizeBytes           Int      @map("size_bytes")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id                  String            @id @default(uuid()) @db.Uuid
+  afterSalesRequestId String            @map("after_sales_request_id") @db.Uuid
+  customerId          String            @map("customer_id") @db.Uuid
+  storageKey          String            @unique @map("storage_key")
+  contentType         String            @map("content_type")
+  sizeBytes           Int               @map("size_bytes")
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz
   request             AfterSalesRequest @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
   customer            Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
 
@@ -2056,61 +2068,62 @@ model OrderDocument {
   @@index([orderId])
   @@map("order_documents")
 }
+
 // ------------------------------------------------ ATENDIMENTO (Etapa 26) — comunicação, NUNCA fonte de verdade operacional
 /// Atendimento do cliente. Vínculos opcionais (pedido/solicitação/devolução/orçamento) resolvidos e validados NO SERVIDOR.
 /// Nenhuma mudança aqui altera pedido, devolução, estorno ou orçamento. Estados em config/support.ts.
 model SupportCase {
-  id                    String    @id @default(uuid()) @db.Uuid
+  id                     String              @id @default(uuid()) @db.Uuid
   /// número público (URL do cliente) — o cliente nunca vê o UUID
-  number                BigInt    @unique @default(autoincrement())
-  customerId            String    @map("customer_id") @db.Uuid
-  category              String
+  number                 BigInt              @unique @default(autoincrement())
+  customerId             String              @map("customer_id") @db.Uuid
+  category               String
   /// gerado pelo servidor a partir da categoria + contexto (sem texto livre do cliente)
-  subject               String
-  status                String    @default("waiting_staff")
-  priority              String    @default("normal")
-  origin                String    @default("account")
-  orderId               String?   @map("order_id") @db.Uuid
-  afterSalesRequestId   String?   @map("after_sales_request_id") @db.Uuid
-  returnCaseId          String?   @map("return_case_id") @db.Uuid
+  subject                String
+  status                 String              @default("waiting_staff")
+  priority               String              @default("normal")
+  origin                 String              @default("account")
+  orderId                String?             @map("order_id") @db.Uuid
+  afterSalesRequestId    String?             @map("after_sales_request_id") @db.Uuid
+  returnCaseId           String?             @map("return_case_id") @db.Uuid
   /// previsto para manutenção/orçamento (sem fluxo de vínculo nesta etapa)
-  quoteId               String?   @map("quote_id") @db.Uuid
+  quoteId                String?             @map("quote_id") @db.Uuid
   /// "Tire sua dúvida sobre este produto": produto da dúvida (só com origin = 'product' — CHECK support_cases_product_chk)
-  productId             String?   @map("product_id") @db.Uuid
-  assignedToId          String?   @map("assigned_to_id") @db.Uuid
+  productId              String?             @map("product_id") @db.Uuid
+  assignedToId           String?             @map("assigned_to_id") @db.Uuid
   /// idempotência da criação (clique duplo/retry devolvem o mesmo caso)
-  createKey             String?   @map("create_key")
-  lastMessageAt         DateTime  @default(now()) @map("last_message_at") @db.Timestamptz
-  lastCustomerMessageAt DateTime? @map("last_customer_message_at") @db.Timestamptz
-  lastStaffMessageAt    DateTime? @map("last_staff_message_at") @db.Timestamptz
-  firstStaffReplyAt     DateTime? @map("first_staff_reply_at") @db.Timestamptz
-  customerLastReadAt    DateTime? @map("customer_last_read_at") @db.Timestamptz
-  staffLastReadAt       DateTime? @map("staff_last_read_at") @db.Timestamptz
-  resolvedAt            DateTime? @map("resolved_at") @db.Timestamptz
-  reopenedCount         Int       @default(0) @map("reopened_count")
+  createKey              String?             @map("create_key")
+  lastMessageAt          DateTime            @default(now()) @map("last_message_at") @db.Timestamptz
+  lastCustomerMessageAt  DateTime?           @map("last_customer_message_at") @db.Timestamptz
+  lastStaffMessageAt     DateTime?           @map("last_staff_message_at") @db.Timestamptz
+  firstStaffReplyAt      DateTime?           @map("first_staff_reply_at") @db.Timestamptz
+  customerLastReadAt     DateTime?           @map("customer_last_read_at") @db.Timestamptz
+  staffLastReadAt        DateTime?           @map("staff_last_read_at") @db.Timestamptz
+  resolvedAt             DateTime?           @map("resolved_at") @db.Timestamptz
+  reopenedCount          Int                 @default(0) @map("reopened_count")
   /// 26A.2: tipo da conversa (question/problem/complaint). NULL = caso anterior à 26A (não inventado).
-  intent                String?
+  intent                 String?
   /// 26A.2: desde quando a EQUIPE deve resposta (só em waiting_staff; NULL fora dele). Relógio da prioridade.
-  waitingSince          DateTime? @map("waiting_since") @db.Timestamptz
+  waitingSince           DateTime?           @map("waiting_since") @db.Timestamptz
   /// 26A.2: elevação MANUAL (só sobe; a prioridade calculada continua existindo). Motivo curto + quem/quando.
-  priorityOverride       String?   @map("priority_override")
-  priorityOverrideReason String?   @map("priority_override_reason")
-  priorityOverrideById   String?   @map("priority_override_by_id") @db.Uuid
-  priorityOverrideAt     DateTime? @map("priority_override_at") @db.Timestamptz
-  version               Int       @default(1)
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-  customer              Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  order                 Order?             @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  afterSalesRequest     AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
-  returnCase            ReturnCase?        @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
-  quote                 Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  product               Product?           @relation(fields: [productId], references: [id], onDelete: Restrict)
-  assignedTo            User?              @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  priorityOverrideBy    User?              @relation("SupportEscalatedBy", fields: [priorityOverrideById], references: [id], onDelete: SetNull)
-  messages              SupportMessage[]
-  productQuestions      ProductQuestion[]
-  attachments           SupportAttachment[]
+  priorityOverride       String?             @map("priority_override")
+  priorityOverrideReason String?             @map("priority_override_reason")
+  priorityOverrideById   String?             @map("priority_override_by_id") @db.Uuid
+  priorityOverrideAt     DateTime?           @map("priority_override_at") @db.Timestamptz
+  version                Int                 @default(1)
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime            @default(now()) @map("updated_at") @db.Timestamptz
+  customer               Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order                  Order?              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  afterSalesRequest      AfterSalesRequest?  @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
+  returnCase             ReturnCase?         @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
+  quote                  Quote?              @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  product                Product?            @relation(fields: [productId], references: [id], onDelete: Restrict)
+  assignedTo             User?               @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  priorityOverrideBy     User?               @relation("SupportEscalatedBy", fields: [priorityOverrideById], references: [id], onDelete: SetNull)
+  messages               SupportMessage[]
+  productQuestions       ProductQuestion[]
+  attachments            SupportAttachment[]
 
   @@unique([customerId, createKey])
   @@index([customerId, lastMessageAt])
@@ -2124,20 +2137,20 @@ model SupportCase {
 
 /// Mensagem do atendimento. `internal` = nota interna (só equipe; nunca cliente, e-mail, analytics). Imutável.
 model SupportMessage {
-  id               String    @id @default(uuid()) @db.Uuid
-  caseId           String    @map("case_id") @db.Uuid
-  authorType       String    @map("author_type")
-  authorUserId     String?   @map("author_user_id") @db.Uuid
-  visibility       String    @default("public")
-  body             String
+  id           String              @id @default(uuid()) @db.Uuid
+  caseId       String              @map("case_id") @db.Uuid
+  authorType   String              @map("author_type")
+  authorUserId String?             @map("author_user_id") @db.Uuid
+  visibility   String              @default("public")
+  body         String
   /// evento de sistema útil (ex.: reaberto) — texto vem de config, não do usuário
-  systemCode       String?   @map("system_code")
+  systemCode   String?             @map("system_code")
   /// idempotência por ação (clique duplo/retry/timeout)
-  clientKey        String?   @map("client_key")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  case             SupportCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
-  authorUser       User?       @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
-  attachments      SupportAttachment[]
+  clientKey    String?             @map("client_key")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  case         SupportCase         @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  authorUser   User?               @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  attachments  SupportAttachment[]
 
   @@unique([caseId, clientKey])
   @@index([caseId, createdAt])
@@ -2146,15 +2159,15 @@ model SupportMessage {
 
 /// Anexo do atendimento — arquivo em armazenamento PRIVADO (chave gerada no servidor); leitura só pelo servidor.
 model SupportAttachment {
-  id          String   @id @default(uuid()) @db.Uuid
-  caseId      String   @map("case_id") @db.Uuid
-  messageId   String   @map("message_id") @db.Uuid
-  storageKey  String   @unique @map("storage_key")
-  contentType String   @map("content_type")
-  sizeBytes   Int      @map("size_bytes")
+  id          String         @id @default(uuid()) @db.Uuid
+  caseId      String         @map("case_id") @db.Uuid
+  messageId   String         @map("message_id") @db.Uuid
+  storageKey  String         @unique @map("storage_key")
+  contentType String         @map("content_type")
+  sizeBytes   Int            @map("size_bytes")
   /// nome para EXIBIÇÃO (saneado); nunca vira caminho nem cabeçalho
-  fileName    String   @map("file_name")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  fileName    String         @map("file_name")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   case        SupportCase    @relation(fields: [caseId], references: [id], onDelete: Restrict)
   message     SupportMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
 
@@ -2165,22 +2178,22 @@ model SupportAttachment {
 
 /// Log de ENTREGA de notificação (≠ mensagem): pendente/enviada/falhou. Sem destinatário nem conteúdo gravados.
 model NotificationDelivery {
-  id          String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
   /// idempotência: um envio por evento (ex.: support.reply.staff:<messageId>)
-  eventKey    String    @unique @map("event_key")
-  channel     String    @default("email")
-  template    String
-  entityType  String    @map("entity_type")
-  entityId    String    @map("entity_id") @db.Uuid
-  status      String    @default("pending")
-  attempts    Int       @default(0)
-  provider    String?
+  eventKey      String    @unique @map("event_key")
+  channel       String    @default("email")
+  template      String
+  entityType    String    @map("entity_type")
+  entityId      String    @map("entity_id") @db.Uuid
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  provider      String?
   /// só o CÓDIGO do erro (nunca mensagem/payload)
-  lastError   String?   @map("last_error")
-  sentAt      DateTime? @map("sent_at") @db.Timestamptz
-  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  lastError     String?   @map("last_error")
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz
 
   @@index([entityType, entityId])
   @@index([status, nextAttemptAt])
@@ -2222,23 +2235,22 @@ model PaymentProviderConfirmation {
   @@map("payment_provider_confirmations")
 }
 
-
 // ------------------------------------------------ LGPD, PR-L2 (docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md §14.6)
 /// Lápide de um titular anonimizado — SEM dado pessoal em claro (ids, e-mail anonimizado aleatório, chaves dos arquivos apagados).
 /// `subjectRef` = HMAC do e-mail real com a chave do servidor (16 hex): só "já anonimizado" e auditoria; NÃO vai para a lista de fora.
 /// `exportedAt` nulo = a lista de fora está velha (a prontidão bloqueia). `reappliedAt` = veio da lista de fora num banco restaurado.
 model PrivacyTombstone {
-  id           String    @id @db.Uuid
-  customerId   String?   @unique @map("customer_id") @db.Uuid
-  anonEmail    String    @map("anon_email")
-  subjectRef   String?   @map("subject_ref") @db.Char(16)
-  quoteIds     String[]  @default([]) @map("quote_ids") @db.Uuid
-  orderIds     String[]  @default([]) @map("order_ids") @db.Uuid
-  fileKeys     String[]  @default([]) @map("file_keys")
-  filesPending String[]  @default([]) @map("files_pending")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  exportedAt   DateTime? @map("exported_at") @db.Timestamptz
-  reappliedAt  DateTime? @map("reapplied_at") @db.Timestamptz
+  id           String              @id @db.Uuid
+  customerId   String?             @unique @map("customer_id") @db.Uuid
+  anonEmail    String              @map("anon_email")
+  subjectRef   String?             @map("subject_ref") @db.Char(16)
+  quoteIds     String[]            @default([]) @map("quote_ids") @db.Uuid
+  orderIds     String[]            @default([]) @map("order_ids") @db.Uuid
+  fileKeys     String[]            @default([]) @map("file_keys")
+  filesPending String[]            @default([]) @map("files_pending")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  exportedAt   DateTime?           @map("exported_at") @db.Timestamptz
+  reappliedAt  DateTime?           @map("reapplied_at") @db.Timestamptz
   couponMarks  CouponSubjectMark[]
 
   @@index([subjectRef])
@@ -2431,26 +2443,26 @@ model PortfolioMedia {
 /// PERGUNTA PÚBLICA sobre um produto (PR 2 — docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §3.2). Só aparece na loja com
 /// status 'published' (CHECK: exige resposta). Sem nome de quem perguntou na loja. Regras no SQL da migration 20261031100000_product_questions.
 model ProductQuestion {
-  id            String    @id @default(uuid()) @db.Uuid
-  number        BigInt    @unique @default(autoincrement())
-  productId     String    @map("product_id") @db.Uuid
+  id            String       @id @default(uuid()) @db.Uuid
+  number        BigInt       @unique @default(autoincrement())
+  productId     String       @map("product_id") @db.Uuid
   /// NULL depois da exclusão/anonimização da conta (a pergunta publicada fica, sem vínculo — D-8)
-  customerId    String?   @map("customer_id") @db.Uuid
+  customerId    String?      @map("customer_id") @db.Uuid
   body          String
-  status        String    @default("pending")
-  answerBody    String?   @map("answer_body")
-  answeredById  String?   @map("answered_by_id") @db.Uuid
-  answeredAt    DateTime? @map("answered_at") @db.Timestamptz
-  publishedAt   DateTime? @map("published_at") @db.Timestamptz
-  rejectReason  String?   @map("reject_reason")
+  status        String       @default("pending")
+  answerBody    String?      @map("answer_body")
+  answeredById  String?      @map("answered_by_id") @db.Uuid
+  answeredAt    DateTime?    @map("answered_at") @db.Timestamptz
+  publishedAt   DateTime?    @map("published_at") @db.Timestamptz
+  rejectReason  String?      @map("reject_reason")
   /// quando saiu de 'pending' (publicar, recusar, levar ao particular, tirar da loja): base do prazo de guarda (§6)
-  decidedAt     DateTime? @map("decided_at") @db.Timestamptz
+  decidedAt     DateTime?    @map("decided_at") @db.Timestamptz
   /// "Responder em particular": a conversa do Atendimento que nasceu desta pergunta
-  supportCaseId String?   @map("support_case_id") @db.Uuid
-  createKey     String    @map("create_key") @db.Uuid
-  version       Int       @default(1)
-  createdAt     DateTime  @map("created_at") @db.Timestamptz
-  updatedAt     DateTime  @map("updated_at") @db.Timestamptz
+  supportCaseId String?      @map("support_case_id") @db.Uuid
+  createKey     String       @map("create_key") @db.Uuid
+  version       Int          @default(1)
+  createdAt     DateTime     @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @map("updated_at") @db.Timestamptz
   product       Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
   customer      Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   answeredBy    User?        @relation("ProductQuestionAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
@@ -2545,4 +2557,107 @@ model PickupHandoff {
   highValueBy          User?     @relation("PickupHighValueBy", fields: [highValueConfirmedBy], references: [id], onDelete: Restrict)
 
   @@map("pickup_handoffs")
+}
+
+/// Mercado Livre E1-b (MERCADO_LIVRE_INTEGRACAO.md §6.3): variação do anúncio (ou a "única", variation_key vazio). Dado EXTERNO.
+model MarketplaceListingVariant {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  listingId            String                 @map("listing_id") @db.Uuid
+  externalVariationId  String?                @map("external_variation_id")
+  variationKey         String                 @map("variation_key")
+  userProductId        String?                @map("user_product_id")
+  sellerSku            String?                @map("seller_sku")
+  sellerCustomField    String?                @map("seller_custom_field")
+  skuMismatch          Boolean                @default(false) @map("sku_mismatch")
+  attributesLabel      String?                @map("attributes_label")
+  externalPriceCents   Int?                   @map("external_price_cents")
+  externalStock        Int?                   @map("external_stock")
+  externalStockIsExact Boolean?               @map("external_stock_is_exact")
+  logisticType         String?                @map("logistic_type")
+  stockLocations       Json?                  @map("stock_locations")
+  productId            String?                @map("product_id") @db.Uuid
+  offerId              String?                @map("offer_id") @db.Uuid
+  needsReview          Boolean                @default(true) @map("needs_review")
+  lastSyncedAt         DateTime?              @map("last_synced_at") @db.Timestamptz
+  rawMin               Json?                  @map("raw_min")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  listing              MarketplaceListing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  product              Product?               @relation(fields: [productId], references: [id], onDelete: SetNull)
+  offer                ProductOffer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  orderItems           MarketplaceOrderItem[]
+
+  @@unique([listingId, variationKey])
+  @@index([productId])
+  @@index([sellerSku])
+  @@map("marketplace_listing_variants")
+}
+
+/// Mercado Livre E1-b (§6.3, §5.8): ESPELHO do pedido do ML. Dinheiro em centavos; null = desconhecido (nunca zero). Não é pedido da loja.
+model MarketplaceOrder {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  channelId           String                 @map("channel_id") @db.Uuid
+  externalOrderId     String                 @map("external_order_id")
+  packId              String?                @map("pack_id")
+  status              String
+  statusDetail        String?                @map("status_detail")
+  shippingId          String?                @map("shipping_id")
+  logisticType        String?                @map("logistic_type")
+  /// LGPD (§5.7): lista FECHADA — id e apelido do comprador no ML; nada de nome, documento, telefone, e-mail ou endereço
+  buyerRef            Json?                  @map("buyer_ref")
+  itemsGrossCents     Int?                   @map("items_gross_cents")
+  buyerShippingCents  Int?                   @map("buyer_shipping_cents")
+  sellerShippingCents Int?                   @map("seller_shipping_cents")
+  refundedCents       Int?                   @map("refunded_cents")
+  discounts           Json?
+  settlementStatus    String                 @default("unknown") @map("settlement_status")
+  tags                String[]               @default([])
+  orderedAt           DateTime               @map("ordered_at") @db.Timestamptz
+  paidAt              DateTime?              @map("paid_at") @db.Timestamptz
+  externalUpdatedAt   DateTime               @map("external_updated_at") @db.Timestamptz
+  lastFetchedAt       DateTime               @map("last_fetched_at") @db.Timestamptz
+  channelOrderId      String?                @map("channel_order_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  channel             SalesChannel           @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  channelOrder        ChannelOrder?          @relation(fields: [channelOrderId], references: [id], onDelete: SetNull)
+  items               MarketplaceOrderItem[]
+
+  @@unique([channelId, externalOrderId])
+  @@index([packId])
+  @@index([status, orderedAt])
+  @@map("marketplace_orders")
+}
+
+model MarketplaceOrderItem {
+  id                   String                     @id @default(uuid()) @db.Uuid
+  marketplaceOrderId   String                     @map("marketplace_order_id") @db.Uuid
+  externalItemId       String                     @map("external_item_id")
+  externalVariationId  String?                    @map("external_variation_id")
+  sellerSku            String?                    @map("seller_sku")
+  title                String
+  quantity             Int
+  unitPriceCents       Int                        @map("unit_price_cents")
+  saleFeeCents         Int?                       @map("sale_fee_cents")
+  variantId            String?                    @map("variant_id") @db.Uuid
+  shipmentLogisticType String?                    @map("shipment_logistic_type")
+  order                MarketplaceOrder           @relation(fields: [marketplaceOrderId], references: [id], onDelete: Cascade)
+  variant              MarketplaceListingVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([marketplaceOrderId])
+  @@map("marketplace_order_items")
+}
+
+/// Mercado Livre E1-b (§5.2): cursores dos ticks do worker-ml (espera é dado, nunca sleep)
+model MarketplaceSyncState {
+  channelId         String       @id @map("channel_id") @db.Uuid
+  ordersCursor      DateTime?    @map("orders_cursor") @db.Timestamptz
+  listingsCursor    Json?        @map("listings_cursor")
+  lastScanAt        DateTime?    @map("last_scan_at") @db.Timestamptz
+  lastOrdersPollAt  DateTime?    @map("last_orders_poll_at") @db.Timestamptz
+  lastMissedFeedsAt DateTime?    @map("last_missed_feeds_at") @db.Timestamptz
+  nextAttemptAt     DateTime?    @map("next_attempt_at") @db.Timestamptz
+  lastError         String?      @map("last_error")
+  channel           SalesChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@map("marketplace_sync_state")
 }

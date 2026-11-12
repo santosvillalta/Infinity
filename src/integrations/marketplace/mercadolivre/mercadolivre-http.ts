@@ -41,6 +41,8 @@ export class MlHttp {
     if (res.status === 403) throw new ChannelError("unauthorized", "Sem permissão para este recurso no Mercado Livre.");
     if (res.status === 429) throw new ChannelError("rate_limited", "Limite de requisições do Mercado Livre atingido. Tente em instantes.", retryAfterSeconds(res.headers?.get?.("retry-after")));
     if (res.status >= 500) throw new ChannelError("unavailable", "Mercado Livre indisponível no momento.");
+    // 206 + X-Content-Missing = resposta PARCIAL (§4.4): nunca gravar meia verdade — lido de novo depois
+    if (res.status === 206) throw new ChannelError("unavailable", "O Mercado Livre devolveu uma resposta parcial; a loja lê de novo depois.");
     let data: unknown;
     try { data = await res.json(); } catch { throw new ChannelError("invalid_response", "Resposta inválida do Mercado Livre."); }
     if (!res.ok) throw new ChannelError("unavailable", "Falha na leitura do Mercado Livre.");
