@@ -1,67 +1,107 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
+import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
 
 export const dynamic = "force-dynamic";
 
+/** Situação da conexão (MERCADO_LIVRE_INTEGRACAO.md §6.2) — texto simples, sem detalhe técnico do provedor. */
 const ESTADO: Record<string, { label: string; tone: "ok" | "warn" | "error" }> = {
   connected: { label: "Conectado", tone: "ok" },
-  not_configured: { label: "Não configurado (faltam credenciais do aplicativo)", tone: "warn" },
-  not_connected: { label: "Configurado, mas a conta ainda não foi conectada", tone: "warn" },
-  token_expired: { label: "Autorização expirada — reconecte a conta", tone: "error" },
+  not_configured: { label: "Não configurado: falta a chave do aplicativo do Mercado Livre no servidor", tone: "warn" },
+  not_connected: { label: "Não conectado", tone: "warn" },
+  reconnect_required: { label: "Reconectar: a autorização venceu ou foi revogada no Mercado Livre", tone: "error" },
+  wrong_account: { label: "Conta errada: a conta conectada não é a conta da loja definida no servidor", tone: "error" },
+  token_expired: { label: "Autorização recusada pelo Mercado Livre — conecte de novo", tone: "error" },
   unauthorized: { label: "Sem permissão para ler esta conta", tone: "error" },
-  rate_limited: { label: "Limite de requisições atingido — tente em instantes", tone: "warn" },
-  timeout: { label: "O Mercado Livre não respondeu a tempo", tone: "warn" },
-  unavailable: { label: "Mercado Livre indisponível no momento", tone: "warn" },
-  invalid_response: { label: "Resposta inesperada do Mercado Livre", tone: "error" },
+  rate_limited: { label: "Limite de consultas ao Mercado Livre — a loja tenta de novo em instantes", tone: "warn" },
+  timeout: { label: "O Mercado Livre não respondeu a tempo na última leitura", tone: "warn" },
+  unavailable: { label: "Mercado Livre fora do ar na última leitura", tone: "warn" },
+  invalid_response: { label: "Resposta inesperada do Mercado Livre na última leitura", tone: "error" },
 };
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string }> }) {
+/** Resultado da volta do ML (`?ml=`): nunca traz token, code ou state — só o desfecho. */
+const VOLTA: Record<string, { kind: "ok" | "warn" | "error"; text: string }> = {
+  connected: { kind: "ok", text: "Conta do Mercado Livre conectada e conferida com a conta da loja." },
+  connected_unverified: { kind: "warn", text: "Conta conectada. Falta travar a conta da loja no servidor (ML_EXPECTED_USER_ID) com o número mostrado abaixo — veja o guia." },
+  wrong_account: { kind: "error", text: "Conta errada: você autorizou uma conta diferente da conta da loja. Nada foi guardado. Saia dessa conta no site do Mercado Livre e conecte de novo com a conta da loja." },
+  wrong_site: { kind: "error", text: "Essa conta não é do Mercado Livre Brasil. Nada foi guardado." },
+  test_account: { kind: "error", text: "Essa é uma conta de TESTE do Mercado Livre e não pode ser usada na loja. Nada foi guardado." },
+  denied: { kind: "warn", text: "A autorização foi cancelada no site do Mercado Livre. Nada mudou." },
+  invalid_state: { kind: "error", text: "Este retorno do Mercado Livre não vale (venceu, já foi usado ou é de outra sessão). Nada foi guardado. Clique em Conectar de novo." },
+  failed: { kind: "error", text: "Não deu certo falar com o Mercado Livre agora. Nada foi guardado. Tente Conectar de novo em alguns minutos." },
+  not_configured: { kind: "warn", text: "A chave do aplicativo do Mercado Livre ainda não está no servidor." },
+  forbidden: { kind: "error", text: "Sua conta do painel não tem permissão para conectar integrações." },
+  disconnected: { kind: "ok", text: "Desconectado. Para cortar de vez, remova também o acesso do aplicativo no site do Mercado Livre (Minha conta › Segurança)." },
+};
+
+const quando = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
+
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string }> }) {
   const user = await requireCurrentUser();
-  const { erro, ok, vazio } = await searchParams;
+  const { erro, ok, vazio, ml } = await searchParams;
   const [status, outras] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user)]);
   const estado = ESTADO[status.state] ?? { label: status.state, tone: "warn" as const };
-  const conectado = status.state === "connected";
+  const volta = ml ? VOLTA[ml] : undefined;
+  const ligado = status.state !== "not_configured" && status.state !== "not_connected" && status.state !== "reconnect_required";
+  const podeLer = status.state !== "not_configured" && status.state !== "not_connected" && status.state !== "reconnect_required" && status.state !== "wrong_account";
+  const su = stepUpView(user);
 
   return (<div>
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
-    {ok && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : "Concluído."}</Alert>}
+    {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
+    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : "Concluído."}</Alert>}
 
     <Section title="Mercado Livre">
+      {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}
       <Alert kind={estado.tone === "ok" ? "ok" : estado.tone === "error" ? "error" : "warn"}>{estado.label}</Alert>
-      <div className="grid gap-2 text-sm md:grid-cols-2">
-        <div>Conta: <b>{status.account ? `${status.account.nickname ?? status.account.id}${status.account.siteId ? ` (${status.account.siteId})` : ""}` : "—"}</b></div>
-        <div>Última verificação: {status.lastCheckedAt ? status.lastCheckedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</div>
-        <div>Anúncios conhecidos: <b>{status.listingsKnown}</b>{status.listingsNeedingReview > 0 && <span className="ml-1 text-ad-warning">({status.listingsNeedingReview} sem produto vinculado)</span>}</div>
-        <div>Pedidos importados: <b>{status.ordersImported}</b>{status.lastImportAt && <span className="opacity-60"> · última importação {status.lastImportAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}</div>
-      </div>
+
+      <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+        <div><dt className="inline text-ad-muted">Conta: </dt><dd className="inline font-medium">{status.account ? `${status.account.nickname ?? "—"}${status.account.siteId ? ` (${status.account.siteId})` : ""}` : "—"}</dd>
+          {status.account && <div className="text-xs text-ad-muted">Número da conta no Mercado Livre: <span className="font-mono">{status.account.id}</span></div>}</div>
+        <div><dt className="inline text-ad-muted">Conferido em: </dt><dd className="inline">{quando(status.lastCheckedAt)}</dd></div>
+        {status.account && <div className="md:col-span-2">
+          <dt className="inline text-ad-muted">Conta da loja travada no servidor: </dt>
+          <dd className="inline">{!status.expectedDefined ? <Badge tone="warning">Ainda não — defina ML_EXPECTED_USER_ID</Badge>
+            : status.expectedMatches ? <Badge tone="success">Sim, é esta conta</Badge> : <Badge tone="danger">Não confere com esta conta</Badge>}</dd>
+        </div>}
+        <div><dt className="inline text-ad-muted">Anúncios conhecidos: </dt><dd className="inline font-medium">{status.listingsKnown}</dd>
+          {status.listingsNeedingReview > 0 && <span className="ml-1 text-ad-warning">({status.listingsNeedingReview} sem produto vinculado)</span>}</div>
+        <div><dt className="inline text-ad-muted">Pedidos importados: </dt><dd className="inline font-medium">{status.ordersImported}</dd>
+          {status.lastImportAt && <span className="text-ad-muted"> · última importação {status.lastImportAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>}</div>
+      </dl>
 
       {status.state === "not_configured" ? (
-        <p className="mt-4 text-sm">Cadastre <code>ML_CLIENT_ID</code> e <code>ML_CLIENT_SECRET</code> no servidor para habilitar a leitura. Enquanto isso, a importação por arquivo continua disponível em <Link href="/admin/importacao" className="ui-link">Importação</Link>.</p>
-      ) : (<>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {conectado && <>
-            <form action={syncListingsAction}><button className={btnGhost}>Atualizar anúncios</button></form>
-            <form action={readOrdersAction} className="flex items-end gap-2">
-              <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
-              <button className={btn}>Buscar pedidos</button></form>
-            <form action={disconnectAction} className="grid basis-full gap-2"><ImpactPanel action="ml.disconnect" compact /><button className={`${btnGhost} justify-self-start`}>Desconectar</button></form>
-          </>}
-        </div>
-        {!conectado && <form action={connectAction} className="mt-4 flex flex-wrap items-end gap-2">
-          <div className="basis-full"><ImpactPanel action="ml.connect" compact /></div>
-          <label className="text-xs">Access token<input name="accessToken" required className={input} autoComplete="off" /></label>
-          <label className="text-xs">Refresh token<input name="refreshToken" className={input} autoComplete="off" /></label>
-          <button className={btn}>Conectar conta</button>
-          <span className="w-full text-xs opacity-60">Os tokens são guardados criptografados e nunca são exibidos novamente.</span>
+        <p className="mt-4 text-sm">Falta criar o aplicativo no Mercado Livre e colar a chave no servidor (<code>ML_CLIENT_ID</code> e <code>ML_CLIENT_SECRET</code>, com o <code>infinity-segredo</code>). O passo a passo está no guia do dono. Enquanto isso, a importação por arquivo continua em <Link href="/admin/importacao" className="ui-link">Importação</Link>.</p>
+      ) : (<div className="mt-4 grid gap-4">
+        {!ligado && <form action={connectAction} id="ml-conectar" className="grid gap-3 rounded-lg border border-ad-line p-3">
+          <p className="text-sm">{status.state === "reconnect_required" ? "Conecte de novo para a loja voltar a ler os anúncios e as vendas." : "Você vai para o site do Mercado Livre: entre na conta DA LOJA (como administrador) e clique em Permitir. Nenhuma senha ou chave passa por esta tela."}</p>
+          <ImpactPanel action="ml.connect" compact />
+          <StepUpField stepUp={su} id="su-ml-conectar" />
+          <button className={`${btn} justify-self-start`}>{status.state === "reconnect_required" ? "Conectar de novo" : "Conectar com o Mercado Livre"}</button>
         </form>}
-      </>)}
-      <p className="mt-3 text-xs opacity-60">Os pedidos lidos aqui entram como <b>prévia</b> em Importação: você confere e confirma antes de qualquer gravação. O estoque anunciado no Mercado Livre não altera o estoque físico.</p>
+        {podeLer && <div className="flex flex-wrap items-end gap-2">
+          <form action={syncListingsAction}><button className={btnGhost}>Atualizar anúncios</button></form>
+          <form action={readOrdersAction} className="flex flex-wrap items-end gap-2">
+            <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
+            <button className={btn}>Buscar pedidos</button></form>
+        </div>}
+        {ligado && <form action={disconnectAction} id="ml-desconectar" className="grid gap-2 rounded-lg border border-ad-line p-3">
+          <ImpactPanel action="ml.disconnect" compact />
+          <button className={`${btnGhost} justify-self-start`}>Desconectar</button>
+        </form>}
+      </div>)}
+
+      <ul className="mt-4 grid gap-1 text-xs text-ad-muted">
+        <li>Os pedidos lidos aqui entram como <b>prévia</b> em Importação: você confere e confirma antes de qualquer gravação. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre.</li>
+        <li>Estoque único com o Mercado Livre (Etapa 2): <b>desligado</b> · Preço pelo painel (Etapa 3): <b>desligado</b>. A quantidade anunciada no Mercado Livre não altera o estoque da loja.</li>
+      </ul>
     </Section>
 
     {/* L3: tabela do painel (vira cartão no celular) e situação em selo */}

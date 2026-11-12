@@ -1421,3 +1421,53 @@ falhar na confirmação do pagamento (`allocateOrderStock` modo `consume` × `tr
 confirmou a leitura do código; falta o teste no banco `_test`.
 
 **Decisões ainda abertas:** D-14 e D-15 (§14.2) e D-16 a D-21 (§14.2b) — sem resposta do dono em 31/10/2026.
+
+---
+
+## 19. Implementação — PR E1-a "Conectar com o Mercado Livre" (Arquiteto 37, 12/11/2026, base `main` `6ca15ac8`)
+
+> Escrito **antes** do código (CLAUDE.md, regra de segurança, item 3). O PR E1-a é o primeiro de três empilhados: **A** OAuth,
+> tokens, trava da renovação, balde de taxa, prontidão e guia; **B** espelho de anúncios (variações, `/items/bulk`,
+> `SELLER_SKU`) e de pedidos, telas "Anúncios do ML" e "Vendas do ML", `worker-ml`; **C** webhook, inbox e `missed_feeds`.
+> Nada escreve no ML em nenhum dos três. Pedido do dono (12/11): "principalmente a integração com o mercado livre".
+
+### 19.1 O que muda (PR A)
+
+| Peça | Mudança |
+|---|---|
+| Tela Integrações › Mercado Livre | sai o formulário de **colar token** (R-161); entra **"Conectar com o Mercado Livre"** (2FA) com os estados da §6.2: não configurado · não conectado · conectado (conta, conferido há…) · conta esperada não definida · conta errada recusada · reconectar · ML fora/limite. A página **não chama o ML ao abrir** (§5.4): mostra o que o banco guardou |
+| `GET /api/integrations/mercadolivre/callback` | volta do ML: exige a **mesma** sessão do painel que começou; confere o `state` (hash, uso único por `UPDATE … WHERE used_at IS NULL`, 10 min, mesmo usuário e sessão), troca o `code` com o `code_verifier` (PKCE S256), lê `/users/me` e só guarda se `site_id = MLB`, se a conta não for de teste (em produção) e se `user_id = ML_EXPECTED_USER_ID` (quando definido) |
+| Tokens | cifrados (AES-256-GCM) em `integrations.config_encrypted`, nunca em log, auditoria, erro ou tela; conta (id, apelido, site) em coluna própria **sem segredo** (`integrations.account_info`) |
+| Renovação | só sob `pg_advisory_xact_lock` por provedor, relendo o token dentro da trava (R-158): um processo renova, os outros usam o novo. `invalid_grant` ⇒ estado **"Reconectar"**, sem laço, sinal de operação `ml_reconnect_required` (o alerta por e-mail do R-23 já lê os sinais) |
+| Balde de taxa | `ml_rate_bucket` no banco, uma linha por provedor, consumida num `UPDATE … RETURNING` de uma instrução só (commit antes do HTTP — B-R2); teto `channelsConfig.mercadoLivre.rateLimitPerMinute` = 60 |
+| Adapter | `mercadolivre-http.ts` (tempo-limite, mapa de erros, balde), `mercadolivre-auth.ts` (porta `ChannelAuth`), `fixture/` (TESTE: recusado em produção; prontidão `TEST_ADAPTERS` acusa `ML_CHANNEL_MODE=fixture`); o leitor deixa de chamar `/users/me` a cada página (usa a conta guardada) |
+| Configuração | `ML_EXPECTED_USER_ID` (só dígitos), `ML_CHANNEL_MODE` (`real`/`fixture`); `channelsConfig.mercadoLivre` ganha `notificationsEnabled: false`, `autoRegisterSales: false`, `rateLimitPerMinute: 60`, `oauthStateTtlMinutes: 10` |
+| Servidor | `infinity-segredo` aceita `ML_CLIENT_ID`, `ML_CLIENT_SECRET` e `ML_EXPECTED_USER_ID` (este, só dígitos) |
+| Prontidão | `MERCADO_LIVRE` continua READY (só leitura) e passa a dizer: não configurado / não conectado / conectado com conta esperada definida ou não |
+| Migration | `20261112100000_ml_oauth` — **aditiva**: `ml_oauth_states`, `ml_rate_bucket`, `integrations.account_info`. Rollback `docs/rollback/20261112100000_ml_oauth.down.sql`, ensaiado em banco `_test` (`docs/evidence/ml-etapa1/`) |
+
+### 19.2 Impacto
+
+Checkout, pagamento, estorno, estoque, reserva e pedido da loja: **nenhum** (nenhum arquivo desses módulos muda). Dinheiro do ML:
+nenhum (só lê). Acesso: novo caminho de **autorização de conta externa** pelo painel (2FA + `integrations.write`). Dados pessoais:
+nenhum novo nesta parte (o apelido da conta da **loja** é dado da empresa). Jobs da loja: nenhum (o `worker-ml` é do PR B).
+
+### 19.3 Cenários de falha (CLAUDE.md, item 2)
+
+| Cenário | O que acontece |
+|---|---|
+| Resposta perdida na troca do `code` | o `state` já foi gasto; nada é guardado; a tela diz "não deu certo, clique em Conectar de novo". O `code` do ML é de uso único: repetir a volta não troca de novo |
+| Clique duplo / duas abas em "Conectar" | cada clique cria um `state` próprio; só a volta com o `state` dela vale, uma vez. Duas voltas com o mesmo `state`: a 2ª é recusada (UPDATE de 1 linha) |
+| Volta de outra pessoa / outra sessão (link do callback roubado) | recusada: o `state` está preso ao usuário **e** à sessão do painel; sem sessão, vai para o login e o `state` não é gasto |
+| Conta errada (pessoal, de teste, de outro país) | não guarda; tela "conta errada"; auditoria `integration.connect_refused` com o motivo e o número da conta (sem token) |
+| Concorrência na renovação (painel × worker) | trava única; um renova, o outro relê (teste R-158) |
+| Resposta perdida na renovação | nada gravado; na próxima, o refresh antigo pode já não valer ⇒ "Reconectar" visível (nunca laço) |
+| ML fora / 429 | erro tipado; balde no banco; a tela mostra o estado gravado; nada é dado como "conectado" por suposição |
+| Sem `ML_CLIENT_ID`/`ML_CLIENT_SECRET` | "não configurado"; o botão não aparece; o callback responde 404 |
+| Acesso de outra pessoa da equipe sem `integrations.write` | 403 na ação e no callback |
+
+### 19.4 Rollback
+
+1. Desligar: Desconectar no painel (apaga os tokens) e revogar o app no ML (§13.5). O ML continua intacto (nada foi escrito).
+2. Código: reverter o PR; a tela volta a ser a antiga (que ninguém usou em produção — `infinity-segredo` não aceitava as chaves).
+3. Dados: as tabelas novas podem ficar (o código antigo não as lê) ou sair com o `.down.sql` (ensaiado).

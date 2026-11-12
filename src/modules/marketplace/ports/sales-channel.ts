@@ -22,7 +22,8 @@ export interface SalesChannelReader {
 }
 
 /** Erros normalizados: a interface administrativa mostra o estado sem vazar detalhe do provedor. */
-export type ChannelErrorKind = "not_configured" | "unauthorized" | "token_expired" | "rate_limited" | "timeout" | "unavailable" | "invalid_response";
+/** `reconnect_required` (R-158): o canal recusou a renovação de vez (`invalid_grant`) — só "Conectar de novo" resolve. */
+export type ChannelErrorKind = "not_configured" | "unauthorized" | "token_expired" | "reconnect_required" | "rate_limited" | "timeout" | "unavailable" | "invalid_response";
 export class ChannelError extends Error {
   constructor(public readonly kind: ChannelErrorKind, message: string, public readonly retryAfterSeconds?: number) { super(message); this.name = "ChannelError"; }
 }

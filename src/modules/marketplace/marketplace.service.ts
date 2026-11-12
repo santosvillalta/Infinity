@@ -8,50 +8,33 @@
  *   (prévia → confirmação → aplicação), preservando idempotência, aliases e NEEDS_REVIEW;
  * - RBAC `integrations.write`; auditoria em conexão, leitura e sincronização.
  */
-import { z } from "zod";
 import { db } from "@/lib/db";
-import { ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
-import { decryptJson, encryptJson } from "@/lib/crypto";
 import { env } from "@config/env";
 import { ChannelError, type SalesChannelReader } from "./ports/sales-channel";
-import { MercadoLivreChannel, type MlTokens } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
+import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
+import { FixtureMercadoLivreReader } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
 import { previewMercadoLivreSales, type SalesRow } from "@/modules/imports/imports.service";
+import { assertExpectedMercadoLivreAccount, disconnectMercadoLivreAccount, getMercadoLivreConnection, mercadoLivreRateGate, mercadoLivreTokenStore,
+  mlFixtureMode, ML_PROVIDER, type MlConnectionState, type MlConnectionView } from "./ml-connection.service";
 
-const PROVIDER = "mercado_livre";
+const PROVIDER = ML_PROVIDER;
 
 /** Estados visíveis no painel — reaproveitam o vocabulário de erro da porta. */
-export type IntegrationState = "not_configured" | "not_connected" | "connected" | "token_expired" | "unauthorized" | "rate_limited" | "timeout" | "unavailable" | "invalid_response";
-export type IntegrationStatus = {
-  provider: string; state: IntegrationState; isEnabled: boolean;
-  account: { id: string; nickname: string | null; siteId: string | null } | null;
-  lastCheckedAt: Date | null; lastError: string | null;
+export type IntegrationState = MlConnectionState;
+export type IntegrationStatus = MlConnectionView & {
+  provider: string; isEnabled: boolean;
   listingsKnown: number; ordersImported: number; listingsNeedingReview: number; lastImportAt: Date | null;
 };
 
-/** Guarda/recupera tokens cifrados. Nunca devolve segredo para fora deste módulo. */
-function tokenStore() {
-  return {
-    async load(): Promise<MlTokens | null> {
-      const row = await db.integration.findUnique({ where: { provider: PROVIDER } });
-      return row?.configEncrypted ? decryptJson<MlTokens>(row.configEncrypted) : null;
-    },
-    async save(tokens: MlTokens) {
-      await db.integration.upsert({
-        where: { provider: PROVIDER },
-        update: { configEncrypted: encryptJson(tokens), isEnabled: true, status: "connected", lastError: null },
-        create: { provider: PROVIDER, kind: "channel", configEncrypted: encryptJson(tokens), isEnabled: true, status: "connected" },
-      });
-    },
-  };
-}
-
 let readerOverride: SalesChannelReader | null = null;
-/** Só para testes: injeta um leitor. Em produção o adapter real é construído aqui. */
+/** Só para testes: injeta um leitor. Em produção o adapter real é construído aqui (o de TESTE só com ML_CHANNEL_MODE=fixture, fora de produção). */
 export function setChannelReaderForTests(r: SalesChannelReader | null) { readerOverride = r; }
 export function getChannelReader(): SalesChannelReader {
-  return readerOverride ?? new MercadoLivreChannel(tokenStore());
+  if (readerOverride) return readerOverride;
+  if (mlFixtureMode()) return new FixtureMercadoLivreReader();
+  return new MercadoLivreChannel(mercadoLivreTokenStore(), env.ML_CLIENT_ID, env.ML_CLIENT_SECRET, fetch, mercadoLivreRateGate());
 }
 
 function stateFromError(e: unknown): { state: IntegrationState; message: string } {
@@ -60,59 +43,30 @@ function stateFromError(e: unknown): { state: IntegrationState; message: string 
 }
 
 async function recordStatus(state: IntegrationState, message: string | null) {
-  await db.integration.upsert({
-    where: { provider: PROVIDER },
-    update: { status: state, lastError: message, lastCheckedAt: new Date() },
-    create: { provider: PROVIDER, kind: "channel", status: state, lastError: message, lastCheckedAt: new Date(), isEnabled: false },
-  });
+  // "Reconectar" e "não configurado" já foram gravados por quem os descobriu (guarda dos tokens / conexão)
+  if (state === "reconnect_required" || state === "not_configured") return;
+  await db.integration.updateMany({ where: { provider: PROVIDER }, data: { status: state, lastError: message, lastCheckedAt: new Date() } });
 }
 
-/** Conecta a conta com os tokens obtidos no OAuth (feito fora do sistema até as credenciais existirem). */
-export const connectInputSchema = z.object({ accessToken: z.string().trim().min(10), refreshToken: z.string().trim().min(10).optional().nullable(), expiresInSeconds: z.coerce.number().int().positive().optional() });
-export async function connectMercadoLivre(user: SessionUser, raw: unknown) {
-  requirePermission(user, "integrations.write");
-  if (!env.ML_CLIENT_ID || !env.ML_CLIENT_SECRET) throw new ValidationError("Credenciais do Mercado Livre ainda não configuradas (ML_CLIENT_ID / ML_CLIENT_SECRET).", "credentials");
-  if (!env.APP_ENCRYPTION_KEY) throw new ValidationError("APP_ENCRYPTION_KEY é obrigatória para guardar o token com segurança.", "encryption");
-  const input = connectInputSchema.parse(raw);
-  await tokenStore().save({ accessToken: input.accessToken, refreshToken: input.refreshToken ?? null,
-    expiresAt: new Date(Date.now() + (input.expiresInSeconds ?? 21600) * 1000).toISOString() });
-  // auditoria SEM token (nem parcial)
-  await audit({ actorType: "user", actorId: user.id, action: "integration.connected", entityType: "integration", entityId: PROVIDER, after: { provider: PROVIDER, hasRefreshToken: !!input.refreshToken } });
-  return { connected: true };
-}
+/**
+ * E1-a (R-161): NÃO existe mais "colar token". A conta só se conecta pelo OAuth com `state` + PKCE e conferência da conta
+ * (`ml-connection.service.ts` — `startMercadoLivreConnect` / `finishMercadoLivreConnect`).
+ */
+export async function disconnectMercadoLivre(user: SessionUser) { await disconnectMercadoLivreAccount(user); }
 
-export async function disconnectMercadoLivre(user: SessionUser) {
-  requirePermission(user, "integrations.write");
-  await db.integration.updateMany({ where: { provider: PROVIDER }, data: { configEncrypted: null, isEnabled: false, status: "not_connected", lastError: null } });
-  await audit({ actorType: "user", actorId: user.id, action: "integration.disconnected", entityType: "integration", entityId: PROVIDER });
-}
-
-/** Situação da integração para o painel: nunca lança — falha externa vira estado. */
+/** Situação da integração para o painel: só o banco (§5.4 — o painel não chama o ML ao abrir); nunca lança por falha externa. */
 export async function getIntegrationStatus(user: SessionUser): Promise<IntegrationStatus> {
   requirePermission(user, "integrations.write");
-  const row = await db.integration.findUnique({ where: { provider: PROVIDER } });
+  const row = await db.integration.findUnique({ where: { provider: PROVIDER }, select: { isEnabled: true } });
   const channel = await db.salesChannel.findUnique({ where: { code: "mercado_livre" } });
-  const [listingsKnown, listingsNeedingReview, ordersImported, ultimaImport] = await Promise.all([
+  const [conn, listingsKnown, listingsNeedingReview, ordersImported, ultimaImport] = await Promise.all([
+    getMercadoLivreConnection(user),
     channel ? db.marketplaceListing.count({ where: { channelId: channel.id } }) : 0,
     channel ? db.marketplaceListing.count({ where: { channelId: channel.id, OR: [{ needsReview: true }, { skuMismatch: true }, { titleIncomplete: true }, { productId: null }] } }) : 0,
     channel ? db.channelOrder.count({ where: { channelId: channel.id } }) : 0,
     db.import.findFirst({ where: { kind: "ml_sales", status: "applied" }, orderBy: { appliedAt: "desc" }, select: { appliedAt: true } }),
   ]);
-  const base = { provider: PROVIDER, isEnabled: row?.isEnabled ?? false, lastCheckedAt: row?.lastCheckedAt ?? null, lastError: row?.lastError ?? null,
-    listingsKnown, listingsNeedingReview, ordersImported, lastImportAt: ultimaImport?.appliedAt ?? null };
-  const reader = getChannelReader();
-  if (!reader.isConfigured()) return { ...base, state: "not_configured", account: null };
-  const tokens = await tokenStore().load();
-  if (!tokens?.accessToken) return { ...base, state: "not_connected", account: null };
-  try {
-    const account = await reader.getAccount();
-    await recordStatus("connected", null);
-    return { ...base, state: "connected", account: { id: account.id, nickname: account.nickname, siteId: account.siteId }, lastCheckedAt: new Date(), lastError: null };
-  } catch (e) {
-    const { state, message } = stateFromError(e);
-    await recordStatus(state, message);
-    return { ...base, state, account: null, lastError: message, lastCheckedAt: new Date() };
-  }
+  return { ...conn, provider: PROVIDER, isEnabled: row?.isEnabled ?? false, listingsKnown, listingsNeedingReview, ordersImported, lastImportAt: ultimaImport?.appliedAt ?? null };
 }
 
 /**
@@ -124,6 +78,7 @@ export async function syncListings(user: SessionUser, opts: { maxPages?: number;
   requirePermission(user, "integrations.write");
   const reader = getChannelReader();
   if (!reader.isConfigured()) throw new ChannelError("not_configured", "Mercado Livre não configurado.");
+  await assertExpectedMercadoLivreAccount();
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
   const pageSize = opts.pageSize ?? 50; const maxPages = opts.maxPages ?? 20;
   let offset = 0; let pages = 0; let created = 0; let updated = 0; let unlinked = 0; let partial = false; let lastError: string | null = null;
@@ -155,6 +110,7 @@ export async function syncListings(user: SessionUser, opts: { maxPages?: number;
     await recordStatus(s.state, s.message);
   }
 
+  if (!partial) await recordStatus("connected", null);
   await audit({ actorType: "user", actorId: user.id, action: "integration.listings.synced", entityType: "integration", entityId: PROVIDER,
     after: { created, updated, unlinked, pages: pages + (partial ? 0 : 1), partial, lastError } });
   return { created, updated, unlinked, partial, lastError };
@@ -168,6 +124,7 @@ export async function previewOrdersFromApi(user: SessionUser, since: Date, opts:
   requirePermission(user, "integrations.write");
   const reader = getChannelReader();
   if (!reader.isConfigured()) throw new ChannelError("not_configured", "Mercado Livre não configurado.");
+  await assertExpectedMercadoLivreAccount();
   const pageSize = opts.pageSize ?? 50; const maxPages = opts.maxPages ?? 20;
   const rows: SalesRow[] = [];
   let offset = 0; let pages = 0; let partial = false; let lastError: string | null = null;

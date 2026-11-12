@@ -71,3 +71,20 @@ export class FakeMl {
   seedTokens() { return this.issue(); }
   refreshCalls() { return this.calls.filter((c) => c === "POST /oauth/token").length; }
 }
+
+/** Guarda de tokens EM MEMÓRIA para testes de adapter (a trava é uma fila de promessas, como a do banco entre processos). */
+export function memoryTokenStore(initial: import("@/modules/marketplace/ports/channel-auth").ChannelTokens | null) {
+  type T = import("@/modules/marketplace/ports/channel-auth").ChannelTokens;
+  let saved: T | null = initial; let queue: Promise<unknown> = Promise.resolve();
+  return {
+    get current() { return saved; },
+    async load() { return saved; },
+    async withRefreshLock<R>(fn: (current: T | null, save: (t: T) => Promise<void>) => Promise<R>): Promise<R> {
+      const run = queue.then(() => fn(saved, async (t) => { saved = t; }));
+      queue = run.catch(() => undefined);
+      return run;
+    },
+    reconnect: [] as string[],
+    async markReconnectRequired(reason: string) { this.reconnect.push(reason); saved = null; },
+  };
+}

@@ -179,9 +179,13 @@ function envChecks(env: Env): Check[] {
   const s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_PUBLIC_URL"].every((k) => present(env[k]));
   add({ id: "IMAGES_STORAGE", area: "imagens", label: "Armazenamento de imagens", status: s3 || present(env.UPLOAD_DIR) ? "READY" : "WARNING", detail: s3 ? "S3/R2" : present(env.UPLOAD_DIR) ? "disco persistente (UPLOAD_DIR) — exige volume montado e instância única" : "UPLOAD_DIR não definido: usando ./storage/uploads — confirme que é um volume persistente" });
   add(melhorEnvioCheck(env));
-  add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET) ? "credenciais definidas" : "não configurada — importação por arquivo cobre (opcional)" });
+  // Mercado Livre E1-a (MERCADO_LIVRE_INTEGRACAO.md §5.1): só LEITURA ⇒ READY sempre; o detalhe diz se a conta da loja está travada
+  // (ML_EXPECTED_USER_ID). Com escrita ligada (Etapas 2/3, ainda não existem), conta esperada ausente/diferente passará a BLOCKED
+  const mlCreds = present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET); const mlExpected = /^\d{1,20}$/.test(String(env.ML_EXPECTED_USER_ID ?? "").trim());
+  add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: !mlCreds ? "não configurada — importação por arquivo cobre (opcional)"
+    : mlExpected ? "chave do app definida; conta da loja travada (ML_EXPECTED_USER_ID)" : "chave do app definida; conta da loja ainda NÃO travada — depois de conectar, defina ML_EXPECTED_USER_ID (guia §13.4)" });
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
-  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"], ["GOOGLE_OAUTH_MODE", "fixture"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
+  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"], ["GOOGLE_OAUTH_MODE", "fixture"], ["ML_CHANNEL_MODE", "fixture"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
   // 26C.1 (R-01) + R-33: IP do cliente só de origem confiável; sem política, TODOS os limites por IP (painel e loja) ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");

@@ -52,6 +52,7 @@ const OPS_LABEL: Record<string, string> = {
   "email.failed": "e-mail ao cliente que não saiu", "checkout_session.create.failed": "o Mercado Pago recusou criar um pagamento no checkout",
   "backup.offsite.failed": "backup fora do servidor falhou", "ops.backup_config_invalid": "configuração do backup fora do servidor inválida (o backup não roda)",
   "ops.worker_stalled": "as tarefas automáticas (worker) ficaram paradas — nesse tempo reservas não expiraram e pagamentos não foram buscados; confira os pedidos aguardando pagamento", "backup.retention.failed": "limpeza dos backups antigos falhou",
+  "ops.ml_reconnect_required": "a autorização do Mercado Livre venceu ou foi revogada — abra Integrações e clique em Conectar com o Mercado Livre (a leitura de anúncios e vendas parou)",
 };
 const FIELD_LABEL: Record<string, string> = {
   "store.whatsapp_number": "WhatsApp", "store.email": "E-mail de contato", "store.address": "Endereço", "store.pickup_address": "Endereço de retirada",

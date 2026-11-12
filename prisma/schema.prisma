@@ -1553,8 +1553,33 @@ model Integration {
   lastCheckedAt   DateTime? @map("last_checked_at") @db.Timestamptz
   lastError       String?   @map("last_error")
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  /// Mercado Livre E1-a: conta conectada (id, apelido, site) SEM segredo — o painel mostra sem decifrar nem chamar o ML
+  accountInfo     Json?     @map("account_info")
 
   @@map("integrations")
+}
+
+/// Mercado Livre E1-a (MERCADO_LIVRE_INTEGRACAO.md §5.1): `state` (só o hash) + PKCE de USO ÚNICO, preso ao usuário e à sessão do painel
+model MlOauthState {
+  stateHash             String    @id @map("state_hash")
+  codeVerifierEncrypted Bytes     @map("code_verifier_encrypted")
+  userId                String    @map("user_id") @db.Uuid
+  adminSessionId        String    @map("admin_session_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz
+  usedAt                DateTime? @map("used_at") @db.Timestamptz
+
+  @@index([expiresAt])
+  @@map("ml_oauth_states")
+}
+
+/// Mercado Livre E1-a (§5.4, M-4): balde de taxa no banco, compartilhado entre o app e o worker-ml
+model MlRateBucket {
+  provider   String   @id
+  tokens     Float
+  refilledAt DateTime @map("refilled_at") @db.Timestamptz
+
+  @@map("ml_rate_bucket")
 }
 
 model AuditLog {

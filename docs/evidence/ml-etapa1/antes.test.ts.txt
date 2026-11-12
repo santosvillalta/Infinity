@@ -1,3 +1,4 @@
+// REGISTRO: este arquivo rodou como tests/db/ml-etapa1-antes.test.ts contra a main 6ca15ac8 (before.log). Depois da correção, os cenários vivem em tests/db/ml-oauth.test.ts (R-158/R-159) e no PR E1-b (variações).
 /**
  * PROVA DO "ANTES" (CLAUDE.md, regra de segurança, item 1) — roda contra o código da `main` 6ca15ac8 e FALHA pelo motivo certo.
  * Depois da correção, os mesmos cenários vivem em `ml-oauth.test.ts` (R-158/R-159) e `ml-read-mirror.test.ts` (variações),

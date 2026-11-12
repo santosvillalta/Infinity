@@ -47,6 +47,8 @@ describe("definir-segredo.sh — lista fechada", () => {
     expect(r.code).toBe(2);
     expect(r.out).toContain("ME_CLIENT_SECRET");
     expect(r.out).toContain("ME_SANDBOX");
+    // Mercado Livre E1-a (MERCADO_LIVRE_INTEGRACAO.md §13.3): a chave do app e o número da conta da loja
+    for (const n of ["ML_CLIENT_ID", "ML_CLIENT_SECRET", "ML_EXPECTED_USER_ID"]) expect(r.out).toContain(n);
     for (const n of ["CHECKOUT_PRO_ENABLED", "MP_EXPECTED_ENVIRONMENT", "APP_ENV", "PAYMENT_DIRECT_CHARGE_ENABLED", "ME_CLIENT_ID"]) expect(r.out).not.toContain(` ${n}\n`);
     expect(envFile()).toBe(BASE);
   });
@@ -95,6 +97,19 @@ describe("definir-segredo.sh — lista fechada", () => {
         expect(r.code, r.out).toBe(0);
         expect(envFile()).toContain(`${nome}='${ok}'`);
       }
+    });
+
+    it("ML_EXPECTED_USER_ID e ML_CLIENT_ID: só dígitos (a conta e o App ID); ML_CLIENT_SECRET aceita texto", () => {
+      expect(runTty("ML_EXPECTED_USER_ID", "123456789").code).toBe(0);
+      expect(envFile()).toContain("ML_EXPECTED_USER_ID='123456789'");
+      for (const ruim of ["INFINITYLED", "123 456", "ML_EXPECTED_USER_ID=123", "12a"]) {
+        const r = runTty("ML_EXPECTED_USER_ID", ruim);
+        expect(r.code, r.out).toBe(1);
+        expect(r.out).toMatch(/só o número|cole só o valor/);
+      }
+      expect(runTty("ML_CLIENT_ID", "abc").code).toBe(1);
+      expect(runTty("ML_CLIENT_SECRET", TOKEN).code).toBe(0);
+      expect(envFile().match(/^ML_EXPECTED_USER_ID=/gm)).toHaveLength(1);
     });
 
     for (const ruim of ["False", "FALSE", "nao", "0", "off", "falso"]) {

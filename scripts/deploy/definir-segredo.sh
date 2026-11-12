@@ -10,7 +10,7 @@ ARQ="$APP/.env.production"
 PERMITIDOS="MP_PUBLIC_KEY MP_ACCESS_TOKEN MP_WEBHOOK_SECRET MP_EXPECTED_ACCOUNT_ID RESEND_API_KEY
 GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET BACKUP_TARGET BACKUP_PUBLIC_KEY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION
 BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_GDRIVE_CLIENT_ID BACKUP_GDRIVE_CLIENT_SECRET BACKUP_GDRIVE_REFRESH_TOKEN
-BACKUP_GDRIVE_FOLDER_ID ME_CLIENT_SECRET ME_SANDBOX"
+BACKUP_GDRIVE_FOLDER_ID ME_CLIENT_SECRET ME_SANDBOX ML_CLIENT_ID ML_CLIENT_SECRET ML_EXPECTED_USER_ID"
 NOME="${1:-}"
 # nome: só [A-Z0-9_] e comparação LITERAL (-F) com a lista fechada
 if ! [[ "$NOME" =~ ^[A-Z0-9_]+$ ]] || ! printf '%s\n' $PERMITIDOS | grep -qxF -- "$NOME"; then
@@ -36,6 +36,10 @@ if [ "$NOME" = "ME_SANDBOX" ] && [ "$VALOR" != "true" ] && [ "$VALOR" != "false"
 fi
 # backup no Google Drive (R-04 §13; GUIA_BACKUP_GOOGLE_DRIVE.md): os comandos do PC mostram "NOME=valor" — colar a linha inteira
 # gravaria um valor que o backup recusa (e ele só falharia de madrugada). Formato conferido aqui, falha fechada.
+# Mercado Livre (MERCADO_LIVRE_INTEGRACAO.md §13): o número da conta da loja e o App ID são só dígitos — falha fechada
+if { [ "$NOME" = "ML_EXPECTED_USER_ID" ] || [ "$NOME" = "ML_CLIENT_ID" ]; } && ! [[ "$VALOR" =~ ^[0-9]{1,20}$ ]]; then
+  echo "$NOME é só o número (dígitos) que o Mercado Livre mostrou — nada mudou"; exit 1
+fi
 case "$VALOR" in "$NOME="*) echo "cole só o valor, sem o \"$NOME=\" do começo — nada mudou"; exit 1;; esac
 if [ "$NOME" = "BACKUP_PUBLIC_KEY" ] && ! [[ "$VALOR" =~ ^infbk1pub:[A-Za-z0-9_-]{43}$ ]]; then
   echo "BACKUP_PUBLIC_KEY tem de ser a chave PÚBLICA que o ops:backup-keygen mostrou (começa com infbk1pub:) — nada mudou"; exit 1
