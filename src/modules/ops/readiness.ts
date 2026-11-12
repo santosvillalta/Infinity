@@ -185,7 +185,9 @@ function envChecks(env: Env): Check[] {
   add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: !mlCreds ? "não configurada — importação por arquivo cobre (opcional)"
     : mlExpected ? "chave do app definida; conta da loja travada (ML_EXPECTED_USER_ID)" : "chave do app definida; conta da loja ainda NÃO travada — depois de conectar, defina ML_EXPECTED_USER_ID (guia §13.4)" });
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
-  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"], ["GOOGLE_OAUTH_MODE", "fixture"], ["ML_CHANNEL_MODE", "fixture"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
+  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"], ["GOOGLE_OAUTH_MODE", "fixture"], ["ML_CHANNEL_MODE", "fixture"]]
+    // r227 B-5: os modos que o app normaliza (trim + minúsculas — config/env.ts) são comparados do mesmo jeito aqui
+    .filter(([k, v]) => (k === "ML_CHANNEL_MODE" || k === "GOOGLE_OAUTH_MODE" ? String(env[k] ?? "").trim().toLowerCase() : env[k]) === v).map(([k]) => k);
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
   // 26C.1 (R-01) + R-33: IP do cliente só de origem confiável; sem política, TODOS os limites por IP (painel e loja) ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");

@@ -86,23 +86,46 @@ async function markReconnectRequired(reason: string) {
   await recordOpsSignal("ml_reconnect_required", { key: ML_PROVIDER });
 }
 
+/** Cifra presente que NÃO decifra (APP_ENCRYPTION_KEY trocada — R-77): "Reconectar", nunca um "Conectado" falso (r227 B-3). */
+async function decryptOrMark(cipher: Uint8Array | null | undefined): Promise<ChannelTokens | null> {
+  if (!cipher) return null;
+  const t = decryptJson<ChannelTokens>(cipher);
+  if (!t?.accessToken) { await markReconnectRequired("undecryptable"); return null; }
+  return t;
+}
+
+/**
+ * Tempos da renovação (r227 M-1). O `timeout` do Prisma conta DESDE O INÍCIO da transação, inclusive a espera na trava: se a espera
+ * comesse a janela, o refresh (uso único) seria gasto no ML e o token novo se perderia no rollback ⇒ "Reconectar". Por isso:
+ *  - a espera na trava tem teto PRÓPRIO (`lock_timeout`), bem menor que a janela; passou ⇒ sai SEM chamar o ML (o próximo relê);
+ *  - depois de pegar a trava, só chama o ML se ainda sobrar a janela inteira do HTTP (8 s) mais folga para gravar.
+ */
+export const ML_REFRESH_TIMING = { lockWaitMs: 12_000, txTimeoutMs: 45_000, httpMs: 8_000, saveMarginMs: 10_000 };
+
 /** Guarda dos tokens: decifra só aqui; a renovação só dentro da trava, relendo a linha sob ela. */
-export function mercadoLivreTokenStore(): ChannelTokenStore {
+export function mercadoLivreTokenStore(timing: Partial<typeof ML_REFRESH_TIMING> = {}): ChannelTokenStore {
+  const T = { ...ML_REFRESH_TIMING, ...timing };
   return {
     async load() {
       const row = await db.integration.findUnique({ where: { provider: ML_PROVIDER }, select: { configEncrypted: true } });
-      return row?.configEncrypted ? decryptJson<ChannelTokens>(row.configEncrypted) : null;
+      return decryptOrMark(row?.configEncrypted);
     },
     async withRefreshLock(fn) {
       return db.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(${ML_TOKEN_LOCK})::text AS locked`;
+        const started = Date.now();
+        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${Math.max(1, Math.floor(T.lockWaitMs))}ms'`);
+        try { await tx.$queryRaw`SELECT pg_advisory_xact_lock(${ML_TOKEN_LOCK})::text AS locked`; }
+        catch { throw new ChannelError("timeout", "Outra renovação da autorização do Mercado Livre está demorando; a loja tenta de novo em instantes."); }
+        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = 0`);
+        if (Date.now() - started > T.txTimeoutMs - T.httpMs - T.saveMarginMs)
+          throw new ChannelError("timeout", "A renovação esperou demais pela vez; a loja tenta de novo sem gastar a autorização.");
         const row = await tx.integration.findUnique({ where: { provider: ML_PROVIDER }, select: { configEncrypted: true } });
-        const current = row?.configEncrypted ? decryptJson<ChannelTokens>(row.configEncrypted) : null;
+        const current = await decryptOrMark(row?.configEncrypted);
         // gravado na MESMA transação: o commit acontece antes de o token novo ser usado por quem chamou
         return fn(current, async (t) => {
           await tx.integration.update({ where: { provider: ML_PROVIDER }, data: { configEncrypted: encryptJson(t), status: "connected", lastError: null, lastCheckedAt: new Date() } });
         });
-      }, { timeout: 30_000, maxWait: 20_000 });
+      }, { timeout: T.txTimeoutMs, maxWait: 20_000 });
     },
     markReconnectRequired,
   };
@@ -129,7 +152,8 @@ export async function startMercadoLivreConnect(user: PanelUser, now = new Date()
   return { url: auth.buildAuthorizeUrl({ state, codeChallenge: pkceS256(verifier), redirectUri: mlRedirectUri() }) };
 }
 
-export type MlConnectResult = "connected" | "connected_unverified" | "wrong_account" | "wrong_site" | "test_account" | "denied" | "invalid_state" | "failed" | "not_configured";
+export type MlConnectResult = "connected" | "connected_unverified" | "wrong_account" | "wrong_site" | "test_account" | "denied" | "invalid_state" | "failed" | "not_configured"
+  | "no_offline_access" | "different_account";
 
 async function refuse(user: SessionUser, result: MlConnectResult, extra: Record<string, unknown> = {}) {
   await audit({ actorType: "user", actorId: user.id, action: "integration.connect_refused", entityType: "integration", entityId: ML_PROVIDER, after: { provider: ML_PROVIDER, reason: result, ...extra } });
@@ -165,10 +189,15 @@ export async function finishMercadoLivreConnect(user: PanelUser, q: { code?: str
     return refuse(user, "failed", { step: "exchange", kind: e instanceof ChannelError ? e.kind : "unexpected" });
   }
   if (tokens.userId && tokens.userId !== me.id) return refuse(user, "failed", { step: "account_mismatch" });
+  // r227 M-2: sem refresh_token a conexão morreria em 6 h sem aviso — o app do DevCenter precisa da permissão offline_access
+  if (!tokens.refreshToken) return refuse(user, "no_offline_access", { accountId: me.id });
   if (me.siteId !== "MLB") return refuse(user, "wrong_site", { accountId: me.id, siteId: me.siteId });
   if (me.isTestUser && isProductionRuntime(process.env)) return refuse(user, "test_account", { accountId: me.id });
   const expected = env.ML_EXPECTED_USER_ID ?? null;
   if (expected && me.id !== expected) return refuse(user, "wrong_account", { accountId: me.id });
+  // r227 B-4: sem conta esperada, reconectar com OUTRA conta não troca em silêncio (o espelho é da conta anterior): desconectar antes
+  const previous = readAccount((await db.integration.findUnique({ where: { provider: ML_PROVIDER }, select: { accountInfo: true } }))?.accountInfo);
+  if (!expected && previous && previous.id !== me.id) return refuse(user, "different_account", { accountId: me.id, previousAccountId: previous.id });
 
   const accountInfo = { id: me.id, nickname: me.nickname, siteId: me.siteId, isTestUser: me.isTestUser, connectedAt: now.toISOString(), connectedBy: user.id };
   await db.$transaction(async (tx) => {
