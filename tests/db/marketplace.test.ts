@@ -55,8 +55,9 @@ beforeAll(async () => {
   await db.productAlias.updateMany({ where: { status: "pending_confirmation" }, data: { status: "resolved" } });
   Mk.setChannelReaderForTests(fake);
   env.ML_CHANNEL_MODE = "real";   // o modo de TESTE do .env local (capturas) não vale aqui
+  Mk.setMlLegacyReadForTests(true);   // a leitura antiga (desligada até o E1-b — r227 M-4) é o que esta suíte exercita
 });
-afterAll(async () => { Mk.setChannelReaderForTests(null); await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { Mk.setChannelReaderForTests(null); Mk.setMlLegacyReadForTests(null); await truncateAll(); await db.$disconnect(); });
 
 describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
   it("sem credenciais: estado 'não configurado', nunca simulado como conectado", async () => {
@@ -261,17 +262,27 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     const walk = (dir: string) => { for (const f of readdirSync(dir)) { const full = join(dir, f);
       if (statSync(full).isDirectory()) { if (!full.includes("generated")) walk(full); } else if (full.endsWith(".ts") || full.endsWith(".tsx")) arquivos.push(full); } };
     walk("src");
-    const mlFiles = arquivos.filter((f) => readFileSync(f, "utf8").includes("api.mercadolibre.com"));
-    expect(mlFiles.length).toBeGreaterThan(0);
+    // r227 M-3: TODA a pasta do adapter do ML e todo arquivo que usa o HTTP dele (não só os que citam o host da API)
+    const mlFiles = arquivos.filter((f) => f.replace(/\\/g, "/").includes("src/integrations/marketplace/mercadolivre/")
+      || /mercadolivre-http|api\.mercadolibre\.com/.test(readFileSync(f, "utf8")));
+    expect(mlFiles.length).toBeGreaterThanOrEqual(4);
+    let postsTotal = 0;
     for (const f of mlFiles) {
       const src = readFileSync(f, "utf8");
-      // o único POST permitido é a renovação de token; nada de PUT/DELETE nem POST em itens/pedidos
-      expect(src).not.toMatch(/method:\s*"(PUT|DELETE|PATCH)"/);
-      const posts = [...src.matchAll(/method:\s*"POST"/g)];
-      expect(posts.length).toBeLessThanOrEqual(1);
+      // o único POST permitido é o de /oauth/token (em mercadolivre-http.ts); nada de PUT/DELETE/PATCH nem POST em itens/pedidos
+      expect(src, f).not.toMatch(/method:\s*["'`](PUT|DELETE|PATCH)["'`]/i);
+      expect(src, f).not.toMatch(/\.(put|patch|delete)\s*\(/);
+      const posts = [...src.matchAll(/method:\s*["'`]POST["'`]/gi)];
+      if (posts.length) expect(f.replace(/\\/g, "/"), "POST só no HTTP do ML").toMatch(/mercadolivre-http\.ts$/);
+      postsTotal += posts.length;
       expect(src).not.toMatch(/\/items\/\$\{[^}]+\}`?,\s*\{\s*method/);
       for (const k of ["pushPrice", "pushStock", "publishListing", "pauseListing"]) expect(src).not.toContain(k);
     }
+    expect(postsTotal).toBe(1);
+    // o HTTP do ML não expõe chamada crua: de fora, só `get` e `oauthToken`
+    const http = readFileSync("src/integrations/marketplace/mercadolivre/mercadolivre-http.ts", "utf8");
+    expect(http).toMatch(/private async raw\(/);
+    expect(http).toMatch(/url !== `\$\{ML_API\}\/oauth\/token`/);
     // a porta não declara nenhum método de escrita
     const port = readFileSync("src/modules/marketplace/ports/sales-channel.ts", "utf8");
     for (const k of ["update", "create", "publish", "pause", "delete", "push"]) expect(port.toLowerCase()).not.toMatch(new RegExp(`${k}\\w*\\(`));

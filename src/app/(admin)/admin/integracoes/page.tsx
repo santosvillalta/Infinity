@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
-import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketplace/marketplace.service";
+import { getIntegrationStatus, getIntegrationsOverview, mlLegacyReadEnabled } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
 import { PageHeader } from "@/components/admin/ui";
@@ -37,6 +37,8 @@ const VOLTA: Record<string, { kind: "ok" | "warn" | "error"; text: string }> = {
   failed: { kind: "error", text: "Não deu certo falar com o Mercado Livre agora. Nada foi guardado. Tente Conectar de novo em alguns minutos." },
   not_configured: { kind: "warn", text: "A chave do aplicativo do Mercado Livre ainda não está no servidor." },
   forbidden: { kind: "error", text: "Sua conta do painel não tem permissão para conectar integrações." },
+  no_offline_access: { kind: "error", text: "O app do ML precisa da permissão offline_access (\"acesso offline\" / atualizar token) para a loja continuar conectada. Nada foi guardado. Marque essa permissão no app, no DevCenter do Mercado Livre, e clique em Conectar de novo." },
+  different_account: { kind: "error", text: "Essa é uma conta do Mercado Livre DIFERENTE da que estava conectada. Nada foi guardado. Se for mesmo para trocar, clique em Desconectar primeiro e depois em Conectar." },
   disconnected: { kind: "ok", text: "Desconectado. Para cortar de vez, remova também o acesso do aplicativo no site do Mercado Livre (Minha conta › Segurança)." },
 };
 
@@ -86,7 +88,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <StepUpField stepUp={su} id="su-ml-conectar" />
           <button className={`${btn} justify-self-start`}>{status.state === "reconnect_required" ? "Conectar de novo" : "Conectar com o Mercado Livre"}</button>
         </form>}
-        {podeLer && <div className="flex flex-wrap items-end gap-2">
+        {podeLer && !mlLegacyReadEnabled() && <p className="rounded-lg border border-ad-line px-3 py-2 text-sm">Conta pronta. A leitura dos anúncios e das vendas do Mercado Livre chega na próxima atualização da loja — por enquanto, nada é lido.</p>}
+        {podeLer && mlLegacyReadEnabled() && <div className="flex flex-wrap items-end gap-2">
           <form action={syncListingsAction}><button className={btnGhost}>Atualizar anúncios</button></form>
           <form action={readOrdersAction} className="flex flex-wrap items-end gap-2">
             <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>

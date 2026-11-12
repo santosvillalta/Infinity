@@ -1,17 +1,4 @@
-# DEPOIS (PR E1-a, 12/11/2026): os cenários do before.log (R-158, R-159) e a §6.8 do OAuth passam. Comando: pnpm exec vitest run tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts --testTimeout=30000 --hookTimeout=120000
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > sem credenciais: estado 'não configurado', nunca simulado como conectado
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > token: cifrado no banco, renovado pelo refresh e nunca exposto em log/erro/auditoria
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > conectar/desconectar grava token cifrado e audita sem o segredo
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > resposta parcial na paginação de anúncios preserva o que veio e reporta o erro
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 381ms
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > segunda leitura dos mesmos pedidos não duplica (idempotência do pipeline)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedido com SKU sem alias vira NEEDS_REVIEW e não entra
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > RBAC: apenas integrations.write opera a integração
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > panorama das outras integrações reflete o estado real, sem expor segredo
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 555ms
+# DEPOIS (PR E1-a + correções da r227, 12/11/2026): R-158/R-159 do before.log, §6.8 do OAuth e as MÉDIAs M-1..M-4 + BAIXAs B-1, B-3, B-4. Comando: pnpm exec vitest run tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts --testTimeout=30000 --hookTimeout=120000
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > fluxo feliz: URL oficial com state e PKCE S256, sem segredo; volta guarda tokens CIFRADOS e a conta, e audita sem token
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state REPETIDO (clique duplo / volta repetida): só a primeira vale; o code também é de uso único
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state VENCIDO, AUSENTE, malformado, de OUTRO usuário ou de OUTRA sessão: recusado e nada guardado
@@ -28,5 +15,27 @@
  ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > refresh recusado de vez (invalid_grant): 'Reconectar', tokens apagados, sinal de operação, SEM laço de tentativas
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > app e worker juntos não passam do teto por minuto (fichas no banco, não na memória)
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > a ficha é consumida ANTES do HTTP e a chamada sem ficha nem sai
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera longa na trava ⇒ sai SEM chamar o ML (o refresh de uso único não é gasto) e a conexão NÃO cai 2665ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: sem janela para o HTTP e a gravação depois da trava ⇒ não chama o ML
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera curta na trava + ML lento ⇒ renova uma vez e o token novo é gravado 1075ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: app sem offline_access (token sem refresh_token) ⇒ a conexão é RECUSADA com o motivo; nada guardado
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: conexão antiga sem refresh_token que venceu ⇒ Reconectar + sinal de operação (nunca Conectado falso)
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-4: a leitura antiga (R-171) fica desligada por padrão — o serviço recusa
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-3: cifra que não decifra (chave trocada) ⇒ Reconectar, não Conectado
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-4: sem conta esperada, reconectar com OUTRA conta é recusado (desconectar antes); a mesma conta reconecta 476ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-1: adapter de TESTE recusado em produção (vira não configurado; os atalhos de teste lançam)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > sem credenciais: estado 'não configurado', nunca simulado como conectado
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > token: cifrado no banco, renovado pelo refresh e nunca exposto em log/erro/auditoria
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > conectar/desconectar grava token cifrado e audita sem o segredo
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > resposta parcial na paginação de anúncios preserva o que veio e reporta o erro
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 313ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > segunda leitura dos mesmos pedidos não duplica (idempotência do pipeline)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedido com SKU sem alias vira NEEDS_REVIEW e não entra
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > RBAC: apenas integrations.write opera a integração
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > panorama das outras integrações reflete o estado real, sem expor segredo
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 449ms
  Test Files  2 passed (2)
-      Tests  29 passed (29)
+      Tests  38 passed (38)

@@ -1210,7 +1210,7 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
    ```
    Digite o **número da conta** que apareceu no passo 3 e responda **s**. Depois, a linha "Conta da loja travada no
    servidor" fica verde (**Sim, é esta conta**). Sem isso, ela fica amarela ("Ainda não") e a Etapa 2 não liga.
-5. **Ainda não clique em "Atualizar anúncios"** em produção: a leitura nova dos anúncios (com variações e o código certo,
+5. A tela diz "Conta pronta. A leitura dos anúncios e das vendas chega na próxima atualização": é isso mesmo — a leitura nova (com variações e o código certo,
    R-171) chega no PR E1-b. A coordenação avisa quando puder.
 
 ### 13.5 Se algo der errado
@@ -1508,3 +1508,20 @@ nenhum novo nesta parte (o apelido da conta da **loja** é dado da empresa). Job
 | 7 | Conexão do pool durante a renovação | a transação da trava segura uma conexão pelo tempo do POST (até 8 s), só na renovação (a cada ~6 h) — aceitável; o balde usa instruções curtas fora dela |
 | 8 | `invalid_grant` × outra renovação que acabou de acontecer | impossível confundir: a decisão de renovar é tomada **sob a trava**, relendo o token |
 | 9 | Resíduos | (a) resposta perdida na própria renovação pode gastar o refresh ⇒ "Reconectar" (lado seguro, visível, com alerta); (b) leitura de anúncios ainda é a antiga (R-171) até o E1-b; (c) as rotas do ML não passam pela senha da porta da fase 0 só no webhook (E1-c) — o callback é aberto pelo navegador do dono, que já passou por ela |
+
+### 19.7 Correções da revisão forte r227 (Opus, `c59ef602`: 0 bloqueante, 0 alta, 4 médias, 6 baixas)
+
+| Achado | Correção | Teste |
+|---|---|---|
+| **M-1** a espera na trava contava nos 30 s da transação: com o ML lento, o refresh (uso único) podia ser gasto e o token novo perdido ⇒ "Reconectar" | a espera na trava tem teto próprio (`SET LOCAL lock_timeout`, 12 s) e a janela da transação subiu para 45 s; depois de pegar a trava, só chama o ML se ainda couber o HTTP (8 s) + 10 s para gravar. Passou do teto ⇒ `timeout` **sem chamar o ML** (o próximo relê) — `ML_REFRESH_TIMING` | `ml-oauth.test.ts` "r227": espera longa ⇒ 0 renovações e a conexão continua; sem janela ⇒ 0 renovações; espera curta + ML lento ⇒ 1 renovação gravada |
+| **M-2** token sem `refresh_token` (app sem `offline_access`) deixava "Conectado" falso | a conexão é **recusada** (`no_offline_access`, tela: "o app do ML precisa da permissão offline_access"); conexão antiga sem refresh que venceu ⇒ `markReconnectRequired("no_refresh_token")` (Reconectar + alerta) | idem: recusa sem gravar; Reconectar + `ops.ml_reconnect_required` |
+| **M-3** a varredura "nenhuma escrita no ML" só via `mercadolivre-http.ts`; `raw` era público | `MlHttp.raw` **privado** e só `GET` ou o `POST` exato de `/oauth/token`; o teste varre **toda** a pasta `src/integrations/marketplace/mercadolivre/` e quem usa o HTTP do ML (exatamente 1 POST, e só no HTTP) | `marketplace.test.ts` "nenhuma chamada de escrita" |
+| **M-4** o PR tornava o R-171 alcançável ("Atualizar anúncios" logo depois de conectar) | interruptor `channelsConfig.mercadoLivre.legacyReadEnabled = false`: os botões "Atualizar anúncios" e "Buscar pedidos" **somem** (a tela diz "a leitura chega na próxima atualização") e o serviço **recusa**. O PR E1-b troca a leitura e religa | "M-4: o serviço recusa" |
+| B-1 faltava provar o fixture recusado em produção | teste: em produção `mlFixtureMode()` falso, auth "não configurado", atalhos de teste lançam | "B-1" |
+| B-2 o "antes" do R-159 era estrutural | registrado: o "depois" testa o comportamento (MLA, conta errada, conta de teste, conta trocada) | — |
+| B-3 cifra que não decifra (chave trocada) aparecia "Conectado" | `decryptOrMark`: cifra presente que não decifra ⇒ "Reconectar" (`undecryptable`) | "B-3" |
+| B-4 sem conta esperada, reconectar com OUTRA conta trocava em silêncio | recusa `different_account` (auditoria com `previousAccountId`); depois de Desconectar, pode trocar | "B-4" |
+| B-5 prontidão comparava o valor cru do modo fixture | normaliza (trim + minúsculas) como o `config/env.ts` | — |
+| B-6 skill `infinity-security-review` desatualizada | atualizada (OAuth + PKCE, `ml.connect` com 2FA, tokens que ninguém vê) | — |
+
+Prova: `docs/evidence/ml-etapa1/after.log` (38 testes). Tela: só some o bloco de leitura antiga e aparece a frase "Conta pronta. A leitura…".
