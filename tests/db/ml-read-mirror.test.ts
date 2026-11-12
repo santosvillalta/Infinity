@@ -232,6 +232,17 @@ describe("E1-b — espelho no banco (ticks)", () => {
     expect(JOBS.map((j) => j.name).filter((n) => n.startsWith("ml-"))).toEqual([]);
   });
 
+  it("dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker", async () => {
+    const { ML_JOBS } = await import("@/jobs/ml-runner");
+    const { runWithLock } = await import("@/jobs/runner");
+    expect(ML_JOBS.map((j) => j.name)).toEqual(["ml-token-refresh", "ml-orders-poll", "ml-listings-scan"]);
+    expect(new Set([...ML_JOBS, ...JOBS].map((j) => j.lockKey)).size).toBe(ML_JOBS.length + JOBS.length);   // travas próprias
+    fake.listings = [L("MLB6000")]; fake.delayMs = 400;
+    const scan = ML_JOBS.find((j) => j.name === "ml-listings-scan")!;
+    const [a, b] = await Promise.all([runWithLock(scan), runWithLock(scan)]);
+    expect([a.status, b.status].sort()).toEqual(["ok", "skipped"]);
+  });
+
   it("telas: listas do espelho com filtros e contagens (só leitura)", async () => {
     const a = await Mirror.listMirrorListings(admin, { filter: "divergencia" });
     expect(a.rows.every((r) => r.skuMismatch)).toBe(true);

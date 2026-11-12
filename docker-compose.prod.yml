@@ -48,6 +48,20 @@ services:
     command: ["pnpm", "jobs:run"]
     stop_grace_period: 60s
 
+  # Mercado Livre, Etapa 1 (docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md §5.2, A-1): worker PRÓPRIO do ML — um ML lento ou fora
+  # do ar não atrasa os jobs de dinheiro do `worker`. Perfil `ml`: NÃO sobe com o `up` normal (desligado por padrão). Liga-se depois de
+  # conectar a conta no painel: `infinity-compose --profile ml up -d worker-ml`; desliga: `infinity-compose stop worker-ml`.
+  # Só lê o ML (anúncios, pedidos, renovação do token). Mesma imagem `tools` do worker; sem volume, sem porta.
+  worker-ml:
+    build: { context: ., target: tools }
+    profiles: ["ml"]
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }   # R-98
+    command: ["pnpm", "jobs:ml"]
+    stop_grace_period: 30s
+
   # R-04 — backup FORA do servidor (docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md): uma vez por dia, depois de BACKUP_HOUR (Brasília),
   # banco + anexos/documentos cifrados com a chave PÚBLICA do dono e enviados ao destino (BACKUP_TARGET). Lê os arquivos SÓ LEITURA;
   # sem porta; a chave PRIVADA nunca vem para o servidor. Logs: `docker compose -f docker-compose.prod.yml logs backup`.
