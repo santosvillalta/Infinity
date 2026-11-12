@@ -1,0 +1,49 @@
+# ANTES (main 6ca15ac8, 12/11/2026): os 3 cenarios falham pelo motivo certo. Comando: pnpm exec vitest run tests/db/ml-etapa1-antes.test.ts --testTimeout=30000 --hookTimeout=120000
+ RUN  v2.1.9 <repo>
+stdout | tests/db/ml-etapa1-antes.test.ts
+ ❯ tests/db/ml-etapa1-antes.test.ts (3 tests | 3 failed) 5265ms
+   × ANTES — Mercado Livre Etapa 1 > R-158: duas leituras com o token vencido renovam UMA vez só e as duas funcionam 127ms
+     → expected 2 to be 1 // Object.is equality
+   × ANTES — Mercado Livre Etapa 1 > R-159: conta de outro site/ID não vira 'conectada' 9ms
+     → expected [ 'NODE_ENV', 'DATABASE_URL', …(49) ] to include 'ML_EXPECTED_USER_ID'
+   × ANTES — Mercado Livre Etapa 1 > anúncio com 2 variações vira 2 variações (não um item só) 5ms
+     → Target cannot be null or undefined.
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ml-etapa1-antes.test.ts > ANTES — Mercado Livre Etapa 1 > R-158: duas leituras com o token vencido renovam UMA vez só e as duas funcionam
+AssertionError: expected 2 to be 1 // Object.is equality
+- Expected
++ Received
+- 1
++ 2
+ ❯ tests/db/ml-etapa1-antes.test.ts:29:31
+     27|     const b = new MercadoLivreChannel(dbStore, "cid", "csecret", ml.fe…
+     28|     const r = await Promise.allSettled([a.getAccount(), b.getAccount()…
+     29|     expect(ml.refreshCalls()).toBe(1);
+       |                               ^
+     30|     expect(r.map((x) => x.status)).toEqual(["fulfilled", "fulfilled"]);
+     31|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  tests/db/ml-etapa1-antes.test.ts > ANTES — Mercado Livre Etapa 1 > R-159: conta de outro site/ID não vira 'conectada'
+AssertionError: expected [ 'NODE_ENV', 'DATABASE_URL', …(49) ] to include 'ML_EXPECTED_USER_ID'
+ ❯ tests/db/ml-etapa1-antes.test.ts:36:42
+     34|     // a main aceita qualquer token colado: não há conferência de site…
+     35|     const { envSchema } = await import("@config/env");
+     36|     expect(Object.keys(envSchema.shape)).toContain("ML_EXPECTED_USER_I…
+       |                                          ^
+     37|   });
+     38| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ FAIL  tests/db/ml-etapa1-antes.test.ts > ANTES — Mercado Livre Etapa 1 > anúncio com 2 variações vira 2 variações (não um item só)
+AssertionError: Target cannot be null or undefined.
+ ❯ tests/db/ml-etapa1-antes.test.ts:50:26
+     48|     const page = await ch.listListings();
+     49|     const l = page.items[0] as unknown as { variations?: unknown[] };
+     50|     expect(l.variations).toHaveLength(2);
+       |                          ^
+     51|   });
+     52| });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  01:35:51
+   Duration  7.89s (transform 1.01s, setup 86ms, collect 1.67s, tests 5.26s, environment 0ms, prepare 330ms)
