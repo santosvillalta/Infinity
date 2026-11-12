@@ -1612,7 +1612,7 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 
 ### 21.3 Provas
 
-`docs/evidence/ml-etapa1/after-c.log` — 73 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 16, `marketplace` 13,
+`docs/evidence/ml-etapa1/after-c.log` — 82 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 25, `marketplace` 13,
 `stage26a-webhook` 16 do Mercado Pago, para provar que a mesma tabela segue igual para ele).
 
 ### 21.4 Falta para fechar a Etapa 1 do plano
