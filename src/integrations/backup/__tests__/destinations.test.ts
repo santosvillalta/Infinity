@@ -12,6 +12,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { S3BackupDestination } from "../s3/s3-backup-destination";
 import { GDriveBackupDestination } from "../gdrive/gdrive-backup-destination";
+import { DestinationFullError } from "@/modules/backup/ports/backup-destination";
 
 const dir = mkdtempSync(path.join(tmpdir(), "infbk-dest-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -52,7 +53,10 @@ describe("S3-compatível", () => {
 
 describe("Google Drive", () => {
   type Call = { url: string; init: RequestInit & { duplex?: string } };
-  function fakeDrive(opts: { md5?: string; tokenError?: boolean } = {}) {
+  /** `initError`/`putError`: resposta de erro do Drive no início ou no corpo do envio (o Google devolve `{ error: { code, message, errors: [{ reason }] } }`). */
+  type DriveError = { status: number; message: string; reason?: string };
+  const driveErrorResponse = (e: DriveError) => new Response(JSON.stringify({ error: { code: e.status, message: e.message, errors: e.reason ? [{ message: e.message, domain: "usageLimits", reason: e.reason }] : [] } }), { status: e.status });
+  function fakeDrive(opts: { md5?: string; tokenError?: boolean; initError?: DriveError; putError?: DriveError } = {}) {
     const calls: Call[] = []; let tokens = 0;
     const http = (async (url: string, init: RequestInit = {}) => {
       calls.push({ url, init });
@@ -61,7 +65,8 @@ describe("Google Drive", () => {
         return opts.tokenError ? new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })
           : new Response(JSON.stringify({ access_token: `tok-${tokens}`, expires_in: 3600, scope: "https://www.googleapis.com/auth/drive.file" }), { status: 200 });
       }
-      if (url.includes("uploadType=resumable")) return new Response("", { status: 200, headers: { Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=sessao-1" } });
+      if (url.includes("uploadType=resumable")) return opts.initError ? driveErrorResponse(opts.initError) : new Response("", { status: 200, headers: { Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=sessao-1" } });
+      if (url.includes("upload_id=sessao-1") && opts.putError) return driveErrorResponse(opts.putError);
       if (url.includes("upload_id=sessao-1")) {
         const chunks: Buffer[] = []; for await (const c of Readable.fromWeb(init.body as never)) chunks.push(Buffer.from(c as Uint8Array));
         const got = Buffer.concat(chunks);
@@ -109,6 +114,34 @@ describe("Google Drive", () => {
     expect((await d.list("infinity/")).map((o) => o.key)).toEqual([KEY, "infinity/2026/10/infinity-20261016T060000Z-00000002.ibk"]);
     const out = path.join(dir, "do-drive"); await d.get(KEY, out); expect(readFileSync(out, "utf8")).toBe("baixado do drive");
     await d.delete(KEY); expect(f.calls.some((c) => c.init.method === "PATCH" && c.url.endsWith("/files/arq-1"))).toBe(true);
+  });
+  // 12/11/2026: o Drive das cópias encheu e o backup falhou de 07 a 10/11 sem o alerta dizer a causa — a cota cheia vira um erro TIPADO,
+  // com a frase em linguagem simples (o alerta e a prontidão a mostram); outros 403 (limite de pedidos, permissão) NÃO viram "sem espaço"
+  const FULL = /Google Drive das cópias está sem espaço — libere espaço ou amplie o plano/;
+  it("cota do Drive cheia (403 storageQuotaExceeded) no início do envio → DestinationFullError com a frase em português", async () => {
+    const d = new GDriveBackupDestination(CFG, fakeDrive({ initError: { status: 403, reason: "storageQuotaExceeded", message: "The user's Drive storage quota has been exceeded." } }).http);
+    const err = await d.put(NEW_KEY, file, { bytes: body.length, md5 }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(DestinationFullError);
+    expect((err as DestinationFullError).code).toBe("destination_full");
+    expect(String(err)).toMatch(FULL);
+    expect(String(err)).not.toMatch(/NAO-PODE-VAZAR|tok-/);
+  });
+  it("cota cheia que o Drive só avisa no corpo do envio → o mesmo erro tipado", async () => {
+    const d = new GDriveBackupDestination(CFG, fakeDrive({ putError: { status: 403, reason: "storageQuotaExceeded", message: "The user's Drive storage quota has been exceeded." } }).http);
+    await expect(d.put(NEW_KEY, file, { bytes: body.length, md5 })).rejects.toBeInstanceOf(DestinationFullError);
+  });
+  it("403 sem a razão estruturada mas com a mensagem de cota → também é 'sem espaço'", async () => {
+    const d = new GDriveBackupDestination(CFG, fakeDrive({ initError: { status: 403, message: "The user's Drive storage quota has been exceeded." } }).http);
+    await expect(d.put(NEW_KEY, file, { bytes: body.length, md5 })).rejects.toThrow(FULL);
+  });
+  it("outros 403/429 (limite de pedidos, permissão) NÃO são tratados como 'sem espaço' — a mensagem genérica continua", async () => {
+    for (const e of [{ status: 403, reason: "userRateLimitExceeded", message: "User rate limit exceeded." }, { status: 403, reason: "insufficientFilePermissions", message: "The user does not have sufficient permissions for this file." },
+      { status: 429, reason: "rateLimitExceeded", message: "Too many requests" }]) {
+      const d = new GDriveBackupDestination(CFG, fakeDrive({ initError: e }).http);
+      const err = await d.put(NEW_KEY, file, { bytes: body.length, md5 }).catch((x: Error) => x);
+      expect(err, e.reason).not.toBeInstanceOf(DestinationFullError);
+      expect(String(err), e.reason).toMatch(new RegExp(`Google Drive respondeu ${e.status}`));
+    }
   });
   it("id da pasta com caracteres estranhos (injeção na busca) → recusa na criação", () => {
     expect(() => new GDriveBackupDestination({ ...CFG, folderId: "x' or name contains '" }, fakeDrive().http)).toThrow(/FOLDER_ID/);
