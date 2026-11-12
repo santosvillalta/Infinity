@@ -26,3 +26,20 @@ export interface BackupDestination {
 
 /** Texto da recusa de quem não tem versões. */
 export const NO_VERSIONS = (where: string) => `${where} não guarda versões dos backups — não existe --versao aqui; baixe sem ela`;
+
+/** Frase (linguagem simples, para o dono) de cada destino quando ele não tem mais espaço para gravar a cópia. */
+export const DESTINATION_FULL_TEXT: Record<BackupDestination["id"], string> = {
+  gdrive: "o Google Drive das cópias está sem espaço — libere espaço ou amplie o plano",
+  s3: "o armazenamento das cópias (S3) está sem espaço — libere espaço ou amplie o plano",
+  dir: "a pasta das cópias está sem espaço — libere espaço no disco",
+};
+
+/**
+ * O destino recusou a gravação por FALTA DE ESPAÇO (cota cheia). Erro tipado: o serviço grava `cause: "destination_full"` na auditoria
+ * e o alerta de operação diz a causa em vez de "backup falhou" (aconteceu de 07 a 10/11/2026: Drive cheio, 4 noites sem cópia).
+ * A mensagem é fixa (nunca repete texto do provedor); quem decide o que apagar é o dono — o sistema não apaga cópia para abrir lugar.
+ */
+export class DestinationFullError extends Error {
+  readonly code = "destination_full" as const;
+  constructor(readonly destination: BackupDestination["id"]) { super(DESTINATION_FULL_TEXT[destination]); this.name = "DestinationFullError"; }
+}

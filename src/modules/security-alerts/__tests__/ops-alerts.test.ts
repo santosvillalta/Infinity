@@ -69,6 +69,29 @@ describe("e-mail do alerta de operação", () => {
     expect(text).not.toContain("joao.cliente");
     expect(text).not.toContain("invalid_grant");
   });
+  // 12/11/2026: o Drive encheu e o backup falhou 4 noites; o e-mail só dizia "backup fora do servidor falhou". Agora diz a causa, em linguagem simples
+  it("backup falhou porque o Google Drive das cópias está sem espaço → o e-mail diz isso e o que fazer", () => {
+    const m = mail([
+      row("backup.offsite.failed", 5, { entityType: "backup", after: { destination: "gdrive", stage: "enviar", cause: "destination_full", reason: "o Google Drive das cópias está sem espaço — libere espaço ou amplie o plano" } }),
+      row("backup.offsite.failed", 65, { entityType: "backup", after: { destination: "gdrive", stage: "enviar", cause: "destination_full" } }),
+    ]);
+    const text = `${m.text}\n${m.html}`;
+    expect(text).toMatch(/2 × backup fora do servidor falhou: o Google Drive das cópias está sem espaço — libere espaço ou amplie o plano/);
+    expect(text).toMatch(/2 ocorrências/);
+  });
+  it("a causa só vale na lista fechada: texto livre na auditoria nunca vira texto do e-mail; sem causa, o rótulo de antes", () => {
+    const m = mail([
+      row("backup.offsite.failed", 5, { entityType: "backup", after: { destination: "gdrive", cause: "<b>texto livre de fora</b>", reason: "Google recusou a autorização do backup (invalid_grant)" } }),
+      row("backup.offsite.failed", 9, { entityType: "backup", after: { destination: "s3", cause: "destination_full" } }),
+      row("backup.offsite.failed", 12, { entityType: "backup", after: { destination: "<script>", cause: "destination_full" } }),
+    ]);
+    const text = `${m.text}\n${m.html}`;
+    expect(text).not.toContain("texto livre de fora");
+    expect(text).not.toContain("<script>");
+    expect(text).toMatch(/1 × backup fora do servidor falhou\n/);                          // a causa desconhecida mantém o rótulo antigo, sem sufixo
+    expect(text).toMatch(/o armazenamento das cópias \(S3\) está sem espaço/);
+    expect(text).toMatch(/o destino das cópias está sem espaço/);                         // destino fora da lista → frase genérica
+  });
   it("estorno recusado entra no alerta de dinheiro com rótulo próprio", () => {
     const m = buildAlertEmail({ kind: "payment_anomaly", events: [row("refund.failed", 1, { entityType: "order", entityId: "11111111-1111-4111-8111-111111111111", after: { amountCents: 5000 } })], total: 1, now: NOW, base: "https://loja.exemplo.com", names: {} });
     expect(`${m.text}`).toMatch(/estorno recusado/i);
