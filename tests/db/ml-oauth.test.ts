@@ -260,3 +260,114 @@ describe("E1-a — balde de taxa no banco (M-4)", () => {
     expect(ml.calls).toEqual([]);
   });
 });
+
+describe("r227 — correções da revisão forte do #227", () => {
+  async function seedExpired(over: Partial<ChannelTokens> = {}) {
+    const t = ml.seedTokens();
+    await db.integration.create({ data: { provider: "mercado_livre", kind: "channel", isEnabled: true, status: "connected", accountInfo: { id: "123456789", nickname: "INFINITYLED", siteId: "MLB" },
+      configEncrypted: encryptJson({ accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: new Date(Date.now() - 1000).toISOString(), userId: "123456789", ...over }) } });
+    return t;
+  }
+  /** outro processo segura a trava da renovação por `ms` (a promessa `ready` resolve quando ele já está com ela) */
+  function holdLock(ms: number) {
+    let held!: () => void; const ready = new Promise<void>((r) => { held = r; });
+    const done = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(${Conn.ML_TOKEN_LOCK})::text AS locked`;
+      held(); await new Promise((r) => setTimeout(r, ms));
+    }, { timeout: ms + 10_000 });
+    return { ready, done };
+  }
+
+  it("M-1: espera longa na trava ⇒ sai SEM chamar o ML (o refresh de uso único não é gasto) e a conexão NÃO cai", async () => {
+    const t = await seedExpired();
+    const h = holdLock(2_500); await h.ready;
+    const ch = new MercadoLivreChannel(Conn.mercadoLivreTokenStore({ lockWaitMs: 500 }), "cid-teste", "secret-teste", ml.fetch);
+    await expect(ch.getAccount()).rejects.toMatchObject({ kind: "timeout" });
+    await h.done;
+    expect(ml.refreshCalls()).toBe(0);
+    const row = await db.integration.findUniqueOrThrow({ where: { provider: "mercado_livre" } });
+    expect(row.status).toBe("connected");
+    expect(decryptJson<ChannelTokens>(row.configEncrypted)!.refreshToken).toBe(t.refresh_token);   // o mesmo, ainda válido no ML
+    // a próxima leitura renova normalmente com ele
+    await new MercadoLivreChannel(Conn.mercadoLivreTokenStore(), "cid-teste", "secret-teste", ml.fetch).getAccount();
+    expect(ml.refreshCalls()).toBe(1);
+  });
+
+  it("M-1: sem janela para o HTTP e a gravação depois da trava ⇒ não chama o ML", async () => {
+    await seedExpired();
+    const ch = new MercadoLivreChannel(Conn.mercadoLivreTokenStore({ txTimeoutMs: 9_000, httpMs: 8_000, saveMarginMs: 2_000 }), "cid-teste", "secret-teste", ml.fetch);
+    await expect(ch.getAccount()).rejects.toMatchObject({ kind: "timeout" });
+    expect(ml.refreshCalls()).toBe(0);
+  });
+
+  it("M-1: espera curta na trava + ML lento ⇒ renova uma vez e o token novo é gravado", async () => {
+    const t = await seedExpired();
+    ml.delayMs = 300;
+    const h = holdLock(400); await h.ready;
+    await new MercadoLivreChannel(Conn.mercadoLivreTokenStore(), "cid-teste", "secret-teste", ml.fetch).getAccount();
+    await h.done;
+    expect(ml.refreshCalls()).toBe(1);
+    expect(decryptJson<ChannelTokens>((await db.integration.findUniqueOrThrow({ where: { provider: "mercado_livre" } })).configEncrypted)!.refreshToken).not.toBe(t.refresh_token);
+  });
+
+  it("M-2: app sem offline_access (token sem refresh_token) ⇒ a conexão é RECUSADA com o motivo; nada guardado", async () => {
+    ml.omitRefresh = true;
+    const s = await startAndAuthorize();
+    expect((await Conn.finishMercadoLivreConnect(admin, s)).result).toBe("no_offline_access");
+    expect(await db.integration.count()).toBe(0);
+    expect((await db.auditLog.findFirstOrThrow({ where: { action: "integration.connect_refused" } })).after).toMatchObject({ reason: "no_offline_access" });
+  });
+
+  it("M-2: conexão antiga sem refresh_token que venceu ⇒ Reconectar + sinal de operação (nunca Conectado falso)", async () => {
+    await seedExpired({ refreshToken: null });
+    await expect(new MercadoLivreChannel(Conn.mercadoLivreTokenStore(), "cid-teste", "secret-teste", ml.fetch).getAccount()).rejects.toMatchObject({ kind: "reconnect_required" });
+    expect((await Mk.getIntegrationStatus(admin)).state).toBe("reconnect_required");
+    expect(await db.auditLog.count({ where: { action: "ops.ml_reconnect_required" } })).toBe(1);
+    expect(ml.refreshCalls()).toBe(0);
+  });
+
+  it("M-4: a leitura antiga (R-171) fica desligada por padrão — o serviço recusa", async () => {
+    const { channelsConfig } = await import("@config/channels");
+    expect(channelsConfig.mercadoLivre.legacyReadEnabled).toBe(false);
+    expect(Mk.mlLegacyReadEnabled()).toBe(false);
+    await expect(Mk.syncListings(admin)).rejects.toThrow(/próxima atualização/);
+    await expect(Mk.previewOrdersFromApi(admin, new Date())).rejects.toThrow(/próxima atualização/);
+  });
+
+  it("B-3: cifra que não decifra (chave trocada) ⇒ Reconectar, não Conectado", async () => {
+    await db.integration.create({ data: { provider: "mercado_livre", kind: "channel", isEnabled: true, status: "connected", accountInfo: { id: "123456789", nickname: "X", siteId: "MLB" },
+      configEncrypted: new Uint8Array(Buffer.from("x".repeat(60))) } });
+    await expect(new MercadoLivreChannel(Conn.mercadoLivreTokenStore(), "cid-teste", "secret-teste", ml.fetch).getAccount()).rejects.toMatchObject({ kind: "not_configured" });
+    expect((await Mk.getIntegrationStatus(admin)).state).toBe("reconnect_required");
+    expect((await db.auditLog.findFirstOrThrow({ where: { action: "integration.reconnect_required" } })).after).toMatchObject({ reason: "undecryptable" });
+  });
+
+  it("B-4: sem conta esperada, reconectar com OUTRA conta é recusado (desconectar antes); a mesma conta reconecta", async () => {
+    let s = await startAndAuthorize();
+    expect((await Conn.finishMercadoLivreConnect(admin, s)).result).toBe("connected_unverified");
+    await db.integration.update({ where: { provider: "mercado_livre" }, data: { configEncrypted: null, status: "reconnect_required" } });
+    ml.account = { id: 777, nickname: "OUTRA", site_id: "MLB" };
+    s = await startAndAuthorize();
+    expect((await Conn.finishMercadoLivreConnect(admin, s)).result).toBe("different_account");
+    expect((await db.auditLog.findFirstOrThrow({ where: { action: "integration.connect_refused" } })).after).toMatchObject({ previousAccountId: "123456789", accountId: "777" });
+    ml.account = { id: 123456789, nickname: "INFINITYLED", site_id: "MLB" };
+    s = await startAndAuthorize();
+    expect((await Conn.finishMercadoLivreConnect(admin, s)).result).toBe("connected_unverified");
+    await Mk.disconnectMercadoLivre(admin);
+    ml.account = { id: 777, nickname: "OUTRA", site_id: "MLB" };
+    s = await startAndAuthorize();
+    expect((await Conn.finishMercadoLivreConnect(admin, s)).result).toBe("connected_unverified");   // depois de Desconectar, pode trocar
+  });
+
+  it("B-1: adapter de TESTE recusado em produção (vira não configurado; os atalhos de teste lançam)", async () => {
+    const prev = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV }; const prevMode = env.ML_CHANNEL_MODE;
+    Conn.setMercadoLivreAuthForTests(null);
+    try {
+      Object.assign(process.env, { NODE_ENV: "production", APP_ENV: "production" }); env.ML_CHANNEL_MODE = "fixture";
+      expect(Conn.mlFixtureMode()).toBe(false);
+      expect(Conn.mercadoLivreAuth().isConfigured()).toBe(false);
+      expect(() => Conn.setMercadoLivreAuthForTests(new MercadoLivreAuth("a", "b", ml.fetch))).toThrow(/recusado em produção/);
+      expect(() => Mk.setMlLegacyReadForTests(true)).toThrow(/recusado em produção/);
+    } finally { Object.assign(process.env, prev); env.ML_CHANNEL_MODE = prevMode; }
+  });
+});

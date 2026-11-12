@@ -15,6 +15,8 @@ export class FakeMl {
   calls: string[] = [];
   account: FakeMlAccount = { id: 123456789, nickname: "INFINITYLED", site_id: "MLB", tags: ["normal", "user_product_seller"] };
   delayMs = 25;
+  /** app criado SEM a permissão offline_access: o token vem sem refresh_token (r227 M-2) */
+  omitRefresh = false;
   private seq = 0;
   private validRefresh = new Set<string>();
   private validAccess = new Set<string>();
@@ -23,10 +25,11 @@ export class FakeMl {
   /** respostas forçadas por caminho (ex.: { "/users/me": 503 }) */
   forceStatus = new Map<string, number>();
 
-  issue(): { access_token: string; refresh_token: string; expires_in: number; user_id: number; token_type: string; scope: string } {
+  issue(): { access_token: string; refresh_token?: string; expires_in: number; user_id: number; token_type: string; scope: string } {
     this.seq += 1;
     const access = `APP_USR-fake-access-${this.seq}`; const refresh = `TG-fake-refresh-${this.seq}`;
     this.validAccess.add(access); this.validRefresh.add(refresh);
+    if (this.omitRefresh) return { access_token: access, expires_in: 21600, user_id: this.account.id, token_type: "Bearer", scope: "read" };
     return { access_token: access, refresh_token: refresh, expires_in: 21600, user_id: this.account.id, token_type: "Bearer", scope: "offline_access read" };
   }
 

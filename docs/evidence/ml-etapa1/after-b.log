@@ -1,36 +1,5 @@
-# DEPOIS (PR E1-b, 12/11/2026): variações (cenário do before.log), /items/bulk, SELLER_SKU, scan, 206, pedidos (pack_id, fora de ordem, cancelado só pela releitura, idempotência 50x), 429 sem sleep, teto de tempo, worker-ml separado. Comando: pnpm exec vitest run tests/db/ml-read-mirror.test.ts tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts config/__tests__/compose-prod.test.ts --testTimeout=30000 --hookTimeout=120000
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > anúncio com 2 variações vira 2 variações, lido por /items/bulk (nunca /items?ids=)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > SKU: SELLER_SKU é o oficial; seller_custom_field só reserva; os dois diferentes ⇒ divergência
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > /items/bulk com item que falha (status_code ≠ 200): o resto do lote vale; o que não veio entra em 'failed'
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > Full, pausado e fechado: logística e situação guardadas; link de anúncio só do domínio do ML
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > mais de 1.000 anúncios: passa de offset para scan com scroll_id; scroll vazio termina
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > resposta parcial 206 vira 'indisponível' (nada de meia verdade gravada); 429 traz Retry-After
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > pedido: pack_id, item sem SKU, e do comprador SÓ id e apelido (LGPD)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > anúncios: variações, vínculo só por alias RESOLVIDO, Full marcado; nada de produto/alias/estoque/preço criado; idempotente 440ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > vínculo pelo SELLER_SKU com alias resolvido; vínculo já feito NÃO é trocado por uma leitura nova
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > pedidos: carrinho (pack_id com 2 pedidos), item sem SKU, comprador mínimo; NADA no Financeiro (autoRegisterSales desligado)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > fora de ordem: 'cancelado' gravado não volta para 'pago' com uma leitura mais VELHA; o cancelado escondido da busca aparece pela releitura 313ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > a mesma leitura 50× não duplica nada (idempotência) 985ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > 429 com Retry-After: grava next_attempt_at, o tick seguinte PULA (sem sleep) e nada se perde
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > ML lento: o tick respeita o teto de tempo e não avança o cursor da página incompleta 1093ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > sem conexão ou com a conta errada: o tick não chama o ML
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > A-1: os jobs do ML NÃO estão no laço do worker da loja (um ML lento não atrasa expire-reservations)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker 592ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > telas: listas do espelho com filtros e contagens (só leitura)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > sem credenciais: estado 'não configurado', nunca simulado como conectado
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > token: cifrado no banco, renovado pelo refresh e nunca exposto em log/erro/auditoria
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > conectar/desconectar grava token cifrado e audita sem o segredo
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > resposta parcial na paginação de anúncios preserva o que veio e reporta o erro
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 333ms
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > segunda leitura dos mesmos pedidos não duplica (idempotência do pipeline)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedido com SKU sem alias vira NEEDS_REVIEW e não entra
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > RBAC: apenas integrations.write opera a integração
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > panorama das outras integrações reflete o estado real, sem expor segredo
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 684ms
- ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > fluxo feliz: URL oficial com state e PKCE S256, sem segredo; volta guarda tokens CIFRADOS e a conta, e audita sem token
+# DEPOIS (PR E1-b sobre o A corrigido pela r227, 12/11/2026). Comando: pnpm exec vitest run tests/db/ml-read-mirror.test.ts tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts config/__tests__/compose-prod.test.ts --testTimeout=30000 --hookTimeout=120000
+ ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > fluxo feliz: URL oficial com state e PKCE S256, sem segredo; volta guarda tokens CIFRADOS e a conta, e audita sem token 331ms
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state REPETIDO (clique duplo / volta repetida): só a primeira vale; o code também é de uso único
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state VENCIDO, AUSENTE, malformado, de OUTRO usuário ou de OUTRA sessão: recusado e nada guardado
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > PKCE errado ou code já usado/inventado: o ML recusa (invalid_grant) e nada é guardado
@@ -46,9 +15,49 @@
  ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > refresh recusado de vez (invalid_grant): 'Reconectar', tokens apagados, sinal de operação, SEM laço de tentativas
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > app e worker juntos não passam do teto por minuto (fichas no banco, não na memória)
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > a ficha é consumida ANTES do HTTP e a chamada sem ficha nem sai
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera longa na trava ⇒ sai SEM chamar o ML (o refresh de uso único não é gasto) e a conexão NÃO cai 2647ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: sem janela para o HTTP e a gravação depois da trava ⇒ não chama o ML
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera curta na trava + ML lento ⇒ renova uma vez e o token novo é gravado 1096ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: app sem offline_access (token sem refresh_token) ⇒ a conexão é RECUSADA com o motivo; nada guardado
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: conexão antiga sem refresh_token que venceu ⇒ Reconectar + sinal de operação (nunca Conectado falso)
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-4: a leitura antiga (R-171) fica desligada por padrão — o serviço recusa
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-3: cifra que não decifra (chave trocada) ⇒ Reconectar, não Conectado
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-4: sem conta esperada, reconectar com OUTRA conta é recusado (desconectar antes); a mesma conta reconecta 545ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-1: adapter de TESTE recusado em produção (vira não configurado; os atalhos de teste lançam)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > sem credenciais: estado 'não configurado', nunca simulado como conectado
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > token: cifrado no banco, renovado pelo refresh e nunca exposto em log/erro/auditoria
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > conectar/desconectar grava token cifrado e audita sem o segredo
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção) 311ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico 339ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > resposta parcial na paginação de anúncios preserva o que veio e reporta o erro
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 598ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > segunda leitura dos mesmos pedidos não duplica (idempotência do pipeline)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedido com SKU sem alias vira NEEDS_REVIEW e não entra
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > RBAC: apenas integrations.write opera a integração
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > panorama das outras integrações reflete o estado real, sem expor segredo
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 1215ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > anúncio com 2 variações vira 2 variações, lido por /items/bulk (nunca /items?ids=)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > SKU: SELLER_SKU é o oficial; seller_custom_field só reserva; os dois diferentes ⇒ divergência
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > /items/bulk com item que falha (status_code ≠ 200): o resto do lote vale; o que não veio entra em 'failed'
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > Full, pausado e fechado: logística e situação guardadas; link de anúncio só do domínio do ML
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > mais de 1.000 anúncios: passa de offset para scan com scroll_id; scroll vazio termina
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > resposta parcial 206 vira 'indisponível' (nada de meia verdade gravada); 429 traz Retry-After
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > pedido: pack_id, item sem SKU, e do comprador SÓ id e apelido (LGPD)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > anúncios: variações, vínculo só por alias RESOLVIDO, Full marcado; nada de produto/alias/estoque/preço criado; idempotente 625ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > vínculo pelo SELLER_SKU com alias resolvido; vínculo já feito NÃO é trocado por uma leitura nova
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > pedidos: carrinho (pack_id com 2 pedidos), item sem SKU, comprador mínimo; NADA no Financeiro (autoRegisterSales desligado) 367ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > fora de ordem: 'cancelado' gravado não volta para 'pago' com uma leitura mais VELHA; o cancelado escondido da busca aparece pela releitura 401ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > a mesma leitura 50× não duplica nada (idempotência) 1218ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > 429 com Retry-After: grava next_attempt_at, o tick seguinte PULA (sem sleep) e nada se perde
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > ML lento: o tick respeita o teto de tempo e não avança o cursor da página incompleta 1226ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > sem conexão ou com a conta errada: o tick não chama o ML
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > A-1: os jobs do ML NÃO estão no laço do worker da loja (um ML lento não atrasa expire-reservations)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker 687ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > telas: listas do espelho com filtros e contagens (só leitura)
  ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > app espera o migrate terminar com sucesso e o banco saudável
  ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > worker espera o migrate terminar com sucesso e o banco saudável
  ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > worker-ml espera o migrate terminar com sucesso e o banco saudável
  ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > worker-ml (Mercado Livre, A-1): processo próprio, perfil `ml` (não sobe com o up normal), comando jobs:ml
  Test Files  4 passed (4)
-      Tests  51 passed (51)
+      Tests  60 passed (60)

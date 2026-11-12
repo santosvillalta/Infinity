@@ -23,8 +23,12 @@ export function retryAfterSeconds(v: string | null | undefined): number {
 export class MlHttp {
   constructor(private readonly fetchImpl: typeof fetch = fetch, private readonly rate: RateGate | null = null) {}
 
-  /** Uma chamada: consome a ficha do balde ANTES (commit antes do HTTP — B-R2), com tempo-limite. */
-  async raw(url: string, init: RequestInit): Promise<Response> {
+  /**
+   * Uma chamada: consome a ficha do balde ANTES (commit antes do HTTP — B-R2), com tempo-limite. PRIVADA (r227 M-3): de fora só existem
+   * `get` (leitura) e `oauthToken` (o único POST) — nenhum caminho para PUT/POST/DELETE em anúncio, preço, estoque ou pedido.
+   */
+  private async raw(url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string }): Promise<Response> {
+    if (init.method === "POST" && url !== `${ML_API}/oauth/token`) throw new ChannelError("invalid_response", "Chamada não permitida.");
     if (this.rate) await this.rate.take();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

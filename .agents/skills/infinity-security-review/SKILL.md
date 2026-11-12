@@ -69,7 +69,7 @@ prova**. "Deveria" não é resposta. Se não houver teste, isso é achado.
 | o **GitHub do dono** | nenhum segredo no repositório; CI sem credenciais reais; `ci.yml` não exporta segredo | `.github/`, `.env.example` | 2FA no GitHub (dever de casa) |
 | o **PC do dono** (runner do CI) | runner sem credenciais de produção; contêiner isolado | `docs/00-comece-aqui/CI_LOCAL.md` | conta do Windows protegida |
 | o **painel**, para trocar os **dados da Empresa** (WhatsApp, e-mail, endereço de retirada) | editar Empresa pede reautenticação e gera **alerta ao dono**; a mudança fica na auditoria | `config/admin-actions.ts`, `config/admin-action-impact.ts`, tela Empresa, alertas | reautenticação ainda não existe; alertas (R-23) |
-| o **painel**, para trocar a **conta do Mercado Livre** | campo só de escrita (`/admin/integracoes`), permissão `integrations.write`, painel de impacto, auditoria; o token fica cifrado e nunca volta à tela | `src/app/(admin)/admin/integracoes/*`, `marketplace.service.ts` | reautenticação ainda não existe |
+| o **painel**, para trocar a **conta do Mercado Livre** | desde o PR #227 não há campo de token: só "Conectar com o Mercado Livre" (OAuth + PKCE S256, `state` de uso único preso ao usuário e à sessão do painel, 2FA `ml.connect`), conta conferida antes de guardar (MLB, sem conta de teste em produção, `ML_EXPECTED_USER_ID`; outra conta só depois de Desconectar), tokens que ninguém vê, cifrados, nunca em log ou auditoria | `src/app/(admin)/admin/integracoes/*`, `src/app/api/integrations/mercadolivre/callback/route.ts`, `ml-connection.service.ts` | o dono definir `ML_EXPECTED_USER_ID` depois da 1ª conexão |
 | o **domínio/e-mail da loja** (phishing em nome da Infinity) | SPF, DKIM e DMARC configurados no domínio do remetente; e-mails da loja só com links do próprio site e sem dado sensível | DNS do domínio, provedor de e-mail, `src/modules/notifications/templates.ts` | checagem de produção |
 | a **conta do Mercado Pago** | fora do alcance da loja: `MP_ACCESS_TOKEN` **só no env do servidor**, sem campo no painel, sem tela, banco, log ou backup; estorno só volta ao **pagador original** | `config/env.ts`, `src/integrations/payments/mercadopago/*`, `readiness.ts` | 2FA no MP (dever de casa) |
 
@@ -106,7 +106,7 @@ Para cada camada tocada: o que conferir, onde, o teste e os R-xx abertos.
    de impacto em toda ação sensível (ACTION_IMPACT do #59); **reautenticação** nas ações críticas (estorno, preço em
    massa, dados da Empresa e WhatsApp, liberar códigos, usuários e papéis); auditoria de quem fez o quê.
 3. **Segredos fora do painel** — nenhum segredo **de pagamento** editável ou visível pelo painel; tokens de canal
-   (Mercado Livre) podem ser **digitados** em campo só de escrita (`/admin/integracoes`), ficam cifrados e nunca voltam à
+   (Mercado Livre) nunca são digitados: vêm do OAuth com PKCE (`ml-connection.service.ts`), ficam cifrados e nunca voltam à
    tela; nada de segredo em log, e-mail, evidência de teste ou captura.
 4. **Servidor e chaves** — segredos fortes (R-85), derivação/rotação de chaves e efeitos da troca (R-77), backup
    cifrado fora do servidor (R-04), cabeçalhos e CSP (`config/security-headers.ts`).

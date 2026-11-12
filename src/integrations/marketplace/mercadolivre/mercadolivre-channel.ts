@@ -67,7 +67,11 @@ export class MercadoLivreChannel implements SalesChannelReader, ListingMirrorRea
     return this.store.withRefreshLock(async (current, save) => {
       if (!current?.accessToken) throw new ChannelError("not_configured", "Conta do Mercado Livre não conectada.");
       if (MercadoLivreChannel.fresh(current)) return current;                       // outro processo já renovou
-      if (!current.refreshToken) throw new ChannelError("reconnect_required", "Token vencido e sem renovação: conecte a conta de novo.");
+      if (!current.refreshToken) {
+        // r227 M-2: sem refresh não há como continuar — "Reconectar" visível + alerta (nunca um "Conectado" que só falha)
+        await this.store.markReconnectRequired?.("no_refresh_token");
+        throw new ChannelError("reconnect_required", "Token vencido e sem renovação: conecte a conta de novo (o app do ML precisa da permissão offline_access).");
+      }
       try {
         const renewed = await this.auth.refresh(current.refreshToken);
         const next = { ...renewed, userId: renewed.userId ?? current.userId ?? null };

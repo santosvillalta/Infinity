@@ -15,6 +15,11 @@ export const channelsConfig = {
     syncPriceEnabled: false, syncStockEnabled: false, mode: "read_only" as const,
     notificationsEnabled: false, autoRegisterSales: false,
     rateLimitPerMinute: 60, oauthStateTtlMinutes: 10, refreshAheadMinutes: 30,
+    /**
+     * r227 M-4 (R-171): a leitura ANTIGA de anúncios/pedidos (`/items?ids=` em descontinuação e SKU de `seller_custom_field`) fica
+     * DESLIGADA — botões escondidos e o serviço recusa — até o PR E1-b trocar a leitura (variações, `/items/bulk`, `SELLER_SKU`).
+     */
+    legacyReadEnabled: false,
     /** caminho da volta do OAuth — o MESMO cadastrado no app do DevCenter (guia do dono, §13.2) */
     callbackPath: "/api/integrations/mercadolivre/callback",
   },

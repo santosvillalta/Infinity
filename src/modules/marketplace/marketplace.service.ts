@@ -12,6 +12,9 @@ import { db } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { env } from "@config/env";
+import { channelsConfig } from "@config/channels";
+import { ValidationError } from "@/lib/errors";
+import { isProductionRuntime } from "@/lib/runtime-env";
 import { ChannelError, type SalesChannelReader } from "./ports/sales-channel";
 import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 import { FixtureMercadoLivreReader } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
@@ -27,6 +30,18 @@ export type IntegrationStatus = MlConnectionView & {
   provider: string; isEnabled: boolean;
   listingsKnown: number; ordersImported: number; listingsNeedingReview: number; lastImportAt: Date | null;
 };
+
+let legacyReadOverride: boolean | null = null;
+/** Só para testes (recusado em produção): liga a leitura antiga sem mexer no interruptor do código. */
+export function setMlLegacyReadForTests(v: boolean | null) {
+  if (v !== null && isProductionRuntime(process.env)) throw new Error("setMlLegacyReadForTests é só para testes: recusado em produção.");
+  legacyReadOverride = v;
+}
+/** r227 M-4 (R-171): a leitura antiga só roda com o interruptor do código ligado (desligado até o PR E1-b). */
+export const mlLegacyReadEnabled = () => legacyReadOverride ?? channelsConfig.mercadoLivre.legacyReadEnabled;
+function assertLegacyRead() {
+  if (!mlLegacyReadEnabled()) throw new ValidationError("A leitura de anúncios e pedidos do Mercado Livre chega na próxima atualização da loja (a leitura antiga foi desligada para não ligar anúncio ao produto errado).", "ml_read");
+}
 
 let readerOverride: SalesChannelReader | null = null;
 /** Só para testes: injeta um leitor. Em produção o adapter real é construído aqui (o de TESTE só com ML_CHANNEL_MODE=fixture, fora de produção). */
@@ -76,6 +91,7 @@ export async function getIntegrationStatus(user: SessionUser): Promise<Integrati
  */
 export async function syncListings(user: SessionUser, opts: { maxPages?: number; pageSize?: number } = {}) {
   requirePermission(user, "integrations.write");
+  assertLegacyRead();
   const reader = getChannelReader();
   if (!reader.isConfigured()) throw new ChannelError("not_configured", "Mercado Livre não configurado.");
   await assertExpectedMercadoLivreAccount();
@@ -122,6 +138,7 @@ export async function syncListings(user: SessionUser, opts: { maxPages?: number;
  */
 export async function previewOrdersFromApi(user: SessionUser, since: Date, opts: { maxPages?: number; pageSize?: number } = {}) {
   requirePermission(user, "integrations.write");
+  assertLegacyRead();
   const reader = getChannelReader();
   if (!reader.isConfigured()) throw new ChannelError("not_configured", "Mercado Livre não configurado.");
   await assertExpectedMercadoLivreAccount();
