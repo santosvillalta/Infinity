@@ -3,7 +3,7 @@
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
 > **Estado (12/11/2026): Etapa 1 EM IMPLEMENTAÇÃO** — PR E1-a ("Conectar com o Mercado Livre": OAuth, conta esperada, trava da
-> renovação, balde de taxa) pronto para revisão; E1-b (anúncios e vendas no painel) e E1-c (avisos do ML) a seguir — §19.
+> renovação, balde de taxa) pronto para revisão; E1-b (anúncios e vendas no painel — §20) e o PR C (avisos do ML por webhook) a seguir; o registro automático no Financeiro é o E1-c do plano (§10).
 > Planejamento original: O dono pediu e aprovou começar pelo planejamento ("sim", 31/10/2026).
 > Autor: Arquiteto 17, 31/10/2026, base `main` = `59a31be4`.
 > Este é o **documento de impacto e rollback escrito antes de implementar** (CLAUDE.md, regra "Segurança e dinheiro vêm antes
@@ -1507,4 +1507,64 @@ nenhum novo nesta parte (o apelido da conta da **loja** é dado da empresa). Job
 | 6 | Segredos | `client_secret` só no corpo do POST ao ML; tokens só cifrados; auditoria guarda número da conta e motivo, nunca token; teste varre log e auditoria |
 | 7 | Conexão do pool durante a renovação | a transação da trava segura uma conexão pelo tempo do POST (até 8 s), só na renovação (a cada ~6 h) — aceitável; o balde usa instruções curtas fora dela |
 | 8 | `invalid_grant` × outra renovação que acabou de acontecer | impossível confundir: a decisão de renovar é tomada **sob a trava**, relendo o token |
-| 9 | Resíduos | (a) resposta perdida na própria renovação pode gastar o refresh ⇒ "Reconectar" (lado seguro, visível, com alerta); (b) leitura de anúncios ainda é a antiga (R-171) até o E1-b; (c) as rotas do ML não passam pela senha da porta da fase 0 só no webhook (E1-c) — o callback é aberto pelo navegador do dono, que já passou por ela |
+| 9 | Resíduos | (a) resposta perdida na própria renovação pode gastar o refresh ⇒ "Reconectar" (lado seguro, visível, com alerta); (b) leitura de anúncios ainda é a antiga (R-171) até o E1-b; (c) a rota do webhook (PR C) é que precisará passar pela senha da porta da fase 0 — o callback é aberto pelo navegador do dono, que já passou por ela |
+
+---
+
+## 20. Implementação — PR E1-b "Ver anúncios e vendas no painel" (Arquiteto 37, 12/11/2026, empilhado sobre o E1-a)
+
+### 20.1 O que muda
+
+| Peça | Mudança |
+|---|---|
+| Leitura de anúncios | `/items/bulk` (lotes de 20, item com `status_code` ≠ 200 não derruba o lote), `SELLER_SKU` com reserva em `seller_custom_field` e selo "código divergente", **variações** (uma linha por variação em `marketplace_listing_variants`; anúncio sem variação = variação "única"), Full/Flex/Mercado Envios, User Products, varredura `offset` até 1.000 e `scan` + `scroll_id` acima (fecha o R-171 no código; o botão antigo também passou a `/items/bulk`) |
+| Leitura de pedidos | por **data de atualização** desde o cursor − 15 min; releitura por `GET /orders/{id}` dos abertos (a busca esconde cancelados); espelho em `marketplace_orders`/`marketplace_order_items` com `pack_id`, item sem SKU, e **só avança** com `date_last_updated` maior (§6.5); resposta 206 = indisponível (nunca meia verdade) |
+| LGPD (§5.7) | do comprador, só `{ id, nickname }` (`buyer_ref`); nome, documento, telefone, e-mail e endereço nem são lidos do JSON (teste) |
+| Dinheiro (§5.8) | total dos itens e tarifa informada; frete do vendedor, estorno e descontos **desconhecidos = `null`** (a tela diz "desconhecido"). **Nada entra sozinho no Financeiro** (`autoRegisterSales = false`, D-4 → PR E1-c, que corrige antes o R-163) |
+| Vínculo (D-5) | só por alias **resolvido** (o "Identificador externo" da aba Busca do produto); vínculo feito nunca é trocado por uma leitura; nunca cria produto, alias, estoque ou preço |
+| Telas | **Anúncios do Mercado Livre** (`/admin/integracoes/mercado-livre/anuncios`: filtros Todos · Sem produto da loja · Com divergência · Full · Pausados, busca, variações com o produto da loja e o selo "Sob encomenda" — D-12) e **Vendas do Mercado Livre** (`…/vendas`: 7/30/90 dias, pagas, canceladas, com item sem produto; tarifa e frete com a origem). Cartões iguais no computador e no celular, sem hover. Integrações ganha "Ver anúncios", "Ver vendas do ML" e "Ler agora"; "Buscar pedidos → Importação" fica como **reserva** (D-19) |
+| Worker (A-1) | `src/jobs/ml-runner.ts` (`pnpm jobs:ml`), serviço `worker-ml` no compose com **perfil `ml`** (não sobe com o `up` normal = desligado). Jobs `ml-token-refresh` (300 s), `ml-orders-poll` (600 s), `ml-listings-scan` (300 s); ticks com teto de 20 s; 429/5xx gravam `next_attempt_at` (sem `sleep`); trava por job (dois `worker-ml` nunca rodam o mesmo job). O `worker` da loja **não** tem nenhum job do ML (teste) |
+| Migration | `20261112110000_ml_read_mirror` — **aditiva** (4 tabelas, 5 colunas). Rollback `docs/rollback/20261112110000_ml_read_mirror.down.sql`, **ensaiado** (`docs/evidence/ml-etapa1/rollback-b.log`): apaga só o espelho; anúncios antigos e vendas do Financeiro ficam |
+
+### 20.2 Impacto
+
+Checkout, pagamento, estorno, estoque, reserva, pedido da loja e Financeiro: **nenhum** (as tabelas novas são espelho; nenhuma leitura
+delas existe nesses módulos). ML: só leitura. Dados pessoais: id e apelido do comprador do ML (lista fechada). Servidor: um serviço novo
+no compose que **não sobe** sem `--profile ml`.
+
+### 20.3 Cenários de falha
+
+| Cenário | O que acontece |
+|---|---|
+| ML lento / fora do ar | o tick para no teto (20 s), não avança o cursor da página incompleta, grava a espera; o `worker` da loja nem percebe |
+| 429 com `Retry-After` | espera gravada (até 15 min); o tick seguinte pula sem chamar o ML |
+| Leitura velha chega depois (fora de ordem) | ignorada (`stale`): cancelado não volta a pago |
+| A mesma leitura 50× / dois workers | uma linha só (trava por pedido + chave única); o job roda em um worker só |
+| Cancelamento que a busca não mostra | aparece na releitura dos abertos |
+| Pedido que o ML devolve inválido | pulado e mandado para o fim da fila; os outros seguem |
+| Resposta parcial (206) | tratada como indisponível; nada gravado pela metade |
+| Conta errada / sem conexão | o tick não chama o ML (`skipped`) |
+
+### 20.4 Passo do servidor (depois do merge, com autorização escrita do dono ao Arquiteto 35)
+
+1. Atualização normal (`infinity-atualizar`): aplica a migration; o `worker-ml` **não** sobe.
+2. Depois que o dono conectar a conta (§13.4) e travar `ML_EXPECTED_USER_ID`: `infinity-compose --profile ml up -d worker-ml`.
+   Conferir no log `ml.started` e, em até 10 min, `job.ok` de `ml-orders-poll`. Desligar: `infinity-compose stop worker-ml`.
+3. Ainda **não** foi feito o smoke da imagem para o serviço novo (é a mesma imagem `tools` do `worker`, só outro comando): fica na lista
+   do Arquiteto 35 antes de ligar (skill `infinity-secure-change` §3.1).
+
+### 20.5 Provas
+
+`docs/evidence/ml-etapa1/after-b.log` (51 testes: `ml-read-mirror` 18, `ml-oauth` 16, `marketplace` 13, `compose-prod` 4), incluindo o
+cenário de variações que falhava na `main` (`before.log`). Capturas 1440/390 (claro e escuro) com o adapter fixture no portfólio:
+`depois-6-integracoes-leitura`, `depois-7-anuncios`, `depois-8-anuncios-sem-produto`, `depois-9-vendas`.
+
+### 20.6 Autorrevisão (Opus)
+
+| # | Ponto | Conclusão |
+|---|---|---|
+| 1 | Corpo do ML não confiável | tipos conferidos, ids por formato (`MLB\d+`, só dígitos), textos cortados, link do anúncio só do domínio do ML (sem `javascript:`/outro host na tela) |
+| 2 | Dado pessoal | só id + apelido; teste com nome, e-mail, telefone e documento no JSON de entrada |
+| 3 | Dinheiro | nada registrado no Financeiro; desconhecido = `null` e "desconhecido" na tela, nunca R$ 0,00 |
+| 4 | Concorrência | trava por pedido (`hashtext`), chave única, releitura sob a trava; job com trava própria |
+| 5 | Resíduos | (a) as tarifas e o frete do vendedor dependem de campos ainda não verificados (§5.8) — por isso o E1-c só liga com `infinity-financial-review`; (b) o vínculo pela tela ("vincular" com 1 clique) ficou fora: hoje é pelo "Identificador externo" do produto; (c) avisos (webhook) e `missed_feeds` são o PR C desta etapa — até lá o `poll` de 10 min cobre (R-174) |

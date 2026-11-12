@@ -36,7 +36,12 @@ CORE-compatível: payments (Mercado Pago), shipping (Melhor Envio, tabela própr
 1. **Single-tenant implícito**: nenhuma tabela tem `tenant_id`; `settings` e sequências de número de pedido são globais. Não criar novas "globais escondidas" (ex.: IDs mágicos, singletons em módulo) para não piorar.
 2. **Brasil fixo**: BRL em centavos, CEP, CPF/CNPJ, fuso `America/Sao_Paulo`, textos pt-BR nos serviços (mensagens de erro de domínio). Manter a moeda/fuso centralizados em `config/` quando tocar nesses pontos.
 3. **Domínio de painéis de LED**: packs × unidades (`packQty`), seed de catálogo, manutenção de painel, vocabulário de busca — ficar em `config/`/seed/quotes, não em checkout/pedidos.
-4. **Rate limit e cache em memória**: assumem uma instância.
+4. **Rate limit e cache em memória**: assumem uma instância. Exceção (12/11/2026, Mercado Livre E1-a): o balde de taxa do ML fica **no
+   banco** (`ml_rate_bucket`), porque o app e o `worker-ml` chamam o ML.
+6. **Dois workers** (12/11/2026, Mercado Livre E1-b — `docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md` §5.2): o `worker` da loja
+   (`src/jobs/runner.ts`, `pnpm jobs:run`, jobs de dinheiro e estoque) e o `worker-ml` (`src/jobs/ml-runner.ts`, `pnpm jobs:ml`, perfil
+   `ml` do compose — desligado por padrão), para que um ML lento não atrase os jobs da loja. Mesma trava por job (`pg_try_advisory_xact_lock`,
+   chaves 22_xxx × 37_xxx).
 5. **Armazenamento local em volume** para anexos privados (sem port S3 privado exercitado).
 
 ## FUTURE (não fazer agora)

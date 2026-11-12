@@ -1,0 +1,28 @@
+# Ensaio do rollback 20261112110000_ml_read_mirror — banco descartável rb_arq37_test (Postgres 16), 12/11/2026
+## 1) migrate deploy
+All migrations have been successfully applied.
+## 2) dado de exemplo (canal, anúncio com variação, pedido do espelho, venda do Financeiro que NÃO pode ser tocada)
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+## 3) rollback
+BEGIN
+DO
+DROP TABLE
+DROP TABLE
+DROP TABLE
+DROP TABLE
+ALTER TABLE
+DELETE 1
+COMMIT
+## 4) depois (esperado: tabelas novas ausentes, colunas novas 0, anúncio e venda do Financeiro continuam)
+             |             |             |             |       0 |        1 |                 1
+
+## 5) reaplicar
+All migrations have been successfully applied.
+## 6) recusa com Etapa 2 presente
+ERROR:  marketplace_stock_effects existe (Etapa 2): este rollback não vale — veja o documento
+ marketplace_orders
+

@@ -16,7 +16,9 @@
   banco; sai o "colar token"), migration aditiva `20261112100000_ml_oauth` com rollback ensaiado, R-158/R-159/R-161 corrigidos no
   código e R-171 registrado (leitura de anúncios, fecha no E1-b). Só leitura; tudo desligado; sem credencial o painel diz "não
   configurado". Depois do merge, o dono cria o app no DevCenter e cola a chave com `infinity-segredo` (guia
-  [`MERCADO_LIVRE_INTEGRACAO.md`](../03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md) §13). Seguem E1-b e E1-c, empilhados (§19).
+  [`MERCADO_LIVRE_INTEGRACAO.md`](../03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md) §13). **PR E1-b** (empilhado sobre o A): anúncios com variações e vendas do ML no painel, `worker-ml` próprio desligado por
+  padrão, migration aditiva `20261112110000_ml_read_mirror` (rollback ensaiado), R-171 corrigido no código (§20). Segue o PR C (avisos
+  do ML por webhook) e, depois, o E1-c do plano (registro automático no Financeiro, com a correção do R-163 antes).
 - **06/11/2026 — pentest do 2FA do painel (Arquiteto 26, pedido do dono de 03/11):** 33 tentativas de intrusão ao Authenticator
   viraram teste de regressão (`tests/db/pentest-2fa.test.ts`), todas BARRADAS; nenhuma CRITICAL/HIGH/MEDIUM. Resíduos LOW R-204
   (guard do middleware não olha `mustEnrollMfa` — defesa em profundidade, sem vazamento) e R-205 (login revela se a conta tem 2FA a

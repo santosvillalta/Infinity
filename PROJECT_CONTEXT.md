@@ -242,7 +242,13 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
   porta `ChannelAuth`/`ChannelTokenStore` (`ports/channel-auth.ts`), HTTP comum (`mercadolivre-http.ts`), adapter de TESTE
   `ML_CHANNEL_MODE=fixture` (recusado em produção; prontidão `TEST_ADAPTERS`). O painel não chama o ML ao abrir (estado gravado).
   Interruptores novos, todos desligados: `notificationsEnabled`, `autoRegisterSales` (D-4). Próximos: E1-b (espelho de anúncios
-  com variações/`/items/bulk`/`SELLER_SKU` e de pedidos, telas, `worker-ml`) e E1-c (webhook/inbox).
+  com variações/`/items/bulk`/`SELLER_SKU` e de pedidos, telas, `worker-ml`) e PR C (webhook/inbox).
+- **PR E1-b (12/11/2026, Arq 37 — plano §20):** espelho de leitura `marketplace_listing_variants` (variação = unidade de vínculo;
+  `SELLER_SKU` com reserva em `seller_custom_field`, selo de divergência, Full/Flex, User Products), `marketplace_orders`/`_items`
+  (`pack_id`, só avança com `date_last_updated` maior, comprador só id+apelido, dinheiro desconhecido = `null`) e `marketplace_sync_state`
+  (cursores, `next_attempt_at`); `ml-mirror.service.ts` (ticks com teto de tempo, sem sleep); `ports/listing-mirror.ts`; mapeadores
+  puros `mercadolivre-mappers.ts`; telas `/admin/integracoes/mercado-livre/anuncios` e `/vendas`; `worker-ml` próprio
+  (`src/jobs/ml-runner.ts`, `pnpm jobs:ml`, perfil `ml` do compose, desligado por padrão). Nada no Financeiro (`autoRegisterSales` falso).
 
 ## 11l. Testes finais e validação — Etapa 21
 

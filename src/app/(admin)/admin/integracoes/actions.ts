@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { requireStepUp } from "@/modules/auth/step-up";
-import { disconnectMercadoLivre, syncListings, previewOrdersFromApi } from "@/modules/marketplace/marketplace.service";
+import { disconnectMercadoLivre, previewOrdersFromApi } from "@/modules/marketplace/marketplace.service";
+import { readMercadoLivreNow } from "@/modules/marketplace/ml-mirror.service";
 import { startMercadoLivreConnect } from "@/modules/marketplace/ml-connection.service";
 import { ChannelError } from "@/modules/marketplace/ports/sales-channel";
 
@@ -22,10 +23,9 @@ export async function connectAction(fd: FormData) {
 export async function disconnectAction() {
   done(await runAdminAction(async (u) => { await disconnectMercadoLivre(u); }), "&ml=disconnected");
 }
-export async function syncListingsAction() {
-  done(await runAdminAction(async (u) => {
-    try { await syncListings(u); } catch (e) { if (e instanceof ChannelError) throw new Error(e.message); throw e; }
-  }));
+/** E1-b: "Ler agora" — um tick do espelho de anúncios e de vendas (as mesmas regras do worker-ml; só LÊ o ML). */
+export async function readNowAction() {
+  done(await runAdminAction(async (u) => { await readMercadoLivreNow(u); }), "&lido=1");
 }
 /** Lê pedidos e gera a PRÉVIA no fluxo de importação (Etapa 18); a confirmação é lá. */
 export async function readOrdersAction(fd: FormData) {

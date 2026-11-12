@@ -3,7 +3,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
-import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
+import { connectAction, disconnectAction, readNowAction, readOrdersAction } from "./actions";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { StepUpField } from "@/components/admin/step-up-field";
@@ -42,9 +42,9 @@ const VOLTA: Record<string, { kind: "ok" | "warn" | "error"; text: string }> = {
 
 const quando = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string; lido?: string }> }) {
   const user = await requireCurrentUser();
-  const { erro, ok, vazio, ml } = await searchParams;
+  const { erro, ok, vazio, ml, lido } = await searchParams;
   const [status, outras] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user)]);
   const estado = ESTADO[status.state] ?? { label: status.state, tone: "warn" as const };
   const volta = ml ? VOLTA[ml] : undefined;
@@ -56,7 +56,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
     {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
-    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : "Concluído."}</Alert>}
+    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : "Concluído."}</Alert>}
 
     <Section title="Mercado Livre">
       {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}
@@ -86,11 +86,19 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <StepUpField stepUp={su} id="su-ml-conectar" />
           <button className={`${btn} justify-self-start`}>{status.state === "reconnect_required" ? "Conectar de novo" : "Conectar com o Mercado Livre"}</button>
         </form>}
-        {podeLer && <div className="flex flex-wrap items-end gap-2">
-          <form action={syncListingsAction}><button className={btnGhost}>Atualizar anúncios</button></form>
-          <form action={readOrdersAction} className="flex flex-wrap items-end gap-2">
-            <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
-            <button className={btn}>Buscar pedidos</button></form>
+        {podeLer && <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/integracoes/mercado-livre/anuncios" className={btn}>Ver anúncios</Link>
+            <Link href="/admin/integracoes/mercado-livre/vendas" className={btn}>Ver vendas do ML</Link>
+            <form action={readNowAction}><button className={btnGhost}>Ler agora do Mercado Livre</button></form>
+          </div>
+          <p className="text-xs text-ad-muted">A loja também lê sozinha (vendas a cada 10 minutos, anúncios a cada 5) quando o serviço de leitura do Mercado Livre está ligado no servidor.</p>
+          <details className="rounded-lg border border-ad-line p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para a Importação (prévia para confirmar)</summary>
+            <form action={readOrdersAction} className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
+              <button className={btnGhost}>Buscar pedidos</button></form>
+          </details>
         </div>}
         {ligado && <form action={disconnectAction} id="ml-desconectar" className="grid gap-2 rounded-lg border border-ad-line p-3">
           <ImpactPanel action="ml.disconnect" compact />
