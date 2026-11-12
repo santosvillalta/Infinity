@@ -15,6 +15,7 @@ import { encryptJson, decryptJson, maskSecret } from "@/lib/crypto";
 import * as Conn from "@/modules/marketplace/ml-connection.service";
 import { FixtureMercadoLivreAuth } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
 import { memoryTokenStore } from "./helpers/fake-ml";
+import { env } from "@config/env";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000f", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const atend: SessionUser = { ...admin, roles: ["atendimento"], permissions: [...roles.atendimento] };
@@ -53,6 +54,7 @@ beforeAll(async () => {
   await truncateAll(); await runSeed();
   await db.productAlias.updateMany({ where: { status: "pending_confirmation" }, data: { status: "resolved" } });
   Mk.setChannelReaderForTests(fake);
+  env.ML_CHANNEL_MODE = "real";   // o modo de TESTE do .env local (capturas) não vale aqui
 });
 afterAll(async () => { Mk.setChannelReaderForTests(null); await truncateAll(); await db.$disconnect(); });
 

@@ -233,6 +233,16 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 - `syncListings` atualiza **somente** `marketplace_listings` (título, SKU externo, preços externos, `external_stock`, status). Não cria produto nem alias, não vincula por SKU externo (só por alias `resolved`), não gera preço do site e **não** toca estoque físico. Idempotente por `(channel_id, external_id)`; página que falha deixa o lido e reporta parcial.
 - `previewOrdersFromApi` **não é um segundo importador**: normaliza os pedidos (sufixo `-A/-B` por item, frete podendo ser negativo) e entrega ao pipeline da Etapa 18 — prévia em `/admin/importacao`, confirmação humana, idempotência por `(channel_id, external_order_id)`, aliases e `NEEDS_REVIEW` preservados.
 - Painel `/admin/integracoes`: estado da conta, última verificação, anúncios conhecidos e sem vínculo, pedidos importados, conectar/desconectar, atualizar anúncios e buscar pedidos — sem nenhuma ação de escrita no ML. RBAC `integrations.write`; auditoria em conectar, desconectar, sincronizar e ler pedidos.
+- **Etapa 1 do plano do ML, PR E1-a (12/11/2026, Arq 37 — `docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md` §19):** sai o
+  "colar token" (R-161); entra **"Conectar com o Mercado Livre"** (`ml-connection.service.ts`: OAuth com `state` de uso único
+  preso ao usuário e à sessão do painel — só o hash em `ml_oauth_states` —, PKCE S256, 2FA `ml.connect`, volta em
+  `GET /api/integrations/mercadolivre/callback`); conta conferida antes de guardar (MLB, nunca conta de teste em produção,
+  `ML_EXPECTED_USER_ID` — R-159); renovação só sob `pg_advisory_xact_lock` relendo o token (R-158), `invalid_grant` ⇒
+  "Reconectar" + `ops.ml_reconnect_required`; balde de taxa no banco (`ml_rate_bucket`, `channelsConfig.mercadoLivre.rateLimitPerMinute`);
+  porta `ChannelAuth`/`ChannelTokenStore` (`ports/channel-auth.ts`), HTTP comum (`mercadolivre-http.ts`), adapter de TESTE
+  `ML_CHANNEL_MODE=fixture` (recusado em produção; prontidão `TEST_ADAPTERS`). O painel não chama o ML ao abrir (estado gravado).
+  Interruptores novos, todos desligados: `notificationsEnabled`, `autoRegisterSales` (D-4). Próximos: E1-b (espelho de anúncios
+  com variações/`/items/bulk`/`SELLER_SKU` e de pedidos, telas, `worker-ml`) e E1-c (webhook/inbox).
 
 ## 11l. Testes finais e validação — Etapa 21
 

@@ -11,6 +11,12 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **12/11/2026 — Mercado Livre, Etapa 1 (Arquiteto 37, pedido do dono: "principalmente a integração com o mercado livre"):** PR
+  E1-a "Conectar com o Mercado Livre" (OAuth + PKCE + `state` de uso único, conta esperada, trava da renovação, balde de taxa no
+  banco; sai o "colar token"), migration aditiva `20261112100000_ml_oauth` com rollback ensaiado, R-158/R-159/R-161 corrigidos no
+  código e R-171 registrado (leitura de anúncios, fecha no E1-b). Só leitura; tudo desligado; sem credencial o painel diz "não
+  configurado". Depois do merge, o dono cria o app no DevCenter e cola a chave com `infinity-segredo` (guia
+  [`MERCADO_LIVRE_INTEGRACAO.md`](../03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md) §13). Seguem E1-b e E1-c, empilhados (§19).
 - **06/11/2026 — pentest do 2FA do painel (Arquiteto 26, pedido do dono de 03/11):** 33 tentativas de intrusão ao Authenticator
   viraram teste de regressão (`tests/db/pentest-2fa.test.ts`), todas BARRADAS; nenhuma CRITICAL/HIGH/MEDIUM. Resíduos LOW R-204
   (guard do middleware não olha `mustEnrollMfa` — defesa em profundidade, sem vazamento) e R-205 (login revela se a conta tem 2FA a

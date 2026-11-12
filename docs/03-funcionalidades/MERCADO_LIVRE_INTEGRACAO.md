@@ -2,7 +2,9 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-> **Estado: PLANEJAMENTO, sem código de produção.** O dono pediu e aprovou começar pelo planejamento ("sim", 31/10/2026).
+> **Estado (12/11/2026): Etapa 1 EM IMPLEMENTAÇÃO** — PR E1-a ("Conectar com o Mercado Livre": OAuth, conta esperada, trava da
+> renovação, balde de taxa) pronto para revisão; E1-b (anúncios e vendas no painel) e E1-c (avisos do ML) a seguir — §19.
+> Planejamento original: O dono pediu e aprovou começar pelo planejamento ("sim", 31/10/2026).
 > Autor: Arquiteto 17, 31/10/2026, base `main` = `59a31be4`.
 > Este é o **documento de impacto e rollback escrito antes de implementar** (CLAUDE.md, regra "Segurança e dinheiro vêm antes
 > de prazo", item 3) das três etapas. Cada PR de implementação atualiza a sua seção, escreve o teste que falha antes e passa
@@ -1191,20 +1193,25 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 3. Copie qualquer palavra comum (para tirar a chave da área de transferência). Se usa o histórico (**Windows + V**), apague
    o item da chave.
 
-> Os comandos `ML_CLIENT_ID`, `ML_CLIENT_SECRET` e `ML_EXPECTED_USER_ID` só passam a existir no `infinity-segredo` com o PR
-> da Etapa 1. Antes disso o comando recusa (de propósito).
+> Os comandos `ML_CLIENT_ID`, `ML_CLIENT_SECRET` e `ML_EXPECTED_USER_ID` existem no `infinity-segredo` a partir do PR E1-a
+> (depois do merge e da atualização do servidor). Antes disso o comando recusa (de propósito). O `ML_CLIENT_ID` e o
+> `ML_EXPECTED_USER_ID` só aceitam números: se aparecer "é só o número", você colou outra coisa — nada mudou.
 
 ### 13.4 Conectar a conta (no painel da loja)
-1. Painel → **Integrações** → **Mercado Livre** → **Conectar com o Mercado Livre** (pede o código do 2FA do painel).
+1. Painel → **Integrações** → **Mercado Livre**. Digite o código do aplicativo autenticador (o mesmo do login do painel; se
+   você entrou há menos de 5 minutos, pode deixar em branco) e clique em **Conectar com o Mercado Livre**.
 2. Abre o site do ML: confira que está na **conta da loja** e clique em **Permitir**.
-3. Volta ao painel com "**Conectado como** <apelido da loja> (MLB) · número da conta: 123456789".
+3. Volta ao painel com o aviso amarelo "**Conta conectada. Falta travar a conta da loja…**", a situação **Conectado**, a
+   conta (apelido e "MLB") e a linha "Número da conta no Mercado Livre: 123456789". Se aparecer **"Conta errada"**, você
+   estava logado em outra conta do ML: saia dela no site do ML e clique em Conectar de novo.
 4. Trave a conta certa (para ninguém trocar por outra):
    ```powershell
    ssh -t -i $HOME\.ssh\infinity_vps infinity@<IP do servidor> infinity-segredo ML_EXPECTED_USER_ID
    ```
-   Digite o **número da conta** que apareceu no passo 3 e responda **s**. Sem isso, o painel mostra "conta esperada não
-   definida" e a Etapa 2 não liga.
-5. Confira: **Ver anúncios** lista os seus anúncios; **Ver vendas do ML** mostra as vendas recentes.
+   Digite o **número da conta** que apareceu no passo 3 e responda **s**. Depois, a linha "Conta da loja travada no
+   servidor" fica verde (**Sim, é esta conta**). Sem isso, ela fica amarela ("Ainda não") e a Etapa 2 não liga.
+5. **Ainda não clique em "Atualizar anúncios"** em produção: a leitura nova dos anúncios (com variações e o código certo,
+   R-171) chega no PR E1-b. A coordenação avisa quando puder.
 
 ### 13.5 Se algo der errado
 - **A chave secreta vazou** (foi para o chat, foto, lugar errado): no DevCenter, no seu app, **renove a Secret Key** (opção
@@ -1213,6 +1220,8 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 - **Desligar tudo:** painel → Integrações → **Desconectar**; depois, no site do ML, remova o acesso do app na área de
   segurança/aplicativos da sua conta (o nome exato do menu será conferido no dia); peça ao técnico, por escrito, para apagar as
   linhas `ML_*` do servidor.
+- **"Reconectar"** no painel (e um e-mail de alerta): a autorização venceu ou foi revogada (troca de senha no ML, chave
+  renovada, 4 meses sem uso). Clique em **Conectar de novo** — nada se perde.
 - **"Avisos do ML parados"** no painel: no DevCenter, confira se os tópicos de notificação continuam marcados (o ML desliga
   quando o servidor falha muitas vezes) e marque de novo. As vendas não se perdem: a loja também consulta a cada 10 minutos.
 
@@ -1471,3 +1480,31 @@ nenhum novo nesta parte (o apelido da conta da **loja** é dado da empresa). Job
 1. Desligar: Desconectar no painel (apaga os tokens) e revogar o app no ML (§13.5). O ML continua intacto (nada foi escrito).
 2. Código: reverter o PR; a tela volta a ser a antiga (que ninguém usou em produção — `infinity-segredo` não aceitava as chaves).
 3. Dados: as tabelas novas podem ficar (o código antigo não as lê) ou sair com o `.down.sql` (ensaiado).
+
+### 19.5 Testes e provas (PR A)
+
+- **Antes** (`main` 6ca15ac8): `docs/evidence/ml-etapa1/before.log` — 2 renovações em vez de 1 (R-158), sem conta esperada (R-159),
+  variações ignoradas (vai para o E1-b). O arquivo que rodou está guardado em `docs/evidence/ml-etapa1/antes.test.ts.txt`.
+- **Depois:** `docs/evidence/ml-etapa1/after.log` — `tests/db/ml-oauth.test.ts` (16) + `tests/db/marketplace.test.ts` (13): state
+  repetido (clique duplo), vencido, ausente, malformado, de outro usuário e de outra sessão; `code` usado/inventado; PKCE errado;
+  `access_denied`; conta MLA; conta diferente da esperada; conta de teste em produção; conta esperada definida depois; sem permissão;
+  sem chave; teto de "Conectar" abertos; desconectar; renovação concorrente (3 leitores, 1 renovação); renova antes de vencer;
+  `invalid_grant` sem laço; balde compartilhado (30 pedidos, teto 10); ficha consumida antes do HTTP; varredura de log e auditoria
+  sem token, code, state ou chave.
+- **Rollback ensaiado:** `docs/evidence/ml-etapa1/rollback.log` (apaga, reaplica e recusa com a Etapa 2 presente).
+- **Telas:** capturas 1440 e 390 (claro e escuro) com o adapter `fixture`, no portfólio da coordenação
+  (`portfolio/2026-11-12-mercado-livre-etapa1/`): não conectado, conectado sem a conta travada, conectado, reconectar, conta errada.
+
+### 19.6 Autorrevisão (Opus, skills `infinity-reviewer` + `infinity-security-review`, antes de entregar)
+
+| # | Ponto | Conclusão |
+|---|---|---|
+| 1 | CSRF de login ("conectar a conta do atacante") | barrado: o `state` só vale na **mesma sessão do painel** que começou; o atacante não tem como gerar um `state` da sessão do dono |
+| 2 | Link do callback vazado (histórico, print) | inútil: `state` de uso único, 10 min, preso à sessão; o `code` do ML também é de uso único e sem o `code_verifier` (cifrado no banco) não vale |
+| 3 | Redirecionamento aberto | não há: a URL de autorização é montada no servidor com host fixo (`auth.mercadolivre.com.br`); a volta vai sempre para `/admin/integracoes?ml=<resultado de lista fechada>` |
+| 4 | CSP `form-action 'self'` × ida ao site do ML | o painel roda com JS: a ação do servidor devolve o redirecionamento e o Next navega com `location` (não é envio de formulário), então a CSP não barra. Se alguém clicar **antes** de a página carregar o JS, o navegador pode recusar a ida — basta clicar de novo. Não afrouxei a CSP |
+| 5 | Modo `fixture` | recusado em produção (vira "não configurado") e acusado na prontidão; no modo de teste a volta é na mesma origem, e o endereço do navegador fica no callback (recarregar mostra "este retorno não vale" — nada muda). Com o ML real a volta é navegação completa |
+| 6 | Segredos | `client_secret` só no corpo do POST ao ML; tokens só cifrados; auditoria guarda número da conta e motivo, nunca token; teste varre log e auditoria |
+| 7 | Conexão do pool durante a renovação | a transação da trava segura uma conexão pelo tempo do POST (até 8 s), só na renovação (a cada ~6 h) — aceitável; o balde usa instruções curtas fora dela |
+| 8 | `invalid_grant` × outra renovação que acabou de acontecer | impossível confundir: a decisão de renovar é tomada **sob a trava**, relendo o token |
+| 9 | Resíduos | (a) resposta perdida na própria renovação pode gastar o refresh ⇒ "Reconectar" (lado seguro, visível, com alerta); (b) leitura de anúncios ainda é a antiga (R-171) até o E1-b; (c) as rotas do ML não passam pela senha da porta da fase 0 só no webhook (E1-c) — o callback é aberto pelo navegador do dono, que já passou por ela |

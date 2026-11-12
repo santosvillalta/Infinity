@@ -42,7 +42,7 @@ beforeAll(async () => { await truncateAll(); });
 beforeEach(async () => {
   ml = new FakeMl();
   Conn.setMercadoLivreAuthForTests(new MercadoLivreAuth("cid-teste", "secret-teste", ml.fetch));
-  env.ML_EXPECTED_USER_ID = undefined;
+  env.ML_EXPECTED_USER_ID = undefined; env.ML_CHANNEL_MODE = "real";
   resetOpsSignalsForTest();
   await db.integration.deleteMany({}); await db.mlOauthState.deleteMany({}); await db.auditLog.deleteMany({}); await db.mlRateBucket.deleteMany({});
   logged = [];
