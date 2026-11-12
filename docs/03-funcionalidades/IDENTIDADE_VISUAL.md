@@ -38,4 +38,5 @@ para o mesmo `/email/infinity-mark.png` (passam a mostrar a imagem vigente).
 
 ## Não coberto
 Versão com slogan (usa fonte monoespaçada que não está no SVG oficial — precisa do arquivo/fonte do designer); manifesto PWA;
+Nome da loja (11/11/2026): o dono decidiu "Infinity LED" (`storeDefaults.name`, `NOME_DA_LOJA_E_TERMOS.md`); o vetor do logo ainda diz "infinity technology" e só muda com nova arte aprovada pelo dono.
 Plano white-label (pós-lançamento): o vetor da marca é fixo "Infinity Technology"; `contact.name` continua só no `aria-label`/título. Para outra loja, regerar os arquivos com o SVG do cliente.

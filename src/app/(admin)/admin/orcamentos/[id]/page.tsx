@@ -14,6 +14,7 @@ import { quoteStatusLabels } from "@config/labels";
 import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from "@config/maintenance";
 import { toCivilDate } from "@/lib/dates";
 import { env } from "@config/env";
+import { storeDefaults } from "@config/store";
 import { getSetting } from "@/modules/settings/settings.service";
 import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-notice";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
@@ -53,7 +54,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
   // B-10: mensagem pronta para o WhatsApp — "atualizado" vem da situação do aviso deste envio, a mesma fonte do e-mail
   // (revisão do PR #55, MÉDIA-1: contar no histórico da tela, que tem 30 linhas, errava com muitas edições entre os envios)
-  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, email: q.email, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
+  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, email: q.email, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", storeDefaults.name) });
   const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   // painel de impacto de cada mudança de situação (config/admin-actions.ts): enviar depende da consulta do site (e-mail ou não)
   // revisão do #59 (B5): no ACEITO, recusar/expirar desfazem a aprovação do cliente — variantes próprias (Sensível/Compensável)

@@ -215,7 +215,7 @@ describe("atendimento", () => {
   it("três avisos: layout da marca, rodapé do atendimento de antes, botão para o atendimento", () => {
     for (const [name, e] of [["criado", supportTemplates.support_case_created(ctx)], ["resposta", supportTemplates.support_reply({ ...ctx, resolved: true })], ["resolvido", supportTemplates.support_case_resolved(ctx)]] as const) {
       expectBranded(name, e);
-      expect(e.text, name).toContain("Infinity Technology — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.");
+      expect(e.text, name).toContain("Infinity LED — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.");
       expect(links(e.html), name).toContain(ctx.link);
     }
     expect(supportTemplates.support_reply({ ...ctx, resolved: false }).subject).toBe("Nova resposta no atendimento #42");

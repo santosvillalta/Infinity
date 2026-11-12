@@ -7,6 +7,7 @@ import { publicBaseUrl, renderEmail, type RenderedEmail } from "@/modules/notifi
 import { loadEmailBrand } from "@/modules/notifications/email-brand";
 import { hideReasonLabel } from "@config/product-feedback";
 import { productReviewsEnabled } from "./flags";
+import { storeDefaults } from "@config/store";
 
 export const REVIEW_TEMPLATES = ["review_invite", "review_text_hidden"] as const;
 export type ReviewTemplate = (typeof REVIEW_TEMPLATES)[number];
@@ -25,7 +26,7 @@ export async function renderReviewNotice(template: ReviewTemplate, entityId: str
       paragraphs: [`Seu pedido nº ${o.number} foi entregue. Se quiser, conte para outros clientes o que achou dos produtos — leva um minuto.`,
         "Mandamos este convite uma vez só. Avaliar é opcional e não muda nada no seu pedido."],
       cta: { label: "Avaliar os produtos", href: `${base}/minha-conta/avaliacoes` },
-      footer: "Infinity Technology — convite único para avaliar a sua compra. Avaliar é opcional." }) };
+      footer: `${storeDefaults.name} — convite único para avaliar a sua compra. Avaliar é opcional.` }) };
   }
   const r = await db.productReview.findUnique({ where: { id: entityId }, select: { status: true, textHiddenReason: true, customer: { select: { email: true, deletedAt: true } }, product: { select: { name: true } } } });
   if (!r || r.status !== "published" || !r.textHiddenReason) return { error: "entity_missing" };          // mostrado de novo antes do envio: não avisa
@@ -35,5 +36,5 @@ export async function renderReviewNotice(template: ReviewTemplate, entityId: str
     paragraphs: [`O texto da avaliação que você fez sobre ${r.product.name} foi ocultado na loja.`, `Motivo: ${hideReasonLabel(r.textHiddenReason)}.`,
       "A sua nota continua valendo e aparecendo. Se quiser, edite o texto em \"Avaliações\" na sua conta: a equipe confere o texto novo antes de mostrar de novo."],
     cta: { label: "Ver minhas avaliações", href: `${base}/minha-conta/avaliacoes` },
-    footer: "Infinity Technology — aviso automático sobre a sua avaliação. O texto não vai no e-mail." }) };
+    footer: `${storeDefaults.name} — aviso automático sobre a sua avaliação. O texto não vai no e-mail.` }) };
 }

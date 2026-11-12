@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const { name } = await storeContact();
   return pageMetadata({ title: `${name} | Peças e manutenção para painéis de LED`, absoluteTitle: true, path: "/", index: true,
-    description: "Pixels, módulos, placas receptoras e componentes para painéis de LED, com orientação técnica e manutenção de painéis." });
+    description: "Pixels, módulos, receiver cards e componentes para painéis de LED, com orientação técnica e manutenção de painéis." });
 }
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
@@ -68,13 +68,13 @@ export default async function HomePage() {
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border border-st-line bg-st-bg px-3 py-1 text-xs font-medium text-st-muted">
             <span aria-hidden className="flex gap-0.5"><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-r)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-g)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-b)]" /></span>
-            Infinity Technology · painéis de LED
+            {contact.name} · painéis de LED
           </p>
           <h1 className="mt-5 text-balance text-[2.15rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
             Peças, componentes e soluções para painéis de LED.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-st-muted sm:text-lg">
-            Pixels, módulos, placas receptoras, controladoras e itens de reparo — com orientação técnica para encontrar a peça certa e manutenção quando o painel precisa.
+            Pixels, módulos, receiver cards, controladoras e itens de reparo — com orientação técnica para encontrar a peça certa e manutenção quando o painel precisa.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/c" className="st-btn st-btn-primary w-full sm:w-auto">Ver produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>

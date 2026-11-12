@@ -4,6 +4,7 @@
  */
 import { db } from "@/lib/db";
 import { env } from "@config/env";
+import { storeDefaults } from "@config/store";
 import { PICKUP_EXPRESS_PROVIDER, pickupWhenLabel } from "@config/pickup-express";
 import { formatBRL } from "@/lib/money";
 import { audit } from "@/modules/audit/audit.service";
@@ -490,7 +491,7 @@ export async function sendQuoteNoticeEmail(quoteId: string, ev: { sentAt: Date; 
     await audit({ actorType: "system", action: "email.skipped.quote_notice", entityType: "quote", entityId: quoteId, after: { kind, sentAt, reason: "consulta_fechada" } });
     return { sent: false, reason: "consulta fechada" };
   }
-  const storeName = await getSetting("store.name", "Infinity Technology").catch(() => "Infinity Technology");
+  const storeName = await getSetting("store.name", storeDefaults.name).catch(() => storeDefaults.name);
   const number = String(q.number);
   const content = quoteNoticeEmail({ number, validUntil: q.validUntil, updated: ev.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, number), storeName, brand: await loadEmailBrand(), supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();

@@ -57,7 +57,7 @@ describe("Etapa 19 — SEO", () => {
     const d = (await seoData("pixel-led-p3-9-outdoor"))!;
     const m = await Seo.productMetadata(d.p);
     expect(m.title).toBe("Pixel/lâmpada LED P3.9 outdoor");                  // nome do catálogo, sem adjetivo inventado
-    expect(m.description).toBe("Pixel para reposição em painéis P3.9 outdoor. Infinity Technology: peças e manutenção para painéis de LED.");   // descrição curta do cadastro + frase fixa da loja
+    expect(m.description).toBe("Pixel para reposição em painéis P3.9 outdoor. Infinity LED: peças e manutenção para painéis de LED.");   // descrição curta do cadastro + frase fixa da loja
     expect(m.keywords).toBe("pixel p3.9, led outdoor");
     expect(m.alternates?.canonical).toBe(Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor"));
     expect(m.openGraph).toMatchObject({ type: "website", locale: "pt_BR", url: Seo.absoluteUrl("/p/pixel-led-p3-9-outdoor") });
@@ -73,7 +73,7 @@ describe("Etapa 19 — SEO", () => {
     const m = await Seo.productMetadata(d.p);
     expect(m.description).toContain("Peças para painéis de LED");   // frase montada com nome/categoria/preço reais, sem adjetivo inventado
     expect(m.description).not.toMatch(/melhor|qualidade|garantid|líder/i);
-    expect((m.openGraph as { images?: { url: string; alt?: string }[] }).images).toEqual([{ url: Seo.absoluteUrl("/brand/og-infinity.png"), alt: "Infinity Technology" }]);   // sem foto própria: imagem padrão da marca
+    expect((m.openGraph as { images?: { url: string; alt?: string }[] }).images).toEqual([{ url: Seo.absoluteUrl("/brand/og-infinity.png"), alt: "Infinity LED" }]);   // sem foto própria: imagem padrão da marca
     expect(m.twitter).toMatchObject({ card: "summary_large_image", images: [Seo.absoluteUrl("/brand/og-infinity.png")] });
     expect(m.keywords).toBeUndefined();
   });
@@ -84,7 +84,7 @@ describe("Etapa 19 — SEO", () => {
     expect(m.title).toBe("Pixels / Lâmpadas LED");
     expect(m.alternates?.canonical).toBe(Seo.absoluteUrl("/c/pixels-lampadas"));
     expect(m.robots).toMatchObject({ index: true });
-    expect(m.description).toBe("Pixels / Lâmpadas LED: produtos para painéis de LED na Infinity Technology.");   // sem descrição: só o nome real da categoria
+    expect(m.description).toBe("Pixels / Lâmpadas LED: produtos para painéis de LED na Infinity LED.");   // sem descrição: só o nome real da categoria
   });
 
   it("categoria sem texto: a descrição cita só marcas REAIS de produtos publicados; marca em revisão e produto inativo ficam fora", async () => {
@@ -98,7 +98,7 @@ describe("Etapa 19 — SEO", () => {
       expect(await categoryBrandNames("pixels-lampadas")).toEqual(["Novastar"]);
       const c = await db.category.findUniqueOrThrow({ where: { slug: "pixels-lampadas" } });
       const m = await Seo.categoryMetadata({ name: c.name, slug: c.slug, description: c.description, seoTitle: c.seoTitle, seoDescription: c.seoDescription });
-      expect(m.description).toBe("Pixels / Lâmpadas LED para painéis de LED (Novastar): veja modelos e disponibilidade na Infinity Technology.");
+      expect(m.description).toBe("Pixels / Lâmpadas LED para painéis de LED (Novastar): veja modelos e disponibilidade na Infinity LED.");
       await db.product.update({ where: { id: pix }, data: { status: "inactive" } });
       expect(await categoryBrandNames("pixels-lampadas")).toEqual([]);   // produto fora da loja não conta
     } finally { await db.product.update({ where: { id: pix }, data: { brandId: antes, status: "active" } }); }
@@ -240,14 +240,14 @@ describe("Etapa 19 — SEO", () => {
     expect(bc.itemListElement[1]).toMatchObject({ position: 2, item: Seo.absoluteUrl("/c/pixels-lampadas") });
 
     const org = await Seo.organizationJsonLd() as Record<string, unknown>;
-    expect(org).toMatchObject({ "@type": "Organization", name: "Infinity Technology" });
+    expect(org).toMatchObject({ "@type": "Organization", name: "Infinity LED" });
     expect(org).not.toHaveProperty("taxID");        // CNPJ ainda é [CONFIGURAR_EMPRESA]
     expect(org).not.toHaveProperty("legalName");
     expect(org).not.toHaveProperty("telephone");    // WhatsApp ainda é placeholder
     await updateSetting(admin, "store.whatsapp_number", "+55 11 91234-5678");
     expect(await Seo.organizationJsonLd()).toHaveProperty("telephone", "+5511912345678");
     await updateSetting(admin, "store.whatsapp_number", "[CONFIGURAR_WHATSAPP]");
-    expect(Seo.websiteJsonLd("Infinity Technology")).toMatchObject({ "@type": "WebSite", inLanguage: "pt-BR" });
+    expect(Seo.websiteJsonLd("Infinity LED")).toMatchObject({ "@type": "WebSite", inLanguage: "pt-BR" });
   });
 
   it("nenhum dado interno entra na metadata nem no JSON-LD", async () => {

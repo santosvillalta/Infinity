@@ -7,12 +7,13 @@ import { db } from "@/lib/db";
 import { publicBaseUrl, renderEmail, type RenderedEmail } from "@/modules/notifications/email-layout";
 import { loadEmailBrand } from "@/modules/notifications/email-brand";
 import { rejectReasonLabel } from "@config/product-feedback";
+import { storeDefaults } from "@config/store";
 
 export const QUESTION_TEMPLATES = ["product_question_answered", "product_question_rejected"] as const;
 export type QuestionTemplate = (typeof QUESTION_TEMPLATES)[number];
 export const isQuestionTemplate = (t: string): t is QuestionTemplate => (QUESTION_TEMPLATES as readonly string[]).includes(t);
 
-const FOOTER = "Infinity Technology — aviso automático sobre a sua pergunta. O texto não vai no e-mail: ele fica na página do produto e na sua conta.";
+const FOOTER = `${storeDefaults.name} — aviso automático sobre a sua pergunta. O texto não vai no e-mail: ele fica na página do produto e na sua conta.`;
 
 export async function renderQuestionNotice(template: QuestionTemplate, questionId: string): Promise<{ to: string; mail: RenderedEmail } | { error: "no_recipient" | "no_public_url" | "entity_missing" }> {
   const q = await db.productQuestion.findUnique({ where: { id: questionId }, select: { status: true, rejectReason: true,

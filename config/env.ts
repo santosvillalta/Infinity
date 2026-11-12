@@ -25,7 +25,7 @@ export const envSchema = z.object({
   PICKUP_CODE_SECRET: optional,
   ME_SANDBOX: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   RESEND_API_KEY: optional,
-  EMAIL_FROM: z.string().default("Infinity Technology <no-reply@localhost>"),
+  EMAIL_FROM: z.string().default("Infinity LED <no-reply@localhost>"),
   S3_ENDPOINT: optional,
   S3_BUCKET: optional,
   S3_ACCESS_KEY: optional,

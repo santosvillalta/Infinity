@@ -37,7 +37,7 @@ APP_ENCRYPTION_KEY='$APP_KEY'
 QUOTE_PUBLIC_ACCESS='open'
 ADDRESS_LOOKUP_PROVIDER='viacep'
 EMAIL_TRANSPORT='auto'
-EMAIL_FROM='Infinity Technology <no-reply@$DOMINIO>'
+EMAIL_FROM='Infinity LED <no-reply@$DOMINIO>'
 PAYMENT_REMINDER_EMAIL='on'
 # pagamento online DESLIGADO até a homologação (R-06); cobrança direta sempre desligada (R-86)
 CHECKOUT_PRO_ENABLED='false'

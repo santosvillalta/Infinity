@@ -2,10 +2,11 @@
  * Contato público da loja (WhatsApp, e-mail, dados legais) — sempre das configurações, nunca hard-coded (item 11).
  * Módulo pequeno (só `settings`): o e-mail de pedido e o catálogo usam a MESMA fonte sem puxar a cadeia do catálogo.
  */
+import { storeDefaults } from "@config/store";
 import { getSetting } from "./settings.service";
 
 export async function storeContact() {
-  const [name, whatsapp, email, legalName, cnpj, address] = await Promise.all([getSetting("store.name", "Infinity Technology"), getSetting<string>("store.whatsapp_number", ""), getSetting<string>("store.email", ""),
+  const [name, whatsapp, email, legalName, cnpj, address] = await Promise.all([getSetting("store.name", storeDefaults.name), getSetting<string>("store.whatsapp_number", ""), getSetting<string>("store.email", ""),
     getSetting<string>("store.legal_name", ""), getSetting<string>("store.cnpj", ""), getSetting<string>("store.address", "")]);
   const configured = (v: string) => !!v && !v.startsWith("[CONFIGURAR");
   const digits = configured(whatsapp) ? whatsapp.replace(/\D/g, "") : null;

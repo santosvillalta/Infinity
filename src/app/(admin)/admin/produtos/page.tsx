@@ -11,6 +11,14 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 
+/** Link de página que mantém os filtros (busca, situação, "precisam de revisão") e omite os vazios: `status=` vazio quebrava a lista. */
+function pageHref(sp: Record<string, string | undefined>, n: number) {
+  const u = new URLSearchParams();
+  for (const k of ["q", "status", "review"]) if (sp[k]?.trim()) u.set(k, sp[k]!.trim());
+  u.set("page", String(n));
+  return `?${u.toString()}`;
+}
+
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
@@ -79,7 +87,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           description={sp.q || sp.status ? "Tente outro termo ou remova os filtros." : "Cadastre seu primeiro produto para começar a montar o catálogo."}
           action={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>} />}
       </Card>
-      {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}&page=${n}`} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}
+      {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={pageHref(sp, n)} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}
     </div>
   );
 }

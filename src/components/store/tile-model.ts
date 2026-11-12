@@ -25,7 +25,7 @@ export type TileItem = {
 export function artForCategory(categoryName: string | null): TileArt {
   const n = (categoryName ?? "").toLowerCase();
   if (/pixel|lâmpada|lampada/.test(n)) return "pixel";
-  if (/receptora|controladora|processadora/.test(n)) return "card";
+  if (/receptora|receiver|receiving|controladora|processadora/.test(n)) return "card";   // "Receiver Card" é o nome da categoria na loja (dono, 10/11)
   if (/kit/.test(n)) return "kit";
   if (/fonte/.test(n)) return "psu";
   if (/cabo|conector/.test(n)) return "cable";

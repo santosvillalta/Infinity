@@ -7,6 +7,7 @@
 import { renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
 import { brt } from "@/modules/security-alerts/alert-email";
 import { plainLine } from "@/modules/security-alerts/mask";
+import { storeDefaults } from "@config/store";
 
 /** Texto do registro, de fora: sai controle, formato, separadores e invisíveis (inclui o "Hangul filler"), some o "://" (cliente de e-mail não vira link) e vira uma linha curta. */
 const clean = (v: unknown, max: number) => plainLine(String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/:\/\//g, ": ")
@@ -50,5 +51,5 @@ export function buildFiscalNoticeEmail(i: FiscalNoticeInput): RenderedEmail {
     { kind: "note", text: `${IF_NOT_YOU[i.kind]} Este aviso é só informativo: nada foi bloqueado nem alterado por ele.` },
   ];
   return renderEmail({ subject: SUBJECT[i.kind], title: TITLE[i.kind], brand: i.brand ? withoutContacts(i.brand) : undefined, blocks,
-    cta: { label: "Ver o Status da loja", href: `${i.base.replace(/\/$/, "")}/admin/status` }, footer: "Infinity Technology — aviso automático de segurança para a loja." });
+    cta: { label: "Ver o Status da loja", href: `${i.base.replace(/\/$/, "")}/admin/status` }, footer: `${storeDefaults.name} — aviso automático de segurança para a loja.` });
 }

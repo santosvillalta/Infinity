@@ -47,6 +47,8 @@ describe("Home — card real → tile", () => {
   });
   it("escolhe a ilustração pelo tipo de categoria", () => {
     expect(artForCategory("Placas receptoras")).toBe("card");
+    expect(artForCategory("Receiver Card")).toBe("card");   // nome da categoria na loja (dono, 10/11)
+    expect(artForCategory("Receiving cards")).toBe("card");
     expect(artForCategory("Fontes")).toBe("psu");
     expect(artForCategory(null)).toBe("module");
   });

@@ -16,6 +16,7 @@
  *  - sem script, sem CSS/fonte externa, sem pixel de rastreio.
  */
 import { env } from "@config/env";
+import { storeDefaults } from "@config/store";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 
 export type RenderedEmail = { subject: string; text: string; html: string };
@@ -70,7 +71,7 @@ export function buildBrand(c?: { name?: string | null; whatsappUrl?: string | nu
   for (const u of [siteUrl, imageHost]) { try { if (u) { const o = new URL(u); if (o.protocol === "https:" || o.protocol === "http:") origins.add(o.origin); } } catch { /* ignora endereço inválido */ } }
   const whatsappUrl = c?.whatsappUrl && WA_RE.test(c.whatsappUrl) ? c.whatsappUrl : null;
   return {
-    name: (c?.name ?? "").trim() || "Infinity Technology", siteUrl,
+    name: (c?.name ?? "").trim() || storeDefaults.name, siteUrl,
     logoUrl: publicBaseUrl(siteUrl) ? `${siteUrl}${EMAIL_LOGO_PATH}` : null, imageOrigins: [...origins],
     whatsappUrl, whatsappDisplay: whatsappUrl ? phoneDisplay(c?.whatsappDigits) : null,
     email: c?.email && EMAIL_RE.test(c.email) ? c.email : null,
