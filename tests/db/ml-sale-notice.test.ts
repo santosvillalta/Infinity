@@ -64,3 +64,66 @@ describe("PR D — quando dispara o e-mail de venda do ML", () => {
     expect(await notices()).toHaveLength(0);
   });
 });
+
+describe("PR D — interruptor, teto, cancelamento e conteúdo", () => {
+  it("interruptor DESLIGADO ou sem e-mail de avisos ⇒ nada; ligado por padrão (sem configuração)", async () => {
+    const { mlSaleNoticesOn, setMlSaleNotices } = await import("@/modules/marketplace/ml-sale-notices.service");
+    const { roles } = await import("@config/roles");
+    const admin = { id: "00000000-0000-4000-8000-00000000000f", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+    await db.setting.deleteMany({ where: { key: "notifications.owner_ml_sales" } });
+    expect(await mlSaleNoticesOn()).toBe(true);
+    await setMlSaleNotices(admin, false);
+    await Mirror.upsertMirrorOrder(channelId, O("9300000010", "paid"));
+    expect(await notices()).toHaveLength(0);
+    await setMlSaleNotices(admin, true);
+    await db.setting.update({ where: { key: "notifications.owner_email" }, data: { value: "" } });
+    await Mirror.upsertMirrorOrder(channelId, O("9300000011", "paid"));
+    expect(await notices()).toHaveLength(0);
+    await db.setting.update({ where: { key: "notifications.owner_email" }, data: { value: "dono@exemplo.com" } });
+    expect(await db.auditLog.count({ where: { action: "setting.updated", entityId: "notifications.owner_ml_sales" } })).toBe(2);
+  });
+
+  it("teto por hora: passou de N e-mails na hora, os seguintes não saem (ficam na tela) e a auditoria registra", async () => {
+    const { channelsConfig } = await import("@config/channels");
+    const cap = channelsConfig.mercadoLivre.saleNoticeMaxPerHour;
+    for (let i = 0; i < cap + 2; i++) await Mirror.upsertMirrorOrder(channelId, O(String(9300000100 + i), "paid"));
+    expect(await notices()).toHaveLength(cap);
+    expect(await db.auditLog.count({ where: { action: "ml.sale_notice.capped" } })).toBeGreaterThanOrEqual(2);
+  });
+
+  it("cancelada DEPOIS de avisada ⇒ e-mail curto de cancelamento; cancelada sem aviso antes ⇒ nada", async () => {
+    await Mirror.upsertMirrorOrder(channelId, O("9300000020", "paid"));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000020", "cancelled"));
+    expect((await notices("owner_ml_sale_cancelled")).map((x) => x.eventKey)).toEqual(["owner.ml_sale_cancelled:order:9300000020"]);
+    await Mirror.upsertMirrorOrder(channelId, O("9300000021", "payment_required"));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000021", "cancelled"));
+    expect(await notices("owner_ml_sale_cancelled")).toHaveLength(1);
+  });
+
+  it("o e-mail: itens, quantidade, valor, envio, apelido; NADA de dado pessoal do comprador; botão só para o painel", async () => {
+    const { mlSaleNoticeEmail } = await import("@/modules/notifications/owner-notices");
+    const { loadMlSaleView } = await import("@/modules/marketplace/ml-sale-notices.service");
+    await Mirror.upsertMirrorOrder(channelId, O("9300000030", "paid", { packId: "9400000030" }));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000031", "paid", { packId: "9400000030" }));
+    const row = await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "9300000030" } });
+    const v = await loadMlSaleView(row.id, "sale");
+    expect(v).toMatchObject({ orderNumbers: ["9300000030", "9300000031"], packId: "9400000030", buyerNickname: "COMPRADOR1", totalCents: 79000 });
+    const mail = mlSaleNoticeEmail(v!);
+    expect(mail.subject).toMatch(/^Nova venda no Mercado Livre — Receiving Card DH7508 e mais 1 \(R\$\s790,00\)$/);
+    for (const s of ["2 ×", "Receiving Card DH7508", "COMPRADOR1", "carrinho nº 9400000030", "venda nº 9300000030", "/admin/integracoes/mercado-livre/vendas"]) expect(mail.html + mail.text).toContain(s.replace("2 ×", "2"));
+    expect(mail.html).not.toMatch(/href="https?:\/\/(?!infinityled|localhost)/);                  // nenhum link para fora do site
+    // venda que deixou de valer antes do envio não sai como "nova venda"
+    await db.marketplaceOrder.update({ where: { id: row.id }, data: { status: "cancelled" } });
+    expect(await loadMlSaleView(row.id, "sale")).toBeNull();
+  });
+
+  it("LGPD: o comprador no espelho e no e-mail é só id + apelido, mesmo se o ML mandasse mais", async () => {
+    const { mlSaleNoticeEmail } = await import("@/modules/notifications/owner-notices");
+    const { loadMlSaleView } = await import("@/modules/marketplace/ml-sale-notices.service");
+    await Mirror.upsertMirrorOrder(channelId, O("9300000040", "paid", { buyer: { id: "777", nickname: "APELIDO" } }));
+    const row = await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "9300000040" } });
+    const mail = mlSaleNoticeEmail((await loadMlSaleView(row.id, "sale"))!);
+    expect(mail.text).toContain("APELIDO");
+    expect(mail.text).not.toContain("777");                                                         // nem o id interno do comprador
+  });
+});

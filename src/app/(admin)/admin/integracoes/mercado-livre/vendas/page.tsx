@@ -55,6 +55,8 @@ export default async function MlOrdersPage({ searchParams }: { searchParams: Pro
             <div><dt className="inline">Frete pago pelo vendedor: </dt><dd className="inline">{o.sellerShippingCents != null ? formatBRL(o.sellerShippingCents) : "desconhecido"}</dd></div>
             <div><dt className="inline">No Financeiro: </dt><dd className="inline">{o.channelOrder ? "registrado" : "não registrado sozinho — confira em Importação"}</dd></div>
           </dl>
+          {/* PR D: o e-mail de venda traz o dono até aqui; daqui ele abre a venda no ML (endereço montado só com o número, só dígitos) */}
+          {/^\d{1,20}$/.test(o.externalOrderId) && <p className="mt-2 text-xs"><a className="ui-link" href={`https://www.mercadolivre.com.br/vendas/${o.externalOrderId}/detalhe`} target="_blank" rel="noopener noreferrer">Abrir esta venda no Mercado Livre ↗</a></p>}
         </Card></li>);
       })}</ul>)}
   </div>);

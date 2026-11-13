@@ -1622,3 +1622,40 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 2. `05-proxy.sh`: caminho do webhook fora da senha da porta (ensaio do script) — só quando for ligar os avisos.
 3. Política de privacidade: frase do §5.7 (texto do dono) e limpeza por prazo do espelho de pedidos (PR-L4) antes de ligar o `worker-ml`.
 4. "Vincular" com um clique na tela de Anúncios (hoje: "Identificador externo" na aba Busca do produto).
+
+
+---
+
+## 22. PR D — e-mail ao dono "Nova venda no Mercado Livre" (Arquiteto 37, 13/11/2026, empilhado sobre o PR C)
+
+Pedido do dono (12/11/2026, pela Coordenação 9): *"o mercado livre nao tem me avisado no momento que eu tenho uma venda, entao quero que
+voce me envie notificação quando eu venda algo"*.
+
+### 22.1 O que muda
+
+| Peça | Mudança |
+|---|---|
+| Quando dispara | quando um pedido do ML passa a **pago** no espelho — pelo aviso (webhook → `ml-inbox`) ou pela leitura periódica (`ml-orders-poll`, "Ler agora"). Não depende do `autoRegisterSales` (o Financeiro continua sem nada automático) |
+| Quantas vezes | **1 e-mail por venda**: o carrinho (`pack_id`) agrupa os pedidos; chave única na fila de avisos (`notification_deliveries.event_key` = `owner.ml_sale:pack:<id>` ou `owner.ml_sale:order:<id>`) + o claim atômico da entrega = idempotente (aviso repetido, duas leituras, dois workers) |
+| Sem e-mail em massa | venda paga **antes** da conexão da conta (1ª leitura) ou há **mais de 48 h** (achada tarde) não avisa; **teto** de `channelsConfig.mercadoLivre.saleNoticeMaxPerHour` = 20 e-mails por hora (acima, auditoria `ml.sale_notice.capped` e a venda fica na tela) |
+| Conteúdo | itens, quantidade, valor informado pelo ML ("desconhecido" se faltar), produto da loja ligado, tipo de envio (Mercado Envios / Flex / Full), "prazo de despacho: veja na venda no ML" (o prazo vem da API de envios, que a Etapa 1 ainda não lê), números das vendas no ML e o **apelido** do comprador — nada de nome, documento, telefone, e-mail, endereço nem o id dele (R-166) |
+| Links | o botão leva à tela **Vendas do Mercado Livre** no painel, que agora tem "Abrir esta venda no Mercado Livre ↗" em cada venda (`https://www.mercadolivre.com.br/vendas/<nº>/detalhe` — endereço a reconferir no dia, §15). O layout dos e-mails só aceita links do próprio site (anti-phishing): o número da venda no ML vai em texto. **Não** afrouxei essa regra |
+| Cancelamento | venda cancelada **depois** de avisada ⇒ e-mail curto "Venda cancelada no Mercado Livre" (`owner.ml_sale_cancelled:<grupo>`); sem aviso antes, nada |
+| Destino | o e-mail de avisos da Empresa (`notifications.owner_email`, o mesmo do aviso de venda do site e dos alertas); sem ele, nada sai |
+| Interruptor | `notifications.owner_ml_sales`, **ligado por padrão** (o dono pediu); botão "Desligar/Ligar avisos de venda" em Integrações › Mercado Livre (ação `ml.sale_notices`, `integrations.write`, auditoria `setting.updated`; não muda o destino do e-mail) |
+| Infraestrutura reaproveitada | fila e entrega dos avisos ao dono (`owner-notices.ts` + `deliveries.service.ts`, com o job `retry-notifications`), layout único dos e-mails (#68) |
+| Migration | nenhuma (a configuração nasce no 1º "Desligar"/"Ligar"; sem a linha, vale "ligado") |
+
+### 22.2 Impacto, falhas e rollback
+
+- Impacto: nenhum em checkout, pagamento, estoque, pedido da loja, Financeiro ou ML. Um e-mail interno a mais para o dono.
+- Falhas: o aviso é enfileirado **depois** do commit do espelho e protegido — se falhar, a leitura do ML segue (o `retry-notifications`
+  reenvia o que ficou pendente); aviso repetido ou dois workers ⇒ uma linha na fila; venda que deixou de valer antes do envio não sai
+  como "nova venda"; enxurrada ⇒ teto por hora.
+- Rollback: "Desligar avisos de venda" no painel (na hora) ou reverter o PR. Nada a desfazer no banco.
+
+### 22.3 Provas
+
+`tests/db/ml-sale-notice.test.ts` (antes: os 4 cenários de disparo falham — `docs/evidence/ml-etapa1/before-d.log`; depois: `after-d.log`).
+Capturas do e-mail (1440 e 390, dados fictícios): `portfolio/2026-11-12-mercado-livre-etapa1/depois/depois-11-email-nova-venda-ml-*` e
+`depois-12-email-venda-cancelada-ml-*`.
