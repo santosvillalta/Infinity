@@ -3,7 +3,9 @@ import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview, mlLegacyReadEnabled } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
-import { connectAction, disconnectAction, readNowAction, readOrdersAction } from "./actions";
+import { connectAction, disconnectAction, readNowAction, readOrdersAction, saleNoticesAction } from "./actions";
+import { mlSaleNoticesOn } from "@/modules/marketplace/ml-sale-notices.service";
+import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { StepUpField } from "@/components/admin/step-up-field";
@@ -45,10 +47,10 @@ const VOLTA: Record<string, { kind: "ok" | "warn" | "error"; text: string }> = {
 
 const quando = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string; lido?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string; ml?: string; lido?: string; avisos?: string }> }) {
   const user = await requireCurrentUser();
-  const { erro, ok, vazio, ml, lido } = await searchParams;
-  const [status, outras, avisos] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user), mercadoLivreNotificationStats(user)]);
+  const { erro, ok, vazio, ml, lido, avisos: avisosVenda } = await searchParams;
+  const [status, outras, avisos, vendaEmail, emailDono] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user), mercadoLivreNotificationStats(user), mlSaleNoticesOn(), ownerNoticeEmail()]);
   const estado = ESTADO[status.state] ?? { label: status.state, tone: "warn" as const };
   const volta = ml ? VOLTA[ml] : undefined;
   const ligado = status.state !== "not_configured" && status.state !== "not_connected" && status.state !== "reconnect_required";
@@ -59,7 +61,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
     {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
-    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : "Concluído."}</Alert>}
+    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : "Concluído."}</Alert>}
 
     <Section title="Mercado Livre">
       {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}
@@ -105,6 +107,12 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               <button className={btnGhost}>Buscar pedidos</button></form>
           </details>}
         </div>}
+        {status.account && <form action={saleNoticesAction} id="ml-avisos-venda" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ad-line p-3 text-sm">
+          <input type="hidden" name="on" value={vendaEmail ? "0" : "1"} />
+          <span><b>E-mail a cada venda no Mercado Livre:</b> {vendaEmail ? "ligado" : "desligado"}{vendaEmail && !emailDono && <span className="text-ad-warning"> — falta o e-mail de avisos em <Link href="/admin/empresa" className="ui-link">Empresa</Link></span>}
+            <span className="block text-xs text-ad-muted">Um e-mail por venda paga (carrinho junto), com os itens, o valor e o envio; no máximo alguns por hora. Do comprador, só o apelido.</span></span>
+          <button className={btnGhost}>{vendaEmail ? "Desligar avisos de venda" : "Ligar avisos de venda"}</button>
+        </form>}
         {ligado && <form action={disconnectAction} id="ml-desconectar" className="grid gap-2 rounded-lg border border-ad-line p-3">
           <ImpactPanel action="ml.disconnect" compact />
           <button className={`${btnGhost} justify-self-start`}>Desconectar</button>

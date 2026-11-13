@@ -156,6 +156,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "produtos/planilha/rollbackCatalogAction": ["catalog_import.rollback"],
   "integracoes/connectAction": ["ml.connect"],
   "integracoes/disconnectAction": ["ml.disconnect"],
+  "integracoes/saleNoticesAction": ["ml.sale_notices"],
   "integracoes/readNowAction": { fora: "Só LÊ anúncios e vendas do Mercado Livre e atualiza o espelho (dado externo): nada muda no ML, no estoque, no preço nem no Financeiro." },
   "integracoes/readOrdersAction": PREVIA,
   "busca/addAliasAction": ["search.alias"],

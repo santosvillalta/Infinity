@@ -20,6 +20,8 @@ export const channelsConfig = {
      * DESLIGADA — botões escondidos e o serviço recusa — até o PR E1-b trocar a leitura (variações, `/items/bulk`, `SELLER_SKU`).
      */
     legacyReadEnabled: false,
+    /** PR D (§22): no máximo N e-mails "Nova venda no Mercado Livre" por hora (o resto fica na tela Vendas do ML) */
+    saleNoticeMaxPerHour: 20,
     /** caminho da volta do OAuth — o MESMO cadastrado no app do DevCenter (guia do dono, §13.2) */
     callbackPath: "/api/integrations/mercadolivre/callback",
   },
