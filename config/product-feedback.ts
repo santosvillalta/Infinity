@@ -70,6 +70,10 @@ export const PROFANITY = [
 // ================================================================================================ AVALIAÇÕES (PR 3 — desenho §3.3, §5, §6)
 /** Interruptor SEM deploy (§12): desligado por padrão. Desligado = nada na loja, nos dados do Google, nem avaliação nova, nem convite. */
 export const PRODUCT_REVIEWS_SETTING = "storefront.product_reviews";
+/** Convite por e-mail (R-218): interruptor PRÓPRIO, desligado por padrão — só envia com as avaliações ligadas E este ligado. Ao ligar, grava o instante em
+ *  `...since`: só pedidos entregues (ou enviados, sem data de entrega) DEPOIS dele recebem convite — nunca pedido antigo em massa. */
+export const REVIEW_INVITES_SETTING = "storefront.review_invites";
+export const REVIEW_INVITES_SINCE_SETTING = "storefront.review_invites_since";
 
 export const productReviews = {
   bodyMax: 1000,
@@ -81,6 +85,14 @@ export const productReviews = {
   inviteAfterDays: 7,
   /** convites por rodada do job (o resto fica para a próxima) */
   inviteBatch: 50,
+  /** sem data de entrega conhecida: N dias depois do ENVIO (postagem) — o e-mail não diz "entregue" */
+  inviteFallbackAfterShipDays: 10,
+  /** o convite só sai até N dias depois do dia marcado (job parado não convida compra antiga) */
+  inviteWindowDays: 30,
+  /** validade do link de avaliar (uso único por pedido + produto) */
+  inviteTokenDays: 30,
+  /** produtos por e-mail (pedido enorme não vira e-mail enorme) */
+  inviteMaxProducts: 8,
   /** limites por cliente: rajada (memória) e no BANCO (criar + editar por dia) */
   rate: { perHour: { max: 10, windowMs: 60 * 60_000 }, writesPerDayDb: 10 },
   /** vitrine e painel */

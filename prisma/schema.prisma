@@ -602,6 +602,7 @@ model Product {
   supportCases      SupportCase[]
   questions         ProductQuestion[]
   reviews           ProductReview[]
+  reviewInviteUses  ProductReviewInviteUse[]
   slugRedirects     SlugRedirect[]
 
   @@index([status])
@@ -1028,6 +1029,7 @@ model Order {
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
   reviews           ProductReview[]
+  reviewInviteUses  ProductReviewInviteUse[]
   paymentExceptions PaymentException[]
   checkoutSessions  CheckoutSession[]
   checkoutChargeObservations CheckoutChargeObservation[]
@@ -2471,10 +2473,35 @@ model ProductReview {
   textHiddenBy     User?     @relation("ProductReviewHiddenBy", fields: [textHiddenById], references: [id], onDelete: SetNull)
   replyBy          User?     @relation("ProductReviewReplyBy", fields: [replyById], references: [id], onDelete: SetNull)
 
+  inviteUses       ProductReviewInviteUse[]
+
   @@unique([customerId, createKey])
   @@index([productId])
   @@index([customerId])
   @@map("product_reviews")
+}
+
+/// CONVITE PARA AVALIAR (R-218): quem pediu para NÃO receber pedidos de avaliação. Só o HMAC do e-mail normalizado (nunca o e-mail). O CHECK do formato
+/// está no SQL da migration 20261112100000_review_invites (o Prisma não o enxerga).
+model ReviewInviteOptout {
+  emailHash String   @id @map("email_hash")
+  createdAt DateTime @map("created_at") @db.Timestamptz
+
+  @@map("review_invite_optouts")
+}
+
+/// O link de avaliar vale UMA vez por (pedido, produto): a linha nasce na mesma transação da avaliação e fica mesmo se a avaliação for apagada.
+model ProductReviewInviteUse {
+  orderId   String         @map("order_id") @db.Uuid
+  productId String         @map("product_id") @db.Uuid
+  reviewId  String?        @map("review_id") @db.Uuid
+  usedAt    DateTime       @map("used_at") @db.Timestamptz
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  review    ProductReview? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+
+  @@id([orderId, productId])
+  @@map("product_review_invite_uses")
 }
 
 /// ENDEREÇO ANTIGO (slug) de produto ou categoria que mudou (Revisor Geral RG-9 / R-184): `/p/<antigo>` e `/c/<antigo>` respondem com redirecionamento

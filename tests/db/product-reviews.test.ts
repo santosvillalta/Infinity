@@ -11,6 +11,7 @@ import { db, truncateAll } from "./setup";
 import { ctx, customer, orderFor, setupStore } from "./helpers/stage25";
 import { RecordingSender, staffUser, withPerms } from "./helpers/stage26";
 import * as R from "@/modules/product-feedback/reviews.service";
+import * as Inv from "@/modules/product-feedback/review-invites.service";
 import { publicReviews, reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { REMOVED_TEXT } from "@/lib/anonymized-email";
@@ -19,7 +20,7 @@ import { buildPrivacyExport } from "@/modules/privacy/privacy-export.service";
 import { runRetention } from "@/modules/privacy/privacy-retention.service";
 import { productJsonLd, type PublicProductForSeo } from "@/modules/seo/seo.service";
 import { getPublicProductPage } from "@/modules/catalog/catalog.service";
-import { PRODUCT_REVIEWS_SETTING, productReviews as cfg, REVIEW_ANON_NAME } from "@config/product-feedback";
+import { PRODUCT_REVIEWS_SETTING, REVIEW_INVITES_SETTING, REVIEW_INVITES_SINCE_SETTING, productReviews as cfg, REVIEW_ANON_NAME } from "@config/product-feedback";
 import type { SessionUser } from "@/modules/auth/rbac";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -38,6 +39,9 @@ const review = (customerId: string, extra: Record<string, unknown> = {}) =>
 const byNumber = (num: string) => db.productReview.findUniqueOrThrow({ where: { number: BigInt(num) } });
 const setFlag = (v: boolean) => db.setting.upsert({ where: { key: PRODUCT_REVIEWS_SETTING },
   create: { key: PRODUCT_REVIEWS_SETTING, value: v, type: "boolean", group: "storefront", label: "x" }, update: { value: v } });
+/** R-218: o convite tem interruptor próprio (ligado "há muito tempo": os pedidos de teste são posteriores) */
+const invitesOn = async () => { for (const [key, value, type] of [[REVIEW_INVITES_SETTING, true, "boolean"], [REVIEW_INVITES_SINCE_SETTING, new Date(Date.now() - 400 * 86_400_000).toISOString(), "string"]] as const)
+  await db.setting.upsert({ where: { key }, create: { key, value, type, group: "storefront", label: "x" }, update: { value } }); };
 const jsonLd = async () => productJsonLd((await getPublicProductPage(slug)) as unknown as PublicProductForSeo, null, null, await R.reviewsForJsonLd(slug)) as Record<string, unknown>;
 
 beforeAll(async () => {
@@ -264,21 +268,21 @@ describe("PR 3 — o cliente, o convite e a LGPD", () => {
     const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
     for (const id of [o.orderId, ob.orderId]) { await db.order.update({ where: { id }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: id }, data: { deliveredAt: old } }); }
     await review(b.id);
-    await setFlag(false); await R.sendReviewInvites(new Date());
+    await invitesOn(); await setFlag(false); await Inv.sendReviewInvites(new Date());
     expect(mail.sent.filter((m) => /avali/i.test(m.subject))).toHaveLength(0);
-    await setFlag(true); await R.sendReviewInvites(new Date()); await R.sendReviewInvites(new Date());
+    await setFlag(true); await Inv.sendReviewInvites(new Date()); await Inv.sendReviewInvites(new Date());
     const inv = mail.sent.filter((m) => /Como foi sua compra/.test(m.subject));
     expect(inv.map((m) => m.to)).toEqual([a.email]);
   });
 
   it("convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos)", async () => {
     const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
-    const emails: string[] = [];
+    await invitesOn(); const emails: string[] = [];
     for (let i = 0; i < 6; i++) {
       const b = await buyer(); const o = await delivered(b); emails.push(b.email);
       await db.order.update({ where: { id: o.orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { deliveredAt: old } });
     }
-    for (let i = 0; i < 20 && (await R.sendReviewInvites(new Date(), 1)).invited; i++);
+    for (let i = 0; i < 20 && (await Inv.sendReviewInvites(new Date(), 1)).invited; i++);
     const to = new Set(mail.sent.filter((m) => /Como foi sua compra/.test(m.subject)).map((m) => m.to));
     expect(emails.filter((e) => !to.has(e))).toEqual([]);
   });
@@ -392,16 +396,18 @@ describe("Acompanhamento — baixas das revisões r175 e r176", () => {
     expect(R.reviewDisplayName("Marcos Teixeira", true)).toBe(REVIEW_ANON_NAME);
   });
 
-  it("B-9 r175 (e, f): convite não vai a conta excluída nem a pedido feito sem conta; o e-mail não leva nome, e-mail nem texto", async () => {
+  it("B-9 r175 (e, f) + R-218: convite não vai a conta excluída; pedido feito sem conta AGORA recebe (link com token, R-218); o e-mail não leva nome, e-mail nem texto", async () => {
+    await invitesOn();
     const old = new Date(Date.now() - (cfg.inviteAfterDays + 1) * 86_400_000);
     const setOld = async (orderId: string) => { await db.order.update({ where: { id: orderId }, data: { deliveredAt: old } }); await db.shipment.updateMany({ where: { orderId }, data: { deliveredAt: old } }); };
     const ok = await buyer("Bianca Moreira"); await setOld((await delivered(ok)).orderId);
     const gone = await buyer(); await setOld((await delivered(gone)).orderId); await db.customer.update({ where: { id: gone.id }, data: { deletedAt: new Date() } });
     const guest = await buyer(); const og = await delivered(guest); await setOld(og.orderId); await db.order.update({ where: { id: og.orderId }, data: { placedWithoutAccount: true } });
-    for (let i = 0; i < 20 && (await R.sendReviewInvites(new Date(), 50)).invited; i++);
+    for (let i = 0; i < 20 && (await Inv.sendReviewInvites(new Date(), 50)).invited; i++);
     const inv = mail.sent.filter((m) => /Como foi sua compra/.test(m.subject));
     expect(inv.some((m) => m.to === ok.email)).toBe(true);
-    expect(inv.some((m) => m.to === gone.email || m.to === guest.email)).toBe(false);
+    expect(inv.some((m) => m.to === gone.email)).toBe(false);
+    expect(inv.some((m) => m.to === guest.email)).toBe(true);                                  // R-218 (antes: nunca — R-87 vale para AVALIAR PELA CONTA, não para o convite)
     const m = inv.find((x) => x.to === ok.email)!;
     expect(`${m.subject} ${m.text} ${m.html ?? ""}`).not.toMatch(/Bianca|Moreira|comprador\.av/);
   });
