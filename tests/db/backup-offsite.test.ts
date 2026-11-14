@@ -19,7 +19,7 @@ import { runSeed } from "../../prisma/seed/seed";
 import { generateBackupKeyPair, protectPrivateKey } from "@/modules/backup/crypto";
 import { BACKUP_LOCK_KEY, runOffsiteBackup } from "@/modules/backup/backup.service";
 import { restoreBackup } from "@/modules/backup/restore.service";
-import type { BackupDestination } from "@/modules/backup/ports/backup-destination";
+import { DestinationFullError, type BackupDestination } from "@/modules/backup/ports/backup-destination";
 import { DirBackupDestination } from "@/integrations/backup/dir/dir-backup-destination";
 import { PgCliDumper } from "@/integrations/backup/pg/pg-cli-dumper";
 
@@ -151,6 +151,24 @@ describe("falhas do backup", () => {
     const a = await db.auditLog.findFirstOrThrow({ where: { action: "backup.offsite.failed" }, orderBy: { createdAt: "desc" } });
     expect(JSON.stringify(a.after)).toMatch(/rede caiu/);
     expect(readdirSync(work).length).toBe(before);   // nenhum temporário sobrou
+  });
+  it("destino SEM ESPAÇO (Drive cheio) → falha com `cause: destination_full`, a frase em português e nenhuma retenção/apagamento", async () => {
+    let deleted = 0;
+    const full: BackupDestination = { id: "gdrive", put: async () => { throw new DestinationFullError("gdrive"); }, list: async () => [], get: async () => undefined,
+      delete: async () => { deleted++; } };
+    const before = readdirSync(work).length;
+    const r = await runOffsiteBackup(opts({ destination: full, retention: { mode: "app", daily: 1, weekly: 0, monthly: 0 } }));
+    expect(r.status).toBe("failed");
+    expect(r.reason).toMatch(/Google Drive das cópias está sem espaço — libere espaço ou amplie o plano/);
+    expect(deleted).toBe(0);   // sem espaço: NUNCA apagar cópia antiga para "abrir lugar" — quem decide é o dono
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "backup.offsite.failed" }, orderBy: { createdAt: "desc" } });
+    expect(a.after).toMatchObject({ destination: "gdrive", stage: "enviar", cause: "destination_full" });
+    expect(readdirSync(work).length).toBe(before);
+    // um erro comum de rede continua SEM causa tipada
+    const net: BackupDestination = { ...full, id: "dir", put: async () => { throw new Error("rede caiu (teste)"); } };
+    await runOffsiteBackup(opts({ destination: net }));
+    const b = await db.auditLog.findFirstOrThrow({ where: { action: "backup.offsite.failed" }, orderBy: { createdAt: "desc" } });
+    expect((b.after as Record<string, unknown>).cause).toBeUndefined();
   });
   it("chave pública inválida → recusa ANTES do dump (nada enviado)", async () => {
     const n = ibkFiles().length;

@@ -230,8 +230,9 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
             </TD>
             <TD label="Unidades">{o.packQty}</TD>
             <TD label="Mín. por pedido">{o.minQty}{o.qtyStep > 1 && <span className="text-xs text-slate-500"> (de {o.qtyStep} em {o.qtyStep})</span>}</TD>
-            <TD label="Preço no site">{canWrite ? (
-              <form action={A.setOfferPriceAction} className="flex items-center gap-1"><H /><input type="hidden" name="offerId" value={o.id} />
+            {/* celular: a célula ocupa a largura toda do cartão (m="wide") e o formulário quebra linha — antes o botão "Salvar" ficava cortado na borda direita (390 px) */}
+            <TD label="Preço no site" m="wide">{canWrite ? (
+              <form action={A.setOfferPriceAction} className="flex flex-wrap items-center gap-1 md:flex-nowrap max-md:[&_input[name=stepUpCode]]:order-last max-md:[&_input[name=stepUpCode]]:basis-full"><H /><input type="hidden" name="offerId" value={o.id} />
                 <label className="sr-only" htmlFor={`preco-${o.id}`}>Preço de {o.label}</label>
                 <Input id={`preco-${o.id}`} name="price" inputMode="decimal" placeholder="0,00" defaultValue={brl(cp?.regularPriceCents)} className="w-28" />
                 <StepUpField stepUp={su} id={`su-preco-${o.id}`} compact />

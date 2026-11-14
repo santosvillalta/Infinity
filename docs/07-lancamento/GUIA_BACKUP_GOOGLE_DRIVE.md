@@ -233,6 +233,13 @@ Faça **no seu PC**, nunca no servidor. A cópia restaurada tem dados de cliente
 ainda tem o arquivo da chave e a senha.
 
 ## Parte 8 — Se algo der errado
+- **"O Google Drive das cópias está sem espaço — libere espaço ou amplie o plano"** (aparece no e-mail "Atenção na operação da loja"
+  e no Status da loja; aconteceu de 07 a 10/11/2026, quatro noites sem cópia): o Drive da conta usada pelo backup encheu e o Google
+  recusou gravar a cópia nova. Nada está quebrado no sistema. **Você decide** o que fazer: (1) libere espaço na conta do Google
+  (esvazie a Lixeira do Drive, apague arquivos que não usa — o espaço do Drive, do Gmail e do Google Fotos é um só) ou (2) amplie o
+  plano em [one.google.com](https://one.google.com). O sistema **nunca apaga cópia antiga sozinho** para abrir lugar. Depois de
+  liberar, o backup volta sozinho na próxima rodada (depois das 3 tentativas do dia, só no dia seguinte — ou rode
+  `pnpm ops:backup-offsite` no servidor para tentar na hora) e a prontidão volta ao verde quando houver um backup bem-sucedido.
 - **O backup parou** (a olhada semanal na prontidão deu vermelho ou — depois do PR dos alertas de operação estar no ar — chegou o
   e-mail "Atenção na operação da loja" com "backup fora do servidor falhou"): o motivo está em
   `infinity-compose logs --tail 50 backup`. "Google recusou a autorização" = o token venceu ou foi revogado → rode

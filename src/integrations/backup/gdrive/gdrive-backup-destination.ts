@@ -1,7 +1,7 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { NO_VERSIONS, type BackupDestination, type BackupObject } from "@/modules/backup/ports/backup-destination";
+import { DestinationFullError, NO_VERSIONS, type BackupDestination, type BackupObject } from "@/modules/backup/ports/backup-destination";
 import { parseBackupKey } from "@/modules/backup/retention";
 
 type Fetch = typeof fetch;
@@ -41,7 +41,13 @@ export class GDriveBackupDestination implements BackupDestination {
   }
   private async call(url: string, init: RequestInit & { duplex?: "half" } = {}, what = "chamada") {
     const r = await this.http(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${await this.token()}` } });
-    if (!r.ok) { const j = (await r.json().catch(() => ({}))) as { error?: { message?: string } }; throw new Error(`Google Drive respondeu ${r.status} (${what})${j.error?.message ? `: ${j.error.message.slice(0, 120)}` : ""}`); }
+    if (!r.ok) {
+      const j = (await r.json().catch(() => ({}))) as { error?: { message?: string; errors?: { reason?: string }[] } };
+      // cota de ARMAZENAMENTO cheia (403 `storageQuotaExceeded`, ou a mensagem "storage quota" sem a razão estruturada): erro tipado, em
+      // português. Limite de pedidos (`userRateLimitExceeded`/429) e permissão NÃO entram aqui: continuam na mensagem genérica.
+      if (r.status === 403 && (j.error?.errors?.some((e) => e.reason === "storageQuotaExceeded") || /storage quota/i.test(j.error?.message ?? ""))) throw new DestinationFullError("gdrive");
+      throw new Error(`Google Drive respondeu ${r.status} (${what})${j.error?.message ? `: ${j.error.message.slice(0, 120)}` : ""}`);
+    }
     return r;
   }
   /** Revisão M-7: para a LIXEIRA (o dono recupera por 30 dias), nunca DELETE. */

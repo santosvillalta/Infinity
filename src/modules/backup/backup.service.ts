@@ -27,7 +27,7 @@ import { EncryptWriter, publicKeyId, publicKeyProblem } from "./crypto";
 import { libpqUrl } from "./db-url";
 import { backupObjectKey, parseBackupKey, planRetention, type RetentionPolicy } from "./retention";
 import { makeTempDir, sweepTemp } from "./temp-guard";
-import type { BackupDestination } from "./ports/backup-destination";
+import { DestinationFullError, type BackupDestination } from "./ports/backup-destination";
 import type { DbDumper } from "./ports/db-dumper";
 
 /** Chave da trava do backup no Postgres (faixa 22_1xx: fora das dos jobs do worker, 22_0xx). */
@@ -86,8 +86,9 @@ class SpaceError extends Error {}
 
 export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunResult> {
   const now = o.now ?? new Date();
-  const fail = async (reason: string, stage: string) => {
-    await audit({ actorType: "system", action: "backup.offsite.failed", entityType: "backup", after: { destination: o.destination.id, stage, reason } }).catch(() => undefined);
+  const fail = async (reason: string, stage: string, cause?: "destination_full") => {
+    // `cause`: lista FECHADA (hoje só o destino sem espaço) — o alerta de operação a traduz; nunca texto livre do provedor
+    await audit({ actorType: "system", action: "backup.offsite.failed", entityType: "backup", after: { destination: o.destination.id, stage, reason, ...(cause ? { cause } : {}) } }).catch(() => undefined);
     return { status: "failed" as const, reason };
   };
   const keyProblem = publicKeyProblem(o.publicKey);
@@ -196,7 +197,7 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       }
       return { status: "succeeded", objectKey, bytes: info.bytes, files: entries.length, deleted };
     } catch (e) {
-      return fail(shortReason(e), stage);
+      return fail(shortReason(e), stage, e instanceof DestinationFullError ? e.code : undefined);
     }
   } finally {
     if (work) await rm(work, { recursive: true, force: true }).catch(() => undefined);

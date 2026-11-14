@@ -10,6 +10,7 @@ import { renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type Re
 import { accountOf, asUuid, occurrencesOf, orderRefOf, refundCents, type AuditRow } from "./alert-rules";
 import { deviceLabel, maskAccount, maskCompanyValue, maskIp, plainLine } from "./mask";
 import { storeDefaults } from "@config/store";
+import { DESTINATION_FULL_TEXT } from "@/modules/backup/ports/backup-destination";
 
 const SUBJECT: Record<AlertKind, string> = {
   login_failures: "Alerta de segurança: tentativas de login erradas no painel",
@@ -170,7 +171,18 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   } else if (kind === "ops_failure") {
     // resumo "N × motivo" sobre TODAS as ocorrências (somando a contagem dos sinais `ops.*`) e uma linha por ocorrência listada, com o
     // nome do job ou a rota-padrão e o código HTTP — nunca a mensagem de erro (pode ter dado de cliente)
-    const labelOf = (e: AuditRow) => OPS_LABEL[e.action] ?? "falha na operação";
+    const labelOf = (e: AuditRow) => {
+      // backup sem espaço no destino (12/11/2026: Drive cheio, 4 noites sem cópia): a causa vem de uma lista FECHADA gravada pelo serviço
+      // (`cause` + destino conhecido) — nunca o texto de erro do provedor; qualquer outro valor mantém o rótulo genérico
+      if (e.action === "backup.offsite.failed") {
+        const a = obj(e.after);
+        if (a.cause === "destination_full") {
+          const dest = typeof a.destination === "string" && Object.hasOwn(DESTINATION_FULL_TEXT, a.destination) ? DESTINATION_FULL_TEXT[a.destination as keyof typeof DESTINATION_FULL_TEXT] : "o destino das cópias está sem espaço — libere espaço ou amplie o plano";
+          return `${OPS_LABEL[e.action]}: ${dest}`;
+        }
+      }
+      return OPS_LABEL[e.action] ?? "falha na operação";
+    };
     const byReason = new Map<string, number>(); let occ = 0;
     for (const e of events) { const n = occurrencesOf(e); occ += n; byReason.set(labelOf(e), (byReason.get(labelOf(e)) ?? 0) + n); }
     const extra = (e: AuditRow) => {
