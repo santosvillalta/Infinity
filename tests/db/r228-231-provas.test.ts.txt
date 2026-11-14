@@ -1,0 +1,122 @@
+/**
+ * r228-231 — PROVAS do revisor (não faz parte do PR; arquivo local do worktree de revisão).
+ * Usa um "remetente" falso que captura o e-mail como a produção mandaria (Resend), em vez do console (que falha e adia o envio).
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { env } from "@config/env";
+import { encryptJson } from "@/lib/crypto";
+import * as Mirror from "@/modules/marketplace/ml-mirror.service";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import type { ExternalOrderFull } from "@/modules/marketplace/ports/listing-mirror";
+import { mapOrder } from "@/integrations/marketplace/mercadolivre/mercadolivre-mappers";
+
+const ACCOUNT = "123456789";
+const CONNECTED_AT = new Date(Date.now() - 6 * 3600_000);
+const sent: { to: string; subject: string; text: string; html: string }[] = [];
+const O = (id: string, status: string, o: Partial<ExternalOrderFull> = {}): ExternalOrderFull => {
+  const at = o.orderedAt ?? new Date(Date.now() - 10 * 60_000);
+  return { externalOrderId: id, packId: null, status, statusDetail: null, tags: [], sellerId: ACCOUNT, orderedAt: at, closedAt: status === "paid" ? at : null,
+    updatedAt: new Date(at.getTime() + (status === "cancelled" ? 120_000 : 60_000)), shippingId: "41", buyer: { id: "555", nickname: "COMPRADOR1" },
+    items: [{ externalItemId: "MLB1", externalVariationId: null, sellerSku: "RCV-DH7508", title: "Receiving Card DH7508", quantity: 2, unitPriceCents: 19750, saleFeeCents: 3160 }], ...o };
+};
+let channelId = "";
+
+beforeAll(async () => {
+  process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  await truncateAll(); await runSeed();
+  env.ML_CHANNEL_MODE = "real";
+  channelId = (await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } })).id;
+  await db.integration.create({ data: { provider: "mercado_livre", kind: "channel", isEnabled: true, status: "connected",
+    accountInfo: { id: ACCOUNT, nickname: "LOJA", siteId: "MLB", connectedAt: CONNECTED_AT.toISOString() },
+    configEncrypted: encryptJson({ accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString(), userId: ACCOUNT }) } });
+  await db.setting.upsert({ where: { key: "notifications.owner_email" }, update: { value: "dono@exemplo.com" }, create: { key: "notifications.owner_email", value: "dono@exemplo.com", type: "string", group: "notifications", label: "x" } });
+  setEmailSenderForTests({ id: "resend", async send(m: { to: string; subject: string; text: string; html: string }) { sent.push(m); return { id: "x" }; } } as never);
+});
+beforeEach(async () => { sent.length = 0; await db.notificationDelivery.deleteMany({}); await db.marketplaceOrderItem.deleteMany({}); await db.marketplaceOrder.deleteMany({}); });
+afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
+
+describe("r231 provas", () => {
+  it("P1 carrinho de 2 pedidos gravados em sequência (como o poll/aviso fazem): o e-mail ENVIADO tem só o 1º pedido e total parcial", async () => {
+    await Mirror.upsertMirrorOrder(channelId, O("9300000002", "paid", { packId: "9400000001" }));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000003", "paid", { packId: "9400000001", items: [{ externalItemId: "MLB2", externalVariationId: null, sellerSku: "X", title: "Fonte 5V", quantity: 1, unitPriceCents: 5000, saleFeeCents: 800 }] }));
+    expect(sent).toHaveLength(1);
+    console.log("P1 subject:", sent[0]!.subject);
+    expect(sent[0]!.text).toContain("Receiving Card DH7508");
+    expect(sent[0]!.text).not.toContain("Fonte 5V");            // 2º pedido do carrinho NÃO está no e-mail
+    expect(sent[0]!.subject).toContain("395,00");                 // total = só o 1º pedido (o carrinho vale 445,00)
+  });
+
+  it("P2 item sem preço (itemsIncomplete): o espelho diz 'desconhecido' (null) mas o e-mail mostra um total parcial como certo", async () => {
+    const raw = { id: 9300000050, status: "paid", date_created: new Date(Date.now() - 600_000).toISOString(), date_closed: new Date(Date.now() - 600_000).toISOString(),
+      date_last_updated: new Date(Date.now() - 500_000).toISOString(), seller: { id: Number(ACCOUNT) }, buyer: { id: 555, nickname: "COMPRADOR1" },
+      order_items: [{ item: { id: "MLB1", title: "Receiving Card" }, quantity: 1, unit_price: 197.5, sale_fee: 31.6 }, { item: { id: "MLB2", title: "Fonte" }, quantity: 1 }] };
+    const ord = mapOrder(raw)!;
+    expect(ord.itemsIncomplete).toBe(true);
+    await Mirror.upsertMirrorOrder(channelId, ord);
+    const row = await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "9300000050" } });
+    expect(row.itemsGrossCents).toBeNull();
+    expect(sent).toHaveLength(1);
+    console.log("P2 subject:", sent[0]!.subject);
+    expect(sent[0]!.subject).toContain("197,50");                 // total parcial apresentado como o total
+    expect(sent[0]!.text).not.toContain("desconhecido");
+  });
+
+  it("P3 venda cujo aviso NÃO saiu (falhou) e depois foi cancelada: sai 'venda cancelada que avisamos' sem nunca ter avisado", async () => {
+    setEmailSenderForTests({ id: "resend", async send() { throw new Error("smtp fora"); } } as never);
+    await Mirror.upsertMirrorOrder(channelId, O("9300000060", "paid"));
+    setEmailSenderForTests({ id: "resend", async send(m: { to: string; subject: string; text: string; html: string }) { sent.push(m); return { id: "x" }; } } as never);
+    expect((await db.notificationDelivery.findFirstOrThrow({ where: { template: "owner_ml_sale" } })).status).toBe("failed");
+    await Mirror.upsertMirrorOrder(channelId, O("9300000060", "cancelled"));
+    console.log("P3 sent:", sent.map((s) => s.subject));
+    expect(sent.map((s) => s.subject)).toEqual([expect.stringContaining("Venda cancelada")]);
+  });
+
+  it("P4 balde: ficha guardada baixa mas JÁ recarregada pelo tempo ⇒ ml-inbox pula mesmo assim (leitura sem recarga)", async () => {
+    const { processMercadoLivreInboxTick } = await import("@/modules/marketplace/ml-notifications.service");
+    await db.$executeRaw`INSERT INTO ml_rate_bucket (provider, tokens, refilled_at) VALUES ('mercado_livre', 1, now() - interval '10 minutes') ON CONFLICT (provider) DO UPDATE SET tokens = 1, refilled_at = now() - interval '10 minutes'`;
+    const r = await processMercadoLivreInboxTick({});
+    console.log("P4:", JSON.stringify(r));
+    expect(r).toMatchObject({ skipped: "bucket_reserved" });   // na conta real o balde já estaria cheio (60)
+  });
+
+  it("P5 nenhum caminho do e-mail grava no Financeiro nem no estoque", async () => {
+    const before = { co: await db.channelOrder.count(), mv: await db.inventoryMovement.count(), pay: await db.payment.count() };
+    await Mirror.upsertMirrorOrder(channelId, O("9300000070", "paid"));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000070", "cancelled"));
+    expect({ co: await db.channelOrder.count(), mv: await db.inventoryMovement.count(), pay: await db.payment.count() }).toEqual(before);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("P6 webhook + poll ao mesmo tempo, mesma venda (10 leituras concorrentes, updatedAt diferentes) ⇒ 1 e-mail", async () => {
+    const base = O("9300000080", "paid");
+    await Promise.all(Array.from({ length: 10 }, (_, i) => Mirror.upsertMirrorOrder(channelId, { ...base, updatedAt: new Date(base.updatedAt.getTime() + i * 1000) })));
+    expect(sent).toHaveLength(1);
+    expect(await db.notificationDelivery.count({ where: { template: "owner_ml_sale" } })).toBe(1);
+  });
+
+  it("P7 carrinho: 2 pedidos do mesmo pack gravados AO MESMO TEMPO ⇒ 1 e-mail", async () => {
+    await Promise.all([Mirror.upsertMirrorOrder(channelId, O("9300000090", "paid", { packId: "9400000090" })), Mirror.upsertMirrorOrder(channelId, O("9300000091", "paid", { packId: "9400000090" }))]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("P8 HTML/e-mail: título e apelido com marcação são escapados", async () => {
+    await Mirror.upsertMirrorOrder(channelId, O("9300000100", "paid", { buyer: { id: "1", nickname: "<img src=x onerror=alert(1)>" },
+      items: [{ externalItemId: "MLB1", externalVariationId: null, sellerSku: null, title: "<a href=\"https://evil.example\">x</a>", quantity: 1, unitPriceCents: 100, saleFeeCents: null }] }));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).not.toContain("<img src=x");
+    expect(sent[0]!.html).not.toContain("href=\"https://evil.example");
+  });
+});
+
+describe("r231 provas 2", () => {
+  it("P9 carrinho de 2 pedidos; só 1 cancela ⇒ e-mail diz que o CARRINHO (2 pedidos) foi cancelado e 'não envie'", async () => {
+    await Mirror.upsertMirrorOrder(channelId, O("9300000110", "paid", { packId: "9400000110" }));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000111", "paid", { packId: "9400000110" }));
+    await Mirror.upsertMirrorOrder(channelId, O("9300000111", "cancelled", { packId: "9400000110" }));
+    const c = sent.find((s) => s.subject.startsWith("Venda cancelada"))!;
+    console.log("P9:", c.subject, "|", c.text.slice(0, 300).replace(/\s+/g, " "));
+    expect(c.subject).toContain("2 pedidos");
+  });
+});

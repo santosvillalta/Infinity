@@ -34,7 +34,8 @@ export default async function MlOrdersPage({ searchParams }: { searchParams: Pro
     {rows.length === 0 ? <EmptyState title="Nenhuma venda do Mercado Livre neste período" description="As vendas aparecem depois que a conta é conectada e a leitura roda (Integrações)." /> : (
       <ul className="grid gap-3">{rows.map((o) => {
         const st = ML_ORDER_STATUS[o.status] ?? { label: o.status, tone: "neutral" as const };
-        const fee = o.items.every((i) => i.saleFeeCents != null) ? o.items.reduce((s, i) => s + (i.saleFeeCents ?? 0), 0) : null;
+        // r231 M-1: tarifa só é "conhecida" se o pedido está completo (total conhecido) E todo item trouxe a tarifa
+        const fee = o.itemsGrossCents != null && o.items.every((i) => i.saleFeeCents != null) ? o.items.reduce((s, i) => s + (i.saleFeeCents ?? 0), 0) : null;
         const nick = (o.buyerRef as { nickname?: string } | null)?.nickname ?? null;
         return (<li key={o.id}><Card className="p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">

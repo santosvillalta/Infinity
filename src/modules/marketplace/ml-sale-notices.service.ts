@@ -39,8 +39,17 @@ export async function setMlSaleNotices(user: SessionUser, on: boolean) {
 
 const groupKey = (o: { packId: string | null; externalOrderId: string }) => (o.packId ? `pack:${o.packId}` : `order:${o.externalOrderId}`);
 
+/**
+ * r231 A-1: o aviso de VENDA espera `SALE_NOTICE_DELAY_MS` antes de sair (sem `deliver` na hora): no ML cada produto do carrinho é um pedido
+ * próprio e o poll/os avisos os gravam um por vez — mandar na hora levava só o 1º pedido e um total parcial. O job `retry-notifications`
+ * (a cada 5 min) envia com o carrinho já completo. O cancelamento sai na hora (o dono não deve despachar).
+ */
+export const SALE_NOTICE_DELAY_MS = 3 * 60_000;
 async function enqueue(eventKey: string, template: "owner_ml_sale" | "owner_ml_sale_cancelled", marketplaceOrderId: string, now: Date) {
-  await db.notificationDelivery.createMany({ data: [{ eventKey, template, entityType: "marketplace_order", entityId: marketplaceOrderId, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });
+  const sale = template === "owner_ml_sale";
+  const due = sale ? new Date(now.getTime() + SALE_NOTICE_DELAY_MS) : now;
+  await db.notificationDelivery.createMany({ data: [{ eventKey, template, entityType: "marketplace_order", entityId: marketplaceOrderId, channel: "email", nextAttemptAt: due, createdAt: now, updatedAt: now }], skipDuplicates: true });
+  if (sale) return;                                                                      // quem envia é o retry-notifications, depois do prazo
   const d = await db.notificationDelivery.findUnique({ where: { eventKey }, select: { id: true, status: true } });
   if (d && d.status !== "sent") { const { deliver } = await import("@/modules/notifications/deliveries.service"); await deliver(d.id); }   // claim atômico
 }
@@ -57,10 +66,11 @@ export async function afterMirrorOrderSaved(o: { id: string; externalOrderId: st
     if (!(await mlSaleNoticesOn()) || !(await ownerNoticeEmail())) return "skipped";
     const key = groupKey(o);
     if (becameCancelled) {
-      // só se a venda tinha sido avisada (o aviso de venda existe na fila)
-      const sold = await db.notificationDelivery.findUnique({ where: { eventKey: `owner.ml_sale:${key}` }, select: { id: true } });
-      if (!sold) return "skipped";
-      await enqueue(`owner.ml_sale_cancelled:${key}`, "owner_ml_sale_cancelled", o.id, now);
+      // r231 B-1: só se o aviso da venda realmente SAIU (status "sent") — senão o dono receberia o cancelamento de uma venda que nunca viu
+      const sold = await db.notificationDelivery.findUnique({ where: { eventKey: `owner.ml_sale:${key}` }, select: { status: true } });
+      if (!sold || sold.status !== "sent") return "skipped";
+      // r231 M-2: a chave é por PEDIDO (um pedido cancelado de um carrinho não pode virar "o carrinho foi cancelado")
+      await enqueue(`owner.ml_sale_cancelled:order:${o.externalOrderId}`, "owner_ml_sale_cancelled", o.id, now);
       return "cancel_queued";
     }
     // sem e-mail em massa: nada de venda anterior à conexão (1ª leitura) nem de venda velha achada tarde
@@ -92,8 +102,10 @@ export async function loadMlSaleView(marketplaceOrderId: string, mode: "sale" | 
   // venda que deixou de valer antes do envio não sai como "nova venda"; cancelamento só sai se a venda estiver cancelada
   if (mode === "sale" && o.status !== "paid") return null;
   if (mode === "cancelled" && o.status !== "cancelled") return null;
-  const orders = await db.marketplaceOrder.findMany({ where: o.packId ? { channelId: o.channelId, packId: o.packId } : { id: marketplaceOrderId }, orderBy: { externalOrderId: "asc" },
-    select: { externalOrderId: true, paidAt: true, orderedAt: true, buyerRef: true, items: { select: { title: true, quantity: true, unitPriceCents: true,
+  // r231 A-1: no e-mail de VENDA entram só os pedidos PAGOS do carrinho (o carrinho completo, no momento do envio); no de cancelamento, só o pedido cancelado
+  const orders = await db.marketplaceOrder.findMany({ where: mode === "cancelled" ? { id: marketplaceOrderId } : o.packId ? { channelId: o.channelId, packId: o.packId, status: "paid" } : { id: marketplaceOrderId },
+    orderBy: { externalOrderId: "asc" },
+    select: { externalOrderId: true, paidAt: true, orderedAt: true, buyerRef: true, itemsGrossCents: true, items: { select: { title: true, quantity: true, unitPriceCents: true,
       variant: { select: { product: { select: { sku: true } }, listing: { select: { logisticType: true } } } } } } } });
   const items = orders.flatMap((x) => x.items.map((i) => ({ title: i.title, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.unitPriceCents * i.quantity,
     storeSku: i.variant?.product?.sku ?? null, logistic: i.variant?.listing.logisticType ?? null })));
@@ -103,5 +115,15 @@ export async function loadMlSaleView(marketplaceOrderId: string, mode: "sale" | 
   return { orderNumbers: orders.map((x) => x.externalOrderId), packId: o.packId, soldAt: orders[0]?.paidAt ?? orders[0]?.orderedAt ?? null,
     buyerNickname: typeof nick === "string" ? nick : null, shipping: logistics.length ? [...new Set(logistics.map(label))].join(" + ") : null,
     panelUrl: `${base}/admin/integracoes/mercado-livre/vendas`, items: items.map(({ logistic: _l, ...i }) => { void _l; return i; }),
-    totalCents: items.length ? items.reduce((s, i) => s + i.totalCents, 0) : null };
+    // r231 M-1: total DESCONHECIDO (null) se algum pedido do grupo tem o total desconhecido (item sem preço) — nunca uma soma parcial (§5.8)
+    incomplete: orders.some((x) => x.itemsGrossCents == null),
+    totalCents: items.length && !orders.some((x) => x.itemsGrossCents == null) ? orders.reduce((s, x) => s + (x.itemsGrossCents ?? 0), 0) : null,
+    remaining: mode === "cancelled" ? await remainingPaid(o.channelId, o.packId, marketplaceOrderId) : [] };
+}
+
+/** r231 M-2: os OUTROS pedidos pagos do mesmo carrinho (o e-mail de cancelamento diz que eles continuam valendo) */
+async function remainingPaid(channelId: string, packId: string | null, exceptId: string): Promise<string[]> {
+  if (!packId) return [];
+  const rows = await db.marketplaceOrder.findMany({ where: { channelId, packId, status: "paid", NOT: { id: exceptId } }, orderBy: { externalOrderId: "asc" }, select: { externalOrderId: true } });
+  return rows.map((r) => r.externalOrderId);
 }

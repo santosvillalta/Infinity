@@ -255,7 +255,7 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 - **PR D (13/11/2026, plano §22; pedido do dono):** e-mail ao dono "Nova venda no Mercado Livre" (`ml-sale-notices.service.ts` +
   `owner-notices.ts` `owner_ml_sale`/`owner_ml_sale_cancelled`): 1 por venda paga (o `pack_id` agrupa; chave única na fila de avisos), nada
   antes da conexão nem com mais de 48 h, teto de 20/h, só o apelido do comprador; interruptor `notifications.owner_ml_sales` LIGADO por
-  padrão (Integrações › Mercado Livre); cancelamento depois de avisada ⇒ e-mail curto.
+  padrão (Integrações › Mercado Livre); o e-mail sai ~3 min depois (carrinho completo; total "desconhecido" se faltar preço — R-219); cancelamento só se a venda foi avisada, por pedido ("os outros continuam valendo").
 
 ## 11l. Testes finais e validação — Etapa 21
 

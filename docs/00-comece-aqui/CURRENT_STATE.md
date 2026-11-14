@@ -19,7 +19,7 @@
   [`MERCADO_LIVRE_INTEGRACAO.md`](../03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md) §13). **PR E1-b** (empilhado sobre o A): anúncios com variações e vendas do ML no painel, `worker-ml` próprio desligado por
   padrão, migration aditiva `20261112110000_ml_read_mirror` (rollback ensaiado), R-171 corrigido no código (§20). **PR C** (empilhado sobre o B): avisos do ML por webhook
   (rota que só valida e grava, `worker-ml` relê pela API; desligado por padrão; migration aditiva `20261112120000_ml_inbox`; R-160/R-174 — §21).
-  **PR D** (sobre o C; pedido do dono de 12/11): e-mail "Nova venda no Mercado Livre" a cada venda paga, ligado por padrão (§22).
+  **PR D** (sobre o C; pedido do dono de 12/11): e-mail "Nova venda no Mercado Livre" a cada venda paga, ligado por padrão (§22). Rerrevisão r231 aplicada: sai ~3 min depois com o carrinho completo, "desconhecido" quando falta preço, cancelamento por pedido e só se a venda foi avisada (R-219).
   Falta o E1-c do plano (registro automático no Financeiro, com a correção do R-163 antes).
 - **06/11/2026 — pentest do 2FA do painel (Arquiteto 26, pedido do dono de 03/11):** 33 tentativas de intrusão ao Authenticator
   viraram teste de regressão (`tests/db/pentest-2fa.test.ts`), todas BARRADAS; nenhuma CRITICAL/HIGH/MEDIUM. Resíduos LOW R-204

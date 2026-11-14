@@ -1198,6 +1198,7 @@ nem por foto. Você copia no site do ML e cola **direto no servidor** com `infin
 > `ML_EXPECTED_USER_ID` só aceitam números: se aparecer "é só o número", você colou outra coisa — nada mudou.
 
 ### 13.4 Conectar a conta (no painel da loja)
+0. **Antes de conectar (r228 B-4):** confirme com a coordenação que a **frase da política de privacidade** ("vendas feitas no Mercado Livre são registradas no nosso sistema para estoque e contabilidade") já está publicada e que a **limpeza por prazo** do espelho de pedidos está ligada: o "Ler agora" já grava o apelido do comprador assim que a conta é conectada.
 1. Painel → **Integrações** → **Mercado Livre**. Digite o código do aplicativo autenticador (o mesmo do login do painel; se
    você entrou há menos de 5 minutos, pode deixar em branco) e clique em **Conectar com o Mercado Livre**.
 2. Abre o site do ML: confira que está na **conta da loja** e clique em **Permitir**.
@@ -1638,7 +1639,7 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 
 | Achado | Correção | Teste |
 |---|---|---|
-| **M-4** avisos forjados (sem assinatura) esgotavam o balde de 60 chamadas/min e enchiam a caixa sem limite | (a) **coalescer**: já existe aviso pendente do mesmo `topic+resource` ⇒ não grava outro (o `sent` variando não enche a fila); (b) 404, 403 e resposta inválida ⇒ `failed` **na 1ª tentativa** (não 8); (c) o `ml-inbox` **pula o tick** quando o balde tem menos de 15 fichas (o poll, a varredura e a renovação têm prioridade); (d) o teto global (300/min) conta **todas** as linhas do provedor, inclusive as ignoradas, e vira sinal de operação; (e) retenção: `ml-inbox-purge` (diário) apaga as linhas **resolvidas** do ML com mais de 14 dias (nunca as do Mercado Pago, nunca as pendentes); o painel não conta os ignorados nas "24 h" | `ml-notifications` "r228" (6 testes) |
+| **M-4** avisos forjados (sem assinatura) esgotavam o balde de 60 chamadas/min e enchiam a caixa sem limite — **(c) fechou só em parte (rerrevisão r231 M-3):** a leitura das fichas não faz a recarga pelo tempo e a reserva é conferida só no começo do tick; **pré-condição antes de ligar `notificationsEnabled`** (ler com a mesma fórmula de recarga e limitar o lote a `fichas − 15`) | (a) **coalescer**: já existe aviso pendente do mesmo `topic+resource` ⇒ não grava outro (o `sent` variando não enche a fila); (b) 404, 403 e resposta inválida ⇒ `failed` **na 1ª tentativa** (não 8); (c) o `ml-inbox` **pula o tick** quando o balde tem menos de 15 fichas (o poll, a varredura e a renovação têm prioridade); (d) o teto global (300/min) conta **todas** as linhas do provedor, inclusive as ignoradas, e vira sinal de operação; (e) retenção: `ml-inbox-purge` (diário) apaga as linhas **resolvidas** do ML com mais de 14 dias (nunca as do Mercado Pago, nunca as pendentes); o painel não conta os ignorados nas "24 h" | `ml-notifications` "r228" (6 testes) |
 | **B-1** a conferência do dono do recurso falhava aberta (sem `sellerId`, gravava) | **falha fechada**: sem `sellerId` conhecido ou diferente da conta conectada ⇒ `ignored` (`seller`/`seller_unknown`), nada gravado | "B-1" |
 | B-6, B-7, B-8 | detalhes do `ml-inbox`, cobertura e documentação: o que era barato entrou (esta seção, testes); o resto fica como resíduo | — |
 
@@ -1657,15 +1658,26 @@ voce me envie notificação quando eu venda algo"*.
 | Peça | Mudança |
 |---|---|
 | Quando dispara | quando um pedido do ML passa a **pago** no espelho — pelo aviso (webhook → `ml-inbox`) ou pela leitura periódica (`ml-orders-poll`, "Ler agora"). Não depende do `autoRegisterSales` (o Financeiro continua sem nada automático) |
-| Quantas vezes | **1 e-mail por venda**: o carrinho (`pack_id`) agrupa os pedidos; chave única na fila de avisos (`notification_deliveries.event_key` = `owner.ml_sale:pack:<id>` ou `owner.ml_sale:order:<id>`) + o claim atômico da entrega = idempotente (aviso repetido, duas leituras, dois workers) |
+| Quantas vezes | **1 e-mail por venda**, enviado **~3 minutos depois** de o pedido entrar pago (r231 A-1: no ML cada produto do carrinho é um pedido próprio e o poll/os avisos os gravam um por vez; mandar na hora levava só o 1º pedido e um total parcial) — quem envia é o `retry-notifications`, com o carrinho já completo; o carrinho (`pack_id`) agrupa os pedidos **pagos**; chave única na fila de avisos (`notification_deliveries.event_key` = `owner.ml_sale:pack:<id>` ou `owner.ml_sale:order:<id>`) + o claim atômico da entrega = idempotente (aviso repetido, duas leituras, dois workers) |
 | Sem e-mail em massa | venda paga **antes** da conexão da conta (1ª leitura) ou há **mais de 48 h** (achada tarde) não avisa; **teto** de `channelsConfig.mercadoLivre.saleNoticeMaxPerHour` = 20 e-mails por hora (acima, auditoria `ml.sale_notice.capped` e a venda fica na tela) |
-| Conteúdo | itens, quantidade, valor informado pelo ML ("desconhecido" se faltar), produto da loja ligado, tipo de envio (Mercado Envios / Flex / Full), "prazo de despacho: veja na venda no ML" (o prazo vem da API de envios, que a Etapa 1 ainda não lê), números das vendas no ML e o **apelido** do comprador — nada de nome, documento, telefone, e-mail, endereço nem o id dele (R-166) |
+| Conteúdo | itens, quantidade, valor informado pelo ML (**"desconhecido" se algum item veio sem preço** — assunto, total e um aviso "confira o valor no ML"; nunca soma parcial, r231 M-1), produto da loja ligado, tipo de envio (Mercado Envios / Flex / Full), "prazo de despacho: veja na venda no ML" (o prazo vem da API de envios, que a Etapa 1 ainda não lê), números das vendas no ML e o **apelido** do comprador — nada de nome, documento, telefone, e-mail, endereço nem o id dele (R-166) |
 | Links | o botão leva à tela **Vendas do Mercado Livre** no painel, que agora tem "Abrir esta venda no Mercado Livre ↗" em cada venda (`https://www.mercadolivre.com.br/vendas/<nº>/detalhe` — endereço a reconferir no dia, §15). O layout dos e-mails só aceita links do próprio site (anti-phishing): o número da venda no ML vai em texto. **Não** afrouxei essa regra |
-| Cancelamento | venda cancelada **depois** de avisada ⇒ e-mail curto "Venda cancelada no Mercado Livre" (`owner.ml_sale_cancelled:<grupo>`); sem aviso antes, nada |
+| Cancelamento | só se o aviso da venda **realmente saiu** (`status = sent`, r231 B-1); sai na hora e a chave é por **pedido** (`owner.ml_sale_cancelled:order:<nº>`, r231 M-2). Cancelou **um** pedido de um carrinho que ainda tem outros pagos ⇒ "Pedido cancelado … **os outros continuam valendo**" (lista os pedidos); cancelou o último ⇒ "Venda cancelada … não envie" |
 | Destino | o e-mail de avisos da Empresa (`notifications.owner_email`, o mesmo do aviso de venda do site e dos alertas); sem ele, nada sai |
 | Interruptor | `notifications.owner_ml_sales`, **ligado por padrão** (o dono pediu); botão "Desligar/Ligar avisos de venda" em Integrações › Mercado Livre (ação `ml.sale_notices`, `integrations.write`, auditoria `setting.updated`; não muda o destino do e-mail) |
 | Infraestrutura reaproveitada | fila e entrega dos avisos ao dono (`owner-notices.ts` + `deliveries.service.ts`, com o job `retry-notifications`), layout único dos e-mails (#68) |
 | Migration | nenhuma (a configuração nasce no 1º "Desligar"/"Ligar"; sem a linha, vale "ligado") |
+
+### 22.1b Correções da rerrevisão r228-231 (Opus: 0 bloqueante, 1 alta, 3 médias, 6 baixas) no PR D
+
+| Achado | Correção | Teste (`ml-sale-notice`, "r231", com remetente que CAPTURA o envio, não o console) |
+|---|---|---|
+| **A-1 (ALTA)** carrinho com mais de um pedido saía só com o 1º e total parcial | aviso de venda espera ~3 min (`SALE_NOTICE_DELAY_MS`), sem `deliver` na hora; `loadMlSaleView` monta com os pedidos **pagos** do carrinho no momento do envio | P1: 2 pedidos em sequência ⇒ nada na hora, 1 e-mail com os dois itens e R$ 445,00 |
+| **M-1** e-mail e "Tarifa" somavam só os itens que vieram | total `null` quando algum pedido do grupo tem total desconhecido ("total desconhecido" no assunto + aviso no corpo); tarifa da tela só é conhecida se o total do pedido é conhecido | P2 + teste de tela sobre a linha da tarifa |
+| **M-2** cancelar UM pedido virava "carrinho cancelado… não envie" | chave por pedido; texto parcial "os outros continuam valendo"; "A carrinho" corrigido | P9 (parcial e total) |
+| **B-1** "venda cancelada" saía sem a venda ter sido avisada | cancelamento só com o aviso da venda em `sent` | P3 |
+| B-4 arquivos de teste no commit | `.private-uploads-arq37` saiu do Git; `.private-uploads*/` no `.gitignore` | — |
+| B-6 docs | esta seção, §13.4, R-219, R-160 e §21 | — |
 
 ### 22.2 Impacto, falhas e rollback
 

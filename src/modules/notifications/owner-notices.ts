@@ -136,8 +136,9 @@ export type MlSaleView = {
   soldAt: Date | null; buyerNickname: string | null; shipping: string | null; panelUrl: string;
   items: { title: string; quantity: number; unitPriceCents: number; totalCents: number; storeSku: string | null }[];
   /** null = desconhecido (nunca zero inventado) */ totalCents: number | null;
+  /** r231 M-1: algum pedido do grupo veio com item sem preço — "confira no ML" */ incomplete?: boolean;
+  /** r231 M-2: no e-mail de cancelamento, os outros pedidos do carrinho que CONTINUAM pagos */ remaining?: string[];
 };
-const mlRef = (v: Pick<MlSaleView, "orderNumbers" | "packId">) => v.packId ? `carrinho nº ${v.packId} (${v.orderNumbers.length} ${v.orderNumbers.length === 1 ? "pedido" : "pedidos"})` : `venda nº ${v.orderNumbers[0] ?? "—"}`;
 const hhmm = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const ML_FOOTER = `${storeDefaults.name} — aviso automático de venda no Mercado Livre. O dinheiro desta venda fica no Mercado Livre.`;
 
@@ -145,10 +146,11 @@ export function mlSaleNoticeEmail(v: MlSaleView, brand?: EmailBrand): RenderedEm
   const first = v.items[0]?.title ?? "item";
   const more = v.items.length > 1 ? ` e mais ${v.items.length - 1}` : "";
   return renderEmail({
-    subject: `Nova venda no Mercado Livre — ${first.slice(0, 60)}${more}${v.totalCents != null ? ` (${brl(v.totalCents)})` : ""}`,
+    subject: `Nova venda no Mercado Livre — ${first.slice(0, 60)}${more}${v.totalCents != null ? ` (${brl(v.totalCents)})` : " (total desconhecido)"}`,
     title: "Nova venda no Mercado Livre", brand,
     blocks: [
-      para(`Você vendeu no Mercado Livre${v.soldAt ? ` (${hhmm(v.soldAt)})` : ""}: ${mlRef(v)}. O pagamento já foi aprovado pelo Mercado Livre.`),
+      para(`Você vendeu no Mercado Livre${v.soldAt ? ` (${hhmm(v.soldAt)})` : ""}: ${v.packId ? `carrinho nº ${v.packId} (${v.orderNumbers.length} ${v.orderNumbers.length === 1 ? "pedido" : "pedidos"})` : `venda nº ${v.orderNumbers[0] ?? "—"}`}. O pagamento já foi aprovado pelo Mercado Livre.`),
+      ...(v.incomplete ? [para(bold("Atenção:"), " um item chegou sem preço. O total abaixo está marcado como desconhecido — confira o valor no Mercado Livre.")] : []),
       para(bold("O que fazer agora:"), " separe e embale os itens abaixo e siga o envio pelo Mercado Livre (etiqueta, prazo e mensagens ficam lá)."),
       { kind: "items", rows: v.items.map((i) => ({ name: i.title, option: i.storeSku ? `produto da loja: ${i.storeSku}` : "sem produto da loja ligado", qty: i.quantity,
         unit: `${brl(i.unitPriceCents)} cada`, amount: brl(i.totalCents) })),
@@ -168,11 +170,23 @@ export function mlSaleNoticeEmail(v: MlSaleView, brand?: EmailBrand): RenderedEm
 }
 
 /** Venda do ML cancelada DEPOIS de avisada: aviso curto para não separar o pacote à toa. */
-export function mlSaleCancelledNoticeEmail(v: Pick<MlSaleView, "orderNumbers" | "packId" | "panelUrl">, brand?: EmailBrand): RenderedEmail {
-  return renderEmail({
-    subject: `Venda cancelada no Mercado Livre — ${mlRef(v)}`, title: "Venda cancelada no Mercado Livre", brand,
+export function mlSaleCancelledNoticeEmail(v: Pick<MlSaleView, "orderNumbers" | "packId" | "panelUrl"> & { remaining?: string[] }, brand?: EmailBrand): RenderedEmail {
+  const order = v.orderNumbers[0] ?? "—";
+  const rest = v.remaining ?? [];
+  // r231 M-2: cancelou UM pedido de um carrinho que ainda tem outros pagos ⇒ "os outros continuam valendo" (nunca "não envie" o carrinho inteiro)
+  if (v.packId && rest.length > 0) return renderEmail({
+    subject: `Pedido cancelado no Mercado Livre — o pedido nº ${order} do carrinho nº ${v.packId}`, title: "Pedido cancelado no Mercado Livre", brand,
     blocks: [
-      para(`A ${mlRef(v)} que avisamos foi cancelada no Mercado Livre.`),
+      para(`O pedido nº ${order} do carrinho nº ${v.packId} foi cancelado no Mercado Livre.`),
+      para(bold("Os outros continuam valendo:"), ` ${rest.map((n) => `pedido nº ${n}`).join(", ")}. Só deixe de enviar o que era do pedido cancelado; confira os itens de cada pedido na tela de vendas.`),
+    ],
+    cta: { label: "Ver vendas do Mercado Livre no painel", href: v.panelUrl },
+    footer: ML_FOOTER,
+  });
+  return renderEmail({
+    subject: `Venda cancelada no Mercado Livre — ${v.packId ? `carrinho nº ${v.packId}` : `venda nº ${order}`}`, title: "Venda cancelada no Mercado Livre", brand,
+    blocks: [
+      para(`A ${v.packId ? `última venda paga do carrinho nº ${v.packId} (pedido nº ${order})` : `venda nº ${order}`}, que avisamos, foi cancelada no Mercado Livre.`),
       para(bold("O que fazer agora:"), " se ainda não despachou, não envie. Devolução, estorno e mediação continuam no Mercado Livre — a loja não mexe no dinheiro dessa venda."),
     ],
     cta: { label: "Ver vendas do Mercado Livre no painel", href: v.panelUrl },
