@@ -1,0 +1,150 @@
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ tests/db/review-invites.test.ts:235:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido sem conta: o link do e-mail cria a avaliação 'Compra verificada' (pedido + data de entrega), publicada na hora, ligada ao cadastro do pedido
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:245:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido COM conta: o mesmo link funciona (e a avaliação aparece na conta); o fluxo antigo (conta) segue valendo
+TypeError: Cannot read properties of null (reading '1')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:84
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                    ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:257:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > uso ÚNICO: clique duplo (mesma chave) devolve a mesma; outra tentativa com chave nova é recusada; depois de apagar, o link continua gasto
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:262:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > corrida: duas abas com chaves diferentes no mesmo link → só uma avaliação
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:272:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > vencido (31 dias depois): recusado e nada criado
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:278:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > adulterado: qualquer byte trocado → 'invalid' (cai no login) e nada criado
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:285:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > de OUTRO pedido: token assinado para o pedido B e produto que só o pedido A tem não cria nada; token do pedido A não avalia por B
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:293:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido cancelado/estornado/em devolução DEPOIS do e-mail: o link deixa de valer
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ tests/db/review-invites.test.ts:310:43
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > avaliações desligadas: o link não cria nada; convite desligado: o link JÁ enviado continua valendo (só os envios param)
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:315:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/37]⎯
+
+ FAIL  tests/db/review-invites.test.ts > avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > moderação segue a regra de hoje: texto com telefone é recusado; nota inválida e campos extras do navegador também; nome 'Cliente da Infinity' vale
+TypeError: Cannot read properties of undefined (reading 'text')
+ ❯ tokenOf tests/db/review-invites.test.ts:38:80
+     36| }
+     37| const invites = () => mail.sent.filter((m) => /Como foi sua compra/.te…
+     38| const tokenOf = (m: { text: string }) => /\/avaliar\/([A-Za-z0-9._-]+)…
+       |                                                                                ^
+     39| const run = (now = new Date(), batch = 50) => I.sendReviewInvites(now,…
+     40| const slugOf = async () => (await db.product.findUniqueOrThrow({ where…
+ ❯ go tests/db/review-invites.test.ts:242:175
+ ❯ tests/db/review-invites.test.ts:323:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/37]⎯
+
+ Test Files  3 failed (3)
+      Tests  36 failed | 12 passed (48)
+   Start at  08:50:49
+   Duration  72.10s (transform 2.96s, setup 124ms, collect 8.94s, tests 60.35s, environment 1ms, prepare 1.11s)
+

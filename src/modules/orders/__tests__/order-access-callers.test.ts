@@ -69,11 +69,13 @@ describe("R-71 — quem pode emitir permissão de pedido", () => {
     expect(mentions("accessGrantMac")).toEqual({
       "src/lib/access-grant.ts": 1,                     // a definição
       "src/modules/orders/order-access.ts": 2,          // import + assinatura `order|…` (dentro de addOwnedOrder/parse)
+      "src/modules/product-feedback/review-invite-token.ts": 4,   // R-218: import + comentário + links `review-invite|…` e `review-optout|…` (NÃO é permissão de pedido: só dá direito a UMA avaliação e ao descadastro)
       "src/modules/quotes/quote-access.ts": 2,          // import + assinatura `quote|…` (permissão de orçamento)
     });
     expect(mentions("serverSecret")).toEqual({
       "src/lib/access-grant.ts": 2,                     // a definição + uso no accessGrantMac
       "src/modules/customers/customer-auth.service.ts": 2,   // import + HMAC dos códigos de acesso (rótulo próprio)
+      "src/modules/product-feedback/review-invite-token.ts": 2,   // R-218: import + HMAC do e-mail para o descadastro (rótulo `review-optout-email|`)
       "src/modules/auth/admin-mfa.service.ts": 2,       // import + HMAC dos códigos de recuperação do 2FA (rótulo `admin-recovery|`; 3ª revisão do #69, R3-1)
     });
   });

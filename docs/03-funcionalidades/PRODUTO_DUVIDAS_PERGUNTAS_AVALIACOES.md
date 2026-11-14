@@ -170,6 +170,8 @@ Prévias: `01`–`05` (PR 1), `06`–`10` (PR 2 e PR 3 na página do produto e n
 >   "Avaliações" da conta cobrem o caminho.
 > Testes: `tests/db/product-reviews.test.ts` (17 no PR 3; 22 com o #176; mais os do acompanhamento abaixo); evidência em `docs/evidence/produto-avaliacoes-pr3/`.
 >
+> **Convite por e-mail estendido (12/11/2026, Arq 39, R-218 — [`CONVITE_AVALIACAO_EMAIL.md`](CONVITE_AVALIACAO_EMAIL.md)).** O convite D-7 passou a ser enviado também a quem comprou SEM conta (link com token assinado, uso único, 30 dias; a avaliação fica "Compra verificada"), com interruptor PRÓPRIO (Painel → Avaliações; só entregas depois de ligar), descadastro de 1 clique e elegibilidade completa (cancelado, estornado, devolução, não pago, retirada, sem data de entrega = envio + 10 dias). O job e o e-mail estão em `review-invites.service.ts` / `review-notices.ts`; a regra "só avalia quem comprou COM a conta" continua valendo para avaliar PELA CONTA (R-87), e o link do e-mail é o segundo caminho.
+>
 > **Antes de ligar (revisão r175, 30/10/2026 — branch `claude/produto-avaliacoes-ligar`, empilhada sobre o PR 3).** Sem migration.
 > - **M-1** — o texto oculto pela equipe só volta quando a EQUIPE clica "Mostrar o texto de novo". Editar (nota, nome ou texto) nunca
 >   desfaz o ocultar. Se o cliente trocar o texto de uma avaliação oculta: auditoria `product_review.edited` com
