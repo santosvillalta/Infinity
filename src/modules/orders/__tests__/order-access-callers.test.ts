@@ -65,6 +65,13 @@ describe("R-71 — quem pode emitir permissão de pedido", () => {
     expect(runtimeExports(text("src/modules/orders/order-access.ts"))).toEqual(["ORDERS_COOKIE", "addOwnedOrder", "canAccessOrder", "grantsOrderCookie", "ordersCookieOptions", "parseOwnedOrders"]);
   });
 
+  it("r230 B-3: toda chamada a accessGrantMac no módulo do convite usa rótulo `review-…` (nunca `order|` nem `quote|`)", () => {
+    const src = text("src/modules/product-feedback/review-invite-token.ts");
+    const labels = [...src.matchAll(/accessGrantMac\(`([^`]*)`/g)].map((m) => m[1]!);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) expect(l.startsWith("review-")).toBe(true);
+  });
+
   it("ninguém assina permissão por fora: accessGrantMac e o segredo do servidor só nos módulos de permissão e de código", () => {
     expect(mentions("accessGrantMac")).toEqual({
       "src/lib/access-grant.ts": 1,                     // a definição

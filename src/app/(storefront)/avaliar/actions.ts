@@ -1,7 +1,8 @@
 "use server";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
-import { createReviewByInvite } from "@/modules/product-feedback/review-invites.service";
+import { redirect } from "next/navigation";
+import { createReviewByInvite, optOutReviewInvites } from "@/modules/product-feedback/review-invites.service";
 import type { ReviewFormState } from "@/app/(storefront)/minha-conta/avaliacoes/actions";
 
 /**
@@ -19,4 +20,15 @@ export async function saveInviteReviewAction(_: ReviewFormState, fd: FormData): 
     return { error: "Não foi possível salvar agora. O que você escreveu continua aqui — tente de novo em instantes.", field: "rating" };
   }
   return { done: true };
+}
+
+/**
+ * Confirmar o descadastro (r230 M-1): é o POST do botão da página `/avaliar/nao-quero/<token>` — o GET da página só LÊ. O token vem do formulário; só segue com o formato
+ * que o link do e-mail tem (nunca monta endereço com texto livre). O serviço confere a assinatura.
+ */
+export async function confirmReviewOptOutAction(fd: FormData) {
+  const token = String(fd.get("token") ?? "");
+  if (!/^[A-Za-z0-9._-]{1,200}$/.test(token)) redirect("/");
+  await optOutReviewInvites(token);
+  redirect(`/avaliar/nao-quero/${token}`);
 }

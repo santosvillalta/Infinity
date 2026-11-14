@@ -6,7 +6,7 @@
  *    interruptor foi desligado depois de enfileirar → não envia.
  *  - Avaliar pelo link: `createReviewByInvite` — o token (pedido + produto + validade, assinado) dá direito a UMA avaliação; o uso é gravado na mesma
  *    transação (`product_review_invite_uses`). Reaproveita `startNewReview`/`finishNewReview` (mesma moderação, mesmos limites, mesma gravação).
- *  - Descadastro: `optOutReviewInvites` — só o HMAC do e-mail; vale para todo envio futuro, com ou sem conta.
+ *  - Descadastro: `optOutReviewInvites` — só o código (SHA-256) do e-mail, e só por POST; vale para todo envio futuro, com ou sem conta.
  * Nunca escreve em pedido, pagamento, estoque ou estorno: só LÊ o pedido.
  */
 import { db } from "@/lib/db";
@@ -21,7 +21,7 @@ import { REVIEW_INVITES_SETTING, REVIEW_INVITES_SINCE_SETTING, productReviews as
 import { productReviewsEnabled } from "./flags";
 import { deliverKey, enqueue, finishNewReview, linkReviewSchema, reviewDisplayName, startNewReview } from "./reviews.service";
 import { inviteDecision, reviewByLinkProof, type InviteOrderFacts } from "./review-invite-model";
-import { emailOptOutHash, signInviteToken, signOptOutToken, verifyInviteToken, verifyOptOutToken } from "./review-invite-token";
+import { emailOptOutHash, emailOptOutHashes, signInviteToken, signOptOutToken, verifyInviteToken, verifyOptOutToken } from "./review-invite-token";
 
 const DAY = 86_400_000;
 /** Os fatos que as regras puras leem (uma só lista para o job, o e-mail e o link). */
@@ -93,14 +93,14 @@ export async function sendReviewInvites(now = new Date(), batch: number = cfg.in
     if (orders.length === 0) break;
     const keys = orders.map((o) => `review.invite:${o.id}`);
     const sent = new Set((await db.notificationDelivery.findMany({ where: { eventKey: { in: keys } }, select: { eventKey: true } })).map((d) => d.eventKey));
-    const hashes = new Map(orders.map((o) => [o.id, emailOptOutHash(o.customer.email)]));
-    const optedOut = new Set((await db.reviewInviteOptout.findMany({ where: { emailHash: { in: [...new Set(hashes.values())] } }, select: { emailHash: true } })).map((x) => x.emailHash));
+    const hashes = new Map(orders.map((o) => [o.id, emailOptOutHashes(o.customer.email)]));
+    const optedOut = new Set((await db.reviewInviteOptout.findMany({ where: { emailHash: { in: [...new Set([...hashes.values()].flat())] } }, select: { emailHash: true } })).map((x) => x.emailHash));
     const reviewedRows = await db.productReview.findMany({ where: { customerId: { in: [...new Set(orders.map((o) => o.customerId))] }, status: "published", productId: { in: [...new Set(orders.flatMap((o) => o.items.map((i) => i.productId)))] } },
       select: { customerId: true, productId: true } });
     for (const o of orders) {
       if (invited >= batch) break;
       const key = `review.invite:${o.id}`;
-      if (sent.has(key) || !o.customer.email || isAnonymizedEmail(o.customer.email) || optedOut.has(hashes.get(o.id)!)) continue;
+      if (sent.has(key) || !o.customer.email || isAnonymizedEmail(o.customer.email) || hashes.get(o.id)!.some((h) => optedOut.has(h))) continue;
       const d = inviteDecision(factsOf(o), now, st.since);
       if (!d.ok) continue;
       const reviewed = new Set(reviewedRows.filter((r) => r.customerId === o.customerId).map((r) => r.productId));
@@ -130,7 +130,7 @@ export async function planInviteEmail(orderId: string, now = new Date()): Promis
   if (!o) return { error: "entity_missing" };
   if (!o.customer.email || o.customer.deletedAt || isAnonymizedEmail(o.customer.email)) return { error: "no_recipient" };
   if (!inviteDecision(factsOf(o), now, st.since).ok) return { error: "entity_missing" };
-  if (await db.reviewInviteOptout.findUnique({ where: { emailHash: emailOptOutHash(o.customer.email) }, select: { emailHash: true } })) return { error: "entity_missing" };
+  if (await db.reviewInviteOptout.findFirst({ where: { emailHash: { in: emailOptOutHashes(o.customer.email) } }, select: { emailHash: true } })) return { error: "entity_missing" };
   const reviewed = new Set((await db.productReview.findMany({ where: { customerId: o.customerId, status: "published", productId: { in: o.items.map((i) => i.productId) } }, select: { productId: true } })).map((r) => r.productId));
   const ids = pickProducts(o.items, reviewed);
   if (ids.length === 0) return { error: "entity_missing" };
@@ -141,21 +141,21 @@ export async function planInviteEmail(orderId: string, now = new Date()): Promis
 }
 
 // =============================================================================================== AVALIAR PELO LINK
-type LinkContext = { orderId: string; customerId: string; orderNumber: string; customerName: string; deliveredAt: Date; product: { id: string; name: string; slug: string; thumb: ProductThumb } };
+type LinkContext = { orderId: string; customerId: string; orderNumber: string; customerName: string; withoutAccount: boolean; deliveredAt: Date; product: { id: string; name: string; slug: string; thumb: ProductThumb } };
 /** Pedido + produto do token, conferidos: o produto está no pedido e no ar, o pedido é elegível (mesmas regras do convite), o cadastro não foi excluído. */
 async function loadLink(orderId: string, productId: string, now: Date): Promise<LinkContext | null> {
-  const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, customerId: true, ...FACTS, customer: { select: { name: true, email: true, deletedAt: true } },
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, customerId: true, placedWithoutAccount: true, ...FACTS, customer: { select: { name: true, email: true, deletedAt: true } },
     items: { where: { productId }, take: 1, select: { product: { select: { id: true, name: true, slug: true, status: true, deletedAt: true, ...PRODUCT_THUMB_SELECT } } } } } });
   const p = o?.items[0]?.product;
   if (!o || !p || p.status !== publicWhere.status || p.deletedAt || o.customer.deletedAt || isAnonymizedEmail(o.customer.email)) return null;
   const proof = reviewByLinkProof(factsOf(o), now);
   if (!proof.ok) return null;
-  return { orderId: o.id, customerId: o.customerId, orderNumber: String(o.number), customerName: o.customer.name, deliveredAt: proof.deliveredAt, product: { id: p.id, name: p.name, slug: p.slug, thumb: toThumb(p) } };
+  return { orderId: o.id, customerId: o.customerId, orderNumber: String(o.number), customerName: o.customer.name, withoutAccount: o.placedWithoutAccount, deliveredAt: proof.deliveredAt, product: { id: p.id, name: p.name, slug: p.slug, thumb: toThumb(p) } };
 }
 
 export type InviteView =
   | { state: "invalid" | "expired" | "unavailable" | "used" }
-  | { state: "ok"; productName: string; productSlug: string; thumb: ProductThumb; orderNumber: string; deliveredAt: Date; nameExample: string };
+  | { state: "ok"; productName: string; productSlug: string; thumb: ProductThumb; orderNumber: string; deliveredAt: Date; nameExample: string; /** pedido feito SEM conta: o nome do cadastro pode ser de outra pessoa (R-87/R-104) → "Cliente da Infinity" já marcado */ defaultAnonymous: boolean };
 
 /** O que a página `/avaliar/<token>` mostra. `invalid` (mal formado ou adulterado) cai no login; o resto explica na própria página. */
 export async function inviteReviewView(token: string, now = new Date()): Promise<InviteView> {
@@ -166,7 +166,7 @@ export async function inviteReviewView(token: string, now = new Date()): Promise
   if (!ctx) return { state: "unavailable" };
   const used = await db.productReviewInviteUse.findUnique({ where: { orderId_productId: { orderId: t.orderId, productId: t.productId } }, select: { orderId: true } });
   if (used || await db.productReview.findFirst({ where: { customerId: ctx.customerId, productId: t.productId, status: "published" }, select: { id: true } })) return { state: "used" };
-  return { state: "ok", productName: ctx.product.name, productSlug: ctx.product.slug, thumb: ctx.product.thumb, orderNumber: ctx.orderNumber, deliveredAt: ctx.deliveredAt, nameExample: reviewDisplayName(ctx.customerName, false) };
+  return { state: "ok", productName: ctx.product.name, productSlug: ctx.product.slug, thumb: ctx.product.thumb, orderNumber: ctx.orderNumber, deliveredAt: ctx.deliveredAt, nameExample: reviewDisplayName(ctx.customerName, false), defaultAnonymous: ctx.withoutAccount };
 }
 
 /**
@@ -190,7 +190,20 @@ export async function createReviewByInvite(token: string, raw: unknown, now = ne
 
 // =============================================================================================== DESCADASTRO
 /**
- * "Não quero receber pedidos de avaliação" (1 clique). Grava SÓ o HMAC do e-mail do pedido; vale para todo envio futuro (com ou sem conta). Idempotente.
+ * O que a página do descadastro mostra, SÓ LENDO (r230 M-1: o GET nunca grava — scanner de e-mail e prévia de link abrem o link sozinhos):
+ * `invalid` (link mal formado/adulterado ou pedido sem e-mail), `active` (ainda recebe → mostra o botão) ou `done` (já descadastrado).
+ */
+export async function optOutStatus(token: string): Promise<"invalid" | "active" | "done"> {
+  const orderId = verifyOptOutToken(token);
+  if (!orderId) return "invalid";
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { customer: { select: { email: true } } } });
+  const email = o?.customer.email;
+  if (!email || isAnonymizedEmail(email)) return "invalid";
+  return (await db.reviewInviteOptout.findFirst({ where: { emailHash: { in: emailOptOutHashes(email) } }, select: { emailHash: true } })) ? "done" : "active";
+}
+
+/**
+ * "Não quero receber pedidos de avaliação" (só por POST: o botão da página ou o 1 clique do `List-Unsubscribe-Post`, RFC 8058 — nunca por GET). Grava SÓ o código (SHA-256) do e-mail do pedido; vale para todo envio futuro (com ou sem conta). Idempotente.
  * `false` = link inválido/adulterado ou pedido sem e-mail utilizável (nada gravado). Não derruba links de avaliar já enviados.
  */
 export async function optOutReviewInvites(token: string, now = new Date()): Promise<boolean> {

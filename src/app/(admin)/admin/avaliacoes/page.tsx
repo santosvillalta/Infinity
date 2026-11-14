@@ -61,7 +61,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
           {!inv.on && !on && <p className="text-xs text-ad-muted">Ligue primeiro as avaliações na loja.</p>}</form>}
       </div>
       <p className="rounded-xl bg-ad-info-bg px-3.5 py-2.5 leading-relaxed text-ad-info" role="note"><b>Nenhum pedido antigo recebe.</b> Ao ligar, o sistema anota a data e a hora: só pedidos entregues <b>depois</b> disso entram — os com conta e os sem conta.
-        Quem já recebeu a compra nos últimos 30 dias, antes de você ligar, <b>não</b> recebe o e-mail. Pedido cancelado, estornado, em devolução ou não pago nunca recebe. Quem clica em &quot;Não quero receber pedidos de avaliação&quot; não recebe mais nenhum.</p>
+        Quem já recebeu a compra nos últimos 30 dias, antes de você ligar, <b>não</b> recebe o e-mail (cuidado: entrega antiga que a equipe só <b>confirmar</b> depois de ligar conta como entrega nova). Pedido cancelado, estornado, em devolução ou não pago nunca recebe. Quem clica em &quot;Não quero receber pedidos de avaliação&quot; não recebe mais nenhum.</p>
       <p className="text-ad-muted">Últimos 30 dias: <b>{invStats.sent}</b> enviados · <b>{invStats.waiting}</b> aguardando ou com falha · <b>{invStats.optOuts}</b> pessoas pediram para sair da lista.</p>
     </Card>
     <details className="mb-4 rounded-xl border border-ad-line bg-ad-raised p-4 text-sm">

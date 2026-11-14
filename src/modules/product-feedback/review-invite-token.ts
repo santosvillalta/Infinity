@@ -3,11 +3,11 @@
  *  - Link de avaliar: `pedido . produto . validade(s) . assinatura` (HMAC-SHA256, segredo do servidor). Preso a UM pedido + UM produto, vence em
  *    `inviteTokenDays`. O "uso único" NÃO está aqui (o token não tem estado): está na tabela `product_review_invite_uses` (chave primária pedido+produto).
  *  - Link de descadastro: `pedido . assinatura`, SEM validade (o e-mail de meses atrás continua descadastrando). Só resolve o e-mail no servidor.
- *  - HMAC do e-mail normalizado: o que `review_invite_optouts` guarda (nunca o e-mail).
- * Rótulos distintos (`review-invite|`, `review-optout|`, `review-optout-email|`) e `grant|` do `accessGrantMac`: um token nunca serve no lugar de outro
+ *  - Código do e-mail normalizado (SHA-256, sem segredo desde o r230 M-2): o que `review_invite_optouts` guarda (nunca o e-mail). O formato antigo (HMAC) ainda é lido.
+ * Rótulos distintos (`review-invite|`, `review-optout|`, `review-optout-email|`/`-v2|`) e `grant|` do `accessGrantMac`: um token nunca serve no lugar de outro
  * nem como permissão de pedido (`order|`).
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { accessGrantMac, serverSecret } from "@/lib/access-grant";
 import { productReviews as cfg } from "@config/product-feedback";
 
@@ -49,5 +49,13 @@ export function verifyOptOutToken(raw: unknown): string | null {
   return same(m[2]!, optOutMac(m[1]!)) ? m[1]! : null;
 }
 
-/** HMAC (base64url, 43 caracteres) do e-mail em minúsculas e sem espaços nas pontas. Segredo do servidor: trocar AUTH_SECRET muda o valor (doc §6). */
-export const emailOptOutHash = (email: string) => createHmac("sha256", serverSecret()).update(`review-optout-email|${String(email).trim().toLowerCase()}`).digest("base64url");
+const normEmail = (email: string) => String(email).trim().toLowerCase();
+/**
+ * Código do e-mail na lista de descadastro (base64url, 43 caracteres): SHA-256 do e-mail normalizado, SEM segredo (r230 M-2): trocar o AUTH_SECRET não
+ * reinscreve ninguém. Não é sigilo contra quem já tem o banco (o cadastro dos clientes está lá com o e-mail), é só "não guardar o e-mail onde não precisa".
+ */
+export const emailOptOutHash = (email: string) => createHash("sha256").update(`review-optout-email-v2|${normEmail(email)}`).digest("base64url");
+/** Formato ANTIGO (HMAC com o segredo do servidor, PR #230): ainda é LIDO para respeitar linhas gravadas por ele; nunca mais é gravado. */
+export const legacyEmailOptOutHash = (email: string) => createHmac("sha256", serverSecret()).update(`review-optout-email|${normEmail(email)}`).digest("base64url");
+/** O que procurar na lista: o formato novo e o antigo. */
+export const emailOptOutHashes = (email: string) => [emailOptOutHash(email), legacyEmailOptOutHash(email)];

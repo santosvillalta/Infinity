@@ -11,7 +11,7 @@ export class ResendEmailSender implements EmailSender {
     const res = await this.fetchImpl("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({ from: this.from, to: [message.to], subject: message.subject, html: message.html, text: message.text }),
+      body: JSON.stringify({ from: this.from, to: [message.to], subject: message.subject, html: message.html, text: message.text, ...(message.headers ? { headers: message.headers } : {}) }),
     });
     const body = (await res.json().catch(() => null)) as { id?: string } | null;
     if (!res.ok) throw new Error(`Resend ${res.status}`);

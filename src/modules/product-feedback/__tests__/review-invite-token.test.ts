@@ -1,6 +1,7 @@
 /** Token do link de avaliar e do descadastro (R-218): assinado, com validade, preso a UM pedido + UM produto. Sem banco. */
 import { describe, expect, it } from "vitest";
-import { emailOptOutHash, signInviteToken, signOptOutToken, verifyInviteToken, verifyOptOutToken } from "../review-invite-token";
+import { createHash } from "node:crypto";
+import { emailOptOutHash, emailOptOutHashes, legacyEmailOptOutHash, signInviteToken, signOptOutToken, verifyInviteToken, verifyOptOutToken } from "../review-invite-token";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-11-20T12:00:00Z");
@@ -50,5 +51,11 @@ describe("descadastro", () => {
     expect(emailOptOutHash("maria2@exemplo.com")).not.toBe(h);
     expect(h).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(h).not.toMatch(/maria/i);
+  });
+  it("r230 M-2: o código NÃO usa segredo (é o SHA-256 do e-mail com rótulo fixo); o formato antigo (HMAC) é outro valor, ainda lido", () => {
+    expect(emailOptOutHash("Maria@Exemplo.com")).toBe(createHash("sha256").update("review-optout-email-v2|maria@exemplo.com").digest("base64url"));
+    expect(legacyEmailOptOutHash("maria@exemplo.com")).not.toBe(emailOptOutHash("maria@exemplo.com"));
+    expect(legacyEmailOptOutHash("maria@exemplo.com")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(emailOptOutHashes("maria@exemplo.com")).toEqual([emailOptOutHash("maria@exemplo.com"), legacyEmailOptOutHash("maria@exemplo.com")]);
   });
 });
