@@ -55,6 +55,10 @@ mesmo PR.
   `docs/evidence/`. Exceção para migration trivial só se for escrita e justificada no documento do item.
 - Nunca rode seed destrutivo, reset ou atualização de dependências sem confirmação. Nunca use dados comerciais reais.
 - Ao trocar de branch com schema diferente, rode `prisma generate`. No banco de teste, rode `prisma migrate deploy`.
+- **Não rode `prisma format` no `schema.prisma` inteiro** (lição do #231, 14/11): ele realinha as colunas de TODOS os modelos próximos e
+  quebra guardas que leem o schema como texto (`tests/db/r87-guest-orders.test.ts` exige `placedWithoutAccount Boolean @default(true)`
+  com um espaço só). Escreva só as linhas novas, no alinhamento do modelo, e confira com `git diff origin/main -- prisma/schema.prisma`:
+  o diff deve ter só as linhas que você acrescentou.
 
 ## 3.1 Imagem, script de produção, CDN e navegador do cliente
 
