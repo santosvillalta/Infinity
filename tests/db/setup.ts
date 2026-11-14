@@ -13,7 +13,7 @@ async function assertTestDatabase() {
 export async function truncateAll() {
   await assertTestDatabase();
   await db.$executeRawUnsafe(`
-    TRUNCATE TABLE slug_redirects, price_history, price_tiers, channel_prices, stock_reservations, inventory_movements,
+    TRUNCATE TABLE review_invite_optouts, product_review_invite_uses, slug_redirects, price_history, price_tiers, channel_prices, stock_reservations, inventory_movements,
       product_costs, bundle_items, product_aliases, product_offers, product_images, product_attribute_values,
       channel_order_items, channel_orders, order_items, payments, payment_transactions, shipments, orders,
       quote_items, quotes, quote_viewer_sessions, access_code_verify_marks, access_code_failures, cart_items, carts, analytics_events, ai_interpretations, attention_events, attention_items, marketplace_listings, channel_fee_rules, products, brands,

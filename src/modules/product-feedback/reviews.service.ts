@@ -6,7 +6,7 @@
  *  - A equipe responde e pode ocultar SÓ o texto, com motivo da lista; a nota sempre conta e NUNCA é mudada pela equipe (não há
  *    função para isso; o trigger do banco é a 2ª barreira). Não existe "apagar avaliação" da equipe nem "criar avaliação".
  *  - Cliente edita (marca `edited_at`) e apaga (texto apagado de verdade) a PRÓPRIA; dono no `where`; alheia = não encontrada.
- *  - Convite por e-mail: um por pedido, `inviteAfterDays` depois da entrega (D-7). E-mails nunca levam o texto (R-120).
+ *  - Convite por e-mail (D-7, R-218): `review-invites.service.ts`. E-mails nunca levam o texto (R-120).
  *  - Auditoria sem o texto. Limites: memória (rajada) + banco (escritas por dia, contadas na auditoria).
  */
 import { randomUUID } from "node:crypto";
@@ -48,10 +48,12 @@ export function reviewDisplayName(fullName: string | null | undefined, anonymous
   return guardPublicText(name).flags.length ? REVIEW_ANON_NAME : name;
 }
 
-async function enqueue(tx: Tx, eventKey: string, template: string, entityType: string, entityId: string, now: Date) {
-  await tx.notificationDelivery.createMany({ data: [{ eventKey, template, entityType, entityId, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });
+/** Enfileira um aviso (idempotente pelo `eventKey`); devolve quantas linhas nasceram (0 = já existia). */
+export async function enqueue(tx: Tx, eventKey: string, template: string, entityType: string, entityId: string, now: Date): Promise<number> {
+  const r = await tx.notificationDelivery.createMany({ data: [{ eventKey, template, entityType, entityId, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });
+  return r.count;
 }
-async function deliverKey(eventKey: string | null) {
+export async function deliverKey(eventKey: string | null) {
   if (!eventKey) return;
   const d = await db.notificationDelivery.findUnique({ where: { eventKey }, select: { id: true } }).catch(() => null);
   if (d) await deliver(d.id).catch(() => undefined);
@@ -94,6 +96,8 @@ function bodyOrNull(raw: string | undefined): string | null {
 }
 
 // =============================================================================================== CLIENTE
+/** Campos que o link de avaliar aceita (o produto e o pedido vêm do token, nunca do navegador). */
+export const linkReviewSchema = z.object({ rating: z.coerce.number().int().min(1).max(5), body: z.string().max(cfg.bodyMax * 2).optional(), anonymous: z.literal("1").optional(), createKey: z.string().uuid() }).strict();
 const createSchema = z.object({
   productSlug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
   rating: z.coerce.number().int().min(1).max(5),
@@ -102,27 +106,30 @@ const createSchema = z.object({
   createKey: z.string().uuid(),
 }).strict();
 
-export async function createReview(customerId: string, raw: unknown): Promise<{ number: string; created: boolean }> {
-  const i = createSchema.parse(raw);
+type NewInput = { rating: number; body?: string; anonymous?: "1"; createKey: string };
+/** 1ª parte comum a quem avalia pela conta e pelo link: repetição (mesma chave devolve a mesma avaliação), rajada, interruptor e texto. */
+export async function startNewReview(customerId: string, i: NewInput): Promise<{ existing: { number: string } } | { body: string | null }> {
   const existing = await db.productReview.findUnique({ where: { customerId_createKey: { customerId, createKey: i.createKey } }, select: { number: true } });
-  if (existing) return { number: String(existing.number), created: false };
+  if (existing) return { existing: { number: String(existing.number) } };
   checkBurst(customerId);                                       // B-1 da revisão do #175: a rajada conta ANTES das consultas da prova de compra
   if (!(await productReviewsEnabled())) throw new ValidationError("As avaliações ainda não estão abertas na loja.", "rating");
-  const body = bodyOrNull(i.body);
-  const product = await findPublicProductRef(i.productSlug);
-  if (!product) throw new NotFoundError("Produto");
-  const now = new Date();
-  const proof = await proofOfPurchase(customerId, product.id, now);
-  if (!proof) throw new ValidationError("Só quem comprou este produto pela sua conta e já recebeu pode avaliar (até 1 ano depois da entrega).", "rating");
-  if (await db.productReview.findFirst({ where: { customerId, productId: product.id, status: "published" }, select: { id: true } }))
-    throw new ValidationError("Você já avaliou este produto. Para mudar, edite a sua avaliação em \"Avaliações\" na sua conta.", "rating");
+  return { body: bodyOrNull(i.body) };
+}
+
+/** 2ª parte comum (a PROVA da compra é de quem chama): uma publicada por pessoa por produto, limite do dia e a gravação. `claim` roda DENTRO da transação,
+ *  depois de criar a avaliação (o link de avaliar grava aí o uso do link: se falhar, a avaliação também some). */
+export async function finishNewReview(customerId: string, productId: string, proof: { orderId: string; deliveredAt: Date }, i: NewInput, body: string | null, now: Date,
+  opts: { alreadyMessage?: string; claim?: (tx: Tx, reviewId: string) => Promise<void> } = {}): Promise<{ number: string; created: boolean }> {
+  const already = opts.alreadyMessage ?? "Você já avaliou este produto. Para mudar, edite a sua avaliação em \"Avaliações\" na sua conta.";
+  if (await db.productReview.findFirst({ where: { customerId, productId, status: "published" }, select: { id: true } })) throw new ValidationError(already, "rating");
   await checkDaily(customerId, now);
   const me = await db.customer.findUniqueOrThrow({ where: { id: customerId }, select: { name: true } });
   const id = randomUUID();
   try {
     const number = await db.$transaction(async (tx) => {
-      const r = await tx.productReview.create({ data: { id, productId: product.id, customerId, orderId: proof.orderId, deliveredAt: proof.deliveredAt, rating: i.rating, body,
+      const r = await tx.productReview.create({ data: { id, productId, customerId, orderId: proof.orderId, deliveredAt: proof.deliveredAt, rating: i.rating, body,
         displayName: reviewDisplayName(me.name, !!i.anonymous), createKey: i.createKey, createdAt: now, updatedAt: now }, select: { number: true } });
+      if (opts.claim) await opts.claim(tx, id);
       await audit({ actorType: "customer", actorId: customerId, action: "product_review.created", entityType: "product_review", entityId: id, after: { rating: i.rating, hasText: !!body } }, tx);
       return String(r.number);
     });
@@ -131,10 +138,22 @@ export async function createReview(customerId: string, raw: unknown): Promise<{ 
     if (isP2002(e)) {
       const again = await db.productReview.findUnique({ where: { customerId_createKey: { customerId, createKey: i.createKey } }, select: { number: true } });
       if (again) return { number: String(again.number), created: false };
-      throw new ValidationError("Você já avaliou este produto. Para mudar, edite a sua avaliação em \"Avaliações\" na sua conta.", "rating");
+      throw new ValidationError(already, "rating");
     }
     throw e;
   }
+}
+
+export async function createReview(customerId: string, raw: unknown): Promise<{ number: string; created: boolean }> {
+  const i = createSchema.parse(raw);
+  const start = await startNewReview(customerId, i);
+  if ("existing" in start) return { number: start.existing.number, created: false };
+  const product = await findPublicProductRef(i.productSlug);
+  if (!product) throw new NotFoundError("Produto");
+  const now = new Date();
+  const proof = await proofOfPurchase(customerId, product.id, now);
+  if (!proof) throw new ValidationError("Só quem comprou este produto pela sua conta e já recebeu pode avaliar (até 1 ano depois da entrega).", "rating");
+  return finishNewReview(customerId, product.id, proof, i, start.body, now);
 }
 
 const editSchema = z.object({ number: z.string().regex(/^\d{1,12}$/), rating: z.coerce.number().int().min(1).max(5), body: z.string().max(cfg.bodyMax * 2).optional(),
@@ -339,40 +358,7 @@ export async function reviewsForJsonLd(slug: string) {
   return { average: s.average, count: s.count, textCount, reviews: rows.filter((r) => r.body && r.body !== REMOVED_TEXT).map((r) => ({ rating: r.rating, body: r.body!, author: r.displayName, date: r.createdAt })) };
 }
 
-// =============================================================================================== CONVITE (D-7)
-/**
- * Job: um convite por PEDIDO, `inviteAfterDays` depois da 1ª entrega conhecida (no máximo 30 dias depois, para não convidar compras
- * antigas de uma vez). Só pedido da conta, não cancelado, de conta não excluída, com algum produto ainda sem avaliação da pessoa.
- * `event_key` único = nunca duplica.
- */
-export async function sendReviewInvites(now = new Date(), batch: number = cfg.inviteBatch) {
-  if (!(await productReviewsEnabled())) return { invited: 0 };
-  const latest = new Date(now.getTime() - cfg.inviteAfterDays * DAY); const earliest = new Date(now.getTime() - 30 * DAY);
-  const page = batch * 4;
-  let invited = 0;
-  // percorre a janela em páginas: os pedidos já convidados continuam na janela e não podem tapar os mais novos
-  for (let skip = 0; invited < batch; skip += page) {
-    const orders = await db.order.findMany({ where: { placedWithoutAccount: false, status: { not: "cancelled" }, customer: { is: { deletedAt: null } },
-        OR: [{ deliveredAt: { gte: earliest, lte: latest } }, { shipments: { some: { deliveredAt: { gte: earliest, lte: latest } } } }] },
-      orderBy: [{ placedAt: "asc" }, { id: "asc" }], skip, take: page,
-      select: { id: true, customerId: true, deliveredAt: true, shipments: { select: { deliveredAt: true } }, items: { select: { productId: true } } } });
-    const keys = orders.map((o) => `review.invite:${o.id}`);
-    const sent = new Set((await db.notificationDelivery.findMany({ where: { eventKey: { in: keys } }, select: { eventKey: true } })).map((d) => d.eventKey));
-    for (const o of orders) {
-      if (invited >= batch) break;
-      const key = `review.invite:${o.id}`;
-      if (sent.has(key) || !o.customerId) continue;
-      const at = knownDeliveryAt(o.deliveredAt, o.shipments);
-      if (!at || at > latest || at < earliest) continue;
-      const reviewed = await db.productReview.count({ where: { customerId: o.customerId, status: "published", productId: { in: o.items.map((i) => i.productId) } } });
-      if (reviewed >= new Set(o.items.map((i) => i.productId)).size) continue;
-      await db.$transaction((tx) => enqueue(tx, key, "review_invite", "order", o.id, now));
-      await deliverKey(key); invited++;
-    }
-    if (orders.length < page) break;
-  }
-  return { invited };
-}
+// CONVITE (D-7, estendido no R-218): `review-invites.service.ts` (job, descadastro, avaliar pelo link).
 
 // =============================================================================================== LGPD
 /** Tira o nome (completo, o primeiro e os sobrenomes, palavra inteira, sem diferenciar maiúsculas) de um texto — B-5 da revisão do #175. Linear (V-52). */

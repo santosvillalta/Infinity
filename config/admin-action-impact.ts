@@ -194,4 +194,5 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "avaliacoes/hideReviewTextAction": ["product_review.hide_text"],
   "avaliacoes/showReviewTextAction": ["product_review.show_text"],
   "avaliacoes/toggleReviewsAction": ["store.product_reviews"],
+  "avaliacoes/toggleReviewInvitesAction": ["store.review_invites"],
 };

@@ -1,0 +1,348 @@
+== ensaio do rollback 20261112100000_review_invites (2026-11-14T02:26:15Z) ==
+DROP DATABASE
+CREATE DATABASE
+DROP DATABASE
+CREATE DATABASE
+All migrations have been successfully applied.
+-- tabelas ANTES do rollback:
+product_review_invite_uses
+review_invite_optouts
+BEGIN
+DROP TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+-- tabelas DEPOIS do rollback (esperado: 0):
+0
+-- migration ainda registrada? (esperado: 0):
+0
+-- reaplicar:
+All migrations have been successfully applied.
+2
+== db:verify (migrations x schema.prisma) ==
+
+The provided database string is invalid. relative URL without a base in database URL. Please refer to the documentation in https://www.prisma.io/docs/reference/database-reference/connection-urls for constructing a correct connection string. In some cases, certain characters must be escaped. Please check the string for any illegal characters.
+
+ ELIFECYCLE  Command failed with exit code 1.
+== db:verify (migrations x schema.prisma), prisma migrate diff ==
+
+[*] Changed the `account_deletion_requests` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `addresses` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `after_sales_attachments` table
+  [-] Removed foreign key on columns (after_sales_request_id)
+  [-] Removed foreign key on columns (customer_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (after_sales_request_id)
+  [+] Added foreign key on columns (customer_id)
+  [*] Renamed index `after_sales_attachments_request_idx` to `after_sales_attachments_after_sales_request_id_idx`
+
+[*] Changed the `after_sales_requests` table
+  [-] Removed foreign key on columns (customer_id)
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed index on columns (status, created_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (customer_id)
+  [*] Renamed index `after_sales_order_idx` to `after_sales_requests_order_id_idx`
+
+[*] Changed the `ai_interpretations` table
+  [-] Removed foreign key on columns (product_id)
+  [-] Removed index on columns (insight_id, insight_fingerprint, cost_scope, created_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `analytics_events` table
+  [-] Removed foreign key on columns (offer_id)
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed foreign key on columns (product_id)
+  [-] Removed index on columns (session_id, type)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [*] Renamed index `analytics_events_time_idx` to `analytics_events_occurred_at_idx`
+
+[*] Changed the `attention_events` table
+  [-] Removed foreign key on columns (attention_id)
+  [-] Removed index on columns (attention_id, created_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (attention_id)
+
+[*] Changed the `attention_items` table
+  [-] Removed foreign key on columns (product_id)
+  [-] Removed index on columns (state, updated_at)
+
+[*] Changed the `attributes` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `audit_logs` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `brands` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `carts` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `categories` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `channel_fee_rules` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `channel_order_items` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `channel_orders` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `channel_prices` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `checkout_charge_observations` table
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed foreign key on columns (payment_id)
+  [-] Removed foreign key on columns (session_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (session_id)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (payment_id)
+
+[*] Changed the `consents` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `coupon_redemptions` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `coupons` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `customer_access_codes` table
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed foreign key on columns (quote_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (quote_id)
+  [*] Renamed index `customer_access_codes_email_purpose_idx` to `customer_access_codes_email_purpose_created_at_idx`
+
+[*] Changed the `customer_email_changes` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `customer_sessions` table
+  [-] Removed foreign key on columns (customer_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (customer_id)
+
+[*] Changed the `customers` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `import_rows` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `imports` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `integrations` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `inventory_movements` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `jobs` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `marketplace_listings` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `notification_deliveries` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `order_documents` table
+  [-] Removed foreign key on columns (order_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (order_id)
+
+[*] Changed the `order_items` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `orders` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added unique index on columns (idempotency_key)
+
+[*] Changed the `payment_exceptions` table
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed foreign key on columns (payment_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (payment_id)
+
+[*] Changed the `payment_provider_confirmations` table
+  [-] Removed foreign key on columns (payment_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (payment_id)
+
+[*] Changed the `payment_refunds` table
+  [-] Removed foreign key on columns (after_sales_request_id)
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed foreign key on columns (payment_id)
+  [-] Removed foreign key on columns (return_case_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (payment_id)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (after_sales_request_id)
+  [+] Added foreign key on columns (return_case_id)
+  [*] Renamed index `payment_refunds_order_idx` to `payment_refunds_order_id_idx`
+  [*] Renamed index `payment_refunds_payment_idx` to `payment_refunds_payment_id_idx`
+
+[*] Changed the `payment_transactions` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `payments` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `permissions` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `price_history` table
+  [-] Removed index on columns (product_id, changed_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added index on columns (product_id, changed_at)
+
+[*] Changed the `price_tiers` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `product_aliases` table
+  [*] Altered column `candidate_product_ids` (default changed from `Some(Value(List([])))` to `None`)
+
+[*] Changed the `product_costs` table
+  [-] Removed index on columns (product_id, valid_from)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added index on columns (product_id, valid_from)
+
+[*] Changed the `product_images` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `product_offers` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `products` table
+  [-] Removed index on columns (name)
+  [-] Removed index on columns (search_vector)
+  [-] Removed index on columns (sku)
+  [-] Removed column `search_vector`
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `promotions` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [*] Renamed index `promotions_active_period_idx` to `promotions_is_active_starts_at_ends_at_idx`
+
+[*] Changed the `provider_refund_observations` table
+  [-] Removed foreign key on columns (payment_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (payment_id)
+
+[*] Changed the `quote_attachments` table
+  [-] Removed foreign key on columns (quote_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (quote_id)
+
+[*] Changed the `quote_issues` table
+  [-] Removed foreign key on columns (quote_id)
+  [+] Added foreign key on columns (quote_id)
+
+[*] Changed the `quote_items` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `quote_maintenance` table
+  [-] Removed foreign key on columns (quote_id)
+  [+] Added foreign key on columns (quote_id)
+
+[*] Changed the `quote_viewer_sessions` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `quotes` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `return_cases` table
+  [-] Removed foreign key on columns (after_sales_request_id)
+  [-] Removed foreign key on columns (customer_id)
+  [-] Removed foreign key on columns (order_id)
+  [-] Removed index on columns (status, created_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (order_id)
+  [+] Added foreign key on columns (after_sales_request_id)
+  [+] Added foreign key on columns (customer_id)
+  [*] Renamed index `return_cases_order_idx` to `return_cases_order_id_idx`
+
+[*] Changed the `return_item_decisions` table
+  [-] Removed foreign key on columns (inventory_movement_id)
+  [-] Removed foreign key on columns (return_item_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (return_item_id)
+  [+] Added foreign key on columns (inventory_movement_id)
+  [*] Renamed index `return_item_decisions_item_idx` to `return_item_decisions_return_item_id_idx`
+
+[*] Changed the `return_items` table
+  [-] Removed foreign key on columns (order_item_id)
+  [-] Removed foreign key on columns (return_case_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (return_case_id)
+  [+] Added foreign key on columns (order_item_id)
+  [*] Renamed index `return_items_order_item_idx` to `return_items_order_item_id_idx`
+
+[*] Changed the `return_shipments` table
+  [-] Removed foreign key on columns (return_case_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (return_case_id)
+
+[*] Changed the `roles` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `sales_channels` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `search_aliases` table
+  [-] Removed foreign key on columns (category_id)
+  [-] Removed foreign key on columns (product_id)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (product_id)
+  [+] Added foreign key on columns (category_id)
+
+[*] Changed the `shipment_tracking_events` table
+  [-] Removed foreign key on columns (return_shipment_id)
+  [-] Removed foreign key on columns (shipment_id)
+  [-] Removed index on columns (return_shipment_id, occurred_at)
+  [-] Removed index on columns (shipment_id, occurred_at)
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+  [+] Added foreign key on columns (shipment_id)
+  [+] Added foreign key on columns (return_shipment_id)
+
+[*] Changed the `shipments` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `shipping_methods` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `shipping_rules` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `stock_reservations` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `support_attachments` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `support_cases` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `support_messages` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `users` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+
+[*] Changed the `webhook_inbox` table
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
+exit=2 (0 = sem diferença)
+-- (o diff acima é só 'default gen_random_uuid()' de tabelas antigas, preexistente na main; nenhuma linha cita as tabelas deste PR)
+-- (migration renomeada de 20261112100000 para 20261112130000 em 14/11: os PRs #227-#229 do Arq 37 usam 20261112100000/110000/120000; o ensaio acima foi feito com o nome antigo, o conteúdo é o mesmo)

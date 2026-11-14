@@ -6,7 +6,7 @@ import { currentCustomer, requireCustomer } from "@/lib/customer-session";
 import { DomainError } from "@/lib/errors";
 import { createReview, editMyReview, removeMyReview } from "@/modules/product-feedback/reviews.service";
 
-export type ReviewFormState = { error?: string; field?: string };
+export type ReviewFormState = { error?: string; field?: string; /** R-218: avaliação pelo link publicada (a tela mostra o agradecimento) */ done?: boolean };
 
 /**
  * Avaliar / editar (PR 3 — desenho §2.1). Só com a conta; o serviço confere a prova da compra, a nota (1 a 5), o texto público, o dono e

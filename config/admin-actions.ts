@@ -504,8 +504,12 @@ export const ADMIN_ACTIONS = {
     customer: "O texto volta a aparecer na página do produto.", operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
   "store.product_reviews": { stepUpExempt: "Só liga ou desliga a EXIBIÇÃO das avaliações (as notas não mudam e nada é apagado); sem dinheiro, pedido, acesso ou dado de cliente; desligar desfaz na hora.",
     label: "Mostrar avaliações na loja", cls: "sensitive", reversibility: "reversible", undo: "Desligue de novo: some da loja e dos dados do Google na hora; nada é apagado.",
-    customer: "Ligado: a página de cada produto mostra as estrelas e as avaliações, quem recebeu a compra pode avaliar e recebe o convite por e-mail 7 dias depois da entrega. Desligado: some tudo e ninguém avalia.",
+    customer: "Ligado: a página de cada produto mostra as estrelas e as avaliações, quem recebeu a compra pode avaliar (o convite por e-mail tem interruptor PRÓPRIO, abaixo). Desligado: some tudo e ninguém avalia.",
     operation: "Nenhuma: as avaliações guardadas continuam no painel.", money: "Nenhum.", permission: "settings.write" },
+  "store.review_invites": { stepUpExempt: "Só liga ou desliga o ENVIO do convite para avaliar (um e-mail por pedido, depois da entrega); sem dinheiro, pedido, acesso ou dado de cliente; desligar para o envio na hora.",
+    label: "Pedir avaliação por e-mail a quem comprou", cls: "sensitive", reversibility: "reversible", undo: "Desligue de novo: nenhum e-mail novo sai (os que já saíram não voltam). Os links já enviados continuam valendo por 30 dias, enquanto as avaliações estiverem ligadas.",
+    customer: "Ligado: quem comprou (com ou sem conta) recebe UM e-mail por pedido, 7 dias depois da entrega, pedindo a avaliação, com um botão por produto e o link \"Não quero receber pedidos de avaliação\". Só pedidos entregues DEPOIS de ligar: nenhum pedido antigo recebe. Desligado: nenhum e-mail sai.",
+    operation: "Nenhuma: o pedido não muda. O e-mail só é enviado com as avaliações também ligadas.", money: "Nenhum.", permission: "settings.write" },
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;
