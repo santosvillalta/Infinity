@@ -10,7 +10,9 @@ import { ctx, customer, orderFor, setupStore } from "./helpers/stage25";
 import { RecordingSender, staffUser } from "./helpers/stage26";
 import * as R from "@/modules/product-feedback/reviews.service";
 import * as I from "@/modules/product-feedback/review-invites.service";
-import { emailOptOutHash, signInviteToken, signOptOutToken } from "@/modules/product-feedback/review-invite-token";
+import { readFileSync } from "node:fs";
+import { emailOptOutHash, legacyEmailOptOutHash, signInviteToken, signOptOutToken } from "@/modules/product-feedback/review-invite-token";
+import * as OptOutRoute from "@/app/api/avaliar/descadastro/[token]/route";
 import { reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
@@ -333,5 +335,70 @@ describe("avaliar pelo link (decisão 3) — quem comprou SEM conta também aval
   it("o fluxo da conta NÃO mudou: pedido feito sem conta ainda não dá direito pela conta (R-87)", async () => {
     const a = await buyer(); await order(a, { guest: true });
     await expect(R.createReview(a.id, { productSlug: slug, rating: 5, createKey: randomUUID() })).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
+describe("r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho)", () => {
+  const ctxOf = (token: string) => ({ params: Promise.resolve({ token }) });
+  const post = (token: string, body = "List-Unsubscribe=One-Click") => OptOutRoute.POST(new Request("http://localhost:3000/api/avaliar/descadastro/x", { method: "POST", body }), ctxOf(token));
+
+  it("ler (a página) NUNCA grava: ativo → ativo, e só o POST muda para 'feito'; adulterado = inválido", async () => {
+    const a = await buyer(); const o = await order(a); const t = signOptOutToken(o.orderId);
+    expect(await I.optOutStatus(t)).toBe("active"); expect(await I.optOutStatus(t)).toBe("active");
+    expect(await db.reviewInviteOptout.count()).toBe(0);
+    expect(await I.optOutReviewInvites(t)).toBe(true);
+    expect(await I.optOutStatus(t)).toBe("done");
+    expect(await I.optOutStatus(`${t}x`)).toBe("invalid"); expect(await I.optOutStatus("")).toBe("invalid");
+  });
+  it("a página do descadastro não chama a função que grava (só 'optOutStatus'); quem grava é a ação do botão e a rota POST", () => {
+    const page = readFileSync("src/app/(storefront)/avaliar/nao-quero/[token]/page.tsx", "utf8");
+    expect(page).not.toMatch(/optOutReviewInvites/); expect(page).toMatch(/optOutStatus/);
+    expect(readFileSync("src/app/(storefront)/avaliar/actions.ts", "utf8")).toMatch(/confirmReviewOptOutAction/);
+  });
+  it("rota do 1 clique (RFC 8058): POST com o corpo do padrão descadastra (200); corpo errado = 400; adulterado = 404 — nada gravado nesses; GET só redireciona e NÃO grava", async () => {
+    const a = await buyer(); const o = await order(a); const t = signOptOutToken(o.orderId);
+    expect((await post(t, "outra coisa")).status).toBe(400);
+    expect((await post(`${t}x`)).status).toBe(404); expect((await post(signOptOutToken(randomUUID()))).status).toBe(404);
+    const g = await OptOutRoute.GET(new Request("http://localhost:3000/api/avaliar/descadastro/x"), ctxOf(t));
+    expect(g.status).toBe(307); expect(g.headers.get("location")).toContain(`/avaliar/nao-quero/${t}`);
+    expect(await db.reviewInviteOptout.count()).toBe(0);
+    expect((await post(t)).status).toBe(200); expect((await post(t)).status).toBe(200);          // idempotente
+    expect(await db.reviewInviteOptout.count()).toBe(1);
+    expect(await run()).toMatchObject({ invited: 0 });
+  });
+  it("o e-mail traz List-Unsubscribe (endereço da rota POST) e List-Unsubscribe-Post; o link do corpo continua levando à página de confirmação", async () => {
+    const a = await buyer(); await order(a); await run();
+    const m = invites()[0] as { headers?: Record<string, string>; text: string };
+    expect(m.headers?.["List-Unsubscribe"]).toMatch(/^<http:\/\/localhost:3000\/api\/avaliar\/descadastro\/[A-Za-z0-9._-]+>$/);
+    expect(m.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(m.text).toMatch(/\/avaliar\/nao-quero\//);
+  });
+});
+
+describe("r230 — M-2: descadastro não depende do segredo do servidor", () => {
+  it("o código gravado é o SHA-256 (sem segredo); a linha ANTIGA (HMAC do #230) continua sendo respeitada", async () => {
+    const a = await buyer(); const o = await order(a);
+    await I.optOutReviewInvites(signOptOutToken(o.orderId));
+    expect((await db.reviewInviteOptout.findMany()).map((r) => r.emailHash)).toEqual([emailOptOutHash(a.email)]);
+    await db.reviewInviteOptout.deleteMany({});
+    await db.reviewInviteOptout.create({ data: { emailHash: legacyEmailOptOutHash(a.email), createdAt: new Date() } });       // gravada pelo código antigo
+    expect(await run()).toMatchObject({ invited: 0 }); expect(invites()).toHaveLength(0);
+    expect(await I.optOutStatus(signOptOutToken(o.orderId))).toBe("done");
+  });
+  it("linha antiga também barra o envio já enfileirado (conferência na hora do envio)", async () => {
+    const a = await buyer(); await order(a); mail.fail = true; await run(); mail.fail = false;
+    await db.reviewInviteOptout.create({ data: { emailHash: legacyEmailOptOutHash(a.email), createdAt: new Date() } });
+    await retryDeliveries(new Date(Date.now() + 3 * 3600_000)); expect(invites()).toHaveLength(0);
+  });
+});
+
+describe("r230 — B-2: pedido feito SEM conta abre com 'Cliente da Infinity' já marcado (o nome do cadastro pode ser de outra pessoa)", () => {
+  it("sem conta: defaultAnonymous = true; com conta: false", async () => {
+    for (const guest of [true, false]) {
+      mail.sent = []; await db.notificationDelivery.deleteMany({}); await db.order.updateMany({ data: { status: "cancelled" } });
+      const a = await buyer(); await order(a, { guest }); await run();
+      const v = await I.inviteReviewView(tokenOf(invites()[0]!));
+      expect(v).toMatchObject({ state: "ok", defaultAnonymous: guest });
+    }
   });
 });

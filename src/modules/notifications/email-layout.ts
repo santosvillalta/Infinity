@@ -19,7 +19,7 @@ import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 
-export type RenderedEmail = { subject: string; text: string; html: string };
+export type RenderedEmail = { subject: string; text: string; html: string; /** cabeçalhos extras (só o convite para avaliar usa: `List-Unsubscribe`) */ headers?: Record<string, string> };
 
 export const escapeHtml = (s: string) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 

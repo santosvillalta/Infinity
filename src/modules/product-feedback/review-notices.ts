@@ -25,7 +25,9 @@ export async function renderReviewNotice(template: ReviewTemplate, entityId: str
     const brand = await loadEmailBrand();
     const intro = plan.kind === "pickup" ? `Você retirou o pedido nº ${plan.orderNumber} na loja.`
       : plan.kind === "delivered" ? `Seu pedido nº ${plan.orderNumber} foi entregue.` : `Já faz alguns dias que enviamos o seu pedido nº ${plan.orderNumber}.`;
-    return { to: plan.to, mail: renderEmail({
+    // r230 M-1: 1 clique do próprio programa de e-mail (RFC 8058) — POST na rota da API; o GET dela só redireciona para a página de confirmação
+    const unsubscribe = `${base}/api/avaliar/descadastro/${plan.optOutToken}`;
+    const mail = renderEmail({
       subject: "Como foi sua compra?", title: "Como foi sua compra?", brand,
       blocks: [
         { kind: "lead", text: intro },
@@ -33,7 +35,8 @@ export async function renderReviewNotice(template: ReviewTemplate, entityId: str
         { kind: "items", photos: true, noQty: true, rows: plan.products.map((p) => ({ name: p.name, qty: 1, imageUrl: absolute(base, p.photo), action: { label: "Avaliar", href: `${base}/avaliar/${p.token}` } })) },
         { kind: "note", text: ["Mandamos este convite uma vez só. Avaliar é opcional e não muda nada no seu pedido. ", { a: "Não quero receber pedidos de avaliação", href: `${base}/avaliar/nao-quero/${plan.optOutToken}` }, "."] },
       ],
-      footer: `${brand.name} — convite único para avaliar a sua compra.` }) };
+      footer: `${brand.name} — convite único para avaliar a sua compra.` });
+    return { to: plan.to, mail: { ...mail, headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } };
   }
   const r = await db.productReview.findUnique({ where: { id: entityId }, select: { status: true, textHiddenReason: true, customer: { select: { email: true, deletedAt: true } }, product: { select: { name: true } } } });
   if (!r || r.status !== "published" || !r.textHiddenReason) return { error: "entity_missing" };          // mostrado de novo antes do envio: não avisa

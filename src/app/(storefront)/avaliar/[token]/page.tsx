@@ -33,6 +33,7 @@ export default async function InviteReviewPage({ params }: { params: Promise<{ t
     <section className="grid gap-5 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-6">
       <div className="flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-bg p-3"><ItemThumb thumb={v.thumb} size="md" />
         <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{v.productName}</p><p className="text-sm text-st-muted">Pedido nº {v.orderNumber}</p></div></div>
-      <ReviewForm productSlug={v.productSlug} labels={RATING_LABELS} nameExample={v.nameExample} max={cfg.bodyMax} token={token} action={saveInviteReviewAction} />
+      <ReviewForm productSlug={v.productSlug} labels={RATING_LABELS} nameExample={v.nameExample} max={cfg.bodyMax} token={token} action={saveInviteReviewAction}
+        initial={v.defaultAnonymous ? { rating: 0, body: "", anonymous: true } : undefined} />
     </section></div>);
 }
