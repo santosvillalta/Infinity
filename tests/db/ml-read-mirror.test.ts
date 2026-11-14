@@ -235,7 +235,7 @@ describe("E1-b — espelho no banco (ticks)", () => {
   it("dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker", async () => {
     const { ML_JOBS } = await import("@/jobs/ml-runner");
     const { runWithLock } = await import("@/jobs/runner");
-    expect(ML_JOBS.map((j) => j.name)).toEqual(["ml-inbox", "ml-token-refresh", "ml-orders-poll", "ml-listings-scan", "ml-missed-feeds"]);
+    expect(ML_JOBS.map((j) => j.name)).toEqual(["ml-inbox", "ml-token-refresh", "ml-orders-poll", "ml-listings-scan", "ml-missed-feeds", "ml-inbox-purge"]);
     expect(new Set([...ML_JOBS, ...JOBS].map((j) => j.lockKey)).size).toBe(ML_JOBS.length + JOBS.length);   // travas próprias
     fake.listings = [L("MLB6000")]; fake.delayMs = 400;
     const scan = ML_JOBS.find((j) => j.name === "ml-listings-scan")!;

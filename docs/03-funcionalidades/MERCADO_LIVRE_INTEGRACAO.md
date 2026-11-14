@@ -1623,7 +1623,7 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 
 ### 21.3 Provas
 
-`docs/evidence/ml-etapa1/after-c.log` — 82 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 25, `marketplace` 13,
+`docs/evidence/ml-etapa1/after-c.log` — 95 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 25, `marketplace` 13,
 `stage26a-webhook` 16 do Mercado Pago, para provar que a mesma tabela segue igual para ele).
 
 ### 21.4 Falta para fechar a Etapa 1 do plano
@@ -1633,3 +1633,14 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 2. `05-proxy.sh`: caminho do webhook fora da senha da porta (ensaio do script) — só quando for ligar os avisos.
 3. Política de privacidade: frase do §5.7 (texto do dono) e limpeza por prazo do espelho de pedidos (PR-L4) antes de ligar o `worker-ml`.
 4. "Vincular" com um clique na tela de Anúncios (hoje: "Identificador externo" na aba Busca do produto).
+
+### 21.5 Correções da revisão forte r228-229 no PR C (M-4 e B-1)
+
+| Achado | Correção | Teste |
+|---|---|---|
+| **M-4** avisos forjados (sem assinatura) esgotavam o balde de 60 chamadas/min e enchiam a caixa sem limite | (a) **coalescer**: já existe aviso pendente do mesmo `topic+resource` ⇒ não grava outro (o `sent` variando não enche a fila); (b) 404, 403 e resposta inválida ⇒ `failed` **na 1ª tentativa** (não 8); (c) o `ml-inbox` **pula o tick** quando o balde tem menos de 15 fichas (o poll, a varredura e a renovação têm prioridade); (d) o teto global (300/min) conta **todas** as linhas do provedor, inclusive as ignoradas, e vira sinal de operação; (e) retenção: `ml-inbox-purge` (diário) apaga as linhas **resolvidas** do ML com mais de 14 dias (nunca as do Mercado Pago, nunca as pendentes); o painel não conta os ignorados nas "24 h" | `ml-notifications` "r228" (6 testes) |
+| **B-1** a conferência do dono do recurso falhava aberta (sem `sellerId`, gravava) | **falha fechada**: sem `sellerId` conhecido ou diferente da conta conectada ⇒ `ignored` (`seller`/`seller_unknown`), nada gravado | "B-1" |
+| B-6, B-7, B-8 | detalhes do `ml-inbox`, cobertura e documentação: o que era barato entrou (esta seção, testes); o resto fica como resíduo | — |
+
+Resíduo declarado: o `ml-inbox` ainda pode gastar até 45 fichas/min dos 60 num ataque com ids corretos — por isso `notificationsEnabled` continua
+**desligado** e só liga por PR revisado, depois do `05-proxy.sh` (§21.4).

@@ -11,7 +11,7 @@ import { env } from "@config/env";
 import { runWithLock, reportJobResult, log, type JobDef } from "./runner";
 import { isEntrypoint } from "./entrypoint";
 import { mirrorListingsTick, pollOrdersTick } from "@/modules/marketplace/ml-mirror.service";
-import { processMercadoLivreInboxTick, pullMissedFeedsTick } from "@/modules/marketplace/ml-notifications.service";
+import { processMercadoLivreInboxTick, pullMissedFeedsTick, purgeMercadoLivreInbox } from "@/modules/marketplace/ml-notifications.service";
 import { mercadoLivreRateGate, mercadoLivreTokenStore, mlFixtureMode, ML_PROVIDER } from "@/modules/marketplace/ml-connection.service";
 import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 
@@ -37,6 +37,8 @@ export const ML_JOBS: JobDef[] = [
   { name: "ml-listings-scan", lockKey: 37_003, everySeconds: 300, run: () => mirrorListingsTick({ maxMs: ML_TICK_MAX_MS }) },
   // avisos que o ML não conseguiu entregar (ele guarda só 2 dias — §4.3)
   { name: "ml-missed-feeds", lockKey: 37_005, everySeconds: 3600, run: () => pullMissedFeedsTick() },
+  // r228 M-4 (e): retenção das linhas já resolvidas do ML
+  { name: "ml-inbox-purge", lockKey: 37_006, everySeconds: 86_400, run: () => purgeMercadoLivreInbox() },
 ];
 
 async function loop() {

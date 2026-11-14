@@ -17,6 +17,7 @@ import { channelsConfig } from "@config/channels";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { ChannelError } from "./ports/sales-channel";
+import { recordOpsSignal } from "@/modules/ops/ops-signals";
 import { ML_PROVIDER } from "./ml-connection.service";
 import { getMirrorReader, mirrorReaderOverridden, upsertMirrorListing, upsertMirrorOrder } from "./ml-mirror.service";
 
@@ -28,6 +29,10 @@ export const ML_NOTIFICATION_MAX_BYTES = 8 * 1024;
 /** teto global de avisos NÃO processados gravados por minuto (M-5): acima, responde 200 e não grava — o `poll` cobre */
 export const ML_NOTIFICATION_GLOBAL_PER_MINUTE = 300;
 const MAX_ATTEMPTS = 8;
+/** fichas do balde que o `ml-inbox` deixa para o poll, a varredura e a renovação (r228 M-4 c) */
+export const ML_INBOX_MIN_TOKENS = 15;
+/** linhas JÁ RESOLVIDAS (processed/ignored/failed) do ML mais velhas que isto saem (r228 M-4 e; R-47) */
+export const ML_INBOX_RETENTION_DAYS = 14;
 /** tópicos que a Etapa 1 processa e o formato FECHADO do `resource` de cada um */
 const RESOURCE: Record<string, RegExp> = { orders_v2: /^\/orders\/(\d{1,20})$/, items: /^\/items\/(MLB\d{1,15})$/ };
 const ipLimiter = createRateLimiter({ max: 120, windowMs: 60_000 });
@@ -65,8 +70,10 @@ export async function acceptMercadoLivreNotification(raw: string, ctx: { ip: str
   if (!pattern) return { httpStatus: 200, stored: false, reason: "topic_not_handled" };
   if (!pattern.test(resource)) return { httpStatus: 200, stored: false, reason: "resource_shape" };
   if (!ctx.fromMissedFeeds && ctx.ip && !ipLimiter.hit(`ml-ip:${ctx.ip}`).allowed) return { httpStatus: 200, stored: false, reason: "ip_limited" };
-  const recent = await db.webhookInbox.count({ where: { provider: ML_INBOX_PROVIDER, status: "received", receivedAt: { gte: new Date(now.getTime() - 60_000) } } });
-  if (recent >= ML_NOTIFICATION_GLOBAL_PER_MINUTE) return { httpStatus: 200, stored: false, reason: "global_limited" };
+  // r228 M-4 (d): o teto global conta TODA linha do provedor no minuto (inclusive as "ignored": aviso forjado não é de graça) e vira sinal de
+  // operação (§5.3 item 5). Acima dele: 200 e não grava — o poll de 10 min cobre
+  const recent = await db.webhookInbox.count({ where: { provider: ML_INBOX_PROVIDER, receivedAt: { gte: new Date(now.getTime() - 60_000) } } });
+  if (recent >= ML_NOTIFICATION_GLOBAL_PER_MINUTE) { void recordOpsSignal("webhook_rejected", { key: "mercadolivre", status: 200 }); return { httpStatus: 200, stored: false, reason: "global_limited" }; }
   const appOk = !!env.ML_CLIENT_ID && idOf(body.application_id) === env.ML_CLIENT_ID;
   const account = await connectedAccountId();
   const userOk = !!account && idOf(body.user_id) === account;
@@ -75,6 +82,10 @@ export async function acceptMercadoLivreNotification(raw: string, ctx: { ip: str
   const status = appOk && userOk ? "received" : "ignored";
   // só o que se usa: nada de cabeçalho, IP ou campo extra do corpo
   const minimal = { topic, resource, user_id: idOf(body.user_id), application_id: idOf(body.application_id), sent: sent || null, attempts: typeof body.attempts === "number" ? body.attempts : null };
+  // r228 M-4 (a): COALESCER — já há um aviso pendente do mesmo recurso (mesmo topic+resource)? Não grava outro: o worker relê o recurso
+  // uma vez, com o estado de agora (o "sent" variando não enche a fila)
+  if (status === "received" && await db.webhookInbox.findFirst({ where: { provider: ML_INBOX_PROVIDER, status: "received", AND: [{ body: { path: ["topic"], equals: topic } }, { body: { path: ["resource"], equals: resource } }] }, select: { id: true } }))
+    return { httpStatus: 200, stored: false, reason: "coalesced" };
   // chave única (provider, external_id): repetição idêntica não grava de novo e não gera erro no log
   const r = await db.webhookInbox.createMany({ skipDuplicates: true, data: [{ provider: ML_INBOX_PROVIDER, externalId, headers: {} as Prisma.InputJsonValue, body: minimal as Prisma.InputJsonValue,
     signatureValid: false, status, receivedAt: now, ...(status === "ignored" ? { processedAt: now, error: !appOk ? "application_id" : "user_id" } : {}) }] });
@@ -90,6 +101,9 @@ export async function processMercadoLivreInboxTick(o: { now?: Date; batch?: numb
   const now = o.now ?? new Date(); const started = Date.now(); const maxMs = o.maxMs ?? 20_000;
   const account = await connectedAccountId();
   if (!account && !getMirrorOverrideActive()) return { skipped: "not_connected" };
+  // r228 M-4 (c): reserva do balde — com poucas fichas, o tick de avisos pula (o poll, a varredura e a renovação do token têm prioridade)
+  const left = await db.$queryRaw<{ tokens: number }[]>`SELECT tokens FROM ml_rate_bucket WHERE provider = ${ML_PROVIDER}`;
+  if (left[0] && left[0].tokens < ML_INBOX_MIN_TOKENS) return { skipped: "bucket_reserved" };
   const claimed = await db.$queryRaw<{ id: string; body: { topic?: string; resource?: string } }[]>`
     UPDATE webhook_inbox SET attempts = attempts + 1, next_attempt_at = ${new Date(now.getTime() + 120_000)}
     WHERE id IN (SELECT id FROM webhook_inbox WHERE provider = ${ML_INBOX_PROVIDER} AND status = 'received'
@@ -107,20 +121,22 @@ export async function processMercadoLivreInboxTick(o: { now?: Date; batch?: numb
     try {
       if (topic === "orders_v2") {
         const ord = await reader.getOrder(m[1]!);
-        if (account && ord.sellerId && ord.sellerId !== account) { await finish(row.id, "ignored", "seller", now); ignored += 1; continue; }
+        // r228 B-1: o dono do recurso tem de ser a nossa conta — sem `sellerId` conhecido, NÃO grava (falha FECHADA)
+        if (!account || ord.sellerId !== account) { await finish(row.id, "ignored", ord.sellerId ? "seller" : "seller_unknown", now); ignored += 1; continue; }
         await upsertMirrorOrder(channel.id, ord, now);
       } else {
         const r = await reader.getListings([m[1]!]);
         const l = r.ok[0];
         if (!l) throw new ChannelError("invalid_response", "Anúncio não devolvido.");
-        if (account && l.sellerId && l.sellerId !== account) { await finish(row.id, "ignored", "seller", now); ignored += 1; continue; }
+        if (!account || l.sellerId !== account) { await finish(row.id, "ignored", l.sellerId ? "seller" : "seller_unknown", now); ignored += 1; continue; }
         await upsertMirrorListing(channel.id, l, now);
       }
       await finish(row.id, "processed", null, now); processed += 1;
     } catch (e) {
       const kind = e instanceof ChannelError ? e.kind : "unexpected";
       const cur = await db.webhookInbox.findUnique({ where: { id: row.id }, select: { attempts: true } });
-      if (kind === "invalid_response" || (cur?.attempts ?? 0) >= MAX_ATTEMPTS) { await finish(row.id, "failed", kind, now); failed += 1; continue; }
+      // r228 M-4 (b): recurso que não existe (404), sem permissão (403) ou resposta inválida = falha DEFINITIVA na 1ª tentativa
+      if (["invalid_response", "not_found", "unauthorized"].includes(kind) || (cur?.attempts ?? 0) >= MAX_ATTEMPTS) { await finish(row.id, "failed", kind, now); failed += 1; continue; }
       // falha passageira (429, fora do ar, tempo): espera gravada — exponencial com teto de 15 min, ou o Retry-After
       const wait = e instanceof ChannelError && e.retryAfterSeconds ? Math.min(e.retryAfterSeconds, 900) : Math.min(30 * 2 ** Math.min(cur?.attempts ?? 1, 5), 900);
       await db.webhookInbox.update({ where: { id: row.id }, data: { nextAttemptAt: new Date(now.getTime() + wait * 1000), error: kind } });
@@ -159,10 +175,17 @@ export async function mercadoLivreNotificationStats(user: SessionUser, now = new
   requirePermission(user, "integrations.write");
   const dayStart = new Date(now.getTime() - 24 * 3600_000);
   const [today, last, pending] = await Promise.all([
-    db.webhookInbox.count({ where: { provider: ML_INBOX_PROVIDER, receivedAt: { gte: dayStart } } }),
+    db.webhookInbox.count({ where: { provider: ML_INBOX_PROVIDER, status: { not: "ignored" }, receivedAt: { gte: dayStart } } }),   // forjados (ignored) não inflam o painel
     db.webhookInbox.findFirst({ where: { provider: ML_INBOX_PROVIDER, status: { not: "ignored" } }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } }),
     db.webhookInbox.count({ where: { provider: ML_INBOX_PROVIDER, status: "received", receivedAt: { lt: new Date(now.getTime() - 30 * 60_000) } } }),
   ]);
   return { enabled: enabled(), today, lastAt: last?.receivedAt ?? null, delayed: pending };
 }
 
+
+/** r228 M-4 (e): apaga as linhas do ML já RESOLVIDAS com mais de 14 dias (a tabela não cresce sem fim — R-47). Só do ML; nunca as do Mercado Pago. */
+export async function purgeMercadoLivreInbox(now = new Date()): Promise<{ deleted: number }> {
+  const cutoff = new Date(now.getTime() - ML_INBOX_RETENTION_DAYS * 86_400_000);
+  const r = await db.webhookInbox.deleteMany({ where: { provider: ML_INBOX_PROVIDER, status: { in: ["processed", "ignored", "failed"] }, receivedAt: { lt: cutoff } } });
+  return { deleted: r.count };
+}
