@@ -111,6 +111,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <input type="hidden" name="on" value={vendaEmail ? "0" : "1"} />
           <span><b>E-mail a cada venda no Mercado Livre:</b> {vendaEmail ? "ligado" : "desligado"}{vendaEmail && !emailDono && <span className="text-ad-warning"> — falta o e-mail de avisos em <Link href="/admin/empresa" className="ui-link">Empresa</Link></span>}
             <span className="block text-xs text-ad-muted">Um e-mail por venda paga (carrinho junto), com os itens, o valor e o envio; no máximo alguns por hora. Do comprador, só o apelido.</span></span>
+          <div className="basis-full"><ImpactPanel action="ml.sale_notices" compact /></div>
           <button className={btnGhost}>{vendaEmail ? "Desligar avisos de venda" : "Ligar avisos de venda"}</button>
         </form>}
         {ligado && <form action={disconnectAction} id="ml-desconectar" className="grid gap-2 rounded-lg border border-ad-line p-3">

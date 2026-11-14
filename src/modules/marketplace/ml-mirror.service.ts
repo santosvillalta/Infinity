@@ -17,6 +17,7 @@ import { ChannelError } from "./ports/sales-channel";
 import type { ExternalListingFull, ExternalOrderFull, ListingMirrorReader, ScanCursor } from "./ports/listing-mirror";
 import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 import { FixtureMercadoLivreMirror } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
+import { afterMirrorOrderSaved } from "./ml-sale-notices.service";
 import { assertExpectedMercadoLivreAccount, getMercadoLivreConnection, mercadoLivreRateGate, mercadoLivreTokenStore, mlFixtureMode, ML_PROVIDER } from "./ml-connection.service";
 
 const C = channelsConfig.mercadoLivre;
@@ -152,13 +153,21 @@ export async function mirrorListingsTick(o: { now?: Date; maxMs?: number } = {})
 // ------------------------------------------------------------------------------------------------------------- pedidos
 /** Grava o pedido do espelho SÓ se for mais novo que o gravado (§6.5). Itens trocados por inteiro na mesma transação. */
 export async function upsertMirrorOrder(channelId: string, o: ExternalOrderFull, now = new Date()): Promise<"created" | "updated" | "stale"> {
+  const r = await upsertMirrorOrderTx(channelId, o, now);
+  // PR D: e-mail ao dono "Nova venda no Mercado Livre" — DEPOIS do commit, protegido (nunca desfaz nem atrasa a leitura do ML)
+  if (r.saved) await afterMirrorOrderSaved(r.saved, r.prevStatus, now);
+  return r.result;
+}
+
+async function upsertMirrorOrderTx(channelId: string, o: ExternalOrderFull, now: Date): Promise<{ result: "created" | "updated" | "stale"; prevStatus: string | null;
+  saved: { id: string; externalOrderId: string; packId: string | null; status: string; paidAt: Date | null; orderedAt: Date } | null }> {
   return db.$transaction(async (tx) => {
     // trava a linha do pedido (ou a chave dele) — duas leituras ao mesmo tempo não se atropelam
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`ml-order:${o.externalOrderId}`}))::text AS locked`;
-    const cur = await tx.marketplaceOrder.findUnique({ where: { channelId_externalOrderId: { channelId, externalOrderId: o.externalOrderId } }, select: { id: true, externalUpdatedAt: true, paidAt: true } });
+    const cur = await tx.marketplaceOrder.findUnique({ where: { channelId_externalOrderId: { channelId, externalOrderId: o.externalOrderId } }, select: { id: true, externalUpdatedAt: true, paidAt: true, status: true } });
     if (cur && cur.externalUpdatedAt >= o.updatedAt) {
       await tx.marketplaceOrder.update({ where: { id: cur.id }, data: { lastFetchedAt: now } });
-      return "stale";
+      return { result: "stale" as const, prevStatus: cur.status, saved: null };
     }
     const gross = o.items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0);
     const data = { packId: o.packId, status: o.status, statusDetail: o.statusDetail, shippingId: o.shippingId, tags: o.tags,
@@ -176,7 +185,8 @@ export async function upsertMirrorOrder(channelId: string, o: ExternalOrderFull,
       await tx.marketplaceOrderItem.create({ data: { marketplaceOrderId: row.id, externalItemId: it.externalItemId, externalVariationId: it.externalVariationId,
         sellerSku: it.sellerSku, title: it.title, quantity: it.quantity, unitPriceCents: it.unitPriceCents, saleFeeCents: it.saleFeeCents, variantId: variant?.id ?? null } });
     }
-    return cur ? "updated" : "created";
+    return { result: (cur ? "updated" : "created") as "updated" | "created", prevStatus: cur?.status ?? null,
+      saved: { id: row.id, externalOrderId: row.externalOrderId, packId: row.packId, status: row.status, paidAt: row.paidAt, orderedAt: row.orderedAt } };
   });
 }
 
