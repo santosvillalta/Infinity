@@ -43,6 +43,7 @@ export class MlHttp {
   async json(res: Response): Promise<unknown> {
     if (res.status === 401) throw new ChannelError("token_expired", "Autorização recusada pelo Mercado Livre: reconecte a conta.");
     if (res.status === 403) throw new ChannelError("unauthorized", "Sem permissão para este recurso no Mercado Livre.");
+    if (res.status === 404) throw new ChannelError("not_found", "Recurso não encontrado no Mercado Livre.");
     if (res.status === 429) throw new ChannelError("rate_limited", "Limite de requisições do Mercado Livre atingido. Tente em instantes.", retryAfterSeconds(res.headers?.get?.("retry-after")));
     if (res.status >= 500) throw new ChannelError("unavailable", "Mercado Livre indisponível no momento.");
     // 206 + X-Content-Missing = resposta PARCIAL (§4.4): nunca gravar meia verdade — lido de novo depois

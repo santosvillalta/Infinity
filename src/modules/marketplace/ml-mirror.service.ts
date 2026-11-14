@@ -21,6 +21,8 @@ import { assertExpectedMercadoLivreAccount, getMercadoLivreConnection, mercadoLi
 
 const C = channelsConfig.mercadoLivre;
 /** estados em que o pedido ainda pode mudar: relidos por `GET /orders/{id}` (a busca esconde os cancelados — §4.4) */
+/** r228 M-1: falhas do CANAL (param o tick e gravam espera); o resto é problema de um recurso só */
+const TRANSIENT = ["rate_limited", "timeout", "unavailable", "token_expired", "reconnect_required", "not_configured"];
 export const ML_OPEN_ORDER_STATUSES = ["confirmed", "payment_required", "payment_in_process", "partially_paid", "paid", "partially_refunded", "pending_cancel"];
 
 let mirrorOverride: ListingMirrorReader | null = null;
@@ -161,7 +163,8 @@ export async function upsertMirrorOrder(channelId: string, o: ExternalOrderFull,
     const data = { packId: o.packId, status: o.status, statusDetail: o.statusDetail, shippingId: o.shippingId, tags: o.tags,
       // LGPD §5.7: lista fechada
       buyerRef: (o.buyer ? { id: o.buyer.id, nickname: o.buyer.nickname } : Prisma.DbNull) as Prisma.InputJsonValue,
-      itemsGrossCents: o.items.length ? gross : null,
+      // r228 M-3: item incompleto ⇒ total DESCONHECIDO (null), nunca a soma só dos itens que vieram (§5.8 regra 1)
+      itemsGrossCents: o.items.length && !o.itemsIncomplete ? gross : null,
       orderedAt: o.orderedAt, paidAt: o.status === "paid" ? (o.closedAt ?? cur?.paidAt ?? null) : (cur?.paidAt ?? null),
       externalUpdatedAt: o.updatedAt, lastFetchedAt: now };
     const row = cur ? await tx.marketplaceOrder.update({ where: { id: cur.id }, data })
@@ -190,11 +193,17 @@ export async function pollOrdersTick(o: { now?: Date; maxMs?: number; reread?: n
   const st = await db.marketplaceSyncState.findUnique({ where: { channelId } });
   const integ = await db.integration.findUnique({ where: { provider: ML_PROVIDER }, select: { accountInfo: true } });
   const connectedAt = (() => { const v = (integ?.accountInfo as { connectedAt?: unknown } | null)?.connectedAt; const d = typeof v === "string" ? new Date(v) : null; return d && Number.isFinite(d.getTime()) ? d : null; })();
+  // r228 M-2: uma busca que não terminou num tick CONTINUA no próximo (mesmo `from`, offset salvo); o cursor só vira base de uma busca
+  // nova quando a anterior chegou ao fim — senão uma venda de uma página não lida poderia ficar para trás do cursor e sumir
+  const pending = st?.ordersFrom ?? null;
   const base = st?.ordersCursor ?? connectedAt ?? new Date(now.getTime() - 86_400_000);
-  const from = new Date(base.getTime() - 15 * 60_000);
+  const from = pending ?? new Date(base.getTime() - 15 * 60_000);
   let created = 0, updated = 0, stale = 0, reread = 0, rereadFailed = 0; let maxUpdated = st?.ordersCursor ?? null;
+  let offset = pending ? st?.ordersOffset ?? 0 : 0; let searchDone = false;
+  const savePending = () => db.marketplaceSyncState.upsert({ where: { channelId },
+    update: searchDone ? { ordersCursor: maxUpdated, ordersFrom: null, ordersOffset: null } : { ordersCursor: maxUpdated, ordersFrom: from, ordersOffset: offset },
+    create: { channelId, ordersCursor: maxUpdated, ...(searchDone ? {} : { ordersFrom: from, ordersOffset: offset }) } });
   try {
-    let offset = 0;
     for (let pages = 0; pages < 20; pages++) {
       if (Date.now() - started > maxMs) break;
       const page = await reader.searchOrders({ updatedFrom: from, offset });
@@ -203,7 +212,7 @@ export async function pollOrdersTick(o: { now?: Date; maxMs?: number; reread?: n
         if (r === "created") created += 1; else if (r === "updated") updated += 1; else stale += 1;
         if (!maxUpdated || ord.updatedAt > maxUpdated) maxUpdated = ord.updatedAt;
       }
-      if (page.nextOffset == null) break;
+      if (page.nextOffset == null) { searchDone = true; break; }
       offset = page.nextOffset;
     }
     // releitura dos abertos mais antigos de conferir (cancelamento só aparece assim)
@@ -214,18 +223,20 @@ export async function pollOrdersTick(o: { now?: Date; maxMs?: number; reread?: n
         const r = await upsertMirrorOrder(channelId, await reader.getOrder(x.externalOrderId), now);
         reread += 1; if (r === "updated") updated += 1;
       } catch (e) {
-        // resposta inválida de UM pedido: não trava os outros — vai para o fim da fila (o estado gravado continua o último conhecido)
-        if (!(e instanceof ChannelError) || e.kind !== "invalid_response") throw e;
+        // r228 M-1: problema de UM pedido (404, 403, resposta inválida) não trava os outros — vai para o fim da fila (o estado gravado
+        // continua o último conhecido). Só falha do CANAL (limite, fora do ar, tempo, autorização) para o tick e grava a espera
+        if (!(e instanceof ChannelError) || TRANSIENT.includes(e.kind)) throw e;
         rereadFailed += 1;
         await db.marketplaceOrder.updateMany({ where: { channelId, externalOrderId: x.externalOrderId }, data: { lastFetchedAt: now } });
       }
     }
-    await db.marketplaceSyncState.upsert({ where: { channelId }, update: { ordersCursor: maxUpdated, lastOrdersPollAt: now }, create: { channelId, ordersCursor: maxUpdated, lastOrdersPollAt: now } });
+    await savePending();
+    await db.marketplaceSyncState.update({ where: { channelId }, data: { lastOrdersPollAt: now } });
     await recordSuccess(channelId, now);
     return { created, updated, stale, reread, rereadFailed };
   } catch (e) {
     // o cursor só avança com o que foi gravado: nada se perde, o próximo tick repete a janela
-    if (maxUpdated) await db.marketplaceSyncState.upsert({ where: { channelId }, update: { ordersCursor: maxUpdated }, create: { channelId, ordersCursor: maxUpdated } });
+    await savePending();
     const wait = await recordFailure(channelId, e, now);
     return { error: e instanceof ChannelError ? e.kind : "unexpected", retryInSeconds: wait, created, updated };
   }

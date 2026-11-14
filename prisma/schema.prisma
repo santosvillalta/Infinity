@@ -2657,6 +2657,9 @@ model MarketplaceSyncState {
   lastMissedFeedsAt DateTime?    @map("last_missed_feeds_at") @db.Timestamptz
   nextAttemptAt     DateTime?    @map("next_attempt_at") @db.Timestamptz
   lastError         String?      @map("last_error")
+  /// r228 M-2: busca de pedidos pendente (continua no próximo tick)
+  ordersFrom        DateTime?    @map("orders_from") @db.Timestamptz
+  ordersOffset      Int?         @map("orders_offset")
   channel           SalesChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@map("marketplace_sync_state")
