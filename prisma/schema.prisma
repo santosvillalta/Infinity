@@ -2482,7 +2482,7 @@ model ProductReview {
 }
 
 /// CONVITE PARA AVALIAR (R-218): quem pediu para NÃO receber pedidos de avaliação. Só o HMAC do e-mail normalizado (nunca o e-mail). O CHECK do formato
-/// está no SQL da migration 20261112100000_review_invites (o Prisma não o enxerga).
+/// está no SQL da migration 20261112130000_review_invites (o Prisma não o enxerga).
 model ReviewInviteOptout {
   emailHash String   @id @map("email_hash")
   createdAt DateTime @map("created_at") @db.Timestamptz

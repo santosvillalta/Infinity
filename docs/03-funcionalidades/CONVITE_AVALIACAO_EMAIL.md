@@ -41,7 +41,7 @@ confirmado, a vê em "Avaliações").
 - **Código:** `reviews.service.ts` (elegibilidade do convite, job, avaliar por link), `review-notices.ts` (e-mail), novos `review-invite-model.ts`
   (regras puras), `review-invite-token.ts` (token), `email-layout.ts` (botão por item — opcional, os outros e-mails não mudam), páginas
   `/avaliar/[token]` e `/avaliar/nao-quero/[token]`, painel Avaliações (interruptor e contadores), `config/product-feedback.ts`.
-- **Banco (migration aditiva `20261112100000_review_invites`):** 2 tabelas novas, sem coluna nova em tabela existente.
+- **Banco (migration aditiva `20261112130000_review_invites`):** 2 tabelas novas, sem coluna nova em tabela existente.
   `review_invite_optouts(email_hash PK, created_at)` e `product_review_invite_uses(order_id, product_id PK, review_id, used_at)`.
 - **Dinheiro, estoque, pedido, pagamento, estorno:** nenhum é lido para escrever; o convite só **lê** o pedido. Não muda status.
 - **Acesso:** abre uma porta nova (avaliar por link). O que ela dá: criar UMA avaliação de um produto de um pedido entregue, nada mais. Não abre pedido,
@@ -61,7 +61,7 @@ confirmado, a vê em "Avaliações").
 | Provedor de e-mail fora | a fila tenta de novo (como os outros e-mails); nunca marca como enviado. |
 | Interruptor desligado entre enfileirar e enviar | não envia (checado de novo no envio). |
 | Dono liga o interruptor com pedidos antigos | só entram entregas posteriores a `since`; pedidos antigos nunca recebem. |
-| Descadastro: link adulterado / de pedido inexistente | resposta igual (não revela se o e-mail existe); nada gravado. |
+| Descadastro: link adulterado / de pedido inexistente | nada gravado; a página diz "este link não é válido" (não há campo de e-mail: nada revela se um e-mail existe — o link só vale com a assinatura do servidor). |
 | Descadastro depois do enfileirar, antes do envio | o envio relê e não manda. |
 | Acesso de outra pessoa | o token traz o pedido+produto assinados; sem a assinatura nada abre. O link encaminhado vale 1 vez, 1 produto, 30 dias (mesma confiança do link de "esqueci a senha" por e-mail). |
 | Rastreio: scanner de e-mail abre os links | "Avaliar" só abre a tela (não grava); o descadastro grava, que é o lado seguro. |
@@ -72,7 +72,7 @@ confirmado, a vê em "Avaliações").
    vencer (30 dias), enquanto as avaliações estiverem ligadas; desligar as avaliações os fecha também.
 2. Reverter o código (`git revert` do merge + deploy). **Atenção:** o convite antigo (D-7) volta a existir e **não conhece o descadastro**; por
    isso, antes de reverter o código, deixe as avaliações desligadas (ou o convite antigo voltará a escrever para quem pediu para sair).
-3. Se quiser tirar as tabelas: `docs/rollback/20261112100000_review_invites.down.sql` (aditiva: só derruba as duas tabelas). A lista de descadastro
+3. Se quiser tirar as tabelas: `docs/rollback/20261112130000_review_invites.down.sql` (aditiva: só derruba as duas tabelas). A lista de descadastro
    **se perde**; as avaliações já criadas por link continuam (são linhas de `product_reviews`). Ensaiado em banco `_test` descartável:
    `docs/evidence/convite-avaliacao-email/rollback.log`.
 

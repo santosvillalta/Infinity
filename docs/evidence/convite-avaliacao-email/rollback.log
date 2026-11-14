@@ -345,3 +345,4 @@ The provided database string is invalid. relative URL without a base in database
   [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`)
 exit=2 (0 = sem diferença)
 -- (o diff acima é só 'default gen_random_uuid()' de tabelas antigas, preexistente na main; nenhuma linha cita as tabelas deste PR)
+-- (migration renomeada de 20261112100000 para 20261112130000 em 14/11: os PRs #227-#229 do Arq 37 usam 20261112100000/110000/120000; o ensaio acima foi feito com o nome antigo, o conteúdo é o mesmo)

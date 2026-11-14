@@ -3,7 +3,7 @@
 --  * review_invite_optouts: quem pediu para NÃO receber pedidos de avaliação. Guarda só o HMAC do e-mail normalizado (nunca o e-mail).
 --  * product_review_invite_uses: o link de avaliar vale UMA vez por (pedido, produto). A linha nasce na MESMA transação da avaliação
 --    e fica mesmo se a avaliação for apagada depois (o link continua gasto).
--- Rollback: docs/rollback/20261112100000_review_invites.down.sql.
+-- Rollback: docs/rollback/20261112130000_review_invites.down.sql.
 CREATE TABLE "review_invite_optouts" (
   "email_hash" TEXT NOT NULL,
   "created_at" TIMESTAMPTZ NOT NULL,
