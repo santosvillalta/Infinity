@@ -2,24 +2,35 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
-import { connectMercadoLivre, disconnectMercadoLivre, syncListings, previewOrdersFromApi } from "@/modules/marketplace/marketplace.service";
+import { requireStepUp } from "@/modules/auth/step-up";
+import { disconnectMercadoLivre, previewOrdersFromApi } from "@/modules/marketplace/marketplace.service";
+import { readMercadoLivreNow } from "@/modules/marketplace/ml-mirror.service";
+import { setMlSaleNotices } from "@/modules/marketplace/ml-sale-notices.service";
+import { startMercadoLivreConnect } from "@/modules/marketplace/ml-connection.service";
 import { ChannelError } from "@/modules/marketplace/ports/sales-channel";
 
 const done = (r: { error?: string }, extra = "") => { revalidatePath("/admin/integracoes"); redirect(`/admin/integracoes${r.error ? `?erro=${encodeURIComponent(r.error)}` : `?ok=1${extra}`}`); };
 
-/** Conecta a conta com o token obtido no OAuth do Mercado Livre. O token nunca volta para a tela. */
+/**
+ * "Conectar com o Mercado Livre" (E1-a, R-161): pede o 2FA (`ml.connect`), cria o `state`/PKCE de uso único e leva ao site do ML.
+ * Nenhum token passa pela tela: a volta é a rota /api/integrations/mercadolivre/callback.
+ */
 export async function connectAction(fd: FormData) {
-  done(await runAdminAction(async (u) => {
-    await connectMercadoLivre(u, { accessToken: String(fd.get("accessToken") ?? "").trim(), refreshToken: String(fd.get("refreshToken") ?? "").trim() || null });
-  }));
+  let url: string | null = null;
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "ml.connect"); url = (await startMercadoLivreConnect(u)).url; });
+  if (r.error || !url) done(r.error ? r : { error: "Não foi possível começar a conexão." });
+  redirect(url!);
 }
 export async function disconnectAction() {
-  done(await runAdminAction(async (u) => { await disconnectMercadoLivre(u); }));
+  done(await runAdminAction(async (u) => { await disconnectMercadoLivre(u); }), "&ml=disconnected");
 }
-export async function syncListingsAction() {
-  done(await runAdminAction(async (u) => {
-    try { await syncListings(u); } catch (e) { if (e instanceof ChannelError) throw new Error(e.message); throw e; }
-  }));
+/** E1-b: "Ler agora" — um tick do espelho de anúncios e de vendas (as mesmas regras do worker-ml; só LÊ o ML). */
+export async function readNowAction() {
+  done(await runAdminAction(async (u) => { await readMercadoLivreNow(u); }), "&lido=1");
+}
+/** PR D: liga/desliga o e-mail ao dono a cada venda nova no ML (pedido do dono). */
+export async function saleNoticesAction(fd: FormData) {
+  done(await runAdminAction(async (u) => { await setMlSaleNotices(u, fd.get("on") === "1"); }), "&avisos=1");
 }
 /** Lê pedidos e gera a PRÉVIA no fluxo de importação (Etapa 18); a confirmação é lá. */
 export async function readOrdersAction(fd: FormData) {

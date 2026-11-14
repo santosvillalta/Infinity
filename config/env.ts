@@ -33,6 +33,14 @@ export const envSchema = z.object({
   S3_PUBLIC_URL: optional,
   ML_CLIENT_ID: optional,
   ML_CLIENT_SECRET: optional,
+  /**
+   * Mercado Livre, Etapa 1 (docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md §5.1, R-159): número da conta da LOJA no ML. Com ele,
+   * "Conectar" só aceita essa conta; sem ele (só na 1ª conexão) aceita e avisa "conta esperada não definida". Não é segredo, mas vem
+   * pelo `infinity-segredo`. Só dígitos; valor malformado = ausente (não derruba a loja; a prontidão avisa).
+   */
+  ML_EXPECTED_USER_ID: z.preprocess((v) => { const x = String(v ?? "").trim(); return /^\d{1,20}$/.test(x) ? x : undefined; }, z.string().optional()),
+  /** "real" (Mercado Livre) ou "fixture" (conta e anúncios FICTÍCIOS de TESTE para E2E e capturas — recusado em produção; prontidão acusa). */
+  ML_CHANNEL_MODE: z.preprocess((v) => (String(v ?? "").trim().toLowerCase() === "fixture" ? "fixture" : "real"), z.enum(["real", "fixture"])),
   /** IA para interpretar insights (23D.2): "none" (padrão) ou "anthropic". Chave só no servidor. */
   AI_PROVIDER: z.enum(["none", "anthropic"]).default("none"),
   AI_MODEL: optional,

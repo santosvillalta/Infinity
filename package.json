@@ -25,6 +25,7 @@
     "db:migrate:status": "prisma migrate status",
     "jobs:run": "tsx --tsconfig tsconfig.json src/jobs/runner.ts",
     "jobs:once": "tsx --tsconfig tsconfig.json src/jobs/runner.ts --once",
+    "jobs:ml": "tsx --tsconfig tsconfig.json src/jobs/ml-runner.ts",
     "ops:readiness": "tsx --tsconfig tsconfig.json scripts/ops/readiness.ts",
     "ops:unlock-codes": "tsx --tsconfig tsconfig.json scripts/ops/unlock-access-codes.ts",
     "ops:admin-reset-2fa": "tsx --tsconfig tsconfig.json scripts/ops/admin-reset-2fa.ts",

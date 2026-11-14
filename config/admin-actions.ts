@@ -423,10 +423,16 @@ export const ADMIN_ACTIONS = {
     customer: "Preços e dados voltam ao que eram antes da planilha; o que alguém mudou depois fica como está.",
     operation: "O estoque recebe o movimento inverso da contagem; produto novo é arquivado; opção criada é desativada.",
     money: "Preço e custo voltam aos anteriores (o custo ganha vigência nova; vendas feitas no meio mantêm o custo delas).", permission: "products.write" },
-  "ml.connect": { label: "Conectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Desconecte quando quiser.",
-    customer: "Nada.", operation: "A loja passa a ler anúncios e pedidos do Mercado Livre com esta conta (token guardado cifrado; só leitura — nada é escrito no canal).", money: "Nenhum.", permission: "integrations.write" },
-  "ml.disconnect": { label: "Desconectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Conecte de novo com um token válido.",
-    customer: "Nada.", operation: "A leitura de anúncios e pedidos para; nada já importado é apagado.", money: "Nenhum.", permission: "integrations.write" },
+  // Mercado Livre E1-a (MERCADO_LIVRE_INTEGRACAO.md §5.1 e §5.6): conectar pede o 2FA (autoriza uma conta externa a ser lida pela loja)
+  "ml.connect": { stepUp: true, label: "Conectar com o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Desconecte quando quiser e remova o acesso do aplicativo no site do Mercado Livre.",
+    customer: "Nada.", operation: "Abre o site do Mercado Livre para você autorizar a conta DA LOJA. Na volta, a loja confere a conta (Brasil e, se definida, a conta esperada) e passa a LER anúncios e vendas — nada é escrito no Mercado Livre. A autorização fica guardada cifrada no servidor.", money: "Nenhum. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre/Mercado Pago.", permission: "integrations.write" },
+  "ml.disconnect": { label: "Desconectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Clique em Conectar com o Mercado Livre de novo.",
+    customer: "Nada.", operation: "Apaga a autorização guardada na loja e a leitura de anúncios e vendas para; nada já lido ou importado é apagado. Para cortar de vez, remova também o acesso do aplicativo no site do Mercado Livre.", money: "Nenhum.", permission: "integrations.write",
+    stepUpExempt: "Desligar é o lado seguro: só apaga a autorização local, nada lê, escreve ou libera." },
+  // PR D (MERCADO_LIVRE_INTEGRACAO.md §22): e-mail ao dono a cada venda nova no ML (pedido do dono, 12/11/2026) — LIGADO por padrão
+  "ml.sale_notices": { label: "Avisos de venda do Mercado Livre por e-mail", cls: "safe_reversible", reversibility: "reversible", undo: "Ligue ou desligue de novo quando quiser.",
+    customer: "Nada.", operation: "Liga ou desliga o e-mail ao dono a cada venda nova no Mercado Livre (vai para o e-mail de avisos da Empresa). Não muda o destino do e-mail.", money: "Nenhum.", permission: "integrations.write",
+    stepUpExempt: "Só liga/desliga um aviso interno ao dono, para o e-mail que já está em Empresa (trocar o e-mail continua pedindo o código)." },
   // ------------------------------------------------------------------ cupons (coupons-admin.service — docs/03-funcionalidades/CUPONS_PAINEL.md)
   "coupon.save": { stepUp: true, label: "Salvar cupom", cls: "financial", reversibility: "reversible_until",
     undo: "Edite de novo ou pause o cupom. Pedidos já feitos com o cupom mantêm o desconto que tiveram (isso não volta). Cupom nunca é apagado.",

@@ -1,83 +1,98 @@
 /**
- * Mercado Livre — adapter SOMENTE LEITURA (Etapa 20).
- * Endpoints oficiais usados: `POST /oauth/token` (refresh), `GET /users/me`,
+ * Mercado Livre — adapter SOMENTE LEITURA (Etapa 20; Etapa 1 do plano MERCADO_LIVRE_INTEGRACAO.md).
+ * Endpoints oficiais usados: `POST /oauth/token` (refresh, pela porta `ChannelAuth`), `GET /users/me`,
  * `GET /users/{id}/items/search`, `GET /items?ids=`, `GET /orders/search`.
  * Nenhum método de escrita existe aqui: não há PUT/POST/DELETE em itens, preços, estoque ou pedidos.
  * Sem credenciais, `isConfigured()` é false e nada é chamado — a integração fica "não configurada",
  * nunca simulada como conectada.
+ * R-158 (E1-a): a renovação do token só acontece DENTRO de `store.withRefreshLock` (trava única entre processos), relendo o token
+ * sob a trava; `invalid_grant` ⇒ "Reconectar", sem laço. A conta vem do token guardado (sem `/users/me` a cada página — §5.4).
  */
 import { env } from "@config/env";
+import { channelsConfig } from "@config/channels";
 import { ChannelError, type ChannelAccount, type ExternalListing, type ExternalOrder, type Page, type SalesChannelReader } from "@/modules/marketplace/ports/sales-channel";
+import type { ChannelAuth, ChannelTokens, ChannelTokenStore, RateGate } from "@/modules/marketplace/ports/channel-auth";
+import { MlHttp } from "./mercadolivre-http";
+import { MercadoLivreAuth } from "./mercadolivre-auth";
+import { mapBulk, mapOrder } from "./mercadolivre-mappers";
+import type { BulkResult, ExternalOrderFull, ListingMirrorReader, ScanCursor } from "@/modules/marketplace/ports/listing-mirror";
 
-const API = "https://api.mercadolibre.com";
-const TIMEOUT_MS = 8000;
+const BULK_MAX = 20;          // tamanho do lote em /items/bulk (máximo não publicado — §5.4: começar com 20)
+const OFFSET_MAX = 1000;      // acima disto, só scan (§4.5)
+const validIds = (v: unknown) => (Array.isArray(v) ? v.filter((i): i is string => typeof i === "string" && /^[A-Z]{3}\d{1,15}$/.test(i)) : []);
 
-export type MlTokens = { accessToken: string; refreshToken: string | null; expiresAt: string | null; userId?: string | null };
-export type TokenStore = { load(): Promise<MlTokens | null>; save(tokens: MlTokens): Promise<void> };
+/** @deprecated nome antigo — use `ChannelTokens` da porta */
+export type MlTokens = ChannelTokens;
+export type TokenStore = ChannelTokenStore;
 
 type ItemsSearch = { results?: string[]; paging?: { total?: number; offset?: number; limit?: number } };
-type MlItem = { id?: string; title?: string; seller_custom_field?: string | null; price?: number; original_price?: number | null; available_quantity?: number; status?: string; permalink?: string; attributes?: { id?: string; value_name?: string }[] };
 type MlOrder = { id?: number | string; date_created?: string; status?: string;
   order_items?: { item?: { id?: string; title?: string; seller_sku?: string | null; seller_custom_field?: string | null }; quantity?: number; unit_price?: number; sale_fee?: number }[];
   payments?: { shipping_cost?: number }[]; shipping?: { cost?: number } };
 
 const cents = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) : 0);
 
-export class MercadoLivreChannel implements SalesChannelReader {
+export class MercadoLivreChannel implements SalesChannelReader, ListingMirrorReader {
   id = "mercado_livre";
+  private readonly http: MlHttp;
+  private readonly auth: ChannelAuth;
   constructor(
-    private readonly store: TokenStore,
+    private readonly store: ChannelTokenStore,
     private readonly clientId = env.ML_CLIENT_ID,
     private readonly clientSecret = env.ML_CLIENT_SECRET,
-    private readonly fetchImpl: typeof fetch = fetch,
-  ) {}
+    fetchImpl: typeof fetch = fetch,
+    rate: RateGate | null = null,
+    auth?: ChannelAuth,
+  ) {
+    this.http = new MlHttp(fetchImpl, rate);
+    this.auth = auth ?? new MercadoLivreAuth(clientId, clientSecret, fetchImpl, rate);
+  }
 
   isConfigured() { return !!(this.clientId && this.clientSecret); }
 
-  /** Token válido: renova pelo refresh_token quando expirado. Segredos nunca saem daqui. */
-  private async accessToken(): Promise<string> {
+  private static fresh(t: ChannelTokens | null): boolean {
+    const ahead = channelsConfig.mercadoLivre.refreshAheadMinutes * 60_000;
+    return !!t?.accessToken && !!t.expiresAt && new Date(t.expiresAt).getTime() - ahead > Date.now();
+  }
+
+  /**
+   * Token válido. Vencendo (ou a vencer em menos de `refreshAheadMinutes`): renova SOB A TRAVA — relê dentro dela; se outro processo
+   * já renovou, usa o novo e não chama o ML (R-158). O token novo é gravado antes de ser usado. Segredos nunca saem daqui.
+   */
+  private async tokens(): Promise<ChannelTokens> {
     if (!this.isConfigured()) throw new ChannelError("not_configured", "Mercado Livre não configurado.");
-    const tokens = await this.store.load();
-    if (!tokens?.accessToken) throw new ChannelError("not_configured", "Conta do Mercado Livre não conectada.");
-    const expired = tokens.expiresAt ? new Date(tokens.expiresAt).getTime() - 60_000 <= Date.now() : false;
-    if (!expired) return tokens.accessToken;
-    if (!tokens.refreshToken) throw new ChannelError("token_expired", "Token expirado e sem refresh token: reconecte a conta.");
-    const body = new URLSearchParams({ grant_type: "refresh_token", client_id: this.clientId!, client_secret: this.clientSecret!, refresh_token: tokens.refreshToken });
-    const res = await this.raw(`${API}/oauth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body });
-    const json = (await this.json(res)) as { access_token?: string; refresh_token?: string; expires_in?: number; user_id?: number };
-    if (!json.access_token) throw new ChannelError("token_expired", "Não foi possível renovar o token: reconecte a conta.");
-    const renewed: MlTokens = { accessToken: json.access_token, refreshToken: json.refresh_token ?? tokens.refreshToken,
-      expiresAt: new Date(Date.now() + (json.expires_in ?? 21600) * 1000).toISOString(), userId: json.user_id ? String(json.user_id) : tokens.userId ?? null };
-    await this.store.save(renewed);
-    return renewed.accessToken;
-  }
-
-  private async raw(url: string, init: RequestInit): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-      return await this.fetchImpl(url, { ...init, signal: controller.signal });
-    } catch {
-      throw new ChannelError("timeout", "O Mercado Livre não respondeu a tempo.");
-    } finally { clearTimeout(timer); }
-  }
-
-  private async json(res: Response): Promise<unknown> {
-    if (res.status === 401) throw new ChannelError("token_expired", "Autorização recusada pelo Mercado Livre: reconecte a conta.");
-    if (res.status === 403) throw new ChannelError("unauthorized", "Sem permissão para este recurso no Mercado Livre.");
-    if (res.status === 429) throw new ChannelError("rate_limited", "Limite de requisições do Mercado Livre atingido. Tente em instantes.", Number(res.headers?.get?.("retry-after") ?? 60));
-    if (res.status >= 500) throw new ChannelError("unavailable", "Mercado Livre indisponível no momento.");
-    let data: unknown;
-    try { data = await res.json(); } catch { throw new ChannelError("invalid_response", "Resposta inválida do Mercado Livre."); }
-    if (!res.ok) throw new ChannelError("unavailable", "Falha na leitura do Mercado Livre.");
-    if (data === null || typeof data !== "object") throw new ChannelError("invalid_response", "Resposta inválida do Mercado Livre.");
-    return data;
+    const cached = await this.store.load();
+    if (!cached?.accessToken) throw new ChannelError("not_configured", "Conta do Mercado Livre não conectada.");
+    if (MercadoLivreChannel.fresh(cached)) return cached;
+    return this.store.withRefreshLock(async (current, save) => {
+      if (!current?.accessToken) throw new ChannelError("not_configured", "Conta do Mercado Livre não conectada.");
+      if (MercadoLivreChannel.fresh(current)) return current;                       // outro processo já renovou
+      if (!current.refreshToken) {
+        // r227 M-2: sem refresh não há como continuar — "Reconectar" visível + alerta (nunca um "Conectado" que só falha)
+        await this.store.markReconnectRequired?.("no_refresh_token");
+        throw new ChannelError("reconnect_required", "Token vencido e sem renovação: conecte a conta de novo (o app do ML precisa da permissão offline_access).");
+      }
+      try {
+        const renewed = await this.auth.refresh(current.refreshToken);
+        const next = { ...renewed, userId: renewed.userId ?? current.userId ?? null };
+        await save(next);
+        return next;
+      } catch (e) {
+        if (e instanceof ChannelError && e.kind === "reconnect_required") await this.store.markReconnectRequired?.("refresh_invalid_grant");
+        throw e;
+      }
+    });
   }
 
   private async get(path: string): Promise<unknown> {
-    const token = await this.accessToken();
-    const res = await this.raw(`${API}${path}`, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-    return this.json(res);
+    return this.http.get(path, (await this.tokens()).accessToken);
+  }
+
+  /** id da conta: o guardado com o token; só sem ele pergunta ao ML (uma vez por chamada, não por página). */
+  private async accountId(): Promise<string> {
+    const t = await this.tokens();
+    if (t.userId && /^\d{1,20}$/.test(t.userId)) return t.userId;
+    return (await this.getAccount()).id;
   }
 
   async getAccount(): Promise<ChannelAccount> {
@@ -86,36 +101,83 @@ export class MercadoLivreChannel implements SalesChannelReader {
     return { id: String(me.id), nickname: me.nickname ?? null, siteId: me.site_id ?? null, email: me.email ?? null };
   }
 
-  /** Anúncios: busca ids paginados e depois os detalhes em lote (`/items?ids=`). */
+  /**
+   * Anúncios (leitura antiga do botão "Atualizar anúncios"): ids paginados e detalhes por `/items/bulk` (R-171: o `/items?ids=` está em
+   * descontinuação); SKU = atributo `SELLER_SKU` com reserva em `seller_custom_field`.
+   */
   async listListings(offset = 0, limit = 50): Promise<Page<ExternalListing>> {
-    const account = await this.getAccount();
-    const search = (await this.get(`/users/${account.id}/items/search?offset=${offset}&limit=${limit}`)) as ItemsSearch;
-    const ids = Array.isArray(search.results) ? search.results.filter((i) => typeof i === "string") : [];
-    const total = typeof search.paging?.total === "number" ? search.paging.total : null;
+    const { ids, total, next } = await this.listListingIds({ mode: "offset", offset }, Math.min(limit, 100));
     if (ids.length === 0) return { items: [], total, nextOffset: null };
-    const detalhes = (await this.get(`/items?ids=${ids.join(",")}`)) as unknown;
-    const lista = Array.isArray(detalhes) ? (detalhes as { code?: number; body?: MlItem }[]) : [];
-    const items: ExternalListing[] = lista.filter((d) => d?.body?.id).map((d) => {
-      const b = d.body!;
-      const gtin = b.attributes?.find((a) => a.id === "GTIN")?.value_name ?? null;
-      void gtin; // GTIN não entra em produto automaticamente (nenhum dado é criado por inferência)
-      return {
-        externalId: String(b.id), title: b.title ?? "", sku: b.seller_custom_field ?? null,
-        priceCents: typeof b.price === "number" ? cents(b.price) : null,
-        promoPriceCents: typeof b.original_price === "number" && typeof b.price === "number" && b.original_price > b.price ? cents(b.price) : null,
-        availableQuantity: typeof b.available_quantity === "number" ? b.available_quantity : null,
-        status: b.status ?? null, permalink: b.permalink ?? null, raw: b,
-      };
-    });
-    const nextOffset = total != null && offset + limit < total ? offset + limit : ids.length === limit ? offset + limit : null;
-    return { items, total, nextOffset };
+    const items: ExternalListing[] = [];
+    for (let i = 0; i < ids.length; i += BULK_MAX) {
+      const r = await this.getListings(ids.slice(i, i + BULK_MAX));
+      for (const l of r.ok) items.push({ externalId: l.externalId, title: l.title, sku: l.sellerSku ?? l.sellerCustomField, priceCents: l.priceCents,
+        promoPriceCents: l.promoPriceCents, availableQuantity: l.availableQuantity, status: l.status, permalink: l.permalink });
+    }
+    return { items, total, nextOffset: next && next.mode === "offset" ? next.offset : null };
   }
+
+  // ------------------------------------------------------------------------------------------- espelho (E1-b, porta ListingMirrorReader)
+  /** Ids dos anúncios: `offset`/`limit` (máx. 100) até 1.000; depois `search_type=scan` com `scroll_id` (§4.5). */
+  async listListingIds(cursor: ScanCursor, limit = 100): Promise<{ ids: string[]; next: ScanCursor | null; total: number | null }> {
+    const accountId = await this.accountId();
+    const lim = Math.max(1, Math.min(limit, 100));
+    if (cursor.mode === "offset" && cursor.offset + lim <= OFFSET_MAX) {
+      const r = (await this.get(`/users/${accountId}/items/search?offset=${cursor.offset}&limit=${lim}`)) as ItemsSearch;
+      const ids = validIds(r.results); const total = typeof r.paging?.total === "number" ? r.paging.total : null;
+      const end = cursor.offset + lim;
+      const next: ScanCursor | null = ids.length < lim || (total != null && end >= total) ? null : end >= OFFSET_MAX ? { mode: "scan", scrollId: null } : { mode: "offset", offset: end };
+      return { ids, next, total };
+    }
+    const scrollId = cursor.mode === "scan" ? cursor.scrollId : null;
+    const q = `search_type=scan&limit=${lim}${scrollId ? `&scroll_id=${encodeURIComponent(scrollId)}` : ""}`;
+    const r = (await this.get(`/users/${accountId}/items/search?${q}`)) as ItemsSearch & { scroll_id?: unknown };
+    const ids = validIds(r.results); const nextScroll = typeof r.scroll_id === "string" && /^[A-Za-z0-9+/=_-]{1,4000}$/.test(r.scroll_id) ? r.scroll_id : null;
+    return { ids, next: ids.length > 0 && nextScroll ? { mode: "scan", scrollId: nextScroll } : null, total: typeof r.paging?.total === "number" ? r.paging.total : null };
+  }
+
+  /** Detalhes por `/items/bulk` (até 20). Item com código ≠ 200 vai para `failed`, sem derrubar o lote. */
+  async getListings(ids: string[]): Promise<BulkResult> {
+    const ok = ids.filter((id) => /^[A-Z]{3}\d{1,15}$/.test(id)).slice(0, BULK_MAX);
+    if (ok.length === 0) return { ok: [], failed: [] };
+    return mapBulk(await this.get(`/items/bulk?ids=${ok.join(",")}`), ok);
+  }
+
+  async getOrder(externalOrderId: string): Promise<ExternalOrderFull> {
+    if (!/^\d{1,20}$/.test(externalOrderId)) throw new ChannelError("invalid_response", "Número de pedido inválido.");
+    const o = mapOrder(await this.get(`/orders/${externalOrderId}`));
+    if (!o) throw new ChannelError("invalid_response", "Resposta inválida do Mercado Livre.");
+    return o;
+  }
+
+  /** Pedidos por DATA DE ATUALIZAÇÃO (vê pagamento e cancelamento posteriores; a busca do vendedor ainda esconde os cancelados — §4.4). */
+  async searchOrders(q: { updatedFrom: Date; offset: number }): Promise<{ items: ExternalOrderFull[]; nextOffset: number | null; total: number | null }> {
+    const accountId = await this.accountId();
+    const limit = 50;
+    const data = (await this.get(`/orders/search?seller=${accountId}&order.date_last_updated.from=${encodeURIComponent(q.updatedFrom.toISOString())}&sort=date_asc&offset=${q.offset}&limit=${limit}`)) as { results?: unknown; paging?: { total?: number } };
+    const results = Array.isArray(data.results) ? data.results : [];
+    const items = results.map(mapOrder).filter((o): o is ExternalOrderFull => !!o);
+    const total = typeof data.paging?.total === "number" ? data.paging.total : null;
+    const nextOffset = results.length === limit && (total == null || q.offset + limit < total) ? q.offset + limit : null;
+    return { items, nextOffset, total };
+  }
+
+  /** Avisos que falharam (`GET /missed_feeds?app_id=`, guardados 2 dias — §4.3). Só devolve a lista crua: quem chama valida tudo. */
+  async getMissedNotifications(): Promise<unknown[]> {
+    if (!this.clientId || !/^\d{1,20}$/.test(this.clientId)) return [];
+    const r = (await this.get(`/missed_feeds?app_id=${this.clientId}`)) as { messages?: unknown; results?: unknown };
+    const list = Array.isArray(r.messages) ? r.messages : Array.isArray(r.results) ? r.results : Array.isArray(r) ? (r as unknown[]) : [];
+    return list.slice(0, 500);
+  }
+
+  /** Renova se estiver para vencer (job de manutenção da conexão — evita os "4 meses sem chamada" do §4.2). */
+  async refreshIfNeeded(): Promise<void> { await this.tokens(); }
 
   /** Pedidos pagos a partir de uma data. Paginação por offset/limit do `/orders/search`. */
   async listOrders(since: Date, offset = 0, limit = 50): Promise<Page<ExternalOrder>> {
-    const account = await this.getAccount();
+    const accountId = await this.accountId();
     const from = since.toISOString();
-    const data = (await this.get(`/orders/search?seller=${account.id}&order.date_created.from=${from}&offset=${offset}&limit=${limit}&sort=date_asc`)) as { results?: MlOrder[]; paging?: { total?: number } };
+    const data = (await this.get(`/orders/search?seller=${accountId}&order.date_created.from=${from}&offset=${offset}&limit=${limit}&sort=date_asc`)) as { results?: MlOrder[]; paging?: { total?: number } };
     const results = Array.isArray(data.results) ? data.results : [];
     const total = typeof data.paging?.total === "number" ? data.paging.total : null;
     const items: ExternalOrder[] = results.filter((o) => o?.id && o.date_created).map((o) => {

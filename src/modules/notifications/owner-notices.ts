@@ -21,7 +21,7 @@ import { storeDefaults } from "@config/store";
 
 export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
 /** `owner_product_doubt`: dúvida nova pela página do produto (enfileirada pelo Atendimento, na transação da conversa). */
-export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt", "owner_product_question"] as const;
+export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt", "owner_product_question", "owner_ml_sale", "owner_ml_sale_cancelled"] as const;
 export type OwnerTemplate = (typeof OWNER_TEMPLATES)[number];
 export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLATES as readonly string[]).includes(t);
 
@@ -125,6 +125,75 @@ export function productDoubtNoticeEmail(v: ProductDoubtView, brand?: EmailBrand)
   });
 }
 
+/**
+ * VENDA NO MERCADO LIVRE (PR D da Etapa 1 do ML — MERCADO_LIVRE_INTEGRACAO.md §22; pedido do dono de 12/11/2026). Só o que o dono precisa
+ * para separar o pacote: itens, quantidades, valor informado pelo ML, tipo de envio e o APELIDO do comprador no ML (R-166 — nada de
+ * nome, documento, telefone, e-mail ou endereço). O botão leva à tela "Vendas do Mercado Livre" no painel (o layout só aceita links do
+ * próprio site — anti-phishing); o número da venda no ML vai em texto. O dinheiro dessa venda está no Mercado Livre.
+ */
+export type MlSaleView = {
+  /** números das vendas no ML (um carrinho = vários) */ orderNumbers: string[]; packId: string | null;
+  soldAt: Date | null; buyerNickname: string | null; shipping: string | null; panelUrl: string;
+  items: { title: string; quantity: number; unitPriceCents: number; totalCents: number; storeSku: string | null }[];
+  /** null = desconhecido (nunca zero inventado) */ totalCents: number | null;
+  /** r231 M-1: algum pedido do grupo veio com item sem preço — "confira no ML" */ incomplete?: boolean;
+  /** r231 M-2: no e-mail de cancelamento, os outros pedidos do carrinho que CONTINUAM pagos */ remaining?: string[];
+};
+const hhmm = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const ML_FOOTER = `${storeDefaults.name} — aviso automático de venda no Mercado Livre. O dinheiro desta venda fica no Mercado Livre.`;
+
+export function mlSaleNoticeEmail(v: MlSaleView, brand?: EmailBrand): RenderedEmail {
+  const first = v.items[0]?.title ?? "item";
+  const more = v.items.length > 1 ? ` e mais ${v.items.length - 1}` : "";
+  return renderEmail({
+    subject: `Nova venda no Mercado Livre — ${first.slice(0, 60)}${more}${v.totalCents != null ? ` (${brl(v.totalCents)})` : " (total desconhecido)"}`,
+    title: "Nova venda no Mercado Livre", brand,
+    blocks: [
+      para(`Você vendeu no Mercado Livre${v.soldAt ? ` (${hhmm(v.soldAt)})` : ""}: ${v.packId ? `carrinho nº ${v.packId} (${v.orderNumbers.length} ${v.orderNumbers.length === 1 ? "pedido" : "pedidos"})` : `venda nº ${v.orderNumbers[0] ?? "—"}`}. O pagamento já foi aprovado pelo Mercado Livre.`),
+      ...(v.incomplete ? [para(bold("Atenção:"), " um item chegou sem preço. O total abaixo está marcado como desconhecido — confira o valor no Mercado Livre.")] : []),
+      para(bold("O que fazer agora:"), " separe e embale os itens abaixo e siga o envio pelo Mercado Livre (etiqueta, prazo e mensagens ficam lá)."),
+      { kind: "items", rows: v.items.map((i) => ({ name: i.title, option: i.storeSku ? `produto da loja: ${i.storeSku}` : "sem produto da loja ligado", qty: i.quantity,
+        unit: `${brl(i.unitPriceCents)} cada`, amount: brl(i.totalCents) })),
+        totals: [{ label: "Total dos itens", value: v.totalCents != null ? brl(v.totalCents) : "desconhecido", strong: true }] },
+      { kind: "facts", rows: [
+        { label: "Envio", value: v.shipping ?? "não informado pelo Mercado Livre" },
+        { label: "Prazo de despacho", value: "veja na venda, no Mercado Livre" },
+        { label: "Comprador", value: v.buyerNickname ? `${v.buyerNickname} (apelido no Mercado Livre)` : "não informado" },
+        { label: "No Mercado Livre", value: v.orderNumbers.map((n) => `venda nº ${n}`).join(", ") },
+      ] },
+      para(bold("Por que o comprador não aparece aqui?"), " Por segurança, nome, endereço e contato ficam só no Mercado Livre. Este e-mail leva o que você precisa para separar o pacote."),
+      para(bold("Chegaram muitas?"), " Mandamos no máximo alguns e-mails por hora; as outras vendas aparecem na tela Vendas do Mercado Livre, no painel. Para desligar este aviso: Integrações › Mercado Livre."),
+    ],
+    cta: { label: "Ver vendas do Mercado Livre no painel", href: v.panelUrl },
+    footer: ML_FOOTER,
+  });
+}
+
+/** Venda do ML cancelada DEPOIS de avisada: aviso curto para não separar o pacote à toa. */
+export function mlSaleCancelledNoticeEmail(v: Pick<MlSaleView, "orderNumbers" | "packId" | "panelUrl"> & { remaining?: string[] }, brand?: EmailBrand): RenderedEmail {
+  const order = v.orderNumbers[0] ?? "—";
+  const rest = v.remaining ?? [];
+  // r231 M-2: cancelou UM pedido de um carrinho que ainda tem outros pagos ⇒ "os outros continuam valendo" (nunca "não envie" o carrinho inteiro)
+  if (v.packId && rest.length > 0) return renderEmail({
+    subject: `Pedido cancelado no Mercado Livre — o pedido nº ${order} do carrinho nº ${v.packId}`, title: "Pedido cancelado no Mercado Livre", brand,
+    blocks: [
+      para(`O pedido nº ${order} do carrinho nº ${v.packId} foi cancelado no Mercado Livre.`),
+      para(bold("Os outros continuam valendo:"), ` ${rest.map((n) => `pedido nº ${n}`).join(", ")}. Só deixe de enviar o que era do pedido cancelado; confira os itens de cada pedido na tela de vendas.`),
+    ],
+    cta: { label: "Ver vendas do Mercado Livre no painel", href: v.panelUrl },
+    footer: ML_FOOTER,
+  });
+  return renderEmail({
+    subject: `Venda cancelada no Mercado Livre — ${v.packId ? `carrinho nº ${v.packId}` : `venda nº ${order}`}`, title: "Venda cancelada no Mercado Livre", brand,
+    blocks: [
+      para(`A ${v.packId ? `última venda paga do carrinho nº ${v.packId} (pedido nº ${order})` : `venda nº ${order}`}, que avisamos, foi cancelada no Mercado Livre.`),
+      para(bold("O que fazer agora:"), " se ainda não despachou, não envie. Devolução, estorno e mediação continuam no Mercado Livre — a loja não mexe no dinheiro dessa venda."),
+    ],
+    cta: { label: "Ver vendas do Mercado Livre no painel", href: v.panelUrl },
+    footer: ML_FOOTER,
+  });
+}
+
 /** Pergunta pública nova (PR 2): no máximo um aviso por hora; sem o texto e sem dado do cliente. */
 export function productQuestionNoticeEmail(v: { productName: string; sku: string; adminUrl: string }, brand?: EmailBrand): RenderedEmail {
   return renderEmail({
@@ -188,6 +257,13 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     return { to, mail: saleNoticeEmail({ number: String(o.number), pickupWhen, deadline, totalCents: o.totalCents, shipping: ship?.displayName ?? ship?.serviceName ?? null,
       city: addr.city ?? null, uf: addr.state ?? null, adminUrl: `${base}/admin/pedidos/${o.id}`,
       items: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, photoUrl: abs(toThumb(i.product).url) })) }, brand) };
+  }
+  if (template === "owner_ml_sale" || template === "owner_ml_sale_cancelled") {
+    // import tardio: o espelho do ML é do módulo marketplace (montado na hora do envio, com o carrinho inteiro)
+    const { loadMlSaleView } = await import("@/modules/marketplace/ml-sale-notices.service");
+    const v = await loadMlSaleView(entityId, template === "owner_ml_sale" ? "sale" : "cancelled");
+    if (!v) return { error: "entity_missing" };
+    return { to, mail: template === "owner_ml_sale" ? mlSaleNoticeEmail(v, brand) : mlSaleCancelledNoticeEmail(v, brand) };
   }
   if (template === "owner_product_question") {
     const q = await db.productQuestion.findUnique({ where: { id: entityId }, select: { product: { select: { name: true, sku: true } } } });

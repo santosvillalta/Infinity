@@ -46,6 +46,7 @@ aplicativo" e um teste estático exige que toda server action ligada a essas cha
 | Pacotes da manutenção (24/10; texto que vira compromisso na loja, como a política) | `store.maintenance_plans` | `pacotes/saveMaintenancePlansAction` |
 | Cupons (08/11, Arq 34 — `docs/03-funcionalidades/CUPONS_PAINEL.md`; desconto no carrinho = dinheiro). Pausar (`coupon.pause`) é isento: só tira desconto | `coupon.save`, `coupon.resume` | `cupons/createCouponAction`, `cupons/updateCouponAction`, `cupons/resumeCouponAction` |
 | Retirada expressa: gerar código novo (destrava a entrega da peça; a conferência do código em si é isenta: `order.pickup_collect`, com o motivo no catálogo) e configuração (liga/desliga muda o que a loja promete) | `order.pickup_code_reset`, `shipping.pickup_express` | `pedidos/resetPickupCodeAction`, `frete/savePickupExpressAction` |
+| Conectar com o Mercado Livre (12/11, Arq 37 — `docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md` §5.6 e §19; autoriza uma conta externa a ser lida pela loja). Desconectar é isento: só apaga a autorização local | `ml.connect` | `integracoes/connectAction` |
 | Usuários e papéis | `access.user_create`, `access.password_reset`, `access.roles`, `access.deactivate`, `access.reactivate`, `access.mfa_reset` (novo) | `usuarios/*` |
 | A própria segurança | `access.recovery_regenerate`, `access.mfa_change` (novos) | `seguranca/*` (trocar de celular e gerar novos códigos) |
 

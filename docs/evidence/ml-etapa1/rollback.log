@@ -1,0 +1,26 @@
+# Ensaio do rollback 20261112100000_ml_oauth — banco descartável rb_arq37_test (Postgres 16), 12/11/2026
+## 1) migrate deploy (todas as migrations, inclusive a nova)
+All migrations have been successfully applied.
+## 2) dado de exemplo
+INSERT 0 1
+INSERT 0 1
+## 3) objetos antes
+ ml_oauth_states | ml_rate_bucket |                1
+
+## 4) rollback
+BEGIN
+DO
+ALTER TABLE
+DROP TABLE
+DROP TABLE
+DELETE 1
+COMMIT
+## 5) objetos depois (esperado: vazio, vazio, 0) e a integração continua
+             |             |     0 |     1 |     0
+
+## 6) reaplicar (migrate deploy de novo)
+All migrations have been successfully applied.
+## 7) recusa com Etapa 2 presente
+ERROR:  marketplace_stock_effects existe (Etapa 2): este rollback não vale — veja o documento
+ ml_oauth_states
+

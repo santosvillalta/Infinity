@@ -5,7 +5,9 @@
  * ou um erro em laço nunca enche a auditoria. Nunca lança (o chamador está no meio de uma resposta ou de um job). Só dado seguro: a
  * chave (nome do job, rota-PADRÃO, nome do provedor) numa linha curta e o código HTTP — nunca endereço real, corpo, mensagem de erro.
  */
-export const OPS_SIGNALS = ["http_5xx", "job_failed", "webhook_rejected", "webhook_error", "shipping_auth_failed", "backup_config_invalid", "worker_stalled"] as const;
+export const OPS_SIGNALS = ["http_5xx", "job_failed", "webhook_rejected", "webhook_error", "shipping_auth_failed", "backup_config_invalid", "worker_stalled",
+  // Mercado Livre E1-a (R-158; MERCADO_LIVRE_INTEGRACAO.md §5.1): a renovação foi recusada de vez — o dono precisa clicar "Conectar" de novo
+  "ml_reconnect_required"] as const;
 export type OpsSignal = (typeof OPS_SIGNALS)[number];
 
 const THROTTLE_MS = 5 * 60_000;

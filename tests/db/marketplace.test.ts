@@ -12,6 +12,10 @@ import * as Mk from "@/modules/marketplace/marketplace.service";
 import { ChannelError, type SalesChannelReader, type ExternalListing, type ExternalOrder, type Page } from "@/modules/marketplace/ports/sales-channel";
 import { MercadoLivreChannel, type MlTokens } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 import { encryptJson, decryptJson, maskSecret } from "@/lib/crypto";
+import * as Conn from "@/modules/marketplace/ml-connection.service";
+import { FixtureMercadoLivreAuth } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
+import { memoryTokenStore } from "./helpers/fake-ml";
+import { env } from "@config/env";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000f", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const atend: SessionUser = { ...admin, roles: ["atendimento"], permissions: [...roles.atendimento] };
@@ -50,8 +54,10 @@ beforeAll(async () => {
   await truncateAll(); await runSeed();
   await db.productAlias.updateMany({ where: { status: "pending_confirmation" }, data: { status: "resolved" } });
   Mk.setChannelReaderForTests(fake);
+  env.ML_CHANNEL_MODE = "real";   // o modo de TESTE do .env local (capturas) não vale aqui
+  Mk.setMlLegacyReadForTests(true);   // a leitura antiga (desligada até o E1-b — r227 M-4) é o que esta suíte exercita
 });
-afterAll(async () => { Mk.setChannelReaderForTests(null); await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { Mk.setChannelReaderForTests(null); Mk.setMlLegacyReadForTests(null); await truncateAll(); await db.$disconnect(); });
 
 describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
   it("sem credenciais: estado 'não configurado', nunca simulado como conectado", async () => {
@@ -61,8 +67,9 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     expect(s.account).toBeNull();
     await expect(Mk.syncListings(admin)).rejects.toThrow(ChannelError);
     await expect(Mk.previewOrdersFromApi(admin, new Date())).rejects.toThrow(/não configurado/i);
-    // conectar sem ML_CLIENT_ID também é recusado
-    await expect(Mk.connectMercadoLivre(admin, { accessToken: "APP_USR-token-de-teste" })).rejects.toThrow(/Credenciais/);
+    // conectar sem ML_CLIENT_ID também é recusado (E1-a: não existe mais "colar token" — R-161)
+    expect((Mk as Record<string, unknown>).connectMercadoLivre).toBeUndefined();
+    await expect(Conn.startMercadoLivreConnect({ ...admin, sessionId: "00000000-0000-4000-8000-0000000000aa" })).rejects.toThrow(/não configurado/i);
     fake.configured = true;
   });
 
@@ -74,8 +81,7 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     expect(maskSecret("APP_USR-super-secreto")).toBe("***21");
 
     // renovação: token expirado dispara refresh e salva o novo
-    let salvos: MlTokens | null = tokens;
-    const store = { async load() { return salvos; }, async save(t: MlTokens) { salvos = t; } };
+    const store = memoryTokenStore(tokens);
     const chamadas: string[] = [];
     const channel = new MercadoLivreChannel(store, "client", "secret", (async (url: string, init?: RequestInit) => {
       chamadas.push(`${init?.method ?? "GET"} ${url}`);
@@ -84,16 +90,16 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     }) as unknown as typeof fetch);
     const conta = await channel.getAccount();
     expect(conta).toMatchObject({ id: "123", nickname: "INFINITYLED" });
-    expect(salvos!.accessToken).toBe("APP_USR-novo");
+    expect(store.current!.accessToken).toBe("APP_USR-novo");
     expect(chamadas.some((c) => c.startsWith("POST https://api.mercadolibre.com/oauth/token"))).toBe(true);
     // token expirado sem refresh → erro claro, sem vazar segredo na mensagem
-    const semRefresh = new MercadoLivreChannel({ async load() { return { accessToken: "a", refreshToken: null, expiresAt: new Date(Date.now() - 1000).toISOString() }; }, async save() {} }, "c", "s", (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch);
-    await expect(semRefresh.getAccount()).rejects.toMatchObject({ kind: "token_expired" });
+    const semRefresh = new MercadoLivreChannel(memoryTokenStore({ accessToken: "a", refreshToken: null, expiresAt: new Date(Date.now() - 1000).toISOString() }), "c", "s", (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch);
+    await expect(semRefresh.getAccount()).rejects.toMatchObject({ kind: "reconnect_required" });
     await expect(semRefresh.getAccount()).rejects.not.toThrow(/APP_USR/);
   });
 
   it("conectar/desconectar grava token cifrado e audita sem o segredo", async () => {
-    await expect(Mk.connectMercadoLivre(atend, { accessToken: "APP_USR-x1234567890" })).rejects.toThrow(ForbiddenError);
+    await expect(Conn.startMercadoLivreConnect({ ...atend, sessionId: "00000000-0000-4000-8000-0000000000aa" })).rejects.toThrow(ForbiddenError);
     const originalId = process.env.ML_CLIENT_ID; const originalSecret = process.env.ML_CLIENT_SECRET;
     process.env.ML_CLIENT_ID = "cid"; process.env.ML_CLIENT_SECRET = "csecret";
     // env é validado na carga do módulo: usamos o caminho direto do store para o restante da suíte
@@ -108,21 +114,26 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     process.env.ML_CLIENT_ID = originalId; process.env.ML_CLIENT_SECRET = originalSecret;
   });
 
-  it("status conectado mostra conta, e falhas externas viram estado (não exceção)", async () => {
-    await db.integration.upsert({ where: { provider: "mercado_livre" }, update: { configEncrypted: encryptJson({ accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString() }), isEnabled: true },
-      create: { provider: "mercado_livre", kind: "channel", isEnabled: true, configEncrypted: encryptJson({ accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString() }) } });
-    const ok = await Mk.getIntegrationStatus(admin);
-    expect(ok.state).toBe("connected");
-    expect(ok.account).toMatchObject({ id: "123", nickname: "INFINITYLED" });
-    for (const [kind, esperado] of [["rate_limited", "rate_limited"], ["timeout", "timeout"], ["unavailable", "unavailable"], ["invalid_response", "invalid_response"], ["token_expired", "token_expired"]] as const) {
-      const original = fake.getAccount.bind(fake);
-      fake.getAccount = async () => { throw new ChannelError(kind, "falhou"); };
-      const s = await Mk.getIntegrationStatus(admin);
-      expect(s.state).toBe(esperado);
-      expect(s.lastError).toBeTruthy();
-      fake.getAccount = original;
-    }
-    expect((await db.integration.findUniqueOrThrow({ where: { provider: "mercado_livre" } })).status).toBeTruthy();
+  it("status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção)", async () => {
+    Conn.setMercadoLivreAuthForTests(new FixtureMercadoLivreAuth());
+    try {
+      const tk = encryptJson({ accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString(), userId: "123" });
+      const conta = { id: "123", nickname: "INFINITYLED", siteId: "MLB" };
+      await db.integration.upsert({ where: { provider: "mercado_livre" }, update: { configEncrypted: tk, isEnabled: true, status: "connected", accountInfo: conta },
+        create: { provider: "mercado_livre", kind: "channel", isEnabled: true, configEncrypted: tk, status: "connected", accountInfo: conta } });
+      const chamadas = fake.calls.account;
+      const ok = await Mk.getIntegrationStatus(admin);
+      expect(ok.state).toBe("connected");
+      expect(ok.account).toMatchObject({ id: "123", nickname: "INFINITYLED" });
+      expect(fake.calls.account).toBe(chamadas);                                 // nenhuma chamada ao ML
+      for (const kind of ["rate_limited", "timeout", "unavailable", "invalid_response", "token_expired"] as const) {
+        await db.integration.update({ where: { provider: "mercado_livre" }, data: { status: kind, lastError: "falhou" } });
+        const s = await Mk.getIntegrationStatus(admin);
+        expect(s.state).toBe(kind);
+        expect(s.lastError).toBeTruthy();
+      }
+      await db.integration.update({ where: { provider: "mercado_livre" }, data: { status: "connected", lastError: null } });
+    } finally { Conn.setMercadoLivreAuthForTests(null); }
   });
 
   it("anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico", async () => {
@@ -221,7 +232,7 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
   });
 
   it("erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado", async () => {
-    const store = { async load() { return { accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString() }; }, async save() {} };
+    const store = memoryTokenStore({ accessToken: "t", refreshToken: "r", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
     const resposta = (status: number, body = "{}") => new MercadoLivreChannel(store, "c", "s", (async () => new Response(body, { status })) as unknown as typeof fetch);
     await expect(resposta(401).getAccount()).rejects.toMatchObject({ kind: "token_expired" });
     await expect(resposta(403).getAccount()).rejects.toMatchObject({ kind: "unauthorized" });
@@ -251,17 +262,27 @@ describe("Etapa 20 — integração Mercado Livre (somente leitura)", () => {
     const walk = (dir: string) => { for (const f of readdirSync(dir)) { const full = join(dir, f);
       if (statSync(full).isDirectory()) { if (!full.includes("generated")) walk(full); } else if (full.endsWith(".ts") || full.endsWith(".tsx")) arquivos.push(full); } };
     walk("src");
-    const mlFiles = arquivos.filter((f) => readFileSync(f, "utf8").includes("api.mercadolibre.com"));
-    expect(mlFiles.length).toBeGreaterThan(0);
+    // r227 M-3: TODA a pasta do adapter do ML e todo arquivo que usa o HTTP dele (não só os que citam o host da API)
+    const mlFiles = arquivos.filter((f) => f.replace(/\\/g, "/").includes("src/integrations/marketplace/mercadolivre/")
+      || /mercadolivre-http|api\.mercadolibre\.com/.test(readFileSync(f, "utf8")));
+    expect(mlFiles.length).toBeGreaterThanOrEqual(4);
+    let postsTotal = 0;
     for (const f of mlFiles) {
       const src = readFileSync(f, "utf8");
-      // o único POST permitido é a renovação de token; nada de PUT/DELETE nem POST em itens/pedidos
-      expect(src).not.toMatch(/method:\s*"(PUT|DELETE|PATCH)"/);
-      const posts = [...src.matchAll(/method:\s*"POST"/g)];
-      expect(posts.length).toBeLessThanOrEqual(1);
+      // o único POST permitido é o de /oauth/token (em mercadolivre-http.ts); nada de PUT/DELETE/PATCH nem POST em itens/pedidos
+      expect(src, f).not.toMatch(/method:\s*["'`](PUT|DELETE|PATCH)["'`]/i);
+      expect(src, f).not.toMatch(/\.(put|patch|delete)\s*\(/);
+      const posts = [...src.matchAll(/method:\s*["'`]POST["'`]/gi)];
+      if (posts.length) expect(f.replace(/\\/g, "/"), "POST só no HTTP do ML").toMatch(/mercadolivre-http\.ts$/);
+      postsTotal += posts.length;
       expect(src).not.toMatch(/\/items\/\$\{[^}]+\}`?,\s*\{\s*method/);
       for (const k of ["pushPrice", "pushStock", "publishListing", "pauseListing"]) expect(src).not.toContain(k);
     }
+    expect(postsTotal).toBe(1);
+    // o HTTP do ML não expõe chamada crua: de fora, só `get` e `oauthToken`
+    const http = readFileSync("src/integrations/marketplace/mercadolivre/mercadolivre-http.ts", "utf8");
+    expect(http).toMatch(/private async raw\(/);
+    expect(http).toMatch(/url !== `\$\{ML_API\}\/oauth\/token`/);
     // a porta não declara nenhum método de escrita
     const port = readFileSync("src/modules/marketplace/ports/sales-channel.ts", "utf8");
     for (const k of ["update", "create", "publish", "pause", "delete", "push"]) expect(port.toLowerCase()).not.toMatch(new RegExp(`${k}\\w*\\(`));

@@ -598,6 +598,7 @@ model Product {
   orderItems        OrderItem[]
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
+  mlVariants        MarketplaceListingVariant[]
   channelOrderItems ChannelOrderItem[]
   supportCases      SupportCase[]
   questions         ProductQuestion[]
@@ -717,6 +718,7 @@ model ProductOffer {
   orderItems        OrderItem[]
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
+  mlVariants         MarketplaceListingVariant[]
   channelOrderItems ChannelOrderItem[]
 
   @@unique([productId, packQty])
@@ -1431,6 +1433,8 @@ model SalesChannel {
   syncStockEnabled Boolean              @default(false) @map("sync_stock_enabled")
   feeRules         ChannelFeeRule[]
   listings         MarketplaceListing[]
+  mlOrders         MarketplaceOrder[]
+  mlSyncState      MarketplaceSyncState?
   channelOrders    ChannelOrder[]
   prices           ChannelPrice[]
   orders           Order[]
@@ -1479,6 +1483,13 @@ model MarketplaceListing {
   channel                 SalesChannel  @relation(fields: [channelId], references: [id], onDelete: Restrict)
   product                 Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
   offer                   ProductOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  /// Mercado Livre E1-b: dado EXTERNO do anúncio (logística, tipo, User Product, família) e variações
+  logisticType            String?                     @map("logistic_type")
+  listingType             String?                     @map("listing_type")
+  userProductId           String?                     @map("user_product_id")
+  familyId                String?                     @map("family_id")
+  hasVariations           Boolean                     @default(false) @map("has_variations")
+  variants                MarketplaceListingVariant[]
 
   @@unique([channelId, externalId])
   @@index([productId])
@@ -1500,6 +1511,7 @@ model ChannelOrder {
   channel         SalesChannel       @relation(fields: [channelId], references: [id], onDelete: Restrict)
   import          Import?            @relation(fields: [importId], references: [id], onDelete: SetNull)
   items           ChannelOrderItem[]
+  mlOrders        MarketplaceOrder[]
 
   @@unique([channelId, externalOrderId])
   @@index([orderedAt])
@@ -1555,8 +1567,33 @@ model Integration {
   lastCheckedAt   DateTime? @map("last_checked_at") @db.Timestamptz
   lastError       String?   @map("last_error")
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  /// Mercado Livre E1-a: conta conectada (id, apelido, site) SEM segredo — o painel mostra sem decifrar nem chamar o ML
+  accountInfo     Json?     @map("account_info")
 
   @@map("integrations")
+}
+
+/// Mercado Livre E1-a (MERCADO_LIVRE_INTEGRACAO.md §5.1): `state` (só o hash) + PKCE de USO ÚNICO, preso ao usuário e à sessão do painel
+model MlOauthState {
+  stateHash             String    @id @map("state_hash")
+  codeVerifierEncrypted Bytes     @map("code_verifier_encrypted")
+  userId                String    @map("user_id") @db.Uuid
+  adminSessionId        String    @map("admin_session_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz
+  usedAt                DateTime? @map("used_at") @db.Timestamptz
+
+  @@index([expiresAt])
+  @@map("ml_oauth_states")
+}
+
+/// Mercado Livre E1-a (§5.4, M-4): balde de taxa no banco, compartilhado entre o app e o worker-ml
+model MlRateBucket {
+  provider   String   @id
+  tokens     Float
+  refilledAt DateTime @map("refilled_at") @db.Timestamptz
+
+  @@map("ml_rate_bucket")
 }
 
 model AuditLog {
@@ -1602,8 +1639,13 @@ model WebhookInbox {
   receivedAt     DateTime  @default(now()) @map("received_at") @db.Timestamptz
   processedAt    DateTime? @map("processed_at") @db.Timestamptz
   error          String?
+  /// Mercado Livre PR C (MERCADO_LIVRE_INTEGRACAO.md §5.2): received | ignored | processed | failed — o Mercado Pago não lê
+  status         String    @default("received")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime? @map("next_attempt_at") @db.Timestamptz
 
   @@unique([provider, externalId])
+  @@index([provider, status, nextAttemptAt])
   @@map("webhook_inbox")
 }
 
@@ -2033,6 +2075,7 @@ model OrderDocument {
   @@index([orderId])
   @@map("order_documents")
 }
+
 // ------------------------------------------------ ATENDIMENTO (Etapa 26) — comunicação, NUNCA fonte de verdade operacional
 /// Atendimento do cliente. Vínculos opcionais (pedido/solicitação/devolução/orçamento) resolvidos e validados NO SERVIDOR.
 /// Nenhuma mudança aqui altera pedido, devolução, estorno ou orçamento. Estados em config/support.ts.
@@ -2547,4 +2590,110 @@ model PickupHandoff {
   highValueBy          User?     @relation("PickupHighValueBy", fields: [highValueConfirmedBy], references: [id], onDelete: Restrict)
 
   @@map("pickup_handoffs")
+}
+
+/// Mercado Livre E1-b (MERCADO_LIVRE_INTEGRACAO.md §6.3): variação do anúncio (ou a "única", variation_key vazio). Dado EXTERNO.
+model MarketplaceListingVariant {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  listingId            String                 @map("listing_id") @db.Uuid
+  externalVariationId  String?                @map("external_variation_id")
+  variationKey         String                 @map("variation_key")
+  userProductId        String?                @map("user_product_id")
+  sellerSku            String?                @map("seller_sku")
+  sellerCustomField    String?                @map("seller_custom_field")
+  skuMismatch          Boolean                @default(false) @map("sku_mismatch")
+  attributesLabel      String?                @map("attributes_label")
+  externalPriceCents   Int?                   @map("external_price_cents")
+  externalStock        Int?                   @map("external_stock")
+  externalStockIsExact Boolean?               @map("external_stock_is_exact")
+  logisticType         String?                @map("logistic_type")
+  stockLocations       Json?                  @map("stock_locations")
+  productId            String?                @map("product_id") @db.Uuid
+  offerId              String?                @map("offer_id") @db.Uuid
+  needsReview          Boolean                @default(true) @map("needs_review")
+  lastSyncedAt         DateTime?              @map("last_synced_at") @db.Timestamptz
+  rawMin               Json?                  @map("raw_min")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  listing              MarketplaceListing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  product              Product?               @relation(fields: [productId], references: [id], onDelete: SetNull)
+  offer                ProductOffer?          @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  orderItems           MarketplaceOrderItem[]
+
+  @@unique([listingId, variationKey])
+  @@index([productId])
+  @@index([sellerSku])
+  @@map("marketplace_listing_variants")
+}
+
+/// Mercado Livre E1-b (§6.3, §5.8): ESPELHO do pedido do ML. Dinheiro em centavos; null = desconhecido (nunca zero). Não é pedido da loja.
+model MarketplaceOrder {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  channelId           String                 @map("channel_id") @db.Uuid
+  externalOrderId     String                 @map("external_order_id")
+  packId              String?                @map("pack_id")
+  status              String
+  statusDetail        String?                @map("status_detail")
+  shippingId          String?                @map("shipping_id")
+  logisticType        String?                @map("logistic_type")
+  /// LGPD (§5.7): lista FECHADA — id e apelido do comprador no ML; nada de nome, documento, telefone, e-mail ou endereço
+  buyerRef            Json?                  @map("buyer_ref")
+  itemsGrossCents     Int?                   @map("items_gross_cents")
+  buyerShippingCents  Int?                   @map("buyer_shipping_cents")
+  sellerShippingCents Int?                   @map("seller_shipping_cents")
+  refundedCents       Int?                   @map("refunded_cents")
+  discounts           Json?
+  settlementStatus    String                 @default("unknown") @map("settlement_status")
+  tags                String[]               @default([])
+  orderedAt           DateTime               @map("ordered_at") @db.Timestamptz
+  paidAt              DateTime?              @map("paid_at") @db.Timestamptz
+  externalUpdatedAt   DateTime               @map("external_updated_at") @db.Timestamptz
+  lastFetchedAt       DateTime               @map("last_fetched_at") @db.Timestamptz
+  channelOrderId      String?                @map("channel_order_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  channel             SalesChannel           @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  channelOrder        ChannelOrder?          @relation(fields: [channelOrderId], references: [id], onDelete: SetNull)
+  items               MarketplaceOrderItem[]
+
+  @@unique([channelId, externalOrderId])
+  @@index([packId])
+  @@index([status, orderedAt])
+  @@map("marketplace_orders")
+}
+
+model MarketplaceOrderItem {
+  id                   String                     @id @default(uuid()) @db.Uuid
+  marketplaceOrderId   String                     @map("marketplace_order_id") @db.Uuid
+  externalItemId       String                     @map("external_item_id")
+  externalVariationId  String?                    @map("external_variation_id")
+  sellerSku            String?                    @map("seller_sku")
+  title                String
+  quantity             Int
+  unitPriceCents       Int                        @map("unit_price_cents")
+  saleFeeCents         Int?                       @map("sale_fee_cents")
+  variantId            String?                    @map("variant_id") @db.Uuid
+  shipmentLogisticType String?                    @map("shipment_logistic_type")
+  order                MarketplaceOrder           @relation(fields: [marketplaceOrderId], references: [id], onDelete: Cascade)
+  variant              MarketplaceListingVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([marketplaceOrderId])
+  @@map("marketplace_order_items")
+}
+
+/// Mercado Livre E1-b (§5.2): cursores dos ticks do worker-ml (espera é dado, nunca sleep)
+model MarketplaceSyncState {
+  channelId         String       @id @map("channel_id") @db.Uuid
+  ordersCursor      DateTime?    @map("orders_cursor") @db.Timestamptz
+  listingsCursor    Json?        @map("listings_cursor")
+  lastScanAt        DateTime?    @map("last_scan_at") @db.Timestamptz
+  lastOrdersPollAt  DateTime?    @map("last_orders_poll_at") @db.Timestamptz
+  lastMissedFeedsAt DateTime?    @map("last_missed_feeds_at") @db.Timestamptz
+  nextAttemptAt     DateTime?    @map("next_attempt_at") @db.Timestamptz
+  lastError         String?      @map("last_error")
+  /// r228 M-2: busca de pedidos pendente (continua no próximo tick)
+  ordersFrom        DateTime?    @map("orders_from") @db.Timestamptz
+  ordersOffset      Int?         @map("orders_offset")
+  channel           SalesChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@map("marketplace_sync_state")
 }
