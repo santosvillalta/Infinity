@@ -1,0 +1,28 @@
+== ANTES da correção (código do #230 / main 95fa9a24 + os testes novos), 2026-11-14T16:30:39Z ==
+   × r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > ler (a página) NUNCA grava: ativo → ativo, e só o POST muda para 'feito'; adulterado = inválido 1148ms
+   × r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > a página do descadastro não chama a função que grava (só 'optOutStatus'); quem grava é a ação do botão e a rota POST 88ms
+   × r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > rota do 1 clique (RFC 8058): POST com o corpo do padrão descadastra (200); corpo errado = 400; adulterado = 404 — nada gravado nesses; 
+   × r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > o e-mail traz List-Unsubscribe (endereço da rota POST) e List-Unsubscribe-Post; o link do corpo continua levando à página de confirmaç
+   × r230 — M-2: descadastro não depende do segredo do servidor > o código gravado é o SHA-256 (sem segredo); a linha ANTIGA (HMAC do #230) continua sendo respeitada 1178ms
+   × r230 — M-2: descadastro não depende do segredo do servidor > linha antiga também barra o envio já enfileirado (conferência na hora do envio) 1506ms
+   × r230 — B-2: pedido feito SEM conta abre com 'Cliente da Infinity' já marcado (o nome do cadastro pode ser de outra pessoa) > sem conta: defaultAnonymous = true; com conta: false 1434ms
+   × descadastro > r230 M-2: o código NÃO usa segredo (é o SHA-256 do e-mail com rótulo fixo); o formato antigo (HMAC) é outro valor, ainda lido 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/product-feedback/__tests__/review-invite-token.test.ts > descadastro > r230 M-2: o código NÃO usa segredo (é o SHA-256 do e-mail com rótulo fixo); o formato antigo (HMAC) é outro valor, ainda lido
+AssertionError: expected 'UxOXGjI_OZnoxrpZbAaEIfV3q5aKjfiful2qk…' to be 'MfFp9w_92l30mqs2kEbVs1g8zpYMytLW2_eAB…' // Object.is equality
+ FAIL  tests/db/review-invites.test.ts > r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > ler (a página) NUNCA grava: ativo → ativo, e só o POST muda para 'feito'; adulterado = inválido
+TypeError: optOutStatus is not a function
+ FAIL  tests/db/review-invites.test.ts > r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > a página do descadastro não chama a função que grava (só 'optOutStatus'); quem grava é a ação d
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' not to match /optOutReviewInvites/
+ FAIL  tests/db/review-invites.test.ts > r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > rota do 1 clique (RFC 8058): POST com o corpo do padrão descadastra (200); corpo errado = 400; adulter
+AssertionError: expected 404 to be 400 // Object.is equality
+ FAIL  tests/db/review-invites.test.ts > r230 — M-1: descadastro só por POST (scanner de e-mail não descadastra sozinho) > o e-mail traz List-Unsubscribe (endereço da rota POST) e List-Unsubscribe-Post; o link do corpo contin
+TypeError: .toMatch() expects to receive a string, but got undefined
+ FAIL  tests/db/review-invites.test.ts > r230 — M-2: descadastro não depende do segredo do servidor > o código gravado é o SHA-256 (sem segredo); a linha ANTIGA (HMAC do #230) continua sendo respeitada
+TypeError: legacyEmailOptOutHash is not a function
+ FAIL  tests/db/review-invites.test.ts > r230 — M-2: descadastro não depende do segredo do servidor > linha antiga também barra o envio já enfileirado (conferência na hora do envio)
+TypeError: legacyEmailOptOutHash is not a function
+ FAIL  tests/db/review-invites.test.ts > r230 — B-2: pedido feito SEM conta abre com 'Cliente da Infinity' já marcado (o nome do cadastro pode ser de outra pessoa) > sem conta: defaultAnonymous = true; com conta: false
+AssertionError: expected { state: 'ok', …(6) } to match object { state: 'ok', defaultAnonymous: true }
+ Test Files  2 failed | 1 passed (3)
+      Tests  8 failed | 52 passed (60)
