@@ -75,7 +75,7 @@ describe("PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada a
   it("a MESMA notificação 50×: uma linha só; só o mínimo é gravado (nada de cabeçalho, IP ou campo extra)", async () => {
     const r = await Promise.all(Array.from({ length: 50 }, () => N.acceptMercadoLivreNotification(aviso({ extra: "ignorar", buyer: { email: "x@y.com" } }), { ip: null })));
     expect(r.filter((x) => x.stored)).toHaveLength(1);
-    expect(r.filter((x) => x.reason === "duplicate")).toHaveLength(49);
+    expect(r.filter((x) => x.reason === "duplicate" || x.reason === "coalesced")).toHaveLength(49);   // repetição: pela chave única ou já coalescida (r228 M-4 a) — ambas descartam sem gravar
     const row = await db.webhookInbox.findFirstOrThrow();
     expect(Object.keys(row.body as object).sort()).toEqual(["application_id", "attempts", "resource", "sent", "topic", "user_id"]);
     expect(JSON.stringify(row)).not.toContain("x@y.com");
