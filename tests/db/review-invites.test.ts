@@ -15,6 +15,7 @@ import { emailOptOutHash, legacyEmailOptOutHash, signInviteToken, signOptOutToke
 import * as OptOutRoute from "@/app/api/avaliar/descadastro/[token]/route";
 import { reviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
+import { publicBaseUrl } from "@/modules/notifications/email-layout";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { PRODUCT_REVIEWS_SETTING, REVIEW_INVITES_SETTING, REVIEW_INVITES_SINCE_SETTING } from "@config/product-feedback";
 import type { SessionUser } from "@/modules/auth/rbac";
@@ -369,7 +370,8 @@ describe("r230 — M-1: descadastro só por POST (scanner de e-mail não descada
   it("o e-mail traz List-Unsubscribe (endereço da rota POST) e List-Unsubscribe-Post; o link do corpo continua levando à página de confirmação", async () => {
     const a = await buyer(); await order(a); await run();
     const m = invites()[0] as { headers?: Record<string, string>; text: string };
-    expect(m.headers?.["List-Unsubscribe"]).toMatch(/^<http:\/\/localhost:3000\/api\/avaliar\/descadastro\/[A-Za-z0-9._-]+>$/);
+    const base = publicBaseUrl()!;                                              // a mesma base que o código usa (no CI a porta não é a 3000)
+    expect(m.headers?.["List-Unsubscribe"]).toBe(`<${base}/api/avaliar/descadastro/${/\/descadastro\/([A-Za-z0-9._-]+)>/.exec(m.headers?.["List-Unsubscribe"] ?? "")?.[1]}>`);
     expect(m.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(m.text).toMatch(/\/avaliar\/nao-quero\//);
   });
