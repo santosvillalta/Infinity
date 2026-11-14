@@ -1,5 +1,29 @@
-# DEPOIS (PR C sobre o B, com o A corrigido pela r227, 12/11/2026). Comando: pnpm exec vitest run tests/db/ml-notifications.test.ts tests/db/ml-read-mirror.test.ts tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts tests/db/stage26a-webhook.test.ts --testTimeout=30000 --hookTimeout=120000
- ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > fluxo feliz: URL oficial com state e PKCE S256, sem segredo; volta guarda tokens CIFRADOS e a conta, e audita sem token 302ms
+# DEPOIS (PR C com as correções da r228, 13/11/2026). Comando: pnpm exec vitest run tests/db/ml-notifications.test.ts tests/db/ml-read-mirror.test.ts tests/db/ml-oauth.test.ts tests/db/marketplace.test.ts tests/db/stage26a-webhook.test.ts --testTimeout=30000 --hookTimeout=120000
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > anúncio com 2 variações vira 2 variações, lido por /items/bulk (nunca /items?ids=)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > SKU: SELLER_SKU é o oficial; seller_custom_field só reserva; os dois diferentes ⇒ divergência
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > /items/bulk com item que falha (status_code ≠ 200): o resto do lote vale; o que não veio entra em 'failed'
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > Full, pausado e fechado: logística e situação guardadas; link de anúncio só do domínio do ML
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > mais de 1.000 anúncios: passa de offset para scan com scroll_id; scroll vazio termina
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > resposta parcial 206 vira 'indisponível' (nada de meia verdade gravada); 429 traz Retry-After
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > pedido: pack_id, item sem SKU, e do comprador SÓ id e apelido (LGPD)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > anúncios: variações, vínculo só por alias RESOLVIDO, Full marcado; nada de produto/alias/estoque/preço criado; idempotente 596ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > vínculo pelo SELLER_SKU com alias resolvido; vínculo já feito NÃO é trocado por uma leitura nova
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > pedidos: carrinho (pack_id com 2 pedidos), item sem SKU, comprador mínimo; NADA no Financeiro (autoRegisterSales desligado) 396ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > fora de ordem: 'cancelado' gravado não volta para 'pago' com uma leitura mais VELHA; o cancelado escondido da busca aparece pela releitura 362ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > a mesma leitura 50× não duplica nada (idempotência) 1105ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > 429 com Retry-After: grava next_attempt_at, o tick seguinte PULA (sem sleep) e nada se perde
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > ML lento: o tick respeita o teto de tempo e não avança o cursor da página incompleta 1111ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > sem conexão ou com a conta errada: o tick não chama o ML
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > A-1: os jobs do ML NÃO estão no laço do worker da loja (um ML lento não atrasa expire-reservations)
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker 643ms
+ ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > telas: listas do espelho com filtros e contagens (só leitura)
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > M-1: pedido que dá 404/403 na releitura NÃO trava os outros: eles são relidos e o tick termina bem 343ms
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > M-1: falha do CANAL (limite/fora do ar) na releitura continua parando o tick e gravando a espera
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > M-2: o tick corta no meio (teto de tempo) ⇒ a busca CONTINUA do mesmo ponto e a venda da 2ª página, mais antiga, NÃO se perde 395ms
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > M-3: item sem preço válido ⇒ total e tarifa DESCONHECIDOS (null), nunca a soma só dos itens que vieram
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > M-3: a tela diz 'desconhecido' no total e na tarifa quando faltar item
+ ✓ tests/db/ml-read-mirror.test.ts > r228 — correções da revisão forte do #228 > B-4: a pré-condição de LGPD vale ANTES DE CONECTAR a conta (o 'Ler agora' também grava o comprador) — está no guia e no plano
+ ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > fluxo feliz: URL oficial com state e PKCE S256, sem segredo; volta guarda tokens CIFRADOS e a conta, e audita sem token
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state REPETIDO (clique duplo / volta repetida): só a primeira vale; o code também é de uso único
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > state VENCIDO, AUSENTE, malformado, de OUTRO usuário ou de OUTRA sessão: recusado e nada guardado
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > PKCE errado ou code já usado/inventado: o ML recusa (invalid_grant) e nada é guardado
@@ -11,75 +35,64 @@
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > no máximo 5 'Conectar' abertos por pessoa (um robô com sessão não enche a tabela)
  ✓ tests/db/ml-oauth.test.ts > E1-a — Conectar com o Mercado Livre (OAuth + PKCE + state) > desconectar apaga tokens, conta e states pendentes; audita sem token
  ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > duas leituras com o token vencido (painel × worker) renovam UMA vez só e as duas funcionam
- ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > renova ANTES de vencer (faltando menos de 30 min) e não renova à toa quando ainda vale
+ ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > renova ANTES de vencer (faltando menos de 30 min) e não renova à toa quando ainda vale 310ms
  ✓ tests/db/ml-oauth.test.ts > E1-a — renovação do token (R-158) > refresh recusado de vez (invalid_grant): 'Reconectar', tokens apagados, sinal de operação, SEM laço de tentativas
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > app e worker juntos não passam do teto por minuto (fichas no banco, não na memória)
  ✓ tests/db/ml-oauth.test.ts > E1-a — balde de taxa no banco (M-4) > a ficha é consumida ANTES do HTTP e a chamada sem ficha nem sai
- ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera longa na trava ⇒ sai SEM chamar o ML (o refresh de uso único não é gasto) e a conexão NÃO cai 2652ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera longa na trava ⇒ sai SEM chamar o ML (o refresh de uso único não é gasto) e a conexão NÃO cai 2701ms
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: sem janela para o HTTP e a gravação depois da trava ⇒ não chama o ML
- ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera curta na trava + ML lento ⇒ renova uma vez e o token novo é gravado 1074ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-1: espera curta na trava + ML lento ⇒ renova uma vez e o token novo é gravado 1083ms
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: app sem offline_access (token sem refresh_token) ⇒ a conexão é RECUSADA com o motivo; nada guardado
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-2: conexão antiga sem refresh_token que venceu ⇒ Reconectar + sinal de operação (nunca Conectado falso)
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > M-4: a leitura antiga (R-171) fica desligada por padrão — o serviço recusa
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-3: cifra que não decifra (chave trocada) ⇒ Reconectar, não Conectado
- ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-4: sem conta esperada, reconectar com OUTRA conta é recusado (desconectar antes); a mesma conta reconecta 485ms
+ ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-4: sem conta esperada, reconectar com OUTRA conta é recusado (desconectar antes); a mesma conta reconecta 442ms
  ✓ tests/db/ml-oauth.test.ts > r227 — correções da revisão forte do #227 > B-1: adapter de TESTE recusado em produção (vira não configurado; os atalhos de teste lançam)
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > sem credenciais: estado 'não configurado', nunca simulado como conectado
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > token: cifrado no banco, renovado pelo refresh e nunca exposto em log/erro/auditoria
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > conectar/desconectar grava token cifrado e audita sem o segredo
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > status vem do BANCO (o painel não chama o ML ao abrir — §5.4) e falhas gravadas viram estado (não exceção)
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico 323ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > anúncios: paginação, idempotência e nenhum estoque virtual virando estoque físico
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > resposta parcial na paginação de anúncios preserva o que veio e reporta o erro
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 411ms
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedidos: paginação, agrupamento -A/-B e entrega ao pipeline da Etapa 18 (prévia, sem aplicar) 392ms
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > segunda leitura dos mesmos pedidos não duplica (idempotência do pipeline)
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > pedido com SKU sem alias vira NEEDS_REVIEW e não entra
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > erros da API: timeout, 401, 429, 5xx e JSON inválido viram ChannelError tipado
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > RBAC: apenas integrations.write opera a integração
  ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > panorama das outras integrações reflete o estado real, sem expor segredo
- ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 842ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > anúncio com 2 variações vira 2 variações, lido por /items/bulk (nunca /items?ids=)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > SKU: SELLER_SKU é o oficial; seller_custom_field só reserva; os dois diferentes ⇒ divergência
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > /items/bulk com item que falha (status_code ≠ 200): o resto do lote vale; o que não veio entra em 'failed'
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > Full, pausado e fechado: logística e situação guardadas; link de anúncio só do domínio do ML
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > mais de 1.000 anúncios: passa de offset para scan com scroll_id; scroll vazio termina
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > resposta parcial 206 vira 'indisponível' (nada de meia verdade gravada); 429 traz Retry-After
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — adapter: variações, /items/bulk, SELLER_SKU, scan, pedidos (sem ML real) > pedido: pack_id, item sem SKU, e do comprador SÓ id e apelido (LGPD)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > anúncios: variações, vínculo só por alias RESOLVIDO, Full marcado; nada de produto/alias/estoque/preço criado; idempotente 461ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > vínculo pelo SELLER_SKU com alias resolvido; vínculo já feito NÃO é trocado por uma leitura nova
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > pedidos: carrinho (pack_id com 2 pedidos), item sem SKU, comprador mínimo; NADA no Financeiro (autoRegisterSales desligado)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > fora de ordem: 'cancelado' gravado não volta para 'pago' com uma leitura mais VELHA; o cancelado escondido da busca aparece pela releitura 348ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > a mesma leitura 50× não duplica nada (idempotência) 978ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > 429 com Retry-After: grava next_attempt_at, o tick seguinte PULA (sem sleep) e nada se perde
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > ML lento: o tick respeita o teto de tempo e não avança o cursor da página incompleta 945ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > sem conexão ou com a conta errada: o tick não chama o ML
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > A-1: os jobs do ML NÃO estão no laço do worker da loja (um ML lento não atrasa expire-reservations)
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker 578ms
- ✓ tests/db/ml-read-mirror.test.ts > E1-b — espelho no banco (ticks) > telas: listas do espelho com filtros e contagens (só leitura)
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > evento válido: paga uma vez; inbox guarda SÓ o mínimo; transação sem dados do pagador 707ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > assinatura AUSENTE ou INVÁLIDA → 401, nada gravado, gateway não consultado 429ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > resourceId inválido (vazio, gigante, com caminho, não numérico) → recusado ANTES de chegar à URL da API
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > payload vazio, malformado, estruturalmente inválido ou acima do limite → 400/413 sem gravar 598ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > id do corpo diferente do id ASSINADO → recusado (não dá para trocar o recurso depois de assinar) 424ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > outro tópico (merchant_order) é aceito e IGNORADO: sem consulta, sem gravação 388ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > status ADULTERADO no corpo não vale: o gateway diz pendente → pedido continua aguardando 453ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > valor ADULTERADO (gateway devolve valor diferente do pedido) → nada muda, auditado 423ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > mesmo evento 20× (replay/retry) → um único efeito lógico; o gateway é consultado uma vez 1200ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > eventos DIFERENTES do mesmo pagamento (novos ts) e reenvios concorrentes → pedido pago uma vez, estoque baixado uma vez 1052ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > falha DEPOIS de gravar (gateway fora do ar) → reenvio do mesmo evento reprocessa e conclui, sem duplicar 703ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > content-type inesperado → 415; payload acima do limite → 413 (mesmo com Content-Length mentiroso)
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > assinatura inválida → 401 com corpo mínimo (sem stack, sem eco do payload)
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > evento válido pela rota HTTP → 200 e pedido pago 692ms
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: só devolve os campos usados (nunca status/valor do corpo)
- ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: formato LEGADO (`{resource, topic}`) — `topic` vira o tipo; `topic` inválido é recusado (revisão do PR #9)
+ ✓ tests/db/marketplace.test.ts > Etapa 20 — integração Mercado Livre (somente leitura) > nenhuma chamada de escrita ao Mercado Livre existe no código 648ms
  ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > DESLIGADO por padrão: o interruptor do código vem falso; desligado ⇒ 200 e descarta
  ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > corpo grande (413), JSON inválido (400), tópico fora da lista e resource com caminho estranho (200, não grava)
  ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > user_id de OUTRA conta ou application_id de OUTRO app: gravado como 'ignored' e nunca processado
  ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > a MESMA notificação 50×: uma linha só; só o mínimo é gravado (nada de cabeçalho, IP ou campo extra)
- ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > limite por IP confiável e TETO GLOBAL (vale mesmo sem IP confiável — M-5) 2656ms
+ ✓ tests/db/ml-notifications.test.ts > PR C — receber o aviso (nada do corpo é confiado; nenhuma chamada ao ML na requisição) > limite por IP confiável e TETO GLOBAL (vale mesmo sem IP confiável — M-5) 1243ms
  ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > fora de ordem (cancelado chega antes do pago): o espelho fica com o que a API diz agora
  ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > pedido de OUTRO vendedor devolvido pela API: ignorado, nada gravado
  ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > ML fora do ar no job: fica na fila (sem perder) e volta depois; 429 respeita o Retry-After
- ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > muitas falhas seguidas ⇒ 'failed' (o poll de 10 min cobre — R-174); dois workers nunca pegam a mesma linha 377ms
+ ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > muitas falhas seguidas ⇒ 'failed' (o poll de 10 min cobre — R-174); dois workers nunca pegam a mesma linha 513ms
  ✓ tests/db/ml-notifications.test.ts > PR C — processar (worker-ml): busca o recurso pela API e só confia nela > avisos perdidos (missed_feeds) entram pelo MESMO caminho de validação
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > M-4 (d): o teto global conta também os 'ignored' (aviso forjado com ids errados) e vira sinal de operação
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > M-4 (a): dois avisos do MESMO recurso (o 'sent' varia) ⇒ uma linha pendente só; depois de processada, um aviso novo entra
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > M-4 (b): recurso que NÃO existe (404) falha de vez na 1ª tentativa (não é tentado 8 vezes)
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > M-4 (c): com poucas fichas no balde, o ml-inbox PULA o tick (o poll e a renovação têm prioridade)
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > M-4 (e): retenção — linhas RESOLVIDAS do ML com mais de 14 dias saem; as pendentes, as recentes e as do Mercado Pago ficam
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > B-1: recurso devolvido SEM o dono (sellerId ausente) NÃO é gravado — falha fechada ('seller_unknown')
+ ✓ tests/db/ml-notifications.test.ts > r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso) > o painel não conta os avisos forjados (ignored)
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > evento válido: paga uma vez; inbox guarda SÓ o mínimo; transação sem dados do pagador 1362ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > assinatura AUSENTE ou INVÁLIDA → 401, nada gravado, gateway não consultado 452ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > resourceId inválido (vazio, gigante, com caminho, não numérico) → recusado ANTES de chegar à URL da API
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > payload vazio, malformado, estruturalmente inválido ou acima do limite → 400/413 sem gravar 477ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > id do corpo diferente do id ASSINADO → recusado (não dá para trocar o recurso depois de assinar) 693ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado) > outro tópico (merchant_order) é aceito e IGNORADO: sem consulta, sem gravação 472ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > status ADULTERADO no corpo não vale: o gateway diz pendente → pedido continua aguardando 444ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > valor ADULTERADO (gateway devolve valor diferente do pedido) → nada muda, auditado 460ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > mesmo evento 20× (replay/retry) → um único efeito lógico; o gateway é consultado uma vez 1788ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > eventos DIFERENTES do mesmo pagamento (novos ts) e reenvios concorrentes → pedido pago uma vez, estoque baixado uma vez 1605ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — webhook: corpo nunca decide; um único efeito > falha DEPOIS de gravar (gateway fora do ar) → reenvio do mesmo evento reprocessa e conclui, sem duplicar 1200ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > content-type inesperado → 415; payload acima do limite → 413 (mesmo com Content-Length mentiroso)
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > assinatura inválida → 401 com corpo mínimo (sem stack, sem eco do payload)
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > evento válido pela rota HTTP → 200 e pedido pago 953ms
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: só devolve os campos usados (nunca status/valor do corpo)
+ ✓ tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: formato LEGADO (`{resource, topic}`) — `topic` vira o tipo; `topic` inválido é recusado (revisão do PR #9)
  Test Files  5 passed (5)
-      Tests  82 passed (82)
+      Tests  95 passed (95)

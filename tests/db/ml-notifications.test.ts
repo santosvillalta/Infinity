@@ -95,10 +95,11 @@ describe("PR C — processar (worker-ml): busca o recurso pela API e só confia 
   it("fora de ordem (cancelado chega antes do pago): o espelho fica com o que a API diz agora", async () => {
     reader.orders.set("2000000001", order("2000000001", "cancelled", 30));
     await N.acceptMercadoLivreNotification(aviso({ sent: "1" }), { ip: null });
-    await N.acceptMercadoLivreNotification(aviso({ sent: "2" }), { ip: null });
-    expect(await N.processMercadoLivreInboxTick()).toMatchObject({ processed: 2 });
+    // r228 M-4 (a): o 2º aviso do MESMO pedido é coalescido (uma releitura, com o estado de agora) — o resultado final é o mesmo
+    expect(await N.acceptMercadoLivreNotification(aviso({ sent: "2" }), { ip: null })).toMatchObject({ reason: "coalesced" });
+    expect(await N.processMercadoLivreInboxTick()).toMatchObject({ processed: 1 });
     expect((await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "2000000001" } })).status).toBe("cancelled");
-    expect(await db.webhookInbox.count({ where: { status: "processed" } })).toBe(2);
+    expect(await db.webhookInbox.count({ where: { status: "processed" } })).toBe(1);
   });
 
   it("pedido de OUTRO vendedor devolvido pela API: ignorado, nada gravado", async () => {
@@ -139,5 +140,64 @@ describe("PR C — processar (worker-ml): busca o recurso pela API e só confia 
   it("avisos perdidos (missed_feeds) entram pelo MESMO caminho de validação", async () => {
     reader.missed = [JSON.parse(aviso({ resource: "/orders/2000000009", sent: "m1" })), JSON.parse(aviso({ resource: "/users/1", sent: "m2" })), "lixo"];
     expect(await N.pullMissedFeedsTick()).toEqual({ stored: 1, rejected: 2 });
+  });
+});
+
+describe("r228 — correções da revisão forte do #229 (avisos forjados e dono do recurso)", () => {
+  it("M-4 (d): o teto global conta também os 'ignored' (aviso forjado com ids errados) e vira sinal de operação", async () => {
+    await db.webhookInbox.createMany({ data: Array.from({ length: N.ML_NOTIFICATION_GLOBAL_PER_MINUTE }, (_, i) => ({ provider: "mercado_livre", externalId: `forjado${i}`, headers: {}, body: {}, signatureValid: false, status: "ignored" })) });
+    expect(await N.acceptMercadoLivreNotification(aviso({ user_id: 999, sent: "301" }), { ip: null })).toMatchObject({ stored: false, reason: "global_limited" });
+  });
+
+  it("M-4 (a): dois avisos do MESMO recurso (o 'sent' varia) ⇒ uma linha pendente só; depois de processada, um aviso novo entra", async () => {
+    expect(await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000050", sent: "a" }), { ip: null })).toMatchObject({ stored: true });
+    for (const sent of ["b", "c", "d"]) expect(await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000050", sent }), { ip: null })).toMatchObject({ stored: false, reason: "coalesced" });
+    expect(await db.webhookInbox.count({ where: { status: "received" } })).toBe(1);
+    await db.webhookInbox.updateMany({ data: { status: "processed" } });
+    expect(await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000050", sent: "e" }), { ip: null })).toMatchObject({ stored: true });
+  });
+
+  it("M-4 (b): recurso que NÃO existe (404) falha de vez na 1ª tentativa (não é tentado 8 vezes)", async () => {
+    await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000060", sent: "z" }), { ip: null });
+    reader.fail = new ChannelError("not_found", "404");
+    expect(await N.processMercadoLivreInboxTick()).toMatchObject({ failed: 1 });
+    expect((await db.webhookInbox.findFirstOrThrow()).status).toBe("failed");
+    expect(reader.calls).toHaveLength(1);
+  });
+
+  it("M-4 (c): com poucas fichas no balde, o ml-inbox PULA o tick (o poll e a renovação têm prioridade)", async () => {
+    await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000070", sent: "y" }), { ip: null });
+    await db.mlRateBucket.upsert({ where: { provider: "mercado_livre" }, update: { tokens: 3 }, create: { provider: "mercado_livre", tokens: 3, refilledAt: new Date() } });
+    expect(await N.processMercadoLivreInboxTick()).toEqual({ skipped: "bucket_reserved" });
+    expect(reader.calls).toEqual([]);
+    await db.mlRateBucket.deleteMany({});
+  });
+
+  it("M-4 (e): retenção — linhas RESOLVIDAS do ML com mais de 14 dias saem; as pendentes, as recentes e as do Mercado Pago ficam", async () => {
+    const velho = new Date(Date.now() - 20 * 86_400_000);
+    await db.webhookInbox.createMany({ data: [
+      { provider: "mercado_livre", externalId: "r1", headers: {}, body: {}, signatureValid: false, status: "processed", receivedAt: velho },
+      { provider: "mercado_livre", externalId: "r2", headers: {}, body: {}, signatureValid: false, status: "ignored", receivedAt: velho },
+      { provider: "mercado_livre", externalId: "r3", headers: {}, body: {}, signatureValid: false, status: "received", receivedAt: velho },
+      { provider: "mercado_livre", externalId: "r4", headers: {}, body: {}, signatureValid: false, status: "processed" },
+      { provider: "mercadopago", externalId: "r5", headers: {}, body: {}, signatureValid: true, receivedAt: velho },
+    ] });
+    expect(await N.purgeMercadoLivreInbox()).toEqual({ deleted: 2 });
+    expect((await db.webhookInbox.findMany({ select: { externalId: true }, orderBy: { externalId: "asc" } })).map((x) => x.externalId)).toEqual(["r3", "r4", "r5"]);
+  });
+
+  it("B-1: recurso devolvido SEM o dono (sellerId ausente) NÃO é gravado — falha fechada ('seller_unknown')", async () => {
+    reader.orders.set("2000000080", order("2000000080", "paid", 5, null as unknown as string));
+    await N.acceptMercadoLivreNotification(aviso({ resource: "/orders/2000000080", sent: "x" }), { ip: null });
+    expect(await N.processMercadoLivreInboxTick()).toMatchObject({ ignored: 1 });
+    expect(await db.marketplaceOrder.count({ where: { externalOrderId: "2000000080" } })).toBe(0);
+    expect((await db.webhookInbox.findFirstOrThrow()).error).toBe("seller_unknown");
+  });
+
+  it("o painel não conta os avisos forjados (ignored)", async () => {
+    await N.acceptMercadoLivreNotification(aviso({ user_id: 999, sent: "painel" }), { ip: null });
+    const { roles } = await import("@config/roles");
+    const stats = await N.mercadoLivreNotificationStats({ id: "00000000-0000-4000-8000-00000000000f", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] });
+    expect(stats.today).toBe(0);
   });
 });

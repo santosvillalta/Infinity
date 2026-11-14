@@ -49,6 +49,8 @@ export type ExternalOrderFull = {
   orderedAt: Date; closedAt: Date | null; updatedAt: Date;
   shippingId: string | null; buyer: ExternalBuyerRef | null;
   items: ExternalOrderItemFull[];
+  /** r228 M-3: algum item veio sem preço/quantidade válidos ⇒ o total do pedido é DESCONHECIDO (nunca uma soma parcial) */
+  itemsIncomplete?: boolean;
 };
 
 export interface ListingMirrorReader {

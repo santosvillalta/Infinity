@@ -37,7 +37,7 @@ class FakeMirror implements ListingMirrorReader {
     return { ok: this.listings.filter((l) => ids.includes(l.externalId)), failed: [] };
   }
   async getOrder(id: string) { this.calls.getOrder += 1; const o = this.orders.find((x) => x.externalOrderId === id); if (!o) throw new ChannelError("invalid_response", "x"); return o; }
-  async searchOrders() { this.calls.search += 1; if (this.fail) throw this.fail; const items = this.orders.filter((o) => !this.hiddenFromSearch.has(o.externalOrderId)); return { items, nextOffset: null, total: items.length }; }
+  async searchOrders(_q?: { updatedFrom: Date; offset: number }): Promise<{ items: ExternalOrderFull[]; nextOffset: number | null; total: number | null }> { void _q; this.calls.search += 1; if (this.fail) throw this.fail; const items = this.orders.filter((o) => !this.hiddenFromSearch.has(o.externalOrderId)); return { items, nextOffset: null, total: items.length }; }
 }
 const fake = new FakeMirror();
 const L = (id: string, o: Partial<ExternalListingFull> = {}): ExternalListingFull => ({ ...mapItem(item({ id }))!, ...o });
@@ -235,7 +235,7 @@ describe("E1-b — espelho no banco (ticks)", () => {
   it("dois worker-ml (deploy sobreposto) nunca rodam o mesmo job ao mesmo tempo; importar o ml-runner não sobe o worker", async () => {
     const { ML_JOBS } = await import("@/jobs/ml-runner");
     const { runWithLock } = await import("@/jobs/runner");
-    expect(ML_JOBS.map((j) => j.name)).toEqual(["ml-inbox", "ml-token-refresh", "ml-orders-poll", "ml-listings-scan", "ml-missed-feeds"]);
+    expect(ML_JOBS.map((j) => j.name)).toEqual(["ml-inbox", "ml-token-refresh", "ml-orders-poll", "ml-listings-scan", "ml-missed-feeds", "ml-inbox-purge"]);
     expect(new Set([...ML_JOBS, ...JOBS].map((j) => j.lockKey)).size).toBe(ML_JOBS.length + JOBS.length);   // travas próprias
     fake.listings = [L("MLB6000")]; fake.delayMs = 400;
     const scan = ML_JOBS.find((j) => j.name === "ml-listings-scan")!;
@@ -249,5 +249,88 @@ describe("E1-b — espelho no banco (ticks)", () => {
     expect(a.counts.full).toBeGreaterThanOrEqual(1);
     const v = await Mirror.listMirrorOrders(admin, { days: 90, filter: "sem-produto", now: new Date("2026-11-13T00:00:00Z") });
     expect(v.rows.some((r) => r.externalOrderId === "9100000003")).toBe(true);
+  });
+});
+
+describe("r228 — correções da revisão forte do #228", () => {
+  const abertos = (ids: string[]) => ids.map((id, i) => O(id, "paid", 5 + i));
+
+  it("M-1: pedido que dá 404/403 na releitura NÃO trava os outros: eles são relidos e o tick termina bem", async () => {
+    await db.marketplaceOrderItem.deleteMany({}); await db.marketplaceOrder.deleteMany({});   // só estes 3 pedidos abertos existem
+    fake.orders = abertos(["9500000001", "9500000002", "9500000003"]);
+    await Mirror.pollOrdersTick();                                                       // grava os 3 como pagos
+    await db.marketplaceOrder.updateMany({ where: { externalOrderId: { startsWith: "95" } }, data: { lastFetchedAt: new Date(Date.now() - 86_400_000) } });
+    await db.marketplaceOrder.update({ where: { channelId_externalOrderId: { channelId: (await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } })).id, externalOrderId: "9500000001" } }, data: { lastFetchedAt: new Date(Date.now() - 2 * 86_400_000) } });
+    // o primeiro da fila passa a dar 404; o segundo, 403; o terceiro foi cancelado no ML
+    const original = fake.getOrder.bind(fake);
+    fake.getOrder = async (id: string) => {
+      if (id === "9500000001") throw new ChannelError("not_found", "404");
+      if (id === "9500000002") throw new ChannelError("unauthorized", "403");
+      return O(id, "cancelled", 40);
+    };
+    fake.hiddenFromSearch = new Set(["9500000001", "9500000002", "9500000003"]);
+    const r = await Mirror.pollOrdersTick();
+    fake.getOrder = original; fake.hiddenFromSearch.clear();
+    expect(r).toMatchObject({ rereadFailed: 2, reread: 1, updated: 1 });
+    expect((await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "9500000003" } })).status).toBe("cancelled");
+    expect((await db.integration.findUniqueOrThrow({ where: { provider: "mercado_livre" } })).status).toBe("connected");   // a conexão NÃO vira erro
+  });
+
+  it("M-1: falha do CANAL (limite/fora do ar) na releitura continua parando o tick e gravando a espera", async () => {
+    fake.orders = abertos(["9500000010"]);
+    await Mirror.pollOrdersTick();
+    await db.marketplaceSyncState.updateMany({ data: { nextAttemptAt: null } });
+    const original = fake.getOrder.bind(fake);
+    fake.getOrder = async () => { throw new ChannelError("rate_limited", "429", 120); };
+    const r = await Mirror.pollOrdersTick();
+    fake.getOrder = original;
+    expect(r).toMatchObject({ error: "rate_limited", retryInSeconds: 120 });
+  });
+
+  it("M-2: o tick corta no meio (teto de tempo) ⇒ a busca CONTINUA do mesmo ponto e a venda da 2ª página, mais antiga, NÃO se perde", async () => {
+    const velha = O("9500000020", "paid", 3);     // atualizada às 10:03
+    const nova = O("9500000021", "paid", 50);     // atualizada às 10:50 (1ª página, maior que a da 2ª)
+    const pages = [{ items: [nova], nextOffset: 50, total: 2 }, { items: [velha], nextOffset: null, total: 2 }];
+    const calls: number[] = [];
+    const original = fake.searchOrders.bind(fake);
+    fake.searchOrders = async (q: { updatedFrom: Date; offset: number }) => { calls.push(q.offset); if (q.offset === 0) await new Promise((r) => setTimeout(r, 150)); return pages[q.offset === 0 ? 0 : 1]!; };
+    await Mirror.pollOrdersTick({ maxMs: 100 });                                   // só chega a ler a 1ª página
+    let st = await db.marketplaceSyncState.findFirstOrThrow();
+    expect(st.ordersOffset).toBe(50);
+    expect(st.ordersFrom).not.toBeNull();
+    expect(await db.marketplaceOrder.count({ where: { externalOrderId: "9500000020" } })).toBe(0);
+    const from1 = st.ordersFrom!.getTime();
+    await Mirror.pollOrdersTick();                                                  // continua da 2ª página, com o MESMO `from`
+    fake.searchOrders = original;
+    expect(calls).toEqual([0, 50]);
+    expect(await db.marketplaceOrder.count({ where: { externalOrderId: "9500000020" } })).toBe(1);
+    st = await db.marketplaceSyncState.findFirstOrThrow();
+    expect([st.ordersFrom, st.ordersOffset]).toEqual([null, null]);                 // busca terminada
+    expect(from1).toBeGreaterThan(0);
+  });
+
+  it("M-3: item sem preço válido ⇒ total e tarifa DESCONHECIDOS (null), nunca a soma só dos itens que vieram", async () => {
+    const o = mapOrder({ id: 9500000030, status: "paid", date_created: "2026-11-12T10:00:00Z", date_last_updated: "2026-11-12T10:05:00Z", buyer: { id: 1, nickname: "X" },
+      order_items: [{ item: { id: "MLB1", title: "A" }, quantity: 1, unit_price: 100, sale_fee: 10 }, { item: { id: "MLB2", title: "B" }, quantity: 2 /* sem unit_price */, sale_fee: 5 }] })!;
+    expect(o.itemsIncomplete).toBe(true);
+    expect(o.items).toHaveLength(1);
+    const ch = (await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } })).id;
+    await Mirror.upsertMirrorOrder(ch, o);
+    const row = await db.marketplaceOrder.findFirstOrThrow({ where: { externalOrderId: "9500000030" } });
+    expect(row.itemsGrossCents).toBeNull();
+    const ok = mapOrder({ id: 9500000031, status: "paid", date_created: "2026-11-12T10:00:00Z", order_items: [{ item: { id: "MLB1", title: "A" }, quantity: 1, unit_price: 100 }] })!;
+    expect(ok.itemsIncomplete).toBe(false);
+  });
+
+  it("M-3: a tela diz 'desconhecido' no total e na tarifa quando faltar item", async () => {
+    const src = (await import("node:fs")).readFileSync("src/app/(admin)/admin/integracoes/mercado-livre/vendas/page.tsx", "utf8");
+    expect(src).toContain('"desconhecido"');
+    expect(src).toMatch(/itemsGrossCents != null/);
+  });
+
+  it("B-4: a pré-condição de LGPD vale ANTES DE CONECTAR a conta (o 'Ler agora' também grava o comprador) — está no guia e no plano", async () => {
+    const plano = (await import("node:fs")).readFileSync("docs/03-funcionalidades/MERCADO_LIVRE_INTEGRACAO.md", "utf8");
+    expect(plano).toContain("**antes de conectar a conta**");
+    expect(plano).toContain("apelido do comprador");
   });
 });

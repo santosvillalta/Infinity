@@ -91,6 +91,7 @@ export function mapOrder(raw: unknown): ExternalOrderFull | null {
     orderedAt: created, closedAt: date(o.date_closed), updatedAt: updated, shippingId: idStr(o.shipping?.id),
     // LGPD (§5.7): só id e apelido — o resto do comprador NÃO é lido
     buyer: buyerId ? { id: buyerId, nickname: str(o.buyer?.nickname, 60) } : null,
+    itemsIncomplete: arr<MlOrderItem>(o.order_items).some((l) => !str(l?.item?.id, 30) || !qty(l?.quantity) || cents(l?.unit_price) == null),
     items: arr<MlOrderItem>(o.order_items).map((l) => {
       const itemId = str(l?.item?.id, 30); const q = qty(l?.quantity); const unit = cents(l?.unit_price);
       if (!itemId || !q || q <= 0 || unit == null) return null;

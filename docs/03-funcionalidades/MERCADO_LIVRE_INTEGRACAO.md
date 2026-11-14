@@ -1584,7 +1584,18 @@ cenário de variações que falhava na `main` (`before.log`). Capturas 1440/390 
 | 2 | Dado pessoal | só id + apelido; teste com nome, e-mail, telefone e documento no JSON de entrada |
 | 3 | Dinheiro | nada registrado no Financeiro; desconhecido = `null` e "desconhecido" na tela, nunca R$ 0,00 |
 | 4 | Concorrência | trava por pedido (`hashtext`), chave única, releitura sob a trava; job com trava própria |
+| 6 | **Pré-condição de privacidade (r228 B-4)** | o "Ler agora" já grava o apelido do comprador (R-166), então a frase da política de privacidade (§5.7, texto do dono) e a limpeza por prazo do espelho de pedidos (PR-L4) valem **antes de conectar a conta** — não só antes de ligar o `worker-ml`. Vai para o guia do dono (§13.4) e para o HANDOFF da coordenação |
 | 5 | Resíduos | (a) as tarifas e o frete do vendedor dependem de campos ainda não verificados (§5.8) — por isso o E1-c só liga com `infinity-financial-review`; (b) o vínculo pela tela ("vincular" com 1 clique) ficou fora: hoje é pelo "Identificador externo" do produto; (c) avisos (webhook) e `missed_feeds` são o PR C desta etapa — até lá o `poll` de 10 min cobre (R-174) |
+
+### 20.7 Correções da revisão forte r228-229 no PR B (Opus: 0 bloqueante, 0 alta, 4 médias, 9 baixas)
+
+| Achado | Correção | Teste |
+|---|---|---|
+| **M-1** um pedido que sempre dava 404/403 travava a releitura de todos os abertos | 404 ganhou tipo próprio (`not_found`); na releitura, só falha do **canal** (limite, fora do ar, tempo, autorização) para o tick e grava a espera — problema de **um** pedido (404, 403, resposta inválida) manda só ele para o fim da fila (`rereadFailed`); a conexão não vira "erro" | `ml-read-mirror` "r228": 404 + 403 + 1 cancelado ⇒ o terceiro é relido e a conexão continua; `rate_limited` continua parando o tick |
+| **M-2** o cursor de pedidos podia pular uma venda quando o tick parava no meio | uma busca que não terminou **continua** no próximo tick com o **mesmo** `from` e o offset salvo (`marketplace_sync_state.orders_from/orders_offset`, migration ainda aditiva); o cursor só vira base de uma busca nova quando a anterior chegou ao fim | duas páginas, teto de tempo corta depois da 1ª, a venda mais antiga da 2ª aparece no tick seguinte |
+| **M-3** "total dos itens" parcial aparecia como valor conhecido | `mapOrder` devolve `itemsIncomplete`; com qualquer item sem preço/quantidade válidos, `items_gross_cents = null` e a tela mostra "desconhecido" | item sem `unit_price` ⇒ `null` |
+| B-4 a pré-condição de LGPD valia só "antes de ligar o `worker-ml`", mas o "Ler agora" já grava o apelido | a frase da política e a limpeza por prazo valem **antes de conectar a conta** (§20.6 item 6; vai para o guia e o HANDOFF) | teste de documento |
+| B-2, B-3, B-5, B-9 | ficam registradas como resíduo (a situação se corrige no tick seguinte; `paid` relido sem janela; teto de tempo não cobre o corpo; cosméticos) — nenhuma toca dinheiro, estoque ou acesso nesta etapa | — |
 
 ---
 
@@ -1612,7 +1623,7 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 
 ### 21.3 Provas
 
-`docs/evidence/ml-etapa1/after-c.log` — 82 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 25, `marketplace` 13,
+`docs/evidence/ml-etapa1/after-c.log` — 95 testes (`ml-notifications` 10, `ml-read-mirror` 18, `ml-oauth` 25, `marketplace` 13,
 `stage26a-webhook` 16 do Mercado Pago, para provar que a mesma tabela segue igual para ele).
 
 ### 21.4 Falta para fechar a Etapa 1 do plano
@@ -1623,6 +1634,16 @@ fila com espera; aviso perdido ⇒ `missed_feeds` (2 dias) e o `poll` de 10 min.
 3. Política de privacidade: frase do §5.7 (texto do dono) e limpeza por prazo do espelho de pedidos (PR-L4) antes de ligar o `worker-ml`.
 4. "Vincular" com um clique na tela de Anúncios (hoje: "Identificador externo" na aba Busca do produto).
 
+### 21.5 Correções da revisão forte r228-229 no PR C (M-4 e B-1)
+
+| Achado | Correção | Teste |
+|---|---|---|
+| **M-4** avisos forjados (sem assinatura) esgotavam o balde de 60 chamadas/min e enchiam a caixa sem limite | (a) **coalescer**: já existe aviso pendente do mesmo `topic+resource` ⇒ não grava outro (o `sent` variando não enche a fila); (b) 404, 403 e resposta inválida ⇒ `failed` **na 1ª tentativa** (não 8); (c) o `ml-inbox` **pula o tick** quando o balde tem menos de 15 fichas (o poll, a varredura e a renovação têm prioridade); (d) o teto global (300/min) conta **todas** as linhas do provedor, inclusive as ignoradas, e vira sinal de operação; (e) retenção: `ml-inbox-purge` (diário) apaga as linhas **resolvidas** do ML com mais de 14 dias (nunca as do Mercado Pago, nunca as pendentes); o painel não conta os ignorados nas "24 h" | `ml-notifications` "r228" (6 testes) |
+| **B-1** a conferência do dono do recurso falhava aberta (sem `sellerId`, gravava) | **falha fechada**: sem `sellerId` conhecido ou diferente da conta conectada ⇒ `ignored` (`seller`/`seller_unknown`), nada gravado | "B-1" |
+| B-6, B-7, B-8 | detalhes do `ml-inbox`, cobertura e documentação: o que era barato entrou (esta seção, testes); o resto fica como resíduo | — |
+
+Resíduo declarado: o `ml-inbox` ainda pode gastar até 45 fichas/min dos 60 num ataque com ids corretos — por isso `notificationsEnabled` continua
+**desligado** e só liga por PR revisado, depois do `05-proxy.sh` (§21.4).
 
 ---
 
