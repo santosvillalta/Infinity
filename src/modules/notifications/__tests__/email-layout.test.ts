@@ -177,6 +177,30 @@ describe("tabela de itens para o aviso de venda (#64): foto, opção, valor unit
   });
 });
 
+describe("botão por item e lista sem quantidade (convite para avaliar, R-218)", () => {
+  it("cada item pode ter um botão do PRÓPRIO site; sem a coluna 'N×'; texto leva 'Rótulo: endereço'; tudo escapado", () => {
+    const e = renderEmail({ subject: "s", title: "t", brand: full, blocks: [{ kind: "items", photos: true, noQty: true, rows: [
+      { name: "Placa <P39>", qty: 1, action: { label: "Avaliar", href: `${SITE}/avaliar/abc.def` } }, { name: "Fonte", qty: 1, action: { label: "Avaliar", href: `${SITE}/avaliar/ghi` } }] }] });
+    expect(e.html.match(/>Avaliar</g)).toHaveLength(2);
+    expect(e.html).toContain(`href="${SITE}/avaliar/abc.def"`);
+    expect(e.html).toContain("Placa &lt;P39&gt;");
+    expect(e.html).not.toMatch(/\d×/);
+    expect(e.text).toContain(`Avaliar: ${SITE}/avaliar/abc.def`);
+    expect(e.text).toContain("Placa <P39>");
+    expect(e.text).not.toMatch(/\d× /);
+  });
+  it("botão com endereço de FORA do site é descartado (HTML e texto) — nunca vira link", () => {
+    const e = renderEmail({ subject: "s", title: "t", brand: full, blocks: [{ kind: "items", noQty: true, rows: [
+      { name: "A", qty: 1, action: { label: "Avaliar", href: "https://evil.example/avaliar/x" } }, { name: "B", qty: 1, action: { label: "Avaliar", href: "javascript:alert(1)" } }] }] });
+    expect(e.html).not.toContain("evil.example"); expect(e.html).not.toContain("javascript:"); expect(e.html).not.toContain(">Avaliar<");
+    expect(e.text).not.toContain("evil.example"); expect(e.text).not.toContain("javascript:");
+  });
+  it("os itens de sempre (com quantidade, sem botão) não mudam", () => {
+    const e = mail({ blocks: [{ kind: "items", rows: [{ name: "Fonte", qty: 3, amount: "R$ 30,00" }] }] });
+    expect(e.html).toContain("3×"); expect(e.text).toContain("3× Fonte — R$ 30,00");
+  });
+});
+
 describe("texto de prévia (caixa de entrada)", () => {
   it("oculto, com a 1ª frase do e-mail escapada e curta — nunca o código", () => {
     const e = renderEmail({ subject: "s", title: "t", brand: full, blocks: [{ kind: "p", text: `Seu código para entrar: <b> ${"x".repeat(200)}` }, { kind: "code", code: "482913" }] });

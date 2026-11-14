@@ -1,0 +1,82 @@
+== depois da correção (14/11/2026): migration 20261112130000_review_invites ==
+ ✓ tests/db/product-reviews.test.ts (29 tests) 55829ms
+   ✓ PR 3 — quem pode avaliar > interruptor desligado: não aceita avaliação, a loja e o Google não mostram nada 1997ms
+   ✓ PR 3 — quem pode avaliar > só com o pedido ENTREGUE da própria conta: enviado (sem entrega) não; pedido de outra pessoa não; entregue sim 1817ms
+   ✓ PR 3 — quem pode avaliar > pedido feito SEM conta (mesmo e-mail) não dá direito; entrega há mais de 365 dias não; estornado depois de entregue pode (D-6) 1322ms
+   ✓ PR 3 — quem pode avaliar > uma por pessoa por produto (mesmo comprando duas vezes); clique duplo = a mesma; produto/nota/campos extras do navegador recusados 2039ms
+   ✓ PR 3 — quem pode avaliar > texto com telefone/link/palavrão recusado no envio; nome escolhido 'Cliente da Infinity'; nota sem texto aceita 1181ms
+   ✓ PR 3 — quem pode avaliar > limite de escritas por dia contado no BANCO 1509ms
+   ✓ PR 3 — loja, Google e a equipe > resumo: média, total e barras; a loja devolve só os campos públicos; a média é a MESMA nos dados do Google 4154ms
+   ✓ PR 3 — loja, Google e a equipe > equipe: responde (só com a permissão); a resposta aparece; edição do cliente depois da resposta fica marcada 745ms
+   ✓ PR 3 — loja, Google e a equipe > ocultar SÓ o texto: só com motivo da lista; a nota continua na média; o cliente recebe o motivo sem o texto; dá para mostrar de novo 1334ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-1: texto oculto CONTINUA oculto quando o cliente edita (mesmo trocando o texto) até a equipe mostrar; a equipe fica sabendo 1550ms
+   ✓ PR 3 — loja, Google e a equipe > r175 M-2: nome exibido passa pela checagem do texto público; caiu em alguma regra = 'Cliente da Infinity' (loja e Google) 711ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: sem nome não entra na lista de avaliações (conta na média); depois de ocultar, o texto não vai e a nota fica 2164ms
+   ✓ PR 3 — loja, Google e a equipe > dados do Google: texto com </script> não escapa do bloco JSON-LD 939ms
+   ✓ PR 3 — loja, Google e a equipe > a NOTA nunca muda fora da edição do próprio cliente: o banco recusa (trigger); não há ação da equipe que apague avaliação 1301ms
+   ✓ PR 3 — loja, Google e a equipe > duas pessoas da equipe ao mesmo tempo: a segunda (versão antiga) é recusada 1367ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > o cliente apaga a PRÓPRIA (sai da média; pode avaliar de novo); de outra pessoa = não encontrada 1004ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > produtos para avaliar: só os recebidos com a conta e ainda sem avaliação 960ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: UM por pedido, 7 dias depois da entrega; não repete; não vai a quem já avaliou; nada com o interruptor desligado 2200ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > convite: pedidos já convidados não travam a fila — os mais novos também recebem (lote de 1, 6 pedidos) 6586ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > exclusão da conta: a avaliação fica SEM vínculo, como 'Cliente da Infinity', e continua na média (D-8); cópia dos dados inclui 1573ms
+   ✓ PR 3 — o cliente, o convite e a LGPD > guarda (§6): texto OCULTO sai 24 meses depois de ocultado; o visível e a nota ficam 2768ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-1 r175: sem compra, quem martela o envio é barrado pela rajada ANTES das consultas da prova de compra 560ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-1 r176 + M-2 r180: cliente APAGA o texto oculto → sem motivo pendurado na loja/conta/painel; ESCREVER de novo continua oculto e avisa a equipe 1513ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-3 r176 (conferido): a hora do ocultar e a da auditoria vêm do MESMO relógio (o do app) — o aviso compara as duas sem desvio 1165ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-4 r175: avaliação apagada pelo cliente perde conta, pedido e nome 90 dias depois (guarda); a recente e a publicada ficam 3022ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-9 r175 (a): produto despublicado — loja, resumo e Google não mostram as avaliações dele 816ms
+   ✓ Acompanhamento — baixas das revisões r175 e r176 > B-9 r175 (e, f) + R-218: convite não vai a conta excluída; pedido feito sem conta AGORA recebe (link com token, R-218); o e-mail não leva nome, e-mail nem texto 2936ms
+ ✓ tests/db/review-invites.test.ts (40 tests) 62897ms
+   ✓ interruptor (decisão 5) — tudo desligado por padrão > avaliações ligadas, convite DESLIGADO (o padrão): nada sai, mesmo com entrega elegível 876ms
+   ✓ interruptor (decisão 5) — tudo desligado por padrão > convite ligado, AVALIAÇÕES desligadas: nada sai 817ms
+   ✓ interruptor (decisão 5) — tudo desligado por padrão > ligado mas sem a data de ligar ('since' ausente ou ilegível): lado seguro, nada sai 991ms
+   ✓ interruptor (decisão 5) — tudo desligado por padrão > pedidos ANTIGOS não recebem em massa quando o dono liga: só os entregues depois de ligar 1912ms
+   ✓ elegibilidade (decisão 1) > 7 dias depois da entrega: 6 dias não, 8 dias sim 1854ms
+   ✓ elegibilidade (decisão 1) > pedido cancelado nunca recebe 723ms
+   ✓ elegibilidade (decisão 1) > pedido estornado nunca recebe 760ms
+   ✓ elegibilidade (decisão 1) > pedido não pago nunca recebe 1049ms
+   ✓ elegibilidade (decisão 1) > pedido com devolução aprovada nunca recebe 1032ms
+   ✓ elegibilidade (decisão 1) > pedido com cancelamento pedido nunca recebe 709ms
+   ✓ elegibilidade (decisão 1) > pedido com estorno em andamento nunca recebe 1126ms
+   ✓ elegibilidade (decisão 1) > devolução RECUSADA não impede 1276ms
+   ✓ elegibilidade (decisão 1) > retirada na loja: conta a partir da hora da retirada (7 dias depois), sem envio 1855ms
+   ✓ elegibilidade (decisão 1) > sem data de entrega: 10 dias depois do envio (9 não, 11 sim) e o e-mail NÃO diz 'entregue' 1681ms
+   ✓ elegibilidade (decisão 1) > só até 30 dias depois do dia marcado (job parado não convida compra antiga) 1274ms
+   ✓ elegibilidade (decisão 1) > só a pessoa de conta não excluída; e-mail anonimizado nunca 1494ms
+   ✓ elegibilidade (decisão 1) > quem já avaliou todos os produtos do pedido não recebe 1010ms
+   ✓ idempotência, teto e auditoria (decisão 5) > rodar de novo e rodar duas vezes ao mesmo tempo: UM e-mail por pedido 865ms
+   ✓ idempotência, teto e auditoria (decisão 5) > resposta perdida (provedor fora): a fila tenta de novo, sem duplicar e sem marcar como enviado 1044ms
+   ✓ idempotência, teto e auditoria (decisão 5) > teto por rodada: 5 pedidos, lote de 2 → 2 por rodada, nenhum duplicado, todos no fim 5510ms
+   ✓ idempotência, teto e auditoria (decisão 5) > auditoria: cada convite enfileirado registra `review_invite.queued` (sem e-mail nem texto) 1259ms
+   ✓ conferência na hora do envio (o pedido muda depois de enfileirar) > cancelado/estornado depois de enfileirar: não envia 953ms
+   ✓ conferência na hora do envio (o pedido muda depois de enfileirar) > devolução aberta, descadastro ou interruptor desligado depois de enfileirar: não envia 3049ms
+   ✓ o e-mail (decisão 2) > lista os produtos do pedido, UM botão 'Avaliar' por produto com link próprio, nome da loja dos Dados da empresa e o link de descadastro 1275ms
+   ✓ o e-mail (decisão 2) > não lista produto já avaliado pela pessoa nem produto fora do ar 919ms
+   ✓ descadastro (decisão 4) > 1 clique: grava só o HMAC do e-mail, vale para TODOS os pedidos da pessoa e para os envios futuros; repetir é inofensivo 1800ms
+   ✓ descadastro (decisão 4) > link adulterado, de pedido inexistente ou lixo: resposta igual e NADA gravado 1101ms
+   ✓ descadastro (decisão 4) > o descadastro não derruba o link de avaliar que a pessoa já recebeu (só para de mandar e-mails) 1347ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido sem conta: o link do e-mail cria a avaliação 'Compra verificada' (pedido + data de entrega), publicada na hora, ligada ao cadastro do pedido 927ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido COM conta: o mesmo link funciona (e a avaliação aparece na conta); o fluxo antigo (conta) segue valendo 927ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > uso ÚNICO: clique duplo (mesma chave) devolve a mesma; outra tentativa com chave nova é recusada; depois de apagar, o link continua gasto 1629ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > corrida: duas abas com chaves diferentes no mesmo link → só uma avaliação 1363ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > vencido (31 dias depois): recusado e nada criado 875ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > adulterado: qualquer byte trocado → 'invalid' (cai no login) e nada criado 805ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > de OUTRO pedido: token assinado para o pedido B e produto que só o pedido A tem não cria nada; token do pedido A não avalia por B 2145ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > pedido cancelado/estornado/em devolução DEPOIS do e-mail: o link deixa de valer 2954ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > avaliações desligadas: o link não cria nada; convite desligado: o link JÁ enviado continua valendo (só os envios param) 2112ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > moderação segue a regra de hoje: texto com telefone é recusado; nota inválida e campos extras do navegador também; nome 'Cliente da Infinity' vale 1027ms
+   ✓ avaliar pelo link (decisão 3) — quem comprou SEM conta também avalia > o fluxo da conta NÃO mudou: pedido feito sem conta ainda não dá direito pela conta (R-87) 922ms
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (18 tests) 72ms
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (36 tests) 56ms
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (25 tests) 109ms
+ ✓ src/modules/notifications/__tests__/owner-notices.test.ts (9 tests) 42ms
+ ✓ src/modules/product-feedback/__tests__/review-invite-model.test.ts (22 tests) 22ms
+ ✓ src/modules/orders/__tests__/order-access-callers.test.ts (3 tests) 17ms
+ ✓ src/modules/product-feedback/__tests__/text-guard.test.ts (10 tests) 26ms
+ ✓ src/modules/product-feedback/__tests__/review-invite-token.test.ts (8 tests) 17ms
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 20ms
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (4 tests) 142ms
+ ✓ src/modules/notifications/__tests__/owner-privacy-notice.test.ts (1 test) 5ms
+ Test Files  13 passed (13)
+      Tests  209 passed (209)

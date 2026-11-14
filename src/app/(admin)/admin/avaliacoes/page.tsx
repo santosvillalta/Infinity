@@ -6,7 +6,8 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { ProductThumb } from "@/components/admin/product-thumb";
 import { productReviews as cfg, RATING_LABELS, REVIEW_HIDE_REASONS } from "@config/product-feedback";
-import { hideReviewTextAction, replyReviewAction, showReviewTextAction, toggleReviewsAction } from "./actions";
+import { reviewInviteStats, reviewInvitesState } from "@/modules/product-feedback/review-invites.service";
+import { hideReviewTextAction, replyReviewAction, showReviewTextAction, toggleReviewInvitesAction, toggleReviewsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Avaliações" };
@@ -27,7 +28,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
     description="Feitas por quem comprou e recebeu. Aparecem na loja na hora; você pode responder." />;
   if (!hasPermission(user, "product_feedback.moderate")) return (<div>{header}<EmptyState title="Sem permissão" description="A tela Avaliações é da Administração e do Atendimento." /></div>);
   const sp = await searchParams;
-  const [q, on] = await Promise.all([listReviewsForStaff(user, { ver: sp.ver, page: sp.page }), productReviewsEnabled()]);
+  const [q, on, inv, invStats] = await Promise.all([listReviewsForStaff(user, { ver: sp.ver, page: sp.page }), productReviewsEnabled(), reviewInvitesState(), reviewInviteStats()]);
   const ver = q.filter.ver;
   const hidden = (id: string, version: number, slug: string | null) => (<><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={version} />
     <input type="hidden" name="$ver" value={ver} />{slug && <input type="hidden" name="$slug" value={slug} />}</>);
@@ -40,12 +41,28 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         e só por um dos motivos da lista. A nota continua contando na média. Não existe apagar avaliação nem mudar a nota.</span></p>
     <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
       <div className="min-w-0"><p className="font-semibold">{on ? "Avaliações ligadas na loja" : "Avaliações desligadas na loja"}</p>
-        <p className="text-ad-muted">{on ? "As estrelas aparecem na página dos produtos e quem recebeu a compra pode avaliar (e recebe um convite por e-mail)."
+        <p className="text-ad-muted">{on ? "As estrelas aparecem na página dos produtos e quem recebeu a compra pode avaliar. O e-mail que pede a avaliação tem o interruptor próprio logo abaixo."
           : "Nada aparece na loja e ninguém avalia. Ligue depois de colar o texto novo da Política de Privacidade."}</p></div>
       {hasPermission(user, "settings.write") && <form action={toggleReviewsAction} className="grid gap-2">
         <input type="hidden" name="on" value={on ? "0" : "1"} /><input type="hidden" name="$ver" value={ver} />
         <ImpactPanel action="store.product_reviews" compact />
         <Button type="submit" variant={on ? "secondary" : "primary"} className="min-h-11">{on ? "Desligar avaliações na loja" : "Ligar avaliações na loja"}</Button></form>}
+    </Card>
+    <Card className="mb-4 grid gap-3 p-4 text-sm" aria-labelledby="pedir-avaliacao">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0"><p id="pedir-avaliacao" className="font-semibold">{inv.on ? "Pedido de avaliação por e-mail: ligado" : "Pedido de avaliação por e-mail: desligado"}</p>
+          <p className="text-ad-muted">{inv.on
+            ? `Cada pedido recebe UM e-mail, 7 dias depois de entregue (ou 10 dias depois do envio, quando não sabemos a data de entrega), com um botão "Avaliar" por produto. Vale para quem comprou com ou sem conta. Ligado em ${fmt(inv.since)}.`
+            : "Desligado: nenhum e-mail pedindo avaliação é enviado. Vale para quem comprou com ou sem conta."}{inv.on && !on ? " Atenção: as avaliações estão desligadas na loja, então nenhum e-mail sai até você ligá-las." : ""}</p></div>
+        {hasPermission(user, "settings.write") && <form action={toggleReviewInvitesAction} className="grid gap-2">
+          <input type="hidden" name="on" value={inv.on ? "0" : "1"} /><input type="hidden" name="$ver" value={ver} />
+          <ImpactPanel action="store.review_invites" compact />
+          <Button type="submit" variant={inv.on ? "secondary" : "primary"} className="min-h-11" disabled={!inv.on && !on}>{inv.on ? "Desligar o pedido por e-mail" : "Ligar o pedido por e-mail"}</Button>
+          {!inv.on && !on && <p className="text-xs text-ad-muted">Ligue primeiro as avaliações na loja.</p>}</form>}
+      </div>
+      <p className="rounded-xl bg-ad-info-bg px-3.5 py-2.5 leading-relaxed text-ad-info" role="note"><b>Nenhum pedido antigo recebe.</b> Ao ligar, o sistema anota a data e a hora: só pedidos entregues <b>depois</b> disso entram — os com conta e os sem conta.
+        Quem já recebeu a compra nos últimos 30 dias, antes de você ligar, <b>não</b> recebe o e-mail. Pedido cancelado, estornado, em devolução ou não pago nunca recebe. Quem clica em &quot;Não quero receber pedidos de avaliação&quot; não recebe mais nenhum.</p>
+      <p className="text-ad-muted">Últimos 30 dias: <b>{invStats.sent}</b> enviados · <b>{invStats.waiting}</b> aguardando ou com falha · <b>{invStats.optOuts}</b> pessoas pediram para sair da lista.</p>
     </Card>
     <details className="mb-4 rounded-xl border border-ad-line bg-ad-raised p-4 text-sm">
       <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium">O que cada botão faz</summary>

@@ -94,7 +94,8 @@ export type Inline = string | { b: string } | { a: string; href: string };
 export type Rich = string | Inline[];
 
 /** `unit`: "R$ 10,00 cada" (linha miúda sob a opção); `amount`: valor da linha; `imageUrl`: foto (só do site/origem de imagens). */
-export type EmailItem = { name: string; option?: string | null; qty: number; unit?: string | null; amount?: string | null; imageUrl?: string | null };
+/** `action`: botão sob o nome (ex.: "Avaliar"; link só do PRÓPRIO site — outro endereço some, HTML e texto). */
+export type EmailItem = { name: string; option?: string | null; qty: number; unit?: string | null; amount?: string | null; imageUrl?: string | null; action?: { label: string; href: string } };
 export type EmailBlock =
   | { kind: "p"; text: Rich }
   | { kind: "lead"; text: Rich }
@@ -102,7 +103,8 @@ export type EmailBlock =
   | { kind: "code"; code: string }
   | { kind: "facts"; rows: { label: string; value: string }[] }
   /** Tabela de itens. `photos`: coluna de foto (só do próprio site; sem foto = quadro "sem foto"). */
-  | { kind: "items"; rows: EmailItem[]; photos?: boolean; totals?: { label: string; value: string; strong?: boolean }[] };
+  /** `noQty`: sem a coluna "2×" (lista de produtos que não é lista de compra, ex.: convite para avaliar). */
+  | { kind: "items"; rows: EmailItem[]; photos?: boolean; noQty?: boolean; totals?: { label: string; value: string; strong?: boolean }[] };
 
 export type EmailSpec = {
   subject: string;
@@ -205,15 +207,22 @@ const row = (inner: string) => `<tr><td style="padding:0 0 16px">${inner}</td></
 // `overflow-wrap:anywhere`: endereço por extenso (rodapé do botão) quebra no celular em vez de estourar a largura
 const P = (cls: string, color: string, size: number, extra = "") => `class="${cls}" style="margin:0;font-size:${size}px;line-height:${Math.round(size * 1.5)}px;color:${color};word-wrap:break-word;overflow-wrap:anywhere;${extra}"`;
 
-function itemRow(it: EmailItem, photos: boolean, hasAmount: boolean, first: boolean, ctx: Ctx): string {
+/** Botão pequeno sob o nome do item (alvo de toque ≥ 44 px). Só link do próprio site; senão não há botão. */
+function actionHtml(it: EmailItem, ctx: Ctx): string {
+  if (!it.action) return "";
+  if (!ownSite(it.action.href, ctx)) { console.warn(`[e-mail] botão "${String(it.action.label).slice(0, 40)}" descartado: o endereço não é do site da loja`); return ""; }
+  return `<br><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px"><tr><td class="em-btn" bgcolor="${C.ink}" style="background:${C.ink};border-radius:10px"><a href="${escapeHtml(it.action.href)}" class="em-btn-a" style="display:inline-block;padding:12px 22px;font-size:15px;line-height:20px;font-weight:600;color:${C.btnText};text-decoration:none;border-radius:10px">${escapeHtml(it.action.label)}</a></td></tr></table>`;
+}
+
+function itemRow(it: EmailItem, photos: boolean, hasAmount: boolean, first: boolean, ctx: Ctx, showQty = true): string {
   const td = (inner: string, style = "", cls = "em-line") => `<td class="${cls}" valign="middle" style="padding:12px 14px;${first ? "" : `border-top:1px solid ${C.line};`}${style}">${inner}</td>`;
   const img = photos ? (it.imageUrl && ownImage(it.imageUrl, ctx)
     ? `<img src="${escapeHtml(it.imageUrl)}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:8px;object-fit:cover">`
     : `<div class="em-soft em-muted" style="width:56px;height:56px;border-radius:8px;background:${C.soft};color:${C.muted};font-size:10px;line-height:56px;text-align:center">sem foto</div>`) : "";
   // foto (opcional) · quantidade · nome e opção · valor (opcional)
   return `<tr>${photos ? td(img, "width:56px;padding-right:0") : ""}`
-    + td(`<span class="em-ink" style="font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap">${Math.max(0, Math.round(it.qty || 0))}×</span>`, `width:1%;text-align:left;padding-right:0`)
-    + td(`<span class="em-ink" style="font-size:15px;line-height:21px;font-weight:600;color:${C.ink}">${escapeHtml(it.name)}</span>${it.option ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.option)}</span>` : ""}${it.unit ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.unit)}</span>` : ""}`)
+    + (showQty ? td(`<span class="em-ink" style="font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap">${Math.max(0, Math.round(it.qty || 0))}×</span>`, `width:1%;text-align:left;padding-right:0`) : "")
+    + td(`<span class="em-ink" style="font-size:15px;line-height:21px;font-weight:600;color:${C.ink}">${escapeHtml(it.name)}</span>${it.option ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.option)}</span>` : ""}${it.unit ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.unit)}</span>` : ""}${actionHtml(it, ctx)}`)
     + (hasAmount ? td(it.amount ? `<span class="em-ink" style="font-size:15px;font-weight:600;color:${C.ink};white-space:nowrap">${escapeHtml(it.amount)}</span>` : "", "width:1%;text-align:right") : "")
     + `</tr>`;
 }
@@ -231,11 +240,11 @@ function blockHtml(b: EmailBlock, ctx: Ctx): string {
     case "items": {
       if (b.rows.length === 0) return "";
       const hasAmount = b.rows.some((r) => r.amount);
-      const span = (b.photos ? 1 : 0) + 2 + (hasAmount ? 1 : 0);
+      const span = (b.photos ? 1 : 0) + (b.noQty ? 1 : 2) + (hasAmount ? 1 : 0);
       const totals = (b.totals ?? []).map((t) => `<tr><td class="em-soft em-line" colspan="${span}" align="right" style="background:${C.soft};border-top:1px solid ${C.line};padding:12px 14px">`
         + `<span class="em-muted" style="font-size:14px;color:${C.muted}">${escapeHtml(t.label)}</span>&nbsp;&nbsp;<span class="em-ink" style="font-size:${t.strong ? 18 : 15}px;font-weight:700;color:${C.ink}">${escapeHtml(t.value)}</span></td></tr>`).join("");
       return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="em-line" style="border:1px solid ${C.line};border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden">`
-        + b.rows.map((r, i) => itemRow(r, !!b.photos, hasAmount, i === 0, ctx)).join("") + totals + `</table>`);
+        + b.rows.map((r, i) => itemRow(r, !!b.photos, hasAmount, i === 0, ctx, !b.noQty)).join("") + totals + `</table>`);
     }
   }
 }
@@ -245,7 +254,8 @@ function blockText(b: EmailBlock, ctx: Ctx): string[] {
     case "p": case "lead": case "note": return [richText(b.text, ctx)];
     case "code": return [b.code];
     case "facts": return b.rows.map((r) => `${r.label}: ${r.value}`);
-    case "items": return b.rows.length === 0 ? [] : [...b.rows.map((r) => `${Math.max(0, Math.round(r.qty || 0))}× ${r.name}${r.option ? ` (${r.option})` : ""}${r.unit ? ` — ${r.unit}` : ""}${r.amount ? ` — ${r.amount}` : ""}`),
+    case "items": return b.rows.length === 0 ? [] : [...b.rows.flatMap((r) => [`${b.noQty ? "" : `${Math.max(0, Math.round(r.qty || 0))}× `}${r.name}${r.option ? ` (${r.option})` : ""}${r.unit ? ` — ${r.unit}` : ""}${r.amount ? ` — ${r.amount}` : ""}`,
+      ...(r.action && ownSite(r.action.href, ctx) ? [`${r.action.label}: ${r.action.href}`] : [])]),
       ...((b.totals ?? []).length ? ["", ...(b.totals ?? []).map((t) => `${t.label}: ${t.value}`)] : [])];
   }
 }
