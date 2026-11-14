@@ -67,3 +67,4 @@ secrets.json
 
 # grafo local do graphify (gerado; nunca versionar — incidente do PR #38)
 graphify-out/
+.private-uploads*/
