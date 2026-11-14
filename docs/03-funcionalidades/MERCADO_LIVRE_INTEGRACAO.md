@@ -1584,7 +1584,18 @@ cenário de variações que falhava na `main` (`before.log`). Capturas 1440/390 
 | 2 | Dado pessoal | só id + apelido; teste com nome, e-mail, telefone e documento no JSON de entrada |
 | 3 | Dinheiro | nada registrado no Financeiro; desconhecido = `null` e "desconhecido" na tela, nunca R$ 0,00 |
 | 4 | Concorrência | trava por pedido (`hashtext`), chave única, releitura sob a trava; job com trava própria |
+| 6 | **Pré-condição de privacidade (r228 B-4)** | o "Ler agora" já grava o apelido do comprador (R-166), então a frase da política de privacidade (§5.7, texto do dono) e a limpeza por prazo do espelho de pedidos (PR-L4) valem **antes de conectar a conta** — não só antes de ligar o `worker-ml`. Vai para o guia do dono (§13.4) e para o HANDOFF da coordenação |
 | 5 | Resíduos | (a) as tarifas e o frete do vendedor dependem de campos ainda não verificados (§5.8) — por isso o E1-c só liga com `infinity-financial-review`; (b) o vínculo pela tela ("vincular" com 1 clique) ficou fora: hoje é pelo "Identificador externo" do produto; (c) avisos (webhook) e `missed_feeds` são o PR C desta etapa — até lá o `poll` de 10 min cobre (R-174) |
+
+### 20.7 Correções da revisão forte r228-229 no PR B (Opus: 0 bloqueante, 0 alta, 4 médias, 9 baixas)
+
+| Achado | Correção | Teste |
+|---|---|---|
+| **M-1** um pedido que sempre dava 404/403 travava a releitura de todos os abertos | 404 ganhou tipo próprio (`not_found`); na releitura, só falha do **canal** (limite, fora do ar, tempo, autorização) para o tick e grava a espera — problema de **um** pedido (404, 403, resposta inválida) manda só ele para o fim da fila (`rereadFailed`); a conexão não vira "erro" | `ml-read-mirror` "r228": 404 + 403 + 1 cancelado ⇒ o terceiro é relido e a conexão continua; `rate_limited` continua parando o tick |
+| **M-2** o cursor de pedidos podia pular uma venda quando o tick parava no meio | uma busca que não terminou **continua** no próximo tick com o **mesmo** `from` e o offset salvo (`marketplace_sync_state.orders_from/orders_offset`, migration ainda aditiva); o cursor só vira base de uma busca nova quando a anterior chegou ao fim | duas páginas, teto de tempo corta depois da 1ª, a venda mais antiga da 2ª aparece no tick seguinte |
+| **M-3** "total dos itens" parcial aparecia como valor conhecido | `mapOrder` devolve `itemsIncomplete`; com qualquer item sem preço/quantidade válidos, `items_gross_cents = null` e a tela mostra "desconhecido" | item sem `unit_price` ⇒ `null` |
+| B-4 a pré-condição de LGPD valia só "antes de ligar o `worker-ml`", mas o "Ler agora" já grava o apelido | a frase da política e a limpeza por prazo valem **antes de conectar a conta** (§20.6 item 6; vai para o guia e o HANDOFF) | teste de documento |
+| B-2, B-3, B-5, B-9 | ficam registradas como resíduo (a situação se corrige no tick seguinte; `paid` relido sem janela; teto de tempo não cobre o corpo; cosméticos) — nenhuma toca dinheiro, estoque ou acesso nesta etapa | — |
 
 ---
 

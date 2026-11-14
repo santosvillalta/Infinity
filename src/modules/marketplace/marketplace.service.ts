@@ -53,7 +53,8 @@ export function getChannelReader(): SalesChannelReader {
 }
 
 function stateFromError(e: unknown): { state: IntegrationState; message: string } {
-  if (e instanceof ChannelError) return { state: e.kind === "not_configured" ? "not_configured" : e.kind, message: e.message };
+  // r228 M-1: `not_found` é problema de UM recurso — na tela da conexão vira "resposta inesperada", nunca um estado novo
+  if (e instanceof ChannelError) return { state: e.kind === "not_found" ? "invalid_response" : e.kind === "not_configured" ? "not_configured" : e.kind, message: e.message };
   return { state: "unavailable", message: "Falha inesperada ao falar com o Mercado Livre." };
 }
 

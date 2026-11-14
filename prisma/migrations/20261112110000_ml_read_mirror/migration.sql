@@ -108,6 +108,9 @@ CREATE TABLE "marketplace_sync_state" (
   "last_missed_feeds_at" TIMESTAMPTZ,
   "next_attempt_at" TIMESTAMPTZ,
   "last_error" TEXT,
+  -- r228 M-2: busca de pedidos que não terminou num tick (continua no próximo com o mesmo "from" e este offset)
+  "orders_from" TIMESTAMPTZ,
+  "orders_offset" INTEGER,
   CONSTRAINT "marketplace_sync_state_pkey" PRIMARY KEY ("channel_id")
 );
 ALTER TABLE "marketplace_sync_state" ADD CONSTRAINT "marketplace_sync_state_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "sales_channels"("id") ON DELETE CASCADE ON UPDATE CASCADE;
