@@ -157,6 +157,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "integracoes/connectAction": ["ml.connect"],
   "integracoes/disconnectAction": ["ml.disconnect"],
   "integracoes/saleNoticesAction": ["ml.sale_notices"],
+  "integracoes/saveAdsTrackingAction": ["ads.google_tag"],
   "integracoes/readNowAction": { fora: "Só LÊ anúncios e vendas do Mercado Livre e atualiza o espelho (dado externo): nada muda no ML, no estoque, no preço nem no Financeiro." },
   "integracoes/readOrdersAction": PREVIA,
   "busca/addAliasAction": ["search.alias"],

@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { optedOutByBrowser } from "@/modules/analytics/collect";
 import { STATS_COOKIE, parseStatsChoice } from "@/modules/analytics/stats-choice";
 import { StatsChoicePanel } from "@/components/store/stats-choice-panel";
+import { getAdsTrackingConfig } from "@/modules/conversion-measurement/ads.service";
+import { CONSENT_COOKIE, adsConsentState } from "@/modules/conversion-measurement/consent";
+import { CookieChoicePanel } from "@/components/store/ads/cookie-consent";
 import { getSetting } from "@/modules/settings/settings.service";
 import { policyParagraphs } from "@/modules/store-settings/store-settings.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
@@ -27,6 +30,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  */
 async function privacyExtras(email: string | null) {
   const [h, jar] = [await headers(), await cookies()];
+  // R-220: o quadro "Preferências de cookies" só existe com a medição de anúncios LIGADA (sem ela não há cookie de marketing)
+  const ads = (await getAdsTrackingConfig()) ? adsConsentState(jar.get(CONSENT_COOKIE)?.value, optedOutByBrowser(h)) : null;
   return (<div className="mt-8 grid gap-4">
     <section className="rounded-xl border border-st-line p-4 text-sm" data-testid="canal-privacidade">
       <p className="font-medium">Pedidos sobre os seus dados</p>
@@ -36,6 +41,7 @@ async function privacyExtras(email: string | null) {
         : <p className="mt-2 opacity-70">E-mail da loja em configuração.</p>}
     </section>
     <StatsChoicePanel choice={parseStatsChoice(jar.get(STATS_COOKIE)?.value)} browserOptOut={optedOutByBrowser(h)} />
+    {ads && <CookieChoicePanel consent={ads.consent} explicit={ads.explicit} browserOptOut={optedOutByBrowser(h)} />}
   </div>);
 }
 

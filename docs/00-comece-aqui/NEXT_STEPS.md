@@ -62,6 +62,9 @@ público (#104, #105). Lista completa: "CONCLUÍDO" em [`CURRENT_STATE.md`](CURR
 - **"Sim" visual** nos PRs com tela (e-mails, 2FA, alertas, Financeiro/Custos, Frete mais fácil, "Falar com o cliente").
 - **Sebrae:** a pergunta sobre o momento do estorno no direito de arrependimento (vale F=2) e, se quiser, a confirmação da nota à mão.
 
+## Anúncios do Google — medir as vendas (Arq 40, R-220; 17/11/2026)
+Depois do merge, para o dono ligar (nesta ordem; guia passo a passo em [`GUIA_ANUNCIOS_GOOGLE.md`](../03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md)): (1) colar na Política de privacidade (Painel › Políticas) o texto `coordenacaopoliticaspronto-para-colarprivacidade-cookies-anuncios.txt`; (2) vincular Merchant Center ↔ Google Ads; (3) criar a conversão "Compra" no Google Ads e copiar o `AW-…` e o rótulo; (4) colar em Painel › Integrações › "Anúncios do Google"; (5) compra de teste e conferir no Google Ads (pode levar até 24 h). Desligar = esvaziar os dois campos.
+
 ## NOTA FISCAL — decisão do dono (15/10/2026)
 **"NF sim, é uma decisão minha."** O site lança com a **nota fiscal emitida à mão**, **sob pedido do cliente e sempre para comprador
 CNPJ**; a NF-e automática (Etapa 27) vira **pós-lançamento**. É uma decisão do dono, **sem confirmação do Sebrae**; o dono acompanha

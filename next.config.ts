@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 import { buildSecurityHeaders } from "./config/security-headers";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const security = (mediaBlob: boolean) =>
-  buildSecurityHeaders({ siteUrl, s3PublicUrl: process.env.S3_PUBLIC_URL || undefined, isDev: process.env.NODE_ENV !== "production", mediaBlob });
+/** `admin`: o painel (media-src com `blob:`, SEM os endereços do Google). A loja leva os endereços do Google Ads (R-220) — só permite, não carrega nada. */
+const security = (admin: boolean) =>
+  buildSecurityHeaders({ siteUrl, s3PublicUrl: process.env.S3_PUBLIC_URL || undefined, isDev: process.env.NODE_ENV !== "production", mediaBlob: admin, googleAds: !admin });
 
 const nextConfig: NextConfig = {
   /** Etapa 22: imagem Docker enxuta com `node server.js` (sem node_modules completo em runtime). */

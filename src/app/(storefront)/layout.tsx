@@ -4,6 +4,10 @@ import { navCategories, storeContact } from "@/modules/catalog/catalog.service";
 import { optedOutByBrowser } from "@/modules/analytics/collect";
 import { STATS_COOKIE, parseStatsChoice } from "@/modules/analytics/stats-choice";
 import { StatsNotice } from "@/components/store/stats-notice";
+import { getAdsTrackingConfig } from "@/modules/conversion-measurement/ads.service";
+import { CONSENT_COOKIE, adsConsentState } from "@/modules/conversion-measurement/consent";
+import { CookieConsentBanner } from "@/components/store/ads/cookie-consent";
+import { GoogleAdsTag } from "@/components/store/ads/google-ads-tag";
 import { getCart } from "@/modules/cart/cart.service";
 import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
@@ -33,7 +37,14 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
   // LGPD parte 1 (R-08 §12, D-7): a faixa discreta de estatística só aparece na 1ª visita — sem escolha feita e sem Sec-GPC/DNT (que já recusam)
   // (lê pelo `cookies()`, não pelo cabeçalho: logo depois do envio SEM JavaScript, a resposta do próprio envio já enxerga a escolha nova)
-  const showStatsNotice = parseStatsChoice((await cookies()).get(STATS_COOKIE)?.value) === null && !optedOutByBrowser(await headers());
+  const [jar, reqHeaders] = [await cookies(), await headers()];
+  // R-220 (medição dos anúncios do Google): DESLIGADA por padrão — sem o código de conversão no painel não há faixa, nem link, nem script.
+  // Com ela ligada, o Google só carrega com o "Aceitar" (cookie próprio) e a faixa de cookies tem prioridade sobre a de estatística.
+  const adsCfg = await getAdsTrackingConfig();
+  const ads = adsCfg ? adsConsentState(jar.get(CONSENT_COOKIE)?.value, optedOutByBrowser(reqHeaders)) : null;
+  const showConsentBanner = !!ads?.askUser;
+  const showStatsNotice = !showConsentBanner && parseStatsChoice((await cookies()).get(STATS_COOKIE)?.value) === null && !optedOutByBrowser(await headers());
+  const footerGroups = adsCfg ? FOOTER_GROUPS.map((g) => g.title === "Políticas" ? { ...g, links: [...g.links, { href: "/institucional/privacidade#cookies", label: "Preferências de cookies" }] } : g) : FOOTER_GROUPS;
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
@@ -56,7 +67,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
               {contact.legalName && <div>{contact.legalName}</div>}{contact.cnpj && <div>CNPJ {contact.cnpj}</div>}{contact.address && <div>{contact.address}</div>}</address>}
           </div>
           <nav aria-label="Rodapé" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5">
-            {FOOTER_GROUPS.map((g) => (<div key={g.title}>
+            {footerGroups.map((g) => (<div key={g.title}>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em]">{g.title}</h2>
               <ul>{g.links.map((l) => <li key={l.label}><Link href={l.href} className="inline-flex min-h-10 items-center text-st-muted hover:text-st-ink"><span className="st-link py-0.5">{l.label}</span></Link></li>)}</ul>
             </div>))}
@@ -64,9 +75,11 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         </div>
         <div className="st-rgb-line opacity-60" aria-hidden />
       </footer>
+      {showConsentBanner && <CookieConsentBanner />}
       {showStatsNotice && <StatsNotice />}
       </FocusAware>
       {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} />}
+      {adsCfg && ads && <GoogleAdsTag conversionId={adsCfg.conversionId} consent={ads.consent} />}
     </div>
   );
 }

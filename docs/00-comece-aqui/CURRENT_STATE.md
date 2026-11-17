@@ -11,6 +11,7 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **17/11/2026 — medição das vendas dos anúncios do Google (Arquiteto 40, R-220; pedido do dono: "depois queria investir em anuncios" / "pode fazer a medição dos anúncios"):** PR `claude/arq40-medicao-ads-82f362` — faixa de cookies (Aceitar/Recusar iguais, nada pré-marcado, reversível em rodapé › Preferências de cookies), etiqueta do Google Ads com Consent Mode v2 (só carrega depois do aceite, nunca no checkout), evento de compra uma vez por pedido e só com pagamento aprovado (valor sem frete, BRL, `transaction_id` embaralhado, sem dado pessoal) e CSP só com os endereços do Google Ads na loja. **TUDO DESLIGADO por padrão:** o dono cola a frase de privacidade (`privacidade-cookies-anuncios.txt`) e depois o `AW-…` e o rótulo em Painel › Integrações (`GUIA_ANUNCIOS_GOOGLE.md`). Sem migration; só leitura do pedido. Aguarda CI, revisão independente (Opus; toca página pós-pagamento e dado pessoal) e o "sim" visual do dono (faixa, preferências, painel). `MEDICAO_ANUNCIOS_GOOGLE.md`.
 - **12/11/2026 — Mercado Livre, Etapa 1 (Arquiteto 37, pedido do dono: "principalmente a integração com o mercado livre"):** PR
   E1-a "Conectar com o Mercado Livre" (OAuth + PKCE + `state` de uso único, conta esperada, trava da renovação, balde de taxa no
   banco; sai o "colar token"), migration aditiva `20261112100000_ml_oauth` com rollback ensaiado, R-158/R-159/R-161 corrigidos no
