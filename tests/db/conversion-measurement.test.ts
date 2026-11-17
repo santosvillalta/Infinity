@@ -56,6 +56,14 @@ describe("configuração do painel", () => {
     await expect(getAdsTrackingSettings(semPermissao)).rejects.toThrow();
     expect(await db.setting.count({ where: { key: { startsWith: "ads." } } })).toBe(0);
   });
+  it("só integrations.write (sem settings.write): recusa ANTES de gravar qualquer coisa (revisão do #233, B-2)", async () => {
+    const soIntegracoes: SessionUser = { ...admin, roles: ["custom"], permissions: ["integrations.write"] };
+    await expect(setAdsTrackingConfig(soIntegracoes, { conversionId: ID, purchaseLabel: LABEL })).rejects.toThrow();
+    expect(await db.setting.count({ where: { key: { startsWith: "ads." } } })).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "setting.updated" } })).toBe(0);
+    const comAmbas: SessionUser = { ...admin, roles: ["custom"], permissions: ["integrations.write", "settings.write"] };
+    expect((await setAdsTrackingConfig(comAmbas, { conversionId: ID, purchaseLabel: LABEL })).enabled).toBe(true);
+  });
   it("formato inválido ou só um dos dois campos: recusa e não muda o que já estava", async () => {
     await ligar();
     for (const bad of [{ conversionId: "AW-1", purchaseLabel: LABEL }, { conversionId: ID, purchaseLabel: "a b" }, { conversionId: ID, purchaseLabel: "" }, { conversionId: "", purchaseLabel: LABEL },

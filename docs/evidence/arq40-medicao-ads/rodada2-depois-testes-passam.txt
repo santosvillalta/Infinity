@@ -1,0 +1,16 @@
+# Rodada 2 — DEPOIS: os mesmos testes contra a correção.
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN vitest (pasta do projeto)
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 940ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 391ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 450ms
+ ✓ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts (24 tests) 17ms
+ ✓ tests/db/conversion-measurement.test.ts (20 tests) 1135ms
+ ✓ src/modules/orders/__tests__/order-access-callers.test.ts (4 tests) 10ms
+ ✓ src/modules/conversion-measurement/__tests__/wiring.test.ts (13 tests) 7ms
+ ✓ src/modules/conversion-measurement/__tests__/consent-and-config.test.ts (12 tests) 6ms
+ ✓ config/__tests__/ads-csp.test.ts (6 tests) 10ms
+ Test Files  7 passed (7)
+      Tests  91 passed (91)
+   Start at  11:27:19
+   Duration  5.76s (transform 374ms, setup 65ms, collect 1.65s, tests 2.12s, environment 1ms, prepare 776ms)

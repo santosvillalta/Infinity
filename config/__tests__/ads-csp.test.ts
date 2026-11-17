@@ -44,8 +44,16 @@ describe("buildSecurityHeaders: googleAds", () => {
 });
 
 describe("next.config: Google só na loja, nunca no painel", () => {
-  it("loja, checkout e página do pedido: com o Google (uma CSP por resposta)", async () => {
-    for (const p of ["/", "/p/produto", "/pedido/abc", "/checkout", "/institucional/privacidade"]) {
+  it("checkout e API: SEM nenhum endereço do Google (uma CSP por resposta) — revisão do #233, A-2", async () => {
+    for (const p of ["/checkout", "/checkout/pagamento", "/api/health", "/api/webhooks/mercadopago"]) {
+      const csp = await cspFor(p);
+      expect(csp, p).toHaveLength(1);
+      expect(csp[0], p).not.toMatch(/google|doubleclick|googlesyndication/);
+      expect(csp[0], p).toContain("https://sdk.mercadopago.com");   // o pagamento continua intacto
+    }
+  });
+  it("loja e página do pedido: com o Google (uma CSP por resposta)", async () => {
+    for (const p of ["/", "/p/produto", "/c/fitas", "/carrinho", "/pedido/abc", "/institucional/privacidade", "/checkoutx"]) {
       const csp = await cspFor(p);
       expect(csp, p).toHaveLength(1);
       expect(directive(csp[0], "script-src"), p).toContain("https://www.googletagmanager.com");

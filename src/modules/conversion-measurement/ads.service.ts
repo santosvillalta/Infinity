@@ -4,11 +4,11 @@
  *  - `purchaseConversionFor`: só LEITURA do pedido (status, data do pagamento, valores). Devolve o evento de compra só com consentimento
  *    concedido E pagamento aprovado; nunca altera pedido, pagamento ou estoque, e nunca devolve dado pessoal.
  */
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { db, type Prisma } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
-import { env } from "@config/env";
+import { serverSecret } from "@/lib/access-grant";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { ADS_PAID_STATUSES, ADS_SETTING_KEYS, PURCHASE_MAX_AGE_MS, parseConversionId, parseConversionLabel } from "./config";
@@ -29,7 +29,7 @@ export async function getAdsTrackingConfig(): Promise<AdsTrackingConfig | null> 
 
 /** Painel › Integrações: o que está gravado (só valores válidos; o resto aparece vazio). */
 export async function getAdsTrackingSettings(user: SessionUser) {
-  requirePermission(user, "integrations.write");
+  requirePermission(user, "integrations.write");   // só LER: quem pode abrir a tela não precisa de settings.write (o salvar exige as duas)
   const cfg = await getAdsTrackingConfig();
   return { conversionId: cfg?.conversionId ?? "", purchaseLabel: cfg?.purchaseLabel ?? "", enabled: !!cfg };
 }
@@ -46,6 +46,7 @@ const ROWS = [
  */
 export async function setAdsTrackingConfig(user: SessionUser, raw: unknown) {
   requirePermission(user, "integrations.write");
+  requirePermission(user, "settings.write");   // `updateSetting` também exige: declarada aqui para falhar ANTES de qualquer gravação (revisão do #233, B-2)
   const input = inputSchema.safeParse(raw);
   if (!input.success) throw new ValidationError("Dados inválidos.", "conversionId");
   const { conversionId, purchaseLabel } = input.data;
@@ -69,17 +70,13 @@ export async function setAdsTrackingConfig(user: SessionUser, raw: unknown) {
   return { enabled: !!(values[0] && values[1]) };
 }
 
-/** Segredo do servidor (produção exige AUTH_SECRET ou APP_ENCRYPTION_KEY; em desenvolvimento sem eles, uma chave do processo). Lido aqui de propósito, sem passar pelo módulo de permissão de pedido (guarda R-71): esta chave não assina permissão nenhuma, só embaralha o código da venda. */
-let processKey: string | null = null;
-const secret = () => env.AUTH_SECRET ?? env.APP_ENCRYPTION_KEY ?? (processKey ??= randomBytes(32).toString("hex"));
-
 /**
  * Identificador da venda que vai ao Google: HMAC do id do pedido com o segredo do servidor. Não é reversível, não é enumerável, não é o
  * id nem o número do pedido e não é dado pessoal. Estável (o Google deduplica por ele). Trocar o segredo do servidor muda os códigos
  * (efeito: no máximo uma contagem repetida de pedido recente aberto de novo — aceito, ver doc §3).
  */
 export function transactionIdFor(orderId: string): string {
-  return createHmac("sha256", secret()).update(`purchase-conversion:v1:${orderId}`).digest("hex").slice(0, 32);
+  return createHmac("sha256", serverSecret()).update(`purchase-conversion:v1:${orderId}`).digest("hex").slice(0, 32);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -3,7 +3,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview, mlLegacyReadEnabled } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, Field, btn, btnGhost, input, Badge, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
-import { connectAction, disconnectAction, readNowAction, readOrdersAction, saleNoticesAction, saveAdsTrackingAction } from "./actions";
+import { connectAction, disableAdsTrackingAction, disconnectAction, readNowAction, readOrdersAction, saleNoticesAction, saveAdsTrackingAction } from "./actions";
 import { getAdsTrackingSettings } from "@/modules/conversion-measurement";
 import { mlSaleNoticesOn } from "@/modules/marketplace/ml-sale-notices.service";
 import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
@@ -62,7 +62,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
     {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
-    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."}</Alert>}
+    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."}</Alert>}
 
     <Section title="Mercado Livre">
       {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}
@@ -140,11 +140,19 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <input id="medicao-rotulo" name="purchaseLabel" defaultValue={ads.purchaseLabel} className={input} autoComplete="off" spellCheck={false} placeholder="AbCdEfGh123" />
         </Field>
         <div className="md:col-span-2"><ImpactPanel action="ads.google_tag" compact /></div>
-        <button className={`${btn} justify-self-start`}>Salvar</button>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-medicao-google" /></div>
+        <button className={`${btn} justify-self-start`}>Salvar (ligar ou trocar)</button>
       </form>
+      {ads.enabled && <form action={disableAdsTrackingAction} id="medicao-desligar" className="mt-3 grid gap-2">
+        <ImpactPanel action="ads.google_tag_off" compact />
+        <p className="text-xs text-ad-muted">Desligar não pede o código do celular e tira o Google da loja na hora.</p>
+        <button className={`${btnGhost} justify-self-start`}>Desligar a medição</button>
+      </form>}
       <ul className="mt-3 grid gap-1 text-xs text-ad-muted">
-        <li>Para <b>desligar</b>, esvazie os dois campos e salve. Antes de ligar, cole na Política de privacidade (Painel › Políticas) a frase sobre cookies de anúncios.</li>
-        <li>Nunca vão ao Google: nome, e-mail, telefone, CPF, endereço nem o número do pedido. Só o valor dos produtos (sem frete), a moeda e um código embaralhado do pedido.</li>
+        <li>Antes de ligar, cole na Política de privacidade (Painel › Políticas) a frase sobre cookies de anúncios (arquivo <b>privacidade-cookies-anuncios.txt</b>).</li>
+        <li>Quem aceitar a faixa carrega o Google <b>só</b> nas páginas de vitrine, produto, categoria, busca, carrinho e do pedido (nunca no checkout, na conta ou em links de e-mail). A página é informada ao Google sem o que vem depois do “?” e sem o número do pedido.</li>
+        <li>Vão ao Google na compra aprovada: o valor dos produtos (sem frete), a moeda e um código embaralhado do pedido. Nunca nome, e-mail, telefone, CPF nem endereço.</li>
+        <li><b>No Google Ads, deixe DESLIGADAS</b> as “conversões otimizadas” e a “coleta de dados fornecidos pelo usuário” (passo a passo no guia). Se ligar, o Google pode ler dados que esta loja não enviaria.</li>
       </ul>
     </Section>
 

@@ -37,7 +37,8 @@ function useConsentForm(wasGranted: boolean, onChosen?: () => void) {
  */
 export function CookieConsentBanner() {
   const [hidden, setHidden] = useState(false);
-  const { onSubmit, pending } = useConsentForm(false, () => setHidden(true));
+  // a faixa some: o foco volta para o conteúdo da página (sem isso ele cairia no <body>) — revisão do #233, B-4
+  const { onSubmit, pending } = useConsentForm(false, () => { setHidden(true); document.getElementById("conteudo")?.focus({ preventScroll: true }); });
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = box.current; if (!el) return;

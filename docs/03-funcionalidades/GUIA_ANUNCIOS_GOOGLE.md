@@ -27,8 +27,17 @@ Isto deixa o Google Ads usar os seus produtos nos anúncios do Shopping.
 
 ## Parte C — Colar no painel da loja
 1. Painel › **Integrações** › seção **Anúncios do Google (medir as vendas)**.
-2. Cole o **Código de conversão** (AW-…) e o **Rótulo**. Clique **Salvar**. O painel confere o formato; se estiver errado, diz o que ajustar.
+2. Cole o **Código de conversão** (AW-…) e o **Rótulo**. Digite o **código de 6 dígitos do aplicativo do celular** (ligar ou trocar o código sempre pede) e clique **Salvar (ligar ou trocar)**. O painel confere o formato; se estiver errado, diz o que ajustar.
 3. A seção passa a dizer **"Ligada"**. A partir daí a loja mostra a **faixa de cookies** (Aceitar / Recusar).
+4. **Não pule a Parte D** (conferir o Google Ads) antes de anunciar.
+
+## Parte D — Conferir que o Google Ads NÃO lê dados pessoais (importante)
+Algumas opções ficam **dentro do Google Ads**, não do site, e podem fazer o Google ler e-mail e telefone das páginas **mesmo que a loja não os envie**. Deixe todas **DESLIGADAS**:
+1. Google Ads › **Metas › Conversões › Configurações** (ou "Configurações" da meta): em **Conversões otimizadas** (em inglês, *enhanced conversions*) deixe **desativado** — tanto "para a Web" quanto "para leads". Se tiver um método de configuração "automático" ou "do Google Tag", **não escolha**.
+2. Na mesma tela, **não ative** "Coleta de dados fornecidos pelo usuário" (*user-provided data*) e **não aceite** os "Termos de dados de clientes".
+3. **Não crie listas de remarketing / públicos** nesta etapa: a loja só autoriza o Google a **medir vendas**, não a personalizar anúncios por quem visitou (esses sinais ficam negados).
+4. Se um dia quiser ligar qualquer uma dessas, **avise antes**: a política de privacidade e a faixa de cookies precisam mudar primeiro (é lei, não opção).
+5. Se não achar o menu (o Google muda os nomes), mande uma captura da tela de Conversões e eu confiro.
 
 ## Como testar sem gastar nada
 1. Abra a loja numa **janela anônima**: a faixa de cookies aparece. Clique **Aceitar**.
@@ -37,10 +46,11 @@ Isto deixa o Google Ads usar os seus produtos nos anúncios do Shopping.
 4. Se a venda de teste não aparecer em 1 dia, me avise: eu confiro o código e o rótulo (não precisa me mandar senha de nada).
 
 ## Para desligar (a qualquer hora, sem ninguém publicar nada)
-Painel › Integrações › Anúncios do Google: **apague os dois campos** e **Salvar**. A faixa de cookies e o Google somem na hora.
+Painel › Integrações › Anúncios do Google: clique em **Desligar a medição** (não pede o código do celular). A faixa de cookies e o Google somem na hora.
 
 ## O que a medição NÃO faz (para você saber o que esperar)
 - Só mede quem **clicou no anúncio e aceitou** a faixa de cookies **na mesma visita**. Quem recusar ou ignorar a faixa não aparece nos números (é o jeito legal de fazer, pela LGPD). Os números vão **subestimar** as vendas dos anúncios; use como direção, não como contabilidade.
-- Não manda nome, e-mail, telefone, CPF nem endereço. Só valor dos produtos (sem frete), reais e um código embaralhado do pedido.
+- Não manda nome, e-mail, telefone, CPF nem endereço. Só valor dos produtos (sem frete), reais e um código embaralhado do pedido. O Google só é carregado nas páginas de **vitrine, produto, categoria, busca, carrinho e do pedido** (nunca no checkout, na conta ou em links de e-mail), e a página é informada **sem o que vem depois do "?"** e sem o número do pedido.
+- O que vale só se você mantiver a **Parte D** (opções do Google Ads desligadas).
 - Se uma venda for estornada depois, ela **continua contada** no Google (ajuste fica para depois do lançamento).
 - Gastar com anúncio é decisão sua, dentro do Google Ads; esta etapa só liga a medição. Comece com orçamento pequeno e olhe os resultados depois de uma ou duas semanas.

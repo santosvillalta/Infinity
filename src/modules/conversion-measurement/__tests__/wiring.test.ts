@@ -33,9 +33,10 @@ describe("layout da loja", () => {
 
 describe("etiqueta e evento", () => {
   const tag = read("src/components/store/ads/google-ads-tag.tsx");
-  it("a etiqueta só carrega com 'granted' e nunca no /checkout", () => {
-    expect(tag).toMatch(/consent !== "granted" \|\| inCheckout/);
-    expect(tag).toMatch(/pathname\.startsWith\("\/checkout"\)/);
+  it("a etiqueta só carrega com 'granted', só na lista fechada de páginas, e recarrega a página se a navegação interna sai da lista (A-1/A-2)", () => {
+    expect(tag).toMatch(/syncGoogleAds\(window as unknown as AdsWindowLike, document as unknown as AdsDocLike, \{ pathname, consent, conversionId, reload: \(\) => window\.location\.reload\(\) \}\)/);
+    expect(tag).toMatch(/\[pathname, consent, conversionId\]/);                  // a cada troca de página
+    expect(tag).not.toMatch(/startsWith\("\/checkout"\)/);   // a regra é a lista fechada, não "tudo menos checkout" (o comportamento está em google-ads-client.test.ts)
   });
   it("a página do pedido só tem o evento vindo de purchaseConversionFor (consentimento + pago) e nunca derruba a página", () => {
     const page = read("src/app/(storefront)/pedido/[id]/page.tsx");

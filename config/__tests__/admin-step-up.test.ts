@@ -36,6 +36,7 @@ describe("reautenticação nas ações críticas", () => {
   it("as chaves com reautenticação são exatamente as do documento", () => {
     expect(STEP_UP_KEYS).toEqual([
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
+      "ads.google_tag",                                                                      // R-220 (#233, M-2): o código AW- é o DESTINO dos dados dos visitantes; desligar (ads.google_tag_off) não pede
       "bundle.change", "cancellation.refund",                                                // 2ª revisão do #69, N-3: kit e categoria
       "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
       "category.change", "coupon.resume", "coupon.save", "customer.unlock_codes",              // cupom: desconto no carrinho (CUPONS_PAINEL.md)
@@ -57,7 +58,7 @@ describe("reautenticação nas ações críticas", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "cupons/createCouponAction", "cupons/resumeCouponAction", "cupons/updateCouponAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/savePickupExpressAction", "frete/saveTableOptionsAction",
-      "integracoes/connectAction",
+      "integracoes/connectAction", "integracoes/saveAdsTrackingAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
