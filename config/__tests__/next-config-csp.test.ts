@@ -22,7 +22,8 @@ describe("next.config: uma CSP por resposta; blob: no media-src só no painel", 
     }
   });
   it("painel: uma CSP, com media-src 'self' blob: (o resto igual ao da loja)", async () => {
-    const loja = (await cspRulesFor("/"))[0];
+    // R-220: a loja ganha os endereços do Google Ads (medição de vendas); o painel NÃO — tirados esses, o resto é igual
+    const loja = (await cspRulesFor("/"))[0].split("; ").map((d) => d.split(" ").filter((t) => !/google|doubleclick|googlesyndication/.test(t)).join(" ")).join("; ");
     for (const p of ["/admin", "/admin/trabalhos", "/admin/trabalhos/0b6f1c1e-0000-4000-8000-000000000001", "/admin/trabalhos/tipos"]) {
       const csp = await cspRulesFor(p);
       expect(csp, p).toHaveLength(1);

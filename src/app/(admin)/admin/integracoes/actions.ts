@@ -7,6 +7,7 @@ import { disconnectMercadoLivre, previewOrdersFromApi } from "@/modules/marketpl
 import { readMercadoLivreNow } from "@/modules/marketplace/ml-mirror.service";
 import { setMlSaleNotices } from "@/modules/marketplace/ml-sale-notices.service";
 import { startMercadoLivreConnect } from "@/modules/marketplace/ml-connection.service";
+import { setAdsTrackingConfig } from "@/modules/conversion-measurement";
 import { ChannelError } from "@/modules/marketplace/ports/sales-channel";
 
 const done = (r: { error?: string }, extra = "") => { revalidatePath("/admin/integracoes"); redirect(`/admin/integracoes${r.error ? `?erro=${encodeURIComponent(r.error)}` : `?ok=1${extra}`}`); };
@@ -31,6 +32,17 @@ export async function readNowAction() {
 /** PR D: liga/desliga o e-mail ao dono a cada venda nova no ML (pedido do dono). */
 export async function saleNoticesAction(fd: FormData) {
   done(await runAdminAction(async (u) => { await setMlSaleNotices(u, fd.get("on") === "1"); }), "&avisos=1");
+}
+/**
+ * R-220: LIGAR ou TROCAR o código e o rótulo da conversão do Google Ads. O código AW- é o destino dos dados dos visitantes que aceitaram
+ * os cookies: pede o código do celular (revisão do #233, M-2). Docs: docs/03-funcionalidades/MEDICAO_ANUNCIOS_GOOGLE.md.
+ */
+export async function saveAdsTrackingAction(fd: FormData) {
+  done(await runAdminAction(async (u) => { await requireStepUp(u, fd, "ads.google_tag"); await setAdsTrackingConfig(u, { conversionId: String(fd.get("conversionId") ?? ""), purchaseLabel: String(fd.get("purchaseLabel") ?? "") }); }), "&anuncios=1");
+}
+/** R-220: DESLIGAR a medição (esvazia os dois campos). Não pede o código (lado seguro) e NÃO lê nada do formulário: não consegue ligar nem trocar. */
+export async function disableAdsTrackingAction() {
+  done(await runAdminAction(async (u) => { await setAdsTrackingConfig(u, { conversionId: "", purchaseLabel: "" }); }), "&anuncios=0");
 }
 /** Lê pedidos e gera a PRÉVIA no fluxo de importação (Etapa 18); a confirmação é lá. */
 export async function readOrdersAction(fd: FormData) {

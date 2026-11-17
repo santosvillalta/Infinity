@@ -1,0 +1,427 @@
+# Rodada 2 (revisão forte do #233) — ANTES: os testes novos contra o código da rodada 1 (8aacfe03). 20 falham, como esperado.
+# Comando: vitest run src/modules/conversion-measurement config/__tests__/ads-csp.test.ts config/__tests__/admin-step-up.test.ts src/modules/orders/__tests__/order-access-callers.test.ts tests/db/conversion-measurement.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN vitest (pasta do projeto)
+ ❯ config/__tests__/admin-step-up.test.ts (12 tests | 2 failed) 918ms
+   × reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento 8ms
+     → expected [ 'access.deactivate', …(44) ] to deeply equal [ 'access.deactivate', …(45) ]
+   × reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança) 1ms
+     → expected [ …(50) ] to deeply equal [ …(51) ]
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 375ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 439ms
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts (24 tests | 12 failed) 26ms
+   × initGoogleAds > Consent Mode v2: negado primeiro, concedido depois, e só então js e config 11ms
+     → expected { ad_storage: 'granted', …(3) } to deeply equal { ad_storage: 'granted', …(3) }
+   × lista fechada de páginas (revisão do #233, A-1) > fora da lista (conta, login, links de e-mail com token, avaliação, checkout, painel): nada carrega 1ms
+     → /checkout: expected true to be false // Object.is equality
+   × lista fechada de páginas (revisão do #233, A-1) > sem saber em que página está: fecha (nada carrega) 0ms
+     → expected true to be false // Object.is equality
+   × lista fechada de páginas (revisão do #233, A-1) > dentro da lista: vitrine, categoria, produto, busca, carrinho e o pedido 0ms
+     → isGoogleAdsActive is not a function
+   × lista fechada de páginas (revisão do #233, A-1) > o Google recebe a página SEM query e o pedido SEM o id (/pedido/<id> → /pedido); a URL real nunca vai 2ms
+     → expected undefined to match object { Object (page_location) }
+   × lista fechada de páginas (revisão do #233, A-1) > page_referrer: da própria loja só página da lista; de fora ou de página fora da lista, só o endereço-raiz; nunca query nem token 0ms
+     → Cannot read properties of undefined (reading 'page_referrer')
+   × lista fechada de páginas (revisão do #233, A-1) > o evento de compra fora da lista de páginas não sai e não marca o pedido 2ms
+     → expected 'sent' to be 'invalid' // Object.is equality
+   × syncGoogleAds: troca de página (revisão do #233, A-2) > carrinho → checkout com a etiqueta já carregada: manda RECARREGAR (o script sai da memória antes do formulário) 0ms
+     → syncGoogleAds is not a function
+   × syncGoogleAds: troca de página (revisão do #233, A-2) > o mesmo vale para a conta, o login e links de e-mail (navegação interna para fora da lista) 0ms
+     → syncGoogleAds is not a function
+   × syncGoogleAds: troca de página (revisão do #233, A-2) > entrar direto no checkout (carga completa): nada carrega e nada recarrega (sem laço) 0ms
+     → syncGoogleAds is not a function
+   × syncGoogleAds: troca de página (revisão do #233, A-2) > dentro da lista: sem consentimento nada carrega; com consentimento carrega uma vez só, mesmo trocando de página 0ms
+     → syncGoogleAds is not a function
+   × revokeGoogleAds (recusar depois de aceitar) > nega o consentimento, apaga os cookies do Google e as marcas de pedido já medido 1ms
+     → expected [ …(2) ] to deeply equal [ 'outra_chave' ]
+ ✓ tests/db/conversion-measurement.test.ts (20 tests) 1059ms
+ ❯ src/modules/orders/__tests__/order-access-callers.test.ts (4 tests | 1 failed) 17ms
+   × R-71 — quem pode emitir permissão de pedido > ninguém assina permissão por fora: accessGrantMac e o segredo do servidor só nos módulos de permissão e de código 11ms
+     → expected { 'src/lib/access-grant.ts': 2, …(3) } to deeply equal { 'src/lib/access-grant.ts': 2, …(4) }
+ ❯ src/modules/conversion-measurement/__tests__/wiring.test.ts (13 tests | 1 failed) 15ms
+   × etiqueta e evento > a etiqueta só carrega com 'granted', só na lista fechada de páginas, e recarrega a página se a navegação interna sai da lista (A-1/A-2) 6ms
+     → expected '"use client";\nimport { useEffect } f…' to match /syncGoogleAds\(window as unknown as A…/
+ ❯ src/modules/conversion-measurement/__tests__/consent-and-config.test.ts (12 tests | 3 failed) 11ms
+   × lista fechada de páginas da etiqueta (revisão do #233, A-1) > dentro: caminho saneado, sem query e sem o id do pedido 5ms
+     → adsPagePath is not a function
+   × lista fechada de páginas da etiqueta (revisão do #233, A-1) > fora (e entrada estranha): null 1ms
+     → adsPagePath is not a function
+   × lista fechada de páginas da etiqueta (revisão do #233, A-1) > referrer: nunca query, token nem página fora da lista 0ms
+     → adsSafeReferrer is not a function
+ ❯ config/__tests__/ads-csp.test.ts (6 tests | 1 failed) 15ms
+   × next.config: Google só na loja, nunca no painel > checkout e API: SEM nenhum endereço do Google (uma CSP por resposta) — revisão do #233, A-2 8ms
+     → /checkout: expected 'default-src \'self\'; script-src \'se…' not to match /google|doubleclick|googlesyndication/
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/conversion-measurement/__tests__/consent-and-config.test.ts > lista fechada de páginas da etiqueta (revisão do #233, A-1) > dentro: caminho saneado, sem query e sem o id do pedido
+TypeError: adsPagePath is not a function
+ ❯ src/modules/conversion-measurement/__tests__/consent-and-config.test.ts:52:12
+     50| describe("lista fechada de páginas da etiqueta (revisão do #233, A-1)"…
+     51|   it("dentro: caminho saneado, sem query e sem o id do pedido", () => {
+     52|     expect(adsPagePath("/")).toBe("/");
+       |            ^
+     53|     expect(adsPagePath("/p/fita-led-rgb")).toBe("/p/fita-led-rgb");
+     54|     expect(adsPagePath("/c/fitas")).toBe("/c/fitas");
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/consent-and-config.test.ts > lista fechada de páginas da etiqueta (revisão do #233, A-1) > fora (e entrada estranha): null
+TypeError: adsPagePath is not a function
+ ❯ src/modules/conversion-measurement/__tests__/consent-and-config.test.ts:61:14
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/consent-and-config.test.ts > lista fechada de páginas da etiqueta (revisão do #233, A-1) > referrer: nunca query, token nem página fora da lista
+TypeError: adsSafeReferrer is not a function
+ ❯ src/modules/conversion-measurement/__tests__/consent-and-config.test.ts:65:12
+     63|   it("referrer: nunca query, token nem página fora da lista", () => {
+     64|     const o = "https://loja.exemplo";
+     65|     expect(adsSafeReferrer("https://loja.exemplo/p/x?gclid=1", o)).toB…
+       |            ^
+     66|     expect(adsSafeReferrer("https://loja.exemplo/conta/nao-fui-eu?t=S"…
+     67|     expect(adsSafeReferrer("https://outro.site/a/b?c=d", o)).toBe("htt…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > initGoogleAds > Consent Mode v2: negado primeiro, concedido depois, e só então js e config
+AssertionError: expected { ad_storage: 'granted', …(3) } to deeply equal { ad_storage: 'granted', …(3) }
+- Expected
++ Received
+  Object {
+-   "ad_personalization": "denied",
++   "ad_personalization": "granted",
+    "ad_storage": "granted",
+    "ad_user_data": "granted",
+-   "analytics_storage": "denied",
++   "analytics_storage": "granted",
+  }
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:50:21
+     48|     expect(e[1].slice(0, 2)).toEqual(["consent", "update"]);
+     49|     // M-1 (revisão do #233): só medir a venda. Remarketing e analytic…
+     50|     expect(e[1][2]).toEqual({ ad_storage: "granted", ad_user_data: "gr…
+       |                     ^
+     51|     expect(e[2][0]).toBe("js"); expect(e[2][1]).toBeInstanceOf(Date);
+     52|     expect(e[3]).toEqual(["config", ID, { page_location: `${ORIGIN}/p/…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > fora da lista (conta, login, links de e-mail com token, avaliação, checkout, painel): nada carrega
+AssertionError: /checkout: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:78:53
+     76|     for (const path of FORA) {
+     77|       const f = fake({ path });
+     78|       expect(initGoogleAds(f.win, f.doc, ID), path).toBe(false);
+       |                                                     ^
+     79|       expect(f.win.dataLayer, path).toBeUndefined(); expect(f.win.gtag…
+     80|       expect(isGoogleAdsActive(f.win), path).toBe(false);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > sem saber em que página está: fecha (nada carrega)
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:85:45
+     83|   it("sem saber em que página está: fecha (nada carrega)", () => {
+     84|     const f = fake(); f.win.location = undefined;
+     85|     expect(initGoogleAds(f.win, f.doc, ID)).toBe(false); expect(f.scri…
+       |                                             ^
+     86|   });
+     87|   it("dentro da lista: vitrine, categoria, produto, busca, carrinho e …
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > dentro da lista: vitrine, categoria, produto, busca, carrinho e o pedido
+TypeError: isGoogleAdsActive is not a function
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:91:14
+     89|       const f = fake({ path });
+     90|       expect(initGoogleAds(f.win, f.doc, ID), path).toBe(true);
+     91|       expect(isGoogleAdsActive(f.win), path).toBe(true);
+       |              ^
+     92|     }
+     93|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > o Google recebe a página SEM query e o pedido SEM o id (/pedido/<id> → /pedido); a URL real nunca vai
+AssertionError: expected undefined to match object { Object (page_location) }
+- Expected: 
+Object {
+  "page_location": "https://www.infinityled.com.br/pedido",
+}
++ Received: 
+undefined
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:99:63
+     97|     initGoogleAds(f.win, f.doc, ID);
+     98|     const json = JSON.stringify(entries(f.win));
+     99|     expect(entries(f.win).find((x) => x[0] === "config")![2]).toMatchO…
+       |                                                               ^
+    100|     expect(json).not.toContain(id);
+    101|     const g = fake({ path: "/buscar" });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > page_referrer: da própria loja só página da lista; de fora ou de página fora da lista, só o endereço-raiz; nunca query nem token
+TypeError: Cannot read properties of undefined (reading 'page_referrer')
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:121:18
+    119|       initGoogleAds(f.win, f.doc, ID);
+    120|       const cfg = entries(f.win).find((x) => x[0] === "config")![2] as…
+    121|       expect(cfg.page_referrer, ref).toBe(esperado);
+       |                  ^
+    122|     }
+    123|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > o evento de compra fora da lista de páginas não sai e não marca o pedido
+AssertionError: expected 'sent' to be 'invalid' // Object.is equality
+Expected: "invalid"
+Received: "sent"
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:127:60
+    125|     const local = fakeStorage();
+    126|     const f = fake({ path: "/minha-conta/pedidos/18", local });
+    127|     expect(sendPurchaseConversion(f.win, f.doc, purchase)).toBe("inval…
+       |                                                            ^
+    128|     expect(f.win.dataLayer).toBeUndefined(); expect(local.m.size).toBe…
+    129|     const ok = fake({ path: "/pedido/x1", local });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > syncGoogleAds: troca de página (revisão do #233, A-2) > carrinho → checkout com a etiqueta já carregada: manda RECARREGAR (o script sai da memória antes do formulário)
+TypeError: syncGoogleAds is not a function
+ ❯ go src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:138:15
+    136|     f.win.location = { ...f.win.location!, pathname };
+    137|     let reloads = 0;
+    138|     const r = syncGoogleAds(f.win, f.doc, { pathname, consent, convers…
+       |               ^
+    139|     return { r, reloads };
+    140|   };
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:143:12
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > syncGoogleAds: troca de página (revisão do #233, A-2) > o mesmo vale para a conta, o login e links de e-mail (navegação interna para fora da lista)
+TypeError: syncGoogleAds is not a function
+ ❯ go src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:138:15
+    136|     f.win.location = { ...f.win.location!, pathname };
+    137|     let reloads = 0;
+    138|     const r = syncGoogleAds(f.win, f.doc, { pathname, consent, convers…
+       |               ^
+    139|     return { r, reloads };
+    140|   };
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:151:7
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > syncGoogleAds: troca de página (revisão do #233, A-2) > entrar direto no checkout (carga completa): nada carrega e nada recarrega (sem laço)
+TypeError: syncGoogleAds is not a function
+ ❯ go src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:138:15
+    136|     f.win.location = { ...f.win.location!, pathname };
+    137|     let reloads = 0;
+    138|     const r = syncGoogleAds(f.win, f.doc, { pathname, consent, convers…
+       |               ^
+    139|     return { r, reloads };
+    140|   };
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:157:12
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > syncGoogleAds: troca de página (revisão do #233, A-2) > dentro da lista: sem consentimento nada carrega; com consentimento carrega uma vez só, mesmo trocando de página
+TypeError: syncGoogleAds is not a function
+ ❯ go src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:138:15
+    136|     f.win.location = { ...f.win.location!, pathname };
+    137|     let reloads = 0;
+    138|     const r = syncGoogleAds(f.win, f.doc, { pathname, consent, convers…
+       |               ^
+    139|     return { r, reloads };
+    140|   };
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:162:12
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > revokeGoogleAds (recusar depois de aceitar) > nega o consentimento, apaga os cookies do Google e as marcas de pedido já medido
+AssertionError: expected [ …(2) ] to deeply equal [ 'outra_chave' ]
+- Expected
++ Received
+  Array [
++   "infinity_ads_conv_0123456789abcdef0123456789abcdef",
+    "outra_chave",
+  ]
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:228:33
+    226|     expect([...local.m.keys()].some((k) => k.startsWith("infinity_ads_…
+    227|     revokeGoogleAds(f.win, f.doc);
+    228|     expect([...local.m.keys()]).toEqual(["outra_chave"]); expect(sessi…
+       |                                 ^
+    229|     expect(entries(f.win).at(-1)).toEqual(["consent", "update", { ad_s…
+    230|     expect(f.cookieWrites.length).toBeGreaterThan(0);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/20]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/wiring.test.ts > etiqueta e evento > a etiqueta só carrega com 'granted', só na lista fechada de páginas, e recarrega a página se a navegação interna sai da lista (A-1/A-2)
+AssertionError: expected '"use client";\nimport { useEffect } f…' to match /syncGoogleAds\(window as unknown as A…/
+- Expected: 
+/syncGoogleAds\(window as unknown as AdsWindowLike, document as unknown as AdsDocLike, \{ pathname, consent, conversionId, reload: \(\) => window\.location\.reload\(\) \}\)/
++ Received: 
+"\"use client\";
+import { useEffect } from \"react\";
+import { usePathname } from \"next/navigation\";
+import { initGoogleAds, sendPurchaseConversion, type AdsDocLike, type AdsWindowLike, type PurchaseConversion } from \"@/modules/conversion-measurement/google-ads-client\";
+/**
+ * Etiqueta do Google Ads (R-220, docs/03-funcionalidades/MEDICAO_ANUNCIOS_GOOGLE.md). O layout só renderiza este componente com o código de
+ * conversão CONFIGURADO, e ele só carrega o Google com consentimento CONCEDIDO (`consent === \"granted\"`, vindo do cookie no servidor).
+ * Nunca no `/checkout` (nenhum script de terceiro na página de pagamento). Não desenha nada.
+ */
+export function GoogleAdsTag({ conversionId, consent }: { conversionId: string; consent: \"granted\" | \"denied\" }) {
+  const pathname = usePathname() ?? \"/\";
+  const inCheckout = pathname.startsWith(\"/checkout\");
+  useEffect(() => {
+    if (consent !== \"granted\" || inCheckout) return;
+    initGoogleAds(window as unknown as AdsWindowLike, document as unknown as AdsDocLike, conversionId);
+  }, [consent, inCheckout, conversionId]);
+  return null;
+}
+/**
+ * Evento de compra. A página do pedido só o renderiza com tudo certo (consentimento + pagamento aprovado + medição ligada): ver
+ * `purchaseConversionFor`. Aqui só se manda UMA vez (`sendPurchaseConversion` guarda a marca por pedido). Não desenha nada.
+ */
+export function PurchaseConversionEvent(props: PurchaseConversion) {
+  const { conversionId, label, value, currency, transactionId } = props;
+  useEffect(() => {
+    sendPurchaseConversion(window as unknown as AdsWindowLike, document as unknown as AdsDocLike, { conversionId, label, value, currency, transactionId });
+  }, [conversionId, label, value, currency, transactionId]);
+  return null;
+}
+"
+ ❯ src/modules/conversion-measurement/__tests__/wiring.test.ts:37:17
+     35|   const tag = read("src/components/store/ads/google-ads-tag.tsx");
+     36|   it("a etiqueta só carrega com 'granted', só na lista fechada de pági…
+     37|     expect(tag).toMatch(/syncGoogleAds\(window as unknown as AdsWindow…
+       |                 ^
+     38|     expect(tag).toMatch(/\[pathname, consent, conversionId\]/);       …
+     39|     expect(tag).not.toMatch(/startsWith\("\/checkout"\)/);   // a regr…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/20]⎯
+ FAIL  src/modules/orders/__tests__/order-access-callers.test.ts > R-71 — quem pode emitir permissão de pedido > ninguém assina permissão por fora: accessGrantMac e o segredo do servidor só nos módulos de permissão e de código
+AssertionError: expected { 'src/lib/access-grant.ts': 2, …(3) } to deeply equal { 'src/lib/access-grant.ts': 2, …(4) }
+- Expected
++ Received
+  Object {
+    "src/lib/access-grant.ts": 2,
+    "src/modules/auth/admin-mfa.service.ts": 2,
+-   "src/modules/conversion-measurement/ads.service.ts": 2,
+    "src/modules/customers/customer-auth.service.ts": 2,
+    "src/modules/product-feedback/review-invite-token.ts": 2,
+  }
+ ❯ src/modules/orders/__tests__/order-access-callers.test.ts:82:38
+     80|       "src/modules/quotes/quote-access.ts": 2,          // import + as…
+     81|     });
+     82|     expect(mentions("serverSecret")).toEqual({
+       |                                      ^
+     83|       "src/lib/access-grant.ts": 2,                     // a definição…
+     84|       "src/modules/customers/customer-auth.service.ts": 2,   // import…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/20]⎯
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento
+AssertionError: expected [ 'access.deactivate', …(44) ] to deeply equal [ 'access.deactivate', …(45) ]
+- Expected
++ Received
+  Array [
+    "access.deactivate",
+    "access.mfa_change",
+    "access.mfa_reset",
+    "access.password_reset",
+    "access.reactivate",
+    "access.recovery_regenerate",
+    "access.revoke_all_sessions",
+    "access.roles",
+    "access.user_create",
+-   "ads.google_tag",
+    "bundle.change",
+    "cancellation.refund",
+    "catalog_import.apply",
+    "catalog_import.rollback",
+    "category.change",
+    "coupon.resume",
+    "coupon.save",
+    "customer.unlock_codes",
+    "ml.connect",
+    "order.pickup_code_reset",
+    "price.advanced",
+    "price.set",
+    "price.tiers",
+    "privacy.request_create",
+    "privacy.request_status",
+    "product.category",
+    "promotion.publish",
+    "promotion.resume",
+    "promotion.update_live",
+    "quote.convert",
+    "quote.edit_sent",
+    "quote.send",
+    "quote.send_offline",
+    "refund.confirm_manual",
+    "refund.execute",
+    "refund.return",
+    "shipping.dispatch_days",
+    "shipping.free_above",
+    "shipping.origin",
+    "shipping.pickup_express",
+    "shipping.table",
+    "store.company",
+    "store.maintenance_plans",
+    "store.owner_notices",
+    "store.policy",
+    "store.security_alerts",
+  ]
+ ❯ config/__tests__/admin-step-up.test.ts:37:26
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/20]⎯
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)
+AssertionError: expected [ …(50) ] to deeply equal [ …(51) ]
+- Expected
++ Received
+  Array [
+    "atendimento/codigos/unlockCodesAction",
+    "categorias/updateCategoryAction",
+    "cupons/createCouponAction",
+    "cupons/resumeCouponAction",
+    "cupons/updateCouponAction",
+    "empresa/saveAlertsEmailAction",
+    "empresa/saveCompanyAction",
+    "empresa/saveOwnerNoticesAction",
+    "empresa/savePolicyAction",
+    "frete/addRuleAction",
+    "frete/removeRuleAction",
+    "frete/saveDispatchDaysAction",
+    "frete/saveFreeShippingAction",
+    "frete/saveOriginAction",
+    "frete/savePickupExpressAction",
+    "frete/saveTableOptionsAction",
+    "integracoes/connectAction",
+-   "integracoes/saveAdsTrackingAction",
+    "orcamentos/addItemAction",
+    "orcamentos/convertAction",
+    "orcamentos/removeItemAction",
+    "orcamentos/statusAction",
+    "orcamentos/termsAction",
+    "orcamentos/updateItemAction",
+    "pacotes/saveMaintenancePlansAction",
+    "pedidos/refundAction",
+    "pedidos/resetPickupCodeAction",
+    "pos-venda/confirmManualRefundAction",
+    "pos-venda/executeCancellationAction",
+    "pos-venda/refundAction",
+    "precos/advancedPriceAction",
+    "precos/quickPriceAction",
+    "precos/tiersAction",
+    "privacidade/changeRequestStatusAction",
+    "privacidade/registerRequestAction",
+    "produtos/addBundleComponentAction",
+    "produtos/planilha/applyCatalogAction",
+    "produtos/planilha/rollbackCatalogAction",
+    "produtos/removeBundleComponentAction",
+    "produtos/setOfferPriceAction",
+    "produtos/updateProductAction",
+    "promocoes/resumePromotionAction",
+    "promocoes/savePromotionAction",
+    "seguranca/regenerateRecoveryCodesAction",
+    "seguranca/startMfaChangeAction",
+    "usuarios/createUserAction",
+    "usuarios/resetMfaAction",
+    "usuarios/resetPasswordAction",
+    "usuarios/revokeAllSessionsAction",
+    "usuarios/setActiveAction",
+    "usuarios/setRolesAction",
+  ]
+ ❯ config/__tests__/admin-step-up.test.ts:58:53
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/20]⎯
+ FAIL  config/__tests__/ads-csp.test.ts > next.config: Google só na loja, nunca no painel > checkout e API: SEM nenhum endereço do Google (uma CSP por resposta) — revisão do #233, A-2
+AssertionError: /checkout: expected 'default-src \'self\'; script-src \'se…' not to match /google|doubleclick|googlesyndication/
+- Expected: 
+/google|doubleclick|googlesyndication/
++ Received: 
+"default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://sdk.mercadopago.com https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com; style-src 'self' 'unsafe-inline' https://sdk.mercadopago.com; img-src 'self' data: blob: https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.com.br; font-src 'self' data:; media-src 'self'; connect-src 'self' https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.com.br https://ad.doubleclick.net; frame-src https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com https://www.googletagmanager.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+ ❯ config/__tests__/ads-csp.test.ts:51:29
+     49|       const csp = await cspFor(p);
+     50|       expect(csp, p).toHaveLength(1);
+     51|       expect(csp[0], p).not.toMatch(/google|doubleclick|googlesyndicat…
+       |                             ^
+     52|       expect(csp[0], p).toContain("https://sdk.mercadopago.com");   //…
+     53|     }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/20]⎯
+ Test Files  6 failed | 1 passed (7)
+      Tests  20 failed | 71 passed (91)
+   Start at  11:27:05
+   Duration  6.04s (transform 547ms, setup 71ms, collect 1.83s, tests 2.06s, environment 1ms, prepare 831ms)

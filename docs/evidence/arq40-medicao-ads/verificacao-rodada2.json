@@ -1,0 +1,66 @@
+{
+  "1.requisicoes_google_sem_escolha": 0,
+  "2.consent_update": {
+    "ad_storage": "granted",
+    "ad_user_data": "granted",
+    "ad_personalization": "denied",
+    "analytics_storage": "denied"
+  },
+  "2.config": {
+    "page_location": "http://localhost:3245/",
+    "page_referrer": "",
+    "allow_ad_personalization_signals": false
+  },
+  "2.url_real_do_navegador": "http://localhost:3245/?utm=1&token=SEGREDO",
+  "2.dataLayer_sem_query_nem_token": true,
+  "2.urls_google": [
+    "https://www.googletagmanager.com/gtag/js?id=AW-123456789",
+    "https://www.googletagmanager.com/gtag/js?id=AW-123456789",
+    "https://www.googletagmanager.com/gtag/js?id=AW-123456789"
+  ],
+  "3.scripts_gtag": 1,
+  "4.recarregou_pagina": false,
+  "4.memoria_antiga_sumiu": "viva",
+  "4.gtag_na_pagina_do_checkout": "undefined",
+  "4.dataLayer_no_checkout": [],
+  "4.url_final": "http://localhost:3245/checkout",
+  "5./conta/nao-fui-eu.gtag": "undefined",
+  "5./conta/cancelar-exclusao.gtag": "undefined",
+  "5./avaliar/TOKEN-SECRETO.gtag": "undefined",
+  "5./minha-conta/pedidos/18.gtag": "undefined",
+  "5./entrar.gtag": "undefined",
+  "5.novas_requisicoes_google": 0,
+  "6.config": {
+    "page_location": "http://localhost:3245/pedido",
+    "page_referrer": "",
+    "allow_ad_personalization_signals": false
+  },
+  "6.eventos": [
+    [
+      "event",
+      "conversion",
+      {
+        "send_to": "AW-123456789/AbCdEfGh123",
+        "value": 140,
+        "currency": "BRL",
+        "transaction_id": "3feba91a5d54f2872d9ae8c9cc70933b"
+      }
+    ]
+  ],
+  "6.id_do_pedido_ausente_do_dataLayer": true,
+  "6.txn_esperado": "3feba91a5d54f2872d9ae8c9cc70933b",
+  "6.id_do_pedido_ausente_das_urls_google": true,
+  "6.eventos_apos_recarregar": 0,
+  "7.csp_home_tem_google": true,
+  "7.csp_checkout_tem_google": false,
+  "7.csp_api_tem_google": false,
+  "7.csp_checkout_pagamento_ok": true,
+  "csp_violacoes": [],
+  "8.secao_visivel": true,
+  "8.botao_desligar_visivel": true,
+  "8.campo_codigo_celular": 1,
+  "8.desligar_msg": 1,
+  "8.desligado_sem_form_desligar": 0,
+  "8.campo_obrigatorio": "false",
+  "8.ligar_resultado": "/admin/integracoes?ok=1&anuncios=1"
+}

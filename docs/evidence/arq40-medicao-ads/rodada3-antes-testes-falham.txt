@@ -1,0 +1,169 @@
+# Rodada 3 (rerrevisão do delta 87a4a3b7: N-1 e N-6) — ANTES: testes novos × cliente do Google da rodada 2.
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN vitest (pasta do projeto)
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts (31 tests | 9 failed) 77ms
+   × initGoogleAds > Consent Mode v2: negado primeiro, concedido depois, e só então js e config 20ms
+     → expected [ 'config', 'AW-123456789', { …(3) } ] to deeply equal [ 'set', { …(2) } ]
+   × initGoogleAds > baixa o script UMA vez, do endereço do Google, com o ID só no ?id= 5ms
+     → expected [ …(4) ] to have a length of 5 but got 4
+   × lista fechada de páginas (revisão do #233, A-1) > o Google recebe a página SEM query e o pedido SEM o id (/pedido/<id> → /pedido); a URL real nunca vai 2ms
+     → Cannot read properties of undefined (reading '1')
+   × N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > nasceu no /checkout (CSP sem o Google) e o redirect leva ao /pedido SEM nova carga: recarrega, sem carregar nem marcar nada 4ms
+     → expected { r: 'loaded', reloads: +0 } to deeply equal { r: 'reloaded', reloads: 1 }
+   × N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > usa a entrada de navegação do navegador quando existe (o documento nasceu no /checkout, mesmo que o 1º componente monte depois) 1ms
+     → expected { r: 'loaded', reloads: +0 } to deeply equal { r: 'reloaded', reloads: 1 }
+   × N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > o Google ainda não carregou (ou nunca carrega): a marca que sobrevive à recarga NÃO é gravada 2ms
+     → expected 1 to be +0 // Object.is equality
+   × N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > script já barrado nesta página: o evento não sai e não marca 3ms
+     → expected 'sent' to be 'invalid' // Object.is equality
+   × N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > script que carrega depois do envio grava a marca no onload 1ms
+     → expected 1 to be +0 // Object.is equality
+   × sendPurchaseConversion > ordem: o Consent Mode vem ANTES do evento (mesmo se a etiqueta ainda não iniciou) 3ms
+     → expected [ 'consent-default', …(4) ] to deeply equal [ 'consent-default', …(5) ]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > initGoogleAds > Consent Mode v2: negado primeiro, concedido depois, e só então js e config
+AssertionError: expected [ 'config', 'AW-123456789', { …(3) } ] to deeply equal [ 'set', { …(2) } ]
+- Expected
++ Received
+  Array [
+-   "set",
++   "config",
++   "AW-123456789",
+    Object {
++     "allow_ad_personalization_signals": false,
+      "page_location": "https://www.infinityled.com.br/p/fita-led",
+      "page_referrer": "",
+    },
+  ]
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:57:18
+     55|     expect(e[2][0]).toBe("js"); expect(e[2][1]).toBeInstanceOf(Date);
+     56|     // N-6: a página saneada também por `set` (vale para todos os aces…
+     57|     expect(e[3]).toEqual(["set", { page_location: `${ORIGIN}/p/fita-le…
+       |                  ^
+     58|     expect(e[4]).toEqual(["config", ID, { page_location: `${ORIGIN}/p/…
+     59|     expect(e).toHaveLength(5);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > initGoogleAds > baixa o script UMA vez, do endereço do Google, com o ID só no ?id=
+AssertionError: expected [ …(4) ] to have a length of 5 but got 4
+- Expected
++ Received
+- 5
++ 4
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:67:28
+     65|     expect(f.scripts[0].src).toBe(`https://www.googletagmanager.com/gt…
+     66|     expect(f.scripts[0].async).toBe(true);
+     67|     expect(entries(f.win)).toHaveLength(5);   // 2ª chamada não repete…
+       |                            ^
+     68|   });
+     69|   it("ID fora do formato: não faz nada", () => {
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > lista fechada de páginas (revisão do #233, A-1) > o Google recebe a página SEM query e o pedido SEM o id (/pedido/<id> → /pedido); a URL real nunca vai
+TypeError: Cannot read properties of undefined (reading '1')
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:106:53
+    104|     const json = JSON.stringify(entries(f.win));
+    105|     expect(entries(f.win).find((x) => x[0] === "config")![2]).toMatchO…
+    106|     expect(entries(f.win).find((x) => x[0] === "set")![1]).toMatchObje…
+       |                                                     ^
+    107|     expect(json).not.toContain(id);
+    108|     const g = fake({ path: "/buscar" });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > nasceu no /checkout (CSP sem o Google) e o redirect leva ao /pedido SEM nova carga: recarrega, sem carregar nem marcar nada
+AssertionError: expected { r: 'loaded', reloads: +0 } to deeply equal { r: 'reloaded', reloads: 1 }
+- Expected
++ Received
+  Object {
+-   "r": "reloaded",
+-   "reloads": 1,
++   "r": "loaded",
++   "reloads": 0,
+  }
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:187:67
+    185|     const f = fake({ path: "/checkout", local });
+    186|     expect(go(f, "/checkout")).toEqual({ r: "idle", reloads: 0 });
+    187|     expect(go(f, "/pedido/0f8a1c2e-1111-4222-8333-444455556666")).toEq…
+       |                                                                   ^
+    188|     expect(f.win.dataLayer).toBeUndefined(); expect(f.scripts).toHaveL…
+    189|     // o evento (que roda antes, no mesmo ciclo) também não sai nem ma…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > usa a entrada de navegação do navegador quando existe (o documento nasceu no /checkout, mesmo que o 1º componente monte depois)
+AssertionError: expected { r: 'loaded', reloads: +0 } to deeply equal { r: 'reloaded', reloads: 1 }
+- Expected
++ Received
+  Object {
+-   "r": "reloaded",
+-   "reloads": 1,
++   "r": "loaded",
++   "reloads": 0,
+  }
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:196:33
+    194|     const f = fake({ path: "/pedido/x1" });
+    195|     f.win.performance = { getEntriesByType: () => [{ name: `${ORIGIN}/…
+    196|     expect(go(f, "/pedido/x1")).toEqual({ r: "reloaded", reloads: 1 });
+       |                                 ^
+    197|     expect(f.scripts).toHaveLength(0);
+    198|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > o Google ainda não carregou (ou nunca carrega): a marca que sobrevive à recarga NÃO é gravada
+AssertionError: expected 1 to be +0 // Object.is equality
+- Expected
++ Received
+- 0
++ 1
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:213:26
+    211|     const f = fake({ path: "/pedido/x1", local, session });
+    212|     expect(sendPurchaseConversion(f.win, f.doc, purchase)).toBe("sent"…
+    213|     expect(local.m.size).toBe(0); expect(session.m.size).toBe(0);     …
+       |                          ^
+    214|     // a CSP/um bloqueador barra o script: nada fica marcado; uma carg…
+    215|     blocked(f);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > script já barrado nesta página: o evento não sai e não marca
+AssertionError: expected 'sent' to be 'invalid' // Object.is equality
+Expected: "invalid"
+Received: "sent"
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:229:60
+    227|     expect(initGoogleAds(f.win, f.doc, ID)).toBe(true);
+    228|     blocked(f);
+    229|     expect(sendPurchaseConversion(f.win, f.doc, purchase)).toBe("inval…
+       |                                                            ^
+    230|     expect(local.m.size).toBe(0);
+    231|     expect(entries(f.win).filter((x) => x[0] === "event")).toHaveLengt…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > N-1: documento que nasceu fora da lista e marca só depois que o Google carregou > script que carrega depois do envio grava a marca no onload
+AssertionError: expected 1 to be +0 // Object.is equality
+- Expected
++ Received
+- 0
++ 1
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:237:26
+    235|     const f = fake({ path: "/pedido/x1", local });
+    236|     sendPurchaseConversion(f.win, f.doc, purchase);
+    237|     expect(local.m.size).toBe(0);
+       |                          ^
+    238|     loaded(f);
+    239|     expect([...local.m.keys()]).toEqual([`infinity_ads_conv_${TXN}`]);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+ FAIL  src/modules/conversion-measurement/__tests__/google-ads-client.test.ts > sendPurchaseConversion > ordem: o Consent Mode vem ANTES do evento (mesmo se a etiqueta ainda não iniciou)
+AssertionError: expected [ 'consent-default', …(4) ] to deeply equal [ 'consent-default', …(5) ]
+- Expected
++ Received
+  Array [
+    "consent-default",
+    "consent-update",
+    "js",
+-   "set",
+    "config",
+    "event",
+  ]
+ ❯ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts:257:19
+    255|     sendPurchaseConversion(f.win, f.doc, purchase);
+    256|     const kinds = entries(f.win).map((x) => (x[0] === "consent" ? `con…
+    257|     expect(kinds).toEqual(["consent-default", "consent-update", "js", …
+       |                   ^
+    258|   });
+    259|   it("recarregar a página (mesma janela, outra montagem) não conta de …
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+ Test Files  1 failed (1)
+      Tests  9 failed | 22 passed (31)
+   Start at  12:06:27
+   Duration  1.55s (transform 258ms, setup 82ms, collect 323ms, tests 77ms, environment 0ms, prepare 419ms)

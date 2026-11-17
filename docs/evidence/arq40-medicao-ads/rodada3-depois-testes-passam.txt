@@ -1,0 +1,8 @@
+# Rodada 3 — DEPOIS.
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN vitest (pasta do projeto)
+ ✓ src/modules/conversion-measurement/__tests__/google-ads-client.test.ts (31 tests) 59ms
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+   Start at  12:06:34
+   Duration  1.60s (transform 245ms, setup 76ms, collect 391ms, tests 59ms, environment 0ms, prepare 426ms)

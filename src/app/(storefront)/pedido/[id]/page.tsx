@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { optedOutByBrowser } from "@/modules/analytics/collect";
+import { CONSENT_COOKIE, adsConsentState } from "@/modules/conversion-measurement/consent";
+import { purchaseConversionFor } from "@/modules/conversion-measurement/ads.service";
+import { PurchaseConversionEvent } from "@/components/store/ads/google-ads-tag";
 import { ArrowRight, CheckCircle2, Clock, Mail, UserRound } from "lucide-react";
 import { currentCustomer } from "@/lib/customer-session";
 import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
@@ -40,19 +44,23 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
   // retirada expressa e "Retirar na loja": código e endereço só depois daqui (acesso provado acima) e só com o pagamento aprovado (a regra está no módulo)
   const [pickupCard, pickupAddr] = await Promise.all([pickupCardForOrder(id), pickupAddressForOrder(id)]);
-  const [order, contact, payment, checkoutPro, pv, conv, pvConvs] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
+  // R-220 (medição dos anúncios do Google): só LEITURA do status; o evento só existe com a medição ligada, consentimento "Aceitar" E pagamento aprovado
+  const adsConsent = adsConsentState((await cookies()).get(CONSENT_COOKIE)?.value, optedOutByBrowser(await headers())).consent;
+  const [order, contact, payment, checkoutPro, pv, conv, pvConvs, adsEvent] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
     // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
     inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id),
     // "Falar com o cliente": a conversa da loja sobre ESTE pedido, com o mesmo acesso da página (abrir marca como lida)
     getEntityConversationForCustomer({ kind: "order", orderId: id }, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } }),
     // parte 2: conversas da loja sobre as SOLICITAÇÕES de pós-venda deste pedido (mesmo acesso da página)
-    afterSalesConversationsForCustomer(id, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } })]);
+    afterSalesConversationsForCustomer(id, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } }),
+    purchaseConversionFor(id, adsConsent).catch(() => null)]);   // qualquer falha = sem evento; a página do pedido nunca cai por causa da medição
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
   const shipping = order.shippingSelected as { provider?: string; displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted"; etaDays?: number | null; estimated?: boolean; dispatchDays?: number | null; priceLabel?: string | null } | null;
   const at = (d: Date) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   return (<div className="mx-auto max-w-2xl">
+    {adsEvent && <PurchaseConversionEvent {...adsEvent} />}
     <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Pedido confirmado.</p>
     <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Pedido nº {order.number} recebido</h1>
     {/* Como vou acompanhar? — só canais que existem de fato. WhatsApp NÃO envia atualizações hoje (sem integração oficial). */}

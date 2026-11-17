@@ -1,0 +1,60 @@
+{
+  "1.faixa_visivel": true,
+  "1.botoes": [
+    "Recusar",
+    "Aceitar"
+  ],
+  "1.stats_notice_escondida": true,
+  "1.requisicoes_google": 0,
+  "1.dataLayer": [],
+  "1.cookies": [
+    "infinity_orders"
+  ],
+  "1.pedido_pago_sem_consent_google": 0,
+  "2.faixa_some": true,
+  "2.cookie_consent": [
+    "granted"
+  ],
+  "2.script_baixado": [
+    "https://www.googletagmanager.com/gtag/js?id=AW-123456789"
+  ],
+  "2.dataLayer": [
+    "consent default {\"ad_storage\":\"denied\",\"ad_user_data\":\"denied\",\"ad_personalization\":\"denied\",\"analytics_storage\":\"denied\"}",
+    "consent update {\"ad_storage\":\"granted\",\"ad_user_data\":\"granted\",\"ad_personalization\":\"granted\",\"analytics_storage\":\"granted\"}",
+    "js DATE",
+    "config AW-123456789"
+  ],
+  "3.eventos": [
+    [
+      "event",
+      "conversion",
+      {
+        "send_to": "AW-123456789/AbCdEfGh12",
+        "value": 140,
+        "currency": "BRL",
+        "transaction_id": "5a3d55b6cd347d3db5a3187cc43d86df"
+      }
+    ]
+  ],
+  "3.txn_esperado": "5a3d55b6cd347d3db5a3187cc43d86df",
+  "3.eventos_apos_recarregar": 0,
+  "3.flag_local": [
+    "infinity_ads_conv_5a3d55b6cd347d3db5a3187cc43d86df"
+  ],
+  "4.eventos_aguardando": 0,
+  "5.checkout_novas_requisicoes_google": 0,
+  "6.painel_visivel": true,
+  "6.link_rodape": 1,
+  "6.cookie_apos_recusar": [
+    "denied"
+  ],
+  "6.dataLayer_apos_recarga": [],
+  "6.painel_estado": "Preferências de cookies\n\nCookies do Google para medir as vendas que vêm dos anúncios da loja. Sem a sua permissão eles não são carregados.\n\nHoje estão recusados neste navegador.\n\nAceitar cookies de anúncios",
+  "csp_violacoes": [],
+  "7.recusar_requisicoes_google": 0,
+  "7.faixa_nao_volta": true,
+  "7.cookie": [
+    "denied"
+  ],
+  "8.gpc_sem_faixa": true
+}
