@@ -1,0 +1,40 @@
+      3|  * Escrito ANTES do código. Prova, do lado do servidor:
+      4|  *  - desligado por padrão e sem ID (ou sem rótulo) = nada;
+      5|  *  - o painel grava só com permissão, formato válido e auditoria; esv…
+       |                               ^
+      6|  *  - o evento de compra só existe com consentimento E pedido PAGO (nu…
+      7|  *  - o `transaction_id` é estável, embaralhado (não é id nem número d…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  config/__tests__/ads-csp.test.ts > buildSecurityHeaders: googleAds > com a opção: acrescenta EXATAMENTE a lista do Google nas 4 diretivas — e só nelas
+AssertionError: script-src: expected [] to deeply equal [ 'https://www.google.com', …(2) ]
+- Expected
++ Received
+- Array [
+-   "https://www.google.com",
+-   "https://www.googleadservices.com",
+-   "https://www.googletagmanager.com",
+- ]
++ Array []
+ ❯ config/__tests__/ads-csp.test.ts:31:66
+     29|     for (const [d, extra] of [["script-src", SCRIPT], ["img-src", IMG]…
+     30|       const antes = directive(off, d), depois = directive(on, d);
+     31|       expect(depois.filter((x) => !antes.includes(x)).sort(), d).toEqu…
+       |                                                                  ^
+     32|       expect(antes.every((x) => depois.includes(x)), `${d}: nada do qu…
+     33|     }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+ FAIL  config/__tests__/ads-csp.test.ts > next.config: Google só na loja, nunca no painel > loja, checkout e página do pedido: com o Google (uma CSP por resposta)
+AssertionError: /: expected [ '\'self\'', …(3) ] to include 'https://www.googletagmanager.com'
+ ❯ config/__tests__/ads-csp.test.ts:51:50
+     49|       const csp = await cspFor(p);
+     50|       expect(csp, p).toHaveLength(1);
+     51|       expect(directive(csp[0], "script-src"), p).toContain("https://ww…
+       |                                                  ^
+     52|     }
+     53|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+ Test Files  4 failed | 1 passed (5)
+      Tests  2 failed | 5 passed (7)
+   Start at  09:18:55
+   Duration  3.77s (transform 323ms, setup 68ms, collect 151ms, tests 18ms, environment 1ms, prepare 1.60s)
