@@ -38,6 +38,7 @@ Algumas opções ficam **dentro do Google Ads**, não do site, e podem fazer o G
 3. **Não crie listas de remarketing / públicos** nesta etapa: a loja só autoriza o Google a **medir vendas**, não a personalizar anúncios por quem visitou (esses sinais ficam negados).
 4. Se um dia quiser ligar qualquer uma dessas, **avise antes**: a política de privacidade e a faixa de cookies precisam mudar primeiro (é lei, não opção).
 5. Se não achar o menu (o Google muda os nomes), mande uma captura da tela de Conversões e eu confiro.
+6. **Conferir o clique do anúncio no Tag Assistant** (tagassistant.google.com, grátis): abra a loja clicando num anúncio de teste (ou por um endereço com `?gclid=teste123` no fim), aceite a faixa de cookies e veja se a etiqueta **AW-…** dispara e se, nos cookies do navegador, aparece o `_gcl_aw` com o código do clique. A loja manda ao Google o endereço **sem o que vem depois do "?"**; o Google lê o código do clique do endereço real da página, mas essa conferência precisa ser feita **uma vez antes de gastar com anúncio**. Se o `_gcl_aw` não aparecer, me avise antes de anunciar.
 
 ## Como testar sem gastar nada
 1. Abra a loja numa **janela anônima**: a faixa de cookies aparece. Clique **Aceitar**.

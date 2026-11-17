@@ -10,8 +10,11 @@
  *  - LISTA FECHADA de páginas (`adsPagePath`, revisão do #233, A-1): fora dela o Google não carrega; o `config` informa ao Google
  *    `page_location`/`page_referrer` SEM query e SEM o id do pedido (`/pedido/<id>` → `/pedido`), nunca a URL real;
  *  - o script vem só de `https://www.googletagmanager.com/gtag/js?id=<AW-…>` (ID validado e codificado);
- *  - o evento de compra sai UMA vez por pedido: marca na memória da página, em `localStorage` e em `sessionStorage` (qualquer um que
- *    funcione) — e o `transaction_id` igual faz o próprio Google descartar repetição (outra aba, outro aparelho);
+ *  - o evento de compra sai UMA vez por pedido: marca na memória da página (na hora) e em `localStorage`/`sessionStorage` SÓ DEPOIS que o
+ *    script do Google carregou de fato (`onload`) — se ele for barrado (CSP, bloqueador), nada fica marcado e a venda ainda pode ser contada
+ *    numa próxima carga (revisão do #233, N-1); o `transaction_id` igual faz o próprio Google descartar repetição (outra aba, outro aparelho);
+ *  - documento que NASCEU fora da lista (ex.: `/checkout`, cuja CSP não tem o Google) nunca carrega o Google: ao chegar numa página da lista
+ *    (ex.: `/pedido/<id>` pelo redirect do checkout) a página recarrega, já com a CSP certa (N-1);
  *  - o evento carrega SÓ `send_to`, `value`, `currency` e `transaction_id`. Nunca nome, e-mail, telefone, CPF ou endereço (sem
  *    "conversões avançadas" nesta etapa: não há `gtag('set', 'user_data', …)`).
  */
@@ -21,12 +24,17 @@ export type StorageLike = { getItem(k: string): string | null; setItem(k: string
 export type AdsWindowLike = {
   dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void;
   localStorage?: StorageLike; sessionStorage?: StorageLike; location?: { hostname: string; origin?: string; pathname?: string };
+  performance?: { getEntriesByType?(type: string): unknown[] };
 };
-export type AdsDocLike = { cookie: string; referrer?: string; createElement(tag: "script"): { src: string; async: boolean }; head: { appendChild(node: unknown): void } };
+export type AdsScriptLike = { src: string; async: boolean; onload?: (() => void) | null; onerror?: (() => void) | null };
+export type AdsDocLike = { cookie: string; referrer?: string; createElement(tag: "script"): AdsScriptLike; head: { appendChild(node: unknown): void } };
 export type PurchaseConversion = { conversionId: string; label: string; value: number; currency: "BRL"; transactionId: string };
 
 const initialized = new WeakSet<object>();
 const sentInMemory = new WeakMap<object, Set<string>>();
+const scriptState = new WeakMap<object, "pending" | "loaded" | "failed">();
+const afterLoad = new WeakMap<object, (() => void)[]>();
+const born = new WeakMap<object, boolean>();
 const flagKey = (transactionId: string) => `infinity_ads_conv_${transactionId}`;
 
 const DENIED = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" };
@@ -36,6 +44,22 @@ const GRANTED = { ad_storage: "granted", ad_user_data: "granted", ad_personaliza
 /** A etiqueta já foi carregada nesta janela? (a página recarrega ao sair da lista de páginas permitidas, para descarregá-la). */
 export function isGoogleAdsActive(win: object): boolean { return initialized.has(win); }
 
+/**
+ * Este documento NASCEU numa página fora da lista fechada? (a CSP do documento é a da página em que ele nasceu e a navegação interna não a
+ * troca: nascido no `/checkout`, o navegador barra o Google até a página recarregar). Calculado uma vez por janela: pela entrada de
+ * navegação do navegador, ou, na falta dela, pela página da primeira chamada.
+ */
+function bornOutside(win: AdsWindowLike): boolean {
+  let v = born.get(win);
+  if (v === undefined) {
+    let path: string | undefined;
+    try { const nav = win.performance?.getEntriesByType?.("navigation")[0] as { name?: string } | undefined; if (nav?.name) path = new URL(nav.name).pathname; } catch { /* sem entrada: usa a página atual */ }
+    v = adsPagePath(path ?? win.location?.pathname) === null;
+    born.set(win, v);
+  }
+  return v;
+}
+
 /** Carrega a etiqueta. Idempotente (2ª chamada não repete nada). Devolve `false` — e nada é feito — se o ID não tem o formato certo ou se a página atual não está na lista fechada. */
 export function initGoogleAds(win: AdsWindowLike, doc: AdsDocLike, conversionId: string): boolean {
   const id = parseConversionId(conversionId);
@@ -43,6 +67,7 @@ export function initGoogleAds(win: AdsWindowLike, doc: AdsDocLike, conversionId:
   if (initialized.has(win)) return true;
   const origin = win.location?.origin, safePath = adsPagePath(win.location?.pathname);
   if (!origin || !safePath) return false;   // sem saber onde está, ou fora da lista: fecha (nada carrega)
+  if (bornOutside(win)) return false;       // a CSP deste documento não tem o Google: quem chama manda recarregar (syncGoogleAds)
   initialized.add(win);
   const layer = (win.dataLayer = win.dataLayer ?? []);
   // O Google exige empurrar o objeto `arguments` (não um array): por isso `function` e não seta.
@@ -52,8 +77,13 @@ export function initGoogleAds(win: AdsWindowLike, doc: AdsDocLike, conversionId:
   gtag("consent", "default", DENIED);
   gtag("consent", "update", GRANTED);
   gtag("js", new Date());
-  gtag("config", id, { page_location: `${origin}${safePath}`, page_referrer: adsSafeReferrer(doc.referrer, origin), allow_ad_personalization_signals: false });
+  const page = { page_location: `${origin}${safePath}`, page_referrer: adsSafeReferrer(doc.referrer, origin) };
+  gtag("set", page);   // vale para TODOS os acessos e eventos seguintes (não só o do config) — N-6
+  gtag("config", id, { ...page, allow_ad_personalization_signals: false });
   const s = doc.createElement("script");
+  scriptState.set(win, "pending");
+  s.onload = () => { scriptState.set(win, "loaded"); const q = afterLoad.get(win) ?? []; afterLoad.delete(win); for (const f of q) f(); };
+  s.onerror = () => { scriptState.set(win, "failed"); afterLoad.delete(win); sentInMemory.delete(win); };   // barrado: nada fica marcado como enviado
   s.async = true;
   s.src = `${GOOGLE_ADS_TAG_URL}?id=${encodeURIComponent(id)}`;
   doc.head.appendChild(s);
@@ -66,12 +96,14 @@ export function initGoogleAds(win: AdsWindowLike, doc: AdsDocLike, conversionId:
  * acesso ao formulário do checkout nem às páginas de conta (revisão do #233, A-2). Dentro da lista: só carrega com consentimento.
  */
 export function syncGoogleAds(win: AdsWindowLike, doc: AdsDocLike, o: { pathname: string; consent: "granted" | "denied"; conversionId: string; reload: () => void }): "reloaded" | "loaded" | "idle" {
+  const outside = bornOutside(win);   // 1ª chamada: grava onde o documento nasceu
   if (adsPagePath(o.pathname) === null) {
     if (!isGoogleAdsActive(win)) return "idle";
     o.reload();
     return "reloaded";
   }
   if (o.consent !== "granted") return "idle";
+  if (outside && !isGoogleAdsActive(win)) { o.reload(); return "reloaded"; }   // nasceu fora da lista (CSP sem o Google): recarrega já na página certa — N-1
   return initGoogleAds(win, doc, o.conversionId) ? "loaded" : "idle";
 }
 
@@ -95,8 +127,12 @@ export function sendPurchaseConversion(win: AdsWindowLike, doc: AdsDocLike, p: P
   sentInMemory.set(win, memory);
   const local = storageOf(win, "localStorage"), session = storageOf(win, "sessionStorage");
   if (memory.has(key) || storageHas(local, key) || storageHas(session, key)) return "duplicate";
-  // marca ANTES de mandar: duas montagens quase juntas (Strict Mode, atualização da tela) nunca mandam duas vezes
-  memory.add(key); storageSet(local, key); storageSet(session, key);
+  if (scriptState.get(win) === "failed") return "invalid";   // o Google foi barrado nesta página: nada sai e nada é marcado (a próxima carga tenta de novo)
+  // marca na MEMÓRIA antes de mandar (duas montagens quase juntas — Strict Mode, atualização da tela — nunca mandam duas vezes); a marca
+  // que sobrevive a recarregar só é gravada quando o script carregou de fato (N-1: barrado pela CSP, a venda não pode virar "já medida")
+  memory.add(key);
+  const persist = () => { storageSet(local, key); storageSet(session, key); };
+  if (scriptState.get(win) === "loaded") persist(); else afterLoad.set(win, [...(afterLoad.get(win) ?? []), persist]);
   win.gtag!("event", "conversion", { send_to: `${id}/${label}`, value: Math.round(p.value * 100) / 100, currency: "BRL", transaction_id: p.transactionId });
   return "sent";
 }

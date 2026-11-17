@@ -1,0 +1,48 @@
+{
+  "A2.antes_gtag_no_carrinho": "function",
+  "A2.antes_scripts_google": 1,
+  "A2.recarregou_pagina": true,
+  "A2.memoria_antiga_sumiu": "sumiu",
+  "A2.gtag_no_checkout": "undefined",
+  "A2.dataLayer_no_checkout": [],
+  "N1.checkout_sem_google": 0,
+  "N1.recarregou_pagina": true,
+  "N1.memoria_antiga_sumiu": "sumiu",
+  "N1.eventos": [
+    [
+      "event",
+      "conversion",
+      {
+        "send_to": "AW-123456789/AbCdEfGh123",
+        "value": 140,
+        "currency": "BRL",
+        "transaction_id": "d87cbacb6fb683e0c3e6193fc6abb13d"
+      }
+    ]
+  ],
+  "N1.set_e_config": [
+    [
+      "set",
+      {
+        "page_location": "http://localhost:3245/pedido",
+        "page_referrer": "http://localhost:3245/pedido"
+      }
+    ],
+    [
+      "config",
+      "AW-123456789",
+      {
+        "page_location": "http://localhost:3245/pedido",
+        "page_referrer": "http://localhost:3245/pedido",
+        "allow_ad_personalization_signals": false
+      }
+    ]
+  ],
+  "N1.txn_esperado": "d87cbacb6fb683e0c3e6193fc6abb13d",
+  "N1.marca_gravada_depois_do_onload": [
+    "infinity_ads_conv_d87cbacb6fb683e0c3e6193fc6abb13d"
+  ],
+  "N1.id_do_pedido_nas_urls_google": false,
+  "N1.eventos_apos_recarregar": 0,
+  "csp_violacoes": []
+}

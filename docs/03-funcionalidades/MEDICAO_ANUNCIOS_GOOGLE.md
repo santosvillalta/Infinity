@@ -31,7 +31,8 @@
 | Venda | `PurchaseConversionEvent` na página `/pedido/[id]` | pedido **pago** (`paid`, `preparing`, `shipped`, `delivered`), `paidAt` nos últimos 7 dias, canal do site, valor > 0, acesso ao pedido já provado pela própria página |
 | Valor | produtos menos desconto do cupom (**sem frete**) | o frete não é receita de produto e a loja subsidia parte dele |
 | `transaction_id` | `HMAC-SHA256(segredo do servidor, "purchase-conversion:v1:" + id do pedido)`, 32 hex | não reversível, não enumerável, não é dado pessoal; o Google também deduplica por ele |
-| Uma vez só | marca no navegador (`localStorage`, com reserva em `sessionStorage` e memória) + dedupe do Google pelo `transaction_id` | recarregar a página não conta de novo |
+| Uma vez só | marca na memória (na hora) + `localStorage`/`sessionStorage` **só depois que o script do Google carregou** (`onload`) + dedupe do Google pelo `transaction_id` | recarregar a página não conta de novo; se o Google for barrado (CSP, bloqueador) nada fica marcado e a venda ainda pode ser contada na próxima carga |
+| Documento nascido fora da lista | `bornOutside` (entrada de navegação do navegador) | o documento que nasceu no `/checkout` tem a CSP sem o Google; ao chegar no `/pedido` pelo redirect do checkout (sem nova carga) a página **recarrega** já com a CSP certa e o evento sai (N-1) |
 | Recusar depois | o **navegador** apaga os cookies do Google (`_gcl_*`, `_gac_*`, `_ga*`, no domínio e nos domínios-pai) e as marcas `infinity_ads_conv_*`, e recarrega a página (o script já baixado sai da memória). O servidor só apaga os cookies "só deste endereço" que chegarem na requisição (não consegue apagar os do domínio-pai) | |
 
 ## 3. Análise de impacto (CLAUDE.md: pós-pagamento = alto risco)
@@ -68,6 +69,8 @@ estiver na página. O dono as deixa **DESLIGADAS** (passo no guia). A lista fech
 superfície, mas não substituem essa conferência. (b) A confirmação do `gclid` com a URL saneada deve ser conferida no **Tag Assistant /
 Diagnóstico do Google Ads** depois de ligar (o código não fala com o Google nos testes). (c) `ad_user_data` fica `granted` porque o Google o
 exige para contar a conversão; se o dono preferir negá-lo, as conversões passam a ser só **modeladas** (menos precisas).
+
+**Rerrevisão do delta (87a4a3b7), aprovada com resíduo:** N-1 (venda perdida quando o `/pedido` abre por navegação interna vinda do `/checkout`) corrigida com a recarga do documento nascido fora da lista e a marca só depois do `onload`; N-6 (`page_location` também por `gtag('set')`) feito. **Resíduos (R-220):** N-2 (a recarga acontece depois do desenho; interceptar antes pediria `<a href>` nos links do carrinho), N-3 (a guarda depende do componente continuar montado quando a configuração falha ou o dono desliga na hora), N-7 (recarga ao sair da lista, p.ex. rodapé › Privacidade). **Antes de anunciar:** conferir no Tag Assistant que a URL chega sem query e que o `_gcl_aw` nasce com o `gclid` da URL de chegada (a `page_location` vai sem query).
 
 ## 4. Rollback (do mais rápido ao mais completo)
 
