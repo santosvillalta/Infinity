@@ -23,7 +23,7 @@ vi.mock("../seo.public-repo", () => ({
 }));
 
 import * as Seo from "../seo.service";
-import { MAINTENANCE_PROOF, MAINTENANCE_SEO, MAINTENANCE_STEPS, WARRANTY_TEXT } from "@config/maintenance-page";
+import { MAINTENANCE_PROOF, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, WARRANTY_TEXT } from "@config/maintenance-page";
 
 const product = (over: Partial<Seo.PublicProductForSeo> = {}): Seo.PublicProductForSeo => ({
   name: "Pixel LED P3.9", slug: "pixel-p39", sku: "PIX-1", seoTitle: null, seoDescription: null, seoKeywords: null, canonicalUrl: null,
@@ -304,23 +304,32 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     const d = String((await meta()).description);
     expect(d).toContain("90 dias de garantia no serviço");
     expect(WARRANTY_TEXT.startsWith("90 dias de garantia no serviço")).toBe(true);               // a página diz o mesmo
-    expect(d).toContain("depois que o painel chega");
-    expect(MAINTENANCE_STEPS.some((s) => s.text.includes("depois que o painel chega"))).toBe(true); // e o passo a passo também
-    expect(d).toContain("em todas as cidades, conforme a agenda");
-    expect(MAINTENANCE_PROOF.some((p) => p.text === "Atendemos todas as cidades, conforme a agenda")).toBe(true);
+    expect(d).toContain("Relatório técnico");
+    expect(MAINTENANCE_STEPS.some((s) => /relatório técnico/i.test(s.text))).toBe(true);          // e o passo a passo também
+    expect(d).not.toMatch(/diagnóstico rápido|garantia.$/i);                                      // o prazo confirmado é "poucas horas DEPOIS que o painel chega" — fica na página, não vira "rápido" solto
+    // sintomas citados na descrição existem na página
+    for (const s of ["pontos apagados", "cores erradas", "linhas"]) expect(d).toContain(s);
+    expect(MAINTENANCE_SYMPTOMS.map((x) => x.title.toLowerCase()).join("|")).toMatch(/pontos ou partes apagadas.*cores desbotadas ou erradas.*linhas/);
+    expect(MAINTENANCE_PROOF.some((p) => p.text === "Atendemos todas as cidades, conforme a agenda")).toBe(true);   // a cobertura segue na página
+  });
+  it("SEO 17/11/2026: o título e a descrição levam os termos buscados (conserto, telão de LED) sem a marca duplicada", async () => {
+    expect(MAINTENANCE_SEO.title).toBe("Manutenção e conserto de painel de LED com garantia | Infinity LED");
+    expect(MAINTENANCE_SEO.description).toBe("Conserto e manutenção de painel e telão de LED: pontos apagados, cores erradas, linhas e módulos. Relatório técnico e 90 dias de garantia no serviço.");
+    expect(MAINTENANCE_SEO.title.match(/Infinity LED/g)).toHaveLength(1);
   });
   it("nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, \"7 dias\", certificado", async () => {
     const m = await meta();
     expect(JSON.stringify([m.title, m.description])).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
   });
-  it("D-10: o título diz que o diagnóstico conta depois que o painel chega", () => {
-    expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
+  it("D-10: o prazo do diagnóstico (\"depois que o painel chega\") continua dito na página e no JSON-LD, já que saiu do título", () => {
+    expect(MAINTENANCE_STEPS.some((s) => s.text.includes("depois que o painel chega"))).toBe(true);
+    expect(JSON.stringify(Seo.maintenanceServiceJsonLd("Infinity Technology", []))).toContain("depois que o painel chega");
   });
   it("A1 (r204): o título RENDERIZADO tem até 60 caracteres — absoluto, sem o sufixo da loja que o modelo do layout acrescentaria", async () => {
     const m = await meta();
-    expect(m.title).toEqual({ absolute: "Manutenção de LED: diagnóstico depois que o painel chega" });
+    expect(m.title).toEqual({ absolute: "Manutenção e conserto de painel de LED com garantia | Infinity LED" });
     const rendered = (m.title as { absolute: string }).absolute;
-    expect(rendered.length).toBeLessThanOrEqual(Seo.TITLE_MAX);
+    expect(rendered.length).toBeLessThanOrEqual(66);       // 17/11/2026: texto aprovado pelo dono, 6 acima do TITLE_MAX (60) da loja — teto fixo para não crescer mais (era 88 antes do #204)
     expect((m.openGraph as { title: string }).title).toBe(rendered);                     // o compartilhamento também sem sufixo
     expect((m.twitter as { title: string }).title).toBe(rendered);
     // sem o absoluteTitle o layout renderizaria "<título> | Infinity Technology" — foi exatamente o erro das 88 letras
@@ -328,7 +337,7 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     const layoutTemplate = readFileSync("src/app/layout.tsx", "utf8").match(/template: `%s \| \$\{storeDefaults\.name\}`/);
     expect(layoutTemplate).not.toBeNull();                                               // o modelo existe: título sem "absolute" ganha o sufixo
     expect(semAbsoluto.title).toBe(MAINTENANCE_SEO.title);
-    expect(MAINTENANCE_SEO.title.length + " | Infinity Technology".length).toBeGreaterThan(Seo.TITLE_MAX);
+    expect(MAINTENANCE_SEO.title.length + " | Infinity Technology".length).toBeGreaterThan(Seo.TITLE_MAX);   // com o sufixo seria 87: por isso o título é absoluto e a marca já vem nele
   });
 });
 
