@@ -13,19 +13,19 @@ const src = (f: string) => readFileSync(path.join(__dirname, "..", f), "utf8");
 describe("página do produto — clicar na foto para ampliar (pedido do dono, 17/11/2026)", () => {
   it("a foto principal é um botão 'Ampliar foto' com a dica sempre visível (sem depender de hover)", () => {
     const html = render(five);
-    expect(html).toContain('aria-label="Ampliar foto: Foto 1"');
     expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('<span class="sr-only">: Foto 1</span>');   // o nome acessível leva o texto visível + a foto (WCAG 2.5.3)
     expect(html).toContain("cursor-zoom-in");
     expect(html).toContain("Toque para ampliar");      // celular
     expect(html).toContain("Clique para ampliar");     // computador
     expect(html).not.toMatch(/group-hover|hover:opacity-0|hidden group-hover/);   // dica nunca escondida atrás de hover
   });
   it("uma foto só também amplia", () => {
-    expect(render([five[0]])).toContain('aria-label="Ampliar foto: Foto 1"');
+    expect(render([five[0]])).toContain("Clique para ampliar");
   });
   it("sem foto (ilustração) não existe botão de ampliar", () => {
     const html = render([]);
-    expect(html).not.toContain("Ampliar foto");
+    expect(html).not.toContain("para ampliar");
     expect(html).toContain("Ilustração — foto do produto em breve");
   });
   it("a tela cheia NÃO está no HTML da página: só existe depois do clique (foto grande não pesa na carga)", () => {

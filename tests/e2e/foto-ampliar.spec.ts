@@ -9,7 +9,7 @@ const noOverflow = async (page: Page) => expect(await page.evaluate(() => docume
 async function openViewer(page: Page, touch: boolean) {
   await page.goto(PAGE_URL);
   await page.getByRole("button", { name: "Foto 2 de 3" }).click();
-  const opener = page.getByRole("button", { name: /^Ampliar foto/ });
+  const opener = page.getByRole("button", { name: /para ampliar/ });
   await expect(opener).toBeVisible();
   await (touch ? opener.tap() : opener.click());
   const dialog = page.getByRole("dialog", { name: /Foto ampliada/ });
@@ -45,6 +45,11 @@ test.describe("ampliar foto — computador", () => {
     expect(await stage.evaluate((e) => e.scrollWidth)).toBeGreaterThan(before);
     await dialog.locator("img").dblclick();
     expect(await stage.evaluate((e) => e.scrollWidth)).toBe(before);
+    await expect(dialog.getByRole("status")).toHaveText("3 de 3");
+    await page.keyboard.press("ArrowRight");                                        // M-1 (r234): afastar com o duplo clique não pode deixar o foco fora do diálogo
+    await expect(dialog.getByRole("status")).toHaveText("1 de 3");
+    await page.keyboard.press("ArrowLeft");
+    await expect(dialog.getByRole("status")).toHaveText("3 de 3");
 
     // Esc fecha e devolve o foco
     await page.keyboard.press("Escape");

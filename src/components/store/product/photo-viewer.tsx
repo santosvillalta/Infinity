@@ -32,7 +32,8 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
   const down = useRef<{ x: number; y: number; type: string } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const lastType = useRef("mouse");
-  const closeTimer = useRef<number | undefined>(undefined);   // toque na área vazia: espera o possível 2º toque antes de fechar
+  const closeTimer = useRef<number | undefined>(undefined);
+  const backTimer = useRef<number | undefined>(undefined);   // prazo de 400 ms do Voltar: guardado para ser limpo ao desmontar   // toque na área vazia: espera o possível 2º toque antes de fechar
 
   const total = images.length, many = total > 1;
   const photo = images[index];
@@ -42,7 +43,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
   const requestClose = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    if (pushed.current && !popped.current) { window.history.back(); window.setTimeout(finish, 400); }   // 400 ms: garante o fechamento se o popstate não vier
+    if (pushed.current && !popped.current) { window.history.back(); backTimer.current = window.setTimeout(finish, 400); }   // 400 ms: garante o fechamento se o popstate não vier
     else finish();
   }, [finish]);
 
@@ -57,7 +58,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
     if (!pushed.current) { window.history.pushState({ infPhotoViewer: true }, ""); pushed.current = true; }   // sem URL nova: só uma marca para o Voltar
     const onPop = () => { popped.current = true; closing.current = true; finish(); };
     window.addEventListener("popstate", onPop);
-    return () => { window.clearTimeout(closeTimer.current); window.removeEventListener("popstate", onPop); html.style.overflow = prev.h; body.style.overflow = prev.b; };
+    return () => { window.clearTimeout(closeTimer.current); window.clearTimeout(backTimer.current); window.removeEventListener("popstate", onPop); html.style.overflow = prev.h; body.style.overflow = prev.b; };
   }, [finish]);
 
   const go = useCallback((delta: number) => { setZoomed(false); onIndexChange(stepIndex(index, delta, total)); }, [index, total, onIndexChange]);
@@ -98,14 +99,14 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
       <div className="flex items-center justify-between gap-3 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
         <p role="status" aria-live="polite" className="min-w-0 truncate text-sm font-medium text-white/90">{many ? counterLabel(index, total) : ""}</p>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={() => toggleZoom()} aria-pressed={zoomed} aria-label={zoomed ? "Afastar foto" : "Aproximar foto"} className={ROUND}>
+          <button type="button" onClick={() => toggleZoom()} aria-label={zoomed ? "Afastar foto" : "Aproximar foto"} className={ROUND}>
             {zoomed ? <ZoomOut className="h-5 w-5" aria-hidden /> : <ZoomIn className="h-5 w-5" aria-hidden />}</button>
           <button ref={closeBtn} type="button" onClick={requestClose} aria-label="Fechar foto ampliada" className={ROUND}><X className="h-5 w-5" aria-hidden /></button>
         </div>
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div ref={scroller} data-testid="photo-viewer-stage" {...(zoomed ? { tabIndex: 0, role: "region", "aria-label": "Foto aproximada: use as setas para ver as bordas" } : {})}
+        <div ref={scroller} data-testid="photo-viewer-stage" tabIndex={zoomed ? 0 : -1} {...(zoomed ? { role: "region", "aria-label": "Foto aproximada: use as setas para ver as bordas" } : {})}
           className={`absolute inset-0 overscroll-contain ${zoomed ? "overflow-auto touch-pan-x touch-pan-y touch-pinch-zoom" : "overflow-hidden touch-pan-y touch-pinch-zoom"}`}
           onPointerDown={(e) => { lastType.current = e.pointerType; down.current = { x: e.clientX, y: e.clientY, type: e.pointerType }; }}
           onPointerUp={(e) => {

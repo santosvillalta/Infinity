@@ -29,12 +29,13 @@ export function ProductGallery({ images, name, art }: { images: { url: string; a
           <SafeImg src={current.url} alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async"
             onFailedChange={setBroken} fallback={<ProductArt kind={art} className="h-full w-full p-[12%]" />} />
           {/* botão sobre a foto toda (cursor de lupa no computador); a dica fica SEMPRE visível — nada depende de hover */}
-          {!broken && <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Ampliar foto: ${current.alt ?? name}`}
+          {!broken && <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
             className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:rounded-[inherit]! focus-visible:outline-offset-[-4px]!">
             <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-st-surface/90 px-3 py-1.5 text-xs font-medium text-st-ink shadow-sm">
               <ZoomIn className="h-4 w-4" aria-hidden />
               <span className="[@media(pointer:coarse)]:hidden">Clique para ampliar</span><span className="hidden [@media(pointer:coarse)]:inline">Toque para ampliar</span>
             </span>
+            <span className="sr-only">{`: ${current.alt ?? name}`}</span>
           </button>}
           {open && <PhotoViewer images={images} index={index} name={name} onIndexChange={setIndex} onClose={closeViewer} />}
         </>

@@ -30,7 +30,7 @@ rota nova, sem leitura nova no banco).
 - **Voltar não dispara `popstate`:** o fechamento tem um prazo de 400 ms e fecha mesmo assim.
 - **Foto que falha ao abrir:** a tela cheia mostra "Não foi possível carregar esta foto. Feche e tente de novo."; a galeria não oferece o botão se a foto principal já falhou.
 - **StrictMode (dev):** a marca no histórico e o `showModal()` são protegidos contra execução dupla.
-- **Revisão independente (Opus), corrigida:** foco do botão "Ampliar" cortado pela moldura (`!` nas utilidades, que perdiam para a regra global); deslizar com a página aproximada pela pinça não troca de foto; toque único na área vazia espera o duplo toque (que aproxima) antes de fechar; aproximada, o palco ganha foco e as setas rolam a foto; sem o botão (foto atual falhou), o foco volta à moldura da foto, nunca ao `<body>`.
+- **Revisão independente (Opus), corrigida:** foco do botão "Ampliar" cortado pela moldura (`!` nas utilidades, que perdiam para a regra global); deslizar com a página aproximada pela pinça não troca de foto; toque único na área vazia espera o duplo toque (que aproxima) antes de fechar; aproximada, o palco fica focável (Tab) e, com o foco nele, as setas rolam a foto — e ele continua focável por clique mesmo afastado, para o foco não cair fora do diálogo (r234 M-1: setas seguem trocando de foto depois de afastar com o duplo clique); sem o botão (foto atual falhou), o foco volta à moldura da foto, nunca ao `<body>`.
 - **Resíduo conhecido (sem risco):** após fechar, o navegador mantém uma entrada "à frente" no histórico (comportamento padrão de `history.back()`); o botão Avançar não reabre nada.
 
 ## Testes
