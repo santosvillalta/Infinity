@@ -14,21 +14,23 @@ export function ProductGallery({ images, name, art }: { images: { url: string; a
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);     // a foto atual não carregou → sem botão de ampliar sobre a ilustração
   const opener = useRef<HTMLButtonElement>(null);
-  const closeViewer = useCallback(() => { setOpen(false); window.requestAnimationFrame(() => opener.current?.focus()); }, []);
+  const frame = useRef<HTMLDivElement>(null);
+  // devolve o foco ao botão; se ele sumiu (a foto atual não carregou), à moldura da foto — nunca ao <body>
+  const closeViewer = useCallback(() => { setOpen(false); window.requestAnimationFrame(() => (opener.current ?? frame.current)?.focus()); }, []);
   const current = images[index];
   const go = (i: number) => setIndex((i + images.length) % images.length);
 
   const many = images.length > 1;
   // computador (lg, Arq 23): miniaturas numa coluna estreita em pé à esquerda da foto; celular/tablet: fileira embaixo
   return (<div className={many ? "lg:grid lg:grid-cols-[5.25rem_minmax(0,1fr)] lg:gap-2" : undefined}>
-    <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-st-line bg-st-soft md:aspect-square lg:col-start-2 lg:row-start-1 lg:aspect-[4/3] dark:bg-[#2c2f36]">
+    <div ref={frame} tabIndex={-1} className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-st-line bg-st-soft md:aspect-square lg:col-start-2 lg:row-start-1 lg:aspect-[4/3] dark:bg-[#2c2f36]">
       {current
         ? <>
           <SafeImg src={current.url} alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async"
             onFailedChange={setBroken} fallback={<ProductArt kind={art} className="h-full w-full p-[12%]" />} />
           {/* botão sobre a foto toda (cursor de lupa no computador); a dica fica SEMPRE visível — nada depende de hover */}
           {!broken && <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Ampliar foto: ${current.alt ?? name}`}
-            className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:outline-offset-[-4px]">
+            className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:rounded-[inherit]! focus-visible:outline-offset-[-4px]!">
             <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-st-surface/90 px-3 py-1.5 text-xs font-medium text-st-ink shadow-sm">
               <ZoomIn className="h-4 w-4" aria-hidden />
               <span className="[@media(pointer:coarse)]:hidden">Clique para ampliar</span><span className="hidden [@media(pointer:coarse)]:inline">Toque para ampliar</span>

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import { SafeImg } from "../safe-img";
-import { counterLabel, isDoubleTap, pointFraction, stepIndex, swipeDelta } from "./photo-viewer-model";
+import { DOUBLE_TAP_MS, counterLabel, isDoubleTap, pointFraction, stepIndex, swipeDelta } from "./photo-viewer-model";
 
 type Photo = { url: string; alt: string | null };
 
@@ -32,6 +32,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
   const down = useRef<{ x: number; y: number; type: string } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const lastType = useRef("mouse");
+  const closeTimer = useRef<number | undefined>(undefined);   // toque na área vazia: espera o possível 2º toque antes de fechar
 
   const total = images.length, many = total > 1;
   const photo = images[index];
@@ -56,7 +57,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
     if (!pushed.current) { window.history.pushState({ infPhotoViewer: true }, ""); pushed.current = true; }   // sem URL nova: só uma marca para o Voltar
     const onPop = () => { popped.current = true; closing.current = true; finish(); };
     window.addEventListener("popstate", onPop);
-    return () => { window.removeEventListener("popstate", onPop); html.style.overflow = prev.h; body.style.overflow = prev.b; };
+    return () => { window.clearTimeout(closeTimer.current); window.removeEventListener("popstate", onPop); html.style.overflow = prev.h; body.style.overflow = prev.b; };
   }, [finish]);
 
   const go = useCallback((delta: number) => { setZoomed(false); onIndexChange(stepIndex(index, delta, total)); }, [index, total, onIndexChange]);
@@ -76,6 +77,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
 
   const toggleZoom = (e?: { clientX: number; clientY: number }) => {
     const s = scroller.current;
+    window.clearTimeout(closeTimer.current);
     if (!zoomed && s) {
       const r = s.getBoundingClientRect();
       zoomAt.current = e ? { fx: pointFraction(e.clientX - r.left, r.width), fy: pointFraction(e.clientY - r.top, r.height) } : { fx: 0.5, fy: 0.5 };
@@ -87,7 +89,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
     onCancel={(e) => { e.preventDefault(); requestClose(); }}
     onClose={() => requestClose()}
     onKeyDown={(e) => {
-      if (!many) return;
+      if (!many || zoomed) return;      // aproximada: as setas rolam a foto (palco focável); trocar de foto é pelos botões
       if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
     }}
@@ -103,13 +105,14 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div ref={scroller} data-testid="photo-viewer-stage"
+        <div ref={scroller} data-testid="photo-viewer-stage" {...(zoomed ? { tabIndex: 0, role: "region", "aria-label": "Foto aproximada: use as setas para ver as bordas" } : {})}
           className={`absolute inset-0 overscroll-contain ${zoomed ? "overflow-auto touch-pan-x touch-pan-y touch-pinch-zoom" : "overflow-hidden touch-pan-y touch-pinch-zoom"}`}
           onPointerDown={(e) => { lastType.current = e.pointerType; down.current = { x: e.clientX, y: e.clientY, type: e.pointerType }; }}
           onPointerUp={(e) => {
             const d = down.current; down.current = null;
             if (!d || d.type === "mouse") return;                         // mouse: só duplo clique (abaixo)
-            if (!zoomed && many) { const s = swipeDelta(e.clientX - d.x, e.clientY - d.y); if (s !== 0) { lastTap.current = null; go(-s); return; } }
+            // com a página aproximada pela pinça, arrastar é rolar a foto, não trocar de foto
+            if (!zoomed && many && !((window.visualViewport?.scale ?? 1) > 1.02)) { const s = swipeDelta(e.clientX - d.x, e.clientY - d.y); if (s !== 0) { lastTap.current = null; go(-s); return; } }
             const now = { t: Date.now(), x: e.clientX, y: e.clientY };
             if (isDoubleTap(lastTap.current, now)) { lastTap.current = null; toggleZoom(e); }
             else lastTap.current = now;
@@ -118,7 +121,12 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
           onDoubleClick={(e) => { if (lastType.current === "mouse") toggleZoom(e); }}>
           {/* a área vazia em volta da foto fecha ao tocar; a foto em si, não */}
           <div className={`flex items-center justify-center ${zoomed ? "h-[250%] w-[250%] sm:h-[200%] sm:w-[200%]" : "h-full w-full"}`}
-            onClick={(e) => { if (e.target === e.currentTarget && !zoomed) requestClose(); }}>
+            onClick={(e) => {
+              if (e.target !== e.currentTarget || zoomed) return;
+              // mouse fecha na hora; toque espera o duplo toque (que aproxima) antes de fechar
+              if (lastType.current === "mouse") requestClose();
+              else { window.clearTimeout(closeTimer.current); closeTimer.current = window.setTimeout(requestClose, DOUBLE_TAP_MS + 40); }
+            }}>
             {photo && <SafeImg key={photo.url} src={photo.url} alt={photo.alt ?? name} draggable={false}
               className={`select-none ${zoomed ? "h-full w-full cursor-zoom-out object-contain" : "max-h-full max-w-full cursor-zoom-in object-contain"}`}
               fallback={<p className="max-w-xs px-6 text-center text-sm text-white/80">Não foi possível carregar esta foto. Feche e tente de novo.</p>} />}

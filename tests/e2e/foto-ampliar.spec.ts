@@ -36,7 +36,15 @@ test.describe("ampliar foto — computador", () => {
     const before = await stage.evaluate((e) => e.scrollWidth);
     await dialog.getByRole("button", { name: "Aproximar foto" }).click();
     expect(await stage.evaluate((e) => e.scrollWidth)).toBeGreaterThan(before);
+    await expect(dialog.getByRole("region", { name: /Foto aproximada/ })).toBeVisible();   // palco focável para rolar com as setas
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog.getByRole("status")).toHaveText("3 de 3");                         // aproximada: a seta rola a foto, não troca
     await dialog.getByRole("button", { name: "Afastar foto" }).click();
+    // duplo clique aproxima e de novo afasta
+    await dialog.locator("img").dblclick();
+    expect(await stage.evaluate((e) => e.scrollWidth)).toBeGreaterThan(before);
+    await dialog.locator("img").dblclick();
+    expect(await stage.evaluate((e) => e.scrollWidth)).toBe(before);
 
     // Esc fecha e devolve o foco
     await page.keyboard.press("Escape");
@@ -63,8 +71,7 @@ test.describe("ampliar foto — computador", () => {
 
     // toque fora da foto fecha
     await opener.click();
-    const box = await dialog.locator("img").boundingBox();
-    await page.mouse.click(Math.max(2, box!.x / 2 - 30), 140);
+    await page.mouse.click(6, 150);                                               // área vazia à esquerda da foto (fora das setas, que ficam no meio da altura)
     await expect(dialog).toHaveCount(0);
     await noOverflow(page);
   });
@@ -76,6 +83,15 @@ test.describe("ampliar foto — computador", () => {
     expect(html).not.toContain("<dialog");
   });
 });
+
+async function swipe(page: Page, x0: number, x1: number, y = 420) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: string, x?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  await send("touchStart", x0);
+  for (let k = 1; k <= 6; k++) await send("touchMove", x0 + ((x1 - x0) * k) / 6);
+  await send("touchEnd");
+  await cdp.detach();
+}
 
 test.describe("ampliar foto — celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -96,5 +112,27 @@ test.describe("ampliar foto — celular", () => {
     await expect(page.getByText("Toque para ampliar")).toBeVisible();
     await expect(opener).toBeVisible();
     await noOverflow(page);
+  });
+});
+
+test.describe("ampliar foto — gestos no celular", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("deslizar troca de foto; duplo toque na área vazia aproxima (não fecha); um toque na área vazia fecha", async ({ page }) => {
+    const { dialog } = await openViewer(page, true);
+    await expect(dialog.getByRole("status")).toHaveText("2 de 3");
+    await swipe(page, 300, 80);
+    await expect(dialog.getByRole("status")).toHaveText("3 de 3");
+    await swipe(page, 80, 300);
+    await expect(dialog.getByRole("status")).toHaveText("2 de 3");
+    // área vazia (acima da foto, que fica no meio da tela): dois toques rápidos aproximam e a tela continua aberta
+    await page.touchscreen.tap(195, 130); await page.waitForTimeout(80); await page.touchscreen.tap(195, 130);
+    await page.waitForTimeout(500);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Afastar foto" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Afastar foto" }).tap();
+    // um toque só na área vazia fecha
+    await page.touchscreen.tap(195, 130);
+    await expect(dialog).toHaveCount(0);
   });
 });

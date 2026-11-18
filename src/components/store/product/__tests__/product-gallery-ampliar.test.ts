@@ -40,7 +40,7 @@ describe("ampliar foto — garantias do código", () => {
   it("usa a janela nativa (foco preso, fundo inerte, Esc) e devolve o foco ao botão", () => {
     expect(viewer).toContain("showModal()");
     expect(viewer).toContain("aria-label={`Foto ampliada:");
-    expect(src("product-gallery.tsx")).toContain("opener.current?.focus()");
+    expect(src("product-gallery.tsx")).toContain("(opener.current ?? frame.current)?.focus()");
   });
   it("trava a rolagem do fundo e restaura o valor anterior ao fechar", () => {
     expect(viewer).toMatch(/html\.style\.overflow = "hidden"/);
