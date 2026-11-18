@@ -1,0 +1,12 @@
+   × página do produto — clicar na foto para ampliar (pedido do dono, 17/11/2026) > a foto principal é um botão 'Ampliar foto' com a dica sempre visível (sem depender de hover) 31ms
+   × página do produto — clicar na foto para ampliar (pedido do dono, 17/11/2026) > uma foto só também amplia 5ms
+   × ampliar foto — garantias do código > usa a janela nativa (foco preso, fundo inerte, Esc) e devolve o foco ao botão 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/store/product/__tests__/product-gallery-ampliar.test.ts > página do produto — clicar na foto para ampliar (pedido do dono, 17/11/2026) > a foto principal é um botão 'Ampliar
+AssertionError: expected '<link rel="preload" as="image" href="…' to contain 'aria-label="Ampliar foto: Foto 1"'
+ FAIL  src/components/store/product/__tests__/product-gallery-ampliar.test.ts > página do produto — clicar na foto para ampliar (pedido do dono, 17/11/2026) > uma foto só também amplia
+AssertionError: expected '<link rel="preload" as="image" href="…' to contain 'aria-label="Ampliar foto: Foto 1"'
+ FAIL  src/components/store/product/__tests__/product-gallery-ampliar.test.ts > ampliar foto — garantias do código > usa a janela nativa (foco preso, fundo inerte, Esc) e devolve o foco ao botão
+AssertionError: expected '"use client";\nimport { useState } fr…' to contain 'opener.current?.focus()'
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 passed (9)
