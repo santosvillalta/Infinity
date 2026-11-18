@@ -18,7 +18,6 @@ import { getSellableStock, sellsBeyondStock } from "@/modules/inventory/inventor
 import { publicCategoryWhere } from "./public-where";
 import { searchProducts, type SearchOutcome } from "@/modules/search/search.service";
 import { cachedSortKeys } from "./sort-cache";
-import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 
 export type PublicOffer = {
   id: string; label: string; packQty: number; minQty: number; qtyStep: number; isDefault: boolean;
@@ -323,8 +322,7 @@ export async function getPublicProductPage(slug: string) {
     brand: p.brand && realOrNull(p.brand.name) ? p.brand : null,
     // marcador de pendência nunca é exibido ao cliente (página, metatags e JSON-LD leem daqui) — Etapa 23B
     shortDescription: realOrNull(p.shortDescription), descriptionHtml: realOrNull(p.descriptionHtml), technicalHtml: realOrNull(p.technicalHtml),
-    // garantia vazia = a padrão da loja (config/warranty.ts, pedido do dono 18/11/2026); com texto próprio, o do produto
-    warrantyText: realOrNull(p.warrantyText) ?? DEFAULT_WARRANTY_TEXT, seoTitle: realOrNull(p.seoTitle), seoDescription: realOrNull(p.seoDescription),
+    warrantyText: realOrNull(p.warrantyText), seoTitle: realOrNull(p.seoTitle), seoDescription: realOrNull(p.seoDescription),
     /** só apresenta o que existe: specs/garantia/prazo ausentes não são inventados (item 7) */
     specs: p.attributes.map((a) => ({ name: a.attribute.name, value: a.valueText ?? (a.valueNumber != null ? `${a.valueNumber}${a.attribute.unit ? ` ${a.attribute.unit}` : ""}` : null) })).filter((s) => s.value),
     leadTimeDays: p.leadTimeDays ?? (leadTimeFallback || null),

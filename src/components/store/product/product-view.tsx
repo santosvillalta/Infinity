@@ -10,6 +10,7 @@ import { StickyBox } from "./sticky-box";
 import { ReturnNotice } from "./return-notice";
 import { ProductQuestions } from "./product-questions";
 import { ProductReviews } from "./product-reviews";
+import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 import { ratingText, Stars } from "./stars";
 import type { PublicQuestion, PublicReview, ReviewSummary } from "@/modules/product-feedback/product-feedback.public-repo";
 
@@ -42,7 +43,8 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
   // para ela). Na página de exemplo (dev) não existe produto de verdade: o botão leva ao contato.
   const askHref = p.demo ? "/institucional/contato" : `/minha-conta/suporte/novo?produto=${p.slug}`;
   const facts = [
-    p.warrantyText ? { icon: ShieldCheck, text: `Garantia: ${p.warrantyText}` } : null,
+    // garantia vazia no cadastro = a padrão (legal) da loja, só na EXIBIÇÃO: a camada de dados do catálogo continua devolvendo `null` (config/warranty.ts)
+    { icon: ShieldCheck, text: `Garantia: ${p.warrantyText ?? DEFAULT_WARRANTY_TEXT}` },
     p.returnPolicyText ? { icon: Undo2, text: `Trocas: ${p.returnPolicyText}` } : null,
   ].filter((f): f is NonNullable<typeof f> => f !== null);
   const hasDescription = p.description.length > 0 || p.technical.length > 0;
