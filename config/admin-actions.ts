@@ -114,6 +114,10 @@ export const ADMIN_ACTIONS = {
   "offer.order": { label: "Mudar a ordem das opções de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Use as setas de novo (o histórico mostra a ordem anterior).",
     customer: "A página do produto mostra as opções nesta ordem e abre na primeira à venda com preço. O Google Shopping recebe essa mesma opção na próxima leitura (quando a primeira muda, para o Google é um item novo).",
     operation: "Nenhuma: carrinhos, pedidos e estoque não mudam.", money: "Nenhum direto: o preço de cada opção continua o mesmo; muda só qual aparece primeiro.", permission: "products.write" },
+  // Arq 41 (18/11/2026, docs/03-funcionalidades/PAINEL_CORRECOES_PRODUTO.md §2): só o NOME da opção; preço, unidades, estoque e ordem não são tocados
+  "offer.rename": { label: "Renomear opção de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Renomeie de novo (o histórico guarda o nome anterior).",
+    customer: "O nome da opção muda na página do produto, no carrinho e no título do item no Google Shopping (\"Nome — opção\"), na próxima leitura.",
+    operation: "Nenhuma: pedidos já feitos guardam o nome da época; preço, unidades e estoque não mudam.", money: "Nenhum.", permission: "products.write" },
   "bundle.change": { stepUp: true, label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
     customer: "A disponibilidade do kit passa a seguir as peças novas.", operation: "As próximas vendas do kit reservam e baixam as peças novas; pedidos já feitos não mudam.",
     money: "O custo do kit muda nos próximos pedidos.", permission: "products.write" },

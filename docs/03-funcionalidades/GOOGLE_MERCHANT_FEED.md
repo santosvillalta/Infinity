@@ -42,8 +42,8 @@ Os outros pacotes do produto **não** viram item (um item por produto, o que a t
 ## 3. O que o arquivo NUNCA contém
 Custo, margem, quantidade em estoque, reserva, fornecedor, SKU interno de canal, notas, `needsReview`, dados de cliente, preço de custo de kit. O item só leva: `id` (SKU público), título (nome), descrição (do cadastro), link canônico,
 fotos públicas, disponibilidade em faixa (`in_stock`/`out_of_stock`), preço em BRL, condição `new`, marca (se houver e não for placeholder), GTIN (se cadastrado, válido e o item **não** for pacote),
-`identifier_exists = no` (sem GTIN), `multipack` (só pacote), categoria (`product_type`), peso (se cadastrado; no pacote, vezes o tamanho do pacote). São exatamente as 15 tags `g:` da lista fechada
-(`id, title, description, link, image_link, additional_image_link, availability, price, condition, brand, gtin, identifier_exists, multipack, product_type, shipping_weight`): o teste unitário e o de banco
+`mpn` (Arq 41, 18/11/2026: só receivers NovaStar, modelo lido do nome — `PAINEL_CORRECOES_PRODUTO.md` §4; com marca + `mpn` o item não manda `identifier_exists`), `identifier_exists = no` (sem GTIN nem `mpn`), `multipack` (só pacote), categoria (`product_type`), peso (se cadastrado; no pacote, vezes o tamanho do pacote). São exatamente as 16 tags `g:` da lista fechada
+(`id, title, description, link, image_link, additional_image_link, availability, price, condition, brand, gtin, mpn, identifier_exists, multipack, product_type, shipping_weight`): o teste unitário e o de banco
 comparam o XML inteiro com essa lista. A única informação extra é um comentário XML com o **endereço (slug) e o código do motivo** dos itens omitidos (`quote_only`, `no_price`, `backorder`, `min_qty`, `no_image`) —
 sem preço, sem estoque, sem dado de cliente.
 

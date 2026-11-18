@@ -108,7 +108,7 @@ describe("feed do Merchant Center — banco real", () => {
     const xml = await getMerchantFeedXml();
     expect(xml).toContain("<g:id>PIX-P39-OUT-100</g:id>");
     const tags = new Set([...xml.matchAll(/<(g:[a-z_]+)>/g)].map((m) => m[1]));
-    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:identifier_exists", "g:multipack", "g:product_type", "g:shipping_weight"];
+    const permitidas = ["g:id", "g:title", "g:description", "g:link", "g:image_link", "g:additional_image_link", "g:availability", "g:price", "g:condition", "g:brand", "g:gtin", "g:mpn", "g:identifier_exists", "g:multipack", "g:product_type", "g:shipping_weight"];
     for (const t of tags) expect(permitidas).toContain(t);
     expect(xml).not.toMatch(/stockOnHand|stockReserved|unitCost|needsReview|margin|supplier/i);
     // o único número de dinheiro do arquivo é o <g:price>: um custo de 4 ou mais dígitos nunca aparece como valor solto

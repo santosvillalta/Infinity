@@ -39,7 +39,7 @@ export type FeedSource = {
 export type FeedItem = {
   id: string; title: string; description: string; link: string; imageLink: string; additionalImageLinks: string[];
   availability: "in_stock" | "out_of_stock"; price: string; condition: "new";
-  brand?: string; gtin?: string; identifierExists?: false; productType?: string; shippingWeight?: string; multipack?: number;
+  brand?: string; gtin?: string; mpn?: string; identifierExists?: false; productType?: string; shippingWeight?: string; multipack?: number;
 };
 export type FeedSkipReason = "quote_only" | "no_price" | "backorder" | "min_qty" | "no_image";
 export type FeedSkip = { slug: string; reason: FeedSkipReason };
@@ -53,6 +53,17 @@ export function gtinIsValid(value: string) {
   const check = digits.pop()!;
   const sum = digits.reverse().reduce((n, d, i) => n + d * (i % 2 === 0 ? 3 : 1), 0);
   return (10 - (sum % 10)) % 10 === check;
+}
+
+/**
+ * MPN (código do fabricante) dos receivers NovaStar — auditoria dos anúncios, 18/11/2026 (docs/03-funcionalidades/PAINEL_CORRECOES_PRODUTO.md §4).
+ * O cadastro não tem campo "modelo": ele sai do NOME do produto, só quando a marca é NovaStar e o texto casa o padrão dos modelos da loja
+ * (DH7508-S, DH7512-S, MRV208-N, MRV412: `DH` + 4 dígitos ou `MRV` + 3 dígitos, sufixo "-X" opcional). Qualquer outro caso: nada é inventado.
+ */
+export function novastarMpn(name: string, brand: string | null): string | null {
+  if (!brand || !/^nova\s?star$/i.test(brand.trim())) return null;
+  const m = /(?<![A-Za-z0-9])((?:DH\d{4}|MRV\d{3})(?:-[A-Za-z])?)(?![A-Za-z0-9])/i.exec(name);
+  return m ? m[1]!.toUpperCase() : null;
 }
 
 /** Centavos inteiros → "197.95 BRL" (sem ponto flutuante). */
@@ -86,6 +97,7 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
   // o nome da loja só serve de marca se for texto real (não placeholder) e couber no limite do Google (70 caracteres)
   const storeBrand = ctx.brandFallback === "store" && isRealText(ctx.storeName) ? clamp(ctx.storeName, BRAND_MAX) : null;
   const brand = brandReal ?? storeBrand;
+  const mpn = novastarMpn(s.name, brandReal);
   const gtin = !pack && s.gtin && gtinIsValid(s.gtin.trim()) ? s.gtin.trim() : null;   // o GTIN do cadastro é da unidade: não vale para o pacote
   const description = clamp(plainText(s.seoDescription) ?? plainText(s.shortDescription) ?? plainText(s.descriptionHtml), 5000)
     ?? `${brandReal ? `${s.name}, marca ${brandReal}` : s.name}. Peças para painéis de LED na ${ctx.storeName}.`;
@@ -101,7 +113,9 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
     id: pack ? `${s.sku}-${offer.packQty}` : s.sku,
     title: clamp(pack ? `${s.name} — ${offer.label}` : s.name, 150) ?? s.sku,
     description, link, imageLink, additionalImageLinks: extra, availability: offer.availability, price: money(offer.price.unitPriceCents), condition: "new",
-    ...(brand ? { brand } : {}), ...(gtin ? { gtin } : { identifierExists: false as const }),
+    ...(brand ? { brand } : {}), ...(gtin ? { gtin } : {}), ...(mpn ? { mpn } : {}),
+    // marca + GTIN ou marca + MPN já são identificadores; sem nenhum dos dois, o Google recebe `identifier_exists = no`
+    ...(gtin || mpn ? {} : { identifierExists: false as const }),
     ...(productType ? { productType } : {}), ...(shippingGrams ? { shippingWeight: `${shippingGrams} g` } : {}),
     ...(pack ? { multipack: offer.packQty } : {}),
   } };
@@ -120,7 +134,7 @@ export function renderMerchantFeed(storeName: string, items: FeedItem[], skipped
   const entries = items.map((i) => [
     "<item>", tag("id", i.id), tag("title", i.title), tag("description", i.description), tag("link", i.link), tag("image_link", i.imageLink),
     ...i.additionalImageLinks.map((u) => tag("additional_image_link", u)), tag("availability", i.availability), tag("price", i.price), tag("condition", i.condition),
-    tag("brand", i.brand), tag("gtin", i.gtin), tag("identifier_exists", i.identifierExists === false ? "no" : undefined), tag("multipack", i.multipack === undefined ? undefined : String(i.multipack)),
+    tag("brand", i.brand), tag("gtin", i.gtin), tag("mpn", i.mpn), tag("identifier_exists", i.identifierExists === false ? "no" : undefined), tag("multipack", i.multipack === undefined ? undefined : String(i.multipack)),
     tag("product_type", i.productType), tag("shipping_weight", i.shippingWeight), "</item>",
   ].filter(Boolean).join("\n"));
   const omitted = skipped.length ? `\n<!-- omitidos: ${skipped.map((s) => `${commentSafe(s.slug)} (${s.reason})`).join(", ")} -->` : "";
