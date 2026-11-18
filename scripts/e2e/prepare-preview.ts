@@ -23,6 +23,9 @@ async function main() {
   // idempotente: rodar de novo não soma estoque nem duplica foto
   if (!(await db.inventoryMovement.count({ where: { productId: rcv.id, note: "estoque de teste da prévia" } }))) await recordMovement(admin, { productId: rcv.id, type: "in_", quantity: 8, note: "estoque de teste da prévia" });
   if (!(await db.productImage.count({ where: { productId: rcv.id } }))) await addImage(admin, rcv.id, { url: "/uploads/demo.jpg", alt: "Receiving card (teste)" });
+  // ampliar foto (Arq 41): a receptora ganha mais 2 fotos que existem no próprio build (/brand) — o spec não depende de /uploads
+  for (const [i, url] of ["/brand/icon-512.png", "/brand/infinity-nome-claro.png"].entries())
+    if (!(await db.productImage.count({ where: { productId: rcv.id, url } }))) await addImage(admin, rcv.id, { url, alt: `Receiving card — foto ${i + 2} (teste)` });
   await setProductStatus(admin, rcv.id, "active");
   console.log(`prévia pronta em ${dbName}`);
   await db.$disconnect();
