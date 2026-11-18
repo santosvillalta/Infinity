@@ -55,7 +55,7 @@ export default async function MaintenancePage() {
     <section className="border-b border-st-line bg-st-surface">
       <div className={`${CONTAINER} grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.05fr_1fr] lg:py-16`}>
         <div>
-          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Wrench className="h-3.5 w-3.5" aria-hidden />Manutenção e reparo</p>
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Wrench className="h-3.5 w-3.5" aria-hidden />Conserto e assistência técnica</p>
           <h1 className="mt-3 text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl">Manutenção de painéis de LED</h1>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-st-muted">Você conta o que está vendo, manda fotos e a Infinity responde em minutos ou poucas horas.
             Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e {WARRANTY_TEXT.charAt(0).toLowerCase() + WARRANTY_TEXT.slice(1)}</p>

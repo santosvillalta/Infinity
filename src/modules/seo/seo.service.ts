@@ -447,7 +447,7 @@ export function maintenanceServiceJsonLd(storeName: string, plans: readonly Main
   return {
     "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
     url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", "@id": organizationId(), name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
-    description: "Manutenção de painéis de LED para qualquer negócio, em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
+    description: "Conserto e manutenção de painéis e telões de LED, com assistência técnica para qualquer negócio, em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
     hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
       offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),
       ...plans.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${[p.frequency, ...p.items].join("; ")}. ${p.audience}`)),

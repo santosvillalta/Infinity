@@ -64,8 +64,9 @@ describe("as verdades do dono valem também no TEXTO das páginas (revisão do #
     expect(src).toMatch(/depois que o painel chega/);
     expect(src).toMatch(/conforme a lei/);
   });
-  it("o título de SEO diz que o diagnóstico conta depois que o painel chega (D-10)", async () => {
-    const { MAINTENANCE_SEO } = await import("@config/maintenance-page");
-    expect(MAINTENANCE_SEO.title).toMatch(/depois que o painel chega/);
+  it("SEO 17/11/2026: o JSON-LD também traz conserto, telão de LED e assistência técnica, mantendo o prazo 'depois que o painel chega' (D-10)", async () => {
+    const j = maintenanceServiceJsonLd("Infinity Technology", D.plans) as unknown as ServiceLd;
+    expect(JSON.stringify(j)).toMatch(/Conserto e manutenção de painéis e telões de LED, com assistência técnica/);
+    expect(JSON.stringify(j)).toContain("depois que o painel chega");
   });
 });
