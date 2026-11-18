@@ -102,9 +102,17 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
       { name: "Fonte XDH75081", brandName: "NovaStar" },
       // revisão Opus (#236): kit/pacote, produto que só cita o modelo e modelo MAIOR que o padrão não ganham mpn
       { name: "Kit 10 receiving cards DH7508-S", brandName: "NovaStar" }, { name: "Cabo compatível com DH7508-S", brandName: "NovaStar" },
-      { name: "Receiving card DH7508-SX", brandName: "NovaStar" }, { name: "Receiving card DH7508-S2", brandName: "NovaStar" }]) {
-      const i = item(s); expect(i.mpn).toBeUndefined(); expect(i.identifierExists).toBe(false);
+      { name: "Receiving card DH7508-SX", brandName: "NovaStar" }, { name: "Receiving card DH7508-S2", brandName: "NovaStar" },
+      // r236 M-1: várias peças sem a palavra "kit" — pacote, combo, lote, conjunto, par, "2x", "+", "N unidades/placas"
+      ...["Pacote 10 receiving cards DH7508-S", "Receiving card DH7508-S combo com fonte", "Lote receiving card DH7508-S", "Conjunto receiving card DH7508-S", "Par de receiving cards DH7508-S",
+        "2x Receiving card MRV208-N", "Receiving card MRV208-N x2", "Receiving card DH7508-S + fonte", "Receiving card DH7508-S 10 unidades", "Receiving card DH7508-S 20 placas"].map((name) => ({ name, brandName: "NovaStar" }))]) {
+      const i = item(s); expect(i.mpn, s.name).toBeUndefined(); expect(i.identifierExists, s.name).toBe(false);
     }
+    // o TIPO do produto e o pacote da oferta valem mais que o nome: kit cadastrado como `bundle` e oferta de pacote ficam sem mpn mesmo com nome "limpo"
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", kind: "bundle" }).mpn).toBeUndefined();
+    const pacote = { id: "p10", label: "10 unidades", packQty: 10, minQty: 1, isDefault: true, price: { unitPriceCents: 1000 }, availability: "in_stock" as const };
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", offers: [pacote] }).mpn).toBeUndefined();
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", kind: "simple" }).mpn).toBe("DH7508-S");
     expect(Feed.novastarMpn("Receiver DH7508-S", "NovaStar")).toBe("DH7508-S");
     expect(Feed.novastarMpn("Receiver DH7508-S", "NOVASTAR")).toBe("DH7508-S");
   });

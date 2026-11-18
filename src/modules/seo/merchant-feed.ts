@@ -28,6 +28,8 @@ const BRAND_MAX = 70;
 /** O que o feed lê de um produto publicado (subconjunto do que `getPublicProductPage` devolve). */
 export type FeedSource = {
   slug: string; sku: string; name: string; canonicalUrl: string | null; gtin: string | null;
+  /** `simple` | `bundle` (kit): kit é produto de VÁRIAS peças — não recebe o `mpn` da peça avulsa (r236 M-1) */
+  kind?: string;
   shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
   brandName: string | null; categoryName: string | null; parentCategoryName: string | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
@@ -60,10 +62,14 @@ export function gtinIsValid(value: string) {
  * O cadastro não tem campo "modelo": ele sai do NOME do produto, só quando a marca é NovaStar e o texto casa o padrão dos modelos da loja
  * (DH7508-S, DH7512-S, MRV208-N, MRV412: `DH` + 4 dígitos ou `MRV` + 3 dígitos, sufixo "-X" opcional). Qualquer outro caso: nada é inventado.
  */
-export function novastarMpn(name: string, brand: string | null): string | null {
+export function novastarMpn(name: string, brand: string | null, opts: { kind?: string; packQty?: number } = {}): string | null {
   if (!brand || !/^nova\s?star$/i.test(brand.trim())) return null;
-  // só a PLACA receptora em si: kit/pacote (preço de várias, sem `is_bundle`) e produto que apenas cita o modelo ("cabo compatível com DH7508-S") ficam sem mpn
-  if (!/receiv|receptora/i.test(name) || /\bkit\b/i.test(name)) return null;
+  // r236 M-1: o TIPO e o pacote do modelo decidem primeiro — kit (`bundle`) e oferta de pacote (packQty > 1) são várias peças, não a placa avulsa
+  if (opts.kind === "bundle" || (opts.packQty ?? 1) > 1) return null;
+  // depois, lista de PERMISSÃO pelo nome: tem de começar como a placa ("Receiver/Receiving card…", "Placa receptora…") e não pode indicar várias peças
+  // (kit, pacote, combo, lote, conjunto, par, "2x", "+", "10 unidades/placas") — produto que só cita o modelo ("Cabo compatível com DH7508-S") também fica de fora
+  if (!/^\s*(?:placa\s+)?(?:receiv|receptora)/i.test(name)) return null;
+  if (/\b(?:kit|pacote|combo|lote|conjunto|conj|par)\b|\b\d+\s*x\b|\bx\s*\d+\b|\+|\b\d[\d.]*\s*(?:un\b|unid\w*|unidades?|p[çc]s?\b|pcs\b|pe[çc]as?|placas)/i.test(name)) return null;
   // modelo inteiro: depois do sufixo opcional não pode vir letra, número nem hífen ("DH7508-SX" não vira "DH7508")
   const m = /(?<![A-Za-z0-9])((?:DH\d{4}|MRV\d{3})(?:-[A-Za-z])?)(?![A-Za-z0-9-])/i.exec(name);
   return m ? m[1]!.toUpperCase() : null;
@@ -100,7 +106,7 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
   // o nome da loja só serve de marca se for texto real (não placeholder) e couber no limite do Google (70 caracteres)
   const storeBrand = ctx.brandFallback === "store" && isRealText(ctx.storeName) ? clamp(ctx.storeName, BRAND_MAX) : null;
   const brand = brandReal ?? storeBrand;
-  const mpn = novastarMpn(s.name, brandReal);
+  const mpn = novastarMpn(s.name, brandReal, { kind: s.kind, packQty: offer.packQty });
   const gtin = !pack && s.gtin && gtinIsValid(s.gtin.trim()) ? s.gtin.trim() : null;   // o GTIN do cadastro é da unidade: não vale para o pacote
   const description = clamp(plainText(s.seoDescription) ?? plainText(s.shortDescription) ?? plainText(s.descriptionHtml), 5000)
     ?? `${brandReal ? `${s.name}, marca ${brandReal}` : s.name}. Peças para painéis de LED na ${ctx.storeName}.`;
@@ -155,13 +161,13 @@ ${entries.join("\n")}
 
 // ------------------------------------------------------------------ montagem
 function sourceFromPage(p: {
-  slug: string; sku: string; name: string; canonicalUrl: string | null; shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
+  kind: string; slug: string; sku: string; name: string; canonicalUrl: string | null; shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
   brand: { name: string } | null; category: { name: string; parent: { name: string } | null } | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
   offers: { id: string; label: string; packQty: number; minQty: number; isDefault: boolean; price: { unitPriceCents: number } | null; availability: string }[];
 }, gtin: string | null, packageWeights: ReadonlyMap<string, number | null> = new Map()): FeedSource {
   return {
-    slug: p.slug, sku: p.sku, name: p.name, canonicalUrl: p.canonicalUrl, gtin, shortDescription: p.shortDescription, seoDescription: p.seoDescription, descriptionHtml: p.descriptionHtml,
+    kind: p.kind, slug: p.slug, sku: p.sku, name: p.name, canonicalUrl: p.canonicalUrl, gtin, shortDescription: p.shortDescription, seoDescription: p.seoDescription, descriptionHtml: p.descriptionHtml,
     brandName: p.brand?.name ?? null, categoryName: p.category?.name ?? null, parentCategoryName: p.category?.parent?.name ?? null, weightGrams: p.weightGrams, saleMode: p.saleMode,
     images: p.images.map((i) => ({ url: i.url, isPrimary: i.isPrimary, sortOrder: i.sortOrder })),
     offers: p.offers.map((o) => ({ id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, isDefault: o.isDefault, price: o.price ? { unitPriceCents: o.price.unitPriceCents } : null, availability: o.availability,

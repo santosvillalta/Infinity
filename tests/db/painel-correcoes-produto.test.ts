@@ -69,6 +69,23 @@ describe("2 — renomear a opção de venda: só o nome", () => {
     expect(param(url, "erro")).toMatch(/não pertence/i);
     expect((await db.productOffer.findUniqueOrThrow({ where: { id: ob.id } })).label).toBe("Unidade");
   });
+  it("r236 M-2: nome que cita outra quantidade que o pacote é recusado (preço é o do pacote); o mesmo número passa", async () => {
+    const p = await draft("REN-5"); const o = await db.productOffer.findFirstOrThrow({ where: { productId: p.id } });
+    await db.productOffer.update({ where: { id: o.id }, data: { label: "100 unidades", packQty: 100 } });
+    const erro = param(await run(P.renameOfferAction(form({ $id: p.id, $tab: "venda", offerId: o.id, label: "1000 unidades" }))), "erro");
+    expect(erro).toMatch(/diz 1\.000 unidades, mas esta opção vende 100/);
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: o.id } })).label).toBe("100 unidades");
+    expect(param(await run(P.renameOfferAction(form({ $id: p.id, $tab: "venda", offerId: o.id, label: "Pacote com 100 unidades" }))), "erro")).toBe("");
+    expect((await db.productOffer.findUniqueOrThrow({ where: { id: o.id } })).label).toBe("Pacote com 100 unidades");
+  });
+  it("r236 B-2: nome repetido no mesmo produto é recusado (sem diferenciar maiúsculas); em outro produto pode", async () => {
+    const p = await draft("REN-6"); const q = await draft("REN-7");
+    const o1 = await db.productOffer.findFirstOrThrow({ where: { productId: p.id } });
+    await db.productOffer.create({ data: { productId: p.id, label: "Pacote 10", packQty: 10, sortOrder: 5 } });
+    expect(param(await run(P.renameOfferAction(form({ $id: p.id, $tab: "venda", offerId: o1.id, label: "pacote 10" }))), "erro")).toMatch(/já existe uma opção/i);
+    const oq = await db.productOffer.findFirstOrThrow({ where: { productId: q.id } });
+    expect(param(await run(P.renameOfferAction(form({ $id: q.id, $tab: "venda", offerId: oq.id, label: "Pacote 10" }))), "erro")).toBe("");
+  });
   it("nome vazio é recusado; sem permissão de escrita é recusado", async () => {
     const p = await draft("REN-4"); const o = await db.productOffer.findFirstOrThrow({ where: { productId: p.id } });
     expect(param(await run(P.renameOfferAction(form({ $id: p.id, $tab: "venda", offerId: o.id, label: "   " }))), "erro")).not.toBe("");

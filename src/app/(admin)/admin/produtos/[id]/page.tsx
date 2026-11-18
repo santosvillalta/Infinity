@@ -25,6 +25,7 @@ import { resolveRange } from "@/modules/insights/insights.service";
 import { ValidationError } from "@/lib/errors";
 import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
 import { FunnelView, pct1 } from "@/components/admin/analytics-ui";
+import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 
 const TABS = [
   { key: "informacoes", label: "Informações" }, { key: "venda", label: "Venda" }, { key: "estoque", label: "Estoque" },
@@ -120,7 +121,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <FieldLabel label="Descrição" className="md:col-span-2"><Textarea name="descriptionHtml" rows={6} defaultValue={p.descriptionHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Especificações técnicas" className="md:col-span-2"><Textarea name="technicalHtml" rows={4} defaultValue={p.technicalHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Como é vendido"><Select name="saleMode" defaultValue={p.saleMode} disabled={!canWrite}><option value="both">Compra direta e orçamento</option><option value="direct">Só compra direta</option><option value="quote">Só orçamento</option></Select></FieldLabel>
-        <FieldLabel label="Garantia (vazio = a página não mostra garantia deste produto; vale a política da loja)"><Input name="warrantyText" defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Garantia (vazio = texto padrão da loja)" hint={`Padrão: ${DEFAULT_WARRANTY_TEXT}.`}><Input name="warrantyText"defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
         <div className="flex flex-wrap gap-6 text-sm md:col-span-2">
           <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
@@ -231,7 +232,7 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
                   <label className="sr-only" htmlFor={`rotulo-${o.id}`}>Novo nome da opção {o.label}</label>
                   <Input id={`rotulo-${o.id}`} name="label" required maxLength={60} defaultValue={o.label} className="w-52" />
                   <Button size="sm" type="submit" variant="secondary">Salvar nome</Button></form>
-                <p className="mt-1 text-ad-muted">Muda só o nome mostrado ao cliente; preço, unidades e estoque ficam como estão.</p></details>}
+                <p className="mt-1 text-ad-muted"><b>Esta opção vende {o.packQty.toLocaleString("pt-BR")} {o.packQty === 1 ? "unidade" : "unidades"} por pacote.</b> O nome é o que o cliente lê como quantidade: se citar outro número, é recusado. Preço, unidades e estoque ficam como estão.</p></details>}
               {abre?.id === o.id && <span className="ml-1.5"><Badge tone="info">Aparece primeiro</Badge></span>}
               {abre?.id === o.id && <span className="block text-xs text-slate-500">A página do produto abre nesta opção e é ela que vai para o Google.</span>}
             </TD>

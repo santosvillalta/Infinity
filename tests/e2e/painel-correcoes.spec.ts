@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
 import { fillStepUp, staffLogin } from "./helpers/staff-login";
+import { DEFAULT_WARRANTY_TEXT } from "../../config/warranty";
 
 /** Arq 41 (18/11/2026) — correções do painel de produtos (docs/03-funcionalidades/PAINEL_CORRECOES_PRODUTO.md):
  *  Garantia vazia volta ao padrão da loja; renomear a opção de venda mexe só no nome. Com `SHOTS_DIR` definido, guarda as capturas do portfólio. */
@@ -23,7 +24,7 @@ for (const [nome, viewport, mobile] of [["1440", { width: 1440, height: 900 }, f
   test.describe(`painel do produto — ${nome}`, () => {
     test.use({ viewport, hasTouch: mobile, isMobile: mobile });
 
-    test("Garantia esvaziada de verdade: a página para de mostrar o texto antigo (vale a política da loja)", async ({ page }) => {
+    test("Garantia vazia volta ao texto padrão da loja; o texto antigo some da página", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       const id = await productId(page);
       await page.goto(`/admin/produtos/${id}?aba=informacoes`);
@@ -43,6 +44,8 @@ for (const [nome, viewport, mobile] of [["1440", { width: 1440, height: 900 }, f
       await expect(page.getByLabel(/^Garantia/)).toHaveValue("");                              // era o bug: o texto antigo voltava
       await page.goto("/p/receiving-card-dh7508");
       await expect(page.getByText("Garantia de teste 123")).toHaveCount(0);
+      await expect(page.getByText(`Garantia: ${DEFAULT_WARRANTY_TEXT}`)).toBeVisible();      // vazio = texto padrão da loja (config/warranty.ts)
+      await shot(page, `depois-loja-garantia-padrao-${nome}`);
       await noOverflow(page);
     });
 
@@ -55,6 +58,7 @@ for (const [nome, viewport, mobile] of [["1440", { width: 1440, height: 900 }, f
       const unidades = /Unidades\s*(\d+)/.exec(antes)?.[1];
       await linha.getByText("Renomear").click();
       await shot(page, `depois-venda-renomear-aberto-${nome}`);
+      await noOverflow(page);                                                                    // painel em 390 px com o formulário aberto
       const campo = linha.getByLabel(/Novo nome da opção/);
       const novo = `Unidade avulsa ${nome}`;
       await campo.fill(novo);

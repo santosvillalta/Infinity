@@ -15,6 +15,8 @@ import { productStatusLabels } from "@config/labels";
 import { unitWeightGramsFromKg } from "@/modules/products/weight-input";
 import { applyEmptyClears } from "@/modules/products/clearable-fields";
 import { uuid } from "@/modules/products/products.schema";
+import { labelPackConflict } from "@/modules/products/offer-label";
+import { requirePermission } from "@/modules/auth/rbac";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
@@ -94,9 +96,15 @@ export async function addOfferAction(fd: FormData) {
 export async function renameOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const label = String(fd.get("label") ?? "").trim();
   const r = await runAdminAction(async (u) => {
+    requirePermission(u, "products.write");                                 // antes de qualquer mensagem que cite o pacote
     if (!uuid.safeParse(offerId).success) return { error: "Esta opção de venda não pertence a este produto." };
-    const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
+    const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true, packQty: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };   // anti-IDOR
+    // r236 M-2: o nome é o que o cliente lê como quantidade — não pode contradizer o pacote (o preço é o do pacote)
+    const conflito = labelPackConflict(label, offer.packQty);
+    if (conflito) return { error: conflito };
+    // r236 B-2: dois "Unidade" no mesmo seletor confundem quem compra
+    if (await db.productOffer.findFirst({ where: { productId: id, id: { not: offerId }, label: { equals: label, mode: "insensitive" } }, select: { id: true } })) return { error: "Já existe uma opção com esse nome neste produto." };
     await P.updateOffer(u, offerId, { label });
   });
   back(id, "venda", r, `Opção renomeada para “${label}”.`);
