@@ -86,7 +86,7 @@ test.describe("ampliar foto — computador", () => {
 
 async function swipe(page: Page, x0: number, x1: number, y = 420) {
   const cdp = await page.context().newCDPSession(page);
-  const send = (type: string, x?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
   await send("touchStart", x0);
   for (let k = 1; k <= 6; k++) await send("touchMove", x0 + ((x1 - x0) * k) / 6);
   await send("touchEnd");
