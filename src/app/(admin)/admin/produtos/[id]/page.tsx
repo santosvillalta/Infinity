@@ -25,6 +25,7 @@ import { resolveRange } from "@/modules/insights/insights.service";
 import { ValidationError } from "@/lib/errors";
 import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
 import { FunnelView, pct1 } from "@/components/admin/analytics-ui";
+import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 
 const TABS = [
   { key: "informacoes", label: "Informações" }, { key: "venda", label: "Venda" }, { key: "estoque", label: "Estoque" },
@@ -120,7 +121,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <FieldLabel label="Descrição" className="md:col-span-2"><Textarea name="descriptionHtml" rows={6} defaultValue={p.descriptionHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Especificações técnicas" className="md:col-span-2"><Textarea name="technicalHtml" rows={4} defaultValue={p.technicalHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Como é vendido"><Select name="saleMode" defaultValue={p.saleMode} disabled={!canWrite}><option value="both">Compra direta e orçamento</option><option value="direct">Só compra direta</option><option value="quote">Só orçamento</option></Select></FieldLabel>
-        <FieldLabel label="Garantia (vazio = texto padrão da loja)"><Input name="warrantyText" defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Garantia (vazio = texto padrão da loja)" hint={`Padrão: ${DEFAULT_WARRANTY_TEXT}.`}><Input name="warrantyText"defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
         <div className="flex flex-wrap gap-6 text-sm md:col-span-2">
           <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
@@ -214,7 +215,7 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
   return (<>
     <Section title="Opções de venda e preços" description="Cada opção é uma forma de vender (ex.: 100 unidades). O preço vale para a loja própria; o Mercado Livre tem preço separado. A ordem da lista é a da página do produto: a primeira à venda com preço é a que aparece selecionada e a que vai para o Google Shopping.">
       {/* painel de impacto do preço (o mesmo da tela Preços — setChannelPrice) e da opção de venda */}
-      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2">{p.offers.length > 1 && <ImpactPanel action="offer.order" compact />}<ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
+      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2">{p.offers.length > 1 && <ImpactPanel action="offer.order" compact />}<ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.rename" compact /><ImpactPanel action="offer.add" compact /></div></div>}
       {/* a página não abre na 1ª da lista (a de cima sem preço, ou ordem ainda não escolhida aqui): diz onde abre e como mudar */}
       {primeira && abre?.id !== primeira.id && <Feedback kind="warning">{abre
         ? <>Hoje a página do produto e o Google Shopping abrem em “{abre.label}”, e não na primeira opção à venda da lista. Isso acontece quando a de cima está sem preço ou quando a ordem ainda não foi escolhida aqui.{canWrite && <> Use as setas para pôr em cima a opção que deve aparecer primeiro: quando a de cima muda, a página passa a abrir nela (se ela já está em cima, desça e suba de novo).</>}</>
@@ -225,6 +226,13 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
           return (<TR key={o.id}>
             {canWrite && p.offers.length > 1 && <TD label="Ordem"><div className="flex gap-1"><Seta i={i} dir="up" /><Seta i={i} dir="down" /></div></TD>}
             <TD label="Opção"><span className="font-medium">{o.label}</span>
+              {/* Arq 41: renomear a opção (só o nome; preço, unidades e estoque não mudam). <details> abre por clique/toque/teclado — nada de hover */}
+              {canWrite && <details className="mt-1 text-xs"><summary className="cursor-pointer text-ad-muted underline">Renomear</summary>
+                <form action={A.renameOfferAction} className="mt-1 flex flex-wrap items-center gap-1"><H /><input type="hidden" name="offerId" value={o.id} />
+                  <label className="sr-only" htmlFor={`rotulo-${o.id}`}>Novo nome da opção {o.label}</label>
+                  <Input id={`rotulo-${o.id}`} name="label" required maxLength={60} defaultValue={o.label} className="w-52" />
+                  <Button size="sm" type="submit" variant="secondary">Salvar nome</Button></form>
+                <p className="mt-1 text-ad-muted"><b>Esta opção vende {o.packQty.toLocaleString("pt-BR")} {o.packQty === 1 ? "unidade" : "unidades"} por pacote.</b> O nome é o que o cliente lê como quantidade: se citar outro número, é recusado. Preço, unidades e estoque ficam como estão.</p></details>}
               {abre?.id === o.id && <span className="ml-1.5"><Badge tone="info">Aparece primeiro</Badge></span>}
               {abre?.id === o.id && <span className="block text-xs text-slate-500">A página do produto abre nesta opção e é ela que vai para o Google.</span>}
             </TD>

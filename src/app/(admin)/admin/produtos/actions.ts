@@ -13,6 +13,10 @@ import { adjustStock } from "@/modules/inventory/inventory.service";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
 import { unitWeightGramsFromKg } from "@/modules/products/weight-input";
+import { applyEmptyClears } from "@/modules/products/clearable-fields";
+import { uuid } from "@/modules/products/products.schema";
+import { labelPackConflict } from "@/modules/products/offer-label";
+import { requirePermission } from "@/modules/auth/rbac";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
@@ -45,7 +49,8 @@ async function categoryChange(id: string, raw: Record<string, unknown>) {
 export async function updateProductAction(fd: FormData) {
   const id = String(fd.get("$id")); const tab = tabOf(fd, "informacoes");
   const checks = String(fd.get("$checks") ?? "").split(",").filter(Boolean);
-  const raw = formToObject(fd, checks) as Record<string, unknown>;
+  // auditoria 18/11/2026: Garantia e Prazo de despacho prometem "vazio = padrão da loja" — vazio grava null (só esses dois campos)
+  const raw = applyEmptyClears(formToObject(fd, checks), (k) => fd.get(k)) as Record<string, unknown>;
   // medidas chegam em unidades de gente (kg, cm) e viram g/mm no servidor
   if (tab === "medidas") {
     const g = (k: string, f: number) => { const v = String(fd.get(k) ?? "").replace(",", ".").trim(); return v ? Math.round(Number(v) * f) : null; };
@@ -87,6 +92,24 @@ export async function addOfferAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await P.addOffer(u, id, formToObject(fd, ["isDefault", "isActive", "needsReview"])); });
   back(id, "venda", r, `Opção “${String(fd.get("label") ?? "")}” criada. Defina o preço dela abaixo.`);
 }
+/** Arq 41 (18/11/2026): renomear a opção de venda — SÓ o rótulo (`updateOffer` recebe apenas `label`: preço, unidades, estoque e ordem não são tocados). */
+export async function renameOfferAction(fd: FormData) {
+  const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const label = String(fd.get("label") ?? "").trim();
+  const r = await runAdminAction(async (u) => {
+    requirePermission(u, "products.write");                                 // antes de qualquer mensagem que cite o pacote
+    if (!uuid.safeParse(offerId).success) return { error: "Esta opção de venda não pertence a este produto." };
+    const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true, packQty: true } });
+    if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };   // anti-IDOR
+    // r236 M-2: o nome é o que o cliente lê como quantidade — não pode contradizer o pacote (o preço é o do pacote)
+    const conflito = labelPackConflict(label, offer.packQty);
+    if (conflito) return { error: conflito };
+    // r236 B-2: dois "Unidade" no mesmo seletor confundem quem compra
+    if (await db.productOffer.findFirst({ where: { productId: id, id: { not: offerId }, label: { equals: label, mode: "insensitive" } }, select: { id: true } })) return { error: "Já existe uma opção com esse nome neste produto." };
+    await P.updateOffer(u, offerId, { label });
+  });
+  back(id, "venda", r, `Opção renomeada para “${label}”.`);
+}
+
 export async function toggleOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const isActive = fd.get("isActive") === "true";
   let antes: { id: string } | null | undefined;

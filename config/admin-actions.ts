@@ -94,7 +94,7 @@ export const ADMIN_ACTIONS = {
   "product.archive": { label: "Arquivar produto", cls: "sensitive", reversibility: "reversible", undo: "Publique de novo, se o cadastro ainda estiver completo.",
     customer: "O produto some da loja e da busca.", operation: "Sai de linha, mantido pelo histórico; pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
   "product.edit_live": { label: "Salvar produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o valor anterior.",
-    customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda.",
+    customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos. Garantia vazia mostra a garantia padrão da loja.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda. Mudar (ou esvaziar) o prazo de despacho muda o \"Despachar até\" e os avisos de atraso dos pedidos pagos ainda não enviados deste produto.",
     money: "Nenhum direto.", permission: "products.write" },
   // 2ª revisão do #69 (N-3): a promoção por categoria vale NA HORA para o produto — mudar a categoria muda o preço dele. 3ª revisão
   // (R3-4): em qualquer situação do produto (tirar da loja → mudar → publicar não contorna mais)
@@ -114,6 +114,11 @@ export const ADMIN_ACTIONS = {
   "offer.order": { label: "Mudar a ordem das opções de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Use as setas de novo (o histórico mostra a ordem anterior).",
     customer: "A página do produto mostra as opções nesta ordem e abre na primeira à venda com preço. O Google Shopping recebe essa mesma opção na próxima leitura (quando a primeira muda, para o Google é um item novo).",
     operation: "Nenhuma: carrinhos, pedidos e estoque não mudam.", money: "Nenhum direto: o preço de cada opção continua o mesmo; muda só qual aparece primeiro.", permission: "products.write" },
+  // Arq 41 (18/11/2026, docs/03-funcionalidades/PAINEL_CORRECOES_PRODUTO.md §2): só o NOME da opção; preço, unidades, estoque e ordem não são tocados
+  "offer.rename": { label: "Renomear opção de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Renomeie de novo (o histórico guarda o nome anterior).",
+    customer: "O nome da opção muda na página do produto, no carrinho e no título do item no Google Shopping (\"Nome — opção\"), na próxima leitura. O nome é o que o cliente lê como QUANTIDADE do pacote: por isso o painel recusa um nome que cite outro número de unidades e um nome repetido no mesmo produto.",
+    operation: "Nenhuma: pedidos já feitos guardam o nome da época; carrinhos abertos passam a mostrar o nome novo; orçamento ainda não aceito converte com o nome atual. Preço, unidades e estoque não mudam.",
+    money: "Nenhum direto — mas o preço continua sendo o do pacote: nome e pacote precisam dizer a mesma quantidade.", permission: "products.write" },
   "bundle.change": { stepUp: true, label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
     customer: "A disponibilidade do kit passa a seguir as peças novas.", operation: "As próximas vendas do kit reservam e baixam as peças novas; pedidos já feitos não mudam.",
     money: "O custo do kit muda nos próximos pedidos.", permission: "products.write" },

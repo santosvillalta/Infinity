@@ -28,6 +28,8 @@ const BRAND_MAX = 70;
 /** O que o feed lê de um produto publicado (subconjunto do que `getPublicProductPage` devolve). */
 export type FeedSource = {
   slug: string; sku: string; name: string; canonicalUrl: string | null; gtin: string | null;
+  /** `simple` | `bundle` (kit): kit é produto de VÁRIAS peças — não recebe o `mpn` da peça avulsa (r236 M-1) */
+  kind?: string;
   shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
   brandName: string | null; categoryName: string | null; parentCategoryName: string | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
@@ -39,7 +41,7 @@ export type FeedSource = {
 export type FeedItem = {
   id: string; title: string; description: string; link: string; imageLink: string; additionalImageLinks: string[];
   availability: "in_stock" | "out_of_stock"; price: string; condition: "new";
-  brand?: string; gtin?: string; identifierExists?: false; productType?: string; shippingWeight?: string; multipack?: number;
+  brand?: string; gtin?: string; mpn?: string; identifierExists?: false; productType?: string; shippingWeight?: string; multipack?: number;
 };
 export type FeedSkipReason = "quote_only" | "no_price" | "backorder" | "min_qty" | "no_image";
 export type FeedSkip = { slug: string; reason: FeedSkipReason };
@@ -53,6 +55,24 @@ export function gtinIsValid(value: string) {
   const check = digits.pop()!;
   const sum = digits.reverse().reduce((n, d, i) => n + d * (i % 2 === 0 ? 3 : 1), 0);
   return (10 - (sum % 10)) % 10 === check;
+}
+
+/**
+ * MPN (código do fabricante) dos receivers NovaStar — auditoria dos anúncios, 18/11/2026 (docs/03-funcionalidades/PAINEL_CORRECOES_PRODUTO.md §4).
+ * O cadastro não tem campo "modelo": ele sai do NOME do produto, só quando a marca é NovaStar e o texto casa o padrão dos modelos da loja
+ * (DH7508-S, DH7512-S, MRV208-N, MRV412: `DH` + 4 dígitos ou `MRV` + 3 dígitos, sufixo "-X" opcional). Qualquer outro caso: nada é inventado.
+ */
+export function novastarMpn(name: string, brand: string | null, opts: { kind?: string; packQty?: number } = {}): string | null {
+  if (!brand || !/^nova\s?star$/i.test(brand.trim())) return null;
+  // r236 M-1: o TIPO e o pacote do modelo decidem primeiro — kit (`bundle`) e oferta de pacote (packQty > 1) são várias peças, não a placa avulsa
+  if (opts.kind === "bundle" || (opts.packQty ?? 1) > 1) return null;
+  // depois, lista de PERMISSÃO pelo nome: tem de começar como a placa ("Receiver/Receiving card…", "Placa receptora…") e não pode indicar várias peças
+  // (kit, pacote, combo, lote, conjunto, par, "2x", "+", "10 unidades/placas") — produto que só cita o modelo ("Cabo compatível com DH7508-S") também fica de fora
+  if (!/^\s*(?:placa\s+)?(?:receiv|receptora)/i.test(name)) return null;
+  if (/\b(?:kit|pacote|combo|lote|conjunto|conj|par)\b|\b\d+\s*x\b|\bx\s*\d+\b|\+|\b\d[\d.]*\s*(?:un\b|unid\w*|unidades?|p[çc]s?\b|pcs\b|pe[çc]as?|placas)/i.test(name)) return null;
+  // modelo inteiro: depois do sufixo opcional não pode vir letra, número nem hífen ("DH7508-SX" não vira "DH7508")
+  const m = /(?<![A-Za-z0-9])((?:DH\d{4}|MRV\d{3})(?:-[A-Za-z])?)(?![A-Za-z0-9-])/i.exec(name);
+  return m ? m[1]!.toUpperCase() : null;
 }
 
 /** Centavos inteiros → "197.95 BRL" (sem ponto flutuante). */
@@ -86,6 +106,7 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
   // o nome da loja só serve de marca se for texto real (não placeholder) e couber no limite do Google (70 caracteres)
   const storeBrand = ctx.brandFallback === "store" && isRealText(ctx.storeName) ? clamp(ctx.storeName, BRAND_MAX) : null;
   const brand = brandReal ?? storeBrand;
+  const mpn = novastarMpn(s.name, brandReal, { kind: s.kind, packQty: offer.packQty });
   const gtin = !pack && s.gtin && gtinIsValid(s.gtin.trim()) ? s.gtin.trim() : null;   // o GTIN do cadastro é da unidade: não vale para o pacote
   const description = clamp(plainText(s.seoDescription) ?? plainText(s.shortDescription) ?? plainText(s.descriptionHtml), 5000)
     ?? `${brandReal ? `${s.name}, marca ${brandReal}` : s.name}. Peças para painéis de LED na ${ctx.storeName}.`;
@@ -101,7 +122,9 @@ export function feedItem(s: FeedSource, ctx: FeedContext): { item: FeedItem } | 
     id: pack ? `${s.sku}-${offer.packQty}` : s.sku,
     title: clamp(pack ? `${s.name} — ${offer.label}` : s.name, 150) ?? s.sku,
     description, link, imageLink, additionalImageLinks: extra, availability: offer.availability, price: money(offer.price.unitPriceCents), condition: "new",
-    ...(brand ? { brand } : {}), ...(gtin ? { gtin } : { identifierExists: false as const }),
+    ...(brand ? { brand } : {}), ...(gtin ? { gtin } : {}), ...(mpn ? { mpn } : {}),
+    // marca + GTIN ou marca + MPN já são identificadores; sem nenhum dos dois, o Google recebe `identifier_exists = no`
+    ...(gtin || mpn ? {} : { identifierExists: false as const }),
     ...(productType ? { productType } : {}), ...(shippingGrams ? { shippingWeight: `${shippingGrams} g` } : {}),
     ...(pack ? { multipack: offer.packQty } : {}),
   } };
@@ -120,7 +143,7 @@ export function renderMerchantFeed(storeName: string, items: FeedItem[], skipped
   const entries = items.map((i) => [
     "<item>", tag("id", i.id), tag("title", i.title), tag("description", i.description), tag("link", i.link), tag("image_link", i.imageLink),
     ...i.additionalImageLinks.map((u) => tag("additional_image_link", u)), tag("availability", i.availability), tag("price", i.price), tag("condition", i.condition),
-    tag("brand", i.brand), tag("gtin", i.gtin), tag("identifier_exists", i.identifierExists === false ? "no" : undefined), tag("multipack", i.multipack === undefined ? undefined : String(i.multipack)),
+    tag("brand", i.brand), tag("gtin", i.gtin), tag("mpn", i.mpn), tag("identifier_exists", i.identifierExists === false ? "no" : undefined), tag("multipack", i.multipack === undefined ? undefined : String(i.multipack)),
     tag("product_type", i.productType), tag("shipping_weight", i.shippingWeight), "</item>",
   ].filter(Boolean).join("\n"));
   const omitted = skipped.length ? `\n<!-- omitidos: ${skipped.map((s) => `${commentSafe(s.slug)} (${s.reason})`).join(", ")} -->` : "";
@@ -138,13 +161,13 @@ ${entries.join("\n")}
 
 // ------------------------------------------------------------------ montagem
 function sourceFromPage(p: {
-  slug: string; sku: string; name: string; canonicalUrl: string | null; shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
+  kind: string; slug: string; sku: string; name: string; canonicalUrl: string | null; shortDescription: string | null; seoDescription: string | null; descriptionHtml: string | null;
   brand: { name: string } | null; category: { name: string; parent: { name: string } | null } | null; weightGrams: number | null; saleMode: string;
   images: { url: string; isPrimary: boolean; sortOrder: number }[];
   offers: { id: string; label: string; packQty: number; minQty: number; isDefault: boolean; price: { unitPriceCents: number } | null; availability: string }[];
 }, gtin: string | null, packageWeights: ReadonlyMap<string, number | null> = new Map()): FeedSource {
   return {
-    slug: p.slug, sku: p.sku, name: p.name, canonicalUrl: p.canonicalUrl, gtin, shortDescription: p.shortDescription, seoDescription: p.seoDescription, descriptionHtml: p.descriptionHtml,
+    kind: p.kind, slug: p.slug, sku: p.sku, name: p.name, canonicalUrl: p.canonicalUrl, gtin, shortDescription: p.shortDescription, seoDescription: p.seoDescription, descriptionHtml: p.descriptionHtml,
     brandName: p.brand?.name ?? null, categoryName: p.category?.name ?? null, parentCategoryName: p.category?.parent?.name ?? null, weightGrams: p.weightGrams, saleMode: p.saleMode,
     images: p.images.map((i) => ({ url: i.url, isPrimary: i.isPrimary, sortOrder: i.sortOrder })),
     offers: p.offers.map((o) => ({ id: o.id, label: o.label, packQty: o.packQty, minQty: o.minQty, isDefault: o.isDefault, price: o.price ? { unitPriceCents: o.price.unitPriceCents } : null, availability: o.availability,

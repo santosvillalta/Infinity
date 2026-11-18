@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ActionState } from "@/lib/admin-action";
 import { FieldLabel, inputClass, Button, Alert } from "./ui";
+import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 
 type Opt = { id: string; name: string };
 type Values = Partial<Record<string, string | number | boolean | null>>;
@@ -80,7 +81,7 @@ export function ProductForm({ action, values = {}, categories, brands, mode }: {
         <FieldLabel label="Código de barras (GTIN / EAN)"><input name="gtin" defaultValue={v("gtin")} className={inputClass} pattern="\d{8,14}" /></FieldLabel>
         <FieldLabel label="Endereço da página (slug)" hint="Vazio = gerado do nome"><input name="slug" defaultValue={v("slug")} className={inputClass} pattern="[a-z0-9-]+" /></FieldLabel>
         <FieldLabel label="Origem"><input name="origin" defaultValue={v("origin")} className={inputClass} /></FieldLabel>
-        <div className="md:col-span-2"><FieldLabel label="Garantia" hint="Vazio = texto padrão da loja"><input name="warrantyText" defaultValue={v("warrantyText")} className={inputClass} /></FieldLabel></div>
+        <div className="md:col-span-2"><FieldLabel label="Garantia" hint={`Vazio = texto padrão da loja: ${DEFAULT_WARRANTY_TEXT}.`}><input name="warrantyText" defaultValue={v("warrantyText")} className={inputClass} /></FieldLabel></div>
         <FieldLabel label="Título para buscadores (SEO)"><input name="seoTitle" defaultValue={v("seoTitle")} className={inputClass} /></FieldLabel>
         <FieldLabel label="Descrição para buscadores (SEO)"><input name="seoDescription" defaultValue={v("seoDescription")} className={inputClass} /></FieldLabel>
         <FieldLabel label="Palavras-chave" className="md:col-span-2"><input name="seoKeywords" defaultValue={v("seoKeywords")} className={inputClass} /></FieldLabel>

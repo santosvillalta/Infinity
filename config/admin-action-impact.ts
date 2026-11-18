@@ -75,6 +75,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "produtos/toggleOfferAction": ["offer.toggle"],
   "produtos/moveOfferAction": ["offer.order"],
   "produtos/setOfferPackageAction": ["offer.package"],
+  "produtos/renameOfferAction": ["offer.rename"],
   "produtos/setOfferPriceAction": ["price.set"],
   "produtos/adjustStockAction": ["inventory.adjust"],
   "produtos/addBundleComponentAction": ["bundle.change"],

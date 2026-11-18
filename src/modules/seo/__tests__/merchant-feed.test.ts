@@ -88,6 +88,34 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
     expect(Feed.gtinIsValid("7891000100103")).toBe(true);
     expect(Feed.gtinIsValid("78910001001031")).toBe(false);
   });
+  it("auditoria 18/11/2026: receivers NovaStar mandam `mpn` (modelo do nome) e deixam de mandar `identifier_exists = no`", () => {
+    for (const [nome, mpn] of [["Receiver Card NovaStar DH7508-S 8 HUB75E", "DH7508-S"], ["Receiving Card Novastar Dh7512-S Placa Receptora", "DH7512-S"],
+      ["Receiving card NovaStar MRV208-N", "MRV208-N"], ["Receiving Card MRV412 NovaStar", "MRV412"]] as const) {
+      const i = item({ name: nome, brandName: "Novastar" });
+      expect(i.mpn, nome).toBe(mpn); expect(i.identifierExists, nome).toBeUndefined();
+      expect(Feed.renderMerchantFeed("Loja", [i], [])).toContain(`<g:mpn>${mpn}</g:mpn>`);
+      expect(Feed.renderMerchantFeed("Loja", [i], [])).not.toContain("identifier_exists");
+    }
+  });
+  it("mpn só para NovaStar com modelo no nome: outra marca, sem marca ou nome sem modelo seguem com `identifier_exists = no`", () => {
+    for (const s of [{ name: "Receiver Card DH7508-S", brandName: "Infinity LED" }, { name: "Receiver Card DH7508-S", brandName: null }, { name: "Receiving card NovaStar genérico", brandName: "NovaStar" },
+      { name: "Fonte XDH75081", brandName: "NovaStar" },
+      // revisão Opus (#236): kit/pacote, produto que só cita o modelo e modelo MAIOR que o padrão não ganham mpn
+      { name: "Kit 10 receiving cards DH7508-S", brandName: "NovaStar" }, { name: "Cabo compatível com DH7508-S", brandName: "NovaStar" },
+      { name: "Receiving card DH7508-SX", brandName: "NovaStar" }, { name: "Receiving card DH7508-S2", brandName: "NovaStar" },
+      // r236 M-1: várias peças sem a palavra "kit" — pacote, combo, lote, conjunto, par, "2x", "+", "N unidades/placas"
+      ...["Pacote 10 receiving cards DH7508-S", "Receiving card DH7508-S combo com fonte", "Lote receiving card DH7508-S", "Conjunto receiving card DH7508-S", "Par de receiving cards DH7508-S",
+        "2x Receiving card MRV208-N", "Receiving card MRV208-N x2", "Receiving card DH7508-S + fonte", "Receiving card DH7508-S 10 unidades", "Receiving card DH7508-S 20 placas"].map((name) => ({ name, brandName: "NovaStar" }))]) {
+      const i = item(s); expect(i.mpn, s.name).toBeUndefined(); expect(i.identifierExists, s.name).toBe(false);
+    }
+    // o TIPO do produto e o pacote da oferta valem mais que o nome: kit cadastrado como `bundle` e oferta de pacote ficam sem mpn mesmo com nome "limpo"
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", kind: "bundle" }).mpn).toBeUndefined();
+    const pacote = { id: "p10", label: "10 unidades", packQty: 10, minQty: 1, isDefault: true, price: { unitPriceCents: 1000 }, availability: "in_stock" as const };
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", offers: [pacote] }).mpn).toBeUndefined();
+    expect(item({ name: "Receiving card NovaStar DH7508-S", brandName: "NovaStar", kind: "simple" }).mpn).toBe("DH7508-S");
+    expect(Feed.novastarMpn("Receiver DH7508-S", "NovaStar")).toBe("DH7508-S");
+    expect(Feed.novastarMpn("Receiver DH7508-S", "NOVASTAR")).toBe("DH7508-S");
+  });
   it("decisão do dono (01/11/2026): o padrão de produção usa o nome da loja como marca dos produtos SEM marca; a marca real nunca é trocada", () => {
     expect(merchantFeed.brandFallback).toBe("store");
     const ctx = { brandFallback: merchantFeed.brandFallback, storeName: "Infinity Technology" };
