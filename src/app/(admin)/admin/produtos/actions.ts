@@ -14,6 +14,7 @@ import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
 import { unitWeightGramsFromKg } from "@/modules/products/weight-input";
 import { applyEmptyClears } from "@/modules/products/clearable-fields";
+import { uuid } from "@/modules/products/products.schema";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
@@ -93,6 +94,7 @@ export async function addOfferAction(fd: FormData) {
 export async function renameOfferAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId")); const label = String(fd.get("label") ?? "").trim();
   const r = await runAdminAction(async (u) => {
+    if (!uuid.safeParse(offerId).success) return { error: "Esta opção de venda não pertence a este produto." };
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
     if (!offer || offer.productId !== id) return { error: "Esta opção de venda não pertence a este produto." };   // anti-IDOR
     await P.updateOffer(u, offerId, { label });

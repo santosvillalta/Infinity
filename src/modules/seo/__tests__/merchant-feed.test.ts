@@ -90,7 +90,7 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
   });
   it("auditoria 18/11/2026: receivers NovaStar mandam `mpn` (modelo do nome) e deixam de mandar `identifier_exists = no`", () => {
     for (const [nome, mpn] of [["Receiver Card NovaStar DH7508-S 8 HUB75E", "DH7508-S"], ["Receiving Card Novastar Dh7512-S Placa Receptora", "DH7512-S"],
-      ["Receiving card NovaStar MRV208-N", "MRV208-N"], ["Receiving Card MRV412 NovaStar", "MRV412"], ["Kit 10 receiving cards DH7508-S", "DH7508-S"]] as const) {
+      ["Receiving card NovaStar MRV208-N", "MRV208-N"], ["Receiving Card MRV412 NovaStar", "MRV412"]] as const) {
       const i = item({ name: nome, brandName: "Novastar" });
       expect(i.mpn, nome).toBe(mpn); expect(i.identifierExists, nome).toBeUndefined();
       expect(Feed.renderMerchantFeed("Loja", [i], [])).toContain(`<g:mpn>${mpn}</g:mpn>`);
@@ -99,7 +99,10 @@ describe("item do feed (a partir do que a página do produto mostra)", () => {
   });
   it("mpn só para NovaStar com modelo no nome: outra marca, sem marca ou nome sem modelo seguem com `identifier_exists = no`", () => {
     for (const s of [{ name: "Receiver Card DH7508-S", brandName: "Infinity LED" }, { name: "Receiver Card DH7508-S", brandName: null }, { name: "Receiving card NovaStar genérico", brandName: "NovaStar" },
-      { name: "Fonte XDH75081", brandName: "NovaStar" }]) {
+      { name: "Fonte XDH75081", brandName: "NovaStar" },
+      // revisão Opus (#236): kit/pacote, produto que só cita o modelo e modelo MAIOR que o padrão não ganham mpn
+      { name: "Kit 10 receiving cards DH7508-S", brandName: "NovaStar" }, { name: "Cabo compatível com DH7508-S", brandName: "NovaStar" },
+      { name: "Receiving card DH7508-SX", brandName: "NovaStar" }, { name: "Receiving card DH7508-S2", brandName: "NovaStar" }]) {
       const i = item(s); expect(i.mpn).toBeUndefined(); expect(i.identifierExists).toBe(false);
     }
     expect(Feed.novastarMpn("Receiver DH7508-S", "NovaStar")).toBe("DH7508-S");

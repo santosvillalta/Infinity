@@ -23,7 +23,7 @@ for (const [nome, viewport, mobile] of [["1440", { width: 1440, height: 900 }, f
   test.describe(`painel do produto — ${nome}`, () => {
     test.use({ viewport, hasTouch: mobile, isMobile: mobile });
 
-    test("Garantia vazia volta ao texto padrão da loja; o resto do produto fica como estava", async ({ page }) => {
+    test("Garantia esvaziada de verdade: a página para de mostrar o texto antigo (vale a política da loja)", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       const id = await productId(page);
       await page.goto(`/admin/produtos/${id}?aba=informacoes`);

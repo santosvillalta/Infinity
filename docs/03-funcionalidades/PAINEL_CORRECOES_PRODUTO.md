@@ -16,6 +16,7 @@ estoque, reserva ou acesso.
   chega vazio (`CLEAR_WHEN_EMPTY`, `src/modules/products/clearable-fields.ts`, usado em `updateProductAction`). Os demais `optionalText`
   (descrição, SEO, política de troca…) **continuam como estão**: esvaziar um deles não apaga nada por acidente (decisão consciente;
   se o dono quiser limpá-los, é uma lista a ampliar, com teste). O slug ("vazio = gerado do nome") também fica de fora: não pode virar nulo.
+- **Atenção — o "padrão" da garantia (achado da revisão Opus do #236):** o **Prazo de despacho** tem padrão de verdade (`shipping.default_lead_time_days`) e volta a ele. Já a **Garantia** NÃO tem texto padrão por produto: a página do produto só mostra a linha "Garantia: …" quando o campo tem texto (`product-view.tsx`, `catalog.service.ts`); a política de garantia da loja vive na página de políticas. Por isso, esvaziar a garantia **tira a linha da página do produto** (vale a política da loja) — o rótulo da tela foi corrigido para dizer isso. **Pergunta ao dono:** se ele quer um texto padrão que apareça em todo produto sem garantia própria, é um item novo (configuração `products.default_warranty_text` aplicada em `getPublicProductPage`, com teste).
 - **Falhas:** envio que não traz o campo (outra aba) não limpa; produto na loja continua passando por `product.edit_live` (step-up
   e checagem de texto provisório). A auditoria já registra o antes/depois (`product.updated`).
 - **Rollback:** reverter o commit; o valor limpo é recuperável pelo histórico de auditoria (antes/depois).
@@ -57,9 +58,10 @@ coordenação ("se o risco for alto, proponha"), **proponho em vez de implementa
 ## 4. `mpn` no feed do Merchant para os receivers NovaStar — implementado
 
 - O modelo está no **nome** do produto ("… DH7508-S …"); não existe campo próprio. Para não criar coluna/migration, o feed extrai o modelo do nome
-  **só** quando a marca é NovaStar e o texto casa `DHnnnn` ou `MRVnnn` (com sufixo `-X` opcional): DH7508-S, DH7512-S, MRV208-N, MRV412
-  (`novastarMpn`, `src/modules/seo/merchant-feed.ts`). Em maiúsculas. Com marca + `mpn`, o item deixa de mandar `identifier_exists=no`
-  (o Google passa a ter um identificador). Sem casar, nada muda. Kit leva o `mpn` do modelo (o `multipack` já diz a quantidade).
+  **só** quando a marca é NovaStar, o nome indica a placa receptora ("receiv…"/"receptora") e casa `DHnnnn` ou `MRVnnn` (com sufixo `-X` opcional, modelo
+  inteiro: "DH7508-SX" não vira "DH7508"): DH7508-S, DH7512-S, MRV208-N, MRV412 (`novastarMpn`, `src/modules/seo/merchant-feed.ts`). Em maiúsculas.
+  Com marca + `mpn`, o item deixa de mandar `identifier_exists=no` (o Google passa a ter um identificador). Sem casar, nada muda. **Kit/pacote não leva `mpn`**
+  (um produto-kit com oferta de 1 pacote iria como se fosse a placa avulsa pelo preço de várias, sem `is_bundle`) e produto que só cita o modelo ("cabo compatível com DH7508-S") também não.
 - **Risco:** só o XML do feed; sem dinheiro, sem página. **Rollback:** reverter o commit; o feed volta a mandar `identifier_exists=no`.
 - Limite conhecido: renomear o produto tirando o modelo do nome também tira o `mpn`. A solução definitiva é um campo "Modelo (MPN)" no
   cadastro (migration aditiva) — proposta para o item de SEO/feed.

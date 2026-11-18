@@ -120,7 +120,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <FieldLabel label="Descrição" className="md:col-span-2"><Textarea name="descriptionHtml" rows={6} defaultValue={p.descriptionHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Especificações técnicas" className="md:col-span-2"><Textarea name="technicalHtml" rows={4} defaultValue={p.technicalHtml ?? ""} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Como é vendido"><Select name="saleMode" defaultValue={p.saleMode} disabled={!canWrite}><option value="both">Compra direta e orçamento</option><option value="direct">Só compra direta</option><option value="quote">Só orçamento</option></Select></FieldLabel>
-        <FieldLabel label="Garantia (vazio = texto padrão da loja)"><Input name="warrantyText" defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Garantia (vazio = a página não mostra garantia deste produto; vale a política da loja)"><Input name="warrantyText" defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
         <div className="flex flex-wrap gap-6 text-sm md:col-span-2">
           <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>

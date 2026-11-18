@@ -62,7 +62,10 @@ export function gtinIsValid(value: string) {
  */
 export function novastarMpn(name: string, brand: string | null): string | null {
   if (!brand || !/^nova\s?star$/i.test(brand.trim())) return null;
-  const m = /(?<![A-Za-z0-9])((?:DH\d{4}|MRV\d{3})(?:-[A-Za-z])?)(?![A-Za-z0-9])/i.exec(name);
+  // só a PLACA receptora em si: kit/pacote (preço de várias, sem `is_bundle`) e produto que apenas cita o modelo ("cabo compatível com DH7508-S") ficam sem mpn
+  if (!/receiv|receptora/i.test(name) || /\bkit\b/i.test(name)) return null;
+  // modelo inteiro: depois do sufixo opcional não pode vir letra, número nem hífen ("DH7508-SX" não vira "DH7508")
+  const m = /(?<![A-Za-z0-9])((?:DH\d{4}|MRV\d{3})(?:-[A-Za-z])?)(?![A-Za-z0-9-])/i.exec(name);
   return m ? m[1]!.toUpperCase() : null;
 }
 
