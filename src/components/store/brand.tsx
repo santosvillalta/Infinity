@@ -1,3 +1,4 @@
+import { storeDefaults } from "@config/store";
 import { BRAND_COLORS, BRAND_PARTS, BRAND_VARIANTS, type BrandPath, type BrandVariantName } from "./brand-data";
 
 /**
@@ -21,7 +22,7 @@ function Piece({ part }: { part: "symbol" | "word" | "tech" }) {
   })}</>);
 }
 
-export function BrandLogo({ variant = "compacta", className = "h-8 w-auto", label = "Infinity Technology" }: { variant?: BrandVariantName; className?: string; label?: string }) {
+export function BrandLogo({ variant = "compacta", className = "h-8 w-auto", label = storeDefaults.name }: { variant?: BrandVariantName; className?: string; label?: string }) {
   const v = BRAND_VARIANTS[variant];
   return (<svg viewBox={v.viewBox} className={className} role="img" aria-label={label}>
     {v.placed.map(([part, x, y, s], i) => <g key={i} transform={`translate(${x} ${y})${s ? ` scale(${s})` : ""}`}><Piece part={part} /></g>)}
