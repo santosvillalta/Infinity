@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
 import { WhatsAppFab } from "@/components/store/whatsapp-fab";
 import { BrandLogo } from "@/components/store/brand";
+import { ContactPhone } from "@/components/store/contact-phone";
 import { FocusAware } from "@/components/store/focus-aware";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
@@ -61,8 +62,10 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <footer className="mt-16 border-t border-st-line bg-st-surface text-sm st-footer">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
           <div>
-            <BrandLogo variant="compacta" className="h-10 w-auto" />
+            <BrandLogo variant="compacta" className="h-10 w-auto" label={contact.name} />
             <p className="mt-3 max-w-xs text-st-muted">Peças e manutenção de painéis de LED</p>
+            {/* transparência (Merchant, 18/11/2026): telefone por extenso e como link tel:, do número cadastrado no painel — além do botão do WhatsApp */}
+            <ContactPhone display={contact.phoneDisplay} tel={contact.phoneTel} className="mt-3 text-st-muted" />
             {(contact.legalName || contact.cnpj || contact.address) && <address className="mt-4 not-italic text-xs leading-relaxed text-st-muted">
               {contact.legalName && <div>{contact.legalName}</div>}{contact.cnpj && <div>CNPJ {contact.cnpj}</div>}{contact.address && <div>{contact.address}</div>}</address>}
           </div>
