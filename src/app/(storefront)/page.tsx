@@ -37,12 +37,14 @@ function DemoNotice({ children }: { children: React.ReactNode }) {
   return <p className="mb-5 inline-flex max-w-full items-center rounded-full border border-dashed border-st-line-strong px-3 py-1 text-xs text-st-muted">{children}</p>;
 }
 
-function SectionHead({ id, eyebrow, title, text, action }: { id: string; eyebrow: string; title: string; text?: string; action?: { href: string; label: string } }) {
-  return (<div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-8">
-    <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-st-muted">{eyebrow}</p>
-      <h2 id={id} className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{title}</h2>
+/** `phoneCompact` (Arq 42): no celular a seção da vitrine perde o cabeçalho visual (o título continua no HTML, só para leitor de tela)
+ *  e o link de "ver tudo" (o botão "Ver todos os produtos" fica no fim da grade) — os produtos sobem na tela. */
+function SectionHead({ id, eyebrow, title, text, action, phoneCompact = false }: { id: string; eyebrow: string; title: string; text?: string; action?: { href: string; label: string }; phoneCompact?: boolean }) {
+  return (<div className={`mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-8 ${phoneCompact ? "max-md:mb-0" : ""}`}>
+    <div className="max-w-2xl"><p className={`text-xs font-semibold uppercase tracking-[0.14em] text-st-muted ${phoneCompact ? "max-md:hidden" : ""}`}>{eyebrow}</p>
+      <h2 id={id} className={`mt-1.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem] ${phoneCompact ? "max-md:sr-only" : ""}`}>{title}</h2>
       {text && <p className="mt-2 text-st-muted">{text}</p>}</div>
-    {action && <Link href={action.href} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-st-muted hover:text-st-ink"><span className="st-link py-0.5">{action.label}</span><ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>}
+    {action && <Link href={action.href} className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-st-muted hover:text-st-ink ${phoneCompact ? "max-md:hidden" : ""}`}><span className="st-link py-0.5">{action.label}</span><ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>}
   </div>);
 }
 
@@ -51,7 +53,7 @@ export default async function HomePage() {
 
   // Dado real sempre vence; a demonstração só preenche seção vazia em desenvolvimento.
   const categories = homeCategoryView(cats, DEMO_ENABLED);
-  const products = pickSection([...featured, ...latest].slice(0, storefrontHome.products).map(tileFromCard), DEMO_PRODUCTS, DEMO_ENABLED);
+  const products = pickSection([...featured, ...latest].slice(0, Math.max(storefrontHome.products, storefrontHome.productsMobile)).map(tileFromCard), DEMO_PRODUCTS, DEMO_ENABLED);
   // Trabalhos publicados no painel (tela Trabalhos); sem nenhum, a seção some (exemplos só em desenvolvimento)
   const cases = pickSection(published.map(portfolioCaseView), DEMO_CASES, DEMO_ENABLED);
   const attendance = contact.whatsappUrl
@@ -64,58 +66,63 @@ export default async function HomePage() {
     {/* ===== 1. Hero: a Infinity como um todo ===== */}
     <section className="relative overflow-hidden border-b border-st-line bg-st-surface">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--st-line-strong)_1px,transparent_1px)] [background-size:22px_22px] opacity-50 [mask-image:radial-gradient(ellipse_at_75%_40%,black,transparent_70%)]" />
-      <div className={`${CONTAINER} relative grid items-center gap-10 pb-10 pt-10 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pb-16 lg:pt-20`}>
+      <div className={`${CONTAINER} relative grid items-center gap-10 pb-4 pt-5 sm:pb-10 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pb-16 lg:pt-20`}>
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-st-line bg-st-bg px-3 py-1 text-xs font-medium text-st-muted">
+          <p className="hidden items-center gap-2 rounded-full border border-st-line bg-st-bg px-3 py-1 text-xs font-medium text-st-muted sm:inline-flex">
             <span aria-hidden className="flex gap-0.5"><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-r)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-g)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-b)]" /></span>
             {contact.name} · painéis de LED
           </p>
-          <h1 className="mt-5 text-balance text-[2.15rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
+          <h1 className="text-balance text-[1.5rem] font-semibold leading-[1.12] tracking-tight sm:mt-5 sm:text-5xl sm:leading-[1.08] lg:text-[3.35rem]">
             Peças, componentes e soluções para painéis de LED.
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-st-muted sm:text-lg">
+          <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-snug text-st-muted sm:mt-5 sm:line-clamp-none sm:text-lg sm:leading-relaxed">
             Pixels, módulos, receiver cards, controladoras e itens de reparo — com orientação técnica para encontrar a peça certa e manutenção quando o painel precisa.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          {/* celular (< 640 px): sem botões nem atalhos de busca aqui — a vitrine está logo abaixo, a busca está no topo e "Manutenção" é a última ficha das categorias */}
+          <div className="mt-8 hidden gap-3 sm:flex sm:flex-row sm:items-center">
             <Link href="/c" className="st-btn st-btn-primary w-full sm:w-auto">Ver produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
             <Link href="#manutencao" className="st-btn w-full text-st-ink hover:bg-st-soft sm:w-auto"><Wrench className="h-4 w-4" aria-hidden />Manutenção de painéis</Link>
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-2 text-sm">
+          <div className="mt-8 hidden flex-wrap items-center gap-2 text-sm sm:flex">
             <span className="mr-1 inline-flex items-center gap-1.5 text-st-muted"><ScanSearch className="h-4 w-4" aria-hidden />Busque por nome ou código:</span>
             {searchExamples.map((q) => <Link key={q} href={`/buscar?q=${encodeURIComponent(q)}`}
               className="inline-flex min-h-9 items-center rounded-full border border-st-line bg-st-bg px-3 text-st-ink transition-colors hover:border-st-ink">{q}</Link>)}
           </div>
         </div>
         {/* O ∞ da marca acendendo (decoração), no quadro do antigo painel de LED. No celular, faixa baixa e discreta
-            (HERO_ART_ON_PHONE em hero-logo-light.tsx) para as categorias quase não descerem. */}
+            (HERO_ART_ON_PHONE em hero-logo-light.tsx) para as categorias quase não descerem. Arq 42: no celular a vitrine é o foco da página
+            inicial, então a arte não aparece (HERO_ART_ON_PHONE = false: some e nada é baixado). */}
         <HeroLogoLight className="mx-auto -mt-4 max-w-lg sm:mt-0 lg:max-w-none" />
       </div>
     </section>
 
-    {/* ===== 2. Categorias ===== */}
-    {pickupOn && <PickupHomeBlock containerClass={CONTAINER} />}
-
-    {categories && <section id="categorias" aria-labelledby="categorias-titulo" className={`${CONTAINER} scroll-mt-40 pt-12 md:pt-16`}>
-      <SectionHead id="categorias-titulo" eyebrow="Catálogo" title="Categorias" action={{ href: "/c", label: "Ver todos os produtos" }} />
+    {/* ===== 2. Categorias (celular: fileira de fichas que rola de lado; a partir de md: a grade de sempre) ===== */}
+    {categories && <section id="categorias" aria-labelledby="categorias-titulo" className={`${CONTAINER} scroll-mt-40 pt-3 md:pt-16`}>
+      <SectionHead id="categorias-titulo" eyebrow="Catálogo" title="Categorias" action={{ href: "/c", label: "Ver todos os produtos" }} phoneCompact />
       {categories.preview && <DemoNotice>Categorias reais, ainda sem produto publicado — aviso visível só em desenvolvimento</DemoNotice>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
+        <li className="shrink-0 md:hidden"><Link href="/c" className="st-tile st-chip">Todos os produtos</Link></li>
         {categories.items.map((c) => { const Icon = CATEGORY_ICON[c.slug] ?? Package;
-          // celular: ícone acima do nome (o nome ganha a largura toda e não quebra no meio da palavra)
-          return (<li key={c.slug}><Link href={c.href} className="st-tile h-full flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <span aria-hidden className="st-tile-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-st-soft"><Icon className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1 text-[0.93rem] font-medium leading-snug">{c.name}</span>
-            <ArrowRight className="st-shift hidden h-4 w-4 shrink-0 text-st-muted sm:block" aria-hidden />
+          // md+: ícone e nome em cartão (de md a lg, ícone ao lado do nome); celular: ficha só de texto (st-chip, ver globals.css)
+          return (<li key={c.slug} className="max-md:shrink-0"><Link href={c.href} className="st-tile st-chip h-full">
+            <span aria-hidden className="st-tile-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-st-soft max-md:hidden"><Icon className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1 whitespace-nowrap text-[0.93rem] font-medium leading-snug md:whitespace-normal">{c.name}</span>
+            <ArrowRight className="st-shift hidden h-4 w-4 shrink-0 text-st-muted md:block" aria-hidden />
           </Link></li>); })}
+        <li className="shrink-0 md:hidden"><Link href={MAINTENANCE_HREF} className="st-tile st-chip border-dashed"><Wrench className="mr-1.5 h-4 w-4" aria-hidden />Manutenção de painéis</Link></li>
       </ul>
     </section>}
 
     {/* ===== 3. Produtos ===== */}
-    {products && <section aria-labelledby="produtos-titulo" className={`${CONTAINER} pt-12 md:pt-16`}>
-      <SectionHead id="produtos-titulo" eyebrow="Loja" title="Produtos em destaque" action={{ href: "/c", label: "Ver catálogo" }} />
+    {products && <section aria-labelledby="produtos-titulo" className={`${CONTAINER} pt-2 md:pt-16`}>
+      <SectionHead id="produtos-titulo" eyebrow="Loja" title="Produtos em destaque" action={{ href: "/c", label: "Ver catálogo" }} phoneCompact />
       {products.demo && <DemoNotice>Produtos de exemplo — só em desenvolvimento; somem quando houver catálogo publicado</DemoNotice>}
-      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} />
+      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} desktopLimit={storefrontHome.products} />
       <div className="mt-6 flex justify-center lg:hidden"><Link href="/c" className="st-btn st-btn-secondary w-full sm:w-auto">Ver todos os produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link></div>
     </section>}
+
+    {/* Retirada expressa: depois da vitrine (Arq 42, "sim" do dono em 19/11); a faixa amarela "Precisa hoje?" continua no topo de todas as páginas */}
+    {pickupOn && <PickupHomeBlock containerClass={CONTAINER} />}
 
     {/* ===== 4. Manutenção: especialidade, integrada à página ===== */}
     <section id="manutencao" aria-labelledby="manutencao-titulo" className={`${CONTAINER} scroll-mt-40 pt-14 md:pt-20`}>

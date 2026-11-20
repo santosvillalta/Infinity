@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../brand";
 
-/** Mostrar a arte do topo também no celular (< 640 px)? Sim, pequena e discreta numa faixa baixa (decisão do dono, 01/11/2026:
- *  "deixa essa animação pequena e de uma forma discreta no celular"). Com `false`, ela some no celular e nada é baixado. */
-export const HERO_ART_ON_PHONE = true;
+/** Mostrar a arte do topo também no celular (< 640 px)? NÃO desde 19/11/2026 (Arq 42, pedido do dono: "no celular o foco tem que ser os produtos"). Antes (decisão de 01/11/2026:
+ *  "deixa essa animação pequena e de uma forma discreta no celular") ela ficava numa faixa baixa. Com `false`, ela some no celular e nada é baixado; `true` devolve a faixa. */
+export const HERO_ART_ON_PHONE = false;
 const PHONE_QUERY = "(max-width: 639px)";
 
 /** Roda `f` quando o navegador estiver ocioso (depois de hidratar e pintar a página); devolve o cancelamento. */

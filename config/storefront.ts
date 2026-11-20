@@ -2,9 +2,10 @@
 export const storefrontHome = {
   /** Categorias raiz exibidas na Home, nesta ordem (slugs de `categories`). Slug inexistente/inativo é ignorado. */
   categorySlugs: ["pixels-lampadas", "modulos-pcb", "placas-receptoras", "controladoras", "fontes", "cabos", "conectores", "kits-manutencao"],
-  /** Produtos na vitrine: todos no desktop; no celular a grade mostra só os primeiros `productsMobile`. */
+  /** Produtos na vitrine: `products` no computador (a partir de `lg`); `productsMobile` no celular/tablet (abaixo de `lg`).
+   *  Arq 42 (19/11/2026, pedido do dono): no celular a vitrine é o foco da página inicial — 12 produtos (antes 4) + "Ver todos". */
   products: 8,
-  productsMobile: 4,
+  productsMobile: 12,
 } as const;
 
 /** Exemplos de busca (Home e busca vazia) com identificadores que existem no catálogo da loja — não são "mais buscados". */

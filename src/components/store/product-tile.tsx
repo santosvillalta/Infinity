@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Price } from "./ui";
 import { SafeImg } from "./safe-img";
-import type { TileArt, TileItem } from "./tile-model";
+import { tileVisibilityClass, type TileArt, type TileItem } from "./tile-model";
 
 /** Ilustração neutra de tipo de peça — usada quando não há foto. Não representa um produto específico. */
 export function ProductArt({ kind, className }: { kind: TileArt; className?: string }) {
@@ -49,22 +49,26 @@ export function ProductTile({ item }: { item: TileItem }) {
     </div>
     <div className="flex flex-1 flex-col p-3.5 sm:p-4">
       {item.categoryName && <p className="truncate text-xs text-st-muted">{item.categoryName}</p>}
-      <p className="mt-1 line-clamp-2 min-h-[2.6em] text-[0.93rem] font-medium leading-snug sm:text-[0.95rem]">{item.name}</p>
+      {/* celular/tablet (< lg): nome em até 3 linhas — os nomes técnicos são longos e o que identifica a peça (P3.9, Outdoor) vem no meio */}
+      <p className="mt-1 line-clamp-3 text-[0.93rem] font-medium leading-snug sm:text-[0.95rem] lg:line-clamp-2 lg:min-h-[2.6em]">{item.name}</p>
       {item.application && <p className="mt-2 truncate text-xs text-st-muted">{item.application}</p>}
       <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pt-3">
         {item.demo ? <span className="text-sm text-st-muted">Preço a definir</span> : <Price cents={item.priceCents} regular={item.regularCents} onSale={item.onSale} />}
         {item.availabilityLabel && <span className="inline-flex items-center gap-1.5 text-xs text-st-muted">
           <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${item.purchasable ? "bg-[var(--st-g-ui)]" : "bg-st-line-strong"}`} />{item.availabilityLabel}</span>}
       </div>
+      {/* Arq 42: botão visível no celular/tablet (< lg), onde não há hover. É só aparência do cartão (o cartão inteiro já é o link):
+          `aria-hidden` para o nome acessível do link não repetir "Ver produto". No computador, a faixa de hover continua como estava. */}
+      <span aria-hidden="true" data-testid="tile-cta" className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-st-ink px-4 text-sm font-semibold text-st-bg lg:hidden">Ver produto<ArrowRight className="h-4 w-4" aria-hidden /></span>
     </div>
   </Link>);
 }
 
-/** Grade de produtos. `mobileLimit` esconde os excedentes abaixo de `lg` (vitrine curta no celular).
+/** Grade de produtos. `mobileLimit` / `desktopLimit` limitam quantos cartões aparecem abaixo / a partir de `lg` (ver `tileVisibilityClass`).
  *  `layout="sidebar"`: grade ao lado dos filtros do catálogo (3 colunas no desktop). */
-export function TileGrid({ items, mobileLimit, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; layout?: "wide" | "sidebar" }) {
+export function TileGrid({ items, mobileLimit, desktopLimit, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; desktopLimit?: number; layout?: "wide" | "sidebar" }) {
   const cols = layout === "sidebar" ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
   return (<ul className={`grid ${cols} gap-3 sm:gap-4 lg:gap-5`}>
-    {items.map((i, n) => <li key={i.key} className={mobileLimit != null && n >= mobileLimit ? "hidden lg:block" : undefined}><ProductTile item={i} /></li>)}
+    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} /></li>)}
   </ul>);
 }
