@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import { photoVariants } from "@config/photo-variants";
+import { originalAndCachePaths, originalContentType, safeOriginalRel } from "./paths";
+
+/**
+ * Variantes leves das fotos de produto (Arq 42b). Dado o caminho de um ORIGINAL e uma largura da lista fixa, devolve o WebP reduzido (gerado na
+ * 1ª visita e guardado em `<UPLOAD_DIR>/_variantes/<largura>/<caminho>.webp`) — ou, se algo falhar (conversão, tempo, fila cheia, disco), o próprio ORIGINAL:
+ * a loja nunca fica com imagem quebrada por causa desta camada. O original e o banco nunca são alterados.
+ *
+ * Defesas (rota pública que lê do disco): caminho validado em `paths.ts`; depois, `realpath` do original (symlink para fora da pasta de uploads
+ * ou para dentro de `_variantes` = não encontrado); só arquivo comum, no máximo `maxOriginalBytes` e `maxInputPixels`; no máximo `maxConcurrent`
+ * conversões ao mesmo tempo, com teto de espera; pedidos iguais ao mesmo tempo dividem UMA conversão; escrita no cache por arquivo temporário + `rename`.
+ */
+sharp.cache(false);                                           // não segura imagens na memória entre pedidos (a VPS é pequena)
+
+export type VariantResult =
+  | { kind: "variant"; data: Buffer; contentType: "image/webp" }
+  | { kind: "original"; data: Buffer; contentType: string }   // fallback: conversão falhou/estourou o tempo/arquivo grande demais ou a variante não é possível
+  | { kind: "notfound" };
+
+/** Fila com teto: no máximo `max` tarefas ao mesmo tempo; quem espera mais que `waitMs` desiste (devolve null). */
+export class Limiter {
+  private active = 0;
+  private readonly waiters: Array<{ go: () => void }> = [];
+  constructor(private readonly max: number) {}
+  get running() { return this.active; }
+  get waiting() { return this.waiters.length; }
+  private acquire(waitMs: number): Promise<boolean> {
+    if (this.active < this.max) { this.active++; return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      const w = { go: () => { clearTimeout(timer); this.active++; resolve(true); } };
+      const timer = setTimeout(() => { const i = this.waiters.indexOf(w); if (i >= 0) this.waiters.splice(i, 1); resolve(false); }, Math.max(0, waitMs));
+      this.waiters.push(w);
+    });
+  }
+  private release() { this.active--; this.waiters.shift()?.go(); }
+  /** `null` = não deu tempo de começar. A tarefa que já começou sempre libera a vaga ao terminar (mesmo se der erro). */
+  async run<T>(fn: () => Promise<T>, waitMs: number): Promise<T | null> {
+    if (!(await this.acquire(waitMs))) return null;
+    try { return await fn(); } finally { this.release(); }
+  }
+}
+
+export type VariantDeps = {
+  root: string;
+  limiter?: Limiter;
+  timeoutMs?: number;
+  /** troca a conversão (testes: lenta, quebrada); o padrão usa o sharp */
+  convert?: (original: Buffer, width: number) => Promise<Buffer>;
+};
+
+async function sharpConvert(original: Buffer, width: number): Promise<Buffer> {
+  return sharp(original, { limitInputPixels: photoVariants.maxInputPixels, failOn: "error" })
+    .rotate()                                                  // respeita a orientação EXIF, se houver (os envios já saem sem metadados)
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality: photoVariants.quality })
+    .toBuffer();
+}
+
+/** Resolve o original de verdade (sem symlink para fora) — null se não existir, não for arquivo comum ou escapar da pasta de uploads. */
+async function realOriginal(root: string, file: string): Promise<{ real: string; size: number; mtimeMs: number } | null> {
+  try {
+    const [realRoot, real] = await Promise.all([realpath(root), realpath(file)]);
+    const cacheRoot = path.join(realRoot, photoVariants.cacheDir);
+    if (!real.startsWith(realRoot + path.sep) || real.startsWith(cacheRoot + path.sep)) return null;
+    const s = await stat(real);
+    return s.isFile() ? { real, size: s.size, mtimeMs: s.mtimeMs } : null;
+  } catch { return null; }
+}
+
+export function createVariantService(deps: VariantDeps) {
+  const limiter = deps.limiter ?? new Limiter(photoVariants.maxConcurrent);
+  const timeoutMs = deps.timeoutMs ?? photoVariants.timeoutMs;
+  const convert = deps.convert ?? sharpConvert;
+  const inflight = new Map<string, Promise<Buffer | null>>();
+
+  async function readCache(cache: string, originalMtimeMs: number): Promise<Buffer | null> {
+    try {
+      const s = await stat(cache);
+      if (!s.isFile() || s.mtimeMs < originalMtimeMs) return null;       // original trocado depois: refaz
+      return await readFile(cache);
+    } catch { return null; }
+  }
+
+  /** Converte e grava no cache (temporário + rename). null = não foi possível (o chamador responde o original). */
+  async function build(real: string, cache: string, width: number, key: string): Promise<Buffer | null> {
+    const existing = inflight.get(key);
+    if (existing) return existing;                                       // pedidos iguais ao mesmo tempo dividem uma conversão
+    const job = (async () => {
+      const deadline = Date.now() + timeoutMs;
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<null>((r) => { timer = setTimeout(() => r(null), timeoutMs); });
+      try {
+        const work = limiter.run(async () => {
+          const data = await convert(await readFile(real), width);
+          if (data.length === 0) return null;
+          await mkdir(path.dirname(cache), { recursive: true });
+          const tmp = `${cache}.${process.pid}.${randomUUID()}.tmp`;
+          try { await writeFile(tmp, data); await rename(tmp, cache); }    // outro pedido (ou processo) pode ter gravado antes: o rename troca por arquivo igual
+          catch (e) { await unlink(tmp).catch(() => undefined); throw e; }
+          return data;
+        }, deadline - Date.now());
+        work.catch(() => undefined);                                     // se o tempo estourar, a conversão em andamento termina sozinha sem erro solto
+        return await Promise.race([work, timeout]);
+      } catch (e) {
+        console.error("[fotos]", (e as Error).name);                     // sem caminho, sem conteúdo
+        return null;
+      } finally { clearTimeout(timer); inflight.delete(key); }
+    })();
+    inflight.set(key, job);
+    return job;
+  }
+
+  return {
+    /** `parts` = segmentos do caminho depois de `/fotos/<largura>/`; `width` = largura JÁ validada pela lista. */
+    async serve(parts: string[], width: number): Promise<VariantResult> {
+      const rel = safeOriginalRel(parts);
+      if (!rel) return { kind: "notfound" };
+      const paths = originalAndCachePaths(deps.root, rel, width);
+      if (!paths) return { kind: "notfound" };
+      const orig = await realOriginal(deps.root, paths.original);
+      if (!orig) return { kind: "notfound" };
+
+      const original = async (): Promise<VariantResult> => {
+        try { return { kind: "original", data: await readFile(orig.real), contentType: originalContentType(rel) }; }
+        catch { return { kind: "notfound" }; }
+      };
+      if (orig.size > photoVariants.maxOriginalBytes) return original();
+
+      const cached = await readCache(paths.cache, orig.mtimeMs);
+      if (cached) return { kind: "variant", data: cached, contentType: "image/webp" };
+      const made = await build(orig.real, paths.cache, width, `${width}:${rel}`);
+      return made ? { kind: "variant", data: made, contentType: "image/webp" } : original();
+    },
+    /** Interruptor desligado (`photoVariants.enabled = false`): devolve o ORIGINAL pelo mesmo caminho validado, sem converter nem tocar no cache. */
+    async serveOriginal(parts: string[]): Promise<VariantResult> {
+      const rel = safeOriginalRel(parts);
+      if (!rel) return { kind: "notfound" };
+      const paths = originalAndCachePaths(deps.root, rel, photoVariants.widths[0]);
+      if (!paths) return { kind: "notfound" };
+      const orig = await realOriginal(deps.root, paths.original);
+      if (!orig) return { kind: "notfound" };
+      try { return { kind: "original", data: await readFile(orig.real), contentType: originalContentType(rel) }; } catch { return { kind: "notfound" }; }
+    },
+    /** só para testes */
+    get pending() { return inflight.size; },
+  };
+}
+
+let shared: ReturnType<typeof createVariantService> | null = null;
+/** O serviço da loja (um por processo: a fila é compartilhada por todos os pedidos). */
+export function variantService(root: string) {
+  if (!shared) shared = createVariantService({ root });
+  return shared;
+}

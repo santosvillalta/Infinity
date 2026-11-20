@@ -1,0 +1,57 @@
+# Fotos leves: a loja serve versões WebP reduzidas das fotos de produto (Arquiteto 42)
+
+> [Índice da documentação](../README.md) › **Funcionalidades**
+
+Pedido do dono, 20/11/2026: "sim, pode otimizar as fotos". Motivo: as fotos reais dos produtos são PNG de 1,4 a 2,8 MB servidos inteiros; no celular 390 o site no ar
+baixava **4,9 MB de imagens na 1ª tela da home, 25,2 MB no catálogo e 3,5 MB na página de um produto** (`coordenacao\portfolio\2026-11-20-fotos-leves\antes\`).
+Decisões (coordenação, 20/11): Opção C; `sharp` 0.35.4 como dependência direta (mesma versão que já estava no lockfile via Next); só WebP; OG, JSON-LD, feed e sitemap
+continuam no original. **Sem migration, sem mudar dado cadastrado, sem tocar no upload.**
+
+## Como funciona
+- Nova rota pública `GET /fotos/<largura>/products/<produtoId>/<arquivo>` (`src/app/fotos/[w]/[...path]/route.ts`). Na 1ª visita converte o ORIGINAL para WebP na largura pedida
+  (`src/modules/photo-variants/service.ts`, sharp), grava em `<UPLOAD_DIR>/_variantes/<largura>/products/<produtoId>/<arquivo>.webp` (volume `uploads` da VPS) e responde; da 2ª em diante só lê o arquivo.
+- A loja exibe com `srcset`/`sizes` (`src/components/store/photo-srcset.ts`): cartão de produto (home, catálogo, relacionados, busca: 320/480/640), foto principal da página do produto (480–1280),
+  ampliar (1280), miniaturas e sugestões da busca (320). O `src` continua sendo o ORIGINAL: se a variante falhar, o `SafeImg` tenta o original antes de mostrar a ilustração.
+- Larguras fixas em `config/photo-variants.ts`: 320, 480, 640, 960, 1280 (qualquer outra = 404). **Interruptor `photoVariants.enabled`** (mesmo arquivo): `false` = a loja volta a exibir só os originais
+  (o `srcset` some e a rota passa a devolver o original, sem converter).
+- Os originais e `product_images.url` NUNCA mudam. Feed do Google (`merchant-feed.ts`), JSON-LD/OG (`seo.service.ts`) e sitemap leem o original (teste estático em `photo-srcset.test.ts` garante que não
+  importam as variantes). Importante enquanto o Merchant está em nova análise ("Deturpação", até cerca de 25/11).
+
+## Segurança (rota pública que lê do disco)
+Tudo recusa por padrão (`paths.ts`, `service.ts`; testes `paths.test.ts`, `service.test.ts`, `route.test.ts`):
+- caminho só `products/<pasta>/<arquivo>.png|jpg|jpeg|webp` com letras, números, `.`, `-`, `_`; nunca `..`, `%2e%2e`, barra invertida, caminho absoluto, `C:`, NUL, espaço, segmento que comece com `.` ou `_`;
+- `_variantes` não pode ser lido como original e nunca gera variante de variante (segmento com `_` é recusado; o resolvido nunca cai dentro da pasta de variantes);
+- `realpath` do original: atalho (symlink ou junction) para fora da pasta de uploads ou para dentro de `_variantes` = 404; só arquivo comum;
+- largura só da lista; nunca URL externa (sem SSRF); SVG não existe (extensão fora da lista);
+- no máximo 2 conversões ao mesmo tempo, espera + conversão limitadas a 8 s (depois disso, o original); original acima de 20 MB ou de 40 milhões de pixels não é convertido (devolve o original);
+- escrita atômica no cache (arquivo temporário + `rename`): dois pedidos iguais ao mesmo tempo (ou dois processos) nunca deixam arquivo pela metade; pedidos iguais no mesmo processo dividem UMA conversão;
+- erro de conversão/disco = o original (nunca imagem quebrada), com log só do nome do erro (sem caminho nem conteúdo).
+
+## Cache-Control (Cloudflare na frente)
+- Variante pronta: `public, max-age=31536000, immutable` (a URL deriva do arquivo original, que tem nome único e nunca é reescrito) — o Cloudflare guarda por padrão (URL termina em `.png/.jpg/.webp`).
+- Fallback (original devolvido sob a URL da variante) e interruptor desligado: `public, max-age=60`, para o Cloudflare NÃO prender o original por 1 ano sob essa URL.
+- 404: `no-store`. Sem `Vary` (o formato é sempre WebP). Não precisa de regra no Cloudflare. Se algum dia o original de um arquivo for reescrito com o mesmo nome (não acontece hoje), apagar `_variantes` e dar purge nas URLs `/fotos/*`.
+
+## Falhas consideradas
+Conversão lenta/erro/foto corrompida (original); fila cheia (quem espera mais de 8 s recebe o original); disco cheio ou sem permissão (original, sem arquivo temporário sobrando); dois pedidos iguais ao mesmo tempo
+(uma conversão; no cruzamento de processos, `rename` atômico); original trocado depois (mtime mais novo que a variante: refaz); pasta `_variantes` apagada (regenera sozinha); URL de CDN/S3 (não usa variante); sem JavaScript (tudo é
+HTML: `srcset` funciona sem JS); navegador sem `srcset` (usa o `src` original); interruptor desligado (volta ao original).
+
+## Resultado medido
+(seção preenchida depois da medição em build de produção — ver `coordenacao\portfolio\2026-11-20-fotos-leves\` e `metricas-depois.json`.)
+
+## Runbook para o Arq 35 (só com autorização ESCRITA do dono)
+1. **Deploy normal** (sem migration). A imagem de produção precisa do binário do sharp para linux: o `pnpm install --frozen-lockfile` do Dockerfile instala `@img/sharp-linux-x64` (+ `@img/sharp-libvips-linux-x64`) e o
+   `next build` (standalone) copia `sharp` para `.next/standalone/node_modules`. **Conferir na imagem pronta**, antes de trocar o tráfego:
+   `docker run --rm --entrypoint node <imagem-app> -e "const s=require('sharp');console.log(s.versions.sharp)"` deve imprimir `0.35.4`. Se der erro de módulo/binário, NÃO fazer o deploy (a rota `/fotos` devolveria o original, mas o aviso aparece nos logs).
+2. Depois do deploy: `curl -sI https://infinityled.com.br/fotos/480/<caminho de uma foto real>` deve dar `200`, `content-type: image/webp`, `cache-control: public, max-age=31536000, immutable`; o mesmo com `/fotos/481/...` dá `404`.
+3. **Aquecimento opcional** (adianta a 1ª visita): `docker compose exec -T app sh -c "cd /app && node_modules/.bin/tsx scripts/ops/photo-variants-warmup.ts"` (ensaio: só conta) e, se o dono autorizar, com `--run`. Só existe no estágio `tools`
+   (o `app` standalone não leva o `tsx`): use o contêiner `tools`/`worker` com o volume `uploads` montado em leitura e escrita. Sem aquecimento tudo funciona igual.
+4. **Disco**: conferir `du -sh <volume uploads>/_variantes` (esperado: poucos MB para o catálogo de hoje; cerca de 2 a 4 MB para 17 fotos) e `df -h`. Variantes podem ser apagadas a qualquer hora.
+5. **Backup**: `_variantes` é regenerável; se o backup incluir a pasta de uploads inteira, pode excluí-la para não gastar espaço (decisão do Arq 35/dono).
+6. **Rollback**: `photoVariants.enabled = false` em `config/photo-variants.ts` + deploy (volta aos originais na hora); ou reverter o PR; `rm -rf <uploads>/_variantes` é opcional.
+7. **CPU**: a 1ª visita de cada variante gasta cerca de 0,15 a 0,5 s de CPU na KVM 2 (no máximo 2 ao mesmo tempo). Se houver pico de anúncio logo depois do deploy, rodar o aquecimento antes.
+
+## Testes
+`src/modules/photo-variants/__tests__/{paths,service,route}.test.ts` (matriz de travessia, símbolos, extensão falsa, largura, variante de variante, fila, tempo, atomicidade, cabeçalhos, interruptor),
+`src/components/store/__tests__/photo-srcset.test.ts` (URL e srcset, cartão, feed/JSON-LD/OG intocados).

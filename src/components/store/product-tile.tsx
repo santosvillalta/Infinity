@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Price } from "./ui";
 import { SafeImg } from "./safe-img";
+import { photoSrcSet } from "./photo-srcset";
 import { tileVisibilityClass, type TileArt, type TileItem } from "./tile-model";
 
 /** Ilustração neutra de tipo de peça — usada quando não há foto. Não representa um produto específico. */
@@ -29,6 +30,9 @@ export function ProductArt({ kind, className }: { kind: TileArt; className?: str
   </svg>);
 }
 
+/** Largura do cartão por tela (celular: 2 colunas; md: 3 no catálogo; lg+: cerca de 300 px) — o navegador escolhe a variante (320/480/640) pelo DPR. */
+const TILE_SIZES = "(min-width: 1024px) 300px, (min-width: 768px) 33vw, 50vw";
+
 /** `priority` (Arq 42, r238 M1): foto carregada já (eager + fetchPriority alta) — só para os cartões que aparecem na 1ª tela do celular (candidatos a LCP);
  *  os outros continuam lazy. Não há `sizes`: a foto é servida inteira por /uploads (sem srcset/variantes), então `sizes` não teria efeito.
  *
@@ -41,7 +45,7 @@ export function ProductTile({ item, priority = false }: { item: TileItem; priori
     {/* no tema escuro o fundo clareia um pouco para peças escuras (placas, CIs) não sumirem */}
     <div className="relative aspect-[4/3] overflow-hidden rounded-t-[inherit] bg-st-soft dark:bg-[#2c2f36]">
       {item.imageUrl
-        ? <SafeImg src={item.imageUrl} alt={item.imageAlt ?? item.name} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className="st-zoom h-full w-full object-contain"
+        ? <SafeImg src={item.imageUrl} srcSet={photoSrcSet(item.imageUrl, 640)} sizes={TILE_SIZES} alt={item.imageAlt ?? item.name} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className="st-zoom h-full w-full object-contain"
           fallback={<ProductArt kind={item.art} className="st-zoom h-full w-full" />} />
         : <ProductArt kind={item.art} className="st-zoom h-full w-full" />}
       {item.demo && <span className="absolute left-3 top-3 rounded-full border border-dashed border-st-line-strong bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium text-st-muted">Exemplo</span>}

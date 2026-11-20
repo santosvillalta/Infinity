@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { ZoomIn } from "lucide-react";
 import { ProductArt } from "../product-tile";
 import { SafeImg } from "../safe-img";
+import { photoSrcSet, photoVariantUrl } from "../photo-srcset";
 import type { TileArt } from "../tile-model";
 import { PhotoViewer } from "./photo-viewer";
 
@@ -26,7 +27,7 @@ export function ProductGallery({ images, name, art }: { images: { url: string; a
     <div ref={frame} tabIndex={-1} className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-st-line bg-st-soft md:aspect-square lg:col-start-2 lg:row-start-1 lg:aspect-[4/3] dark:bg-[#2c2f36]">
       {current
         ? <>
-          <SafeImg src={current.url} alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async"
+          <SafeImg src={current.url} srcSet={photoSrcSet(current.url, 1280, 480)} sizes="(min-width: 1024px) 50vw, (min-width: 768px) 70vw, 100vw" alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async"
             onFailedChange={setBroken} fallback={<ProductArt kind={art} className="h-full w-full p-[12%]" />} />
           {/* botão sobre a foto toda (cursor de lupa no computador); a dica fica SEMPRE visível — nada depende de hover */}
           {!broken && <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
@@ -56,7 +57,7 @@ export function ProductGallery({ images, name, art }: { images: { url: string; a
         <button key={img.url} type="button" onClick={() => setIndex(i)} aria-pressed={i === index} aria-label={`Foto ${i + 1} de ${images.length}`}
           className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-st-soft transition-colors sm:h-20 sm:w-20 lg:h-[4.5rem] lg:w-[4.5rem] ${i === index ? "border-st-ink" : "border-transparent hover:border-st-line-strong"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={photoVariantUrl(img.url, 320) ?? img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
         </button>))}
     </div></div>}
   </div>);
