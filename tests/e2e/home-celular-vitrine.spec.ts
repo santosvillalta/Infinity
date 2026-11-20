@@ -8,6 +8,8 @@ import { expect, test, type Page } from "@playwright/test";
  */
 const H1 = "Peças, componentes e soluções para painéis de LED.";
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+/** topo (y) do último cartão VISÍVEL (os excedentes ficam no HTML, escondidos por estilo) */
+const lastVisibleTileY = (page: Page) => page.locator("a.st-product").evaluateAll((els) => Math.max(...els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getBoundingClientRect().top + scrollY)));
 const visibleTiles = (page: Page) => page.locator("a.st-product").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).length);
 
 for (const width of [360, 390]) {
@@ -48,8 +50,7 @@ for (const width of [360, 390]) {
       await page.goto("/");
       const retirada = page.getByTestId("bloco-retirada");
       if (await retirada.count()) {
-        const lastTile = page.locator("a.st-product").last();
-        const ry = (await retirada.boundingBox())!.y, ty = (await lastTile.boundingBox())!.y;
+        const ry = (await retirada.boundingBox())!.y + await page.evaluate(() => scrollY), ty = await lastVisibleTileY(page);
         expect(ry).toBeGreaterThan(ty);
       }
       await expect(page.locator("main canvas").first()).toBeHidden();
@@ -77,7 +78,7 @@ test.describe("home no computador (1440 px) — continua como era", () => {
     expect(await visibleTiles(page)).toBeLessThanOrEqual(8);
     await expect(page.getByTestId("tile-cta").first()).toBeHidden();
     const retirada = page.getByTestId("bloco-retirada");
-    if (await retirada.count()) expect((await retirada.boundingBox())!.y).toBeGreaterThan((await page.locator("a.st-product").last().boundingBox())!.y);
+    if (await retirada.count()) expect((await retirada.boundingBox())!.y + await page.evaluate(() => scrollY)).toBeGreaterThan(await lastVisibleTileY(page));
     await noOverflow(page);
   });
 });
