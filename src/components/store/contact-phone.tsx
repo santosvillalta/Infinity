@@ -4,5 +4,5 @@
  */
 export function ContactPhone({ display, tel, label = "Telefone", className }: { display: string | null | undefined; tel: string | null | undefined; label?: string; className?: string }) {
   if (!display || !tel) return null;
-  return (<p className={className}>{label}: <a href={tel} className="ui-link inline-flex min-h-11 items-center font-medium text-st-ink">{display}</a></p>);
+  return (<p className={className}>{label}: <a href={tel} className="ui-link inline-flex min-h-11 items-center font-medium">{display}</a></p>);
 }
