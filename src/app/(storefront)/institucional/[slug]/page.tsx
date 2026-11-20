@@ -13,6 +13,7 @@ import { storeContact } from "@/modules/catalog/catalog.service";
 import { INSTITUTIONAL_PAGES, institutionalMetadata } from "@/modules/seo/seo.service";
 import { fiscalNotice } from "@/lib/fiscal-notice";
 import { MessageCircle } from "lucide-react";
+import { ContactPhone } from "@/components/store/contact-phone";
 
 /** Páginas institucionais: texto vem de settings. Enquanto for placeholder, dizemos que está em elaboração — nada é inventado (item 12). */
 const PAGES = INSTITUTIONAL_PAGES;   // títulos, descrições e fonte do texto: um lugar só (seo.service), junto da regra de indexação
@@ -73,7 +74,7 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
           <p className="font-medium">Assunto geral</p>
           <p className="text-st-muted">Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
           {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
-          {contact.phoneDisplay && contact.phoneTel && <p>Telefone: <a href={contact.phoneTel} className="ui-link inline-flex min-h-11 items-center font-medium">{contact.phoneDisplay}</a></p>}
+          <ContactPhone display={contact.phoneDisplay} tel={contact.phoneTel} />
           {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
         </div>
         {/* nota fiscal SOB PEDIDO (MEI; @/lib/fiscal-notice): aqui os canais são os da própria página */}

@@ -137,7 +137,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
               <dt className="text-sm text-st-muted">{c.name}</dt><dd className="mt-1 text-lg font-semibold [overflow-wrap:anywhere]">{c.value}</dd></div>)}
           </dl>
         </section>
-        : <p data-testid="convite-compatibilidade" className="max-w-2xl leading-relaxed text-st-muted"><b className="font-semibold text-st-ink">Não sabe se serve no seu painel?</b> Envie o código da peça e a Infinity confirma. <Link href={askHref} className="ui-link inline-flex min-h-10 items-center">Falar com a Infinity</Link></p>}
+        : <p data-testid="convite-compatibilidade" className="max-w-2xl leading-relaxed text-st-muted"><b className="font-semibold text-st-ink">Não sabe se serve no seu painel?</b> Envie o código da peça e a Infinity confirma. <Link href={askHref} className="ui-link inline-flex min-h-11 items-center">Falar com a Infinity</Link></p>}
 
       {/* ===== C. Especificações técnicas ===== */}
       <section id="especificacoes" aria-labelledby="specs-titulo" className="scroll-mt-28">

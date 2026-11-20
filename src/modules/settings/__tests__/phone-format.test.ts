@@ -7,6 +7,12 @@ describe("telefone da loja por extenso (transparência — Merchant 18/11/2026)"
       expect(formatBrPhone(n), n).toEqual({ display: "(11) 97036-4657", tel: "tel:+5511970364657" });
     }
   });
+  it("12 dígitos com 55 (fixo) e DDDs 55 e 99 — sem confundir o DDD 55 com o código do país", () => {
+    expect(formatBrPhone("551133334444")).toEqual({ display: "(11) 3333-4444", tel: "tel:+551133334444" });          // 55 + fixo
+    expect(formatBrPhone("5599912345678")).toEqual({ display: "(99) 91234-5678", tel: "tel:+5599912345678" });       // 55 + DDD 99
+    expect(formatBrPhone("55991234567")).toEqual({ display: "(55) 99123-4567", tel: "tel:+5555991234567" });         // DDD 55 sem prefixo (11 dígitos)
+    expect(formatBrPhone("555591234567")).toEqual({ display: "(55) 9123-4567", tel: "tel:+555591234567" });   // 55 + DDD 55 + número de 8 dígitos (12 dígitos)
+  });
   it("fixo de 10 dígitos", () => {
     expect(formatBrPhone("1133334444")).toEqual({ display: "(11) 3333-4444", tel: "tel:+551133334444" });
   });

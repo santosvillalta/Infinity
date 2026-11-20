@@ -17,10 +17,10 @@ O Merchant Center reprovou os 17 produtos por "Deturpação" (18/11/2026). Parte
 - Os arquivos `public/brand/*.svg` (logo como imagem) continuam com o título original da marca.
 
 ## Falhas consideradas
-Número só com 8 dígitos, estrangeiro ou "[CONFIGURAR…]" → sem telefone (não mostra link quebrado); DDD com zero recusado; produto com compatibilidade continua com seção e atalho; convite sem compatibilidade continua com alvo de toque de 40 px no celular.
+Número só com 8 dígitos, estrangeiro ou "[CONFIGURAR…]" → sem telefone (não mostra link quebrado); DDD com zero recusado; produto com compatibilidade continua com seção e atalho; telefone e convite têm alvo de toque de 44 px (min-h-11) no celular.
 
 ## Testes
-`phone-format.test.ts`, `store-contact-phone.test.ts` (número do painel → telefone), `brand-logo.test.ts` (nome acessível), `tests/e2e/transparencia.spec.ts` (1440 e 390: sem seção "não cadastrada", sem atalho morto, logo sem "Infinity Technology", telefone por extenso/`tel:` — o teste de telefone só roda onde o número está configurado; o seed do E2E usa o placeholder, então a cobertura de ponta a ponta vem dos testes de unidade e das capturas).
+`phone-format.test.ts`, `store-contact-phone.test.ts` (número do painel → telefone), `brand-logo.test.ts` (nome acessível), `tests/e2e/transparencia.spec.ts` (1440 e 390: sem seção "não cadastrada", sem atalho morto, logo sem "Infinity Technology", telefone por extenso/`tel:` — o E2E do telefone só roda onde o número está configurado — o seed do E2E usa o placeholder —; por isso a renderização do tel: no rodapé e no Contato é coberta sem banco por `contact-phone.test.ts`, que testa o componente `ContactPhone` usado nos dois lugares).
 
 ## Rollback
 Reverter o PR (nenhum dado ou configuração muda).

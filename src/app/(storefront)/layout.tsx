@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
 import { WhatsAppFab } from "@/components/store/whatsapp-fab";
 import { BrandLogo } from "@/components/store/brand";
+import { ContactPhone } from "@/components/store/contact-phone";
 import { FocusAware } from "@/components/store/focus-aware";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
@@ -64,7 +65,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
             <BrandLogo variant="compacta" className="h-10 w-auto" label={contact.name} />
             <p className="mt-3 max-w-xs text-st-muted">Peças e manutenção de painéis de LED</p>
             {/* transparência (Merchant, 18/11/2026): telefone por extenso e como link tel:, do número cadastrado no painel — além do botão do WhatsApp */}
-            {contact.phoneDisplay && contact.phoneTel && <p className="mt-3 text-st-muted">Telefone: <a href={contact.phoneTel} className="ui-link inline-flex min-h-10 items-center font-medium text-st-ink">{contact.phoneDisplay}</a></p>}
+            <ContactPhone display={contact.phoneDisplay} tel={contact.phoneTel} className="mt-3 text-st-muted" />
             {(contact.legalName || contact.cnpj || contact.address) && <address className="mt-4 not-italic text-xs leading-relaxed text-st-muted">
               {contact.legalName && <div>{contact.legalName}</div>}{contact.cnpj && <div>CNPJ {contact.cnpj}</div>}{contact.address && <div>{contact.address}</div>}</address>}
           </div>
