@@ -43,7 +43,7 @@ describe("gera a variante, guarda em disco e não toca no original", () => {
     const meta = await sharp(r1.data).metadata();
     expect(meta.format).toBe("webp"); expect(meta.width).toBe(480);
     expect(r1.data.length).toBeLessThan((await readFile(path.join(root, "products", "p1", "a.png"))).length);
-    expect(await files(path.join(root, "_variantes"))).toEqual([path.join(root, "_variantes", "480", "products", "p1", "a.png.webp")]);
+    expect(await files(path.join(root, "_variantes"))).toEqual([path.join(root, "_variantes", "v1", "480", "products", "p1", "a.png.webp")]);
     const r2 = await svc.serve(P("a.png"), 480);
     expect(r2.kind).toBe("variant"); expect(calls).toBe(1);
     expect(sha(await readFile(path.join(root, "products", "p1", "a.png")))).toBe(before);   // original intacto
@@ -84,7 +84,7 @@ describe("pedidos ao mesmo tempo", () => {
     const [a, b] = [createVariantService({ root, convert: slow }), createVariantService({ root, convert: slow })];
     const [ra, rb] = await Promise.all([a.serve(P("dois.png"), 960), b.serve(P("dois.png"), 960)]);
     expect([ra.kind, rb.kind]).toEqual(["variant", "variant"]);
-    const final = await readFile(path.join(root, "_variantes", "960", "products", "p1", "dois.png.webp"));
+    const final = await readFile(path.join(root, "_variantes", "v1", "960", "products", "p1", "dois.png.webp"));
     expect((await sharp(final).metadata()).format).toBe("webp");
     expect((await files(root)).filter((f) => f.endsWith(".tmp"))).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe("falhou ou demorou: devolve o ORIGINAL (nunca imagem quebrada)", () => 
   it("arquivo que não é imagem com extensão .png → original (mesmo que o /uploads serviria), não quebra", async () => {
     const r = await createVariantService({ root }).serve(P("estragada.png"), 480);
     expect(r.kind).toBe("original");
-    expect(await files(path.join(root, "_variantes", "480", "products", "p1")).then((f) => f.some((x) => x.includes("estragada")))).toBe(false);
+    expect(await files(path.join(root, "_variantes", "v1", "480", "products", "p1")).then((f) => f.some((x) => x.includes("estragada")))).toBe(false);
   });
 });
 
@@ -136,13 +136,13 @@ describe("recusas (404)", () => {
   it("pasta no lugar do arquivo", async () => { await mkdir(path.join(root, "products", "p1", "pasta.png"), { recursive: true }); expect((await svc().serve(P("pasta.png"), 480)).kind).toBe("notfound"); });
   it("travessia, absoluto, extensão falsa e variante de variante nunca chegam ao disco", async () => {
     for (const parts of [["products", "..", "..", "x.png"], ["products", "p1", "..", "p1", "a.png"], ["/etc/passwd"], ["products", "p1", "a.svg"], ["products", "p1", "a.png.svg"],
-      ["_variantes", "480", "products", "p1", "a.png.webp"], ["products", "p1", "a.png.webp"], ["products", "%2e%2e", "a.png"], ["products", "p1", "a\\..\\a.png"]]) {
+      ["_variantes", "v1", "480", "products", "p1", "a.png.webp"], ["products", "p1", "a.png.webp"], ["products", "%2e%2e", "a.png"], ["products", "p1", "a\\..\\a.png"]]) {
       expect((await svc().serve(parts, 480)).kind, parts.join("|")).toBe("notfound");
     }
   });
   it("variante já gerada NÃO é servida como se fosse original (a pasta _variantes está fora de alcance)", async () => {
     await createVariantService({ root }).serve(P("a.png"), 320);
-    expect((await svc().serve(["_variantes", "320", "products", "p1", "a.png.webp"], 320)).kind).toBe("notfound");
+    expect((await svc().serve(["_variantes", "v1", "320", "products", "p1", "a.png.webp"], 320)).kind).toBe("notfound");
     expect((await svc().serve(["products", "p1", "a.png.webp"], 320)).kind).toBe("notfound");
   });
   it("symlink dentro de products que aponta para FORA da pasta de uploads é recusado", async (ctx) => {
@@ -156,7 +156,7 @@ describe("recusas (404)", () => {
   });
   it("symlink que aponta para dentro da pasta de variantes é recusado", async (ctx) => {
     await createVariantService({ root }).serve(P("a.png"), 640);
-    try { await symlink(path.join(root, "_variantes", "640", "products", "p1", "a.png.webp"), path.join(root, "products", "p1", "link-var.webp")); } catch { ctx.skip(); return; }
+    try { await symlink(path.join(root, "_variantes", "v1", "640", "products", "p1", "a.png.webp"), path.join(root, "products", "p1", "link-var.webp")); } catch { ctx.skip(); return; }
     expect((await svc().serve(P("link-var.webp"), 480)).kind).toBe("notfound");
   });
 });

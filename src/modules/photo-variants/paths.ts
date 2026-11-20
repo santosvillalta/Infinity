@@ -11,6 +11,9 @@ const EXT = /\.(png|jpe?g|webp)$/i;
 export const ORIGINAL_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 
 /** Largura pedida: só inteiros da lista fixa (texto exato, sem `+`, espaço, zero à esquerda ou decimal). */
+/** Versão pedida na URL: só a atual (`photoVariants.version`); qualquer outra é 404. */
+export function isCurrentVersion(raw: string): boolean { return raw === photoVariants.version; }
+
 export function parseWidth(raw: string): number | null {
   if (!/^[1-9][0-9]{2,4}$/.test(raw)) return null;
   const w = Number(raw);
@@ -31,7 +34,7 @@ export function safeOriginalRel(parts: string[]): string | null {
 export function originalAndCachePaths(root: string, rel: string, width: number): { original: string; cache: string } | null {
   const original = path.resolve(root, rel);
   const cacheRoot = path.resolve(root, photoVariants.cacheDir);
-  const cache = path.resolve(cacheRoot, String(width), `${rel}.webp`);           // o nome inclui a extensão do original: a.png e a.jpg não colidem
+  const cache = path.resolve(cacheRoot, photoVariants.version, String(width), `${rel}.webp`);           // o nome inclui a extensão do original: a.png e a.jpg não colidem
   if (!original.startsWith(root + path.sep) || !cache.startsWith(cacheRoot + path.sep)) return null;
   if (original.startsWith(cacheRoot + path.sep)) return null;                    // nunca ler "original" de dentro da pasta de variantes
   return { original, cache };

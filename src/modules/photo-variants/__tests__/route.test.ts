@@ -8,9 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 let root: string;
 vi.mock("@/integrations/storage/local/local-storage", () => ({ uploadRoot: () => root }));
 
-const call = async (w: string, parts: string[]) => {
-  const { GET } = await import("@/app/fotos/[w]/[...path]/route");
-  return GET(new Request(`http://localhost/fotos/${w}/${parts.join("/")}`), { params: Promise.resolve({ w, path: parts }) });
+const call = async (w: string, parts: string[], v = "v1") => {
+  const { GET } = await import("@/app/fotos/[v]/[w]/[...path]/route");
+  return GET(new Request(`http://localhost/fotos/${v}/${w}/${parts.join("/")}`), { params: Promise.resolve({ v, w, path: parts }) });
 };
 
 beforeAll(async () => {
@@ -38,6 +38,13 @@ describe("GET /fotos/<largura>/<caminho>", () => {
     expect(r.headers.get("cache-control")).toBe("public, max-age=60");
     expect(await r.text()).toBe("não é imagem");
   });
+  it("versão diferente da atual → 404 sem cache (URL antiga/futura nunca serve variante)", async () => {
+    for (const v of ["v0", "v2", "", "latest", "1"]) {
+      const r = await call("480", ["products", "p1", "a.png"], v);
+      expect(r.status, v).toBe(404);
+      expect(r.headers.get("cache-control")).toBe("no-store");
+    }
+  });
   it("largura fora da lista → 404 sem cache", async () => {
     for (const w of ["100", "481", "5000", "0", "abc", "480.5", "%34%38%30"]) {
       const r = await call(w, ["products", "p1", "a.png"]);
@@ -58,13 +65,13 @@ describe("interruptor PHOTO_VARIANTS desligado", () => {
     vi.resetModules();
     vi.doMock("@config/photo-variants", async (orig) => { const m = await orig<typeof import("@config/photo-variants")>(); return { ...m, photoVariants: { ...m.photoVariants, enabled: false } }; });
     vi.doMock("@/integrations/storage/local/local-storage", () => ({ uploadRoot: () => root }));
-    const { GET } = await import("@/app/fotos/[w]/[...path]/route");
+    const { GET } = await import("@/app/fotos/[v]/[w]/[...path]/route");
     const parts = ["products", "p1", "a.png"];
-    const r = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ w: "320", path: parts }) });
+    const r = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ v: "v1", w: "320", path: parts }) });
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("image/png");
     expect(r.headers.get("cache-control")).toBe("public, max-age=60");
-    const bad = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ w: "320", path: ["products", "..", "a.png"] }) });
+    const bad = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ v: "v1", w: "320", path: ["products", "..", "a.png"] }) });
     expect(bad.status).toBe(404);
     vi.doUnmock("@config/photo-variants");
   });

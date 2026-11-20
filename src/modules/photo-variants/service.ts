@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
 import { photoVariants } from "@config/photo-variants";
 import { originalAndCachePaths, originalContentType, safeOriginalRel } from "./paths";
 
@@ -14,7 +13,20 @@ import { originalAndCachePaths, originalContentType, safeOriginalRel } from "./p
  * ou para dentro de `_variantes` = não encontrado); só arquivo comum, no máximo `maxOriginalBytes` e `maxInputPixels`; no máximo `maxConcurrent`
  * conversões ao mesmo tempo, com teto de espera; pedidos iguais ao mesmo tempo dividem UMA conversão; escrita no cache por arquivo temporário + `rename`.
  */
-sharp.cache(false);                                           // não segura imagens na memória entre pedidos (a VPS é pequena)
+/**
+ * O sharp é carregado SÓ na hora de converter (r239 M1): se o binário nativo faltar/for incompatível (troca de imagem base, `--ignore-scripts`, outra
+ * arquitetura) o `import` lança — aqui isso cai no `catch` da conversão e a rota responde o ORIGINAL, em vez de derrubar o módulo (500 em todo `/fotos`).
+ * Uma vez falhou, não tenta de novo até reiniciar (a falha é de instalação, não passageira).
+ */
+type SharpFn = (typeof import("sharp"))["default"];
+let sharpLoad: Promise<SharpFn | null> | null = null;
+export function loadSharp(importer: () => Promise<{ default: SharpFn }> = () => import("sharp")): Promise<SharpFn | null> {
+  sharpLoad ??= importer().then((m) => { m.default.cache(false); m.default.concurrency(1); return m.default; })   // sem cache de imagens na memória; 1 thread: deixa 1 vCPU livre
+    .catch((e) => { console.error("[fotos] sharp indisponível — respondendo os originais:", (e as NodeJS.ErrnoException).code ?? (e as Error).name); return null; });
+  return sharpLoad;
+}
+/** só para testes */
+export function resetSharpLoadForTests() { sharpLoad = null; }
 
 export type VariantResult =
   | { kind: "variant"; data: Buffer; contentType: "image/webp" }
@@ -53,6 +65,8 @@ export type VariantDeps = {
 };
 
 async function sharpConvert(original: Buffer, width: number): Promise<Buffer> {
+  const sharp = await loadSharp();
+  if (!sharp) throw new Error("sharp indisponível");
   return sharp(original, { limitInputPixels: photoVariants.maxInputPixels, failOn: "error" })
     .rotate()                                                  // respeita a orientação EXIF, se houver (os envios já saem sem metadados)
     .resize({ width, withoutEnlargement: true })
@@ -92,7 +106,7 @@ export function createVariantService(deps: VariantDeps) {
     const job = (async () => {
       const deadline = Date.now() + timeoutMs;
       let timer: NodeJS.Timeout | undefined;
-      const timeout = new Promise<null>((r) => { timer = setTimeout(() => r(null), timeoutMs); });
+      const timeout = new Promise<null>((r) => { timer = setTimeout(() => { console.error("[fotos] tempo esgotado (conversão lenta ou fila cheia) — respondendo o original"); r(null); }, timeoutMs); });
       try {
         const work = limiter.run(async () => {
           const data = await convert(await readFile(real), width);
@@ -106,7 +120,7 @@ export function createVariantService(deps: VariantDeps) {
         work.catch(() => undefined);                                     // se o tempo estourar, a conversão em andamento termina sozinha sem erro solto
         return await Promise.race([work, timeout]);
       } catch (e) {
-        console.error("[fotos]", (e as Error).name);                     // sem caminho, sem conteúdo
+        console.error("[fotos] conversão falhou:", (e as NodeJS.ErrnoException).code ?? (e as Error).name);   // código (ENOSPC, EACCES…) ou nome; sem caminho, sem conteúdo
         return null;
       } finally { clearTimeout(timer); inflight.delete(key); }
     })();

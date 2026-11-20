@@ -57,4 +57,6 @@ done
 docker logs "$APP" > "$LOG/app.log" 2>&1 || true
 [ -n "$ok" ] || { tail -20 "$LOG/app.log"; falha "app sem /api/health 200"; }
 grep -q 'failed to detect the libssl' "$LOG/app.log" && falha "app não detectou o libssl (motor do Prisma escolhido às cegas)"
+echo "== app: sharp (fotos leves) carrega e converte WebP na imagem de produção"
+docker exec "$APP" node -e "const s=require('sharp');s({create:{width:64,height:64,channels:3,background:'#336699'}}).png().toBuffer().then(b=>s(b).resize({width:32}).webp().toBuffer()).then(()=>process.exit(0)).catch(()=>process.exit(1))" || falha "sharp não carrega/converte na imagem app (a rota /fotos cairia no original; deploy NÃO deve seguir sem corrigir)"
 echo "== OK: tools (migrations, jobs, prontidão) e app (/api/health) com o motor do Prisma certo"

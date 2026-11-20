@@ -1,6 +1,13 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { originalAndCachePaths, originalContentType, parseWidth, safeOriginalRel } from "../paths";
+import { isCurrentVersion, originalAndCachePaths, originalContentType, parseWidth, safeOriginalRel } from "../paths";
+
+describe("versão na URL", () => {
+  it("só a versão atual (v1) é aceita", () => {
+    expect(isCurrentVersion("v1")).toBe(true);
+    for (const v of ["", "v2", "V1", "1", "v1 ", "v01", "..", "%76%31"]) expect(isCurrentVersion(v), v).toBe(false);
+  });
+});
 
 describe("largura pedida", () => {
   it("só inteiros da lista fixa, escritos exatamente", () => {
@@ -55,7 +62,7 @@ describe("caminhos resolvidos", () => {
   it("original dentro da raiz e cache dentro de _variantes/<largura>, com a extensão do original no nome", () => {
     const r = originalAndCachePaths(root, "products/p1/a.png", 480)!;
     expect(r.original).toBe(path.join(root, "products", "p1", "a.png"));
-    expect(r.cache).toBe(path.join(root, "_variantes", "480", "products", "p1", "a.png.webp"));
+    expect(r.cache).toBe(path.join(root, "_variantes", "v1", "480", "products", "p1", "a.png.webp"));
     expect(originalAndCachePaths(root, "products/p1/a.jpg", 480)!.cache).not.toBe(r.cache);   // a.png e a.jpg não colidem
   });
   it("nunca lê 'original' de dentro da pasta de variantes", () => {

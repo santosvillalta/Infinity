@@ -12,7 +12,7 @@ export function photoVariantUrl(url: string | null | undefined, width: number): 
   if (!photoVariants.enabled || !url) return undefined;
   const m = LOCAL_PRODUCT_PHOTO.exec(url);
   if (!m || !(photoVariants.widths as readonly number[]).includes(width)) return undefined;
-  return `/fotos/${width}/${m[1]}`;
+  return `/fotos/${photoVariants.version}/${width}/${m[1]}`;
 }
 
 /** `srcset` com as larguras da lista entre `min` e `max` (inclusive). */

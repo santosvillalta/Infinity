@@ -15,9 +15,12 @@ const wi = args.indexOf("--width");
 const only = wi >= 0 ? Number(args[wi + 1]) : null;
 const widths = only ? (photoVariants.widths as readonly number[]).filter((w) => w === only) : [...photoVariants.widths];
 if (only && widths.length === 0) { console.error(`Largura ${only} não está na lista (${photoVariants.widths.join(", ")}).`); process.exit(1); }
-const root = path.resolve(process.env.UPLOAD_DIR ?? path.join(process.cwd(), "storage", "uploads"));
+if (!process.env.UPLOAD_DIR) { console.error("Defina UPLOAD_DIR (em produção: /data/uploads, com o volume `uploads` montado). Sem isso o comando olharia a pasta errada e diria \"0 fotos\"."); process.exit(1); }
+const root = path.resolve(process.env.UPLOAD_DIR);
 
 async function main() {
+  const products = await readdir(path.join(root, "products")).then(() => true, () => false);
+  if (!products) { console.error(`Não existe ${path.join(root, "products")}: o volume de uploads não está montado em UPLOAD_DIR.`); process.exit(1); }
   const rels: string[] = [];
   for (const dir of await readdir(path.join(root, "products"), { withFileTypes: true }).catch(() => [])) {
     if (!dir.isDirectory()) continue;

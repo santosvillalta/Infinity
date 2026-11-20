@@ -129,7 +129,7 @@ export function PhotoViewer({ images, index, name, onIndexChange, onClose }: {
               if (lastType.current === "mouse") requestClose();
               else { window.clearTimeout(closeTimer.current); closeTimer.current = window.setTimeout(requestClose, DOUBLE_TAP_MS + 40); }
             }}>
-            {photo && <SafeImg key={photo.url} src={photo.url} srcSet={photoSrcSet(photo.url, 1280, 1280)} sizes="100vw" alt={photo.alt ?? name} draggable={false}
+            {photo && <SafeImg key={photo.url} src={photo.url} srcSet={zoomed ? undefined : photoSrcSet(photo.url, 1280, 1280)} sizes={zoomed ? undefined : "100vw"} alt={photo.alt ?? name} draggable={false}
               className={`select-none ${zoomed ? "h-full w-full cursor-zoom-out object-contain" : "max-h-full max-w-full cursor-zoom-in object-contain"}`}
               fallback={<p className="max-w-xs px-6 text-center text-sm text-white/80">Não foi possível carregar esta foto. Feche e tente de novo.</p>} />}
           </div>

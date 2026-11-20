@@ -31,21 +31,23 @@ export function ProductArt({ kind, className }: { kind: TileArt; className?: str
 }
 
 /** Largura do cartão por tela (celular: 2 colunas; md: 3 no catálogo; lg+: cerca de 300 px) — o navegador escolhe a variante (320/480/640) pelo DPR. */
-const TILE_SIZES = "(min-width: 1024px) 300px, (min-width: 768px) 33vw, 50vw";
+/** `wide` (home, relacionados): 2 colunas abaixo de lg, 4 a partir de lg (~300 px). `sidebar` (catálogo/busca): 2 colunas, 3 a partir de md, ~300 px a partir de lg. */
+const TILE_SIZES = { wide: "(min-width: 1024px) 300px, 50vw", sidebar: "(min-width: 1024px) 300px, (min-width: 768px) 33vw, 50vw" } as const;
 
 /** `priority` (Arq 42, r238 M1): foto carregada já (eager + fetchPriority alta) — só para os cartões que aparecem na 1ª tela do celular (candidatos a LCP);
- *  os outros continuam lazy. Não há `sizes`: a foto é servida inteira por /uploads (sem srcset/variantes), então `sizes` não teria efeito.
+ *  os outros continuam lazy. A foto exibida é a variante leve do `srcSet` (`/fotos/v1/<largura>/…`); `src` segue sendo o original (plano B).
  *
  *  Card de produto expansivo — componente genérico (não sabe se o item é real ou exemplo).
  *  Desktop com hover, e foco por teclado: cresce 3%, sobe 4px, a imagem amplia e uma faixa com a descrição curta
  *  sobe DENTRO da área da imagem — não cobre outro card nem empurra o layout, mesmo em grade de várias linhas.
  *  Toque: sem faixa extra; nome, aplicação, preço e disponibilidade estão sempre visíveis. */
-export function ProductTile({ item, priority = false }: { item: TileItem; priority?: boolean }) {
+export function ProductTile({ item, priority = false, layout = "wide" }: { item: TileItem; priority?: boolean; layout?: "wide" | "sidebar" }) {
+  const srcSet = photoSrcSet(item.imageUrl, 640);
   return (<Link href={item.href} className="st-product">
     {/* no tema escuro o fundo clareia um pouco para peças escuras (placas, CIs) não sumirem */}
     <div className="relative aspect-[4/3] overflow-hidden rounded-t-[inherit] bg-st-soft dark:bg-[#2c2f36]">
       {item.imageUrl
-        ? <SafeImg src={item.imageUrl} srcSet={photoSrcSet(item.imageUrl, 640)} sizes={TILE_SIZES} alt={item.imageAlt ?? item.name} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className="st-zoom h-full w-full object-contain"
+        ? <SafeImg src={item.imageUrl} srcSet={srcSet} sizes={srcSet ? TILE_SIZES[layout] : undefined} alt={item.imageAlt ?? item.name} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className="st-zoom h-full w-full object-contain"
           fallback={<ProductArt kind={item.art} className="st-zoom h-full w-full" />} />
         : <ProductArt kind={item.art} className="st-zoom h-full w-full" />}
       {item.demo && <span className="absolute left-3 top-3 rounded-full border border-dashed border-st-line-strong bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium text-st-muted">Exemplo</span>}
@@ -76,6 +78,6 @@ export function ProductTile({ item, priority = false }: { item: TileItem; priori
 export function TileGrid({ items, mobileLimit, desktopLimit, priorityCount = 0, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; desktopLimit?: number; priorityCount?: number; layout?: "wide" | "sidebar" }) {
   const cols = layout === "sidebar" ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
   return (<ul className={`grid ${cols} gap-3 sm:gap-4 lg:gap-5`}>
-    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} priority={n < priorityCount} /></li>)}
+    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} priority={n < priorityCount} layout={layout} /></li>)}
   </ul>);
 }

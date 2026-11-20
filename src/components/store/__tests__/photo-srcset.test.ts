@@ -10,7 +10,7 @@ const URL_OK = "/uploads/products/0b6f2c1e-2a7e-4c8f-9a52-1f2f3a4b5c6d/a02b2b5a-
 
 describe("fotos leves — endereço da variante a partir do original", () => {
   it("monta /fotos/<largura>/products/<pasta>/<arquivo> só para largura da lista", () => {
-    expect(photoVariantUrl(URL_OK, 480)).toBe("/fotos/480/products/0b6f2c1e-2a7e-4c8f-9a52-1f2f3a4b5c6d/a02b2b5a-ff62-48ca-93b8-5fd5c926fc49.png");
+    expect(photoVariantUrl(URL_OK, 480)).toBe("/fotos/v1/480/products/0b6f2c1e-2a7e-4c8f-9a52-1f2f3a4b5c6d/a02b2b5a-ff62-48ca-93b8-5fd5c926fc49.png");
     expect(photoVariantUrl(URL_OK, 500)).toBeUndefined();
   });
   it("não mexe em URL que não é do armazenamento local de produto (S3/R2, absoluta, outra pasta, travessia, extensão falsa)", () => {
@@ -18,8 +18,8 @@ describe("fotos leves — endereço da variante a partir do original", () => {
       "/uploads/products/p/a.png?x=1", "/uploads/_variantes/480/products/p/a.png.webp", "/imagens/a.png", "", null, undefined]) expect(photoVariantUrl(u, 480), String(u)).toBeUndefined();
   });
   it("srcset com as larguras entre mín e máx, em ordem", () => {
-    expect(photoSrcSet(URL_OK, 640)).toBe(["320", "480", "640"].map((w) => `/fotos/${w}/products/0b6f2c1e-2a7e-4c8f-9a52-1f2f3a4b5c6d/a02b2b5a-ff62-48ca-93b8-5fd5c926fc49.png ${w}w`).join(", "));
-    expect(photoSrcSet(URL_OK, 1280, 1280)).toMatch(/^\/fotos\/1280\/.* 1280w$/);
+    expect(photoSrcSet(URL_OK, 640)).toBe(["320", "480", "640"].map((w) => `/fotos/v1/${w}/products/0b6f2c1e-2a7e-4c8f-9a52-1f2f3a4b5c6d/a02b2b5a-ff62-48ca-93b8-5fd5c926fc49.png ${w}w`).join(", "));
+    expect(photoSrcSet(URL_OK, 1280, 1280)).toMatch(/^\/fotos\/v1\/1280\/.* 1280w$/);
     expect(photoSrcSet(URL_OK, 100)).toBeUndefined();
     expect(photoSrcSet("https://cdn/x.png", 640)).toBeUndefined();
   });
@@ -31,12 +31,17 @@ describe("cartão de produto com foto leve", () => {
   it("src continua sendo o ORIGINAL (plano B), srcset aponta para as variantes e sizes descreve a coluna", () => {
     const html = renderToStaticMarkup(createElement(ProductTile, { item }));
     expect(html).toContain(`src="${URL_OK}"`);
-    expect(html).toMatch(/srcSet="\/fotos\/320\/[^"]* 320w, \/fotos\/480\/[^"]* 480w, \/fotos\/640\/[^"]* 640w"/);
+    expect(html).toMatch(/srcSet="\/fotos\/v1\/320\/[^"]* 320w, \/fotos\/v1\/480\/[^"]* 480w, \/fotos\/v1\/640\/[^"]* 640w"/);
+    expect(html).toContain('sizes="(min-width: 1024px) 300px, 50vw"');
+  });
+  it("catálogo/busca (layout sidebar, 3 colunas a partir de md): sizes próprio (r239 B5)", () => {
+    const html = renderToStaticMarkup(createElement(ProductTile, { item, layout: "sidebar" }));
     expect(html).toContain('sizes="(min-width: 1024px) 300px, (min-width: 768px) 33vw, 50vw"');
   });
-  it("sem foto no formato local (ex.: URL de CDN), o cartão é o de sempre, sem srcset", () => {
+  it("sem foto no formato local (ex.: URL de CDN), o cartão é o de sempre, sem srcset e sem sizes", () => {
     const html = renderToStaticMarkup(createElement(ProductTile, { item: { ...item, imageUrl: "https://cdn.exemplo.com/p/a.png" } }));
     expect(html).not.toContain("srcSet");
+    expect(html).not.toContain("sizes=");
     expect(html).toContain('src="https://cdn.exemplo.com/p/a.png"');
   });
 });
@@ -50,4 +55,12 @@ describe("feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do 
       expect(src).not.toContain("/fotos/");
     });
   }
+});
+
+describe("ampliar (photo-viewer): aproximado = original (r239 M2)", () => {
+  it("a variante só vale enquanto a foto NÃO está aproximada; com zoom o src original é o único candidato", () => {
+    const src = readFileSync("src/components/store/product/photo-viewer.tsx", "utf8");
+    expect(src).toContain("srcSet={zoomed ? undefined : photoSrcSet(photo.url, 1280, 1280)}");
+    expect(src).toContain('sizes={zoomed ? undefined : "100vw"}');
+  });
 });
