@@ -46,12 +46,12 @@ function fakeEnvWithObservers() {
 }
 
 describe("arte do topo da home — logo acendendo (2c v4)", () => {
-  it("é decoração: canvas com aria-hidden, sem texto; quadro do painel antigo e faixa baixa no celular", () => {
+  it("é decoração: canvas com aria-hidden, sem texto; quadro do painel antigo; no celular some (Arq 42: foco nos produtos)", () => {
     const html = renderToStaticMarkup(createElement(HeroLogoLight, { className: "x" }));
     expect(html).toMatch(/^<canvas aria-hidden="true"/);
     expect(html).not.toMatch(/>[^<]+</);
-    expect(HERO_ART_ON_PHONE).toBe(true);
-    expect(html).toContain("aspect-[440/100] sm:aspect-[440/300]");
+    expect(HERO_ART_ON_PHONE).toBe(false);
+    expect(html).toContain("hidden aspect-[440/300] md:block");
   });
 
   it("no celular a logo fica menor e a onda de impacto, menor e mais suave", () => {

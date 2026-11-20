@@ -43,3 +43,16 @@ export function tileFromCard(p: PublicCard): TileItem {
     imageUrl: p.imageUrl, imageAlt: p.imageAlt, art: artForCategory(p.categoryName), summary: null,
   };
 }
+
+/**
+ * Quantos cartões aparecem em cada tamanho de tela (Arq 42): `mobileLimit` vale abaixo de `lg` (celular/tablet), `desktopLimit` a
+ * partir de `lg`. Os excedentes continuam no HTML (mesmo HTML para todo aparelho), só escondidos por estilo. Sem limite = todos.
+ */
+export function tileVisibilityClass(index: number, mobileLimit?: number, desktopLimit?: number): string | undefined {
+  const hideSmall = mobileLimit != null && index >= mobileLimit;
+  const hideLarge = desktopLimit != null && index >= desktopLimit;
+  if (hideSmall && hideLarge) return "hidden";
+  if (hideSmall) return "hidden lg:block";
+  if (hideLarge) return "lg:hidden";
+  return undefined;
+}

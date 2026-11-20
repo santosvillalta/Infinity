@@ -352,7 +352,8 @@ export async function quoteOfferPrice(offerId: string, quantity: number) {
 export async function homeData() {
   const [featured, latest, categories] = await Promise.all([
     listPublicProducts({ featured: true, take: 8 }).then(toCards),
-    listPublicProducts({ take: 8 }).then(toCards),
+    // 12 (antes 8): a vitrine do celular mostra 12 produtos (`storefrontHome.productsMobile`) e os destaques repetidos saem da lista
+    listPublicProducts({ take: 12 }).then(toCards),
     db.category.findMany({ where: { isActive: true, deletedAt: null, parentId: null, products: { some: { status: "active", deletedAt: null } } }, select: { name: true, slug: true, imageUrl: true }, orderBy: { sortOrder: "asc" } }),
   ]);
   return { featured, latest: latest.filter((l) => !featured.some((f) => f.id === l.id)), categories };
