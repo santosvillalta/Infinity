@@ -100,7 +100,7 @@ export default async function HomePage() {
     {categories && <section id="categorias" aria-labelledby="categorias-titulo" className={`${CONTAINER} scroll-mt-40 pt-3 md:pt-16`}>
       <SectionHead id="categorias-titulo" eyebrow="Catálogo" title="Categorias" action={{ href: "/c", label: "Ver todos os produtos" }} phoneCompact />
       {categories.preview && <DemoNotice>Categorias reais, ainda sem produto publicado — aviso visível só em desenvolvimento</DemoNotice>}
-      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
         <li className="shrink-0 md:hidden"><Link href="/c" className="st-tile st-chip">Todos os produtos</Link></li>
         {categories.items.map((c) => { const Icon = CATEGORY_ICON[c.slug] ?? Package;
           // md+: ícone e nome em cartão (de md a lg, ícone ao lado do nome); celular: ficha só de texto (st-chip, ver globals.css)
