@@ -38,7 +38,22 @@ Conversão lenta/erro/foto corrompida (original); fila cheia (quem espera mais d
 HTML: `srcset` funciona sem JS); navegador sem `srcset` (usa o `src` original); interruptor desligado (volta ao original).
 
 ## Resultado medido
-(seção preenchida depois da medição em build de produção — ver `coordenacao\portfolio\2026-11-20-fotos-leves\` e `metricas-depois.json`.)
+Medido em **build de produção** (`next build` + `next start`), celular 390×844, com 11 fotos reais de produto (as mesmas do site no ar) num banco de teste. "Antes" = o mesmo
+servidor e o mesmo HTML, com as chamadas `/fotos/<largura>/…` redirecionadas para o original (o que o navegador baixava antes); "depois" = as variantes. Sem limitar a rede:
+
+| Página (celular 390) | Imagens antes | Imagens depois | Redução |
+|---|---|---|---|
+| Home | 13,1 MB | 0,24 MB | −98% |
+| Catálogo | 13,1 MB | 0,24 MB | −98% |
+| Produto | 4,8 MB | 0,08 MB | −98% |
+
+(O site no ar, com as 17 fotos reais, baixava 4,9 MB na 1ª tela da home, 25,2 MB no catálogo e 3,5 MB no produto: `antes/peso-site-no-ar-390.json`; os 13,1 MB do teste local são as 11 fotos usadas aqui.)
+Com 4G lento (1,6 Mbps, 150 ms) e CPU 4× mais lenta, 2 rodadas: **LCP 1,0 a 1,8 s depois** contra 1,7 a 2,5 s antes (home/catálogo; o elemento do LCP é texto nos dois casos); com os originais, as fotos de
+2 MB não terminavam de baixar em 40 s nessa rede (por isso o "antes" com essa rede subestima o peso: use a tabela acima, sem limite de rede). **1ª visita de uma variante** (conversão no servidor, nesta máquina):
+LCP igual ao das visitas seguintes (1,3 a 2,6 s nas três páginas); a pasta `_variantes` ficou com **268 KB** para essas 11 fotos em 2 larguras. Números em `coordenacao\portfolio\2026-11-20-fotos-leves\{antes,depois}\*.json`.
+
+**Imagem Docker de produção (checagem do item (d)):** `docker build --target app` a partir deste PR gerou a imagem; dentro dela (linux x64) `require('sharp')` carrega a versão **0.35.4** (libvips 8.18.6), converte para WebP e
+`/app/node_modules/.pnpm` traz `@img/sharp-linux-x64@0.35.4` e `@img/sharp-libvips-linux-x64`; a rota `/fotos` está no `.next/server/app` da imagem. O `pnpm install --frozen-lockfile` aceitou o lockfile alterado (só 4 linhas: `sharp` direto).
 
 ## Runbook para o Arq 35 (só com autorização ESCRITA do dono)
 1. **Deploy normal** (sem migration). A imagem de produção precisa do binário do sharp para linux: o `pnpm install --frozen-lockfile` do Dockerfile instala `@img/sharp-linux-x64` (+ `@img/sharp-libvips-linux-x64`) e o
