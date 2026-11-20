@@ -12,6 +12,7 @@ describe("telefone da loja por extenso (transparência — Merchant 18/11/2026)"
   });
   it("não inventa: vazio, placeholder, curto, longo ou DDD inválido → null", () => {
     for (const n of [null, undefined, "", "[CONFIGURAR]", "1234", "123456789012345", "0197036465", "11970364", "5511970"]) expect(formatBrPhone(n as string), String(n)).toBeNull();
+    expect(formatBrPhone("12125551234")).toBeNull();      // número estrangeiro de 11 dígitos não vira "(12) 12555-1234"
     expect(formatBrPhone("0011970364657")).toBeNull();
     expect(formatBrPhone("01970364657")).toBeNull();
   });

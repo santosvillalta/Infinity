@@ -74,7 +74,7 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
           <p className="text-st-muted">Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
           {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
           {contact.phoneDisplay && contact.phoneTel && <p>Telefone: <a href={contact.phoneTel} className="ui-link inline-flex min-h-11 items-center font-medium">{contact.phoneDisplay}</a></p>}
-          {contact.email ? <p>E-mail:<a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
+          {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
         </div>
         {/* nota fiscal SOB PEDIDO (MEI; @/lib/fiscal-notice): aqui os canais são os da própria página */}
         <div className="space-y-2 rounded-xl border border-st-line bg-st-surface p-4" data-testid="aviso-nota-fiscal">
