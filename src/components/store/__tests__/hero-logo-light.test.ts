@@ -51,7 +51,7 @@ describe("arte do topo da home — logo acendendo (2c v4)", () => {
     expect(html).toMatch(/^<canvas aria-hidden="true"/);
     expect(html).not.toMatch(/>[^<]+</);
     expect(HERO_ART_ON_PHONE).toBe(false);
-    expect(html).toContain("hidden aspect-[440/300] sm:block");
+    expect(html).toContain("hidden aspect-[440/300] md:block");
   });
 
   it("no celular a logo fica menor e a onda de impacto, menor e mais suave", () => {

@@ -9,7 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 const H1 = "Peças, componentes e soluções para painéis de LED.";
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 /** topo (y) do último cartão VISÍVEL (os excedentes ficam no HTML, escondidos por estilo) */
-const lastVisibleTileY = (page: Page) => page.locator("a.st-product").evaluateAll((els) => Math.max(...els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getBoundingClientRect().top + scrollY)));
+/** y absoluto do topo de cada seção, na ordem em que aparecem: a ordem tem de ser Categorias → Produtos → Manutenção → Ajuda (a Retirada, quando ligada, entra entre Produtos e Manutenção; o E2E roda com ela desligada — a ordem dela é coberta por `home-ordem-secoes.test.ts`) */
+const sectionTops = (page: Page) => page.evaluate(() => {
+  const top = (sel: string) => { const e = document.querySelector(sel); if (!e) throw new Error(`seção ausente: ${sel}`); return e.getBoundingClientRect().top + scrollY; };
+  return [top("#categorias"), top('section[aria-labelledby="produtos-titulo"]'), top("#manutencao"), top("#ajuda")];
+});
+const expectOrder = (tops: number[]) => { for (let i = 1; i < tops.length; i++) expect(tops[i], `seção ${i} deve vir depois da ${i - 1}`).toBeGreaterThan(tops[i - 1]); };
 const visibleTiles = (page: Page) => page.locator("a.st-product").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).length);
 
 for (const width of [360, 390]) {
@@ -46,14 +51,11 @@ for (const width of [360, 390]) {
       await expect(page.getByText(/Pixels, módulos, receiver cards, controladoras/)).toHaveCount(1);
     });
 
-    test("a Retirada expressa (se ligada) vem DEPOIS dos produtos; a arte animada do topo não existe no celular", async ({ page }) => {
+    test("ordem das seções: Categorias → Produtos → Manutenção → Ajuda; sem arte animada (canvas) no celular", async ({ page }) => {
       await page.goto("/");
-      const retirada = page.getByTestId("bloco-retirada");
-      if (await retirada.count()) {
-        const ry = (await retirada.boundingBox())!.y + await page.evaluate(() => scrollY), ty = await lastVisibleTileY(page);
-        expect(ry).toBeGreaterThan(ty);
-      }
-      await expect(page.locator("main canvas").first()).toBeHidden();
+      expectOrder(await sectionTops(page));
+      await expect(page.locator("main canvas"), "mesmo HTML: a arte existe no DOM").toHaveCount(1);   // (mesmo HTML) ...
+      await expect(page.locator("main canvas")).toBeHidden();                                                     // ... mas escondida por estilo
     });
 
     test("até 12 produtos no celular e o botão 'Ver todos os produtos' leva ao catálogo", async ({ page }) => {
@@ -77,8 +79,7 @@ test.describe("home no computador (1440 px) — continua como era", () => {
     await expect(page.locator("#categorias").getByRole("link", { name: "Todos os produtos", exact: true })).toBeHidden();
     expect(await visibleTiles(page)).toBeLessThanOrEqual(8);
     await expect(page.getByTestId("tile-cta").first()).toBeHidden();
-    const retirada = page.getByTestId("bloco-retirada");
-    if (await retirada.count()) expect((await retirada.boundingBox())!.y + await page.evaluate(() => scrollY)).toBeGreaterThan(await lastVisibleTileY(page));
+    expectOrder(await sectionTops(page));
     await noOverflow(page);
   });
 });

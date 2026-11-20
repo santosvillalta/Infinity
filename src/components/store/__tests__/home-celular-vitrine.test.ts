@@ -53,3 +53,22 @@ describe("cartão de produto no celular", () => {
     expect(demo).toContain("Preço a definir");
   });
 });
+
+describe("foto prioritária da 1ª tela (r238 M1)", () => {
+  const withImg = (n: number) => item(n, { imageUrl: `/uploads/products/x/${n}.jpg`, imageAlt: `Foto ${n}` });
+  const html = renderToStaticMarkup(createElement(TileGrid, { items: Array.from({ length: 4 }, (_, n) => withImg(n)), priorityCount: 2 }));
+  const imgs = html.match(/<img [^>]*>/g) ?? [];
+  it("só os 2 primeiros cartões carregam a foto já (eager + fetchpriority alta); os outros continuam lazy", () => {
+    expect(imgs).toHaveLength(4);
+    imgs.forEach((tag, n) => {
+      if (n < 2) { expect(tag).toContain('fetchPriority="high"'); expect(tag).toContain('loading="eager"'); }
+      else { expect(tag).toContain('loading="lazy"'); expect(tag).not.toContain("fetchPriority"); }
+    });
+  });
+  it("sem priorityCount (catálogo, relacionados) tudo continua lazy, como antes", () => {
+    const h = renderToStaticMarkup(createElement(TileGrid, { items: [withImg(1), withImg(2)] }));
+    expect(h).not.toContain("fetchPriority");
+    expect((h.match(/loading="lazy"/g) ?? []).length).toBe(2);
+  });
+  it("a vitrine pede prioridade para 2 cartões", () => { expect(storefrontHome.productsPriority).toBe(2); });
+});

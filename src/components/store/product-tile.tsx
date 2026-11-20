@@ -29,16 +29,19 @@ export function ProductArt({ kind, className }: { kind: TileArt; className?: str
   </svg>);
 }
 
-/** Card de produto expansivo — componente genérico (não sabe se o item é real ou exemplo).
+/** `priority` (Arq 42, r238 M1): foto carregada já (eager + fetchPriority alta) — só para os cartões que aparecem na 1ª tela do celular (candidatos a LCP);
+ *  os outros continuam lazy. Não há `sizes`: a foto é servida inteira por /uploads (sem srcset/variantes), então `sizes` não teria efeito.
+ *
+ *  Card de produto expansivo — componente genérico (não sabe se o item é real ou exemplo).
  *  Desktop com hover, e foco por teclado: cresce 3%, sobe 4px, a imagem amplia e uma faixa com a descrição curta
  *  sobe DENTRO da área da imagem — não cobre outro card nem empurra o layout, mesmo em grade de várias linhas.
  *  Toque: sem faixa extra; nome, aplicação, preço e disponibilidade estão sempre visíveis. */
-export function ProductTile({ item }: { item: TileItem }) {
+export function ProductTile({ item, priority = false }: { item: TileItem; priority?: boolean }) {
   return (<Link href={item.href} className="st-product">
     {/* no tema escuro o fundo clareia um pouco para peças escuras (placas, CIs) não sumirem */}
     <div className="relative aspect-[4/3] overflow-hidden rounded-t-[inherit] bg-st-soft dark:bg-[#2c2f36]">
       {item.imageUrl
-        ? <SafeImg src={item.imageUrl} alt={item.imageAlt ?? item.name} loading="lazy" decoding="async" className="st-zoom h-full w-full object-contain"
+        ? <SafeImg src={item.imageUrl} alt={item.imageAlt ?? item.name} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" className="st-zoom h-full w-full object-contain"
           fallback={<ProductArt kind={item.art} className="st-zoom h-full w-full" />} />
         : <ProductArt kind={item.art} className="st-zoom h-full w-full" />}
       {item.demo && <span className="absolute left-3 top-3 rounded-full border border-dashed border-st-line-strong bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium text-st-muted">Exemplo</span>}
@@ -66,9 +69,9 @@ export function ProductTile({ item }: { item: TileItem }) {
 
 /** Grade de produtos. `mobileLimit` / `desktopLimit` limitam quantos cartões aparecem abaixo / a partir de `lg` (ver `tileVisibilityClass`).
  *  `layout="sidebar"`: grade ao lado dos filtros do catálogo (3 colunas no desktop). */
-export function TileGrid({ items, mobileLimit, desktopLimit, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; desktopLimit?: number; layout?: "wide" | "sidebar" }) {
+export function TileGrid({ items, mobileLimit, desktopLimit, priorityCount = 0, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; desktopLimit?: number; priorityCount?: number; layout?: "wide" | "sidebar" }) {
   const cols = layout === "sidebar" ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
   return (<ul className={`grid ${cols} gap-3 sm:gap-4 lg:gap-5`}>
-    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} /></li>)}
+    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} priority={n < priorityCount} /></li>)}
   </ul>);
 }

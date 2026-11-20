@@ -66,24 +66,24 @@ export default async function HomePage() {
     {/* ===== 1. Hero: a Infinity como um todo ===== */}
     <section className="relative overflow-hidden border-b border-st-line bg-st-surface">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--st-line-strong)_1px,transparent_1px)] [background-size:22px_22px] opacity-50 [mask-image:radial-gradient(ellipse_at_75%_40%,black,transparent_70%)]" />
-      <div className={`${CONTAINER} relative grid items-center gap-10 pb-4 pt-5 sm:pb-10 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pb-16 lg:pt-20`}>
+      <div className={`${CONTAINER} relative grid items-center gap-10 pb-4 pt-5 md:pb-10 md:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pb-16 lg:pt-20`}>
         <div>
-          <p className="hidden items-center gap-2 rounded-full border border-st-line bg-st-bg px-3 py-1 text-xs font-medium text-st-muted sm:inline-flex">
+          <p className="hidden items-center gap-2 rounded-full border border-st-line bg-st-bg px-3 py-1 text-xs font-medium text-st-muted md:inline-flex">
             <span aria-hidden className="flex gap-0.5"><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-r)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-g)]" /><i className="h-1.5 w-1.5 rounded-full bg-[var(--st-b)]" /></span>
             {contact.name} · painéis de LED
           </p>
-          <h1 className="text-balance text-[1.5rem] font-semibold leading-[1.12] tracking-tight sm:mt-5 sm:text-5xl sm:leading-[1.08] lg:text-[3.35rem]">
+          <h1 className="text-balance text-[1.5rem] font-semibold leading-[1.12] tracking-tight md:mt-5 md:text-5xl md:leading-[1.08] lg:text-[3.35rem]">
             Peças, componentes e soluções para painéis de LED.
           </h1>
-          <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-snug text-st-muted sm:mt-5 sm:line-clamp-none sm:text-lg sm:leading-relaxed">
+          <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-snug text-st-muted md:mt-5 md:line-clamp-none md:text-lg md:leading-relaxed">
             Pixels, módulos, receiver cards, controladoras e itens de reparo — com orientação técnica para encontrar a peça certa e manutenção quando o painel precisa.
           </p>
-          {/* celular (< 640 px): sem botões nem atalhos de busca aqui — a vitrine está logo abaixo, a busca está no topo e "Manutenção" é a última ficha das categorias */}
-          <div className="mt-8 hidden gap-3 sm:flex sm:flex-row sm:items-center">
+          {/* celular (< 768 px): sem botões nem atalhos de busca aqui — a vitrine está logo abaixo, a busca está no topo e "Manutenção" é a última ficha das categorias */}
+          <div className="mt-8 hidden gap-3 md:flex md:flex-row md:items-center">
             <Link href="/c" className="st-btn st-btn-primary w-full sm:w-auto">Ver produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
             <Link href="#manutencao" className="st-btn w-full text-st-ink hover:bg-st-soft sm:w-auto"><Wrench className="h-4 w-4" aria-hidden />Manutenção de painéis</Link>
           </div>
-          <div className="mt-8 hidden flex-wrap items-center gap-2 text-sm sm:flex">
+          <div className="mt-8 hidden flex-wrap items-center gap-2 text-sm md:flex">
             <span className="mr-1 inline-flex items-center gap-1.5 text-st-muted"><ScanSearch className="h-4 w-4" aria-hidden />Busque por nome ou código:</span>
             {searchExamples.map((q) => <Link key={q} href={`/buscar?q=${encodeURIComponent(q)}`}
               className="inline-flex min-h-9 items-center rounded-full border border-st-line bg-st-bg px-3 text-st-ink transition-colors hover:border-st-ink">{q}</Link>)}
@@ -117,7 +117,7 @@ export default async function HomePage() {
     {products && <section aria-labelledby="produtos-titulo" className={`${CONTAINER} pt-2 md:pt-16`}>
       <SectionHead id="produtos-titulo" eyebrow="Loja" title="Produtos em destaque" action={{ href: "/c", label: "Ver catálogo" }} phoneCompact />
       {products.demo && <DemoNotice>Produtos de exemplo — só em desenvolvimento; somem quando houver catálogo publicado</DemoNotice>}
-      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} desktopLimit={storefrontHome.products} />
+      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} desktopLimit={storefrontHome.products} priorityCount={storefrontHome.productsPriority} />
       <div className="mt-6 flex justify-center lg:hidden"><Link href="/c" className="st-btn st-btn-secondary w-full sm:w-auto">Ver todos os produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link></div>
     </section>}
 

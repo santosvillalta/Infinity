@@ -6,6 +6,8 @@ export const storefrontHome = {
    *  Arq 42 (19/11/2026, pedido do dono): no celular a vitrine é o foco da página inicial — 12 produtos (antes 4) + "Ver todos". */
   products: 8,
   productsMobile: 12,
+  /** Cartões da vitrine com foto prioritária (eager + fetchPriority alta): os que aparecem na 1ª tela do celular (r238 M1). */
+  productsPriority: 2,
 } as const;
 
 /** Exemplos de busca (Home e busca vazia) com identificadores que existem no catálogo da loja — não são "mais buscados". */
