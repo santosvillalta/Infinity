@@ -51,7 +51,9 @@ describe("componente BrandLogo", () => {
     const { BrandLogo } = await import("../brand");
     const html = renderToStaticMarkup(React.createElement(BrandLogo, { variant: v }));
     expect(html).toContain('role="img"');
-    expect(html).toContain('aria-label="Infinity Technology"');
+    expect(html).toContain('aria-label="Infinity LED"');          // nome da loja (config/store.ts), não mais "Infinity Technology" (Merchant, 18/11/2026)
+    expect(html).not.toContain("Infinity Technology");
+    expect(renderToStaticMarkup(React.createElement(BrandLogo, { variant: v, label: "Loja X" }))).toContain('aria-label="Loja X"');   // o rodapé passa o nome configurado no painel
     expect(html).toContain(`viewBox="${BRAND_VARIANTS[v].viewBox}"`);
     expect(html).toMatch(/var\(--brand-ink, #0b1220\)/);
     if (v === "compacta" || v === "horizontal") for (const c of Object.values(BRAND_COLORS)) expect(html.toUpperCase()).toContain(c);

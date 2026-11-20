@@ -51,7 +51,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
   // atalhos logo abaixo da foto (Arq 23): as dúvidas mais comuns a um toque, na ordem das seções
   const jumps: { href: string; label: string; count?: number }[] = [
     ...(hasDescription ? [{ href: "#descricao", label: "Descrição" }] : []),
-    { href: "#compatibilidade", label: "Compatibilidade" },
+    ...(p.compat.length > 0 ? [{ href: "#compatibilidade", label: "Compatibilidade" }] : []),   // sem dado cadastrado não há seção nem atalho (Merchant, 18/11/2026)
     { href: "#especificacoes", label: "Especificações" },
     ...(reviews && !p.demo ? [{ href: "#avaliacoes", label: "Avaliações", count: reviews.total }] : []),
     ...(questions && !p.demo ? [{ href: "#perguntas", label: "Perguntas", count: questions.total }] : []),
@@ -127,14 +127,17 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
       </section>}
 
       {/* ===== B. Compatibilidade e aplicação ===== */}
-      <section id="compatibilidade" aria-labelledby="compat-titulo" className="scroll-mt-28">
-        <SectionTitle id="compat-titulo" eyebrow="Serve no meu painel?">Compatibilidade e aplicação</SectionTitle>
-        {p.compat.length > 0 ? <dl className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
-          {p.compat.map((c) => <div key={c.name} className="rounded-2xl border border-st-line bg-st-surface px-5 py-4">
-            <dt className="text-sm text-st-muted">{c.name}</dt><dd className="mt-1 text-lg font-semibold [overflow-wrap:anywhere]">{c.value}</dd></div>)}
-        </dl>
-          : <p className="max-w-2xl leading-relaxed text-st-muted">A compatibilidade deste item ainda não foi cadastrada. Antes de comprar, envie o código da peça que você tem ou o modelo do painel — a Infinity confirma para você.</p>}
-      </section>
+      {/* Transparência (Merchant, 18/11/2026): sem compatibilidade cadastrada, a seção NÃO aparece (nada de "ainda não foi cadastrada" em todo produto);
+          no lugar, só o convite curto com o link de atendimento que já existe. */}
+      {p.compat.length > 0
+        ? <section id="compatibilidade" aria-labelledby="compat-titulo" className="scroll-mt-28">
+          <SectionTitle id="compat-titulo" eyebrow="Serve no meu painel?">Compatibilidade e aplicação</SectionTitle>
+          <dl className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+            {p.compat.map((c) => <div key={c.name} className="rounded-2xl border border-st-line bg-st-surface px-5 py-4">
+              <dt className="text-sm text-st-muted">{c.name}</dt><dd className="mt-1 text-lg font-semibold [overflow-wrap:anywhere]">{c.value}</dd></div>)}
+          </dl>
+        </section>
+        : <p data-testid="convite-compatibilidade" className="max-w-2xl leading-relaxed text-st-muted"><b className="font-semibold text-st-ink">Não sabe se serve no seu painel?</b> Envie o código da peça e a Infinity confirma. <Link href={askHref} className="ui-link inline-flex min-h-10 items-center">Falar com a Infinity</Link></p>}
 
       {/* ===== C. Especificações técnicas ===== */}
       <section id="especificacoes" aria-labelledby="specs-titulo" className="scroll-mt-28">
