@@ -12,6 +12,7 @@ import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
 import { seoBusiness, type SeoBusiness } from "@config/seo-business";
 import { categoryServiceText } from "@config/category-service";
+import { kindText, PORTFOLIO_DEFAULT_KIND } from "@config/portfolio";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
@@ -280,6 +281,23 @@ export function filteredListingMetadata(basePath: string, hasFilters: boolean): 
   return { alternates: { canonical: absoluteUrl(basePath) }, robots: robotsMeta(!hasFilters) };
 }
 
+/**
+ * Título e descrição de um TRABALHO para o Google (SEO.md §15). Conserto e manutenção levam o nome do serviço, que é o que as pessoas
+ * buscam; instalação e outros tipos continuam "antes e depois" (não são conserto). Só texto que o dono escreveu no trabalho. Teto de
+ * `TITLE_MAX` (r240): sem caber, o complemento encurta e depois sai; o nome nunca é cortado no meio de uma palavra.
+ */
+export function portfolioCaseSeo(c: { panelType: string; problem: string; solution: string; kind: { code: string; name: string; maintenance: boolean } }) {
+  const name = c.panelType.replace(/\s+/g, " ").trim();
+  const short = !c.kind.maintenance ? null : c.kind.code === PORTFOLIO_DEFAULT_KIND ? "reparo" : "manutenção";
+  const suffixes = short ? [`${short} de painel de LED`, short] : ["antes e depois"];
+  const title = suffixes.map((s) => `${name} — ${s}`).find((t) => t.length <= TITLE_MAX) ?? cutTitle(name, TITLE_MAX);
+  const t = kindText(c.kind);
+  const description = short
+    ? `${suffixes[0].charAt(0).toUpperCase()}${suffixes[0].slice(1)}: ${c.problem} ${c.solution}`
+    : `${c.kind.name}. ${t.problemShort}: ${c.problem} ${t.solutionShort}: ${c.solution}`;
+  return { title, absoluteTitle: title.length + 3 + storeDefaults.name.length > TITLE_MAX, description };
+}
+
 // ------------------------------------------------------------------ páginas institucionais
 /**
  * Páginas institucionais. `settingKey` = onde o texto é editado no painel. Página SEM texto real (placeholder) mostra "em
@@ -426,14 +444,20 @@ export function organizationFromData(d: OrganizationData): Json {
  * quando reais, senão de `config/seo-business.ts` (revisado em PR). Rua e CEP só vão ao Google se `publishStreetAddress` for true na config (hoje true, por decisão
  * do dono em 01/11/2026; `false` tira os dois). O padrão do PARÂMETRO é a config real.
  */
+/** Cidade da empresa: `seo.locality` do painel quando real, senão a config. Fonte ÚNICA do `Organization` e do `Service` (r240). */
+export async function businessLocality(biz: SeoBusiness = seoBusiness): Promise<string | null> {
+  const value = await getSetting<string>("seo.locality", "");
+  return isRealText(value) ? value.trim() : biz.locality;
+}
+
 export async function organizationJsonLd(biz: SeoBusiness = seoBusiness): Promise<Json> {
   const contact = await storeContact();
-  const [locality, region, postalCode, areas, sameAs, logo] = await Promise.all(
-    ["seo.locality", "seo.region", "seo.postal_code", "seo.areas_served", "seo.same_as", "seo.logo_url"].map((k) => getSetting<string>(k, "")));
+  const [region, postalCode, areas, sameAs, logo] = await Promise.all(
+    ["seo.region", "seo.postal_code", "seo.areas_served", "seo.same_as", "seo.logo_url"].map((k) => getSetting<string>(k, "")));
   const real = (v: unknown) => (isRealText(v) ? v.trim() : null);
   return organizationFromData({
     name: contact.name, legalName: contact.legalName, cnpj: contact.cnpj, address: biz.publishStreetAddress ? contact.address : null, email: contact.email, whatsappDigits: contact.whatsappDigits,
-    locality: real(locality) ?? biz.locality, region: real(region) ?? biz.region, postalCode: biz.publishStreetAddress ? real(postalCode) : null,
+    locality: await businessLocality(biz), region: real(region) ?? biz.region, postalCode: biz.publishStreetAddress ? real(postalCode) : null,
     areasServed: isRealText(areas) ? lines(areas) : [...biz.areasServed],
     sameAs: isRealText(sameAs) ? httpsLinks(sameAs) : httpsLinks(biz.sameAs.join("\n")),
     logoUrl: real(logo),
@@ -442,16 +466,16 @@ export async function organizationJsonLd(biz: SeoBusiness = seoBusiness): Promis
 
 /**
  * Página /manutencao (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6): `Service` com quem presta, a cidade da base
- * (`seoBusiness.locality`, SEO.md §15) e o Brasil (todas as cidades, conforme a agenda — D-2b), o reparo avulso e os pacotes ATIVOS da
+ * (`businessLocality()`, a mesma do Organization; SEO.md §15) e o Brasil (todas as cidades, conforme a agenda — D-2b), o reparo avulso e os pacotes ATIVOS da
  * preventiva (os que o dono salvou no painel, §11). SEM preço (sob consulta) e só com o que o dono confirmou.
  */
-export function maintenanceServiceJsonLd(storeName: string, plans: readonly MaintenancePlan[]): Json {
+export function maintenanceServiceJsonLd(storeName: string, plans: readonly MaintenancePlan[], locality: string | null = seoBusiness.locality): Json {
   const offer = (name: string, description: string) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name, description } });
   return {
     "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
     url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", "@id": organizationId(), name: storeName, url: absoluteUrl("/") },
-    areaServed: [...(seoBusiness.locality ? [{ "@type": "City", name: seoBusiness.locality }] : []), { "@type": "Country", name: "Brasil" }],
-    description: "Conserto e manutenção de painéis e telões de LED, com assistência técnica para qualquer negócio: base em São Paulo e atendimento em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
+    areaServed: [...(locality ? [{ "@type": "City", name: locality }] : []), { "@type": "Country", name: "Brasil" }],
+    description: "Conserto e manutenção de painéis e telões de LED, com assistência técnica para qualquer negócio. Conserto no local só na cidade de São Paulo; nas outras cidades o painel é enviado ou buscado, conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
     hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
       offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),
       ...plans.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${[p.frequency, ...p.items].join("; ")}. ${p.audience}`)),

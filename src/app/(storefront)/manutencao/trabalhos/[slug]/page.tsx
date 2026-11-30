@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { breadcrumbJsonLd, pageMetadata } from "@/modules/seo/seo.service";
+import { breadcrumbJsonLd, pageMetadata, portfolioCaseSeo } from "@/modules/seo/seo.service";
 import { getPublishedCase, listPublishedCases, type PublicMedia } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { PortfolioCard } from "@/components/store/portfolio-card";
@@ -11,7 +11,7 @@ import { SafeImg } from "@/components/store/safe-img";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { portfolioCaseView } from "@/components/store/home-content";
 import { MAINTENANCE_LINK_LABEL, MAINTENANCE_WHATSAPP } from "@config/maintenance-page";
-import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioCaseSeo } from "@config/portfolio";
+import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES } from "@config/portfolio";
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 type Props = { params: Promise<{ slug: string }> };

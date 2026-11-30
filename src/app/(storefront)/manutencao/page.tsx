@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, Award, CalendarDays, Check, Clock, FileText, Globe, MessageCircle, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
+import { businessLocality, faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
 import { getPublicMaintenancePlans } from "@/modules/maintenance-plans/maintenance-plans.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
@@ -13,7 +13,7 @@ import { MaintenanceWizard } from "@/components/store/maintenance/maintenance-wi
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 import {
-  maintenanceFaq, MAINTENANCE_HEADER, MAINTENANCE_PROOF, MAINTENANCE_REPAIRS, MAINTENANCE_SEGMENTS, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_SYMPTOMS_TITLE,
+  maintenanceFaq, MAINTENANCE_HEADER, MAINTENANCE_ONSITE, MAINTENANCE_PROOF, MAINTENANCE_REPAIRS, MAINTENANCE_SEGMENTS, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_SYMPTOMS_TITLE,
   MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
 } from "@config/maintenance-page";
 
@@ -41,7 +41,7 @@ function Ext({ href, className, children }: { href: string; className: string; c
  * O fluxo de pedir avaliação continua o mesmo (`MaintenanceWizard`, `#solicitar`), assim como o WhatsApp e o "Acompanhar solicitação".
  */
 export default async function MaintenancePage() {
-  const [contact, published, pk] = await Promise.all([storeContact(), listPublishedCases(undefined, { maintenance: true }), getPublicMaintenancePlans()]);
+  const [contact, published, pk, locality] = await Promise.all([storeContact(), listPublishedCases(undefined, { maintenance: true }), getPublicMaintenancePlans(), businessLocality()]);
   const faq = maintenanceFaq(pk);
   const freqs = [...new Set(pk.plans.map((p) => p.frequency))];
   const WAY_ICON = [Wrench, Truck, Check];
@@ -50,7 +50,7 @@ export default async function MaintenancePage() {
   const whatsapp = wa(contact.whatsappUrl, MAINTENANCE_WHATSAPP);
 
   return (<div data-layout="full">
-    <JsonLd data={[maintenanceServiceJsonLd(contact.name, pk.plans), faqJsonLd(faq)]} />
+    <JsonLd data={[maintenanceServiceJsonLd(contact.name, pk.plans, locality), faqJsonLd(faq)]} />
 
     {/* ===== 1. Herói: prova curta ===== */}
     <section className="border-b border-st-line bg-st-surface">
@@ -99,7 +99,7 @@ export default async function MaintenancePage() {
     {/* ===== O que é consertado (as peças pelo nome: é o que se busca) ===== */}
     <section aria-labelledby="conserta-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>
       <Head id="conserta-titulo" title={MAINTENANCE_REPAIRS.title} text={MAINTENANCE_REPAIRS.text} />
-      <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <ul className="grid gap-3.5 sm:grid-cols-3">
         {MAINTENANCE_REPAIRS.items.map((r) => (<li key={r.title} className="rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="font-semibold">{r.title}</h3><p className="mt-1 text-sm leading-relaxed text-st-muted">{r.text}</p>
         </li>))}
@@ -139,7 +139,7 @@ export default async function MaintenancePage() {
           <span className="self-start rounded-full bg-st-soft px-3 py-1 text-xs font-bold uppercase tracking-[0.06em] text-st-muted">Quando der defeito</span>
           <h3 className="text-xl font-semibold tracking-tight">Reparo avulso</h3>
           <p className="leading-relaxed text-st-muted">O painel apresentou defeito? Você descreve, a Infinity diagnostica, passa o orçamento e faz o reparo.</p>
-          <ul className="grid gap-2.5 text-[0.95rem]">{["Diagnóstico em poucas horas depois que o painel chega", "Relatório técnico assinado", WARRANTY_TEXT.replace(/\.$/, "")].map((t) =>
+          <ul className="grid gap-2.5 text-[0.95rem]">{[MAINTENANCE_ONSITE, "Diagnóstico em poucas horas depois que o painel chega", "Relatório técnico assinado", WARRANTY_TEXT.replace(/\.$/, "")].map((t) =>
             <li key={t} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}</ul>
           <a href="#solicitar" className="st-btn st-btn-secondary mt-auto self-start">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
         </article>

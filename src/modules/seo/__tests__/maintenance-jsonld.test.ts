@@ -60,7 +60,7 @@ describe("as verdades do dono valem também no TEXTO das páginas (revisão do #
     const { readFileSync } = await import("node:fs");
     const src = ["src/app/(storefront)/manutencao/page.tsx", "src/app/(storefront)/manutencao/trabalhos/[slug]/page.tsx", "config/maintenance-page.ts", "config/maintenance-plans.ts"]
       .map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/className=("[^"]*"|\{`[^`]*`\})/g, "")).join("\n");   // só o texto que vai para a tela (sem comentários nem classes de estilo)
-    expect(src).not.toMatch(/7 dias|certificad|gr[aá]tis|gratuit|m[áa]xim[ao]|com fotos|mais escolhido|\d+ ?%|no local.*reparo avulso/i);
+    expect(src).not.toMatch(/7 dias|certificad|gr[aá]tis|gratuit|m[áa]xim[ao]|com fotos|mais escolhido|\d+ ?%|Grande São Paulo/i);   // conserto no local: confirmado em 29/11, só a cidade (busca-manutencao.test.ts)
     expect(src).toMatch(/depois que o painel chega/);
     expect(src).toMatch(/conforme a lei/);
   });
