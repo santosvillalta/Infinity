@@ -16,10 +16,10 @@ type ServiceLd = Record<string, unknown> & { hasOfferCatalog: { itemListElement:
 type FaqLd = { "@type": string; mainEntity: { name: string; acceptedAnswer: unknown }[] };
 
 describe("JSON-LD da Manutenção", () => {
-  it("Service: tipo, quem presta, Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
+  it("Service: tipo, quem presta, São Paulo e Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
     const j = maintenanceServiceJsonLd("Infinity Technology", D.plans) as unknown as ServiceLd;
     expect(j).toMatchObject({ "@type": "Service", serviceType: "Manutenção de painéis de LED", url: "https://infinityled.com.br/manutencao",
-      provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: { "@type": "Country", name: "Brasil" } });
+      provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: [{ "@type": "City", name: "São Paulo" }, { "@type": "Country", name: "Brasil" }] });
     const names = j.hasOfferCatalog.itemListElement.map((o) => o.itemOffered.name);
     expect(names).toEqual(["Reparo avulso", ...D.plans.map((p) => `Manutenção preventiva — ${p.name}`)]);
     expect(JSON.stringify(j)).not.toMatch(/price|"7 dias"|certificad|gr[aá]tis/i);

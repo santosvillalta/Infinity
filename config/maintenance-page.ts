@@ -7,12 +7,42 @@
  * Os PACOTES da preventiva ficam em `config/maintenance-plans.ts` (padrão) e são editados pelo dono no painel (§11).
  * NÃO entra (sem confirmação ou proibido): "7 dias", "certificado", diagnóstico grátis/pago, atendimento no local no REPARO avulso, % de
  * desconto, prazo de emergência, oficina, endereço, número de clientes, "mais escolhido". Texto novo aqui passa pelo dono.
+ * 29/11/2026 (docs/03-funcionalidades/SEO.md §15): o dono confirmou a base em São Paulo e que faz troca de fonte, troca e configuração
+ * de receiving card, telão de evento, letreiro de LED e painel de outra marca ou comprado em outro lugar. Visita no local fora da
+ * preventiva e cidades: SEM resposta — nada novo sobre isso.
  */
 import type { MaintenancePlansDoc } from "./maintenance-plans";
 
+/** Topo da página: rótulo, título principal (H1) e a pergunta que abre o primeiro parágrafo. */
+export const MAINTENANCE_HEADER = {
+  eyebrow: "Assistência técnica em São Paulo",
+  h1: "Manutenção e conserto de painéis de LED",
+  question: "Painel ou telão de LED com defeito?",
+} as const;
+
+/** Nome do link para a página do serviço (início, trabalhos e categorias de manutenção usam o mesmo). */
+export const MAINTENANCE_LINK_LABEL = "Manutenção de painel de LED";
+
+export const MAINTENANCE_SYMPTOMS_TITLE = "Painel de LED apagado, com linhas ou cores erradas?";
+
+/** "O que a gente conserta" — só o que o dono confirmou ou que um trabalho publicado mostra (trilhas: o caso P3.9). */
+export const MAINTENANCE_REPAIRS = {
+  title: "O que a gente conserta",
+  text: "Telões de evento, painéis e letreiros de LED, inclusive de outra marca ou comprados em outro lugar. A avaliação diz o que o seu precisa.",
+  items: [
+    { title: "Pixels e LEDs apagados", text: "Troca dos LEDs com defeito no módulo." },
+    { title: "Módulos", text: "Troca de módulos com defeito." },
+    { title: "Trilhas e curto na placa", text: "Reconstrução de trilhas danificadas e eliminação de curto-circuito." },
+    { title: "Fonte", text: "Troca da fonte de alimentação." },
+    { title: "Receiving card (placa receptora)", text: "Troca e configuração." },
+  ],
+  shopText: "Prefere trocar a peça você mesmo?",
+  shopLink: "Veja as peças na loja",
+} as const;
+
 export const MAINTENANCE_PROOF = [
   { icon: "award", text: "4 anos com painéis de LED" },
-  { icon: "globe", text: "Atendemos todas as cidades, conforme a agenda" },
+  { icon: "globe", text: "Base em São Paulo; atendemos todas as cidades, conforme a agenda" },
   { icon: "truck", text: "Buscamos o painel — frete à parte" },
 ] as const;
 
@@ -45,12 +75,14 @@ export const WARRANTY_TEXT = "90 dias de garantia no serviço, conforme a lei.";
  * 6 acima do TITLE_MAX de 60 do restante da loja — decisão consciente, travada por teste (a revisão do #204 pegou 88 renderizados).
  * Descrição (até 155 caracteres): só fatos que a própria página afirma — relatório técnico e 90 dias de garantia NO SERVIÇO (nunca "garantia" solta nem "diagnóstico rápido":
  * o prazo confirmado é "poucas horas DEPOIS que o painel chega"). Sem "no local", prazo de reparo, preço nem "7 dias".
+ * 29/11/2026: "com garantia" deu lugar a "em São Paulo" no título (mesmas 66 letras; o Google corta perto de 60 e "São Paulo" aparece inteiro); a garantia segue na
+ * descrição e na página. Era: "… com garantia | Infinity LED".
  */
 export const MAINTENANCE_SEO = {
-  title: "Manutenção e conserto de painel de LED com garantia | Infinity LED",
+  title: "Manutenção e conserto de painel de LED em São Paulo | Infinity LED",
   /** Título ABSOLUTO: já termina em "| Infinity LED"; sem isso o modelo do layout acrescentaria a marca de novo (" | {storeDefaults.name}"). */
   absoluteTitle: true as boolean,
-  description: "Conserto e manutenção de painel e telão de LED: pontos apagados, cores erradas, linhas e módulos. Relatório técnico e 90 dias de garantia no serviço.",
+  description: "Conserto de painel e telão de LED em São Paulo: pontos apagados, linhas, cores erradas. Relatório técnico e 90 dias de garantia no serviço.",
 } as const;
 
 /** Mensagens prontas do WhatsApp (sem dado pessoal: o cliente escreve o resto). */
@@ -72,7 +104,10 @@ export function maintenanceFaq(plans: Pick<MaintenancePlansDoc, "plans" | "ways"
     ? `${names.length === 1 ? "É o pacote" : `São ${names.length} pacotes —`} ${and(names)}${names.length === 1 ? "" : " —"}, com ${or(freqs)}${plans.ways.length ? `, ${or(plans.ways.map((w) => w.title.toLowerCase()))}` : ""}, e relatório técnico assinado. O preço é sob consulta: peça a proposta pelo WhatsApp.`
     : "É um acompanhamento programado do seu painel. Fale com a Infinity pelo WhatsApp para montar o plano.";
   return [
-    { q: "Vocês atendem a minha cidade?", a: "Sim. A Infinity atende todas as cidades, conforme a disponibilidade da agenda. Conte onde está o painel quando pedir o orçamento." },
+    { q: "Vocês atendem a minha cidade?", a: "Sim. A base é em São Paulo (SP), e a Infinity atende todas as cidades, conforme a disponibilidade da agenda. Conte onde está o painel quando pedir o orçamento." },
+    { q: "Vocês consertam telão e letreiro de LED?", a: "Sim. A Infinity conserta telão de evento e letreiro de LED, inclusive painéis de outra marca ou comprados em outro lugar." },
+    { q: "Vocês trocam fonte e receiving card?", a: "Sim: troca de fonte e troca ou configuração de receiving card, a placa receptora do painel." },
+    { q: "Quero consertar eu mesmo. Vocês vendem a peça?", a: "Sim. A loja vende peças para painel de LED, como pixels, placas receptoras e fontes." },
     { q: "Preciso levar o painel?", a: "Você pode levar ou enviar. Se preferir, a Infinity busca o painel; nesse caso o frete é por sua conta e é combinado antes. Na manutenção preventiva, as formas de atendimento estão na seção dos pacotes." },
     { q: "Quanto tempo demora?", a: "O diagnóstico sai em poucas horas depois que o painel chega. O prazo do reparo depende da quantidade de serviço e vem no orçamento." },
     { q: "Tem garantia?", a: `Sim: ${WARRANTY_TEXT}` },

@@ -55,11 +55,24 @@ export const PORTFOLIO_TEXT: Record<"maintenance" | "service", PortfolioKindText
 };
 export const kindText = (k: { maintenance: boolean } | null | undefined): PortfolioKindText => PORTFOLIO_TEXT[k?.maintenance === false ? "service" : "maintenance"];
 
+/**
+ * Título e descrição de um trabalho para o Google (SEO.md §15). Conserto e manutenção levam o nome do serviço, que é o que as pessoas
+ * buscam; instalação e outros tipos continuam "antes e depois" (não são conserto). Só texto que o dono escreveu no trabalho.
+ */
+export function portfolioCaseSeo(c: { panelType: string; problem: string; solution: string; kind: { code: string; name: string; maintenance: boolean } }) {
+  if (c.kind.maintenance) {
+    const service = c.kind.code === PORTFOLIO_DEFAULT_KIND ? "reparo de painel de LED" : "manutenção de painel de LED";
+    return { title: `${c.panelType} — ${service}`, description: `${service.charAt(0).toUpperCase()}${service.slice(1)}: ${c.problem} ${c.solution}` };
+  }
+  const t = kindText(c.kind);
+  return { title: `${c.panelType} — antes e depois`, description: `${c.kind.name}. ${t.problemShort}: ${c.problem} ${t.solutionShort}: ${c.solution}` };
+}
+
 /** Página pública `/trabalhos` (SEO pelo `pageMetadata`; título ABSOLUTO para não passar de 60 com o nome da loja). */
 export const PORTFOLIO_PAGE = {
   title: "Trabalhos: instalação e manutenção de painéis de LED",
   absoluteTitle: true as boolean,
-  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, com fotos e vídeos de cada serviço.",
+  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, de São Paulo, com fotos e vídeos de cada serviço.",
   heading: "Trabalhos da Infinity",
   lead: "Antes e depois de cada serviço: tipo de painel, o que o cliente precisava e o que foi feito.",
 } as const;

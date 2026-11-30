@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { ArrowRight, Cable, ClipboardCheck, Cpu, LayoutGrid, Lightbulb, MessageCircle, Package, PackageSearch, Plug, ReceiptText, Router, ScanSearch, Wrench, Zap } from "lucide-react";
 import { searchExamples, storefrontHome } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
+import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalog.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
@@ -147,6 +148,7 @@ export default async function HomePage() {
                 : <span role="link" aria-disabled="true" className="st-btn st-btn-outline-light w-full cursor-not-allowed opacity-55 sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp em breve</span>}
             </div>
             <p className="mt-4 text-sm text-[var(--st-band-muted)]">Você descreve o problema e recebe um aviso por e-mail quando o orçamento estiver pronto, com os valores no site.</p>
+            <Link href="/manutencao" className="ui-link mt-1 inline-flex min-h-11 items-center text-sm font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link>
           </div>
           <LedPanelArt id="arte-manutencao" diagnostic className="mx-auto w-full max-w-md lg:max-w-none" />
         </div>

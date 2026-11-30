@@ -10,8 +10,8 @@ import { PortfolioVideo } from "@/components/store/portfolio-video";
 import { SafeImg } from "@/components/store/safe-img";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { portfolioCaseView } from "@/components/store/home-content";
-import { MAINTENANCE_WHATSAPP } from "@config/maintenance-page";
-import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES } from "@config/portfolio";
+import { MAINTENANCE_LINK_LABEL, MAINTENANCE_WHATSAPP } from "@config/maintenance-page";
+import { kindText, PORTFOLIO_PHASE_LABEL, PORTFOLIO_PHASES, portfolioCaseSeo } from "@config/portfolio";
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 type Props = { params: Promise<{ slug: string }> };
@@ -21,8 +21,7 @@ export async function generateMetadata({ params }: Props) {
   const c = await getPublishedCase((await params).slug);
   if (!c) return { title: "Trabalho não encontrado", robots: { index: false, follow: false } };
   const cover = c.media.find((m) => m.phase === "after" && !m.video) ?? c.media.find((m) => !m.video);
-  return pageMetadata({ title: `${c.panelType} — antes e depois`, path: `/manutencao/trabalhos/${c.slug}`, index: true,
-    description: `${c.kind.name}. ${kindText(c.kind).problemShort}: ${c.problem} ${kindText(c.kind).solutionShort}: ${c.solution}`,
+  return pageMetadata({ ...portfolioCaseSeo(c), path: `/manutencao/trabalhos/${c.slug}`, index: true,
     ...(cover ? { images: [{ url: cover.src, alt: cover.alt }] } : {}) });
 }
 
@@ -71,7 +70,8 @@ export default async function PortfolioCasePage({ params }: Props) {
     </div>
     <section aria-labelledby="cta-titulo" className="mt-10 grid gap-4 rounded-[1.25rem] border border-st-line bg-st-surface p-6 sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
       <div><h2 id="cta-titulo" className="text-xl font-semibold tracking-tight">Seu painel está assim?</h2>
-        <p className="mt-1 text-st-muted">Conte o que está vendo e mande fotos. A Infinity responde em minutos ou poucas horas.</p></div>
+        <p className="mt-1 text-st-muted">Conte o que está vendo e mande fotos. A Infinity responde em minutos ou poucas horas.</p>
+        <Link href="/manutencao" className="ui-link mt-1 inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link></div>
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link href="/manutencao#solicitar" className="st-btn st-btn-primary">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
         {contact.whatsappUrl && <a href={`${contact.whatsappUrl}?text=${encodeURIComponent(MAINTENANCE_WHATSAPP)}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary">

@@ -190,3 +190,23 @@ Aprovado pelo dono ("sim, pode aplicar", via Coordenação 10).
 - **Texto da página e JSON-LD:** o rótulo acima do H1 passa a "Conserto e assistência técnica"; a descrição do `Service` (JSON-LD) passa a "Conserto e manutenção de painéis e telões de LED, com assistência técnica…". O H1, o `serviceType` e o resto não mudam.
 - **`/manutencao/trabalhos`** (sem slug) era 404: agora redireciona **308 permanente** para `/trabalhos` (a lista pública, link do breadcrumb dos trabalhos). Fora do sitemap. Dado do painel (título "P3.9" com endereço "p5-0") não foi tocado: o endereço indexado fica.
 - **Impacto e rollback:** só `<head>`, JSON-LD, um rótulo e uma rota de redirecionamento; sem migration, sem dado, sem dinheiro/acesso. Reverter o commit volta ao título anterior e ao 404.
+
+## 15. Busca por manutenção: São Paulo, telão e o que é consertado (Arq 43, 29/11/2026)
+
+Pedido do dono: aparecer também para quem busca **manutenção/conserto** de painel de LED. Proposta aprovada por ele em 29/11 ("sim aos ajustes, pode escrever São Paulo"). Medição de antes (site no ar): `/manutencao` não dizia "São Paulo" nem "telão" no texto; categorias de insumos/kits sem texto; título do trabalho de conserto sem "reparo"/"LED"; links para o serviço sem o nome do serviço. Antes/depois em `coordenacao\portfolio\2026-11-29-seo-manutencao`.
+
+**Confirmado pelo dono (29/11, pela coordenação):** base em São Paulo; faz troca de **fonte**, troca e configuração de **receiving card**, **telão de evento**, **letreiro de LED** e painel **de outra marca ou comprado em outro lugar**; o trabalho da esfera foi no **Museu do Amanhã e no Rock in Rio**; pode citar Coca-Cola e Nestlé; já tem Perfil da Empresa no Google.
+
+**Sem resposta (nada novo publicado sobre isso):** (1) visita no local fora da preventiva e cidades; (2) reconfirmação de prazo/garantia/experiência/busca — o que já está publicado fica como está. **Pendência aberta:** Sobre e Garantia (painel) dizem que a manutenção pode ser "com visita no local", e a `/manutencao` só oferece visita na preventiva; alinhar quando o dono responder.
+
+**O que muda**
+- `/manutencao`: título "Manutenção e conserto de painel de LED em São Paulo | Infinity LED" (66, o mesmo teto travado por teste; "com garantia" saiu do título e **a garantia segue na descrição** e na página); descrição (139) com "telão" e "São Paulo"; rótulo, H1, primeira frase, etiqueta "Base em São Paulo; atendemos todas as cidades, conforme a agenda"; título da seção de sintomas; seção nova **"O que a gente conserta"**; 4 perguntas ajustadas/novas (a mesma lista vira o `FAQPage`).
+- `Service` (JSON-LD): `areaServed` passa a ser a cidade da base (`seoBusiness.locality`) **e** Brasil; descrição cita São Paulo.
+- Trabalhos: título do tipo Reparo/manutenção ganha "reparo/manutenção de painel de LED" (instalação continua "antes e depois"); descrição sem o "Reparo. Problema:" repetido; link "Manutenção de painel de LED" no caso, em `/trabalhos` e na página inicial.
+- Categorias `insumos-manutencao` e `kits-manutencao`: texto curto **abaixo** dos produtos (não no topo: no celular o foco são os produtos, pedido do dono de 19/11) com link para o serviço, e descrição própria no Google. Se o banco tiver `description`/`seoDescription`, ela vence o padrão do código (`config/category-service.ts`); a frase com o link aparece de qualquer forma.
+
+**Fora de propósito:** `BreadcrumbList` na `/manutencao` (a proposta citava; **não** entrou porque a página não desenha trilha — r195 M1, §12); página/JSON-LD/feed de **produto** (Merchant Center em análise); páginas por cidade; `sameAs` com o Perfil da Empresa (falta o link); medição de pedido de manutenção para anúncios.
+
+**Impacto:** só texto, `<head>`, JSON-LD de serviço e links em páginas públicas. Sem migration, sem escrita no banco, sem preço, estoque, pedido, pagamento, acesso ou dado pessoal; sem risco novo. Textos de Sobre, Garantia e dos Trabalhos são do painel e **não** são alterados pelo PR (o texto do caso do globo é entregue pronto para o dono colar). O Google pode levar semanas para reler e pode reescrever título e resumo; posição não é garantida.
+
+**Rollback:** `git revert` do merge e novo deploy; volta exatamente ao texto anterior. Nada para desfazer no banco.

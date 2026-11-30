@@ -13,7 +13,8 @@ import { MaintenanceWizard } from "@/components/store/maintenance/maintenance-wi
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 import {
-  maintenanceFaq, MAINTENANCE_PROOF, MAINTENANCE_SEGMENTS, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
+  maintenanceFaq, MAINTENANCE_HEADER, MAINTENANCE_PROOF, MAINTENANCE_REPAIRS, MAINTENANCE_SEGMENTS, MAINTENANCE_SEO, MAINTENANCE_STEPS, MAINTENANCE_SYMPTOMS, MAINTENANCE_SYMPTOMS_TITLE,
+  MAINTENANCE_WHATSAPP, planMessage, WARRANTY_TEXT,
 } from "@config/maintenance-page";
 
 // Título e descrição de SEO: `MAINTENANCE_SEO` (config/maintenance-page.ts), a mesma fonte dos testes.
@@ -55,9 +56,9 @@ export default async function MaintenancePage() {
     <section className="border-b border-st-line bg-st-surface">
       <div className={`${CONTAINER} grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.05fr_1fr] lg:py-16`}>
         <div>
-          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Wrench className="h-3.5 w-3.5" aria-hidden />Conserto e assistência técnica</p>
-          <h1 className="mt-3 text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl">Manutenção de painéis de LED</h1>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed text-st-muted">Você conta o que está vendo, manda fotos e a Infinity responde em minutos ou poucas horas.
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Wrench className="h-3.5 w-3.5" aria-hidden />{MAINTENANCE_HEADER.eyebrow}</p>
+          <h1 className="mt-3 text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl">{MAINTENANCE_HEADER.h1}</h1>
+          <p className="mt-4 max-w-xl text-lg leading-relaxed text-st-muted"><strong className="font-semibold text-st-ink">{MAINTENANCE_HEADER.question}</strong> Você conta o que está vendo, manda fotos e a Infinity responde em minutos ou poucas horas.
             Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e {WARRANTY_TEXT.charAt(0).toLowerCase() + WARRANTY_TEXT.slice(1)}</p>
           <ul className="mt-5 flex flex-wrap gap-2" aria-label="Por que a Infinity">
             {MAINTENANCE_PROOF.map((p) => { const I = ICON[p.icon]; return (
@@ -83,7 +84,7 @@ export default async function MaintenancePage() {
 
     {/* ===== 2. Sintomas ===== */}
     <section aria-labelledby="sintomas-titulo" className={`${CONTAINER} py-14 md:py-20`}>
-      <Head id="sintomas-titulo" title="O que você está vendo no painel?" text="Não precisa saber o nome do defeito. Se parece com algum destes, a Infinity avalia." />
+      <Head id="sintomas-titulo" title={MAINTENANCE_SYMPTOMS_TITLE} text="Não precisa saber o nome do defeito. Se parece com algum destes, a Infinity avalia." />
       <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {MAINTENANCE_SYMPTOMS.map((s) => (<li key={s.title} className="flex overflow-hidden rounded-2xl border border-st-line bg-st-surface max-sm:flex-row sm:flex-col">
           <SymptomArt kind={s.art} className="w-[36%] shrink-0 bg-[#0c0d10] sm:aspect-[2/1] sm:w-full" />
@@ -93,6 +94,17 @@ export default async function MaintenancePage() {
           </div>
         </li>))}
       </ul>
+    </section>
+
+    {/* ===== O que é consertado (as peças pelo nome: é o que se busca) ===== */}
+    <section aria-labelledby="conserta-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>
+      <Head id="conserta-titulo" title={MAINTENANCE_REPAIRS.title} text={MAINTENANCE_REPAIRS.text} />
+      <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {MAINTENANCE_REPAIRS.items.map((r) => (<li key={r.title} className="rounded-2xl border border-st-line bg-st-surface p-5">
+          <h3 className="font-semibold">{r.title}</h3><p className="mt-1 text-sm leading-relaxed text-st-muted">{r.text}</p>
+        </li>))}
+      </ul>
+      <p className="mt-4 text-st-muted">{MAINTENANCE_REPAIRS.shopText} <Link href="/c" className="ui-link inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_REPAIRS.shopLink}</Link></p>
     </section>
 
     {/* ===== 3. Para quem é ===== */}

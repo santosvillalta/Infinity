@@ -11,6 +11,7 @@
 import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
 import { seoBusiness, type SeoBusiness } from "@config/seo-business";
+import { categoryServiceText } from "@config/category-service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
@@ -262,7 +263,8 @@ async function categoryFallbackDescription(c: { name: string; slug: string }, st
 export async function categoryMetadata(c: { name: string; slug: string; description: string | null; seoTitle: string | null; seoDescription: string | null }): Promise<Metadata> {
   const { name: storeName } = await storeContact();
   const title = c.seoTitle ?? c.name;
-  const description = clamp(c.seoDescription ?? c.description, 160) ?? (await categoryFallbackDescription(c, storeName));
+  // categoria de manutenção sem texto no banco: o padrão de `config/category-service.ts` (o banco sempre vence)
+  const description = clamp(c.seoDescription ?? c.description, 160) ?? categoryServiceText(c.slug)?.description ?? (await categoryFallbackDescription(c, storeName));
   const canonical = absoluteUrl(categoryPath(c.slug));
   return {
     title, ...(description ? { description } : {}),
@@ -439,15 +441,17 @@ export async function organizationJsonLd(biz: SeoBusiness = seoBusiness): Promis
 }
 
 /**
- * Página /manutencao (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6): `Service` com quem presta, Brasil (todas as cidades,
- * conforme a agenda — D-2b), o reparo avulso e os pacotes ATIVOS da preventiva (os que o dono salvou no painel, §11). SEM preço (sob consulta) e só com o que o dono confirmou.
+ * Página /manutencao (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.6): `Service` com quem presta, a cidade da base
+ * (`seoBusiness.locality`, SEO.md §15) e o Brasil (todas as cidades, conforme a agenda — D-2b), o reparo avulso e os pacotes ATIVOS da
+ * preventiva (os que o dono salvou no painel, §11). SEM preço (sob consulta) e só com o que o dono confirmou.
  */
 export function maintenanceServiceJsonLd(storeName: string, plans: readonly MaintenancePlan[]): Json {
   const offer = (name: string, description: string) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name, description } });
   return {
     "@context": "https://schema.org", "@type": "Service", serviceType: "Manutenção de painéis de LED", name: "Manutenção de painéis de LED",
-    url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", "@id": organizationId(), name: storeName, url: absoluteUrl("/") }, areaServed: { "@type": "Country", name: "Brasil" },
-    description: "Conserto e manutenção de painéis e telões de LED, com assistência técnica para qualquer negócio, em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
+    url: absoluteUrl("/manutencao"), provider: { "@type": "Organization", "@id": organizationId(), name: storeName, url: absoluteUrl("/") },
+    areaServed: [...(seoBusiness.locality ? [{ "@type": "City", name: seoBusiness.locality }] : []), { "@type": "Country", name: "Brasil" }],
+    description: "Conserto e manutenção de painéis e telões de LED, com assistência técnica para qualquer negócio: base em São Paulo e atendimento em todas as cidades conforme a disponibilidade da agenda. Diagnóstico em poucas horas depois que o painel chega, com relatório técnico assinado.",
     hasOfferCatalog: { "@type": "OfferCatalog", name: "Manutenção de painéis de LED", itemListElement: [
       offer("Reparo avulso", "Diagnóstico em poucas horas depois que o painel chega, relatório técnico assinado e reparo com garantia conforme a lei."),
       ...plans.map((p) => offer(`Manutenção preventiva — ${p.name}`, `${[p.frequency, ...p.items].join("; ")}. ${p.audience}`)),
