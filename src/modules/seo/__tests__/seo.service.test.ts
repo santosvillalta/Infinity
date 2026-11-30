@@ -317,7 +317,7 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     expect(MAINTENANCE_SEO.description).toBe("Conserto de painel e telão de LED em São Paulo: pontos apagados, linhas, cores erradas. Relatório técnico e 90 dias de garantia no serviço.");
     expect(MAINTENANCE_SEO.title).not.toMatch(/Infinity/);   // r240: sem a marca para caber em 60 (o Google mostra o nome do site à parte)
   });
-  it("nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, \"7 dias\", certificado", async () => {
+  it("o título e a descrição do Google não citam visita (o conserto no local é só na cidade de São Paulo e fica na página), prazo de reparo, preço, \"7 dias\" nem certificado", async () => {
     const m = await meta();
     expect(JSON.stringify([m.title, m.description])).not.toMatch(/no local|presencial|visita|R\$|\d+ dias de (devolu|troca)|certificad|gr[aá]tis|24 ?h|emerg/i);
   });

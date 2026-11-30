@@ -26,13 +26,15 @@ export const MAINTENANCE_LINK_LABEL = "Manutenção de painel de LED";
 export const MAINTENANCE_SYMPTOMS_TITLE = "Painel de LED apagado, com linhas ou cores erradas?";
 
 /**
- * "O que a gente conserta" — só o que o dono confirmou (fonte, receiving card) ou que um trabalho publicado mostra (trilhas: o caso P3.9).
- * Cartões de pixel/LED e de módulo saíram na r240 (M1): o texto já publicado só os cita nos pacotes da preventiva; voltam com o "sim" do dono.
+ * "O que a gente conserta" — só o que o dono confirmou (pixel/LED e módulo em 30/11; fonte e receiving card em 29/11) ou que um trabalho
+ * publicado mostra (trilhas: o caso P3.9).
  */
 export const MAINTENANCE_REPAIRS = {
   title: "O que a gente conserta",
   text: "Telões de evento, painéis e letreiros de LED, inclusive de outra marca ou comprados em outro lugar. A avaliação diz o que o seu precisa.",
   items: [
+    { title: "Pixels e LEDs apagados", text: "Troca dos LEDs com defeito no módulo." },
+    { title: "Módulos", text: "Troca de módulos com defeito." },
     { title: "Trilhas e curto na placa", text: "Reconstrução de trilhas danificadas e eliminação de curto-circuito." },
     { title: "Fonte", text: "Troca da fonte de alimentação." },
     { title: "Receiving card (placa receptora)", text: "Troca e configuração." },
@@ -79,7 +81,8 @@ export const WARRANTY_TEXT = "90 dias de garantia no serviço, conforme a lei.";
  * "em todas as cidades, conforme a agenda" (continua na página, na prova social). Título ABSOLUTO (a marca já está nele; sem o sufixo do layout) com 66 caracteres:
  * 6 acima do TITLE_MAX de 60 do restante da loja — decisão consciente, travada por teste (a revisão do #204 pegou 88 renderizados).
  * Descrição (até 155 caracteres): só fatos que a própria página afirma — relatório técnico e 90 dias de garantia NO SERVIÇO (nunca "garantia" solta nem "diagnóstico rápido":
- * o prazo confirmado é "poucas horas DEPOIS que o painel chega"). Sem "no local", prazo de reparo, preço nem "7 dias".
+ * o prazo confirmado é "poucas horas DEPOIS que o painel chega"). Título e descrição não citam a visita (o conserto no local, só na cidade de
+ * São Paulo, é dito na PÁGINA), nem prazo de reparo, preço ou "7 dias".
  * 29/11/2026: "com garantia" deu lugar a "em São Paulo" no título (mesmas 66 letras; o Google corta perto de 60 e "São Paulo" aparece inteiro); a garantia segue na
  * descrição e na página. Era: "… com garantia | Infinity LED".
  * r240: o título saiu SEM " | Infinity LED" (51 caracteres): com a marca eram 66 e o Google cortava; o nome do site ele mostra à parte.

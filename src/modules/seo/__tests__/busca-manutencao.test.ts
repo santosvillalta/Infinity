@@ -31,8 +31,8 @@ describe("/manutencao — as palavras que as pessoas buscam", () => {
   });
   it("o que é consertado, só o confirmado: fonte, receiving card, telão, letreiro e painel de outra marca ou de outro lugar", () => {
     const repairs = JSON.stringify(MAINTENANCE_REPAIRS);
-    expect(MAINTENANCE_REPAIRS.items.map((i) => i.title)).toEqual(["Trilhas e curto na placa", "Fonte", "Receiving card (placa receptora)"]);   // r240 M1: pixel/módulo esperam o dono
-    for (const re of [/trilhas/i, /fonte/i, /receiving card/i, /configuração/i, /telão|telões/i, /letreiro/i, /outra marca/i, /outro lugar/i]) expect(repairs).toMatch(re);
+    expect(MAINTENANCE_REPAIRS.items.map((i) => i.title)).toEqual(["Pixels e LEDs apagados", "Módulos", "Trilhas e curto na placa", "Fonte", "Receiving card (placa receptora)"]);   // pixel/LED e módulo: "sim" do dono em 30/11
+    for (const re of [/pixels|LEDs/i, /módulos/i, /trilhas/i, /fonte/i, /receiving card/i, /configuração/i, /telão|telões/i, /letreiro/i, /outra marca/i, /outro lugar/i]) expect(repairs).toMatch(re);
     const answers = faq.map((f) => `${f.q} ${f.a}`).join("\n");
     expect(answers).toMatch(/telão[\s\S]*letreiro/i);
     expect(answers).toMatch(/fonte[\s\S]*receiving card/i);
