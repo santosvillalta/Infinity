@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, PackageSearch, Search, Wrench, X } from "lucide-react";
 import { searchExamples } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
+import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
+import { categoryServiceText } from "@config/category-service";
 import { activeFilterCount, catalogHref, type CatalogQuery } from "@/modules/catalog/catalog.query";
 import type { CatalogFacets, PublicCard, PublicSearchMeta } from "@/modules/catalog/catalog.service";
 import { TileGrid } from "../product-tile";
@@ -35,6 +37,8 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
   const countText = demoItems ? "Nenhum produto publicado ainda" : `${total} ${total === 1 ? "produto" : "produtos"}`;
   // Busca: no catálogo geral vai para /buscar; dentro da categoria busca nela mesma. Filtros atuais vão junto.
   const searchAction = mode === "category" ? basePath : "/buscar";
+  // categorias de manutenção: texto e link do serviço ABAIXO dos produtos (no celular o foco são os produtos — SEO.md §15)
+  const service = mode === "category" && category ? categoryServiceText(category.slug) : null;
 
   return (<div data-layout="full" className={`${CONTAINER} pb-6 pt-6 md:pt-8`}>
     {/* ===== Cabeçalho ===== */}
@@ -94,6 +98,8 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
 
       {!empty && total > pageSize && <Pagination basePath={basePath} state={state} page={page} pages={Math.ceil(total / pageSize)} />}
       {!empty && <HelpBand />}
+      {service && <p className="mt-6 max-w-2xl text-sm leading-relaxed text-st-muted">{service.note}{" "}
+        <Link href="/manutencao" className="ui-link inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link></p>}
     </FiltersShell>
   </div>);
 }

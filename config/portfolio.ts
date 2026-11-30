@@ -59,7 +59,7 @@ export const kindText = (k: { maintenance: boolean } | null | undefined): Portfo
 export const PORTFOLIO_PAGE = {
   title: "Trabalhos: instalação e manutenção de painéis de LED",
   absoluteTitle: true as boolean,
-  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, com fotos e vídeos de cada serviço.",
+  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, de São Paulo, com fotos e vídeos de cada serviço.",
   heading: "Trabalhos da Infinity",
   lead: "Antes e depois de cada serviço: tipo de painel, o que o cliente precisava e o que foi feito.",
 } as const;

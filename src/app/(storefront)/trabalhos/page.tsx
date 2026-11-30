@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/store/json-ld";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
+import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { PORTFOLIO_PAGE } from "@config/portfolio";
 
 /**
@@ -39,6 +40,7 @@ export default async function PortfolioPage({ searchParams }: Props) {
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">Portfólio</p>
       <h1 className="mt-2 text-balance text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">{PORTFOLIO_PAGE.heading}</h1>
       <p className="mt-3 leading-relaxed text-st-muted">{PORTFOLIO_PAGE.lead}</p>
+      <Link href="/manutencao" className="ui-link mt-1 inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_LINK_LABEL} em São Paulo</Link>
     </header>
 
     {kinds.length > 1 && <nav aria-label="Filtrar por tipo de serviço" className="-mx-4 mt-7 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">

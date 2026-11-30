@@ -312,10 +312,10 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
     expect(MAINTENANCE_SYMPTOMS.map((x) => x.title.toLowerCase()).join("|")).toMatch(/pontos ou partes apagadas.*cores desbotadas ou erradas.*linhas/);
     expect(MAINTENANCE_PROOF.some((p) => p.text === "Atendemos todas as cidades, conforme a agenda")).toBe(true);   // a cobertura segue na página
   });
-  it("SEO 17/11/2026: o título e a descrição levam os termos buscados (conserto, telão de LED) sem a marca duplicada", async () => {
-    expect(MAINTENANCE_SEO.title).toBe("Manutenção e conserto de painel de LED com garantia | Infinity LED");
-    expect(MAINTENANCE_SEO.description).toBe("Conserto e manutenção de painel e telão de LED: pontos apagados, cores erradas, linhas e módulos. Relatório técnico e 90 dias de garantia no serviço.");
-    expect(MAINTENANCE_SEO.title.match(/Infinity LED/g)).toHaveLength(1);
+  it("SEO 17 e 29/11/2026: o título e a descrição levam os termos buscados (conserto, telão de LED, São Paulo) sem a marca duplicada", async () => {
+    expect(MAINTENANCE_SEO.title).toBe("Manutenção e conserto de painel de LED em São Paulo");
+    expect(MAINTENANCE_SEO.description).toBe("Conserto de painel e telão de LED em São Paulo: pontos apagados, linhas, cores erradas. Relatório técnico e 90 dias de garantia no serviço.");
+    expect(MAINTENANCE_SEO.title).not.toMatch(/Infinity/);   // r240: sem a marca para caber em 60 (o Google mostra o nome do site à parte)
   });
   it("nada que o dono ainda não confirmou: visita no local no reparo avulso, prazo de reparo, preço, \"7 dias\", certificado", async () => {
     const m = await meta();
@@ -327,9 +327,9 @@ describe("página de Manutenção — metadados gerados (PR-M2)", () => {
   });
   it("A1 (r204): o título RENDERIZADO tem até 60 caracteres — absoluto, sem o sufixo da loja que o modelo do layout acrescentaria", async () => {
     const m = await meta();
-    expect(m.title).toEqual({ absolute: "Manutenção e conserto de painel de LED com garantia | Infinity LED" });
+    expect(m.title).toEqual({ absolute: "Manutenção e conserto de painel de LED em São Paulo" });
     const rendered = (m.title as { absolute: string }).absolute;
-    expect(rendered.length).toBeLessThanOrEqual(66);       // 17/11/2026: texto aprovado pelo dono, 6 acima do TITLE_MAX (60) da loja — teto fixo para não crescer mais (era 88 antes do #204)
+    expect(rendered.length).toBeLessThanOrEqual(60);       // r240: voltou ao TITLE_MAX da loja (eram 66 desde 17/11; 88 antes do #204)
     expect((m.openGraph as { title: string }).title).toBe(rendered);                     // o compartilhamento também sem sufixo
     expect((m.twitter as { title: string }).title).toBe(rendered);
     // sem o absoluteTitle o layout renderizaria "<título> | Infinity Technology" — foi exatamente o erro das 88 letras

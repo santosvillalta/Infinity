@@ -14,7 +14,7 @@ test.describe("manutenção — desktop", () => {
 
   test("A) cliente leigo: categoria → sintomas (vários) → remover → voltar/avançar mantém tudo → revisão → enviado", async ({ page }) => {
     await page.goto("/manutencao");
-    await expect(page.getByRole("heading", { level: 1, name: "Manutenção de painéis de LED" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Manutenção e conserto de painéis de LED" })).toBeVisible();
     await page.getByRole("button", { name: /Parte apagada ou sem imagem/ }).click();
     await page.getByRole("checkbox", { name: "Parte do painel apagada", exact: true }).check();
     await page.getByRole("button", { name: /Imagem piscando ou instável/ }).click();

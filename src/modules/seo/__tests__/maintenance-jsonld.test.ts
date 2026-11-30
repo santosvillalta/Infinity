@@ -16,10 +16,10 @@ type ServiceLd = Record<string, unknown> & { hasOfferCatalog: { itemListElement:
 type FaqLd = { "@type": string; mainEntity: { name: string; acceptedAnswer: unknown }[] };
 
 describe("JSON-LD da Manutenção", () => {
-  it("Service: tipo, quem presta, Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
+  it("Service: tipo, quem presta, São Paulo e Brasil, as duas modalidades e os 3 pacotes — SEM preço", () => {
     const j = maintenanceServiceJsonLd("Infinity Technology", D.plans) as unknown as ServiceLd;
     expect(j).toMatchObject({ "@type": "Service", serviceType: "Manutenção de painéis de LED", url: "https://infinityled.com.br/manutencao",
-      provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: { "@type": "Country", name: "Brasil" } });
+      provider: { "@type": "Organization", name: "Infinity Technology", url: "https://infinityled.com.br/" }, areaServed: [{ "@type": "City", name: "São Paulo" }, { "@type": "Country", name: "Brasil" }] });
     const names = j.hasOfferCatalog.itemListElement.map((o) => o.itemOffered.name);
     expect(names).toEqual(["Reparo avulso", ...D.plans.map((p) => `Manutenção preventiva — ${p.name}`)]);
     expect(JSON.stringify(j)).not.toMatch(/price|"7 dias"|certificad|gr[aá]tis/i);
@@ -60,7 +60,7 @@ describe("as verdades do dono valem também no TEXTO das páginas (revisão do #
     const { readFileSync } = await import("node:fs");
     const src = ["src/app/(storefront)/manutencao/page.tsx", "src/app/(storefront)/manutencao/trabalhos/[slug]/page.tsx", "config/maintenance-page.ts", "config/maintenance-plans.ts"]
       .map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/className=("[^"]*"|\{`[^`]*`\})/g, "")).join("\n");   // só o texto que vai para a tela (sem comentários nem classes de estilo)
-    expect(src).not.toMatch(/7 dias|certificad|gr[aá]tis|gratuit|m[áa]xim[ao]|com fotos|mais escolhido|\d+ ?%|no local.*reparo avulso/i);
+    expect(src).not.toMatch(/7 dias|certificad|gr[aá]tis|gratuit|m[áa]xim[ao]|com fotos|mais escolhido|\d+ ?%|Grande São Paulo/i);   // conserto no local: confirmado em 29/11, só a cidade (busca-manutencao.test.ts)
     expect(src).toMatch(/depois que o painel chega/);
     expect(src).toMatch(/conforme a lei/);
   });

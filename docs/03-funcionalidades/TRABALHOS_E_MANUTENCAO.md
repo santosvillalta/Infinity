@@ -377,6 +377,10 @@ contrato" e "prioridade no atendimento". "Não inclui: peças (orçadas à parte
 Garantia: 90 dias conforme a lei. Na Fase 2 os pacotes ficam numa lista única em `config/` (texto da página, mensagem do WhatsApp e
 `hasOfferCatalog` do JSON-LD saem dela; sem preço no JSON-LD).
 
+### 8.3 Respostas do dono (29/11, pela coordenação)
+
+Base em **São Paulo** (pode escrever). Faz: troca de **fonte**, troca e configuração de **receiving card**, **telão de evento**, **letreiro de LED** e painel **de outra marca ou comprado em outro lugar**. O trabalho da esfera foi no **Museu do Amanhã e no Rock in Rio**; pode citar **Coca-Cola e Nestlé**. Tem **Perfil da Empresa no Google**. **2ª rodada:** **vai até o local consertar**, na **cidade de São Paulo** (só a capital); prazo, 90 dias de garantia no serviço, 4 anos e busca com frete continuam valendo. Isto resolve o D-11 (§8.1) para o conserto. Efeito no site: [`SEO.md`](SEO.md) §15.
+
 ## 9. PR 1 — dados, serviço, envio seguro e tela no painel (a loja não muda)
 
 O dono aprovou as prévias ("prévia sim", 24/10). Este PR entrega o §2 a §5.2; a loja (§5.3 a §5.6) é o PR 2.
