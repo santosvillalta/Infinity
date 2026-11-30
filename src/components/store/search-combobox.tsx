@@ -1,4 +1,5 @@
 "use client";
+import { photoVariantUrl } from "./photo-srcset";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Search, Tag } from "lucide-react";
@@ -92,7 +93,7 @@ export function SearchCombobox({ inputId, className }: { inputId: string; classN
               onPointerDown={(e) => e.preventDefault()} onClick={() => go(o)} onMouseEnter={() => setActive(i)}
               className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-sm ${i === active ? "bg-st-soft outline outline-2 -outline-offset-2 outline-st-ink" : ""}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- mesma convenção dos cards da loja (imagens locais) */}
-              {o.kind === "product" ? (o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-lg object-cover" /> : <span aria-hidden className="h-8 w-8 shrink-0 rounded-lg bg-st-soft" />)
+              {o.kind === "product" ? (o.imageUrl ? <img src={photoVariantUrl(o.imageUrl, 320) ?? o.imageUrl} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-lg object-cover" /> : <span aria-hidden className="h-8 w-8 shrink-0 rounded-lg bg-st-soft" />)
                 : o.kind === "category" ? <FolderOpen className="h-4 w-4 shrink-0 text-st-muted" aria-hidden /> : <Tag className="h-4 w-4 shrink-0 text-st-muted" aria-hidden />}
               <span className="min-w-0 flex-1"><span className="block truncate text-st-ink">{o.label}</span>{o.hint && <span className="block truncate text-xs text-st-muted">{o.hint}</span>}</span>
             </div>))}
