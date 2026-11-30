@@ -99,7 +99,7 @@ export default async function MaintenancePage() {
     {/* ===== O que é consertado (as peças pelo nome: é o que se busca) ===== */}
     <section aria-labelledby="conserta-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>
       <Head id="conserta-titulo" title={MAINTENANCE_REPAIRS.title} text={MAINTENANCE_REPAIRS.text} />
-      <ul className="grid gap-3.5 sm:grid-cols-3">
+      <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {MAINTENANCE_REPAIRS.items.map((r) => (<li key={r.title} className="rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="font-semibold">{r.title}</h3><p className="mt-1 text-sm leading-relaxed text-st-muted">{r.text}</p>
         </li>))}
