@@ -344,13 +344,19 @@ body { background: var(--background); color: var(--foreground); }
   .store:has(.st-stats) .st-wa { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
   .store:has(.st-buybar):has(.st-stats) .st-wa { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
 }
+/* Balão de compra em quantidade (`.st-wa-note`, whatsapp-fab.tsx; docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md): sobe junto com o botão do WhatsApp, pelas mesmas regras. */
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa-note { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 639.98px) {
+  .store:has(.st-stats) .st-wa-note { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
+  .store:has(.st-buybar):has(.st-stats) .st-wa-note { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
+}
 /* com o menu do celular aberto a faixa sai da frente das categorias (volta ao fechar; a escolha não muda) */
 .store:has(#menu-loja) .st-stats { display: none; }
 /* no celular, o fim do rodapé sobe acima do WhatsApp e da faixa (os últimos links não ficam atrás deles); o espaço fica no conteúdo, antes
    da linha RGB. No computador o botão é pequeno e a faixa é um cartão no canto: o rodapé fica como antes (revisão do #119). */
 @media (max-width: 639.98px) {
-  .store:has(.st-wa) .st-footer > :first-child { padding-bottom: 5.5rem; }
-  .store:has(.st-stats) .st-footer > :first-child { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
+  .store:has(.st-wa) .st-footer > .st-footer-main { padding-bottom: 5.5rem; }
+  .store:has(.st-stats) .st-footer > .st-footer-main { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
 }
 
 /* Link de TEXTO — UM estilo só, no painel e na loja (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §3).

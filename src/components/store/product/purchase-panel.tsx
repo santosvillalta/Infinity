@@ -7,6 +7,7 @@ import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
 import { publicOfferAvailabilityLabels } from "@config/labels";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
 type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
@@ -225,11 +226,13 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       </div>
     </div>
 
-    {/* ===== 5. Ações secundárias / compra indisponível (estado proposital) ===== */}
-    {canBuy ? <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-      <Link href={quoteHref} className="inline-flex min-h-10 items-center text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Comprar em quantidade? Peça um orçamento</span></Link>
-      {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted hover:text-st-ink"><MessageCircle className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Tirar dúvida no WhatsApp</span></a>}
-    </div>
+    {/* ===== 5. Compra em quantidade (06/12/2026) + ações secundárias / compra indisponível (estado proposital) ===== */}
+    {/* aviso destacado colado na compra, sem hover; só convida a negociar (COMPRA_EM_QUANTIDADE.md). O link antigo "Comprar em quantidade? Peça um orçamento"
+        virou o "ou peça um orçamento" do cartão (só quando dá para comprar; nos outros estados o quadro abaixo já tem "Pedir orçamento"). */}
+    {!demo && <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} productName={productName} quoteHref={canBuy ? quoteHref : "/orcamento"} />}
+    {canBuy ? (waHref && <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted hover:text-st-ink"><MessageCircle className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Tirar dúvida no WhatsApp</span></a>
+    </div>)
       : <div className="rounded-2xl bg-st-soft p-4">
         <p className="flex items-start gap-2.5 text-sm"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>{demo ? "Página de exemplo: a compra online fica ativa quando o produto for publicado com preço."
