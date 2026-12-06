@@ -13,6 +13,8 @@
 | **Botão do WhatsApp** (todas as páginas onde ele já existe) | balão ao lado do botão: **"Vai comprar em quantidade? Fale com a gente e negocie."** | sempre visível, sem hover, igual no celular e no computador; clicar abre o WhatsApp com a mensagem "Olá! Quero comprar em quantidade e negociar."; tem **X** para fechar (vale até o fim da visita) |
 | **Página do produto** | cartão **"Vai comprar em quantidade? Fale com a gente no WhatsApp e negocie."** + botão **"Negociar no WhatsApp"** + "ou peça um orçamento" | logo abaixo do botão de comprar e do total; a mensagem já leva o nome do produto: "Olá! Quero comprar em quantidade o produto *<nome>*." |
 | **Carrinho** | o mesmo cartão, na coluna dos itens | fora do resumo, então nada fica entre o cliente e "Continuar para o checkout"; mensagem genérica |
+| **Catálogo** (`/c`, categorias e busca) | o mesmo cartão, **depois** da lista e do quadro de ajuda | mensagem genérica; nunca antes dos produtos |
+| **Início** | o mesmo cartão, logo abaixo das três opções de "Não sabe qual peça precisa?" | mensagem genérica |
 | **Rodapé** (todas as páginas com rodapé completo) | faixa no topo do rodapé com o mesmo texto e botão | mensagem genérica; o rodapé mínimo do checkout **não** ganha a faixa |
 
 **Sem WhatsApp configurado** (painel sem número): os cartões e a faixa trocam o botão por **"Pedir orçamento"** (o caminho que já existe, `/orcamento`), com a frase "Peça um orçamento e negocie."; o balão não aparece (o botão flutuante também não existe sem número).
@@ -27,14 +29,14 @@ O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou
 - **Balão com X, lembrado só na visita** (`sessionStorage`, chave `infinity.wa-note`; nada pessoal e nenhum cookie novo): um balão fixo que o cliente não consegue tirar cobriria conteúdo (inclusive botão de produto no catálogo) em todas as páginas. A faixa do rodapé, o produto e o carrinho continuam levando o aviso.
 - **No celular, o balão não aparece na página do produto** (`max-lg:hidden`): lá o cartão de quantidade já está colado no botão de comprar, e o balão cobriria a compra. No computador aparece.
 - **Carrinho: cartão na coluna dos itens**, e não no resumo: o resumo é fixo ao rolar (computador) e leva o botão do checkout; um cartão ali sairia por baixo dele ou ficaria entre o cliente e o checkout.
-- **Catálogo e início: sem bloco próprio.** Já têm o balão do botão e a faixa do rodapé; repetir um cartão em cada lista criaria ruído. Se o dono quiser, é um cartão a mais depois da lista (`BulkBuyNotice`).
+- **Catálogo e início:** o dono disse "sim" (06/12) à pergunta se queria um cartão também ali. No catálogo ele vem **depois** da lista e do quadro de ajuda (no celular o foco são os produtos); no início, abaixo das opções de ajuda. Só aparece quando há produto na lista.
 - **Checkout, preço, estoque e banco: intocados.** O carrinho passa a ler `storeContact()` (só o número da loja, de `settings`); o layout da loja já lê a mesma configuração em toda página, então não surge dependência nova.
 - O link antigo "Comprar em quantidade? Peça um orçamento" do produto virou o "ou peça um orçamento" do cartão (mesmo destino, `/orcamento?produto=<oferta>`).
 - Rodapé: a classe `.st-footer-main` marca o bloco principal (antes era `> :first-child`, que agora é a faixa); o espaço no fim do rodapé do celular continua indo para o bloco principal.
 
 ## 4. Peças
 
-`config/bulk-purchase.ts` (textos, `bulkMessage`, `bulkWhatsappHref`) · `src/components/store/bulk-buy-notice.tsx` (cartão e faixa, sem estado) · `src/components/store/whatsapp-fab.tsx` (balão) · `src/app/(storefront)/layout.tsx` (faixa do rodapé, `bulkHref` do botão) · `src/components/store/product/purchase-panel.tsx` (cartão do produto) · `src/app/(storefront)/carrinho/page.tsx` · `src/app/globals.css` (regras do balão e `.st-footer-main`). O número do WhatsApp **não é duplicado**: todos usam `storeContact().whatsappUrl`.
+`config/bulk-purchase.ts` (textos, `bulkMessage`, `bulkWhatsappHref`) · `src/components/store/bulk-buy-notice.tsx` (cartão e faixa, sem estado) · `src/components/store/whatsapp-fab.tsx` (balão) · `src/app/(storefront)/layout.tsx` (faixa do rodapé, `bulkHref` do botão) · `src/components/store/product/purchase-panel.tsx` (cartão do produto) · `src/app/(storefront)/carrinho/page.tsx` · `src/components/store/catalog/catalog-view.tsx` (+ `c/page.tsx`, `c/[slug]/page.tsx`, `buscar/page.tsx`, início) · `src/app/globals.css` (regras do balão e `.st-footer-main`). O número do WhatsApp **não é duplicado**: todos usam `storeContact().whatsappUrl`.
 
 ## 5. Cenários de falha
 

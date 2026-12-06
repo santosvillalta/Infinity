@@ -4,6 +4,7 @@ import { ArrowRight, Cable, ClipboardCheck, Cpu, LayoutGrid, Lightbulb, MessageC
 import { searchExamples, storefrontHome } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalog.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
@@ -170,6 +171,8 @@ export default async function HomePage() {
             <ArrowRight className="st-shift mt-1 h-4 w-4 shrink-0 text-st-muted" aria-hidden />
           </Link></li>))}
       </ul>
+      {/* compra em quantidade (06/12/2026) */}
+      <BulkBuyNotice variant="card" whatsappUrl={contact.whatsappUrl} className="mt-4" />
     </section>
 
     {/* ===== 6. Portfólio: os Trabalhos publicados no painel (até 3, na ordem do painel) ===== */}

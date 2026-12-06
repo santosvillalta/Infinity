@@ -144,6 +144,20 @@ describe("onde o aviso entra (só leitura do código)", () => {
     expect(cart.indexOf("<BulkBuyNotice")).toBeLessThan(cart.indexOf("<aside"));
     expect(cart).toMatch(/storeContact\(\)/);
   });
+  it("catálogo (lista, categoria e busca) e início: cartão depois da lista / da ajuda, com o número vindo do contato da loja", () => {
+    const view = read("src/components/store/catalog/catalog-view.tsx");
+    expect(view).toMatch(/whatsappUrl\?: string \| null/);
+    expect(view.indexOf("<BulkBuyNotice")).toBeGreaterThan(view.indexOf("<HelpBand />"));
+    for (const p of ["src/app/(storefront)/c/page.tsx", "src/app/(storefront)/c/[slug]/page.tsx", "src/app/(storefront)/buscar/page.tsx"]) {
+      const src = read(p);
+      expect(src, p).toMatch(/storeContact\(\)/);
+      expect(src, p).toMatch(/whatsappUrl=\{whatsappUrl\}/);
+    }
+    const home = read("src/app/(storefront)/page.tsx");
+    expect(home.indexOf("<BulkBuyNotice")).toBeGreaterThan(home.indexOf('id="ajuda-titulo"'));
+    expect(home.indexOf("<BulkBuyNotice")).toBeLessThan(home.indexOf("{/* ===== 6. Portfólio"));
+    expect(home).toMatch(/<BulkBuyNotice variant="card" whatsappUrl=\{contact\.whatsappUrl\}/);
+  });
   it("nenhum lugar duplica o número ou monta wa.me à mão: tudo vem de storeContact + bulkWhatsappHref", () => {
     for (const f of ["src/components/store/bulk-buy-notice.tsx", "src/components/store/whatsapp-fab.tsx", "config/bulk-purchase.ts"]) expect(read(f)).not.toMatch(/wa\.me\/\d|\b55119\d/);
   });
