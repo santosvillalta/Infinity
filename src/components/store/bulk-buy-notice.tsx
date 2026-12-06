@@ -6,8 +6,8 @@ import { BULK_PURCHASE as T, bulkWhatsappHref } from "@config/bulk-purchase";
  * Aviso destacado de COMPRA EM QUANTIDADE (docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md). Sem estado, sem hover: o texto e o botão estão
  * sempre à vista, no celular e no computador. Com WhatsApp configurado o botão abre a conversa com a mensagem pronta (na página do
  * produto, com o nome dele); sem WhatsApp, o caminho é o orçamento. Só convida a negociar: nunca promete desconto, preço nem quantidade mínima.
- *  - `card`: cartão do produto e do carrinho (perto de quantidade e compra)
- *  - `strip`: faixa do rodapé, em todas as páginas da loja
+ *  - `card`: cartão do produto, do carrinho, do catálogo e do início, com destaque RGB ao redor (`st-rgb-border`, o degradê da marca)
+ *  - `strip`: faixa do rodapé, em todas as páginas da loja, entre duas linhas RGB (`st-rgb-line`)
  */
 type Props = { variant: "card" | "strip"; whatsappUrl: string | null; productName?: string | null; quoteHref?: string; className?: string };
 
@@ -22,7 +22,8 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
     : <Link href={quoteHref} className={BTN}>{T.quoteButton}</Link>;
 
   if (variant === "strip") {
-    return (<section aria-label="Compra em quantidade" data-testid="aviso-quantidade-rodape" className={`border-b border-st-line bg-st-soft ${className}`}>
+    return (<section aria-label="Compra em quantidade (rodapé)" data-testid="aviso-quantidade-rodape" className={`bg-st-soft ${className}`}>
+      <div aria-hidden className="st-rgb-line" />
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6 md:px-6 lg:px-8">
         <p className="flex items-start gap-3 text-base md:items-center">
           <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><MessageCircle className="h-5 w-5" /></span>
@@ -30,11 +31,12 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
         </p>
         <div className="md:shrink-0">{action}</div>
       </div>
+      <div aria-hidden className="st-rgb-line" />
     </section>);
   }
 
   return (<section aria-label="Compra em quantidade" data-testid="aviso-quantidade"
-    className={`rounded-2xl border border-[#0d7f3f]/45 bg-st-soft p-4 ${className}`}>
+    className={`st-rgb-border rounded-2xl p-4 ${className}`}>
     <div className="flex items-start gap-3">
       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><MessageCircle className="h-5 w-5" /></span>
       <div className="min-w-0">

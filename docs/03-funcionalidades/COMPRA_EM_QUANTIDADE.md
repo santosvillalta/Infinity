@@ -19,6 +19,8 @@
 
 **Sem WhatsApp configurado** (painel sem número): os cartões e a faixa trocam o botão por **"Pedir orçamento"** (o caminho que já existe, `/orcamento`), com a frase "Peça um orçamento e negocie."; o balão não aparece (o botão flutuante também não existe sem número).
 
+**Destaque e animação (pedido do dono, 06/12/2026: "mais destacado ... com um destaque RGB ao redor e um pop-up saindo do ícone do zap"):** o balão, os cartões (produto, carrinho, catálogo, início) e a faixa do rodapé ganham o **degradê RGB da marca** (`--st-rgb`, o mesmo do botão "Tire sua dúvida"): borda de 2 px (`.st-rgb-border`) nos cartões e no balão, e duas linhas RGB (`.st-rgb-line`) na faixa. O botão "Negociar no WhatsApp" continua **verde**. O balão **sai do ícone**: cresce a partir da direita, com a ponta azul apontando para o botão, **uma vez** e **2,5 s depois** de a página abrir (CSS puro, funciona sem JavaScript); com movimento reduzido (`prefers-reduced-motion`) aparece direto, sem animação; nunca pisca em laço. O atraso também evita a "piscada" de quem já fechou o balão (ele é retirado antes de aparecer).
+
 ## 2. Regra do Merchant Center ("Deturpação")
 
 O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou prazo, não cita frete grátis e não inventa quantidade mínima. Os textos ficam em `config/bulk-purchase.ts` (fonte única) e o teste `bulk-buy-notice.test.ts` falha se aparecer desconto, `%`, preço, `R$`, grátis, frete, mínimo, "a partir de", número de unidades, prazo ou promoção.
@@ -26,6 +28,8 @@ O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou
 ## 3. Decisões e por quê
 
 - **Balão à parte do botão** (`.st-wa-note`), e não um botão maior: o botão redondo de 56 px do lote L1 ([`UIUX_L1_BOTOES_FLUTUANTES.md`](UIUX_L1_BOTOES_FLUTUANTES.md)) fica **idêntico** (mesmo nome "Falar no WhatsApp", mesmo tamanho, mesmo verde, abre a conversa sem texto). O balão acompanha o botão pelas mesmas regras de empilhamento no celular (barra de compra e faixa de estatística) e some onde o botão some (carrinho, checkout, orçamento, manutenção, contato).
+- **Entre 640 e 800 px o balão some enquanto a faixa de estatística/cookies está aberta** (r242 M2): ali a faixa vira um cartão no canto esquerdo (448 px) e o balão ficaria por baixo dela. Abaixo de 640 px os dois sobem juntos acima da faixa (regras espelhadas); a partir de 800 px não se cruzam. O e2e `lgpd-estatistica` mede o balão em 375, 700 e 1440 px (só vale com o WhatsApp da loja configurado no banco do teste).
+- **Nome do produto na mensagem** (r242 M1): corta por **caractere** (nunca no meio de um emoji) e descarta metades soltas de par vindas do cadastro; antes, um corte em cima de um emoji fazia `encodeURIComponent` lançar e derrubava a página do produto.
 - **Balão com X, lembrado só na visita** (`sessionStorage`, chave `infinity.wa-note`; nada pessoal e nenhum cookie novo): um balão fixo que o cliente não consegue tirar cobriria conteúdo (inclusive botão de produto no catálogo) em todas as páginas. A faixa do rodapé, o produto e o carrinho continuam levando o aviso.
 - **No celular, o balão não aparece na página do produto** (`max-lg:hidden`): lá o cartão de quantidade já está colado no botão de comprar, e o balão cobriria a compra. No computador aparece.
 - **Carrinho: cartão na coluna dos itens**, e não no resumo: o resumo é fixo ao rolar (computador) e leva o botão do checkout; um cartão ali sairia por baixo dele ou ficaria entre o cliente e o checkout.
@@ -33,6 +37,10 @@ O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou
 - **Checkout, preço, estoque e banco: intocados.** O carrinho passa a ler `storeContact()` (só o número da loja, de `settings`); o layout da loja já lê a mesma configuração em toda página, então não surge dependência nova.
 - O link antigo "Comprar em quantidade? Peça um orçamento" do produto virou o "ou peça um orçamento" do cartão (mesmo destino, `/orcamento?produto=<oferta>`).
 - Rodapé: a classe `.st-footer-main` marca o bloco principal (antes era `> :first-child`, que agora é a faixa); o espaço no fim do rodapé do celular continua indo para o bloco principal.
+
+## 3.1. Transparência LGPD
+
+O X do balão grava **uma** chave no `sessionStorage` do navegador: `infinity.wa-note` = `closed`. Não é cookie, não leva dado pessoal, não vai ao servidor e some quando a aba fecha. Listada em [`R-08_LGPD_DIREITOS_DO_TITULAR.md`](../05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md); a política de privacidade da loja (texto do painel) pode citar: "guardamos, só durante a visita e só no seu navegador, a sua escolha de fechar o aviso de compra em quantidade".
 
 ## 4. Peças
 
@@ -55,6 +63,13 @@ O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou
 
 - **Impacto:** só aparência e links em páginas públicas; uma leitura a mais de `settings` no carrinho (a mesma que o layout já faz). Não toca checkout, pagamento, estorno, estoque, reserva, pedido, acesso nem dado pessoal.
 - **Rollback:** reverter o PR (volta o link de texto antigo do produto, o rodapé e o botão como estavam). Não há nada para desfazer no banco nem no navegador do cliente (a chave `infinity.wa-note` expira com a aba).
+
+## 6.1. Pontos da revisão r242 registrados (baixas)
+
+- **Piscada de quem já fechou o balão:** resolvida pelo atraso de 2,5 s da animação (o balão é retirado antes de aparecer).
+- **Landmarks com o mesmo nome:** os três têm nomes diferentes ("Atalho de compra em quantidade", "Compra em quantidade", "Compra em quantidade (rodapé)").
+- **Balão cobre um pedaço da lateral inferior no celular:** tem X, é lembrado na visita e some na página do produto; se o dono achar intrusivo, reduzir ao texto curto.
+- **graphify:** o `graphify-out` fica fora do repositório; a atualização do grafo é da coordenação (`graphify-main`).
 
 ## 7. Testes
 

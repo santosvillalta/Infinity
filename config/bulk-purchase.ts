@@ -22,12 +22,14 @@ export const BULK_PURCHASE = {
   orElseQuote: "ou peça um orçamento",
 } as const;
 
-/** nome de produto muito longo não vira mensagem enorme */
+/** nome de produto muito longo não vira mensagem enorme (conta CARACTERES, não unidades UTF-16: emoji não é cortado ao meio) */
 const NAME_MAX = 120;
+/** metade de um par (emoji cortado ou texto malformado do cadastro) faz `encodeURIComponent` lançar e derrubaria a página do produto (r242 M1) */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 /** Mensagem pronta. Com o nome do produto (página do produto) ela já diz qual é; sem ele, vale para qualquer lugar do site. */
 export function bulkMessage(productName?: string | null) {
-  const name = (productName ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
+  const name = Array.from((productName ?? "").replace(LONE_SURROGATE, "").replace(/\s+/g, " ").trim()).slice(0, NAME_MAX).join("").trim();
   return name ? `Olá! Quero comprar em quantidade o produto ${name}.` : "Olá! Quero comprar em quantidade e negociar.";
 }
 

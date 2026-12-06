@@ -34,6 +34,18 @@ describe("textos e mensagem (config/bulk-purchase.ts)", () => {
     expect(bulkMessage("Kit  receiving\n card")).toBe("Olá! Quero comprar em quantidade o produto Kit receiving card.");   // espaços e quebras viram um espaço só
     expect(bulkMessage("X".repeat(500)).length).toBeLessThan(200);                                                   // nome enorme não vira mensagem enorme
   });
+  it("r242 M1: corte em 120 por CARACTERE (nunca no meio de um emoji) e surrogate solto não derruba a página (encodeURIComponent não lança)", () => {
+    for (const pad of [118, 119, 120]) {
+      const name = `${"a".repeat(pad)}😀${"b".repeat(30)}`;                          // o emoji cai antes, em cima e depois do limite
+      const href = bulkWhatsappHref(WA, name);
+      expect(() => decodeURIComponent(href.split("?text=")[1])).not.toThrow();
+      const msg = decodeURIComponent(href.split("?text=")[1]);
+      expect(Array.from(msg.replace("Olá! Quero comprar em quantidade o produto ", "").replace(/\.$/, "")).length).toBeLessThanOrEqual(120);
+      expect(msg).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);   // nenhuma metade de par sobra
+    }
+    expect(() => bulkWhatsappHref(WA, "Pixel \uD83D solto")).not.toThrow();           // metade de par vinda do cadastro
+    expect(() => bulkWhatsappHref(WA, "solto \uDE00 aqui")).not.toThrow();
+  });
   it("o link usa o número da loja e codifica a mensagem (acento, & e espaço não quebram o link)", () => {
     const href = bulkWhatsappHref(WA, "Fonte 5V & 40A");
     expect(href.startsWith(`${WA}?text=`)).toBe(true);
@@ -70,6 +82,17 @@ describe("cartão (produto e carrinho)", () => {
     const lum = (hex: string) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
     for (const verde of ["#0d7f3f", "#0b6d36"]) expect((1.05) / (lum(verde) + 0.05)).toBeGreaterThanOrEqual(4.5);
     expect(html).toContain("bg-[#0d7f3f]");
+  });
+});
+
+describe("r242 B2: regiões", () => {
+  it("r242 B2: as três regiões da página têm nomes DIFERENTES (leitor de tela não lista três iguais)", () => {
+    const rotulo = (h: string) => h.match(/aria-label="([^"]+)"/)![1];
+    const card = rotulo(renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "card", whatsappUrl: WA })));
+    const faixa = rotulo(renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "strip", whatsappUrl: WA })));
+    h.path = "/";
+    const balao = rotulo(renderToStaticMarkup(createElement(WhatsAppFab, { href: WA, bulkHref: bulkWhatsappHref(WA) })).replace(/^[\s\S]*?(<aside[\s\S]*)$/, "$1"));
+    expect(new Set([card, faixa, balao]).size).toBe(3);
   });
 });
 
@@ -160,5 +183,43 @@ describe("onde o aviso entra (só leitura do código)", () => {
   });
   it("nenhum lugar duplica o número ou monta wa.me à mão: tudo vem de storeContact + bulkWhatsappHref", () => {
     for (const f of ["src/components/store/bulk-buy-notice.tsx", "src/components/store/whatsapp-fab.tsx", "config/bulk-purchase.ts"]) expect(read(f)).not.toMatch(/wa\.me\/\d|\b55119\d/);
+  });
+});
+
+describe("r242 + pedido do dono (06/12): destaque RGB e balão que SAI do ícone", () => {
+  const css = read("src/app/globals.css");
+  const bloco = (nome: string) => css.match(new RegExp(`\\.store \\.${nome} \\{[^}]*\\}`))?.[0] ?? "";
+  it("destaque RGB: usa o degradê que já existe (--st-rgb), sem cor solta; vale no cartão, no balão e na faixa", () => {
+    const rgb = bloco("st-rgb-border");
+    expect(rgb).toMatch(/var\(--st-rgb\) border-box/);
+    expect(rgb).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    const card = renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "card", whatsappUrl: WA }));
+    expect(card).toMatch(/class="[^"]*\bst-rgb-border\b/);
+    expect(renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "strip", whatsappUrl: WA }))).toMatch(/st-rgb-line/);
+    h.path = "/";
+    expect(renderToStaticMarkup(createElement(WhatsAppFab, { href: WA, bulkHref: bulkWhatsappHref(WA) }))).toMatch(/st-wa-note[^"]*\bst-rgb-border\b/);
+    expect(card).toContain("bg-[#0d7f3f]");                                          // o botão do WhatsApp continua verde
+  });
+  it("pop-up: nasce do ícone (origem à direita), 1 vez só, com atraso de segundos; sem animação com movimento reduzido; nunca pisca em laço", () => {
+    expect(css).toMatch(/@keyframes st-note-in \{/);
+    const regra = css.match(/\.store \.st-wa-note \{[^}]*animation:[^}]*\}/)?.[0] ?? "";
+    expect(regra).toMatch(/transform-origin: right center/);
+    expect(regra).toMatch(/animation: st-note-in [0-9]+ms [^;]*\b[0-9.]+s both/);   // duração, curva, ATRASO e "both" (escondido até aparecer)
+    expect(css).not.toMatch(/animation:[^;]*infinite[^;]*st-note|st-note[^;]*infinite/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^}]*\.st-wa-note \{ animation: none; \}/);
+    expect(css.match(/@keyframes st-note-in \{[\s\S]*?\n\}/)?.[0] ?? "").toMatch(/visibility: hidden/);   // sem JavaScript também fica oculto até a hora
+  });
+  it("r242 M2: entre 640 e 800 px, com a faixa de cookies/estatística aberta, o balão não fica por baixo dela (some enquanto ela está aberta)", () => {
+    expect(css).toMatch(/@media \(min-width: 640px\) and \(max-width: 799\.98px\) \{ \.store:has\(\.st-stats\) \.st-wa-note \{ display: none; \} \}/);
+  });
+  it("r242 B5: a chave do sessionStorage está documentada para a transparência LGPD", () => {
+    const doc = read("docs/05-seguranca/R-08_LGPD_DIREITOS_DO_TITULAR.md");
+    expect(doc).toContain("infinity.wa-note");
+    expect(read("docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md")).toContain("infinity.wa-note");
+  });
+  it("o e2e mede o BALÃO (e não só o botão) contra a faixa e a barra de compra", () => {
+    const e2e = read("tests/e2e/lgpd-estatistica.spec.ts");
+    expect(e2e).toContain("balao-quantidade");
+    expect(e2e).toMatch(/\[375, 700, 1440\]/);
   });
 });
