@@ -13,7 +13,7 @@ const job = (id: string) => new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [a-z][\\w-
 
 describe("CI em partes paralelas", () => {
   it("três partes e o check único 'verify', que roda sempre e só passa com as três verdes", () => {
-    for (const id of ["verify-static", "verify-db", "verify-e2e"]) expect(job(id), id).toMatch(/runs-on: \$\{\{ vars\.CI_RUNNER \|\| 'ubuntu-latest' \}\}/);
+    for (const id of ["verify-static", "verify-db", "verify-e2e"]) expect(job(id), id).toMatch(/runs-on: \$\{\{ vars\.CI_RUNNER \|\| 'ubuntu-24.04' \}\}/);
     const v = job("verify");
     expect(v).toMatch(/needs: \[verify-static, verify-db, verify-e2e\]/);
     expect(v).toMatch(/if: \$\{\{ always\(\) \}\}/);   // nunca "pulado" (pulado contaria como verde na proteção do branch)
