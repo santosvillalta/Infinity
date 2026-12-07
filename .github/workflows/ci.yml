@@ -23,7 +23,9 @@ jobs:
   verify-static:
     # onde roda: máquina do GitHub (padrão) ou um runner do PC do dono quando a variável do repositório CI_RUNNER estiver
     # definida (ex.: infinity-local). Os passos são os mesmos nos dois. Ver docs/00-comece-aqui/CI_LOCAL.md.
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Padrão 'ubuntu-24.04' (não 'ubuntu-latest'): ubuntu-latest virou Ubuntu 26.04 e quebra o Playwright 1.51.1 e o
+    # pg_restore do backup-offsite.test. Trocar de versão só com o CI provado nela.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     env:
       APP_ENV: test
@@ -42,7 +44,7 @@ jobs:
         run: pnpm exec vitest run src/ config/ --testTimeout=30000 --hookTimeout=60000
 
   verify-db:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 75   # 26/10: 45 min estourou 3x no PC do dono sob carga (V-54)
     env:
       APP_ENV: test
@@ -71,7 +73,7 @@ jobs:
         run: bash scripts/ci/job-postgres.sh down
 
   verify-e2e:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 75
     env:
       APP_ENV: test
@@ -124,7 +126,7 @@ jobs:
     # "pulado" — um check pulado contaria como verde na proteção do branch; cancelado ou falho em qualquer parte = vermelho.
     needs: [verify-static, verify-db, verify-e2e]
     if: ${{ always() }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: As três partes verdes

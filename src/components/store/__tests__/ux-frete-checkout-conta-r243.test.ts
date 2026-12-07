@@ -64,7 +64,9 @@ describe("B5: foco visível nos alvos da rolagem", () => {
     const l = lineWith(panel, "ref={resultRef}");
     expect(l).toMatch(/role=\{hasShipping \? "group" : undefined\}/);
     expect(l).toMatch(/aria-label=\{hasShipping \? "Opções de frete" : undefined\}/);
-    expect(l).toMatch(/aria-live=\{hasShipping \? "polite" : undefined\}/);
+    // r243 B9: a região viva existe SEMPRE (vazia); uma região que nasce viva junto com o conteúdo costuma não ser anunciada pelos leitores de tela
+    expect(l).toMatch(/aria-live="polite"/);
+    expect(l).not.toMatch(/aria-live=\{/);
   });
 });
 
@@ -77,6 +79,13 @@ describe("B6 e registro da revisão r243 no doc", () => {
   it("explica por que a conta do e2e é a Dora (Bruno e Elisa têm pedido em andamento mais recente)", () => {
     expect(doc).toMatch(/Dora/);
     expect(doc).toMatch(/Último pedido/);
+  });
+  it("B8: o pedido da Dora usa o pixel (50.000 un.), não a receptora RCV-DH7508 (8 un.: a folga acabava)", () => {
+    const l = lineWith(read("scripts/e2e/prepare-accounts.ts"), "const d1 = await order(");
+    expect(l).toContain('sku: "PIX-P39-OUT", packQty: 100, qty: 1');
+    expect(l).not.toContain("RCV-DH7508");
+    expect(doc).toMatch(/B8/);
+    expect(doc).toMatch(/B9/);
   });
   it("registra as ressalvas B1, B2, B4 e B7 como conhecidas (nenhuma muda regra)", () => {
     for (const k of ["B1", "B2", "B4", "B7"]) expect(doc, k).toMatch(new RegExp(`\\b${k}\\b`));
