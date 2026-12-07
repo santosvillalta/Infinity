@@ -20,10 +20,10 @@ export default async function ReviewFormPage({ searchParams }: { searchParams: P
   const back = <Link href="/minha-conta/avaliacoes" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Avaliações</Link>;
   const editing = sp.editar ? (await listMyReviews(me.id)).find((r) => r.number === sp.editar) : null;
   const target = editing ? null : (await reviewableProducts(me.id)).find((p) => p.productSlug === sp.produto);
-  if (!editing && !target) return (<div className="grid max-w-3xl gap-6">{back}
+  if (!editing && !target) return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">{back}
     <p className="rounded-2xl border border-dashed border-st-line-strong p-5 text-sm">Este produto não está na sua lista para avaliar. Veja os produtos recebidos em &quot;Avaliações&quot;.</p></div>);
   const card = editing ? { name: editing.productName, sub: "Editando a sua avaliação", thumb: editing.thumb } : { name: target!.productName, sub: `Pedido nº ${target!.orderNumber} · recebido em ${new Date(target!.deliveredAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`, thumb: target!.thumb };
-  return (<div className="grid max-w-3xl gap-6">{back}
+  return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">{back}
     <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{editing ? "Editar avaliação" : "Avaliar produto"}</h1>
     <section className="grid gap-5 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-6">
       <div className="flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-bg p-3"><ItemThumb thumb={card.thumb} size="md" />

@@ -18,7 +18,7 @@ export default async function SupportList({ searchParams }: { searchParams: Prom
   const r = await listCustomerCases(me.id, pagina);
   await markCustomerInboxSeen(me.id);                     // 26A: apaga o indicador GLOBAL; conversas seguem "Nova resposta" até abrir
   const cta = <Link href="/minha-conta/suporte/novo" className="st-btn st-btn-primary min-h-12"><MessageSquarePlus className="h-4 w-4" aria-hidden />Nova conversa</Link>;
-  return (<div className="grid gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-6">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 max-w-2xl"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Atendimento</h1>
         <p className="mt-1 text-lg font-medium">Converse com a Infinity</p>

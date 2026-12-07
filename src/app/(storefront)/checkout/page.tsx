@@ -9,6 +9,7 @@ import { checkoutProConfig } from "@config/checkout-pro";
 import { checkoutConfig } from "@config/checkout";
 import { TrackEvent } from "@/components/store/track-event";
 import { CheckoutFlow } from "@/components/store/checkout/checkout-flow";
+import { ScrollToTop } from "@/components/store/checkout/scroll-to-top";
 import { currentCustomer } from "@/lib/customer-session";
 import { listCustomerAddresses } from "@/modules/customers/customer-account.service";
 import { BUY_NOW_OTHERS_NOTICE, buyNowQuantityNotice, showBuyNowOthersNotice } from "@/modules/cart/buy-now";
@@ -47,6 +48,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const account = me ? { name: me.name, email: me.email, phone: me.phone ?? "",
     addresses: (await listCustomerAddresses(me.id)).map((a) => ({ id: a.id, zip: a.zip, street: a.street, number: a.number, complement: a.complement ?? "", district: a.district, city: a.city, state: a.state, recipient: a.recipient })) } : null;
   return (<div>
+    <ScrollToTop />
     <TrackEvent type="checkout_started" onceKey="checkout_started" />
     <nav aria-label="Você está em" className="mb-3 text-sm text-st-muted"><Link href="/carrinho" className="inline-flex min-h-10 items-center gap-1 hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Voltar ao carrinho</span></Link></nav>
     <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">Finalizar pedido</h1>

@@ -21,7 +21,7 @@ export default async function AccountHome() {
   const first = ov.name.trim().split(/\s+/)[0] || "cliente";
   const last = ov.lastOrder && !ov.lastOrder.active ? ov.lastOrder : null;
 
-  return (<div className="grid gap-8">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-8">
     <header>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Olá, {first}</h1>
       <p className="mt-1 text-st-muted">{ov.ordersCount === 0 ? "Sua conta está pronta." : `${ov.ordersCount} ${ov.ordersCount === 1 ? "pedido" : "pedidos"} na sua conta.`}</p>

@@ -18,7 +18,7 @@ export default async function MyQuestionsPage({ searchParams }: { searchParams: 
   const me = await requireCustomer("/minha-conta/perguntas");
   const sp = await searchParams;
   const items = await listMyQuestions(me.id);
-  return (<div className="grid max-w-3xl gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Minhas perguntas</h1>
       <p className="mt-1 text-st-muted">Perguntas que você fez na página dos produtos. Elas aparecem na loja, sem o seu nome, depois que a Infinity responde. Você pode apagar quando quiser.</p></header>
     {sp.msg && MSGS.has(sp.msg) && <p role="status" className="rounded-2xl bg-st-soft p-4 text-sm">{sp.msg}</p>}

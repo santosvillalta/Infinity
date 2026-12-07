@@ -11,7 +11,7 @@ export const metadata = { title: "Meus dados", robots: { index: false } };
 export default async function AccountData() {
   const me = await requireCustomer("/minha-conta/dados");
   const addresses = await listCustomerAddresses(me.id);
-  return (<div className="grid gap-8">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-8">
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Meus dados</h1></header>
     <section aria-labelledby="pessoais-t" className="rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6">
       <h2 id="pessoais-t" className="mb-4 text-lg font-semibold">Dados pessoais</h2>

@@ -17,7 +17,7 @@ export default async function MyReviewsPage({ searchParams }: { searchParams: Pr
   const me = await requireCustomer("/minha-conta/avaliacoes");
   const sp = await searchParams;
   const [on, todo, mine] = await Promise.all([productReviewsEnabled(), reviewableProducts(me.id), listMyReviews(me.id)]);
-  return (<div className="grid max-w-3xl gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Avaliações</h1>
       <p className="mt-1 text-st-muted">Produtos que você comprou pela sua conta e recebeu. Sua avaliação ajuda outros clientes.</p></header>
     {sp.msg && MSG[sp.msg] && <p role="status" className="rounded-2xl bg-st-soft p-4 text-sm">{MSG[sp.msg]}</p>}

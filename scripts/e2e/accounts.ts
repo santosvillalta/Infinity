@@ -30,6 +30,8 @@ export const E2E_ACCOUNTS = {
   "ana.teste@exemplo.com": "Previa-Conta-Ana-01",
   "bruno.teste@exemplo.com": "Previa-Conta-Bruno-02",
   "carla.teste@exemplo.com": "Previa-Conta-Carla-03",
+  /** Arq 45 / r243 M1 — um único pedido, ENTREGUE: a visão geral mostra o "Último pedido" (usado pelo e2e de largura da conta no celular) */
+  "dora.teste@exemplo.com": "Previa-Conta-Dora-06",
   /** 24B.3 — cenários de pós-compra (A–J) */
   "elisa.teste@exemplo.com": "Previa-Conta-Elisa-04",
   /** Etapa 25 — logística e pós-venda operacional (cenários A–N + rodadas `--fresh` do E2E) */

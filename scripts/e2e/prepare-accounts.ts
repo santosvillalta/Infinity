@@ -6,6 +6,7 @@
  *   Bruno — conta verificada, 4 pedidos: aguardando pagamento · em preparação · em transporte (rastreio de teste) · entregue
  *           (o entregue tem DANFE/XML de FIXTURE — "sem valor fiscal", visível só fora de produção)
  *   Carla — outra conta com 1 pedido (para testar acesso indevido)
+ *   Dora  — conta com 1 pedido ENTREGUE (sem nenhum em andamento: a visão geral mostra o "Último pedido"; e2e de largura da conta, Arq 45)
  *   Diego — pedido de VISITANTE sem conta (para testar o vínculo depois de criar conta)
  * Pedidos nascem pelo checkout real (placeOrder); os estados seguintes são ajustados direto no banco (dado de teste).
  */
@@ -61,6 +62,7 @@ async function main() {
   await mk("ana.teste@exemplo.com", "Ana Teste");
   const bruno = await mk("bruno.teste@exemplo.com", "Bruno Teste");
   const carla = await mk("carla.teste@exemplo.com", "Carla Teste");
+  const dora = await mk("dora.teste@exemplo.com", "Dora Teste");   // r243 M1: 1 pedido ENTREGUE (nenhum em andamento) → a visão geral mostra o "Último pedido"
 
   const b1 = await order(bruno.email, bruno.name, bruno.id, [{ sku: "PIX-P39-OUT", packQty: 500, qty: 2 }]);                                   // aguardando pagamento
   await db.order.update({ where: { id: b1 }, data: { placedAt: new Date(Date.now() - 2 * 3_600_000) } });
@@ -73,6 +75,9 @@ async function main() {
   const c1 = await order(carla.email, carla.name, carla.id, [{ sku: "PIX-P39-OUT", packQty: 100, qty: 1 }]);
   await setState(c1, "preparing", 2);
   await order("diego.teste@exemplo.com", "Diego Teste", null, [{ sku: "PIX-P39-OUT", packQty: 100, qty: 2 }]);                               // visitante
+  // Dora por ÚLTIMO: não muda o número de nenhum pedido dos cenários anteriores
+  const d1 = await order(dora.email, dora.name, dora.id, [{ sku: "RCV-DH7508", packQty: 1, qty: 1 }]);
+  await setState(d1, "delivered", 20);
 
   // documento de FIXTURE no pedido entregue do Bruno (armazenamento privado da prévia)
   const store = getPrivateFileStorage(); const n = (await db.order.findUniqueOrThrow({ where: { id: b4 } })).number;

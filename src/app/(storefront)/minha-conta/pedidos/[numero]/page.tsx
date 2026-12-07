@@ -39,7 +39,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
   // R-87: pedido feito sem entrar na conta — a conta não prova quem comprou: nem código nem endereço por aqui, só pela página do pedido (permissão ou código no e-mail)
   const [pickupCard, pickupAddr] = o.placedWithoutAccount ? [null, null] : await Promise.all([pickupCardForOrder(o.id), pickupAddressForOrder(o.id)]);
 
-  return (<div className="grid gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-6">
     <Link href="/minha-conta/pedidos" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Meus pedidos</Link>
 
     {/* ===== o que está acontecendo ===== */}

@@ -8,6 +8,7 @@ import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
 import { publicOfferAvailabilityLabels } from "@config/labels";
+import { revealElement } from "../reveal";
 import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
@@ -269,15 +270,23 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
   const [result, setResult] = useState<ShippingEstimate | { ok: "demo" } | null>(null);
   const [pending, start] = useTransition();
   const ids = { zip: useId(), err: useId() };
+  const [revealTick, setRevealTick] = useState(0);
+  const zipRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setResult(null); }, [offerId, quantity]);
   const zipError = result && result.ok === false && result.field === "zip" ? result.message : null;
+  const hasShipping = !!result && !zipError;   // r243 B5: vazia (antes do cálculo) a região não entra na árvore de acessibilidade como grupo "Opções de frete"
+  // Arq 45 (UX_FRETE_CHECKOUT_CONTA.md): depois do CLIQUE em "Calcular" leva até o resultado (e dá o foco, para o leitor de tela) ou, com o CEP
+  // faltando/inválido, até o campo do CEP, com a mensagem logo abaixo. Só o clique conta: limpar o resultado ao mudar a quantidade não rola.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (revealTick > 0) revealElement(zipError ? zipRef.current : resultRef.current); }, [revealTick]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const digits = zip.replace(/\D/g, "");
-    if (digits.length !== 8) { setResult({ ok: false, field: "zip", message: "Informe um CEP com 8 dígitos." }); return; }
-    if (demo) { setResult({ ok: "demo" }); return; }
-    start(async () => setResult(await shippingForAction(digits, offerId, quantity)));
+    if (digits.length !== 8) { setResult({ ok: false, field: "zip", message: "Informe um CEP com 8 dígitos." }); setRevealTick((t) => t + 1); return; }
+    if (demo) { setResult({ ok: "demo" }); setRevealTick((t) => t + 1); return; }
+    start(async () => { setResult(await shippingForAction(digits, offerId, quantity)); setRevealTick((t) => t + 1); });
   };
 
   // recolhido (Arq 23, PR B): a caixa de compra fica curta; abre com clique/toque/teclado (details nativo, sem hover).
@@ -289,12 +298,12 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
     {disabled ? <p className="mt-2 text-sm text-st-muted">Esta opção é sob consulta: o frete é combinado junto com o orçamento.</p> : <>
       <form onSubmit={submit} className="mt-3 flex max-w-md gap-2" noValidate>
         <label htmlFor={ids.zip} className="sr-only">CEP de entrega</label>
-        <input id={ids.zip} inputMode="numeric" autoComplete="postal-code" placeholder="CEP de entrega" value={zip} onChange={(e) => setZip(formatZipInput(e.target.value))}
+        <input ref={zipRef} id={ids.zip} inputMode="numeric" autoComplete="postal-code" placeholder="CEP de entrega" value={zip} onChange={(e) => setZip(formatZipInput(e.target.value))}
           aria-invalid={zipError ? true : undefined} aria-describedby={zipError ? ids.err : undefined}
-          className={`h-11 min-w-0 flex-1 rounded-full border bg-st-surface px-4 text-sm tabular-nums outline-none transition-colors focus:border-st-ink ${zipError ? "border-amber-600" : "border-st-line"}`} />
+          className={`h-11 min-w-0 flex-1 scroll-mt-32 scroll-mb-28 rounded-full border bg-st-surface px-4 text-sm tabular-nums outline-none transition-colors focus:border-st-ink ${zipError ? "border-amber-600" : "border-st-line"}`} />
         <button disabled={pending} className="st-btn st-btn-secondary min-h-11 shrink-0 px-4 text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Calcular</button>
       </form>
-      <div aria-live="polite" className="mt-3 empty:mt-0">
+      <div ref={resultRef} tabIndex={-1} role={hasShipping ? "group" : undefined} aria-label={hasShipping ? "Opções de frete" : undefined} aria-live={hasShipping ? "polite" : undefined} className="mt-3 scroll-mt-32 scroll-mb-28 empty:mt-0">
         {zipError && <p id={ids.err} className="text-sm text-amber-700 dark:text-amber-300">{zipError}</p>}
         {result?.ok === "demo" && <p className="text-sm text-st-muted">Página de exemplo: o frete não é calculado aqui. Em um produto publicado, as opções da transportadora e a retirada aparecem neste espaço.</p>}
         {result && result.ok === false && result.field !== "zip" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{result.message}</p>}
