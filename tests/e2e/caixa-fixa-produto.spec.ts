@@ -33,7 +33,7 @@ const medidas = (page: Page) => page.evaluate(() => {
   const lh = parseFloat(getComputedStyle(h1).lineHeight);
   return { headerBottom: Math.max(0, header.getBoundingClientRect().bottom), boxTop: box.getBoundingClientRect().top, position: getComputedStyle(box).position,
     inlinePosition: (box as HTMLElement).style.position, boxBottom: box.getBoundingClientRect().bottom, h1Lines: Math.round(h1.getBoundingClientRect().height / lh),
-    h1Clamped: h1.scrollHeight > h1.clientHeight + 1, buyTop: buy.getBoundingClientRect().top, addBottom: add.getBoundingClientRect().bottom, vh: innerHeight };
+    lineClamp: getComputedStyle(h1).getPropertyValue("-webkit-line-clamp"), h1Cortado: h1.scrollHeight > h1.clientHeight + 1, buyTop: buy.getBoundingClientRect().top, addBottom: add.getBoundingClientRect().bottom, vh: innerHeight };
 });
 
 for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
@@ -44,7 +44,8 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
       await open(page); await simulaPcbP29(page);
       const m = await medidas(page);
       expect(m.h1Lines).toBeLessThanOrEqual(2);
-      expect(m.h1Clamped).toBe(true);                                         // o texto tinha mais linhas: o limite está valendo
+      expect(m.lineClamp).toBe("2");
+      expect(m.h1Cortado).toBe(true);                                         // o texto tinha mais linhas: o limite está valendo de verdade
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITULO_3_LINHAS);   // o DOM mantém o nome inteiro
       expect(await page.getByRole("heading", { level: 1 }).getAttribute("title")).not.toBeNull();
     });
@@ -85,12 +86,29 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
   });
 }
 
+test.describe("caixa de compra fixa — 1920×1080: o essencial cabe, então continua grudada (comportamento de antes)", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+  test("gruda logo abaixo do cabeçalho, com os dois botões na tela, em todas as posições de rolagem", async ({ page }) => {
+    await open(page); await simulaPcbP29(page);
+    for (const y of [500, 900, 1300]) {
+      await page.evaluate((top) => window.scrollTo(0, top), y); await page.waitForTimeout(250);
+      const m = await medidas(page);
+      expect(m.inlinePosition, `scrollY ${y}: devia estar grudada`).not.toBe("static");
+      expect(m.position).toBe("sticky");
+      expect(m.boxTop).toBeGreaterThanOrEqual(m.headerBottom - 1);
+      expect(m.boxTop).toBeLessThanOrEqual(m.headerBottom + 20);               // logo abaixo do cabeçalho (o respiro é de 16 px)
+      expect(m.buyTop).toBeGreaterThanOrEqual(m.headerBottom);
+      expect(m.addBottom).toBeLessThanOrEqual(m.vh);
+    }
+  });
+});
+
 test.describe("celular — sem mudança", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("o título não é limitado e a caixa não gruda", async ({ page }) => {
     await open(page); await simulaPcbP29(page);
     const m = await medidas(page);
-    expect(m.h1Clamped).toBe(false);
+    expect(m.lineClamp).toBe("none");
     expect(m.h1Lines).toBeGreaterThanOrEqual(3);
     expect(m.position).toBe("static");
     expect(await page.evaluate((vw) => document.documentElement.scrollWidth <= vw, 390)).toBe(true);

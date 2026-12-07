@@ -63,5 +63,6 @@ a desfazer: o comportamento volta ao de `06e5eabb` na hora do deploy. Rollback d
   travas de código (sem a fórmula antiga; `position: static` inline; título `md:line-clamp-2` e `title`, sem clamp no celular).
 - **E2E** `tests/e2e/caixa-fixa-produto.spec.ts` (**roda no CI**): 1366×768 e 1440×800 com o título do PCB-P29 (3 linhas) e o selo de retirada expressa
   injetados na tela (o banco de teste não tem esse produto); confere título em 2 linhas com o texto inteiro no DOM, o topo da caixa nunca acima do
-  cabeçalho em 6 posições de rolagem, botões alcançáveis e inteiros; 390 px sem mudança. `comprar-agora.spec.ts` (R-212, tablet 1024×768) passou a aceitar a caixa solta.
+  cabeçalho em 6 posições de rolagem, botões alcançáveis e inteiros; 1920×1080 (o essencial cabe) continua grudada logo abaixo do cabeçalho; 390 px sem mudança. Rodado no build ANTIGO ele falha 4 de 8 (`top` -108 px em 1366×768 e -76 px em 1440×800; título com 4 linhas); no novo passa 8/8 (provado localmente, com o Docker ligado só para isso).
+  Medida local (produto de teste, 3 packs, título de 3 linhas + selo): cabeçalho 105 px; o essencial não cabe em 1366×768 nem em 1440×800 (a caixa solta), cabe em 1920×1080 (`top: 121px`). `comprar-agora.spec.ts` (R-212, tablet 1024×768) passou a aceitar a caixa solta.
 - **Capturas** antes/depois (claro e escuro, computador e celular): `coordenacao/portfolio/2026-12-07-caixa-fixa/`.
