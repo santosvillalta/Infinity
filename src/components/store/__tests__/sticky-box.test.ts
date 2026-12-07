@@ -85,21 +85,31 @@ describe("opção B — versão compacta (decisão do dono, 07/12/2026)", () => 
   it("em 1920×1080 (a caixa inteira cabe) nada muda: a compacta nunca aparece", () => {
     const m = boxMode({ headBottom: 121, innerHeight: 1080, essentialHeight: 740, wholeHeight: 1100 }, true);
     expect(m).toEqual({ mode: "inteira", top: 121 });
-    for (const boxBottom of [-500, 0, 50, 121, 400, 900]) expect(compactShown(false, boxBottom, 121)).toBe(false);
+    for (const buttonsBottom of [-500, 0, 50, 121, 400, 900]) expect(compactShown(false, buttonsBottom, 105)).toBe(false);
   });
-  it("a compacta só aparece depois que a caixa inteira saiu da tela por cima (nunca as duas ao mesmo tempo)", () => {
-    expect(compactShown(true, 900, 112)).toBe(false);      // caixa inteira ainda na tela
-    expect(compactShown(true, 400, 112)).toBe(false);      // a parte de baixo da caixa ainda aparece
-    expect(compactShown(true, 113, 112)).toBe(false);      // 1 px ainda visível
-    expect(compactShown(true, 112, 112)).toBe(true);       // o fim da caixa chegou ao ponto de colagem: a compacta (já ali) assume, sem salto
-    expect(compactShown(true, -300, 112)).toBe(true);
+  it("a compacta aparece ASSIM QUE os botões da caixa inteira saem por cima (sob o cabeçalho) — a parte de baixo da caixa pode seguir na tela", () => {
+    expect(compactShown(true, 900, 105)).toBe(false);      // botões ainda na tela (ou abaixo da dobra: ainda não foram vistos)
+    expect(compactShown(true, 400, 105)).toBe(false);
+    expect(compactShown(true, 105, 105)).toBe(false);      // o botão está inteiro logo abaixo do cabeçalho: ainda é a caixa inteira
+    expect(compactShown(true, 104, 105)).toBe(true);       // 1 px do botão passou para baixo do cabeçalho: a compacta assume
+    expect(compactShown(true, -300, 105)).toBe(true);
+    expect(compactShown(true, Infinity, 105)).toBe(false); // sem botões (compra indisponível): nunca
+  });
+  it("em qualquer posição dos botões, exatamente um par: o da caixa inteira (algum pixel visível) ou a compacta — nunca os dois, nunca nenhum depois dos botões chegarem à tela", () => {
+    const header = 105, viewport = 768, altura = 44;
+    for (let buttonsTop = -600; buttonsTop <= 1400; buttonsTop += 3) {
+      const inteira = buttonsTop >= header && buttonsTop + altura <= viewport;           // botões inteiros na área visível (abaixo do cabeçalho)
+      const compacta = compactShown(true, buttonsTop, header);
+      expect(inteira && compacta, `${buttonsTop}`).toBe(false);
+      if (buttonsTop + altura <= viewport) expect(inteira || compacta, `${buttonsTop}`).toBe(true);   // já chegaram à tela: um dos dois, sempre
+    }
   });
   it("varredura: para toda tela, a compacta e a caixa inteira grudada são exclusivas", () => {
     for (const innerHeight of [600, 720, 768, 800, 900, 1080])
       for (let essentialHeight = 300; essentialHeight <= 1100; essentialHeight += 11) {
         const m = boxMode({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: essentialHeight + 300 }, true)!;
         expect(m.mode === "compacta").toBe(stickyTop({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: 0 }) === null);
-        if (m.mode === "inteira") expect(compactShown(false, -999, 112)).toBe(false);
+        if (m.mode === "inteira") expect(compactShown(false, -999, 105)).toBe(false);
       }
   });
 });
@@ -113,7 +123,7 @@ describe("StickyBox e o título — travas de código", () => {
     expect(box).not.toMatch(/Math\.min\(headBottom\(\), window\.innerHeight - el\.offsetHeight - 16\)/);
   });
   it("sem espaço, a caixa não gruda: position static inline (nada de top negativo); sem JS segue o md:top-28", () => {
-    expect(box).toMatch(/top === null \? \{ position: "static" \}/);
+    expect(box).toContain('top === null ? { position: "static" as const, marginTop: -COMPACT_RESERVE }');
     expect(box).toMatch(/top === undefined \? undefined/);
     expect(box).toContain("md:sticky md:top-28");
     expect(box).not.toMatch(/overflow-y|overflow:/);                                  // nada rola por dentro da caixa
@@ -121,7 +131,9 @@ describe("StickyBox e o título — travas de código", () => {
   it("a compacta usa o slot/contexto do StickyBox e é desenhada pelo PurchasePanel (mesmo estado), só com a caixa inteira fora da tela", () => {
     const panel = read("src/components/store/product/purchase-panel.tsx");
     expect(box).toContain("CompactSlotContext.Provider");
-    expect(box).toContain('{tight && <div ref={setSlot} data-testid="caixa-compacta-slot" className="sticky z-30 hidden md:block"');
+    expect(box).toContain('{tight && <div ref={setSlot} data-testid="caixa-compacta-slot" className="pointer-events-none sticky z-30 hidden md:block"');
+    expect(box).toContain("marginTop: -COMPACT_RESERVE");                                    // o slot vai por cima do começo da caixa, sem ocupar lugar
+    expect(box).toContain('[data-testid="comprar-agora"], [data-testid="adicionar-carrinho"]');   // a compacta nasce quando ESTES botões saem da tela
     expect(box).toContain('matchMedia("(min-width: 768px)")');                              // celular: sem compacta
     expect(panel).toMatch(/canBuy && compactSlot && compactShown && createPortal\(/);
     expect(panel).toContain("useContext(CompactSlotContext)");
@@ -129,6 +141,7 @@ describe("StickyBox e o título — travas de código", () => {
   it("a compacta não repete id, data-testid nem rótulo da caixa inteira; os botões enviam o MESMO formulário (preço/quantidade/servidor de sempre)", () => {
     const bar = read("src/components/store/product/compact-buy-bar.tsx");
     expect(bar).not.toMatch(/\sid=/);
+    expect(bar).toContain("pointer-events-auto");                                           // o slot não pega clique; só a compacta
     expect(bar).not.toContain('data-testid="comprar-agora"');
     expect(bar).not.toContain('data-testid="adicionar-carrinho"');
     expect(bar).toContain('data-testid="comprar-agora-compacta"');

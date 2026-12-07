@@ -44,13 +44,17 @@ export function stickyTop(i: StickyInput): number | null {
 }
 
 /**
- * Opção B (decisão do dono, 07/12/2026): quando o essencial NÃO cabe (`stickyTop` = null), a caixa inteira rola normal e, DEPOIS que ela
- * saiu da tela por cima, aparece a versão COMPACTA (nome, preço, escolha atual e os dois botões), colada logo abaixo do cabeçalho. A
- * compacta nasce logo abaixo da caixa inteira (mesma coluna): no instante em que o fim da caixa chega ao ponto de colagem, a posição
- * natural da compacta já é o ponto de colagem — sem salto e sem as duas na tela ao mesmo tempo.
- * `boxBottom`: fim da caixa inteira na tela; `stickTop`: `top` da compacta (fim do cabeçalho + respiro).
+ * Opção B (decisão do dono, 07/12/2026; ajuste "botões sempre visíveis", Coord 12): quando o essencial NÃO cabe (`stickyTop` = null), a
+ * caixa inteira rola normal e, ASSIM QUE os botões "Comprar agora"/"Adicionar" dela deixam de aparecer inteiros por cima (o topo de um
+ * deles passa para baixo do cabeçalho), aparece a versão COMPACTA (nome, preço, escolha atual e os dois botões), colada logo abaixo do cabeçalho. A parte de baixo da caixa inteira
+ * (estoque, orçamento, frete…) continua aparecendo embaixo dela, mas ela não tem botões de compra: nunca há dois pares de botões na tela.
+ * `buttonsTop`: topo do botão mais alto da caixa inteira na tela; `headerBottom`: fim do cabeçalho fixo (0 se não for fixo).
+ * (Antes dos botões chegarem à tela — rolagem no início da página, botões abaixo da dobra — a compacta não aparece: ainda não foram vistos.)
  */
-export const compactShown = (tight: boolean, boxBottom: number, stickTop: number): boolean => tight && boxBottom <= stickTop;
+export const compactShown = (tight: boolean, buttonsTop: number, headerBottom: number): boolean => tight && buttonsTop < headerBottom;
+
+/** altura reservada para a compacta (px): o slot e o espaço no fim da coluna têm essa altura; a compacta mede ~168 px */
+export const COMPACT_RESERVE = 176;
 
 /** modo da caixa: inteira grudada (cabe), ou inteira solta + compacta (não cabe) */
 export type BoxMode = { mode: "inteira"; top: number } | { mode: "compacta" };

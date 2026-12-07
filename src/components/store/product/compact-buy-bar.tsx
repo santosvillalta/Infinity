@@ -4,7 +4,7 @@ import { Check, Loader2, ShoppingBag } from "lucide-react";
 
 /**
  * Versão COMPACTA da caixa de compra (Arq 46, opção B escolhida pelo dono em 07/12/2026). Aparece só quando a caixa inteira não cabe na tela
- * E já saiu dela por cima (ver `sticky-box.tsx`): cola logo abaixo do cabeçalho e mostra o necessário para comprar — nome em 1 linha, preço,
+ * E os botões dela já saíram por cima (ver `sticky-box.tsx`): cola logo abaixo do cabeçalho e mostra o necessário para comprar — nome em 1 linha, preço,
  * a escolha atual (pacote × quantidade; "Alterar" leva de volta à caixa inteira) e os dois botões. Quem desenha é o PurchasePanel, por portal,
  * com o MESMO estado: os botões são `type="submit" form="form-carrinho"` (o mesmo formulário da caixa inteira e da barra do celular), então o
  * preço, a quantidade e a revalidação do servidor são exatamente os de sempre. Sem `id`, sem `data-testid` e sem rótulo repetidos da caixa
@@ -23,7 +23,7 @@ export type CompactBuyBarProps = {
 
 export function CompactBuyBar({ name, priceText, choiceText, buying, adding, busy, buyAction, onBuyClick, onAddClick, onChange, addedOk, error }: CompactBuyBarProps) {
   return (<section aria-label="Resumo da compra" data-testid="caixa-compacta"
-    className="grid gap-2.5 rounded-2xl border border-st-line bg-st-surface p-3.5 shadow-[var(--st-shadow)]">
+    className="pointer-events-auto grid gap-2.5 rounded-2xl border border-st-line bg-st-surface p-3.5 shadow-[var(--st-shadow)]">
     <p className="truncate text-sm font-semibold" title={name}>{name}</p>
     <div className="flex items-end justify-between gap-3">
       <div className="min-w-0">

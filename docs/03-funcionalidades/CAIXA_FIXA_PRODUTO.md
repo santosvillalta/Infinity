@@ -23,25 +23,29 @@ tela") aceitava esse corte; o dono não aceita.
    continua no DOM (leitor de tela, busca da página, SEO) e no atributo `title`. **No celular nada muda** (a classe só vale a partir de `md`).
 2. **A caixa inteira cabe na tela** (ex.: 1920×1080): **nada muda** — continua grudada inteira logo abaixo do cabeçalho.
 3. **A caixa inteira NÃO cabe** (notebook baixo, título comprido, retirada expressa; `stickyTop` = `null`): a caixa inteira **rola normal**
-   (`position: static`, nunca `top` negativo) e, **depois que ela saiu da tela por cima**, aparece a **versão COMPACTA**, colada logo abaixo do
-   cabeçalho e acompanhando a rolagem. Ela mostra só o necessário para comprar: **nome em 1 linha com reticências, preço, a escolha atual
+   (`position: static`, nunca `top` negativo) e, **assim que os botões dela deixam de aparecer inteiros por cima** (o topo de um deles passa para
+   baixo do cabeçalho), aparece a **versão COMPACTA**, colada logo abaixo do cabeçalho e acompanhando a rolagem. A parte de baixo da caixa
+   inteira (estoque, orçamento, dúvida, frete, devolução) segue aparecendo embaixo dela. Ela mostra só o necessário para comprar: **nome em 1 linha com reticências, preço, a escolha atual
    (pacote × quantidade), "Alterar" e os dois botões** ("Comprar agora" e "Adicionar").
 4. O cálculo vive em `src/components/store/product/sticky-box-math.ts` (funções puras `stickyTop`, `essentialFits`, `boxMode`, `compactShown`),
    com teste unitário.
 
 Regras (todas testadas):
 - **o topo da caixa grudada nunca fica acima do fim do cabeçalho**; nada fica cortado no topo;
-- **os dois botões ficam sempre visíveis** enquanto a compacta está na tela (e, com a caixa inteira à mostra, alcançáveis rolando);
-- **a compacta só aparece quando a caixa inteira já saiu da tela** — nunca as duas ao mesmo tempo. Isso vem do desenho: a compacta mora em um
-  "slot" logo abaixo da caixa inteira, na mesma coluna, e cola sob o cabeçalho; no instante em que o fim da caixa inteira chega ao ponto de
-  colagem, a posição natural da compacta já é o ponto de colagem (sem salto);
+- **"botões sempre visíveis": em qualquer posição de rolagem há exatamente um par de botões na tela** — o da caixa inteira (inteiros, abaixo do
+  cabeçalho) ou o da compacta. Nunca dois pares, nunca nenhum depois que os botões da caixa inteira chegaram à tela (`compactShown`:
+  `topo do botão mais alto < fim do cabeçalho`). *Exceção natural:* no começo da página, enquanto os botões da caixa inteira ainda estão abaixo da
+  dobra (1366×768: rolagem 0 a ~280 px), ainda não há par na tela — como sempre foi, rola-se até eles;
+- **como funciona:** a compacta mora em um "slot" que é o **1º filho da coluna** (sticky sob o cabeçalho, altura reservada de 176 px, `pointer-events:
+  none`; a caixa inteira sobe por margem negativa de -176 px, então o slot não ocupa lugar) e há um espaço de 176 px no fim da coluna, para a compacta
+  chegar ao fim da seção sem cobrir a parte de baixo da caixa; ela fica por cima da parte de baixo da caixa inteira (sem botões) enquanto a pessoa rola;
 - **mesmo estado, mesma compra:** a compacta é desenhada pelo `PurchasePanel` por portal (`createPortal`) no slot, e seus botões são
   `type="submit" form="form-carrinho"` (o mesmo formulário da caixa inteira e da barra do celular): pack, quantidade, preço e a revalidação do
   servidor são exatamente os de sempre; "Alterar" leva de volta ao pack escolhido (ou à quantidade) na caixa inteira e dá o foco ali;
 - **sem ids/rótulos repetidos:** a compacta usa `data-testid` próprios (`caixa-compacta`, `comprar-agora-compacta`, `adicionar-carrinho-compacta`),
   não tem `id` e só existe no DOM enquanto está à mostra (não duplica texto nem rótulos nos outros testes);
-- **teclado e leitor de tela:** a compacta é uma região "Resumo da compra"; os botões são botões nativos na ordem do DOM (logo depois da
-  caixa inteira); mensagem de sucesso/erro na própria compacta (`aria-live`). **Sem foco preso:** se a compacta some (a pessoa rolou de volta)
+- **teclado e leitor de tela:** a compacta é uma região "Resumo da compra"; os botões são botões nativos na ordem do DOM (antes da caixa
+  inteira, que é onde o slot está); item focado na parte de baixo da caixa nunca fica escondido atrás da compacta (a página rola até ele ficar abaixo dela); mensagem de sucesso/erro na própria compacta (`aria-live`). **Sem foco preso:** se a compacta some (a pessoa rolou de volta)
   com o foco dentro dela, o foco passa antes para o mesmo botão da caixa inteira;
 - **movimento reduzido:** a compacta não tem animação própria; "Alterar" rola direto quando `prefers-reduced-motion`;
 - **celular:** nada muda (a compacta e o slot só existem a partir de `md`; a barra fixa de baixo do celular continua como está).
@@ -56,12 +60,15 @@ A 1ª versão deste PR só impedia o corte (título em 2 linhas; sem espaço, a 
 (`depois-*-1366x768-rolagem900`) que, nessas telas, os botões saíam da tela ao rolar, e escolheu a **opção B**: em vez de deixar a caixa solta,
 mostrar uma **versão compacta** que acompanha a rolagem. A opção A era só a caixa solta; a C, encurtar o essencial da caixa inteira (não feita).
 
+**Ajuste (Coord 12, mesmo dia):** a 1ª implementação da B só mostrava a compacta quando a caixa inteira saía da tela e deixava ~600 px de rolagem
+sem nenhum botão (rolagem 900 em 1366×768), contra a regra do dono "botões sempre visíveis". Agora a compacta aparece assim que os botões da
+caixa inteira saem por cima; só a parte de baixo da caixa (sem botões) fica visível por trás/embaixo dela.
+
 Consequências a saber:
-- **Intervalo sem botões na tela:** com a caixa inteira solta, entre o momento em que os botões da caixa inteira passam por cima do cabeçalho e o
-  momento em que o fim da caixa inteira (estoque, "Vai comprar em quantidade?", frete, devolução) também sai, não há botões de compra na tela
-  (a compacta ainda não apareceu para nunca haver as duas juntas). São cerca de 600 px de rolagem (a parte de baixo da caixa: estoque, orçamento, dúvida, frete e devolução). Depois disso a compacta assume.
-- **Altura da seção:** a compacta ocupa ~170 px (168 px medidos) no fim da coluna enquanto aparece; com descrição curta e a coluna da compra mais alta que a da esquerda, a
-  seção cresce esse tanto só enquanto ela está à mostra.
+- **A compacta cobre a parte de cima da cauda da caixa inteira** (~168 px logo abaixo do cabeçalho) enquanto a pessoa rola; o conteúdo continua
+  alcançável rolando e o foco do teclado nunca fica atrás dela. Um fio de ~16 px da caixa inteira aparece entre o cabeçalho e a compacta.
+- **Espaço no fim da coluna:** em tela apertada (só quando a compacta existe), a coluna de compra ganha 176 px no fim (o espaço onde a compacta pousa);
+  com a coluna da esquerda mais alta (normal: foto + descrição), a altura da página não muda.
 - O **nome inteiro** só aparece em 2 linhas na caixa inteira (+ `title`) e em 1 linha na compacta; se o dono quiser o nome completo visível em
   outro lugar da página, é outro ajuste.
 
@@ -72,7 +79,8 @@ Consequências a saber:
   compacta só **reenvia o mesmo formulário** (`form="form-carrinho"`): as ações `addToCartAction` e `buyNowAction` e a revalidação do servidor são as mesmas.
 - **Clique duplo / reenvio:** os botões da compacta e da caixa inteira compartilham `busy` (adicionando/comprando) e ficam desativados juntos (R-211);
   "Comprar agora" repetido não soma (R-211, no servidor).
-- **Risco de "botão sumir":** com a compacta à mostra, os dois botões estão sempre na tela; grudada inteira, o essencial inteiro já cabia na tela.
+- **Risco de "botão sumir":** depois que os botões da caixa inteira chegam à tela, há sempre um par visível (caixa inteira ou compacta) — varredura no unitário e e2e a cada 50 px em 1366×768 e 1440×800; grudada inteira, o essencial inteiro já cabia na tela.
+- **Risco de a compacta tapar clique:** o slot é `pointer-events: none` (só a compacta aceita clique); a compacta cobre ~168 px da cauda da caixa inteira (sem botões); item focado pelo teclado é rolado para baixo dela.
 - **Risco de laço do `ResizeObserver`:** soltar/grudar muda `position`, não a altura da caixa nem do essencial; a compacta fica fora da caixa observada → sem laço.
 - **Cenários de falha pensados:** título gigante sem espaços (`overflow-wrap:anywhere` + clamp; nome da compacta com `truncate`); nome vazio;
   cabeçalho não fixo (`headBottom` = 16); troca de pack/erro que aumenta a caixa (o observador recalcula); erro do servidor ao comprar pela
@@ -93,8 +101,10 @@ Rollback do deploy (imagem): voltar para a versão `06e5eabb`.
   e quando a compacta aparece (`compactShown`), exclusividade, 1920×1080 sem compacta**, e travas de código (sem a fórmula antiga; slot/contexto/portal;
   sem `id`/`data-testid` repetidos; botões com `form="form-carrinho"`; sem animação própria; foco; título `md:line-clamp-2` + `title`).
 - **E2E** `tests/e2e/caixa-fixa-produto.spec.ts` (**roda no CI**; 1366×768, 1440×800, 1920×1080, 390), com o título do PCB-P29 (3 linhas) e o selo de
-  retirada expressa injetados na tela: título em 2 linhas com o texto inteiro no DOM; ao rolar (10 posições) a caixa inteira fica solta, a compacta só
-  existe com a caixa inteira fora da tela, tem o topo sob o cabeçalho, nome em 1 linha e os dois botões inteiros na tela; "Adicionar" da compacta põe o
+  retirada expressa injetados na tela: título em 2 linhas com o texto inteiro no DOM; ao rolar (10 posições) a caixa inteira fica solta, em 1366×768 e 1440×800 (de 50 em 50 px)
+  **há sempre exatamente um par de botões inteiro na tela (caixa inteira ou compacta), nunca os dois, nunca nenhum depois de os botões chegarem à tela**; a compacta
+  tem o topo sob o cabeçalho, nome em 1 linha e os dois botões inteiros; a cauda da caixa inteira aparece sob a compacta; o espaço reservado não pega clique;
+  teclado no frete (summary) não fica atrás da compacta; "Adicionar" da compacta põe o
   item no carrinho (mesmo pack) e "Comprar agora" leva ao checkout; sem ids repetidos; "Alterar" volta ao pack com foco (movimento reduzido); sem foco
   preso; 1920×1080 grudada e sem compacta; celular sem slot e sem compacta. `comprar-agora.spec.ts` (R-212, tablet 1024×768) continua verde.
 - **Capturas** (claro e escuro; 1366×768, 1440×800, 1920×1080 e celular): `coordenacao/portfolio/2026-12-07-caixa-fixa/` (`antes/`, `depois/` = 1ª

@@ -55,28 +55,37 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
       expect(await page.getByRole("heading", { level: 1 }).getAttribute("title")).not.toBeNull();
     });
 
-    test("ao rolar: a caixa inteira nunca fica com o topo cortado e, quando ela sai da tela, a compacta cola sob o cabeçalho com os 2 botões visíveis (nunca as duas juntas)", async ({ page }) => {
+    test("ao rolar: a caixa inteira nunca fica com o topo cortado e, em QUALQUER posição, há exatamente um par de botões visível (o da caixa inteira ou o da compacta; nunca os dois)", async ({ page }) => {
       await open(page); await simulaPcbP29(page);
-      let inteira = 0, compacta = 0;
-      for (const y of [0, 150, 400, 700, 1000, 1200, 1400, 1700, 2000, 2300]) {
-        await page.evaluate((top) => window.scrollTo(0, top), y); await page.waitForTimeout(250);
+      let inteira = 0, compacta = 0, primeiraComBotoes = -1, caudaSobCompacta = 0;
+      for (let y = 0; y <= 2300; y += 50) {
+        await page.evaluate((top) => window.scrollTo(0, top), y); await page.waitForTimeout(120);
         const m = await medidas(page);
         expect(m.position, "a caixa inteira não cola quando não cabe (nada de top negativo)").toBe("static");
-        const folga = 16;                                                      // o respiro entre o cabeçalho e a compacta
-        if (m.compact) {
+        const par = await page.evaluate(() => {
+          const hb = Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom); const vh = innerHeight;
+          const visivel = (r: DOMRect) => r.top >= hb - 0.5 && r.bottom <= vh + 0.5;               // botão INTEIRO na área visível (abaixo do cabeçalho)
+          const q = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+          const bi = [q("comprar-agora"), q("adicionar-carrinho")], bc = [q("comprar-agora-compacta"), q("adicionar-carrinho-compacta")];
+          return { inteira: bi.every((r) => r && visivel(r)), compacta: bc.every((r) => r && visivel(r)), nCompacta: bc.filter(Boolean).length };
+        });
+        expect(par.inteira && par.compacta, `scrollY ${y}: dois pares de botões ao mesmo tempo`).toBe(false);
+        if (primeiraComBotoes < 0 && par.inteira) primeiraComBotoes = y;
+        // depois que os botões da caixa inteira chegaram à tela, TODA posição tem um par visível (inteira, ou compacta quando eles saem por cima)
+        if (primeiraComBotoes >= 0) expect(par.inteira || par.compacta, `scrollY ${y}: nenhum par de botões na tela`).toBe(true);
+        if (par.compacta) {
           compacta++;
-          expect(m.boxBottom, `scrollY ${y}: a compacta só aparece com a caixa inteira fora da tela`).toBeLessThanOrEqual(m.headerBottom + folga + 1);
-          expect(m.compact.top, `scrollY ${y}: topo da compacta acima do cabeçalho`).toBeGreaterThanOrEqual(m.headerBottom - 1);
-          expect(m.compact.top).toBeLessThanOrEqual(m.headerBottom + folga + 1);
-          for (const [t, bo] of [[m.compact.buyTop, m.compact.buyBottom], [m.compact.addTop, m.compact.addBottom]]) { expect(t).toBeGreaterThanOrEqual(m.headerBottom); expect(bo).toBeLessThanOrEqual(m.vh); }
-          expect(m.compact.nomeLinhas).toBe(1);                                // nome em 1 linha com reticências
-        } else {
-          inteira++;
-          expect(m.boxBottom, `scrollY ${y}: sem compacta a caixa inteira ainda tem de estar na tela`).toBeGreaterThan(m.headerBottom + folga);
-        }
+          expect(m.compact!.top, `scrollY ${y}: topo da compacta acima do cabeçalho`).toBeGreaterThanOrEqual(m.headerBottom - 1);
+          expect(m.compact!.top).toBeLessThanOrEqual(m.headerBottom + 17);
+          for (const [t, bo] of [[m.compact!.buyTop, m.compact!.buyBottom], [m.compact!.addTop, m.compact!.addBottom]]) { expect(t).toBeGreaterThanOrEqual(m.headerBottom); expect(bo).toBeLessThanOrEqual(m.vh); }
+          expect(m.compact!.nomeLinhas).toBe(1);                                // nome em 1 linha com reticências
+          if (m.boxBottom > m.compact!.bottom + 40) caudaSobCompacta++;          // a parte de baixo da caixa inteira (sem botões) aparece embaixo dela
+        } else { inteira++; expect(par.nCompacta, "sem botões da caixa inteira à mostra só a compacta pode aparecer").toBe(0); }
       }
       expect(inteira, "houve posições só com a caixa inteira").toBeGreaterThan(0);
       expect(compacta, "houve posições com a compacta").toBeGreaterThan(0);
+      expect(caudaSobCompacta, "a compacta aparece enquanto a parte de baixo da caixa inteira ainda está na tela (sem trecho sem botões)").toBeGreaterThan(0);
+      expect(primeiraComBotoes, "os botões da caixa inteira chegam à tela rolando").toBeGreaterThanOrEqual(0);
       // cabendo ou não, os dois botões da caixa inteira sempre se alcançam rolando e ficam inteiros e clicáveis
       for (const id of ["comprar-agora", "adicionar-carrinho"]) {
         const b = page.getByTestId(id);
@@ -84,6 +93,24 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
         await expect(b).toBeInViewport({ ratio: 1 });
         await expect(b).toBeEnabled();
       }
+    });
+
+    test("o espaço reservado da compacta não pega clique nem tapa o topo da caixa (pointer-events none)", async ({ page }) => {
+      await open(page); await simulaPcbP29(page);
+      await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200);
+      const dentro = await page.evaluate(() => { const h = document.querySelector('[data-testid="caixa-compra"] h1')!.getBoundingClientRect();
+        const el = document.elementFromPoint(h.left + 20, h.top + h.height / 2); return el?.closest("h1") !== null; });
+      expect(dentro, "o título recebe o clique (o slot não está na frente)").toBe(true);
+    });
+
+    test("teclado: o item focado na parte de baixo da caixa não fica escondido atrás da compacta", async ({ page }) => {
+      await open(page); await simulaPcbP29(page);
+      await page.evaluate(() => window.scrollTo(0, 1000)); await page.waitForTimeout(300);
+      await expect(page.getByTestId("caixa-compacta")).toBeVisible();
+      await page.locator("summary", { hasText: "Frete e prazo" }).focus(); await page.waitForTimeout(250);
+      const r = await page.evaluate(() => { const a = document.activeElement!.getBoundingClientRect(); const c = document.querySelector('[data-testid="caixa-compacta"]')!.getBoundingClientRect(); return { top: a.top, cBottom: c.bottom, vh: innerHeight, bottom: a.bottom }; });
+      expect(r.top, "o item focado fica abaixo da compacta").toBeGreaterThanOrEqual(r.cBottom - 1);
+      expect(r.bottom).toBeLessThanOrEqual(r.vh);
     });
 
     test("a compacta usa a mesma compra: 'Adicionar' põe o item no carrinho e 'Comprar agora' leva ao checkout; sem ids nem testids repetidos", async ({ page }) => {
