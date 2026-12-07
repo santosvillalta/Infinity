@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ChevronRight, MessageCircle, PackageSearch, ShieldCheck, Undo2, Wrench } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import type { ProductPageView } from "@/modules/catalog/catalog.service";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { TileGrid } from "../product-tile";
@@ -168,7 +169,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
           <Link href={askHref} className="st-btn st-btn-brand whitespace-normal py-2 text-center"><MessageCircle className="st-brand-icon h-5 w-5" aria-hidden />Tire sua dúvida sobre este produto</Link>
           <Link href={MAINTENANCE_HREF} className="st-btn st-btn-secondary"><Wrench className="h-4 w-4" aria-hidden />Manutenção</Link>
-          <Link href={attendance} {...external} className="st-btn text-st-ink hover:bg-st-soft"><MessageCircle className="h-4 w-4" aria-hidden />{whatsappUrl ? "WhatsApp" : "Atendimento"}</Link>
+          <Link href={attendance} {...external} className="st-btn text-st-ink hover:bg-st-soft">{whatsappUrl ? <WhatsAppIcon className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" aria-hidden />}{whatsappUrl ? "WhatsApp" : "Atendimento"}</Link>
         </div>
       </section>
 

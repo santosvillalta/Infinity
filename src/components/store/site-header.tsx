@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, Lock, LogOut, Menu, MessageCircle, ShoppingBag, UserRound, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Lock, LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { BrandLogo } from "./brand";
 import { SearchCombobox } from "./search-combobox";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
@@ -130,7 +131,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
               <span>{n.label}</span>
               <ArrowRight className="h-4 w-4 text-st-muted" aria-hidden /></Link></li>))}
           {whatsappUrl && <li><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium active:bg-st-soft">
-            <MessageCircle className="h-4 w-4 text-st-muted" aria-hidden />WhatsApp</a></li>}
+            <WhatsAppIcon className="h-4 w-4 text-st-muted" />WhatsApp</a></li>}
           {account && <li><form action={logoutAction}><button className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-base font-medium text-st-muted active:bg-st-soft">
             <LogOut className="h-4 w-4" aria-hidden />Sair</button></form></li>}
         </ul>

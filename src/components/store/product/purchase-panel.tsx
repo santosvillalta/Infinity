@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { formatBRL } from "@/lib/money";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
@@ -231,7 +232,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         virou o "ou peça um orçamento" do cartão (só quando dá para comprar; nos outros estados o quadro abaixo já tem "Pedir orçamento"). */}
     {!demo && <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} productName={productName} quoteHref={canBuy ? quoteHref : "/orcamento"} />}
     {canBuy ? (waHref && <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-      <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted hover:text-st-ink"><MessageCircle className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Tirar dúvida no WhatsApp</span></a>
+      <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted hover:text-st-ink"><WhatsAppIcon className="h-4 w-4" /><span className="st-link py-0.5">Tirar dúvida no WhatsApp</span></a>
     </div>)
       : <div className="rounded-2xl bg-st-soft p-4">
         <p className="flex items-start gap-2.5 text-sm"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

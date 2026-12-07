@@ -20,6 +20,7 @@
 
 ## 2. O que muda (só aparência e posição; nenhuma regra, texto legal ou dado)
 1. **Botão do WhatsApp** (`src/components/store/whatsapp-fab.tsx`):
+   - **(07/12/2026: o ícone agora é o logo do WhatsApp — `WhatsAppIcon`, ver `COMPRA_EM_QUANTIDADE.md`; o texto abaixo descreve o balão genérico da época do lote.)**
    - vira um **botão redondo de 56 px com o ícone de balão** (mesmo ícone `MessageCircle` usado em "Falar no WhatsApp" do
      produto);
    - o nome acessível continua "Falar no WhatsApp";

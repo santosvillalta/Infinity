@@ -22,9 +22,10 @@ const fundos = () => {
 };
 
 describe("botão do WhatsApp", () => {
-  it("é redondo, só com o ícone de balão, e mantém o nome acessível 'Falar no WhatsApp' (leitor de tela e toque de 56 px)", () => {
+  it("é redondo, só com o logo do WhatsApp, e mantém o nome acessível 'Falar no WhatsApp' (leitor de tela e toque de 56 px)", () => {
     expect(fab).toMatch(/aria-label="Falar no WhatsApp"/);
-    expect(fab).toMatch(/<MessageCircle\b[^>]*aria-hidden/);
+    expect(fab).toMatch(/<WhatsAppIcon className="h-7 w-7"/);                         // logo do WhatsApp (07/12/2026; antes: balão genérico)
+    expect(fab).not.toMatch(/MessageCircle/);
     expect(fab).toMatch(/\bh-14 w-14\b/);
     expect(fab).toMatch(/\brounded-full\b/);
     expect(fab).not.toMatch(/>WhatsApp<\/a>/);                                       // o texto solto saiu

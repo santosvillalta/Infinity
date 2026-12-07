@@ -6,7 +6,7 @@ import { googleSignInAvailable } from "@/modules/customers/customer-oauth.servic
 import { productForQuestion } from "@/modules/support/support.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { ItemThumb } from "@/components/store/account/item-thumb";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 
 export const dynamic = "force-dynamic";
 const PRODUCT_DOUBT_BACK = "/minha-conta/suporte/novo?produto=";
@@ -32,6 +32,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     </div>}
     <LoginForm back={back} google={googleSignInAvailable()} googleError={google === "erro"} />
     {wa && <p className="mt-4 text-sm text-st-muted">Quer perguntar sem criar conta?{" "}
-      <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 align-middle font-medium text-st-ink"><MessageCircle className="h-4 w-4" aria-hidden /><span className="ui-link">Fale pelo WhatsApp</span></a></p>}
+      <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 align-middle font-medium text-st-ink"><WhatsAppIcon className="h-4 w-4" /><span className="ui-link">Fale pelo WhatsApp</span></a></p>}
   </AuthShell>);
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { BULK_PURCHASE as T, bulkWhatsappHref } from "@config/bulk-purchase";
 
 /**
@@ -18,7 +18,7 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
   const wa = whatsappUrl ? bulkWhatsappHref(whatsappUrl, productName) : null;
   const text = wa ? T.text : T.quoteText;
   const action = wa
-    ? <a href={wa} target="_blank" rel="noopener noreferrer" className={BTN}><MessageCircle className="h-4 w-4" aria-hidden />{T.button}</a>
+    ? <a href={wa} target="_blank" rel="noopener noreferrer" className={BTN}><WhatsAppIcon className="h-4 w-4" />{T.button}</a>
     : <Link href={quoteHref} className={BTN}>{T.quoteButton}</Link>;
 
   if (variant === "strip") {
@@ -26,7 +26,7 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
       <div aria-hidden className="st-rgb-line" />
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6 md:px-6 lg:px-8">
         <p className="flex items-start gap-3 text-base md:items-center">
-          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><MessageCircle className="h-5 w-5" /></span>
+          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><WhatsAppIcon className="h-5 w-5" /></span>
           <span><strong className="font-semibold">{T.title}</strong> <span className="text-st-muted">{text}</span></span>
         </p>
         <div className="md:shrink-0">{action}</div>
@@ -38,7 +38,7 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
   return (<section aria-label="Compra em grande volume" data-testid="aviso-quantidade"
     className={`st-rgb-border rounded-2xl p-4 ${className}`}>
     <div className="flex items-start gap-3">
-      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><MessageCircle className="h-5 w-5" /></span>
+      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><WhatsAppIcon className="h-5 w-5" /></span>
       <div className="min-w-0">
         <p className="font-semibold leading-snug">{T.title}</p>
         <p className="mt-0.5 text-sm text-st-muted">{text}</p>
