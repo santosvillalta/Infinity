@@ -215,6 +215,13 @@ body { background: var(--background); color: var(--foreground); }
   background: linear-gradient(var(--st-surface), var(--st-surface)) padding-box, var(--st-rgb) border-box;
 }
 .store .st-btn-brand .st-brand-icon { color: var(--st-b); }
+/* Destaque RGB ao redor (aviso de compra em quantidade; pedido do dono, 06/12/2026): o MESMO degradê da marca (--st-rgb) do botão "Tire sua dúvida",
+   como borda de 2 px. `--st-rgb-fill` é o fundo de dentro (padrão: o cinza claro dos cartões; o balão usa o fundo do cartão). Sem cor nova. */
+.store .st-rgb-border {
+  --st-rgb-fill: var(--st-soft);
+  border: 2px solid transparent;
+  background: linear-gradient(var(--st-rgb-fill), var(--st-rgb-fill)) padding-box, var(--st-rgb) border-box;
+}
 .store .st-btn:focus-visible { transform: translateY(-1px); box-shadow: var(--st-shadow); }
 .store .st-btn-primary:focus-visible::after { transform: scaleX(1); }
 .store .st-btn:active { transform: translateY(0) scale(0.985); }
@@ -344,13 +351,29 @@ body { background: var(--background); color: var(--foreground); }
   .store:has(.st-stats) .st-wa { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
   .store:has(.st-buybar):has(.st-stats) .st-wa { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
 }
+/* Balão de compra em quantidade (`.st-wa-note`, whatsapp-fab.tsx; docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md): sobe junto com o botão do WhatsApp, pelas mesmas regras.
+   SAI do ícone: cresce da direita (onde está o botão) e desliza uns centímetros, UMA vez, alguns segundos depois de a página abrir (`both` + `visibility`: escondido até
+   a hora, mesmo sem JavaScript). Nunca em laço. Com movimento reduzido: sem animação (aparece direto). */
+@keyframes st-note-in {
+  from { opacity: 0; visibility: hidden; transform: translateX(1.25rem) scale(0.55); }
+  to { opacity: 1; visibility: visible; transform: none; }
+}
+.store .st-wa-note { transform-origin: right center; animation: st-note-in 420ms var(--st-ease) 2.5s both; }
+@media (prefers-reduced-motion: reduce) { .store .st-wa-note { animation: none; } }
+/* r242 M2: entre 640 e 800 px a faixa de estatística/cookies vira cartão no canto esquerdo (448 px) e o balão ficaria por baixo dela: some enquanto ela está aberta */
+@media (min-width: 640px) and (max-width: 799.98px) { .store:has(.st-stats) .st-wa-note { display: none; } }
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa-note { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 639.98px) {
+  .store:has(.st-stats) .st-wa-note { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
+  .store:has(.st-buybar):has(.st-stats) .st-wa-note { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
+}
 /* com o menu do celular aberto a faixa sai da frente das categorias (volta ao fechar; a escolha não muda) */
 .store:has(#menu-loja) .st-stats { display: none; }
 /* no celular, o fim do rodapé sobe acima do WhatsApp e da faixa (os últimos links não ficam atrás deles); o espaço fica no conteúdo, antes
    da linha RGB. No computador o botão é pequeno e a faixa é um cartão no canto: o rodapé fica como antes (revisão do #119). */
 @media (max-width: 639.98px) {
-  .store:has(.st-wa) .st-footer > :first-child { padding-bottom: 5.5rem; }
-  .store:has(.st-stats) .st-footer > :first-child { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
+  .store:has(.st-wa) .st-footer > .st-footer-main { padding-bottom: 5.5rem; }
+  .store:has(.st-stats) .st-footer > .st-footer-main { padding-bottom: calc(var(--st-stats-h, 9rem) + 5.5rem); }
 }
 
 /* Link de TEXTO — UM estilo só, no painel e na loja (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §3).

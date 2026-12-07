@@ -13,6 +13,8 @@ import { StickyTotalBar } from "@/components/store/cart/sticky-total-bar";
 import { isPack, itemsLabel, physicalText, unitPriceText } from "@/components/store/cart/cart-model";
 import { MAINTENANCE_PATH } from "@config/maintenance";
 import { SafeImg } from "@/components/store/safe-img";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
+import { storeContact } from "@/modules/settings/store-contact";
 
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
 export const metadata = { title: "Carrinho", robots: { index: false } };
@@ -29,6 +31,7 @@ export default async function CartPage() {
   const cart = token ? await getCart(token, (await currentCustomer())?.id ?? null) : null;
   const pickupOn = await pickupExpressPublic().catch(() => false);
   if (!cart || cart.lines.length === 0) return <EmptyCart />;
+  const { whatsappUrl } = await storeContact();   // só o número da loja (configuração do painel) para o aviso de compra em quantidade
 
   const blocked = cart.problems.length > 0;
   const belowMin = cart.subtotalCents < cart.minOrderCents;
@@ -43,6 +46,8 @@ export default async function CartPage() {
       <section aria-label="Itens do carrinho" className="min-w-0">
         <ul className="grid gap-3">{cart.lines.map((l) => <CartItem key={`${l.offerId}:${l.quantity}`} line={l} />)}</ul>
         <Link href="/c" className="mt-5 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
+        {/* compra em quantidade (06/12/2026): na coluna dos itens, FORA do resumo fixo — não fica entre o cliente e o botão do checkout */}
+        <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} quoteHref="/orcamento" className="mt-5" />
         {pickupOn && <PickupCartCheck />}
       </section>
 

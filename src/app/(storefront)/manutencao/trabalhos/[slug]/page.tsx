@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { breadcrumbJsonLd, pageMetadata, portfolioCaseSeo } from "@/modules/seo/seo.service";
 import { getPublishedCase, listPublishedCases, type PublicMedia } from "@/modules/portfolio/portfolio.public-repo";
@@ -75,7 +76,7 @@ export default async function PortfolioCasePage({ params }: Props) {
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link href="/manutencao#solicitar" className="st-btn st-btn-primary">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
         {contact.whatsappUrl && <a href={`${contact.whatsappUrl}?text=${encodeURIComponent(MAINTENANCE_WHATSAPP)}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary">
-          <MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</a>}
+          <WhatsAppIcon className="h-4 w-4" />WhatsApp</a>}
       </div>
     </section>
     {more.length > 0 && <section aria-labelledby="outros-titulo" className="mt-12">

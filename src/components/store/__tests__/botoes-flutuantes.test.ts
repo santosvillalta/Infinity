@@ -22,9 +22,10 @@ const fundos = () => {
 };
 
 describe("botão do WhatsApp", () => {
-  it("é redondo, só com o ícone de balão, e mantém o nome acessível 'Falar no WhatsApp' (leitor de tela e toque de 56 px)", () => {
+  it("é redondo, só com o logo do WhatsApp, e mantém o nome acessível 'Falar no WhatsApp' (leitor de tela e toque de 56 px)", () => {
     expect(fab).toMatch(/aria-label="Falar no WhatsApp"/);
-    expect(fab).toMatch(/<MessageCircle\b[^>]*aria-hidden/);
+    expect(fab).toMatch(/<WhatsAppIcon className="h-7 w-7"/);                         // logo do WhatsApp (07/12/2026; antes: balão genérico)
+    expect(fab).not.toMatch(/MessageCircle/);
     expect(fab).toMatch(/\bh-14 w-14\b/);
     expect(fab).toMatch(/\brounded-full\b/);
     expect(fab).not.toMatch(/>WhatsApp<\/a>/);                                       // o texto solto saiu
@@ -68,8 +69,10 @@ describe("empilhamento no celular (globals.css)", () => {
   it("o rodapé ganha espaço embaixo, SÓ NO CELULAR, para os últimos links não ficarem atrás do WhatsApp nem da faixa", () => {
     expect(layout).toMatch(/<footer className="mt-16[^"]*\bst-footer"/);              // classe no FIM: stats-notice.test.ts procura `<footer className="mt-16`
     // o espaço vai no conteúdo do rodapé (1º filho), antes da linha RGB do fim; revisão do #119 (MÉDIA): dentro do bloco do celular
-    expect(css).toMatch(/@media \(max-width: 639\.98px\) \{\n  \.store:has\(\.st-wa\) \.st-footer > :first-child \{ padding-bottom: [0-9.]+rem; \}\n  \.store:has\(\.st-stats\) \.st-footer > :first-child \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}\n\}/);
-    expect(css.match(/\.st-footer > :first-child/g)).toHaveLength(2);                 // nenhuma cópia fora do bloco do celular
+    // 06/12/2026: a faixa de compra em quantidade virou o 1º filho do rodapé; o espaço passa para o bloco principal (`.st-footer-main`)
+    expect(css).toMatch(/@media \(max-width: 639\.98px\) \{\n  \.store:has\(\.st-wa\) \.st-footer > \.st-footer-main \{ padding-bottom: [0-9.]+rem; \}\n  \.store:has\(\.st-stats\) \.st-footer > \.st-footer-main \{ padding-bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\); \}\n\}/);
+    expect(css.match(/\.st-footer > \.st-footer-main/g)).toHaveLength(2);            // nenhuma cópia fora do bloco do celular
+    expect(layout).toMatch(/className="st-footer-main /);
   });
 });
 

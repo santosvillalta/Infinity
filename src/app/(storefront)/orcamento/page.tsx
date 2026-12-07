@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight, MessageCircle, Package, PlusCircle, Search, ShieldCheck, Wrench } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { customerAccount } from "@config/customer-account";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { findCustomerQuote, listCustomerQuotes, quoteRequestProduct, type CustomerQuote } from "@/modules/quotes/quotes.service";
@@ -52,7 +53,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   const shown: CustomerQuote[] = legacy ? [legacy] : quotes;
   const hasAccess = !!access && (access.viaViewer || access.viaAccount || !!legacy);
   const talk = contact.whatsappUrl
-    ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
+    ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>
     : <Link href={CONTACT_HREF} className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>;
 
   if (tracking) {
@@ -68,7 +69,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
           <p className="mt-3 max-w-2xl text-lg leading-relaxed text-st-muted">Veja seus orçamentos com o e-mail usado no pedido. Para sua segurança, confirmamos esse e-mail com um código.</p>
           <div className="mt-5 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
             <Link href="/orcamento" className="ui-link inline-flex min-h-11 items-center gap-1.5"><PlusCircle className="h-4 w-4" aria-hidden />Precisa de outros valores? <span className="font-medium text-st-ink">Fazer novo pedido</span></Link>
-            {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="ui-link inline-flex min-h-11 items-center gap-1.5"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar no WhatsApp</span></a>
+            {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="ui-link inline-flex min-h-11 items-center gap-1.5"><WhatsAppIcon className="h-4 w-4" />Dúvidas? <span className="font-medium text-st-ink">Falar no WhatsApp</span></a>
               : <Link href={CONTACT_HREF} className="ui-link inline-flex min-h-11 items-center gap-1.5"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar com a equipe</span></Link>}
           </div>
         </div>
@@ -131,7 +132,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
           : "Peça valores para produtos, peças e quantidades. A equipe da Infinity avisa por e-mail quando o orçamento estiver pronto — enviar o pedido não gera compra nem cobrança."}</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
           <a href="#solicitar" className="st-btn st-btn-primary w-full sm:w-auto">Solicitar orçamento online<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
-          {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
+          {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>
             : <Link href={CONTACT_HREF} className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
         </div>
         <ul className="mt-6 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">

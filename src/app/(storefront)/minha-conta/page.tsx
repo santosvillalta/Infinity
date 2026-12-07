@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Headset, MessageCircle, Package, UserRound, Wrench } from "lucide-react";
+import { ArrowRight, Headset, Package, UserRound, Wrench } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { requireCustomer } from "@/lib/customer-session";
 import { getAccountOverview } from "@/modules/customers/customer-account.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
@@ -62,7 +63,7 @@ export default async function AccountHome() {
             <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-st-soft"><Icon className="h-5 w-5" /></span>
             <span><span className="block font-medium">{label}</span><span className="block text-sm text-st-muted">{text}</span></span></Link></li>))}
       </ul>
-      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link mt-3 inline-flex min-h-10 items-center gap-2 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link mt-3 inline-flex min-h-10 items-center gap-2 text-sm"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>}
     </section>
   </div>);
 }

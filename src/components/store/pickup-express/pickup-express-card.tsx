@@ -1,4 +1,5 @@
-import { CheckCircle2, Clock, MapPin, MessageCircle, ShieldAlert, Zap } from "lucide-react";
+import { CheckCircle2, Clock, MapPin, ShieldAlert, Zap } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import type { PickupCard } from "@/modules/pickup-express";
 import { afterSalesConfig } from "@config/after-sales";
 import { pickupWhenLabel } from "@config/pickup-express";
@@ -22,7 +23,7 @@ export function PickupExpressCard({ card, whatsappUrl }: { card: PickupCard; wha
   if (card.state === "collected") return (<section aria-label="Retirada expressa" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 text-sm sm:p-5" data-testid="retirada-feita">
     <p className="flex items-center gap-2 font-semibold text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Retirado em {pickupWhenLabel(card.collectedAt)}, confirmado com o código</p>
     <p className="mt-2">Entregue a quem apresentou o código. Se não foi você nem alguém que você chamou, fale com a loja agora.</p>
-    {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent("Olá! Não reconheço a retirada do meu pedido.")}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary mt-3 min-h-11"><MessageCircle className="h-4 w-4" aria-hidden />Não reconheço esta retirada</a>}
+    {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent("Olá! Não reconheço a retirada do meu pedido.")}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary mt-3 min-h-11"><WhatsAppIcon className="h-4 w-4" />Não reconheço esta retirada</a>}
     <p className="mt-2 text-st-muted">Você pode desistir da compra em até {afterSalesConfig.withdrawalDays} dias a partir da retirada, sem justificar.</p>
   </section>);
 
@@ -43,7 +44,7 @@ export function PickupExpressCard({ card, whatsappUrl }: { card: PickupCard; wha
       <div className="mt-3 rounded-xl bg-blue-900 p-4 text-white">
         <p className="font-semibold">IMPORTANTE: depois de chamar o Uber, o 99 ou outro app, mande o LINK DE ACOMPANHAMENTO da corrida pelo WhatsApp da loja.</p>
         <p className="mt-1 text-blue-100">Assim a loja sabe quem está a caminho e confere na chegada.</p>
-        {href && <a href={href} target="_blank" rel="noopener noreferrer" className="st-btn mt-3 min-h-11 bg-green-700 text-white hover:bg-green-800"><MessageCircle className="h-4 w-4" aria-hidden />Mandar o link pelo WhatsApp</a>}
+        {href && <a href={href} target="_blank" rel="noopener noreferrer" className="st-btn mt-3 min-h-11 bg-green-700 text-white hover:bg-green-800"><WhatsAppIcon className="h-4 w-4" />Mandar o link pelo WhatsApp</a>}
       </div>
 
       <dl className="mt-4 grid gap-2.5 border-t border-amber-300 pt-4 sm:grid-cols-[8rem_minmax(0,1fr)] dark:border-amber-700">
@@ -72,7 +73,7 @@ export function PickupExpressCard({ card, whatsappUrl }: { card: PickupCard; wha
       <h2 id="whats-t" className="font-semibold">Falar com a loja agora</h2>
       <p className="mt-1 text-st-muted">A mensagem já vai pronta: confira antes de enviar e cole o link no lugar marcado. O código nunca vai na mensagem.</p>
       <p className="mt-2 rounded-xl bg-st-soft px-3.5 py-2.5">&ldquo;{card.whatsappText}&rdquo;</p>
-      <a href={href} target="_blank" rel="noopener noreferrer" className="st-btn mt-3 min-h-11 w-full bg-green-700 text-white hover:bg-green-800"><MessageCircle className="h-4 w-4" aria-hidden />Avisar a loja pelo WhatsApp</a>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="st-btn mt-3 min-h-11 w-full bg-green-700 text-white hover:bg-green-800"><WhatsAppIcon className="h-4 w-4" />Avisar a loja pelo WhatsApp</a>
     </section>}
     <p className="mt-3 text-sm text-st-muted">Você pode desistir da compra em até {afterSalesConfig.withdrawalDays} dias a partir da retirada, sem justificar.</p>
   </div>);

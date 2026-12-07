@@ -12,7 +12,7 @@ import { policyParagraphs } from "@/modules/store-settings/store-settings.servic
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { INSTITUTIONAL_PAGES, institutionalMetadata } from "@/modules/seo/seo.service";
 import { fiscalNotice } from "@/lib/fiscal-notice";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { ContactPhone } from "@/components/store/contact-phone";
 
 /** Páginas institucionais: texto vem de settings. Enquanto for placeholder, dizemos que está em elaboração — nada é inventado (item 12). */
@@ -73,7 +73,7 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
         <div className="space-y-2 rounded-xl border border-st-line bg-st-surface p-4">
           <p className="font-medium">Assunto geral</p>
           <p className="text-st-muted">Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
-          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
+          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
           <ContactPhone display={contact.phoneDisplay} tel={contact.phoneTel} />
           {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
         </div>
@@ -95,7 +95,7 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
     {slug !== "contato" && <aside className="mt-8 flex flex-col gap-4 rounded-[1.25rem] border border-st-line bg-st-soft p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div><p className="font-semibold">Ficou com alguma dúvida?</p><p className="mt-1 text-sm text-st-muted">Fale com a equipe {contact.name}.</p></div>
       <div className="flex flex-wrap gap-2">
-        {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-primary"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+        {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-primary"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>}
         <Link href="/institucional/contato" className="st-btn st-btn-secondary">Outros contatos</Link>
       </div>
     </aside>}
