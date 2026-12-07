@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { essentialFits, stickyTop } from "../product/sticky-box-math";
+import { boxMode, compactShown, essentialFits, stickyTop } from "../product/sticky-box-math";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const base = { headBottom: 112, innerHeight: 768, wholeHeight: 1100 };
@@ -74,6 +74,36 @@ describe("stickyTop — cálculo do top da caixa fixa", () => {
   });
 });
 
+describe("opção B — versão compacta (decisão do dono, 07/12/2026)", () => {
+  const apertado = { ...base, essentialHeight: 835 };
+  it("não cabe → modo 'compacta' (caixa inteira solta + compacta); cabe → 'inteira' grudada; celular → nada (null)", () => {
+    expect(boxMode(apertado, true)).toEqual({ mode: "compacta" });
+    expect(boxMode({ ...base, innerHeight: 1080, essentialHeight: 700 }, true)).toEqual({ mode: "inteira", top: 112 });
+    expect(boxMode(apertado, false)).toBeNull();
+    expect(boxMode({ ...base, innerHeight: 1080, essentialHeight: 700 }, false)).toBeNull();
+  });
+  it("em 1920×1080 (a caixa inteira cabe) nada muda: a compacta nunca aparece", () => {
+    const m = boxMode({ headBottom: 121, innerHeight: 1080, essentialHeight: 740, wholeHeight: 1100 }, true);
+    expect(m).toEqual({ mode: "inteira", top: 121 });
+    for (const boxBottom of [-500, 0, 50, 121, 400, 900]) expect(compactShown(false, boxBottom, 121)).toBe(false);
+  });
+  it("a compacta só aparece depois que a caixa inteira saiu da tela por cima (nunca as duas ao mesmo tempo)", () => {
+    expect(compactShown(true, 900, 112)).toBe(false);      // caixa inteira ainda na tela
+    expect(compactShown(true, 400, 112)).toBe(false);      // a parte de baixo da caixa ainda aparece
+    expect(compactShown(true, 113, 112)).toBe(false);      // 1 px ainda visível
+    expect(compactShown(true, 112, 112)).toBe(true);       // o fim da caixa chegou ao ponto de colagem: a compacta (já ali) assume, sem salto
+    expect(compactShown(true, -300, 112)).toBe(true);
+  });
+  it("varredura: para toda tela, a compacta e a caixa inteira grudada são exclusivas", () => {
+    for (const innerHeight of [600, 720, 768, 800, 900, 1080])
+      for (let essentialHeight = 300; essentialHeight <= 1100; essentialHeight += 11) {
+        const m = boxMode({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: essentialHeight + 300 }, true)!;
+        expect(m.mode === "compacta").toBe(stickyTop({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: 0 }) === null);
+        if (m.mode === "inteira") expect(compactShown(false, -999, 112)).toBe(false);
+      }
+  });
+});
+
 describe("StickyBox e o título — travas de código", () => {
   const box = read("src/components/store/product/sticky-box.tsx");
   const view = read("src/components/store/product/product-view.tsx");
@@ -87,6 +117,32 @@ describe("StickyBox e o título — travas de código", () => {
     expect(box).toMatch(/top === undefined \? undefined/);
     expect(box).toContain("md:sticky md:top-28");
     expect(box).not.toMatch(/overflow-y|overflow:/);                                  // nada rola por dentro da caixa
+  });
+  it("a compacta usa o slot/contexto do StickyBox e é desenhada pelo PurchasePanel (mesmo estado), só com a caixa inteira fora da tela", () => {
+    const panel = read("src/components/store/product/purchase-panel.tsx");
+    expect(box).toContain("CompactSlotContext.Provider");
+    expect(box).toContain('{tight && <div ref={setSlot} data-testid="caixa-compacta-slot" className="sticky z-30 hidden md:block"');
+    expect(box).toContain('matchMedia("(min-width: 768px)")');                              // celular: sem compacta
+    expect(panel).toMatch(/canBuy && compactSlot && compactShown && createPortal\(/);
+    expect(panel).toContain("useContext(CompactSlotContext)");
+  });
+  it("a compacta não repete id, data-testid nem rótulo da caixa inteira; os botões enviam o MESMO formulário (preço/quantidade/servidor de sempre)", () => {
+    const bar = read("src/components/store/product/compact-buy-bar.tsx");
+    expect(bar).not.toMatch(/\sid=/);
+    expect(bar).not.toContain('data-testid="comprar-agora"');
+    expect(bar).not.toContain('data-testid="adicionar-carrinho"');
+    expect(bar).toContain('data-testid="comprar-agora-compacta"');
+    expect(bar).toContain('data-testid="adicionar-carrinho-compacta"');
+    expect(bar.match(/<button type="submit" form="form-carrinho"/g)?.length).toBe(2);
+    expect(bar).toContain("formAction={buyAction}");
+    expect(bar).toMatch(/aria-label="Resumo da compra"/);
+    expect(bar).toContain('className="truncate text-sm font-semibold" title={name}');          // nome em 1 linha com reticências
+    expect(bar).toContain("Alterar");
+    expect(bar).not.toMatch(/animate-(?!spin)|transition-|duration-/);                        // sem movimento próprio (prefers-reduced-motion); só o giro de "Indo…"
+  });
+  it("sem foco preso: se a compacta some com o foco dentro, o foco volta ao botão da caixa inteira", () => {
+    expect(box).toContain("slot.contains(active)");
+    expect(box).toContain('[data-testid="comprar-agora"]');
   });
   it("o título dentro da caixa tem no máximo 2 linhas a partir do tablet (md) e leva o nome inteiro no atributo title; o celular não muda", () => {
     const h1 = view.split("\n").find((l) => l.includes('id="produto-nome"')) ?? "";

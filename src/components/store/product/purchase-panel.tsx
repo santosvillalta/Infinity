@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useContext, useEffect, useId, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
@@ -10,6 +11,8 @@ import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actio
 import { publicOfferAvailabilityLabels } from "@config/labels";
 import { revealElement } from "../reveal";
 import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
+import { CompactSlotContext } from "./sticky-box-context";
+import { CompactBuyBar } from "./compact-buy-bar";
 import { stockLabel, etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
 
 type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
@@ -67,6 +70,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   // prévia UI/UX: posição do bloco de compra em relação à tela — "below" (ainda não chegou), "visible", "above" (já passou)
   const [ctaPos, setCtaPos] = useState<"below" | "visible" | "above">("visible");
   const ids = { group: useId(), qty: useId(), qtyHelp: useId(), cartMsg: useId() };
+  // opção B (Arq 46): caixa inteira sem espaço na tela → a versão compacta é desenhada neste slot (portal) quando a inteira já saiu da tela
+  const { slot: compactSlot, shown: compactShown } = useContext(CompactSlotContext);
 
   const refresh = (id: string, q: number) => {
     if (demo) return;
@@ -102,6 +107,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     const io = new IntersectionObserver(([e]) => setCtaPos(e.isIntersecting ? "visible" : e.boundingClientRect.top > 0 ? "below" : "above"), { threshold: 0 });
     io.observe(el); return () => io.disconnect();
   }, []);
+  /** "Alterar" na compacta: volta à caixa inteira, no pack escolhido (ou na quantidade), e dá o foco ali */
+  const goToChoice = () => revealElement(document.querySelector<HTMLElement>('[data-testid="caixa-compra"] input[name="oferta"]:checked') ?? document.getElementById(ids.qty), { block: "center" });
   const goToBuy = () => { ctaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 
   if (!offer) return (<div className="grid gap-7"><div className="rounded-2xl border border-st-line bg-st-surface p-5">
@@ -250,6 +257,12 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {askHref && <AskAboutProduct href={askHref} />}
 
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
+
+    {/* ===== Versão compacta (computador/tablet, só quando a caixa inteira não cabe na tela e já saiu dela; StickyBox) ===== */}
+    {canBuy && compactSlot && compactShown && createPortal(
+      <CompactBuyBar name={productName} priceText={shown != null ? formatBRL(shown) : ""} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
+        buying={buying} adding={adding} busy={busy} buyAction={buyAction} onBuyClick={() => setLastAction("buy")} onAddClick={() => setLastAction("add")} onChange={goToChoice}
+        addedOk={lastAction === "add" && !!cart.ok} error={shownError} />, compactSlot)}
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
     {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">

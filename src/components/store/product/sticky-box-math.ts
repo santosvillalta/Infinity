@@ -42,3 +42,20 @@ export function stickyTop(i: StickyInput): number | null {
   if (!i.focusLow) return Math.round(byEssential);
   return Math.round(Math.min(i.headBottom, i.innerHeight - i.wholeHeight - FOOT_GAP));
 }
+
+/**
+ * Opção B (decisão do dono, 07/12/2026): quando o essencial NÃO cabe (`stickyTop` = null), a caixa inteira rola normal e, DEPOIS que ela
+ * saiu da tela por cima, aparece a versão COMPACTA (nome, preço, escolha atual e os dois botões), colada logo abaixo do cabeçalho. A
+ * compacta nasce logo abaixo da caixa inteira (mesma coluna): no instante em que o fim da caixa chega ao ponto de colagem, a posição
+ * natural da compacta já é o ponto de colagem — sem salto e sem as duas na tela ao mesmo tempo.
+ * `boxBottom`: fim da caixa inteira na tela; `stickTop`: `top` da compacta (fim do cabeçalho + respiro).
+ */
+export const compactShown = (tight: boolean, boxBottom: number, stickTop: number): boolean => tight && boxBottom <= stickTop;
+
+/** modo da caixa: inteira grudada (cabe), ou inteira solta + compacta (não cabe) */
+export type BoxMode = { mode: "inteira"; top: number } | { mode: "compacta" };
+export function boxMode(i: StickyInput, isTabletUp: boolean): BoxMode | null {
+  if (!isTabletUp) return null;                               // celular: nada muda (a barra fixa de baixo é outra)
+  const t = stickyTop(i);
+  return t === null ? { mode: "compacta" } : { mode: "inteira", top: t };
+}
