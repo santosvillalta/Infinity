@@ -84,10 +84,15 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const [revealReq, setRevealReq] = useState<{ n: number; kind: "errors" | "options" } | null>(null);
   const ask = (kind: "errors" | "options") => setRevealReq((r) => ({ n: (r?.n ?? 0) + 1, kind }));
   // roda DEPOIS de renderizado: o erro (aria-invalid) e a lista de opções já estão na tela
+  // r243 B3: as opções só são reveladas quando o "Calculando…" acabou (a lista já ocupa o espaço final) e alinhadas pelo TOPO, para as últimas
+  // opções não ficarem abaixo da tela; cada pedido de rolagem roda uma vez (`doneReveal`), mesmo que `quoting` mude depois.
+  const doneReveal = useRef(0);
   useEffect(() => {
-    if (!revealReq) return;
-    if (revealReq.kind === "errors") { if (!revealFirstError(rootRef.current)) revealElement(optionsRef.current); } else revealElement(optionsRef.current);
-  }, [revealReq]);
+    if (!revealReq || doneReveal.current === revealReq.n) return;
+    if (revealReq.kind === "options" && quoting) return;
+    doneReveal.current = revealReq.n;
+    if (revealReq.kind === "errors") { if (!revealFirstError(rootRef.current)) revealElement(optionsRef.current); } else revealElement(optionsRef.current, { block: "start" });
+  }, [revealReq, quoting]);
   const ids = { steps: useId(), sum: useId() };
 
   const cErr = contactErrors(contact); const aErr = addressErrors(address);
@@ -255,7 +260,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
             <span className="tabular-nums text-st-muted">{s.n}</span><span className="leading-tight">{s.label}{s.n < visited && !cur && <Check className="ml-1 inline h-3.5 w-3.5" aria-label="(concluída)" />}</span></button></li>); })}
       </ol>
 
-      {banner && <div ref={bannerRef} tabIndex={-1} role="alert" className="mb-6 scroll-mt-32 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 outline-none dark:bg-amber-950 dark:text-amber-200">
+      {banner && <div ref={bannerRef} tabIndex={-1} role="alert" className="mb-6 scroll-mt-32 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
         <p className="font-medium">{banner.text}</p>
         {banner.issues && banner.issues.length > 0 && <ul className="mt-1 list-disc pl-5">{banner.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
         {banner.cart && <Link href="/carrinho" className="ui-link mt-2 inline-flex min-h-10 items-center">Voltar ao carrinho</Link>}
@@ -335,11 +340,11 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
           </details>
         </div>
 
-        <fieldset ref={optionsRef} tabIndex={-1} className="mt-8 scroll-mt-32 scroll-mb-28 outline-none">
+        <fieldset ref={optionsRef} tabIndex={-1} className="mt-8 scroll-mt-32 scroll-mb-28">
           <legend className="text-lg font-semibold">Forma de entrega</legend>
           <div aria-live="polite" className="mt-3">
             {quoting && <p className="flex items-center gap-2 text-sm text-st-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Calculando opções para o CEP {address.zip}…</p>}
-            {!quoting && quoteMsg && <p role="alert" data-form-error tabIndex={-1} className="scroll-mt-32 text-sm text-amber-700 outline-none dark:text-amber-300">{quoteMsg}</p>}
+            {!quoting && quoteMsg && <p role="alert" data-form-error tabIndex={-1} className="scroll-mt-32 text-sm text-amber-700 dark:text-amber-300">{quoteMsg}</p>}
             {!quoting && !quoteFresh && !quoteMsg && <p className="text-sm text-st-muted">As opções aparecem aqui depois do CEP.</p>}
             {!quoting && quoteFresh && quote.options.length === 0 && <div className="rounded-xl bg-st-soft px-4 py-3 text-sm">
               <p>{quote.unavailableReason ?? "Nenhuma forma de entrega disponível para este CEP no momento."}</p>
@@ -512,7 +517,7 @@ function Values({ subtotal, discount, coupon, shipping, total, loading, large = 
 }
 
 function StepHead({ refEl, title, hint }: { refEl: React.RefObject<HTMLHeadingElement | null>; title: string; hint?: string }) {
-  return (<div className="mb-6"><h2 id="co-passo" ref={refEl} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none sm:text-2xl">{title}</h2>
+  return (<div className="mb-6"><h2 id="co-passo" ref={refEl} tabIndex={-1} className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h2>
     {hint && <p className="mt-1.5 text-st-muted">{hint}</p>}</div>);
 }
 

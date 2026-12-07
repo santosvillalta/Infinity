@@ -271,6 +271,7 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setResult(null); }, [offerId, quantity]);
   const zipError = result && result.ok === false && result.field === "zip" ? result.message : null;
+  const hasShipping = !!result && !zipError;   // r243 B5: vazia (antes do cálculo) a região não entra na árvore de acessibilidade como grupo "Opções de frete"
   // Arq 45 (UX_FRETE_CHECKOUT_CONTA.md): depois do CLIQUE em "Calcular" leva até o resultado (e dá o foco, para o leitor de tela) ou, com o CEP
   // faltando/inválido, até o campo do CEP, com a mensagem logo abaixo. Só o clique conta: limpar o resultado ao mudar a quantidade não rola.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,7 +299,7 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
           className={`h-11 min-w-0 flex-1 scroll-mt-32 scroll-mb-28 rounded-full border bg-st-surface px-4 text-sm tabular-nums outline-none transition-colors focus:border-st-ink ${zipError ? "border-amber-600" : "border-st-line"}`} />
         <button disabled={pending} className="st-btn st-btn-secondary min-h-11 shrink-0 px-4 text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Calcular</button>
       </form>
-      <div ref={resultRef} tabIndex={-1} role="group" aria-label="Opções de frete" aria-live="polite" className="mt-3 scroll-mt-32 scroll-mb-28 outline-none empty:mt-0">
+      <div ref={resultRef} tabIndex={-1} role={hasShipping ? "group" : undefined} aria-label={hasShipping ? "Opções de frete" : undefined} aria-live={hasShipping ? "polite" : undefined} className="mt-3 scroll-mt-32 scroll-mb-28 empty:mt-0">
         {zipError && <p id={ids.err} className="text-sm text-amber-700 dark:text-amber-300">{zipError}</p>}
         {result?.ok === "demo" && <p className="text-sm text-st-muted">Página de exemplo: o frete não é calculado aqui. Em um produto publicado, as opções da transportadora e a retirada aparecem neste espaço.</p>}
         {result && result.ok === false && result.field !== "zip" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{result.message}</p>}

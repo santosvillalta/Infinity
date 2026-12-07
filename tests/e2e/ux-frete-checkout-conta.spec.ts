@@ -7,7 +7,7 @@ import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
  *  - o /checkout abre no topo (scrollY 0, título e etapas à vista) vindo do "Comprar agora" e do carrinho;
  *  - sem rolagem lateral em /minha-conta, /minha-conta/pedidos, /checkout, no carrinho e no produto, em 375 e 390 px.
  * Só comportamento de tela: nenhum pedido, preço ou cobrança é criado (o carrinho é de visitante, só no banco de teste).
- * Dados: prepare-db + prepare-preview + prepare-accounts (pixel com packs e estoque; Ana com senha).
+ * Dados: prepare-db + prepare-preview + prepare-accounts (pixel com packs e estoque; Dora com um pedido entregue e senha).
  */
 const PIXEL = "/p/pixel-led-p3-9-outdoor";
 const PHONE = { width: 390, height: 844 };
@@ -27,6 +27,13 @@ async function addPixel(page: Page) {
   await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
 }
 const noOverflowX = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+/** Mais forte (a do conta.spec): sem rolagem lateral E nenhum elemento visível do <main> passa da borda (scrollWidth sozinho não pega corte). */
+const noOverflow = async (page: Page) => expect(await page.evaluate((vw) => document.documentElement.scrollWidth <= vw
+  && [...document.querySelectorAll("main *")].every((e) => {
+    const r = e.getBoundingClientRect(); if (r.width === 0 || r.right <= vw + 1) return true;
+    for (let a = e.parentElement; a; a = a.parentElement) if (["auto", "scroll"].includes(getComputedStyle(a).overflowX)) return true;   // faixa com rolagem própria (abas da conta) é intencional
+    return false;
+  }), page.viewportSize()!.width)).toBe(true);   // viewport REAL: com isMobile o navegador reduz o zoom e innerWidth cresce junto
 
 test.describe("Arq 45 — frete que leva até a informação (celular)", () => {
   test.use({ viewport: PHONE });
@@ -124,7 +131,7 @@ test.describe("Arq 45 — checkout abre no topo (celular)", () => {
 
 test.describe("Arq 45 — sem rolagem lateral (celular, 375 e 390 px)", () => {
   for (const width of [375, 390]) {
-    test(`${width} px: sem rolagem lateral em /minha-conta, /minha-conta/pedidos (nome de produto sem quebra), /checkout, carrinho e produto`, async ({ page }) => {
+    test(`${width} px: sem rolagem lateral no produto, carrinho e checkout (visitante) e em /minha-conta com "Último pedido" de nome comprido (conta Dora)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       // visitante: produto, carrinho e checkout
       await addPixel(page); await noOverflowX(page);
@@ -133,16 +140,19 @@ test.describe("Arq 45 — sem rolagem lateral (celular, 375 e 390 px)", () => {
       await open(page, "/checkout"); await noOverflowX(page);
       // cliente com conta
       await page.goto("/entrar?voltar=/minha-conta"); await page.waitForLoadState("networkidle");
-      await page.getByLabel("E-mail").fill("ana.teste@exemplo.com");
-      await page.getByLabel("Senha", { exact: true }).fill(E2E_ACCOUNTS["ana.teste@exemplo.com"]);
+      // r243 M1: a conta DORA tem um único pedido, já entregue — por isso a visão geral mostra o "Último pedido" (com o nome do produto em `truncate`,
+      // sem quebra de linha), o caso do iPhone. Ana não tem pedido; Bruno e Elisa têm pedido em andamento mais recente, que esconde o "Último pedido".
+      await page.getByLabel("E-mail").fill("dora.teste@exemplo.com");
+      await page.getByLabel("Senha", { exact: true }).fill(E2E_ACCOUNTS["dora.teste@exemplo.com"]);
       await page.getByRole("button", { name: "Entrar", exact: true }).click();
-      await page.waitForURL(/\/minha-conta/);
-      for (const href of ["/minha-conta", "/minha-conta/pedidos"]) {
-        await open(page, href);
-        // nome de produto comprido e sem quebra no pedido (o caso do iPhone: "Receiving Card Novastar Mrv208-n Placa Receptora Painel Led Hub75e")
-        await page.evaluate(() => document.querySelectorAll("main .truncate, main a span").forEach((e) => { if (e.children.length === 0 && (e.textContent ?? "").length > 3) e.textContent = "Receiving Card Novastar Mrv208-n Placa Receptora Painel Led Hub75e Extra Longo Sem Quebra De Linha Nenhuma"; }));
-        await noOverflowX(page);
-      }
+      await page.waitForURL((u) => u.pathname.startsWith("/minha-conta"));
+      await open(page, "/minha-conta");
+      await expect(page.getByRole("heading", { name: "Último pedido" })).toBeVisible();
+      await expect(page.locator("main .truncate")).not.toHaveCount(0);                  // sem o item truncado o teste não provaria nada
+      // nome comprido e sem quebra, como no iPhone: "Receiving Card Novastar Mrv208-n Placa Receptora Painel Led Hub75e"
+      await page.evaluate(() => document.querySelectorAll("main .truncate").forEach((e) => { e.textContent = "Receiving Card Novastar Mrv208-n Placa Receptora Painel Led Hub75e Extra Longo Sem Quebra De Linha Nenhuma"; }));
+      await noOverflow(page);
+      await open(page, "/minha-conta/pedidos"); await noOverflow(page);
     });
   }
 });

@@ -55,7 +55,7 @@ describe("1) Calcular frete — produto e checkout", () => {
   it("produto: depois do cálculo o resultado (ou o erro do CEP) é revelado e focado; CEP inválido leva ao campo, com a mensagem logo abaixo", () => {
     expect(panel).toContain('import { revealElement } from "../reveal"');
     expect(panel).toMatch(/setRevealTick/);
-    expect(panel).toMatch(/ref=\{resultRef\} tabIndex=\{-1\} role="group" aria-label="Opções de frete"/);        // a lista é focável e tem nome
+    expect(panel).toMatch(/ref=\{resultRef\} tabIndex=\{-1\} role=\{hasShipping \? "group" : undefined\} aria-label=\{hasShipping \? "Opções de frete" : undefined\}/);   // focável; com resultado, tem nome (r243 B5)
     expect(panel).toMatch(/ref=\{zipRef\}/);
     expect(panel).toMatch(/revealElement\(zipError \? zipRef\.current : resultRef\.current\)/);
     expect(panel).toMatch(/scroll-mt-32 scroll-mb-28/);                                                         // cabeçalho fixo e barra de compra não cobrem

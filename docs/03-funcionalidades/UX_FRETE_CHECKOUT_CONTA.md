@@ -1,4 +1,4 @@
-# Rolagem do frete, checkout no topo e largura da conta no celular (Arq 45, 06/12/2026)
+# Rolagem do frete, checkout no topo e largura da conta no celular (Arq 45, 07/12/2026)
 
 > [Índice da documentação](../README.md) › Funcionalidades
 
@@ -47,7 +47,7 @@ Peça única e pequena: `src/components/store/reveal.ts` (`revealElement`, `reve
 
 **Causa:** a raiz de cada página da conta é `grid gap-N` **sem trilha fixa**. A coluna implícita é `auto` e cresce até o conteúdo sem quebra (o nome do último pedido, `block truncate` = `white-space: nowrap`); o `min-w-0` do layout não alcança a grade de dentro. A página inteira passa da largura da tela (por isso o cabeçalho e a faixa "Precisa hoje?" ocupavam só ~75% e os cartões saíam pela direita). O `truncate` só corta quando a coluna é limitada.
 
-**Correção na raiz, em todas as páginas:** as 13 raízes (`minha-conta/**/page.tsx`) passam a `grid grid-cols-[minmax(0,1fr)]`; o layout já fixava a trilha e o `min-w-0`. Um teste varre **toda** página da conta e falha se aparecer raiz em grade sem a trilha fixa (página nova no futuro também é pega). A faixa de abas (`-mx-4 overflow-x-auto`) já estava dentro de trilha fixa e não soma largura.
+**Correção na raiz, em todas as páginas:** as 13 raízes (`minha-conta/**/page.tsx`) passam a `grid grid-cols-[minmax(0,1fr)]`; o layout já fixava a trilha e o `min-w-0`. Um teste varre as páginas da conta e falha se aparecer raiz em grade sem a trilha fixa **no formato literal** `return (<div className="grid…"` (uma página nova com `<section>`, `className={…}` ou componente à parte escapa do teste: vale a revisão humana; r243 B6). A faixa de abas (`-mx-4 overflow-x-auto`) já estava dentro de trilha fixa e não soma largura.
 
 ## 6. Cenários de falha (só tela: nenhuma regra de negócio muda)
 
@@ -69,4 +69,18 @@ Peça única e pequena: `src/components/store/reveal.ts` (`revealElement`, `reve
 
 ## 8. Testes
 
-Unitários (`src/components/store/__tests__/ux-frete-checkout-conta.test.ts`): comportamento do `reveal` (suave/direto, foco sem rolagem, primeiro erro), e travas de código para produto, checkout, topo e as 13 páginas da conta. E2E em celular (`tests/e2e/ux-frete-checkout-conta.spec.ts`, **roda no CI**): frete no produto com sucesso e com CEP faltando; checkout com sucesso e com campo faltando (Número) e CEP vazio; checkout no topo vindo do "Comprar agora" e do carrinho (`scrollY` 0, título e etapas à vista); sem rolagem lateral a 375 e 390 px em `/minha-conta`, `/minha-conta/pedidos` (nome de produto sem quebra), `/checkout`, carrinho e produto. **Capturas/vídeo:** não gerados nesta rodada (o PC do dono está sem memória e o e2e roda no GitHub); uma passada de capturas pode ser pedida.
+Unitários (`src/components/store/__tests__/ux-frete-checkout-conta.test.ts`): comportamento do `reveal` (suave/direto, foco sem rolagem, primeiro erro), e travas de código para produto, checkout, topo e as 13 páginas da conta. E2E em celular (`tests/e2e/ux-frete-checkout-conta.spec.ts`, **roda no CI**): frete no produto com sucesso e com CEP faltando; checkout com sucesso e com campo faltando (Número) e CEP vazio; checkout no topo vindo do "Comprar agora" e do carrinho (`scrollY` 0, título e etapas à vista); sem rolagem lateral a 375 e 390 px no produto, no carrinho e no `/checkout` (visitante) e em `/minha-conta` com o "Último pedido" de nome comprido, na conta **Dora** (ver a seção 9). **Capturas/vídeo:** não gerados nesta rodada (o PC do dono está sem memória e o e2e roda no GitHub); uma passada de capturas pode ser pedida.
+
+## 9. Ajustes da revisão r243 (07/12/2026)
+
+Revisão independente `coordenacao/revisoes/r243-ux-frete-checkout-conta.md` (cabb6d67): aprovado com ressalvas, 0 bloqueantes. Corrigido neste PR:
+- **M1 — o e2e da largura da conta não reproduzia o iPhone.** Ele entrava como Ana, que não tem pedido, então não havia "Último pedido" nem `.truncate` e o teste passaria verde mesmo sem a correção. A sugestão da revisão era usar o Bruno, mas o pedido mais recente dele (aguardando pagamento, 2 h atrás) está **em andamento**, e a tela só mostra o "Último pedido" quando o mais recente **não** está em andamento (`page.tsx`: `lastOrder && !lastOrder.active`); o mesmo vale para a Elisa. Por isso nasce a conta **Dora** (`dora.teste@exemplo.com`, só no banco `_test`, criada por `prepare-accounts.ts` DEPOIS dos outros pedidos, para não mudar o número de nenhum cenário): um único pedido já entregue. O e2e entra como Dora, exige o título "Último pedido" e que exista um `main .truncate` ANTES de injetar o nome comprido, e usa a checagem forte do `conta.spec.ts` (sem rolagem lateral E nenhum elemento do `main` passa da borda). Medido na prova local do antes/depois: sem a correção a página fica com 485 px de largura rolável numa janela de 390; com a correção, 390. Banco de prévia já criado antes não ganha a Dora (o script sai cedo se o Bruno existe); no CI o banco nasce limpo.
+- **B3 — rolagem até as opções do checkout.** Só roda depois de o "Calculando…" sumir (a lista já tem o tamanho final) e alinha as opções pelo **topo** (`block: "start"`, margem do cabeçalho), para a última opção não ficar abaixo da tela. Cada pedido de rolagem roda uma vez.
+- **B5 — foco visível.** O fieldset "Forma de entrega", o aviso do frete, o banner de erro, o título da etapa e a área de opções do produto perderam o `outline-none`: o navegador mostra o indicador de foco quando a pessoa usa o teclado (com toque/mouse não aparece). O grupo "Opções de frete" do produto só vira `role="group"`/`aria-live` quando há resultado ou erro; vazio, não fica na árvore de acessibilidade.
+- **B6 — textos.** Título com a data certa; a promessa de "página nova também é pega" virou o limite real do teste (formato literal); o e2e não afirma mais "nome sem quebra" em `/minha-conta/pedidos` (o card de pedido quebra a linha).
+
+**Ressalvas conhecidas, sem mudança (nenhuma altera regra de negócio):**
+- **B1** — "frete no produto: CEP faltando" confere foco e `aria-invalid`, mas não prova o "voltar para cima": o Playwright já rola o botão "Calcular" (na mesma linha do CEP) antes do clique. No checkout, o "Continuar" fica abaixo das opções e a subida até o Número é testada de verdade.
+- **B2** — o e2e "checkout abre no topo" fica verde mesmo sem o `ScrollToTop` (o sintoma não reproduz no Chromium; o ajuste é defensivo). Evita regressão, não comprova a correção; a prova é a captura no iPhone na aprovação visual.
+- **B4** — `zipTouched` nunca volta a `false`: depois do 1º clique com o CEP incompleto, o erro do CEP (`role="alert"`) reaparece enquanto a pessoa digita. Não quebra a validação; fica como está.
+- **B7** — o `ScrollToTop` não está nos ramos "carrinho vazio" e "Revise seu carrinho" do `/checkout` (telas curtas, quase nunca abrem roladas); o "abre sempre no topo" vale para a tela do formulário.
