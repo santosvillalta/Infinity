@@ -67,7 +67,7 @@ O X do balão grava **uma** chave no `sessionStorage` do navegador: `infinity.wa
 ## 6.1. Pontos da revisão r242 registrados (baixas)
 
 - **Piscada de quem já fechou o balão:** resolvida pelo atraso de 2,5 s da animação (o balão é retirado antes de aparecer).
-- **Landmarks com o mesmo nome:** os três têm nomes diferentes ("Atalho de compra em quantidade", "Compra em quantidade", "Compra em quantidade (rodapé)").
+- **Landmarks com o mesmo nome:** os três têm nomes diferentes ("Atalho de compra em grande volume", "Compra em grande volume", "Compra em grande volume (rodapé)"). **CI do #242:** os rótulos NÃO podem conter a palavra "quantidade": o e2e antigo `getByLabel("Quantidade")` do produto casa por trecho e achou 3 elementos; a palavra ficou só no texto visível (teste trava).
 - **Balão cobre um pedaço da lateral inferior no celular:** tem X, é lembrado na visita e some na página do produto; se o dono achar intrusivo, reduzir ao texto curto.
 - **graphify:** o `graphify-out` fica fora do repositório; a atualização do grafo é da coordenação (`graphify-main`).
 

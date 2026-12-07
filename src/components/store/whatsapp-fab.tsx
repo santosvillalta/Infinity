@@ -33,13 +33,13 @@ export function WhatsAppFab({ href, bulkHref }: { href: string; bulkHref?: strin
   // `st-wa`: no celular, sobe acima da faixa de estatística e da barra de compra fixa do produto (globals.css, lote L1); `st-wa-note` acompanha.
   // Redondo, só com o ícone; o nome "Falar no WhatsApp" vai para o leitor de tela. Verde #0d7f3f: ícone branco 5,1:1 e ≥ 3:1 nos dois fundos.
   return (<>
-    {bulkHref && noteOpen && <aside aria-label="Atalho de compra em quantidade" data-testid="balao-quantidade"
+    {bulkHref && noteOpen && <aside aria-label="Atalho de compra em grande volume" data-testid="balao-quantidade"
       className={`st-wa-note st-rgb-border [--st-rgb-fill:var(--st-surface)] fixed bottom-5 right-[4.75rem] z-30 flex h-14 max-w-[min(15rem,calc(100vw-6.5rem))] items-center rounded-2xl text-st-ink shadow-lg ${noteHiddenOnPhoneOn(path) ? "max-lg:hidden" : ""}`}>
       <a href={bulkHref} target="_blank" rel="noopener noreferrer" className="flex h-full min-w-0 items-center rounded-2xl py-1.5 pl-3.5 pr-3 text-left text-[0.8125rem] leading-tight">
         <span><strong className="block font-semibold">{BULK.title}</strong><span className="text-st-muted">{BULK.noteText}</span></span></a>
       {/* cantinho do balão apontando para o botão */}
       <span aria-hidden className="pointer-events-none absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-[var(--st-b)] bg-st-surface" />
-      <button type="button" onClick={closeNote} aria-label="Fechar aviso de compra em quantidade"
+      <button type="button" onClick={closeNote} aria-label="Fechar o aviso de compra em grande volume"
         className="absolute -left-2 -top-2 grid h-6 w-6 place-items-center rounded-full border border-st-line-strong bg-st-surface text-st-muted shadow before:absolute before:-inset-2.5 before:content-[''] hover:text-st-ink">
         <X className="h-3.5 w-3.5" aria-hidden /></button>
     </aside>}

@@ -86,6 +86,17 @@ describe("cartão (produto e carrinho)", () => {
 });
 
 describe("r242 B2: regiões", () => {
+  it("CI do #242: nenhum rótulo acessível do aviso contém a palavra 'quantidade' — o campo \"Quantidade\" do produto (getByLabel('Quantidade') dos e2e antigos) continua único", () => {
+    h.path = "/";
+    const todos = [
+      renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "card", whatsappUrl: WA })), renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "strip", whatsappUrl: WA })),
+      renderToStaticMarkup(createElement(WhatsAppFab, { href: WA, bulkHref: bulkWhatsappHref(WA) })),
+    ].join("\n");
+    const rotulos = [...todos.matchAll(/aria-(?:label|labelledby)="([^"]+)"/g)].map((m) => m[1]);
+    expect(rotulos.length).toBeGreaterThanOrEqual(5);
+    for (const r of rotulos) expect(r, r).not.toMatch(/quantidade/i);
+    for (const f of ["src/components/store/bulk-buy-notice.tsx", "src/components/store/whatsapp-fab.tsx"]) expect(read(f)).not.toMatch(/aria-(label|labelledby)="[^"]*quantidade/i);
+  });
   it("r242 B2: as três regiões da página têm nomes DIFERENTES (leitor de tela não lista três iguais)", () => {
     const rotulo = (h: string) => h.match(/aria-label="([^"]+)"/)![1];
     const card = rotulo(renderToStaticMarkup(createElement(BulkBuyNotice, { variant: "card", whatsappUrl: WA })));
@@ -119,7 +130,7 @@ describe("balão do botão flutuante", () => {
   });
   it("dá para fechar (botão com nome e alvo ≥ 24 px) e a escolha fica só nesta visita (sessionStorage)", () => {
     const html = fab("/");
-    expect(html).toContain('aria-label="Fechar aviso de compra em quantidade"');
+    expect(html).toContain('aria-label="Fechar o aviso de compra em grande volume"');
     expect(html).toMatch(/h-6 w-6/);
     const src = read("src/components/store/whatsapp-fab.tsx");
     expect(src).toMatch(/sessionStorage\.setItem\(NOTE_STORAGE_KEY, "closed"\)/);

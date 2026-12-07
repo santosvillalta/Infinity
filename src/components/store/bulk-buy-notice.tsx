@@ -22,7 +22,7 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
     : <Link href={quoteHref} className={BTN}>{T.quoteButton}</Link>;
 
   if (variant === "strip") {
-    return (<section aria-label="Compra em quantidade (rodapé)" data-testid="aviso-quantidade-rodape" className={`bg-st-soft ${className}`}>
+    return (<section aria-label="Compra em grande volume (rodapé)" data-testid="aviso-quantidade-rodape" className={`bg-st-soft ${className}`}>
       <div aria-hidden className="st-rgb-line" />
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6 md:px-6 lg:px-8">
         <p className="flex items-start gap-3 text-base md:items-center">
@@ -35,7 +35,7 @@ export function BulkBuyNotice({ variant, whatsappUrl, productName, quoteHref = "
     </section>);
   }
 
-  return (<section aria-label="Compra em quantidade" data-testid="aviso-quantidade"
+  return (<section aria-label="Compra em grande volume" data-testid="aviso-quantidade"
     className={`st-rgb-border rounded-2xl p-4 ${className}`}>
     <div className="flex items-start gap-3">
       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0d7f3f] text-white"><MessageCircle className="h-5 w-5" /></span>
