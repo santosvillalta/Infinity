@@ -13,6 +13,8 @@ import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
 import { WhatsAppFab } from "@/components/store/whatsapp-fab";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
+import { bulkWhatsappHref } from "@config/bulk-purchase";
 import { BrandLogo } from "@/components/store/brand";
 import { ContactPhone } from "@/components/store/contact-phone";
 import { FocusAware } from "@/components/store/focus-aware";
@@ -60,7 +62,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         </div>
       </footer>}>
       <footer className="mt-16 border-t border-st-line bg-st-surface text-sm st-footer">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
+        {/* compra em quantidade (06/12/2026): faixa no topo do rodapé, em todas as páginas com rodapé completo (o checkout tem o rodapé mínimo, sem ela) */}
+        <BulkBuyNotice variant="strip" whatsappUrl={contact.whatsappUrl} />
+        <div className="st-footer-main mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
           <div>
             <BrandLogo variant="compacta" className="h-10 w-auto" label={contact.name} />
             <p className="mt-3 max-w-xs text-st-muted">Peças e manutenção de painéis de LED</p>
@@ -81,7 +85,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       {showConsentBanner && <CookieConsentBanner />}
       {showStatsNotice && <StatsNotice />}
       </FocusAware>
-      {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} />}
+      {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} bulkHref={bulkWhatsappHref(contact.whatsappUrl)} />}
       {adsCfg && ads && <GoogleAdsTag conversionId={adsCfg.conversionId} consent={ads.consent} />}
     </div>
   );

@@ -1150,3 +1150,8 @@ com o LEIA-ME conferido contra cada imagem.
 contestada. O teste M-1 da revisão 1 passou a gravar a exclusão pendente direto (a tela agora a recusa com a troca aberta): o desfazer a
 cancela mesmo assim. O B-1 segue o padrão do código de orçamento (`settleEmailChangeIssuesForTests`, só para os testes). Novo aviso ao
 dono `deletion_held` (exclusão segura por troca aberta: nenhum e-mail ao cliente, porque o endereço atual pode ser de quem trocou).
+
+
+## Armazenamento do navegador sem dado pessoal: aviso de compra em quantidade (Arq 44, 06/12/2026)
+
+O X do balão de compra em quantidade grava **uma chave** em `sessionStorage`: `infinity.wa-note` = `closed`. Não é cookie, não identifica a pessoa, não vai ao servidor e acaba quando a aba fecha. Não exige consentimento (funcional); fica registrada aqui para transparência. Ver `docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md` §3.1.

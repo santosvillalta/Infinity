@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, ExternalLink, CircleHelp, Headset, Loader2, Mail, MessageCircle, RotateCcw, Truck, XCircle } from "lucide-react";
+import { Check, Copy, ExternalLink, CircleHelp, Headset, Loader2, Mail, RotateCcw, Truck, XCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { requestAfterSalesAction, type AfterSalesState } from "@/app/(storefront)/minha-conta/pedidos/[numero]/actions";
 import { sendAnalytics } from "../track-event";
 import { WITHDRAW_IN_TRANSIT } from "@config/after-sales";
@@ -128,7 +129,7 @@ export function SupportBox({ orderNumber, topics, email, whatsappUrl, openCase =
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href={`/minha-conta/suporte/novo?pedido=${encodeURIComponent(orderNumber)}&assunto=${encodeURIComponent(topic)}`} className="st-btn st-btn-primary min-h-11 w-full whitespace-normal text-center text-sm sm:w-auto"><Headset className="h-4 w-4 shrink-0" aria-hidden />Preciso de ajuda com este pedido</Link>
         {email && <a href={`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`} className="st-btn st-btn-secondary min-h-11 text-sm"><Mail className="h-4 w-4" aria-hidden />Enviar e-mail</a>}
-        {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</a>}
+        {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><WhatsAppIcon className="h-4 w-4" />WhatsApp</a>}
         <Link href="/institucional/contato" className="st-btn min-h-11 text-sm text-st-ink hover:bg-st-surface">Outros canais</Link>
       </div>
       <p className="mt-2 text-xs text-st-muted">Pelo atendimento na sua conta você acompanha a conversa e recebe aviso por e-mail quando a equipe responder.</p>

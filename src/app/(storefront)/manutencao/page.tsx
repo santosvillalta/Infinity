@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ArrowRight, Award, CalendarDays, Check, Clock, FileText, Globe, MessageCircle, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
+import { ArrowRight, Award, CalendarDays, Check, Clock, FileText, Globe, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { businessLocality, faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
@@ -66,7 +67,7 @@ export default async function MaintenancePage() {
           </ul>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <a href="#solicitar" className="st-btn st-btn-primary w-full sm:w-auto">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
-            {whatsapp ? <Ext href={whatsapp} className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</Ext>
+            {whatsapp ? <Ext href={whatsapp} className="st-btn st-btn-secondary w-full sm:w-auto"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</Ext>
               : <Link href="/institucional/contato" className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
           </div>
           <Link href="/orcamento?acompanhar=1" className="ui-link mt-5 inline-flex min-h-10 items-center gap-1.5 text-sm"><Search className="h-4 w-4" aria-hidden />Já enviou uma solicitação? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link>
@@ -151,7 +152,7 @@ export default async function MaintenancePage() {
           <ul className="grid gap-2.5 text-[0.95rem]">{[...freqs.map((t) => [CalendarDays, t] as const), [FileText, "Relatório técnico assinado"] as const].map(([Icon, t]) =>
             <li key={t} className="flex gap-2.5"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}</ul>
           {pk.plans.length > 0 ? <a href="#pacotes" className="st-btn st-btn-light mt-auto self-start">Ver os pacotes<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
-            : whatsapp && <Ext href={whatsapp} className="st-btn st-btn-light mt-auto self-start"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</Ext>}
+            : whatsapp && <Ext href={whatsapp} className="st-btn st-btn-light mt-auto self-start"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</Ext>}
         </article>
       </div>
     </section>
@@ -176,7 +177,7 @@ export default async function MaintenancePage() {
               {p.items.map((t, n) => <li key={n} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />{t}</li>)}
               <li className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#19c37d]" aria-hidden />Tudo o que todos os pacotes incluem</li>
             </ul>
-            {href ? <Ext href={href} className={`st-btn mt-auto w-full ${flag ? "st-btn-primary" : "st-btn-secondary"}`}><MessageCircle className="h-4 w-4" aria-hidden />Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Ext>
+            {href ? <Ext href={href} className={`st-btn mt-auto w-full ${flag ? "st-btn-primary" : "st-btn-secondary"}`}><WhatsAppIcon className="h-4 w-4" />Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Ext>
               : <Link href="/institucional/contato" className={`st-btn mt-auto w-full ${flag ? "st-btn-primary" : "st-btn-secondary"}`}>Pedir proposta<span className="sr-only"> do pacote {p.name}</span></Link>}
             <p className="text-center text-[0.8rem] text-st-muted">ou pelo <Link href="/orcamento" className="ui-link">formulário de orçamento</Link></p>
           </li>); })}
@@ -228,7 +229,7 @@ export default async function MaintenancePage() {
           <p className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--st-band-muted)]"><Search className="h-4 w-4" aria-hidden />Já enviou? <Link href="/orcamento?acompanhar=1" className="ui-link font-medium">Acompanhar solicitação</Link></p></div>
         <div className="flex flex-col gap-3 sm:flex-row md:shrink-0">
           <a href="#solicitar" className="st-btn st-btn-light">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
-          {whatsapp ? <Ext href={whatsapp} className="st-btn st-btn-outline-light"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</Ext>
+          {whatsapp ? <Ext href={whatsapp} className="st-btn st-btn-outline-light"><WhatsAppIcon className="h-4 w-4" />WhatsApp</Ext>
             : <Link href="/institucional/contato" className="st-btn st-btn-outline-light">Contato</Link>}
         </div>
       </div>

@@ -1,7 +1,8 @@
 "use client";
 import { cloneElement, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, MessageCircle, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, CreditCard, Info, Loader2, Lock, Mail, Pencil, QrCode, Receipt, RotateCcw, Search, Store, Truck, UserRound, Zap } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { isPickupExpressOptionId, pickupHoursLabel } from "@config/pickup-express";
 import { afterSalesConfig } from "@config/after-sales";
 import type { CartLine } from "@/modules/cart/cart.service";
@@ -402,7 +403,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
           : <div className="rounded-2xl border border-st-line bg-st-surface p-5">
             <p className="flex items-start gap-2.5 font-medium"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />O pagamento online ainda não está ativo nesta loja.</p>
             <p className="mt-2 text-sm text-st-muted">Você pode finalizar o pedido normalmente: os itens ficam separados por {reservationMinutes} minutos e combinamos o pagamento com você pelos contatos informados.</p>
-            {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary mt-4 min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+            {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary mt-4 min-h-11 text-sm"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>}
           </div>}
         <p className="mt-4 flex items-center gap-2 text-sm text-st-muted"><Lock className="h-4 w-4" aria-hidden />Nenhum dado de cartão é pedido ou guardado nesta etapa.</p>
         <StepNav back={() => go(2)} next={next3} nextLabel="Revisar pedido" />

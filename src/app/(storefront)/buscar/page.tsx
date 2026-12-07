@@ -5,6 +5,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { sanitizeQueryForAnalytics } from "@/modules/search/sanitize";
 import { issueSearchReceipt } from "@/modules/search/search-receipts";
+import { storeContact } from "@/modules/settings/store-contact";
 import { loadCatalog } from "../c/load-catalog";
 
 /** Busca nunca é indexada (resultado muda com o catálogo e a consulta é livre). */
@@ -18,7 +19,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const hasQ = typeof raw.q === "string" && raw.q.trim() !== "";
   const ip = hasQ ? await trustedRequestIp() : null;   // R-33: só origem confiável; null = sem política (sem limite por IP)
   const limited = !!ip && !limiter.hit(`busca:${ip}`).allowed;
-  const { state, result } = await loadCatalog(limited ? { ...raw, q: undefined } : raw);
+  const [{ state, result }, { whatsappUrl }] = await Promise.all([loadCatalog(limited ? { ...raw, q: undefined } : raw), storeContact()]);
   // recibo: o que o SERVIDOR mostrou (consulta saneada, sem PII) — base dos eventos de busca
   let searchId: string | null = null;
   if (state.q && result.search && !limited) {
@@ -28,7 +29,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   }
   return (<>
     {limited && <p role="status" className="mx-auto mt-4 max-w-7xl px-4 text-sm text-st-muted md:px-6 lg:px-8">Muitas buscas seguidas. Aguarde um minuto e tente de novo.</p>}
-    <CatalogView mode="search" basePath="/buscar" state={state} result={result} demo={{ enabled: false, items: [] }} search={result.search ?? null} />
+    <CatalogView mode="search" basePath="/buscar" state={state} result={result} demo={{ enabled: false, items: [] }} search={result.search ?? null} whatsappUrl={whatsappUrl} />
     {searchId && <SearchTracker searchId={searchId} items={result.items.map((i) => ({ productId: i.id, slug: i.slug }))} />}
   </>);
 }

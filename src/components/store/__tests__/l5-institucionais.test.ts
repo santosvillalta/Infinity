@@ -35,7 +35,7 @@ describe("institucionais", () => {
   });
   it("Contato: os quatro blocos são cartões e o WhatsApp é botão com ícone", () => {
     expect((src.match(/rounded-xl border border-st-line (?:bg-st-surface )?p-4/g) ?? []).length).toBeGreaterThanOrEqual(4);
-    expect(src).toMatch(/<MessageCircle[^>]*aria-hidden/);
+    expect(src).toMatch(/<WhatsAppIcon className/);                                    // logo do WhatsApp (07/12/2026)
   });
 });
 

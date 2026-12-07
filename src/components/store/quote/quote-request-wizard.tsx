@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, MessageCircle, Minus, Package, Plus, Send, Trash, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, Minus, Package, Plus, Send, Trash, Wrench } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { MATERIAL_CONDITIONS, quoteRequestLimits as L } from "@config/quotes";
 import { requestQuoteAction } from "@/app/(storefront)/orcamento/actions";
 import { WhatsAppChoice } from "../whatsapp-choice";
@@ -98,7 +99,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   };
 
   const help = whatsappUrl
-    ? <a href={quoteWhatsappHref(whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
+    ? <a href={quoteWhatsappHref(whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>
     : <Link href={contactHref} className="st-btn st-btn-secondary w-full">Falar com a equipe</Link>;
 
   // ===================================================== enviado

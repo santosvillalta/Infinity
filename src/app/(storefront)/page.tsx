@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, Cable, ClipboardCheck, Cpu, LayoutGrid, Lightbulb, MessageCircle, Package, PackageSearch, Plug, ReceiptText, Router, ScanSearch, Wrench, Zap } from "lucide-react";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { searchExamples, storefrontHome } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { homeCategories, homeData, storeContact } from "@/modules/catalog/catalog.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
@@ -143,9 +145,9 @@ export default async function HomePage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href={MAINTENANCE_HREF} className="st-btn st-btn-light w-full sm:w-auto">Solicitar avaliação<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
               {contact.whatsappUrl
-                ? <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-outline-light w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
+                ? <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-outline-light w-full sm:w-auto"><WhatsAppIcon className="h-4 w-4" />Falar no WhatsApp</a>
                 // Número ainda não configurado no painel: nada inventado — o botão existe, desabilitado, e diz por quê.
-                : <span role="link" aria-disabled="true" className="st-btn st-btn-outline-light w-full cursor-not-allowed opacity-55 sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp em breve</span>}
+                : <span role="link" aria-disabled="true" className="st-btn st-btn-outline-light w-full cursor-not-allowed opacity-55 sm:w-auto"><WhatsAppIcon className="h-4 w-4" />WhatsApp em breve</span>}
             </div>
             <p className="mt-4 text-sm text-[var(--st-band-muted)]">Você descreve o problema e recebe um aviso por e-mail quando o orçamento estiver pronto, com os valores no site.</p>
             <Link href="/manutencao" className="ui-link mt-1 inline-flex min-h-11 items-center text-sm font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link>
@@ -170,6 +172,8 @@ export default async function HomePage() {
             <ArrowRight className="st-shift mt-1 h-4 w-4 shrink-0 text-st-muted" aria-hidden />
           </Link></li>))}
       </ul>
+      {/* compra em quantidade (06/12/2026) */}
+      <BulkBuyNotice variant="card" whatsappUrl={contact.whatsappUrl} className="mt-4" />
     </section>
 
     {/* ===== 6. Portfólio: os Trabalhos publicados no painel (até 3, na ordem do painel) ===== */}

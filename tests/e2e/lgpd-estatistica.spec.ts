@@ -104,3 +104,38 @@ test.describe("celular, página de produto (com a barra fixa de compra)", () => 
     await expect(f.getByRole("button", { name: "Entendi" })).toBeVisible();
   });
 });
+
+/**
+ * r242 M2 (docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md): o balão de compra em quantidade nunca fica por baixo da faixa de estatística/cookies
+ * nem cobre o botão do WhatsApp; entre 640 e 800 px ele some enquanto a faixa está aberta; na página do produto, no celular, não aparece.
+ * Só vale com o WhatsApp da loja configurado (sem número não existe botão nem balão): sem ele o teste se dispensa.
+ */
+test.describe("balão de compra em quantidade × faixa de estatística", () => {
+  const nota = (page: import("@playwright/test").Page) => page.getByTestId("balao-quantidade");
+  type Box = { x: number; y: number; width: number; height: number };
+  const cruza = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  for (const largura of [375, 700, 1440]) {
+    test(`${largura} px, com a faixa aberta: o balão não cruza a faixa nem o botão`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 800 });
+      await page.goto("/");
+      test.skip(!(await page.locator("a.st-wa").count()), "WhatsApp da loja não configurado neste banco: não há botão nem balão");
+      const f = faixa(page); await expect(f).toBeVisible();
+      if (largura === 700) { await expect(nota(page)).toBeHidden(); return; }       // 640–800 px: some enquanto a faixa está aberta
+      await expect(nota(page)).toBeVisible({ timeout: 8000 });                      // sai do ícone alguns segundos depois de a página abrir
+      const nb = (await nota(page).boundingBox())!;
+      expect(cruza(nb, (await f.boundingBox())!)).toBe(false);
+      expect(cruza(nb, (await page.locator("a.st-wa").boundingBox())!)).toBe(false);
+    });
+  }
+
+  test("celular, página do produto: o balão não aparece (o cartão de quantidade está colado no botão de comprar; a barra fixa fica livre)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto("/c");
+    test.skip(!(await page.locator("a.st-wa").count()), "WhatsApp da loja não configurado neste banco");
+    await page.locator('a[href^="/p/"]').first().click();
+    await page.waitForURL(/\/p\//);
+    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(nota(page)).toBeHidden();
+  });
+});

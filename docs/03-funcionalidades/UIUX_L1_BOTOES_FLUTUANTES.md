@@ -6,6 +6,8 @@
 > lote ao ver a prévia. Branch `claude/visual3-l1-flutuantes`, base `main` `e92c969`. Escrito ANTES do código. Precisa do "sim" do
 > dono nas capturas antes/depois (computador e celular, claro e escuro), registrado no PR pela coordenação.
 
+> **06/12/2026 (Arq 44):** o botão redondo continua como descrito aqui; ganhou, ao lado, um balão separado de compra em quantidade (`.st-wa-note`), que segue as mesmas regras de empilhamento. O rodapé do celular agora reserva o espaço no bloco `.st-footer-main` (o 1º filho passou a ser a faixa de quantidade). Ver [`COMPRA_EM_QUANTIDADE.md`](COMPRA_EM_QUANTIDADE.md).
+
 ## 1. O problema (visto nas capturas da `main`)
 - **Carrinho, celular:** o botão verde "WhatsApp" (fixo no canto) fica **em cima do botão "Continuar para o checkout"**. É o
   passo mais importante da compra.
@@ -18,6 +20,7 @@
 
 ## 2. O que muda (só aparência e posição; nenhuma regra, texto legal ou dado)
 1. **Botão do WhatsApp** (`src/components/store/whatsapp-fab.tsx`):
+   - **(07/12/2026: o ícone agora é o logo do WhatsApp — `WhatsAppIcon`, ver `COMPRA_EM_QUANTIDADE.md`; o texto abaixo descreve o balão genérico da época do lote.)**
    - vira um **botão redondo de 56 px com o ícone de balão** (mesmo ícone `MessageCircle` usado em "Falar no WhatsApp" do
      produto);
    - o nome acessível continua "Falar no WhatsApp";

@@ -1,6 +1,7 @@
 import { pageMetadata } from "@/modules/seo/seo.service";
 import { CatalogView } from "@/components/store/catalog/catalog-view";
 import { DEMO_ENABLED, DEMO_PRODUCTS } from "@/components/store/home-demo";
+import { storeContact } from "@/modules/settings/store-contact";
 import { hasQuery, loadCatalog } from "./load-catalog";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
@@ -15,6 +16,6 @@ export async function generateMetadata({ searchParams }: SP) {
 }
 
 export default async function CatalogPage({ searchParams }: SP) {
-  const { state, result } = await loadCatalog(await searchParams);
-  return <CatalogView mode="catalog" basePath="/c" state={state} result={result} demo={{ enabled: DEMO_ENABLED, items: DEMO_PRODUCTS }} />;
+  const [{ state, result }, { whatsappUrl }] = await Promise.all([loadCatalog(await searchParams), storeContact()]);
+  return <CatalogView mode="catalog" basePath="/c" state={state} result={result} demo={{ enabled: DEMO_ENABLED, items: DEMO_PRODUCTS }} whatsappUrl={whatsappUrl} />;
 }

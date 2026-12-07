@@ -4,6 +4,7 @@ import { searchExamples } from "@config/storefront";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { categoryServiceText } from "@config/category-service";
+import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { activeFilterCount, catalogHref, type CatalogQuery } from "@/modules/catalog/catalog.query";
 import type { CatalogFacets, PublicCard, PublicSearchMeta } from "@/modules/catalog/catalog.service";
 import { TileGrid } from "../product-tile";
@@ -23,10 +24,12 @@ type Props = {
   demo: { enabled: boolean; items: TileItem[] };
   /** metadados públicos da busca (sugestão de grafia, categorias relacionadas, sinal de problema) — só em /buscar */
   search?: PublicSearchMeta | null;
+  /** número da loja (`storeContact().whatsappUrl`) para o aviso de compra em quantidade; sem ele o aviso leva ao orçamento */
+  whatsappUrl?: string | null;
 };
 
 /** Visão única do catálogo — `/c`, `/c/<categoria>` e `/buscar` usam esta mesma base (grade, filtros, ordem, vazio). */
-export function CatalogView({ mode, basePath, state, result, category, demo, search }: Props) {
+export function CatalogView({ mode, basePath, state, result, category, demo, search, whatsappUrl = null }: Props) {
   const { facets, total, items, page, pageSize } = result;
   const filters = activeFilterCount(state);
   const chips = activeChips(basePath, state, facets, mode);
@@ -98,6 +101,8 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
 
       {!empty && total > pageSize && <Pagination basePath={basePath} state={state} page={page} pages={Math.ceil(total / pageSize)} />}
       {!empty && <HelpBand />}
+      {/* compra em quantidade (06/12/2026): depois da lista e da ajuda, nunca antes dos produtos (no celular o foco são os produtos) */}
+      {!empty && <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} className="mt-4" />}
       {service && <p className="mt-6 max-w-2xl text-sm leading-relaxed text-st-muted">{service.note}{" "}
         <Link href="/manutencao" className="ui-link inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link></p>}
     </FiltersShell>
