@@ -7,6 +7,27 @@
 > ([`START_HERE.md`](START_HERE.md) §10) não muda: o check `verify` verde no último commit continua obrigatório — desde
 > 18/10/2026 ele só fica verde quando as três partes do CI ficam verdes (§2).
 
+## 0. Estado atual (07/12/2026): o CI roda nas máquinas do GitHub
+
+- Desde **06/12/2026** os jobs rodam no GitHub, com a variável do repositório `CI_RUNNER=ubuntu-24.04`. O `ubuntu-latest` passou a
+  ser **Ubuntu 26.04** e quebra o Playwright 1.51.1 (navegador) e o `pg_restore` do `backup-offsite.test`; por isso a versão é
+  fixa. O mesmo valor é o **padrão do `ci.yml`** (`vars.CI_RUNNER || 'ubuntu-24.04'`), então, mesmo sem a variável, o CI cai em
+  Ubuntu 24.04 e não em `ubuntu-latest`.
+- Os runners do PC (`infinity-ci-runner` e `infinity-ci-runner-2`) estão **parados**, com `restart=no` (não sobem sozinhos
+  com o Docker Desktop). O PC do dono tem pouca memória: nada de Docker para o CI enquanto isso durar.
+- **Para voltar aos runners do PC** (PowerShell, Docker Desktop aberto, `gh` logado):
+
+```powershell
+gh variable set CI_RUNNER --body infinity-local --repo santosvillalta/Infinity
+docker update --restart=unless-stopped infinity-ci-runner infinity-ci-runner-2
+docker start infinity-ci-runner infinity-ci-runner-2
+```
+
+  Conferir com `docker logs --tail 5 infinity-ci-runner` ("Listening for Jobs"). Para ficar só com um: omita o `-2`.
+  Para voltar ao GitHub: `gh variable set CI_RUNNER --body ubuntu-24.04 --repo santosvillalta/Infinity` (ou apague a variável;
+  o padrão do `ci.yml` é o mesmo) e `docker update --restart=no` + `docker stop` nos dois contêineres.
+- Onde este documento diz `ubuntu-latest` (§1, §2, §4), leia `ubuntu-24.04`.
+
 ## 1. Por quê
 
 O repositório é privado. No plano Free, o GitHub inclui 2.000 minutos por mês de máquina Linux para repositórios privados.

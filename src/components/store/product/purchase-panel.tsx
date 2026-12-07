@@ -303,7 +303,7 @@ function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: str
           className={`h-11 min-w-0 flex-1 scroll-mt-32 scroll-mb-28 rounded-full border bg-st-surface px-4 text-sm tabular-nums outline-none transition-colors focus:border-st-ink ${zipError ? "border-amber-600" : "border-st-line"}`} />
         <button disabled={pending} className="st-btn st-btn-secondary min-h-11 shrink-0 px-4 text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Calcular</button>
       </form>
-      <div ref={resultRef} tabIndex={-1} role={hasShipping ? "group" : undefined} aria-label={hasShipping ? "Opções de frete" : undefined} aria-live={hasShipping ? "polite" : undefined} className="mt-3 scroll-mt-32 scroll-mb-28 empty:mt-0">
+      <div ref={resultRef} tabIndex={-1} role={hasShipping ? "group" : undefined} aria-label={hasShipping ? "Opções de frete" : undefined} aria-live="polite" className="mt-3 scroll-mt-32 scroll-mb-28 empty:mt-0">
         {zipError && <p id={ids.err} className="text-sm text-amber-700 dark:text-amber-300">{zipError}</p>}
         {result?.ok === "demo" && <p className="text-sm text-st-muted">Página de exemplo: o frete não é calculado aqui. Em um produto publicado, as opções da transportadora e a retirada aparecem neste espaço.</p>}
         {result && result.ok === false && result.field !== "zip" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{result.message}</p>}

@@ -76,7 +76,8 @@ async function main() {
   await setState(c1, "preparing", 2);
   await order("diego.teste@exemplo.com", "Diego Teste", null, [{ sku: "PIX-P39-OUT", packQty: 100, qty: 2 }]);                               // visitante
   // Dora por ÚLTIMO: não muda o número de nenhum pedido dos cenários anteriores
-  const d1 = await order(dora.email, dora.name, dora.id, [{ sku: "RCV-DH7508", packQty: 1, qty: 1 }]);
+  // r243 B8: PIX-P39-OUT (50.000 un.), não a receptora RCV-DH7508 (só 8 un. no prepare-preview: com a Dora sobrava 1 de folga)
+  const d1 = await order(dora.email, dora.name, dora.id, [{ sku: "PIX-P39-OUT", packQty: 100, qty: 1 }]);
   await setState(d1, "delivered", 20);
 
   // documento de FIXTURE no pedido entregue do Bruno (armazenamento privado da prévia)
