@@ -25,7 +25,7 @@ export default async function SupportCasePage({ params, searchParams }: { params
   if (!c) return <NotAccessible title="Não foi possível acessar este atendimento." hint="Confira o número ou veja a lista das suas conversas." backHref="/minha-conta/suporte" backLabel="Minhas conversas" me={me} />;
   if (c.unread) await markCustomerRead(me.id, c.id);
   const resolved = c.status === "resolved";
-  return (<div className="grid max-w-3xl gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <Link href="/minha-conta/suporte" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Atendimento</Link>
     {sp.enviado === "1" && <p role="status" className="flex items-start gap-2 rounded-2xl bg-st-soft p-4 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Conversa iniciada. Recebemos sua mensagem — a equipe Infinity vai responder aqui e você também recebe um aviso por e-mail.</p>}
     <header className="grid gap-2">

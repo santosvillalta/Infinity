@@ -14,6 +14,7 @@ import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
+import { revealElement, revealFirstError } from "@/components/store/reveal";
 import type { AddressCandidate } from "@/modules/address/ports/address-lookup-provider";
 import { createLatest, mergeAutofill, type AutoFields } from "./address-model";
 import { StreetAutocomplete } from "./street-autocomplete";
@@ -39,7 +40,7 @@ const PAYMENT_OPTIONS: { code: PaymentChoice; label: string; hint: string; Icon:
   { code: "pix", label: "PIX", hint: "O código PIX é gerado depois de finalizar. A confirmação é automática.", Icon: QrCode },
   { code: "boleto", label: "Boleto", hint: "O boleto é gerado depois de finalizar o pedido.", Icon: Receipt },
 ];
-const field = "mt-1.5 h-12 w-full rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink aria-[invalid=true]:border-amber-600";
+const field = "mt-1.5 h-12 w-full scroll-mt-32 scroll-mb-28 rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink aria-[invalid=true]:border-amber-600";
 
 /**
  * Fluxo do checkout. Estado seguro fica na memória da página (voltar etapa, erro de frete ou de pagamento não
@@ -75,6 +76,18 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const addressRef = useRef(address); addressRef.current = address;   // valor mais recente para a mescla assíncrona
   const headRef = useRef<HTMLHeadingElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
+  // Arq 45 (UX_FRETE_CHECKOUT_CONTA.md): rolar até as opções de frete ou até o 1º campo com problema (só comportamento de tela)
+  const optionsRef = useRef<HTMLFieldSetElement>(null);
+  const stepsRef = useRef<HTMLOListElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [zipTouched, setZipTouched] = useState(false);   // o CEP vazio/curto, ao clicar em "Calcular frete", mostra só o erro do CEP (não os dos outros campos)
+  const [revealReq, setRevealReq] = useState<{ n: number; kind: "errors" | "options" } | null>(null);
+  const ask = (kind: "errors" | "options") => setRevealReq((r) => ({ n: (r?.n ?? 0) + 1, kind }));
+  // roda DEPOIS de renderizado: o erro (aria-invalid) e a lista de opções já estão na tela
+  useEffect(() => {
+    if (!revealReq) return;
+    if (revealReq.kind === "errors") { if (!revealFirstError(rootRef.current)) revealElement(optionsRef.current); } else revealElement(optionsRef.current);
+  }, [revealReq]);
   const ids = { steps: useId(), sum: useId() };
 
   const cErr = contactErrors(contact); const aErr = addressErrors(address);
@@ -84,8 +97,9 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
 
   const go = (n: CheckoutStep) => { setStep(n); setVisited((v) => (n > v ? n : v)); setBanner(null); };
   const mounted = useRef(false);
-  useEffect(() => { if (mounted.current) headRef.current?.focus(); mounted.current = true; }, [step]);   // não rouba o foco ao abrir a página
-  useEffect(() => { if (banner) bannerRef.current?.focus(); }, [banner]);
+  // troca de etapa: mostra as etapas no topo e foca o título SEM nova rolagem (nada de foco rolando para baixo do cabeçalho fixo); não rouba o foco ao abrir a página
+  useEffect(() => { if (mounted.current) { revealElement(stepsRef.current, { block: "start", focus: false }); headRef.current?.focus({ preventScroll: true }); } mounted.current = true; }, [step]);
+  useEffect(() => { if (banner) revealElement(bannerRef.current, { block: "start" }); }, [banner]);
 
   // ---------------------------------------------------------------- servidor
   const applyReview = (r: CheckoutReview) => {
@@ -101,19 +115,25 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     if (r.step === 2) { setStep(2); setQuote(null); setOptionId(null); }
     setBanner({ text: r.message, issues: r.issues, cart: r.field === "cart" });
   });
-  const calculate = (zipRaw = address.zip) => {
+  const calculate = (zipRaw = address.zip, reveal = false) => {
     const zip = zipRaw.replace(/\D/g, "");
     if (zip.length !== 8) { setQuoteMsg("Informe um CEP com 8 dígitos."); return; }
     setQuoteMsg(null);
     startQuote(async () => {
       const r = await checkoutShippingAction(zip);
-      if (!r.ok) { setQuote(null); setQuoteMsg(r.message); return; }   // o formulário continua preenchido
+      if (!r.ok) { setQuote(null); setQuoteMsg(r.message); if (reveal) ask("options"); return; }   // o formulário continua preenchido
       setQuote({ zip: r.zip, options: r.options, unavailableReason: r.unavailableReason, unquotedAllowed: r.unquotedAllowed, dispatchDays: r.dispatchDays, pickupNotice: r.pickupNotice });
       const keep = r.options.find((o) => o.id === optionId)?.id ?? (r.options.length === 1 ? r.options[0].id : null);
       setOptionId(keep); setReview(null);
       if (keep) fetchReview(r.zip, keep);
+      if (reveal) ask("options");   // só o clique em "Calcular frete" leva até as opções; digitar o CEP calcula sem rolar
       if (!calculated.current.has(r.zip)) { calculated.current.add(r.zip); sendAnalytics({ type: "shipping_calculated", optionsCount: r.options.length }); }
     });
+  };
+  // clique em "Calcular frete": CEP faltando/curto leva ao campo do CEP, com a mensagem ao lado; senão calcula e leva até as opções
+  const onCalculateClick = () => {
+    if (zipDigits.length !== 8) { setZipTouched(true); setQuoteMsg(null); ask("errors"); return; }
+    calculate(address.zip, true);
   };
   const chooseOption = (id: string) => {
     setOptionId(id); setReview(null);
@@ -167,14 +187,15 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   }, []);
 
   // ---------------------------------------------------------------- etapas
-  const next1 = () => { setTouched((t) => ({ ...t, 1: true })); if (Object.keys(cErr).length) { focusFirstInvalid(); return; } go(2); };
+  const next1 = () => { setTouched((t) => ({ ...t, 1: true })); if (Object.keys(cErr).length) { ask("errors"); return; } go(2); };
   const canLeave2 = quoteFresh && (selected || (quote.options.length === 0 && quote.unquotedAllowed));
   const next2 = () => {
     setTouched((t) => ({ ...t, 2: true }));
-    if (Object.keys(aErr).length) { focusFirstInvalid(); return; }
-    if (!quoteFresh) { setQuoteMsg(quoting ? "Aguarde o cálculo do frete." : "Calcule o frete para este CEP."); return; }
-    if (!canLeave2) { setQuoteMsg(quote.options.length ? "Escolha uma forma de entrega." : "Sem forma de entrega para este CEP — fale conosco para concluir a compra."); return; }
-    if (isPickupExpressOptionId(optionId) && !pickupAck) { setQuoteMsg("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar."); return; }
+    if (Object.keys(aErr).length) { ask("errors"); return; }
+    const warn = (m: string) => { setQuoteMsg(m); ask("options"); };   // aviso da entrega: leva até a área "Forma de entrega", onde ele aparece
+    if (!quoteFresh) { warn(quoting ? "Aguarde o cálculo do frete." : "Calcule o frete para este CEP."); return; }
+    if (!canLeave2) { warn(quote.options.length ? "Escolha uma forma de entrega." : "Sem forma de entrega para este CEP — fale conosco para concluir a compra."); return; }
+    if (isPickupExpressOptionId(optionId) && !pickupAck) { warn("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar."); return; }
     setQuoteMsg(null);
     go(3);
   };
@@ -216,7 +237,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const totalText = review?.totalCents != null ? formatBRL(review.totalCents) : formatBRL(subtotal - discount);
 
   return (<div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
-    <div className="min-w-0">
+    <div ref={rootRef} className="min-w-0">
       {/* celular: resumo compacto no topo, total sempre à vista */}
       <details className="group mb-6 rounded-2xl border border-st-line bg-st-surface lg:hidden">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
@@ -227,14 +248,14 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <div className="border-t border-st-line px-4 py-4">{summary}</div>
       </details>
 
-      <ol aria-label="Etapas do checkout" id={ids.steps} className="mb-7 grid grid-cols-4 gap-2">
+      <ol ref={stepsRef} aria-label="Etapas do checkout" id={ids.steps} className="mb-7 grid scroll-mt-28 grid-cols-4 gap-2">
         {CHECKOUT_STEPS.map((s) => { const cur = s.n === step; const reach = s.n <= visited && !cur;
           return (<li key={s.n}><button type="button" disabled={!reach || submitting} onClick={() => reach && go(s.n)} aria-current={cur ? "step" : undefined}
             className={`flex min-h-11 w-full flex-col items-start gap-1 border-t-[3px] pt-2 text-left text-xs transition-colors sm:text-sm ${cur ? "border-st-ink font-semibold" : s.n < visited || reach ? "border-[var(--st-g-ui)] text-st-ink" : "border-st-line text-st-muted"} ${reach ? "cursor-pointer hover:text-st-ink" : ""}`}>
             <span className="tabular-nums text-st-muted">{s.n}</span><span className="leading-tight">{s.label}{s.n < visited && !cur && <Check className="ml-1 inline h-3.5 w-3.5" aria-label="(concluída)" />}</span></button></li>); })}
       </ol>
 
-      {banner && <div ref={bannerRef} tabIndex={-1} role="alert" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 outline-none dark:bg-amber-950 dark:text-amber-200">
+      {banner && <div ref={bannerRef} tabIndex={-1} role="alert" className="mb-6 scroll-mt-32 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 outline-none dark:bg-amber-950 dark:text-amber-200">
         <p className="font-medium">{banner.text}</p>
         {banner.issues && banner.issues.length > 0 && <ul className="mt-1 list-disc pl-5">{banner.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
         {banner.cart && <Link href="/carrinho" className="ui-link mt-2 inline-flex min-h-10 items-center">Voltar ao carrinho</Link>}
@@ -289,11 +310,11 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         </fieldset>}
         <div className="grid gap-5 sm:grid-cols-6">
           <div className="sm:col-span-3">
-            <Field label="CEP" error={touched[2] ? aErr.zip : undefined}>
+            <Field label="CEP" error={touched[2] || zipTouched ? aErr.zip : undefined} alert={zipTouched}>
               <input value={address.zip} onChange={(e) => onZip(e.target.value)} inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" className={field} /></Field>
           </div>
           <div className="flex items-end sm:col-span-3">
-            <button type="button" onClick={() => calculate()} disabled={quoting} className="st-btn st-btn-secondary min-h-12 w-full sm:w-auto">
+            <button type="button" onClick={onCalculateClick} disabled={quoting} className="st-btn st-btn-secondary min-h-12 w-full sm:w-auto">
               {quoting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Truck className="h-4 w-4" aria-hidden />}{quoting ? "Calculando…" : "Calcular frete"}</button>
           </div>
           {/* resultado da busca pelo CEP: só conveniência — nunca bloqueia; tudo continua editável */}
@@ -314,11 +335,11 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
           </details>
         </div>
 
-        <fieldset className="mt-8">
+        <fieldset ref={optionsRef} tabIndex={-1} className="mt-8 scroll-mt-32 scroll-mb-28 outline-none">
           <legend className="text-lg font-semibold">Forma de entrega</legend>
           <div aria-live="polite" className="mt-3">
             {quoting && <p className="flex items-center gap-2 text-sm text-st-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Calculando opções para o CEP {address.zip}…</p>}
-            {!quoting && quoteMsg && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{quoteMsg}</p>}
+            {!quoting && quoteMsg && <p role="alert" data-form-error tabIndex={-1} className="scroll-mt-32 text-sm text-amber-700 outline-none dark:text-amber-300">{quoteMsg}</p>}
             {!quoting && !quoteFresh && !quoteMsg && <p className="text-sm text-st-muted">As opções aparecem aqui depois do CEP.</p>}
             {!quoting && quoteFresh && quote.options.length === 0 && <div className="rounded-xl bg-st-soft px-4 py-3 text-sm">
               <p>{quote.unavailableReason ?? "Nenhuma forma de entrega disponível para este CEP no momento."}</p>
@@ -502,13 +523,13 @@ function StepNav({ back, next, nextLabel = "Continuar", busy = false }: { back?:
   </div>);
 }
 
-function Field({ label, hint, error, className, children }: { label: string; hint?: string; error?: string; className?: string; children: React.ReactElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }> }) {
+function Field({ label, hint, error, alert = false, className, children }: { label: string; hint?: string; error?: string; alert?: boolean; className?: string; children: React.ReactElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }> }) {
   const id = useId(); const errId = `${id}-e`; const hintId = `${id}-h`;
   // erro e dica associados ao campo; `aria-invalid` é o que o foco-após-erro procura
   const child = cloneElement(children, { id, "aria-invalid": error ? true : undefined, "aria-describedby": [hint ? hintId : "", error ? errId : ""].filter(Boolean).join(" ") || undefined });
   return (<div className={className}><label htmlFor={id} className="block text-sm font-medium">{label}</label>{child}
     {hint && <p id={hintId} className="mt-1 text-xs text-st-muted">{hint}</p>}
-    {error && <p id={errId} className="mt-1 text-sm text-amber-700 dark:text-amber-300">{error}</p>}</div>);
+    {error && <p id={errId} {...(alert ? { role: "alert" } : {})} className="mt-1 text-sm text-amber-700 dark:text-amber-300">{error}</p>}</div>);
 }
 
 function ReviewBlock({ title, edit, children }: { title: string; edit: { onClick?: () => void; href?: string }; children: React.ReactNode }) {
@@ -520,10 +541,6 @@ function ReviewBlock({ title, edit, children }: { title: string; edit: { onClick
     <dd>{children}</dd></div>);
 }
 
-/** Depois de tentar avançar com erro, o foco vai para o primeiro campo inválido (o React já marcou `aria-invalid`). */
-function focusFirstInvalid() {
-  requestAnimationFrame(() => (document.querySelector("[aria-invalid='true']") as HTMLElement | null)?.focus());
-}
 /** `redirect()` numa Server Action chega ao cliente como exceção especial — precisa seguir adiante. */
 function isRedirect(e: unknown) {
   return typeof e === "object" && e !== null && "digest" in e && String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT");

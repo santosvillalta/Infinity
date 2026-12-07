@@ -21,7 +21,7 @@ export default async function NewCase({ searchParams }: { searchParams: Promise<
   const product = await productForQuestion(sp.produto);
   const me = await requireCustomer(product ? `/minha-conta/suporte/novo?produto=${product.slug}` : "/minha-conta/suporte/novo");
   const limits = { maxFiles: supportConfig.attachments.maxPerMessage, maxBytes: supportConfig.attachments.maxBytes, maxChars: supportConfig.messageMax };
-  if (product?.slug) return (<div className="grid max-w-3xl gap-6">
+  if (product?.slug) return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <Link href={`/p/${product.slug}`} className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar para o produto</Link>
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Tire sua dúvida sobre este produto</h1>
       <p className="mt-1 text-st-muted">Só você e a equipe Infinity veem esta conversa. A equipe responde aqui e avisa você por e-mail.</p></header>
@@ -39,7 +39,7 @@ export default async function NewCase({ searchParams }: { searchParams: Promise<
   </div>);
 
   const orders = await supportContextOptions(me.id, sp.pedido);
-  return (<div className="grid max-w-3xl gap-6">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <Link href="/minha-conta/suporte" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Atendimento</Link>
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Nova conversa</h1>
       <p className="mt-1 text-st-muted">Este é um canal de conversa com a equipe Infinity: você envia a mensagem, a equipe responde aqui (e avisa por e-mail) e você pode responder quantas vezes precisar.</p></header>

@@ -21,7 +21,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: P
   const [{ baixar }, del, change] = await Promise.all([searchParams, deletionStatus(token), pendingEmailChange(token)]);
   const notice = baixar === "limite" || baixar === "erro" || baixar === "codigo" || baixar === "bloqueado" ? baixar : null;
   const box = "rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6";
-  return (<div className="grid gap-8">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-8">
     <header>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Seus dados e privacidade</h1>
       <p className="mt-1 text-sm text-st-muted">Você pode ver, levar, corrigir e excluir os seus dados a qualquer momento (LGPD). Saiba mais na <Link href="/institucional/privacidade" className="ui-link">política de privacidade</Link>.</p>

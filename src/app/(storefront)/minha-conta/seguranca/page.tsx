@@ -14,7 +14,7 @@ const fmt = (d: Date) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", t
 export default async function AccountSecurity() {
   const me = await requireCustomer("/minha-conta/seguranca");
   const sec = await getCustomerSecurity(me.id);
-  return (<div className="grid gap-8">
+  return (<div className="grid grid-cols-[minmax(0,1fr)] gap-8">
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Segurança</h1></header>
     <section aria-labelledby="senha-t" className="rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6">
       <h2 id="senha-t" className="flex items-center gap-2 text-lg font-semibold"><KeyRound className="h-5 w-5" aria-hidden />Alterar senha</h2>
