@@ -41,7 +41,7 @@ const medidas = (page: Page) => page.evaluate(() => {
       const nome = c.querySelector("p")!; return { top: r.top, bottom: r.bottom, buyTop: cb.top, buyBottom: cb.bottom, addTop: ab.top, addBottom: ab.bottom, nomeLinhas: Math.round(nome.getBoundingClientRect().height / parseFloat(getComputedStyle(nome).lineHeight)) }; })() };
 });
 
-for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
+for (const vp of [{ width: 1024, height: 768 }, { width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
   test.describe(`caixa de compra fixa — ${vp.width}×${vp.height}, título de 3 linhas e retirada expressa`, () => {
     test.use({ viewport: vp });
 
@@ -113,11 +113,25 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
       expect(r.bottom).toBeLessThanOrEqual(r.vh);
     });
 
-    test("a compacta usa a mesma compra: 'Adicionar' põe o item no carrinho e 'Comprar agora' leva ao checkout; sem ids nem testids repetidos", async ({ page }) => {
-      await open(page); await simulaPcbP29(page);
+    /** pack de 500 × 2 pacotes (como o pick500x2 do comprar-agora.spec): prova que a compacta manda a ESCOLHA atual, não os valores padrão */
+    async function escolhe500x2(page: Page) {
+      await page.getByRole("radio", { name: /^500 unidades/ }).check();
+      await page.getByRole("button", { name: "Aumentar" }).click();
+      await expect(page.getByLabel("Quantidade de pacotes")).toHaveValue("2");
+    }
+    const precoDaCaixa = (page: Page) => page.evaluate(() => document.querySelector('[data-testid="caixa-compra"] span[class*="2.4rem"]')?.textContent?.trim() ?? "");
+
+    test("a compacta mostra e manda a MESMA escolha: pack de 500 × 2 — texto e preço iguais aos da caixa inteira e o carrinho recebe 500 unidades × 2; sem ids nem testids repetidos", async ({ page }) => {
+      await open(page); await simulaPcbP29(page); await escolhe500x2(page);
       await page.evaluate(() => window.scrollTo(0, 1700)); await page.waitForTimeout(300);
       const compacta = page.getByTestId("caixa-compacta");
       await expect(compacta).toBeVisible();
+      // o preço do servidor chega depois do clique no pack/quantidade: espera a caixa inteira sair do valor de 1 pacote (R$ 185,73) antes de comparar
+      await expect.poll(() => precoDaCaixa(page)).not.toBe("R$ 185,73");
+      const precoInteira = await precoDaCaixa(page);
+      expect(precoInteira).toMatch(/R\$/);
+      await expect(compacta).toContainText(/2 pacotes de 500 unidades/);
+      await expect(compacta).toContainText(precoInteira);
       expect(await page.evaluate(() => { const ids = [...document.querySelectorAll("[id]")].map((e) => e.id); return ids.length - new Set(ids).size; }), "ids repetidos").toBe(0);
       await expect(page.getByTestId("comprar-agora")).toHaveCount(1);
       await expect(page.getByTestId("comprar-agora-compacta")).toHaveCount(1);
@@ -126,15 +140,64 @@ for (const vp of [{ width: 1366, height: 768 }, { width: 1440, height: 800 }]) {
       await page.goto("/carrinho");
       const linha = page.getByRole("listitem").filter({ hasText: "Pixel/lâmpada LED P3.9 outdoor" });
       await expect(linha).toHaveCount(1);
-      await expect(linha).toContainText(/Pack:\s*100 unidades/);
+      await expect(linha).toContainText(/Pack:\s*500 unidades/);
+      await expect(linha).toContainText(/Total físico:\s*1\.000 unidades/);
     });
 
-    test("'Comprar agora' da compacta leva ao checkout com o mesmo pack e quantidade", async ({ page }) => {
-      await open(page); await simulaPcbP29(page);
+    test("'Comprar agora' da compacta leva ao checkout com o mesmo pack e quantidade (500 × 2 no carrinho)", async ({ page }) => {
+      await open(page); await simulaPcbP29(page); await escolhe500x2(page);
       await page.evaluate(() => window.scrollTo(0, 1700)); await page.waitForTimeout(300);
       await page.getByTestId("comprar-agora-compacta").click();
       await page.waitForURL(/\/checkout\?via=comprar-agora/);
       await expect(page.getByRole("heading", { name: "Finalizar pedido" })).toBeVisible();
+      await page.goto("/carrinho");
+      const linha = page.getByRole("listitem").filter({ hasText: "Pixel/lâmpada LED P3.9 outdoor" });
+      await expect(linha).toContainText(/Pack:\s*500 unidades/);
+      await expect(linha).toContainText(/Total físico:\s*1\.000 unidades/);
+    });
+
+    test("erro do servidor pela compacta: a mensagem cresce a compacta, o slot acompanha a altura real, só a caixa inteira anuncia (1 alerta) e o foco do teclado não fica atrás dela", async ({ page }) => {
+      await open(page); await simulaPcbP29(page);
+      // simula formulário adulterado (como o comprar-agora.spec): troca a quantidade NO envio; o servidor recusa e devolve a mensagem
+      await page.evaluate(() => window.addEventListener("submit", () => {
+        (document.querySelector('#form-carrinho input[name="quantity"]') as HTMLInputElement).value = "99999"; }, true));
+      await page.evaluate(() => window.scrollTo(0, 1700)); await page.waitForTimeout(300);
+      const compacta = page.getByTestId("caixa-compacta");
+      const alturaVazia = await compacta.evaluate((n) => n.getBoundingClientRect().height);
+      await page.getByTestId("comprar-agora-compacta").click();
+      await expect(compacta.getByText(/valor máximo|orçamento/)).toBeVisible();
+      await page.waitForTimeout(300);
+      const m = await page.evaluate(() => { const c = document.querySelector('[data-testid="caixa-compacta"]')!.getBoundingClientRect(); const sl = document.querySelector('[data-testid="caixa-compacta-slot"]')!.getBoundingClientRect();
+        return { c: c.height, slot: sl.height, alertas: document.querySelectorAll('[role="alert"]').length, vivas: document.querySelectorAll("[aria-live]").length, naCompacta: document.querySelectorAll('[data-testid="caixa-compacta"] [role="alert"], [data-testid="caixa-compacta"] [aria-live]').length }; });
+      expect(m.c, "a mensagem aumenta a compacta").toBeGreaterThan(alturaVazia);
+      expect(m.slot, "o slot acompanha a altura REAL da compacta").toBeGreaterThanOrEqual(m.c - 1);
+      expect(m.naCompacta, "a compacta não anuncia (a caixa inteira é quem anuncia)").toBe(0);
+      expect(m.alertas, "um alerta só").toBe(1);
+      // teclado: item da cauda da caixa fica abaixo da compacta (que agora é mais alta), não atrás dela
+      await page.locator("summary", { hasText: "Frete e prazo" }).focus(); await page.waitForTimeout(250);
+      const r = await page.evaluate(() => { const a = document.activeElement!.getBoundingClientRect(); const c = document.querySelector('[data-testid="caixa-compacta"]')!.getBoundingClientRect(); return { top: a.top, cBottom: c.bottom }; });
+      expect(r.top, "o item focado fica abaixo da compacta com a mensagem").toBeGreaterThanOrEqual(r.cBottom - 1);
+    });
+
+    test("teclado: item focado atrás do cabeçalho (compacta escondida) é rolado para baixo dele — Shift+Tab de 'Comprar agora' para a quantidade; Tab da compacta para o pack", async ({ page }) => {
+      await open(page); await simulaPcbP29(page);
+      // botões logo abaixo do cabeçalho (compacta ainda escondida); a quantidade, ~60 px acima, fica atrás do cabeçalho
+      await page.evaluate(() => { const hb = document.querySelector("header")!.getBoundingClientRect().bottom;
+        window.scrollBy(0, document.querySelector('[data-testid="comprar-agora"]')!.getBoundingClientRect().top - hb - 6); });
+      await page.waitForTimeout(300);
+      await expect(page.getByTestId("caixa-compacta")).toHaveCount(0);
+      await page.getByTestId("comprar-agora").focus();
+      await page.keyboard.press("Shift+Tab"); await page.waitForTimeout(300);
+      const topo = () => page.evaluate(() => ({ top: document.activeElement!.getBoundingClientRect().top, hb: document.querySelector("header")!.getBoundingClientRect().bottom, vh: innerHeight, bottom: document.activeElement!.getBoundingClientRect().bottom }));
+      let t = await topo();
+      expect(t.top, "item focado atrás do cabeçalho").toBeGreaterThanOrEqual(t.hb - 1);
+      expect(t.bottom).toBeLessThanOrEqual(t.vh);
+      // da compacta (à mostra mais abaixo) para o rádio do pack, que está lá em cima da caixa inteira
+      await page.evaluate(() => window.scrollTo(0, 1700)); await page.waitForTimeout(300);
+      await page.getByTestId("adicionar-carrinho-compacta").focus();
+      await page.keyboard.press("Tab"); await page.waitForTimeout(300);
+      t = await topo();
+      expect(t.top, "depois de sair da compacta o foco não fica atrás do cabeçalho").toBeGreaterThanOrEqual(t.hb - 1);
     });
 
     test("'Alterar' volta à caixa inteira, no pack (movimento reduzido: direto), e a compacta some", async ({ page }) => {

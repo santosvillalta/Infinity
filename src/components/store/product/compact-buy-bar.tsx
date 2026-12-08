@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Check, Loader2, ShoppingBag } from "lucide-react";
 
@@ -19,10 +20,18 @@ export type CompactBuyBarProps = {
   /** volta à caixa inteira, no pack/quantidade */
   onChange: () => void;
   addedOk: boolean; error?: string;
+  /** altura real da compacta (px), a cada mudança: com "Adicionado"/erro ela cresce */
+  onHeight?: (px: number) => void;
 };
 
-export function CompactBuyBar({ name, priceText, choiceText, buying, adding, busy, buyAction, onBuyClick, onAddClick, onChange, addedOk, error }: CompactBuyBarProps) {
-  return (<section aria-label="Resumo da compra" data-testid="caixa-compacta"
+export function CompactBuyBar({ name, priceText, choiceText, buying, adding, busy, buyAction, onBuyClick, onAddClick, onChange, addedOk, error, onHeight }: CompactBuyBarProps) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const n = ref.current; if (!n || !onHeight) return;
+    const ro = new ResizeObserver(() => onHeight(Math.ceil(n.getBoundingClientRect().height))); ro.observe(n); onHeight(Math.ceil(n.getBoundingClientRect().height));
+    return () => ro.disconnect();
+  }, [onHeight]);
+  return (<section ref={ref} aria-label="Resumo da compra" data-testid="caixa-compacta"
     className="pointer-events-auto grid gap-2.5 rounded-2xl border border-st-line bg-st-surface p-3.5 shadow-[var(--st-shadow)]">
     <p className="truncate text-sm font-semibold" title={name}>{name}</p>
     <div className="flex items-end justify-between gap-3">
@@ -38,9 +47,10 @@ export function CompactBuyBar({ name, priceText, choiceText, buying, adding, bus
       <button type="submit" form="form-carrinho" onClick={onAddClick} disabled={busy} data-testid="adicionar-carrinho-compacta"
         className="st-btn st-btn-secondary min-h-11 px-2 text-sm disabled:opacity-60"><ShoppingBag className="h-4 w-4" aria-hidden />{adding ? "Adicionando…" : "Adicionar"}</button>
     </div>
-    <div aria-live="polite">
+    {/* só visual: quem ANUNCIA (região ao vivo e alerta) é a caixa inteira, sempre montada — senão o leitor de tela leria duas vezes */}
+    <div>
       {addedOk && <p className="flex flex-wrap items-center gap-x-2 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado. <Link href="/carrinho" className="ui-link">Ver carrinho</Link></p>}
-      {error && <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
+      {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
     </div>
   </section>);
 }

@@ -71,7 +71,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const [ctaPos, setCtaPos] = useState<"below" | "visible" | "above">("visible");
   const ids = { group: useId(), qty: useId(), qtyHelp: useId(), cartMsg: useId() };
   // opção B (Arq 46): caixa inteira sem espaço na tela → a versão compacta é desenhada neste slot (portal) quando a inteira já saiu da tela
-  const { slot: compactSlot, shown: compactShown } = useContext(CompactSlotContext);
+  const { slot: compactSlot, shown: compactShown, reportHeight } = useContext(CompactSlotContext);
 
   const refresh = (id: string, q: number) => {
     if (demo) return;
@@ -262,7 +262,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {canBuy && compactSlot && compactShown && createPortal(
       <CompactBuyBar name={productName} priceText={shown != null ? formatBRL(shown) : ""} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
         buying={buying} adding={adding} busy={busy} buyAction={buyAction} onBuyClick={() => setLastAction("buy")} onAddClick={() => setLastAction("add")} onChange={goToChoice}
-        addedOk={lastAction === "add" && !!cart.ok} error={shownError} />, compactSlot)}
+        addedOk={lastAction === "add" && !!cart.ok} error={shownError} onHeight={reportHeight} />, compactSlot)}
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
     {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">

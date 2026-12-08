@@ -109,7 +109,8 @@ describe("opção B — versão compacta (decisão do dono, 07/12/2026)", () => 
       for (let essentialHeight = 300; essentialHeight <= 1100; essentialHeight += 11) {
         const m = boxMode({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: essentialHeight + 300 }, true)!;
         expect(m.mode === "compacta").toBe(stickyTop({ headBottom: 112, innerHeight, essentialHeight, wholeHeight: 0 }) === null);
-        if (m.mode === "inteira") expect(compactShown(false, -999, 105)).toBe(false);
+        // a compacta só pode aparecer no modo "compacta"; no modo "inteira" (caixa grudada) nunca, onde quer que estejam os botões
+        for (const buttonsTop of [-500, 0, 104, 300]) expect(compactShown(m.mode === "compacta", buttonsTop, 105)).toBe(m.mode === "compacta" && buttonsTop < 105);
       }
   });
 });
@@ -123,7 +124,7 @@ describe("StickyBox e o título — travas de código", () => {
     expect(box).not.toMatch(/Math\.min\(headBottom\(\), window\.innerHeight - el\.offsetHeight - 16\)/);
   });
   it("sem espaço, a caixa não gruda: position static inline (nada de top negativo); sem JS segue o md:top-28", () => {
-    expect(box).toContain('top === null ? { position: "static" as const, marginTop: -COMPACT_RESERVE }');
+    expect(box).toContain('top === null ? { position: "static" as const, ...(tight ? { marginTop: -reserve } : {}) }');
     expect(box).toMatch(/top === undefined \? undefined/);
     expect(box).toContain("md:sticky md:top-28");
     expect(box).not.toMatch(/overflow-y|overflow:/);                                  // nada rola por dentro da caixa
@@ -132,9 +133,12 @@ describe("StickyBox e o título — travas de código", () => {
     const panel = read("src/components/store/product/purchase-panel.tsx");
     expect(box).toContain("CompactSlotContext.Provider");
     expect(box).toContain('{tight && <div ref={setSlot} data-testid="caixa-compacta-slot" className="pointer-events-none sticky z-30 hidden md:block"');
-    expect(box).toContain("marginTop: -COMPACT_RESERVE");                                    // o slot vai por cima do começo da caixa, sem ocupar lugar
+    expect(box).toContain("marginTop: -reserve");                                            // o slot vai por cima do começo da caixa, sem ocupar lugar (só quando existe a compacta)
+    expect(box).toContain("...(tight ? { marginTop: -reserve } : {})");
+    expect(box).toContain("height: reserve");                                                // altura REAL da compacta (cresce com "Adicionado"/erro), não um número fixo
     expect(box).toContain('[data-testid="comprar-agora"], [data-testid="adicionar-carrinho"]');   // a compacta nasce quando ESTES botões saem da tela
-    expect(box).toContain('matchMedia("(min-width: 768px)")');                              // celular: sem compacta
+    expect(box).toContain('matchMedia("(min-width: 48rem)")');                              // MESMO critério do `md:` do Tailwind v4 (r245 M-1): fonte grande não pode separar JS e CSS
+    expect(box).not.toContain("768px");
     expect(panel).toMatch(/canBuy && compactSlot && compactShown && createPortal\(/);
     expect(panel).toContain("useContext(CompactSlotContext)");
   });
@@ -155,7 +159,17 @@ describe("StickyBox e o título — travas de código", () => {
   });
   it("sem foco preso: se a compacta some com o foco dentro, o foco volta ao botão da caixa inteira", () => {
     expect(box).toContain("slot.contains(active)");
-    expect(box).toContain('[data-testid="comprar-agora"]');
+    expect(box).toContain('adicionar-carrinho-compacta" ? "adicionar-carrinho" : "comprar-agora"');   // foco volta ao botão correspondente (r245 B-2)
+  });
+  it("teclado e leitor de tela (r245): foco atrás do cabeçalho/compacta é rolado; só a caixa inteira anuncia; sem leitura de layout na rolagem do celular/1920", () => {
+    const bar = read("src/components/store/product/compact-buy-bar.tsx");
+    expect(box).toContain("if (r.top < limit) window.scrollBy(0,");                          // sem a condição `bottom > header` (M-2)
+    expect(box).toContain("headBottom() + (shownNow ? reserveRef.current : 0)");            // limite = cabeçalho + altura real da compacta (M-3)
+    expect(bar).not.toContain("aria-live");
+    expect(bar).not.toContain('role="alert"');
+    expect(bar).toContain("onHeight");
+    expect(box).toContain("if (tightNow || shownNow)");                                      // rolagem sem trabalho fora do modo compacta (B-3)
+    expect(box).toContain("tightNow = m?.mode === \"compacta\" && buttons().length > 0");     // sem botões de compra não há modo compacta (B-4)
   });
   it("o título dentro da caixa tem no máximo 2 linhas a partir do tablet (md) e leva o nome inteiro no atributo title; o celular não muda", () => {
     const h1 = view.split("\n").find((l) => l.includes('id="produto-nome"')) ?? "";
