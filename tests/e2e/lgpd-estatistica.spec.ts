@@ -107,7 +107,7 @@ test.describe("celular, página de produto (com a barra fixa de compra)", () => 
 
 /**
  * r242 M2 (docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md): o balão de compra em quantidade nunca fica por baixo da faixa de estatística/cookies
- * nem cobre o botão do WhatsApp; entre 640 e 800 px ele some enquanto a faixa está aberta; na página do produto, no celular, não aparece.
+ * nem cobre o botão do WhatsApp; entre 640 e 800 px ele some enquanto a faixa está aberta; na página do produto não aparece (celular desde o #242; qualquer tela desde o Arq 48 — spec balao-whatsapp-produto).
  * Só vale com o WhatsApp da loja configurado (sem número não existe botão nem balão): sem ele o teste se dispensa.
  */
 test.describe("balão de compra em quantidade × faixa de estatística", () => {

@@ -55,7 +55,7 @@
 | Google Merchant | Merchant Center em análise (em 19/11 houve reprovação por "Deturpação", tratada na transparência: telefone, compatibilidade, logo); medição de anúncios desligada até o dono colar a frase de privacidade e o `AW-…` | [`TRANSPARENCIA_MERCHANT.md`](../03-funcionalidades/TRANSPARENCIA_MERCHANT.md) · [`GUIA_ANUNCIOS_GOOGLE.md`](../03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md) |
 | LGPD | política a publicar, `PRIVACY_RETENTION=on` e perguntas ao contador | [`NEXT_STEPS.md`](NEXT_STEPS.md) (seção LGPD) |
 | Riscos de severidade MEDIUM/LOW | registrados, sem bloqueio de lançamento | [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) |
-| Achado de tela (#242) | em 1366×768 o balão "Vai comprar em quantidade?" do WhatsApp cobre "Adicionar ao carrinho" da caixa fixa — pedido do dono: o balão **não abre** na página do produto (PR pequeno de tela a abrir, com "sim" visual) | `coordenacao\briefs\arq-balao-whatsapp-produto.md` |
+| Balão do WhatsApp na página do produto (Arq 48) | em 1366×768 o balão "Vai comprar em quantidade?" cobria "Adicionar ao carrinho" da caixa fixa; **no código da branch do Arq 48** o balão não abre em `/p/...` (o botão do WhatsApp continua; nas outras páginas nada muda). Muda tela: só entra na `main` com CI verde, revisão independente e o "sim às telas" do dono | [`COMPRA_EM_QUANTIDADE.md`](../03-funcionalidades/COMPRA_EM_QUANTIDADE.md) |
 | Pós-lançamento | dividir os 4 `*.service.ts` com mais de 850 linhas (um por PR, revisão Opus), NF-e automática, integração de etiqueta | [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md) · `coordenacao\PENDENCIAS_POS_LANCAMENTO.md` |
 
 `LAUNCH_READINESS.md` ainda traz o veredito escrito em 24/10 ("NÃO PRONTO PARA PRODUÇÃO"); o estado real de hoje é o da seção 1. Quem
@@ -64,7 +64,7 @@ atualiza o veredito e a bateria final é a coordenação, com o dono.
 ## 4. Fila de PRs
 Quem faz os merges é a coordenação, um PR de cada vez, pela trava do [`START_HERE.md`](START_HERE.md) §10 (CI verde no SHA exato, revisão
 independente sem achado BLOQUEANTE ou ALTA, "sim" visual do dono registrado no PR quando há tela). **A lista viva é `gh pr list`**; esta
-foto só diz que não há PR "de trabalho" parado além do da própria faxina de documentos (Arquiteto 47). A fila antiga (outubro) está no
+foto não guarda quantos PRs há abertos nem quais (isso envelhece em horas): consulte `gh pr list`. A fila antiga (outubro) está no
 diário.
 
 ## 5. Decisões do dono que continuam valendo (as datadas, com as frases, estão no diário e em `lista-aprovacoes.md`)
