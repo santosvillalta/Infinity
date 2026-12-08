@@ -18,7 +18,9 @@ import { CompactSlotContext } from "./sticky-box-context";
  * caixa), com um espaço no fim da coluna para a compacta não cobrir o fim da caixa. Nada rola por dentro da caixa.
  *
  * Teclado (r212 M-2, r218 M-2): o foco num item atrás do cabeçalho faz a caixa colar pelo TOPO; num item abaixo da tela, pelo FIM da caixa
- * inteira (o item aparece) — só com a caixa colada; solta, o navegador rola até o item. Sem JS: gruda no topo padrão (`md:top-28`).
+ * inteira (o item aparece) — só com a caixa colada. Solta (modo compacta), o navegador rola até o item e, SÓ para foco de teclado
+ * (`:focus-visible`), o código ainda rola o item que ficou atrás do cabeçalho ou da compacta; o foco do clique do mouse nunca rola a página
+ * (senão o botão se mexe entre apertar e soltar e o clique se perde). Sem JS: gruda no topo padrão (`md:top-28`).
  * No celular nada disso vale (não gruda, sem compacta).
  */
 export function StickyBox({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -86,7 +88,10 @@ export function StickyBox({ className, children }: { className?: string; childre
       const target = e.target instanceof Element ? e.target : null; if (!target) return;
       if (tightNow) {
         // solta: o navegador rola até o item focado, mas não conhece o cabeçalho nem a compacta por cima: item atrás de um deles é rolado para
-        // baixo (foco não obscurecido; r245 M-2). Limite = fim do cabeçalho (+ a altura REAL da compacta, se ela está à mostra)
+        // baixo (foco não obscurecido; r245 M-2). Limite = fim do cabeçalho (+ a altura REAL da compacta, se ela está à mostra).
+        // SÓ foco de TECLADO (`:focus-visible`): o foco que o CLIQUE do mouse dá a botão/rádio/summary (Chrome/Edge no Windows) NÃO pode rolar a
+        // página — o botão se mexeria entre apertar e soltar e o clique (a compra!) se perderia (r245-b M-1).
+        if (!target.matches(":focus-visible")) return;
         requestAnimationFrame(() => {
           const r = target.getBoundingClientRect(); const limit = headBottom() + (shownNow ? reserveRef.current : 0);
           if (r.top < limit) window.scrollBy(0, Math.round(r.top - limit - 8));

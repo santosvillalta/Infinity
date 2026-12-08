@@ -53,7 +53,7 @@ export function stickyTop(i: StickyInput): number | null {
  */
 export const compactShown = (tight: boolean, buttonsTop: number, headerBottom: number): boolean => tight && buttonsTop < headerBottom;
 
-/** altura reservada para a compacta (px): o slot e o espaço no fim da coluna têm essa altura; a compacta mede ~168 px */
+/** altura INICIAL reservada para a compacta (px), usada até ela informar a real: o slot e o espaço no fim da coluna passam a ter a altura medida (ela mede ~168 px vazia e cresce com "Adicionado"/erro) */
 export const COMPACT_RESERVE = 176;
 
 /** modo da caixa: inteira grudada (cabe), ou inteira solta + compacta (não cabe) */

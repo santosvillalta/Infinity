@@ -116,8 +116,20 @@ for (const vp of [{ width: 1024, height: 768 }, { width: 1366, height: 768 }, { 
     /** pack de 500 × 2 pacotes (como o pick500x2 do comprar-agora.spec): prova que a compacta manda a ESCOLHA atual, não os valores padrão */
     async function escolhe500x2(page: Page) {
       await page.getByRole("radio", { name: /^500 unidades/ }).check();
+      preco1Pacote = await precoEstavel(page);
       await page.getByRole("button", { name: "Aumentar" }).click();
       await expect(page.getByLabel("Quantidade de pacotes")).toHaveValue("2");
+    }
+    const precoDaCompacta = (page: Page) => page.evaluate(() => document.querySelector('[data-testid="caixa-compacta"] p.tabular-nums')?.textContent?.trim() ?? "");
+    /** o preço da caixa inteira depois que parou de mudar (o servidor responde ao pack escolhido) */
+    const precoEstavel = async (page: Page) => { let ant = ""; await expect.poll(async () => { const p = await precoDaCaixa(page); const ok = p !== "" && p === ant; ant = p; return ok; }, { intervals: [500], timeout: 15_000 }).toBe(true); return ant; };
+    /** preço de 500 × 1, lido (estável) logo depois de escolher o pack: o intermediário que NÃO vale para 500 × 2 */
+    let preco1Pacote = "";
+    async function precoFinal2Pacotes(page: Page) {
+      await expect.poll(async () => { const a = await precoDaCaixa(page), b = await precoDaCompacta(page); return a !== "" && a === b && a !== preco1Pacote; }, { timeout: 15_000 }).toBe(true);
+      const a = await precoDaCaixa(page); await page.waitForTimeout(600);               // estável: o servidor não mudou o valor de novo
+      expect(await precoDaCaixa(page)).toBe(a);
+      return a;
     }
     const precoDaCaixa = (page: Page) => page.evaluate(() => document.querySelector('[data-testid="caixa-compra"] span[class*="2.4rem"]')?.textContent?.trim() ?? "");
 
@@ -126,9 +138,9 @@ for (const vp of [{ width: 1024, height: 768 }, { width: 1366, height: 768 }, { 
       await page.evaluate(() => window.scrollTo(0, 1700)); await page.waitForTimeout(300);
       const compacta = page.getByTestId("caixa-compacta");
       await expect(compacta).toBeVisible();
-      // o preço do servidor chega depois do clique no pack/quantidade: espera a caixa inteira sair do valor de 1 pacote (R$ 185,73) antes de comparar
-      await expect.poll(() => precoDaCaixa(page)).not.toBe("R$ 185,73");
-      const precoInteira = await precoDaCaixa(page);
+      // o preço do servidor chega DEPOIS do clique no pack/quantidade (primeiro 500 × 1, depois 500 × 2): espera os dois preços ficarem iguais,
+      // preenchidos, DIFERENTES do de 500 × 1 (lido em escolhe500x2) e estáveis, só então compara
+      const precoInteira = await precoFinal2Pacotes(page);
       expect(precoInteira).toMatch(/R\$/);
       await expect(compacta).toContainText(/2 pacotes de 500 unidades/);
       await expect(compacta).toContainText(precoInteira);
@@ -174,9 +186,26 @@ for (const vp of [{ width: 1024, height: 768 }, { width: 1366, height: 768 }, { 
       expect(m.naCompacta, "a compacta não anuncia (a caixa inteira é quem anuncia)").toBe(0);
       expect(m.alertas, "um alerta só").toBe(1);
       // teclado: item da cauda da caixa fica abaixo da compacta (que agora é mais alta), não atrás dela
+      await page.keyboard.press("Tab");                                       // a pessoa usa o TECLADO (o foco do clique do mouse não rola a página; r245-b)
       await page.locator("summary", { hasText: "Frete e prazo" }).focus(); await page.waitForTimeout(250);
       const r = await page.evaluate(() => { const a = document.activeElement!.getBoundingClientRect(); const c = document.querySelector('[data-testid="caixa-compacta"]')!.getBoundingClientRect(); return { top: a.top, cBottom: c.bottom }; });
       expect(r.top, "o item focado fica abaixo da compacta com a mensagem").toBeGreaterThanOrEqual(r.cBottom - 1);
+    });
+
+    test("mouse perto da transição da compacta: o 1º clique em 'Comprar agora' envia a compra (a página não anda entre apertar e soltar)", async ({ page }) => {
+      await open(page); await simulaPcbP29(page);
+      // botão logo abaixo do cabeçalho, dentro dos 16 px de respiro (a compacta ainda escondida): é onde o foco do clique rolava a página
+      await page.evaluate(() => { const hb = document.querySelector("header")!.getBoundingClientRect().bottom;
+        window.scrollBy(0, document.querySelector('[data-testid="comprar-agora"]')!.getBoundingClientRect().top - hb - 4); });
+      await page.waitForTimeout(400);
+      await expect(page.getByTestId("caixa-compacta")).toHaveCount(0);
+      const box = (await page.getByTestId("comprar-agora").boundingBox())!;
+      const y0 = await page.evaluate(() => scrollY);
+      await page.mouse.move(box.x + box.width / 2, box.y + 4);                       // perto da borda de cima do botão
+      await page.mouse.down(); await page.waitForTimeout(250);                       // o foco do mouse vem aqui; a rolagem (se houvesse) acontece aqui
+      expect(await page.evaluate(() => scrollY), "a página não anda com o foco do mouse").toBe(y0);
+      await page.mouse.up();
+      await page.waitForURL(/\/checkout\?via=comprar-agora/, { timeout: 15_000 });   // 1º clique já enviou a compra
     });
 
     test("teclado: item focado atrás do cabeçalho (compacta escondida) é rolado para baixo dele — Shift+Tab de 'Comprar agora' para a quantidade; Tab da compacta para o pack", async ({ page }) => {

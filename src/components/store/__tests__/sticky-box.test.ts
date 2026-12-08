@@ -163,6 +163,7 @@ describe("StickyBox e o título — travas de código", () => {
   });
   it("teclado e leitor de tela (r245): foco atrás do cabeçalho/compacta é rolado; só a caixa inteira anuncia; sem leitura de layout na rolagem do celular/1920", () => {
     const bar = read("src/components/store/product/compact-buy-bar.tsx");
+    expect(box).toContain('if (!target.matches(":focus-visible")) return;');                // só foco de TECLADO rola a página; o foco do clique do mouse não (r245-b M-1: o clique de compra se perdia)
     expect(box).toContain("if (r.top < limit) window.scrollBy(0,");                          // sem a condição `bottom > header` (M-2)
     expect(box).toContain("headBottom() + (shownNow ? reserveRef.current : 0)");            // limite = cabeçalho + altura real da compacta (M-3)
     expect(bar).not.toContain("aria-live");
