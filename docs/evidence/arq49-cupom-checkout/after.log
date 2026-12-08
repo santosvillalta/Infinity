@@ -1,0 +1,33 @@
+# Arq 49 — cupom no checkout — DEPOIS (este PR)
+
+## 1. Teste de tela (fonte)
+ ✓ o checkout reutiliza o CouponBox do carrinho (sem regra nova) > importa e usa o CouponBox
+ ✓ o checkout reutiliza o CouponBox do carrinho (sem regra nova) > o CouponBox continua chamando só as actions do carrinho, mandando só o código
+ ✓ o checkout reutiliza o CouponBox do carrinho (sem regra nova) > o checkout não chama nenhuma action de cupom própria nem calcula desconto
+ ✓ depois de aplicar ou remover, os valores voltam do servidor > o CouponBox avisa a tela (onChanged) quando o cupom foi aplicado ou removido
+ ✓ depois de aplicar ou remover, os valores voltam do servidor > a tela apaga a revisão velha e pede outra ao servidor (checkoutReviewAction) quando havia revisão ou está na etapa 4
+ ✓ depois de aplicar ou remover, os valores voltam do servidor > só a resposta do ÚLTIMO pedido de revisão vale (a revisão pedida antes do cupom não sobrescreve a nova)
+ ✓ depois de aplicar ou remover, os valores voltam do servidor > o aviso do cupom que deixou de valer vem do servidor (couponProblem), na revisão e na página
+ ✓ corrida aplicar cupom × finalizar > 'Finalizar pedido' fica desligado enquanto um cupom está sendo aplicado ou removido
+ ✓ corrida aplicar cupom × finalizar > a caixa do cupom fica desligada enquanto o pedido é finalizado
+ ✓ corrida aplicar cupom × finalizar > o CouponBox conta o pendente por transição (várias caixas na tela não se anulam) e solta ao desmontar
+ ✓ celular e computador, teclado e leitor de tela > aparece no resumo (coluna do computador e resumo recolhível do celular) e, no celular, colado aos Valores da revisão
+ ✓ celular e computador, teclado e leitor de tela > nada depende de hover: abre por <details>/<summary> e botões de verdade; campo com rótulo e erro ligado ao campo
+ ✓ celular e computador, teclado e leitor de tela > cupom aplicado é anunciado (role=status) e o foco não se perde quando a caixa troca de estado
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+## 2. Serviços reais (banco _test próprio) + suítes de cupom/checkout já existentes, sem regressão
+ ✓ tests/db/r146-cupom-frete.test.ts (21 tests)
+ ✓ tests/db/checkout.test.ts (13 tests)
+ ✓ tests/db/checkout-ux.test.ts (12 tests)
+ ✓ tests/db/cart.test.ts (13 tests)
+ ✓ tests/db/arq49-cupom-checkout.test.ts (6 tests)
+ ✓ tests/db/r149-cupom-tentativas.test.ts (9 tests)
+ ✓ tests/db/r213-cupom-limite-total.test.ts (7 tests)
+ Test Files  7 passed (7)
+      Tests  81 passed (81)
+
+## 3. E2E local (servidor de desenvolvimento em localhost, banco _test com prepare-db/preview/accounts; a prova oficial é o CI)
+# tests/e2e/cupom-checkout.spec.ts: 3 passed. Sem regressão: tests/e2e/checkout.spec.ts e tests/e2e/cupons.spec.ts passaram (o cupons.spec caiu 1x por espera de 5 s na 1ª compilação do servidor de desenvolvimento e passou ao repetir)
+  3 passed (47.6s) — versão final do spec (com a etapa 1 e o "Remover" dentro da caixa)

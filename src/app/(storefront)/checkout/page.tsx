@@ -59,7 +59,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     {qtyNotice && <p role="status" data-testid="aviso-quantidade-trocada" className="mb-5 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
       <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{qtyNotice}</span></p>}
     <CheckoutFlow
-      initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, couponCode: summary.coupon?.code ?? null }}
+      initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, couponCode: summary.coupon?.code ?? null, couponProblem: summary.couponProblem }}
       initialZip={cep && /^\d{5}-?\d{3}$/.test(cep) ? cep : ""}
       gatewayReady={gatewayReady} checkoutPro={checkoutPro} whatsappUrl={contact.whatsappUrl} reservationMinutes={checkoutConfig.reservationTtlMinutes} account={account} />
   </div>);

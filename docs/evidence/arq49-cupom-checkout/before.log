@@ -1,0 +1,36 @@
+# Arq 49 — cupom no checkout — ANTES (código da main 2b4cf143; testes na versão final deste PR)
+
+## 1. Teste de tela (fonte) — src/components/store/checkout/__tests__/cupom-no-checkout.test.ts
+# falha pelo motivo certo: o checkout não tem o campo de cupom, não refaz a revisão e não espera o cupom pendente
+ × o checkout reutiliza o CouponBox do carrinho (sem regra nova) > importa e usa o CouponBox
+ ✓ o checkout reutiliza o CouponBox do carrinho (sem regra nova) > o CouponBox continua chamando só as actions do carrinho, mandando só o código
+ × o checkout reutiliza o CouponBox do carrinho (sem regra nova) > o checkout não chama nenhuma action de cupom própria nem calcula desconto
+ × depois de aplicar ou remover, os valores voltam do servidor > o CouponBox avisa a tela (onChanged) quando o cupom foi aplicado ou removido
+ × depois de aplicar ou remover, os valores voltam do servidor > a tela apaga a revisão velha e pede outra ao servidor (checkoutReviewAction) quando havia revisão ou está na etapa 4
+ × depois de aplicar ou remover, os valores voltam do servidor > só a resposta do ÚLTIMO pedido de revisão vale (a revisão pedida antes do cupom não sobrescreve a nova)
+ × depois de aplicar ou remover, os valores voltam do servidor > o aviso do cupom que deixou de valer vem do servidor (couponProblem), na revisão e na página
+ × corrida aplicar cupom × finalizar > 'Finalizar pedido' fica desligado enquanto um cupom está sendo aplicado ou removido
+ × corrida aplicar cupom × finalizar > a caixa do cupom fica desligada enquanto o pedido é finalizado
+ × corrida aplicar cupom × finalizar > o CouponBox conta o pendente por transição (várias caixas na tela não se anulam) e solta ao desmontar
+ × celular e computador, teclado e leitor de tela > aparece no resumo (coluna do computador e resumo recolhível do celular) e, no celular, colado aos Valores da revisão
+ ✓ celular e computador, teclado e leitor de tela > nada depende de hover: abre por <details>/<summary> e botões de verdade; campo com rótulo e erro ligado ao campo
+ × celular e computador, teclado e leitor de tela > cupom aplicado é anunciado (role=status) e o foco não se perde quando a caixa troca de estado
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  11 failed | 2 passed (13)
+
+## 2. Serviços reais, banco _test próprio — tests/db/arq49-cupom-checkout.test.ts
+# as partes de dinheiro (recusa da divergência, corrida) já passam no código antigo; falha só o aviso do cupom na revisão (couponProblem undefined)
+ × aplicar o cupom na tela de finalizar > revisão sem cupom → aplica → o 'Finalizar' com o total velho é RECUSADO (nada gravado) → revisão nova com desconto → pedido e Mercado Pago com o total novo
+ × aplicar o cupom na tela de finalizar > cupom que não vale (mínimo não atingido) é recusado com a frase do carrinho e não muda nada
+ × remover ou perder o cupom entre a revisão e o 'Finalizar' > remove na tela: o 'Finalizar' com o total com desconto é recusado; a revisão nova volta ao total cheio e o pedido sai sem cupom
+ × remover ou perder o cupom entre a revisão e o 'Finalizar' > o dono pausa o cupom depois da revisão: pedido recusado sem gastar o uso; a revisão nova traz o aviso (couponProblem) e o total cheio
+ ✓ corrida: aplicar o cupom × finalizar ao mesmo tempo > em qualquer ordem, ou o pedido sai com EXATAMENTE o total revisado (sem desconto), ou é recusado sem gravar nada
+ ✓ corrida: aplicar o cupom × finalizar ao mesmo tempo > duas abas: aplica numa e finaliza na outra (revisão sem desconto) → recusado; a outra revisa de novo e finaliza com o desconto
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected undefined to be null
+AssertionError: expected { lines: [ { …(19) } ], …(9) } to match object { discountCents: +0, …(3) }
+AssertionError: expected { lines: [ { …(19) } ], …(9) } to match object { discountCents: +0, …(2) }
+AssertionError: expected undefined to be 'Cupom inválido ou indisponível.' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)

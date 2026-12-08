@@ -38,6 +38,9 @@ que avisa quando o pedido inclui outros itens do carrinho). Detalhes, cenários 
 
 ## Cupom
 Só o código vem do cliente; `validateCoupon` roda no servidor a cada leitura (janela, mínimo, limite de uso). É desconto de **pedido** (R11), aplicado sobre o subtotal já resolvido. Cupom que deixa de valer vira aviso (`couponProblem`), sem desconto fantasma.
+A caixa do cupom (`src/components/store/coupon-box.tsx`) é a MESMA no carrinho e no checkout (resumo do pedido e, no celular, quadro
+Valores da revisão), com as mesmas actions e frases; no checkout, aplicar ou remover refaz a revisão no servidor
+([`CUPOM_NO_CHECKOUT.md`](CUPOM_NO_CHECKOUT.md)).
 
 ## Telas
 `/carrinho`: item (foto, nome, embalagem, disponibilidade), quantidade, preço unitário e total, avisos com correção em um clique; resumo com subtotal, cupom, total e aviso de que o frete vem depois. Cabeçalho mostra "Carrinho (n)". Nenhum id interno aparece; "Finalizar compra" fica desabilitado até a Etapa 12.
