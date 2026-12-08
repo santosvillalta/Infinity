@@ -1,0 +1,6 @@
+# Arquivos que o graphify (mapa do código) NÃO deve ler — mesma sintaxe do .gitignore.
+# Motivo (faxina de 08/12/2026): o mapa da main tinha ~700 arquivos sem valor ("Unclassified: .log 676, .diff 7" no GRAPH_REPORT):
+# logs e diffs de evidência não são código nem documento, só ruído.
+*.log
+*.diff
+docs/evidence/**/*.log

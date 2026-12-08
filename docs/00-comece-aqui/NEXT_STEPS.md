@@ -5,7 +5,7 @@
 > Ordem aprovada pelo dono do projeto, atualizada em 24/10/2026 (a anterior, de 29/09, está no histórico do Git). Cada item é um
 > bloco próprio: auditoria sem editar → plano → implementação → testes → CI verde → PR → merge pelas travas do
 > [`START_HERE.md`](START_HERE.md) §10. Mudança de ordem só com aprovação explícita.
-> Estado de partida: [`CURRENT_STATE.md`](CURRENT_STATE.md) (inclui a "Fila de PRs abertos"). Riscos citados:
+> Estado de partida: [`CURRENT_STATE.md`](CURRENT_STATE.md) (foto de hoje; a fila de PRs de outubro está no [diário](../08-historico/DIARIO_CURRENT_STATE.md)). Riscos citados:
 > [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md).
 
 ## O que já está feito (resumo)
@@ -16,11 +16,11 @@ alertas de segurança ao dono (#68, #64, #70); "Falar com o cliente" (#62, #79);
 fiscal à mão com declaração registrada pelo comando (#88, #98); Financeiro e Custos, pacote financeiro e kit com reserva das peças
 (#63, #77, #78); backup cifrado fora do PC (#81); CI em partes paralelas (#84); Manual do dono (#75, #86); LGPD L1 a L4 (#94, #99,
 #103, #102); "Entrar com o Google" pronto para ligar (#58, #100, #101); implantação do servidor de produção em fase 0, fechada ao
-público (#104, #105). Lista completa: "CONCLUÍDO" em [`CURRENT_STATE.md`](CURRENT_STATE.md).
+público (#104, #105). Lista completa: "CONCLUÍDO" em [`DIARIO_CURRENT_STATE.md`](../08-historico/DIARIO_CURRENT_STATE.md).
 
 ## ORDEM ATUAL APROVADA
-1. **Fechar a fila de PRs abertos** (a lista e o que é cada um estão em [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos" e nos PRs
-   abertos do GitHub; a Infinity AI segue estacionada). Cada PR entra pelas travas do `START_HERE.md` §10: CI verde no SHA exato, revisão
+1. **Fechar a fila de PRs abertos** (a lista viva é `gh pr list`; a fila de outubro está em [`DIARIO_CURRENT_STATE.md`](../08-historico/DIARIO_CURRENT_STATE.md) § "Fila de PRs abertos";
+    a Infinity AI segue estacionada). Cada PR entra pelas travas do `START_HERE.md` §10: CI verde no SHA exato, revisão
    independente sem BLOQUEANTE ou ALTA, "sim" visual do dono quando há tela. Quem faz os merges é a coordenação.
 2. **Fase 0 no servidor** (roteiro em [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md) §12): trocar a senha inicial do
    administrador, **monitor externo do `/api/health`** (o VPS caiu duas vezes em 23/10 sem ninguém saber), dados da Empresa e políticas,
@@ -138,7 +138,7 @@ Cada item vira um PR próprio quando o dono pedir.
 - preparar a transição IBS/CBS sem espalhar regras fiscais por Order/Checkout (módulo fiscal próprio, atrás de port/adapter
   do provedor emissor — padrão do projeto);
 - emissão MANUAL primeiro; arquitetura pronta para automação futura.
-- Ponto de partida já existente: requisito "Central Fiscal" em `PROJECT_CONTEXT.md` (§11r) e `order_documents` (download
+- Ponto de partida já existente: requisito "Central Fiscal" em `DIARIO_PROJECT_CONTEXT.md` (§11r) e `order_documents` (download
   privado de DANFE/XML, hoje só com dados de teste).
 
 **Sub-etapas:**

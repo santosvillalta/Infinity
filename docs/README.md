@@ -6,7 +6,7 @@
 
 ## Por onde começar
 1. [`00-comece-aqui/START_HERE.md`](00-comece-aqui/START_HERE.md) — o que é o sistema, stack, comandos, workflow Git.
-2. [`00-comece-aqui/CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) — estado real agora e fila de PRs.
+2. [`00-comece-aqui/CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) — **foto de hoje** (o que está no ar, o que está aberto, decisões vigentes). O diário de antes de 08/12 está em [`08-historico/DIARIO_CURRENT_STATE.md`](08-historico/DIARIO_CURRENT_STATE.md).
 3. [`00-comece-aqui/NEXT_STEPS.md`](00-comece-aqui/NEXT_STEPS.md) — ordem aprovada do que vem a seguir.
 4. [`00-comece-aqui/RODAR_LOCAL.md`](00-comece-aqui/RODAR_LOCAL.md) — rodar a loja no seu computador (Docker) e testar o pagamento.
 
@@ -15,7 +15,7 @@
 | Categoria | Documento | Para quê | Tipo |
 |---|---|---|---|
 | **Comece aqui** | [`START_HERE.md`](00-comece-aqui/START_HERE.md) | entrada para pessoa ou Claude sem o histórico das conversas | vivo |
-| | [`CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) | estado real, concluído × aberto, fila de PRs, decisões pendentes | vivo — **fonte de verdade do estado** |
+| | [`CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) | **foto de hoje**: produção, o que a loja tem, o que está aberto, decisões do dono vigentes, como trabalhar (curta; PR novo a substitui, o histórico vai para o diário) | vivo — **fonte de verdade do estado** |
 | | [`NEXT_STEPS.md`](00-comece-aqui/NEXT_STEPS.md) | ordem aprovada das próximas etapas (inclui NF-e) | vivo — **fonte de verdade da ordem** |
 | | [`RODAR_LOCAL.md`](00-comece-aqui/RODAR_LOCAL.md) | demonstração local em Docker, contas de teste, roteiro de teste do pagamento | vivo |
 | | [`CI_LOCAL.md`](00-comece-aqui/CI_LOCAL.md) | testes automáticos (CI) no runner do PC do dono: instalar, voltar para o GitHub, riscos | vivo |
@@ -135,7 +135,8 @@
 | | [`GUIA_ENTRAR_COM_O_GOOGLE.md`](07-lancamento/GUIA_ENTRAR_COM_O_GOOGLE.md) | guia do dono, em linguagem simples: criar o cliente OAuth no Google Cloud (endereço exato de retorno), onde pôr o ID e a chave secreta (só no servidor), ligar `CUSTOMER_GOOGLE_SIGNIN`, testar e desligar; o parágrafo da política só entra com a chave ligada. |
 | | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): NF-e automática (Etapa 27); integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
-| **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
+| **Histórico das etapas** | [`DIARIO_CURRENT_STATE.md`](08-historico/DIARIO_CURRENT_STATE.md) · [`DIARIO_PROJECT_CONTEXT.md`](08-historico/DIARIO_PROJECT_CONTEXT.md) | **diários** até 07/12/2026: o `CURRENT_STATE` (cada PR, "CONCLUÍDO", fila de PRs de outubro, decisões de 10 a 16/10) e o `PROJECT_CONTEXT` (o que existe por etapa, §11b–§11w, e o histórico), movidos para cá **sem perder nenhuma linha** na faxina de 08/12/2026. PR novo atualiza a foto e acrescenta o histórico aqui | histórico (consulta) |
+| | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
 | | [`HANDOFF_COORDENACAO.md`](08-historico/coordenacao/HANDOFF_COORDENACAO.md) · [`lista-aprovacoes.md`](08-historico/coordenacao/lista-aprovacoes.md) · [`HANDOFF_UIUX.md`](08-historico/coordenacao/HANDOFF_UIUX.md) · [`HANDOFF_UIUX_2.md`](08-historico/coordenacao/HANDOFF_UIUX_2.md) · [`HANDOFF_UIUX_EMAILS_ACHADOS.md`](08-historico/coordenacao/HANDOFF_UIUX_EMAILS_ACHADOS.md) · [`HANDOFF_ARQUITETO_2.md`](08-historico/coordenacao/HANDOFF_ARQUITETO_2.md) · [`impacto-acoes.md`](08-historico/coordenacao/impacto-acoes.md) | **Coordenação, 11 a 16/10/2026** (sanitizado: sem ids de sessão, links de artefatos nem caminhos locais): diário da coordenação, "sim" do dono, handoffs da UI/UX e do Arquiteto e o levantamento do painel de impacto | histórico (consulta) |
 | **Operacional** | [`rollback/`](rollback/) | scripts de reversão de migration (usados por testes; não mover) | vivo |
 | | [`evidence/`](evidence/) | evidências versionadas (logs sanitizados, antes/depois) | registro |
@@ -145,9 +146,11 @@
 - **Topo:** título (`# …`) e, logo abaixo, a linha de navegação `> [Índice da documentação](../README.md) › **Categoria**`.
 - **Tipo:** *vivo* (atualizado a cada etapa), *referência* (muda quando a arquitetura muda), *histórico* (não se reescreve: só se
   acrescenta nota de atualização).
+- **Foto × diário:** `PROJECT_CONTEXT.md` (raiz) e `CURRENT_STATE.md` são **fotos de hoje**, curtas: PR novo as **atualiza (substitui)**; o histórico vai para os diários em `08-historico/`. Nunca acrescentar "o que este PR fez" na foto.
 - **Fonte de verdade:** um assunto tem um dono. Os outros documentos apontam para ele, não repetem.
 - **Idioma:** português do Brasil; código, caminhos e identificadores podem ficar em inglês.
-- **Links:** sempre relativos. `python3 scripts/dev/check-doc-links.py` confere todos (Markdown e menções `docs/…`).
+- **Links:** sempre relativos. `python3 scripts/dev/check-doc-links.py` confere todos (Markdown e menções `docs/…`); links quebrados = 0.
+- **Mapa do código (graphify):** o mapa válido da `main` fica em `%USERPROFILE%\Downloads\infinity\graphify-main\graphify-out`; confira o "Built from commit" do `GRAPH_REPORT.md` antes de confiar (ver `CLAUDE.md`).
 
 ## Movimentos da reorganização (10/10/2026)
 Os documentos saíram do topo de `docs/` para a pasta da categoria. Links e menções `docs/…` no repositório foram

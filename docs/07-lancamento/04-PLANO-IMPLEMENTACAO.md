@@ -43,6 +43,6 @@ Antes da Etapa 1: validação dos contratos do domínio (`docs/01-negocio-e-dado
 
 > Nota de 10/10/2026: lista do PLANO original (histórico). Dos guias abaixo existem `banco.md`, `admin-produtos.md`,
 > `admin-estoque.md` e `admin-precos.md`; os demais nunca foram criados como arquivo — o conteúdo está em
-> `PROJECT_CONTEXT.md` (§11*) e nos HANDOFFs.
+> `DIARIO_PROJECT_CONTEXT.md` (§11*) e nos HANDOFFs.
 
 `instalacao.md` (2), `banco.md` (4), `admin-produtos.md` (7), `admin-estoque.md` (8), `admin-precos.md` (9), `frete.md` (13, inclui "como adicionar uma transportadora"), `pagamentos.md` (14, inclui "como adicionar um gateway"), `pedidos.md` (15), `importacao.md` (18), `integracoes.md` (20), `backup-e-atualizacao.md` (22), `deploy.md` (22).

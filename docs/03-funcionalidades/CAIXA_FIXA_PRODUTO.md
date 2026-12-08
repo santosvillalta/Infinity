@@ -116,5 +116,11 @@ Rollback do deploy (imagem): voltar para a versão `06e5eabb`.
   teclado no frete (summary) não fica atrás da compacta; "Adicionar" da compacta põe o
   item no carrinho (mesmo pack) e "Comprar agora" leva ao checkout; sem ids repetidos; "Alterar" volta ao pack com foco (movimento reduzido); sem foco
   preso; 1920×1080 grudada e sem compacta; celular sem slot e sem compacta. `comprar-agora.spec.ts` (R-212, tablet 1024×768) continua verde.
+- **Também no `caixa-fixa-produto.spec.ts` (r245-b / r245-c):**
+  - **1024×768** (tablet): a mesma bateria de 1366×768 e 1440×800 roda também nessa tela, acima do breakpoint de 48 rem.
+  - **Pack de 500 × 2** (500 unidades × 2 pacotes — não é tamanho de tela): a compacta mostra e manda a MESMA escolha da caixa inteira (texto e preço iguais; o carrinho recebe 500 unidades × 2), e "Comprar agora" da compacta leva ao checkout com 500 × 2.
+  - **Erro do servidor** (formulário adulterado com quantidade 99999, que o servidor recusa): a mensagem aumenta a compacta, o espaço reservado acompanha a altura real, só a caixa inteira anuncia (1 alerta) e o item focado pelo teclado fica abaixo da compacta.
+  - **Shift+Tab / Tab:** item focado atrás do cabeçalho (compacta escondida) é rolado para baixo dele — Shift+Tab de "Comprar agora" para a quantidade, Tab da compacta para o pack; só foco de TECLADO (`:focus-visible`) rola a página.
+  - **Clique do mouse** perto da transição da compacta: o foco do mouse não rola a página entre apertar e soltar, então o 1º clique em "Comprar agora" envia a compra (r245-c).
 - **Capturas** (claro e escuro; 1366×768, 1440×800, 1920×1080 e celular): `coordenacao/portfolio/2026-12-07-caixa-fixa/` (`antes/`, `depois/` = 1ª
   versão, `depois-v2/` = opção B).
