@@ -139,12 +139,17 @@ const measure = (page: Page) => page.evaluate(() => {
 test.describe("R-212 — caixa de compra (tablet deitado, tela baixa com packs)", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("quando nem a compra cabe abaixo do cabeçalho, os botões continuam inteiros na tela (nada rola por dentro da caixa)", async ({ page }) => {
+  test("quando nem a compra cabe abaixo do cabeçalho, a caixa não gruda (sem top negativo) e os botões se alcançam rolando — nada rola por dentro da caixa", async ({ page }) => {
     await open(page, PIXEL); await longDescription(page);
     await page.mouse.wheel(0, 900); await page.waitForTimeout(300);
     const m = await measure(page);
-    expect(m.buyTop).toBeGreaterThanOrEqual(m.headerBottom);
-    expect(m.addBottom).toBeLessThanOrEqual(m.vh);
+    const solta = await page.getByTestId("caixa-compra").evaluate((el) => (el as HTMLElement).style.position === "static");   // Arq 46: não coube → rola normal
+    if (!solta) {                                                   // coube: grudada, topo abaixo do cabeçalho e os dois botões na tela
+      expect(m.boxTop).toBeGreaterThanOrEqual(m.headerBottom - 1);
+      expect(m.buyTop).toBeGreaterThanOrEqual(m.headerBottom - 1);
+      expect(m.addBottom).toBeLessThanOrEqual(m.vh);
+    }
+    for (const id of ["comprar-agora", "adicionar-carrinho"]) { const b = page.getByTestId(id); await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport({ ratio: 1 }); }
     expect(await page.getByTestId("caixa-compra").evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
   });
 });

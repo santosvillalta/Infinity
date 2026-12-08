@@ -88,6 +88,8 @@ de 1 ao teto da linha, diferente da atual) — qualquer parâmetro estranho apen
 | Sem JavaScript | o formulário com Server Action envia; o servidor redireciona ao checkout | — (Next) |
 
 ## 5. Ajustes do cabeçalho (R-212)
+
+> **Atualização (Arq 46, 07/12/2026):** a regra "só quando nem o essencial cabe, alinha o fim da compra ao pé da tela" (top negativo) cortava o topo/título da caixa. Agora, quando o essencial não cabe, a caixa inteira rola normal e, assim que os botões dela deixam de aparecer inteiros por cima, aparece a versão compacta (nome, preço, escolha e os 2 botões) sob o cabeçalho; o topo nunca fica acima do cabeçalho. Ver [`CAIXA_FIXA_PRODUTO.md`](CAIXA_FIXA_PRODUTO.md).
 1. **Topo da caixa fixa sob o cabeçalho (1440):** a caixa (PR B) colava pelo FIM da caixa inteira quando era mais alta que a tela, e o
    topo (rótulo "Preço") ficava atrás do cabeçalho. Agora a regra olha só o **trecho essencial** — do topo da caixa até os botões de compra,
    ou até a mensagem de erro quando há uma (marcador `data-caixa-essencial`): se ele cabe abaixo do cabeçalho, a caixa gruda **logo abaixo

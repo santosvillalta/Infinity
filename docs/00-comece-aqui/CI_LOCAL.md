@@ -15,7 +15,11 @@
   Ubuntu 24.04 e não em `ubuntu-latest`.
 - Os runners do PC (`infinity-ci-runner` e `infinity-ci-runner-2`) estão **parados**, com `restart=no` (não sobem sozinhos
   com o Docker Desktop). O PC do dono tem pouca memória: nada de Docker para o CI enquanto isso durar.
-- **Para voltar aos runners do PC** (PowerShell, Docker Desktop aberto, `gh` logado):
+- ⚠️ **ATENÇÃO — o repositório é PÚBLICO (r244, BAIXA 3).** Um runner do PC executa o código de qualquer PR, inclusive de **fork** de
+  gente de fora, com acesso ao Docker e às pastas do Windows. **Só volte `CI_RUNNER` para `infinity-local` com o repositório PRIVADO ou com a
+  aprovação manual de PRs de fora ligada** (GitHub → Settings → Actions → General → *Fork pull request workflows* → exigir aprovação
+  para todos). Sem isso, deixe o CI nas máquinas do GitHub (`ubuntu-24.04`).
+- **Para voltar aos runners do PC** (só depois da condição acima; PowerShell, Docker Desktop aberto, `gh` logado):
 
 ```powershell
 gh variable set CI_RUNNER --body infinity-local --repo santosvillalta/Infinity
@@ -26,18 +30,18 @@ docker start infinity-ci-runner infinity-ci-runner-2
   Conferir com `docker logs --tail 5 infinity-ci-runner` ("Listening for Jobs"). Para ficar só com um: omita o `-2`.
   Para voltar ao GitHub: `gh variable set CI_RUNNER --body ubuntu-24.04 --repo santosvillalta/Infinity` (ou apague a variável;
   o padrão do `ci.yml` é o mesmo) e `docker update --restart=no` + `docker stop` nos dois contêineres.
-- Onde este documento diz `ubuntu-latest` (§1, §2, §4), leia `ubuntu-24.04`.
+- Este documento descreve a instalação dos runners do PC (outubro/2026, quando o repositório era privado). Onde ele disser `ubuntu-latest`, o valor de hoje é `ubuntu-24.04`; onde disser que o repositório é privado, hoje ele é **público** (§0, aviso acima).
 
 ## 1. Por quê
 
-O repositório é privado. No plano Free, o GitHub inclui 2.000 minutos por mês de máquina Linux para repositórios privados.
+**Histórico (outubro/2026):** o repositório era privado e, no plano Free, o GitHub inclui 2.000 minutos por mês de máquina Linux para repositórios privados.
 Em 10/10/2026 esses minutos acabaram (cerca de 120 rodadas de 16 min em outubro), e os jobs passaram a ser recusados com
 "recent account payments have failed or your spending limit needs to be increased". A alternativa era pagar cerca de
 US$ 0,006 por minuto. O dono escolheu a opção sem custo: rodar o mesmo CI no PC dele.
 
 ## 2. Como funciona
 
-- `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`. Com a variável do repositório `CI_RUNNER=infinity-local`, os jobs vão
+- `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}`. Com a variável do repositório `CI_RUNNER=infinity-local`, os jobs vão
   para os runners do PC. Sem a variável, voltam para a máquina do GitHub.
 - **Partes em paralelo (18/10/2026, decisão do dono):** o CI tem três partes que rodam ao mesmo tempo, cada uma num runner livre,
   e um check final:
@@ -104,8 +108,7 @@ segundo runner (`docker stop infinity-ci-runner-2`; ele volta com `docker start 
 gh variable delete CI_RUNNER --repo santosvillalta/Infinity
 ```
 
-Os próximos jobs vão para `ubuntu-latest`, que precisa de minutos do plano ou de limite de gastos. Os minutos grátis voltam
-a cada ciclo de cobrança. As rodadas que já estavam na fila esperando `infinity-local` continuam esperando: cancele essas
+Os próximos jobs vão para `ubuntu-24.04` (máquina do GitHub; com o repositório público não consome a cota de minutos privados). As rodadas que já estavam na fila esperando `infinity-local` continuam esperando: cancele essas
 rodadas e faça um push novo, ou feche e reabra o PR. Para remover os runners de vez: `docker rm -f infinity-ci-runner
 infinity-ci-runner-2`, depois `docker rmi infinity-ci-runner:2.337.0`, e por fim remova `infinity-pc` e `infinity-pc-2` em
 Settings → Actions → Runners.
@@ -114,7 +117,7 @@ Settings → Actions → Runners.
 
 - **Execução de código no PC.** Os runners rodam no PC o código de qualquer branch ou PR deste repositório, com acesso ao Docker
   do PC. Pelo Docker, esse código alcança as pastas do Windows compartilhadas com o Docker Desktop. É aceitável porque o
-  repositório é **privado** e só o dono e as sessões dele fazem push. Na máquina do GitHub, o mesmo código morria junto com
+  repositório **era privado** (hoje é público: ver o aviso do §0) e só o dono e as sessões dele faziam push. Na máquina do GitHub, o mesmo código morria junto com
   a máquina; aqui o efeito pode ficar no PC. Os caminhos de entrada são estes:
   - **Quem faz push roda código no PC antes de qualquer revisão.** O CI de um PR usa o `ci.yml` da própria branch. Isso vale
     para o dono, para as sessões do Claude e para qualquer colaborador.

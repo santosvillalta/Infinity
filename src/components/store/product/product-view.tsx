@@ -79,7 +79,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
       {/* PR B: caixa de compra em cartão, fixa ao rolar a partir do tablet (StickyBox decide grudar no topo ou pelo fim) */}
       <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
         <StickyBox className="md:rounded-2xl md:border md:border-st-line md:bg-st-surface md:p-5 md:shadow-[var(--st-shadow)]">
-        <h1 id="produto-nome" className="text-balance text-[1.45rem] font-semibold leading-[1.2] tracking-tight [overflow-wrap:anywhere] sm:text-[1.6rem] lg:text-[1.7rem]">{p.name}</h1>
+        <h1 id="produto-nome" title={p.name} className="text-balance text-[1.45rem] font-semibold leading-[1.2] tracking-tight [overflow-wrap:anywhere] sm:text-[1.6rem] md:line-clamp-2 lg:text-[1.7rem]">{p.name}</h1>
         <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-st-muted">
           <div className="flex gap-1.5"><dt>Código</dt><dd className="font-semibold text-st-ink [overflow-wrap:anywhere]">{p.sku}</dd></div>
           {p.brandName && <div className="flex gap-1.5"><dt>Marca</dt><dd className="font-semibold text-st-ink">{p.brandName}</dd></div>}
