@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => h.path }));
 
 import { BULK_PURCHASE, bulkMessage, bulkWhatsappHref } from "@config/bulk-purchase";
 import { BulkBuyNotice } from "../bulk-buy-notice";
-import { WhatsAppFab } from "../whatsapp-fab";
+import { WhatsAppFab, noteHiddenOn } from "../whatsapp-fab";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const WA = "https://wa.me/5511900000000";
@@ -136,9 +136,28 @@ describe("balão do botão flutuante", () => {
     expect(src).toMatch(/sessionStorage\.setItem\(NOTE_STORAGE_KEY, "closed"\)/);
     expect(src).not.toMatch(/localStorage|document\.cookie/);                         // nada que dure além da visita e nenhum cookie novo (LGPD)
   });
-  it("no celular fica fora da página do produto (o cartão já está junto do botão de comprar); no catálogo e no resto aparece igual", () => {
-    expect(fab("/p/pixel-led-p3-9-outdoor")).toMatch(/st-wa-note[^"]*max-lg:hidden/);
-    for (const p of ["/", "/c", "/c/pixels-lampadas", "/institucional/sobre"]) expect(fab(p)).not.toMatch(/max-lg:hidden/);
+  it("Arq 48: na página do produto o balão NÃO abre em tela nenhuma (o cartão já está junto do botão de comprar), mas o botão redondo continua; no catálogo e no resto aparece igual", () => {
+    for (const p of ["/p/pixel-led-p3-9-outdoor", "/p", "/p/modulo-led-p2-9"]) {
+      const html = fab(p);
+      expect(html, p).not.toContain("balao-quantidade");
+      expect(html, p).not.toContain("st-wa-note");
+      expect(html, p).not.toContain("Fechar o aviso de compra em grande volume");
+      expect(html, p).toContain('aria-label="Falar no WhatsApp"');                    // o botão flutuante continua
+      expect(html, p).toMatch(/\bst-wa\b/);
+    }
+    for (const p of ["/", "/c", "/c/pixels-lampadas", "/buscar", "/institucional/sobre"]) {
+      expect(fab(p), p).toContain('data-testid="balao-quantidade"');                 // nas outras páginas nada muda
+      expect(fab(p), p).not.toMatch(/max-lg:hidden/);
+    }
+  });
+  it("Arq 48: a regra por rota é UMA só (`noteHiddenOn`, no componente do botão) e só casa /p e /p/...; /pedido, /produtos etc. não", () => {
+    expect(noteHiddenOn("/p")).toBe(true);
+    expect(noteHiddenOn("/p/x")).toBe(true);
+    for (const p of ["/", "/c", "/pedido/123", "/produtos", "/pagamento", null]) expect(noteHiddenOn(p), String(p)).toBe(false);
+    expect(fab("/pedido/abc")).toContain("balao-quantidade");
+    const src = read("src/components/store/whatsapp-fab.tsx");
+    expect(src.match(/noteHiddenOn\(/g)?.length).toBe(1);                              // usada num ponto só: sem regra duplicada
+    expect(src).not.toMatch(/noteHiddenOnPhoneOn|max-lg:hidden/);
   });
   it("onde o botão não existe (carrinho, checkout, orçamento, manutenção, contato) o balão também não", () => {
     for (const p of ["/carrinho", "/checkout", "/orcamento", "/manutencao", "/institucional/contato"]) expect(fab(p)).toBe("");
