@@ -1,4 +1,4 @@
-# Aviso de compra em quantidade (Arq 44, 06/12/2026)
+# Aviso de compra em quantidade (Arq 44, 06/12/2026; balão fora do produto: Arq 48, 08/12/2026)
 
 > [Índice da documentação](../README.md) › Funcionalidades
 
@@ -10,7 +10,7 @@
 
 | Onde | O quê | Como funciona |
 |---|---|---|
-| **Botão do WhatsApp** (todas as páginas onde ele já existe) | balão ao lado do botão: **"Vai comprar em quantidade? Fale com a gente e negocie."** | sempre visível, sem hover, igual no celular e no computador; clicar abre o WhatsApp com a mensagem "Olá! Quero comprar em quantidade e negociar."; tem **X** para fechar (vale até o fim da visita) |
+| **Botão do WhatsApp** (todas as páginas onde ele já existe, **menos a do produto**) | balão ao lado do botão: **"Vai comprar em quantidade? Fale com a gente e negocie."** | sempre visível, sem hover, igual no celular e no computador; clicar abre o WhatsApp com a mensagem "Olá! Quero comprar em quantidade e negociar."; tem **X** para fechar (vale até o fim da visita). **Na página do produto (`/p/...`) o balão NÃO abre, em tela nenhuma** (Arq 48): o botão redondo continua lá e o cartão da caixa de compra atende quem quer negociar |
 | **Página do produto** | cartão **"Vai comprar em quantidade? Fale com a gente no WhatsApp e negocie."** + botão **"Negociar no WhatsApp"** + "ou peça um orçamento" | logo abaixo do botão de comprar e do total; a mensagem já leva o nome do produto: "Olá! Quero comprar em quantidade o produto *<nome>*." |
 | **Carrinho** | o mesmo cartão, na coluna dos itens | fora do resumo, então nada fica entre o cliente e "Continuar para o checkout"; mensagem genérica |
 | **Catálogo** (`/c`, categorias e busca) | o mesmo cartão, **depois** da lista e do quadro de ajuda | mensagem genérica; nunca antes dos produtos |
@@ -33,7 +33,7 @@ O aviso **só convida a negociar**. Não promete desconto, percentual, preço ou
 - **Entre 640 e 800 px o balão some enquanto a faixa de estatística/cookies está aberta** (r242 M2): ali a faixa vira um cartão no canto esquerdo (448 px) e o balão ficaria por baixo dela. Abaixo de 640 px os dois sobem juntos acima da faixa (regras espelhadas); a partir de 800 px não se cruzam. O e2e `lgpd-estatistica` mede o balão em 375, 700 e 1440 px (só vale com o WhatsApp da loja configurado no banco do teste).
 - **Nome do produto na mensagem** (r242 M1): corta por **caractere** (nunca no meio de um emoji) e descarta metades soltas de par vindas do cadastro; antes, um corte em cima de um emoji fazia `encodeURIComponent` lançar e derrubava a página do produto.
 - **Balão com X, lembrado só na visita** (`sessionStorage`, chave `infinity.wa-note`; nada pessoal e nenhum cookie novo): um balão fixo que o cliente não consegue tirar cobriria conteúdo (inclusive botão de produto no catálogo) em todas as páginas. A faixa do rodapé, o produto e o carrinho continuam levando o aviso.
-- **No celular, o balão não aparece na página do produto** (`max-lg:hidden`): lá o cartão de quantidade já está colado no botão de comprar, e o balão cobriria a compra. No computador aparece.
+- **Na página do produto o balão não abre em tela nenhuma** (Arq 48, dono "sim" em 08/12/2026): o cartão de quantidade já está colado no botão de comprar. Antes (#242) a regra era só do celular (`max-lg:hidden`); no computador o balão aparecia e, em notebook 1366×768, **cobria o "Adicionar ao carrinho" da caixa de compra fixa** (achado do Arq 35 em produção `93a9675d`). Agora é **uma regra só**, `noteHiddenOn(path)` em `whatsapp-fab.tsx` (casa `/p` e `/p/...`; `/pedido`, `/produtos` etc. não): o balão nem é renderizado (não é escondido por CSS, então nem leitor de tela nem a tecla Tab chegam nele). O botão do WhatsApp continua; navegando do catálogo para o produto e voltando, o balão some e reaparece sem recarregar (o botão mora no layout e lê a rota).
 - **Carrinho: cartão na coluna dos itens**, e não no resumo: o resumo é fixo ao rolar (computador) e leva o botão do checkout; um cartão ali sairia por baixo dele ou ficaria entre o cliente e o checkout.
 - **Catálogo e início:** o dono disse "sim" (06/12) à pergunta se queria um cartão também ali. No catálogo ele vem **depois** da lista e do quadro de ajuda (no celular o foco são os produtos); no início, abaixo das opções de ajuda. Só aparece quando há produto na lista.
 - **Checkout, preço, estoque e banco: intocados.** O carrinho passa a ler `storeContact()` (só o número da loja, de `settings`); o layout da loja já lê a mesma configuração em toda página, então não surge dependência nova.
@@ -46,7 +46,7 @@ O X do balão grava **uma** chave no `sessionStorage` do navegador: `infinity.wa
 
 ## 4. Peças
 
-`config/bulk-purchase.ts` (textos, `bulkMessage`, `bulkWhatsappHref`) · `src/components/store/bulk-buy-notice.tsx` (cartão e faixa, sem estado) · `src/components/store/whatsapp-fab.tsx` (balão) · `src/app/(storefront)/layout.tsx` (faixa do rodapé, `bulkHref` do botão) · `src/components/store/product/purchase-panel.tsx` (cartão do produto) · `src/app/(storefront)/carrinho/page.tsx` · `src/components/store/catalog/catalog-view.tsx` (+ `c/page.tsx`, `c/[slug]/page.tsx`, `buscar/page.tsx`, início) · `src/app/globals.css` (regras do balão e `.st-footer-main`). O número do WhatsApp **não é duplicado**: todos usam `storeContact().whatsappUrl`.
+`config/bulk-purchase.ts` (textos, `bulkMessage`, `bulkWhatsappHref`) · `src/components/store/bulk-buy-notice.tsx` (cartão e faixa, sem estado) · `src/components/store/whatsapp-fab.tsx` (balão e a regra por rota `noteHiddenOn`) · `src/app/(storefront)/layout.tsx` (faixa do rodapé, `bulkHref` do botão) · `src/components/store/product/purchase-panel.tsx` (cartão do produto) · `src/app/(storefront)/carrinho/page.tsx` · `src/components/store/catalog/catalog-view.tsx` (+ `c/page.tsx`, `c/[slug]/page.tsx`, `buscar/page.tsx`, início) · `src/app/globals.css` (regras do balão e `.st-footer-main`). O número do WhatsApp **não é duplicado**: todos usam `storeContact().whatsappUrl`.
 
 ## 5. Cenários de falha
 
@@ -70,9 +70,17 @@ O X do balão grava **uma** chave no `sessionStorage` do navegador: `infinity.wa
 
 - **Piscada de quem já fechou o balão:** resolvida pelo atraso de 2,5 s da animação (o balão é retirado antes de aparecer).
 - **Landmarks com o mesmo nome:** os três têm nomes diferentes ("Atalho de compra em grande volume", "Compra em grande volume", "Compra em grande volume (rodapé)"). **CI do #242:** os rótulos NÃO podem conter a palavra "quantidade": o e2e antigo `getByLabel("Quantidade")` do produto casa por trecho e achou 3 elementos; a palavra ficou só no texto visível (teste trava).
-- **Balão cobre um pedaço da lateral inferior no celular:** tem X, é lembrado na visita e some na página do produto; se o dono achar intrusivo, reduzir ao texto curto.
+- **Balão cobre um pedaço da lateral inferior no celular:** tem X, é lembrado na visita e não abre na página do produto (nem no celular nem no computador, desde o Arq 48); se o dono achar intrusivo, reduzir ao texto curto.
 - **graphify:** o `graphify-out` fica fora do repositório; a atualização do grafo é da coordenação (`graphify-main`).
+
+## 6.2. Arq 48 — balão fora da página do produto (08/12/2026)
+
+- **Pedido/decisão do dono (08/12/2026, "sim"):** na página do produto o balão não abre; o botão continua; nas outras páginas nada muda. Só interface — sem banco, preço, estoque, checkout, migration nem risco novo (R-xx).
+- **Falha vista em produção (Arq 35, `93a9675d`):** 1366×768, tema escuro, PCB módulo LED P2.9, rolagem 900 px — o balão cobria o botão "Adicionar ao carrinho" da caixa fixa. ANTES, DEPOIS e processo: `coordenacao\portfolio\2026-12-08-balao-whatsapp` (fora do repositório; a foto do antes é a de produção em `coordenacao\portfolio\2026-12-07-caixa-fixa\depois-producao`).
+- **Impacto:** uma condição no componente `WhatsAppFab` (o `aside` do balão deixa de ser renderizado em `/p` e `/p/...`); a classe `max-lg:hidden` e a função `noteHiddenOnPhoneOn` saíram — a regra por rota é a `noteHiddenOn`, única. As regras de CSS do balão para a barra de compra (`.st-buybar`) ficam: são inofensivas (a barra só existe no produto, onde o balão não existe) e o teste do CSS espelhado as protege.
+- **Cenários de falha:** sem número de WhatsApp (sem botão nem balão, como antes); X já clicado em outra página (a escolha vale na visita; o produto não grava nada); navegação sem recarregar (o botão mora no layout e lê `usePathname`, então a regra segue a rota); `/p` sem barra final e `/p/<slug>` com ou sem consulta; rotas parecidas (`/pedido`, `/produtos`, `/pagamento`) continuam com o balão (teste).
+- **Rollback:** reverter o PR (volta o balão ao computador na página do produto). Nada no banco nem no navegador do cliente.
 
 ## 7. Testes
 
-`src/components/store/__tests__/bulk-buy-notice.test.ts` (textos sem promessa; mensagem com e sem produto; cartão com e sem WhatsApp; faixa; balão visível no HTML do servidor e sem hover; botão redondo igual ao L1; fecha com X e só em `sessionStorage`; fora do produto no celular; some onde o botão some; regras CSS espelhadas; onde entra no layout, produto e carrinho) e os existentes `botoes-flutuantes.test.ts` (rodapé por `.st-footer-main`), `whatsapp-fab.test.ts` e `stats-notice.test.ts`. Posição real no celular: capturas 390 px e 1440 px do PR (ambiente de teste).
+`src/components/store/__tests__/bulk-buy-notice.test.ts` (textos sem promessa; mensagem com e sem produto; cartão com e sem WhatsApp; faixa; balão visível no HTML do servidor e sem hover; botão redondo igual ao L1; fecha com X e só em `sessionStorage`; **fora do produto em qualquer tela e regra `noteHiddenOn` única (Arq 48)**; some onde o botão some; regras CSS espelhadas; onde entra no layout, produto e carrinho) e os existentes `botoes-flutuantes.test.ts` (rodapé por `.st-footer-main`), `whatsapp-fab.test.ts` e `stats-notice.test.ts`. Posição real no celular: capturas 390 px e 1440 px do PR (ambiente de teste). **E2E do Arq 48** (`tests/e2e/balao-whatsapp-produto.spec.ts`): o banco de teste nasce sem número de WhatsApp (e sem número não existe botão nem balão), então o spec liga um número FICTÍCIO só enquanto roda (`scripts/e2e/whatsapp-number.ts`, que devolve o valor anterior no fim; o E2E tem 1 worker, nenhum outro spec enxerga o botão). Provas: produto **sem balão** em 1366×768, 1440×800 e 390 (o botão do WhatsApp continua; "Adicionar ao carrinho" e "Comprar agora" sem nada na frente no computador); catálogo e início com o balão de sempre, a mensagem pronta e o X; catálogo → produto → voltar (o balão some e reaparece sem recarregar).
