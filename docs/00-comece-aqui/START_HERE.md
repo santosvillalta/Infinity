@@ -5,7 +5,8 @@
 > Ponto de entrada para quem chega ao repositório SEM o histórico das conversas (pessoa ou Claude Code).
 > Este arquivo é um ÍNDICE: aponta para a fonte de verdade de cada assunto em vez de repeti-la.
 > Ordem de leitura: este arquivo → [`CURRENT_STATE.md`](CURRENT_STATE.md) → [`NEXT_STEPS.md`](NEXT_STEPS.md) →
-> [`../../PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) (regras e decisões) → o HANDOFF da etapa em que for trabalhar.
+> [`../../PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) (regras e decisões) → o documento vivo do assunto em que for trabalhar (índice em [`../README.md`](../README.md)); o histórico por etapa e por PR está nos diários de [`../08-historico/`](../08-historico/DIARIO_CURRENT_STATE.md).
+> `CURRENT_STATE.md` e `PROJECT_CONTEXT.md` são **fotos de hoje**: PR novo as atualiza (substitui) e o histórico vai para os diários (`DIARIO_CURRENT_STATE.md`, `DIARIO_PROJECT_CONTEXT.md`).
 
 ## 1. O que é
 E-commerce próprio da Infinity Technology (peças e manutenção de painéis de LED), com painel administrativo, pós-venda,
@@ -74,8 +75,14 @@ Onde roda (GitHub ou runners do PC do dono) e como: [`CI_LOCAL.md`](CI_LOCAL.md)
 
 ## 8. Mapa dos documentos
 O índice completo, por categoria e com a fonte de verdade de cada assunto, é [`docs/README.md`](../README.md) — fonte única;
-não repetir a lista aqui. Fora de `docs/`: [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) (regras invioláveis, decisões,
-histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes para o Claude Code).
+não repetir a lista aqui. Fora de `docs/`: [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) (foto de hoje: regras invioláveis, conceitos, decisões;
+o histórico por etapa está em [`DIARIO_PROJECT_CONTEXT.md`](../08-historico/DIARIO_PROJECT_CONTEXT.md)) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes para o Claude Code).
+
+**Mapa do código (graphify).** O mapa válido da `main` é o de `%USERPROFILE%\Downloads\infinity\graphify-main\graphify-out` (atualizado pela
+coordenação depois de cada merge). A pasta principal do projeto pode estar numa branch antiga e ter um `graphify-out/` velho: antes de
+confiar em qualquer mapa, compare `git rev-parse HEAD` (ou `origin/main`) com a linha "Built from commit" do `GRAPH_REPORT.md`. O mapa serve
+para achar o arquivo certo; em dinheiro, estoque, acesso, migration e provedor externo a fonte de verdade continua sendo o código e os testes.
+`.log` e `.diff` ficam fora do mapa (`.graphifyignore`).
 
 ## 9. Regras de segurança (resumo — a lista completa está em `CLAUDE.md` e `PROJECT_CONTEXT.md` §5)
 - Nunca commitar `.env*` (exceto `.env.example`), tokens, cookies, traces, screenshots, dumps, backups ou logs com dados.
@@ -112,7 +119,7 @@ histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes
   trilho. No [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) o PR acrescenta só a sua linha — o resumo por severidade
   é gerado (`pnpm risk:summary`), não contado à mão.
 - Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (a última da `main` está em `prisma/migrations/`; os PRs abertos, no GitHub; resumo em
-  [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
+  `gh pr list` e a foto em [`CURRENT_STATE.md`](CURRENT_STATE.md) §4). Datas intercaladas fazem um banco novo e um banco já
   existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback. **No merge:** se a `main` já
   tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge
   (só enquanto nenhuma base de homologação/produção a tiver aplicado; depois disso, corrigir com migration nova), ou anexe

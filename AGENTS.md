@@ -140,3 +140,8 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 - Nunca declarar a Infinity pronta para produção sem evidência para cada item de
   [`docs/07-lancamento/LAUNCH_READINESS.md`](docs/07-lancamento/LAUNCH_READINESS.md).
 - Não expor segredos, senhas, tokens, PII nem conteúdo de `.env*` em relatórios ou prompts.
+
+## 6. Estado do projeto e mapa do código (somente leitura)
+
+- `PROJECT_CONTEXT.md` e `docs/00-comece-aqui/CURRENT_STATE.md` são **fotos de hoje**; o histórico está em `docs/08-historico/DIARIO_PROJECT_CONTEXT.md` e `docs/08-historico/DIARIO_CURRENT_STATE.md`. Em revisão, cobrar que PR novo atualize a foto (substituindo) e leve o histórico para o diário.
+- **Mapa válido da `main` (graphify):** `%USERPROFILE%\Downloads\infinity\graphify-main\graphify-out`, atualizado pela coordenação depois de cada merge. A pasta principal do projeto pode estar numa branch antiga: antes de usar qualquer mapa, compare `git rev-parse HEAD` (ou `origin/main`) com "Built from commit" do `GRAPH_REPORT.md`. O mapa só orienta; em dinheiro, estoque, acesso, migration e provedor externo vale o código, o teste e o SHA revisado (§5).

@@ -170,7 +170,7 @@ Em **Frete → "Retirada expressa"** (mesma tela, mesmo 2FA e painel de impacto 
 5. **Atualização quase em tempo real** (sondagem curta ou SSE) enquanto a página do pedido está aberta.
 6. **Retenção/LGPD:** mesmo prazo do Atendimento; entra na exportação e anonimização.
 **Relação com a Infinity AI e o atendente com IA (PRs #15/#17/#19/#23 — não alterados por este plano):**
-- A trilha de IA existente (`docs/AI_AGENT_ARCHITECTURE.md` nas branches `infinity-ai-*`, **não** na `main`) é o **agente operacional do painel** (consulta e propostas confirmadas por humano). O **atendente com IA para o cliente** é outra peça, ainda sem desenho.
+- A trilha de IA existente (o arquivo `AI_AGENT_ARCHITECTURE.md`, em `docs/` das branches `infinity-ai-*`, **não** na `main`) é o **agente operacional do painel** (consulta e propostas confirmadas por humano). O **atendente com IA para o cliente** é outra peça, ainda sem desenho.
 - Contrato proposto para quando existir: o atendente lê/escreve **na mesma conversa do pedido** (mesma tabela, mesma fonte de verdade); responde dúvidas fora do horário; **nunca** vê o `PICKUP_CODE_SECRET`, o código ou o texto digitado na conferência; **nunca** chama `collectPickup`, gera código novo, libera retirada, estorna ou cancela; qualquer ação sensível vira "pedir a um humano".
 - As migrations da IA têm faixa de datas reservada (START_HERE §10); a migration desta funcionalidade usa data **posterior** à última da `main` e de todo PR aberto (conferir no dia).
 

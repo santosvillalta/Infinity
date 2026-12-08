@@ -2,6 +2,7 @@
 
 - Responda ao usuário sempre em **português do Brasil**. Código, arquivos, comandos e identificadores podem ficar em inglês.
 - Leia `PROJECT_CONTEXT.md` antes de qualquer mudança relevante. Ele e o código atual são a fonte de verdade.
+- **`PROJECT_CONTEXT.md` e `docs/00-comece-aqui/CURRENT_STATE.md` são FOTOS DE HOJE, curtas — não diários.** PR novo **atualiza (substitui)** o que mudou na foto; o histórico (o que cada PR entregou, SHAs e números de época) vai para o diário em `docs/08-historico/DIARIO_PROJECT_CONTEXT.md` e `docs/08-historico/DIARIO_CURRENT_STATE.md`, nunca como linha nova na foto. Mantenha documentos e graphify atualizados a cada mudança relevante (diretriz permanente do dono).
 - Inspecione arquivos existentes antes de criar ou sobrescrever. Antes de retomar: `git status` e a branch atual (não troque de branch em clone compartilhado). Estado atual, fila de PRs e regras de coordenação (IDs de risco, timestamp de migration): `docs/00-comece-aqui/CURRENT_STATE.md` e `docs/00-comece-aqui/START_HERE.md` §10.
 - Preserve a arquitetura modular (`src/modules/<dominio>`, `src/integrations/<tipo>/<provedor>`, `config/`).
 - Não duplique regras nem fontes de verdade; reutilize o service existente.
@@ -24,6 +25,7 @@
 This project may have a local knowledge graph at `graphify-out/`.
 
 Rules:
+- **Mapa válido da `main`:** `%USERPROFILE%\Downloads\infinity\graphify-main\graphify-out` (atualizado pela coordenação depois de cada merge). A pasta principal do projeto e o seu `graphify-out/` podem estar numa branch antiga. Antes de confiar em qualquer mapa, confira `git rev-parse origin/main` (ou o `HEAD` da pasta mapeada) contra a linha "Built from commit" do `GRAPH_REPORT.md`; se não bater, o mapa está velho — use o de `graphify-main` ou confirme no código. Arquivos `.log` e `.diff` ficam de fora do mapa (`.graphifyignore`).
 - For codebase questions, when `graphify-out/graph.json` exists, use `graphify query "<question>"` first. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts.
 - Use Graphify to locate relevant files, symbols, communities, imports, calls, and likely dependency paths before broad source browsing.
 - Graphify is navigation evidence, not the source of truth. Confirm important behavior in the real source code, tests, migrations, schemas, provider adapters, or official project documentation before drawing conclusions.
