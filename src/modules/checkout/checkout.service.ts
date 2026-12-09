@@ -164,7 +164,8 @@ export async function getCheckoutSummary(cartToken: string, customerId: string |
 export async function getCheckoutReview(cartToken: string, customerId: string | null, destinationZip: unknown, shippingOptionId: string | null) {
   const cart = await getCart(cartToken, customerId);
   const issues = cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
-  const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
+  // Arq 49: `couponProblem` (só leitura, a MESMA frase do carrinho) — a caixa do cupom do checkout avisa o cupom que deixou de valer
+  const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, couponProblem: cart.couponProblem, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
   if (!cart.checkoutReady) return { ...base, shipping: null, couponNotice: null, totalCents: null };
   // R-180 (M-1 da revisão do #189): o visitante sabe do teto "sem conta" AQUI, não só ao clicar "Finalizar" — a mesma regra do pedido, só
   // leitura e sem trava (a decisão final continua no `placeOrder`, sob a trava dos produtos)

@@ -129,7 +129,7 @@ Os antigos §11b–§11w (o que existe no código por etapa; checkout, frete, pa
 | Lançamento, servidor, backup, emergência | `docs/07-lancamento/` (`IMPLANTACAO_SERVIDOR.md`, `LAUNCH_READINESS.md`, `PLANO_DE_EMERGENCIA.md`, `MANUAL_DO_DONO.md`) |
 | Pagamento (Checkout Pro) e estorno | `docs/04-pagamentos/CHECKOUT_PRO.md` · `docs/08-historico/HANDOFF_26C.md` (R-37/R-38) |
 | Segurança, acesso, LGPD | `docs/05-seguranca/` (`SECURITY_BASELINE.md`, `THREAT_MODEL_ADMIN.md`, `R-02_2FA_PAINEL.md`, `R-08_LGPD_DIREITOS_DO_TITULAR.md`) |
-| Carrinho, checkout, loja pública, painel | `docs/03-funcionalidades/` (`carrinho.md`, `loja-publica.md`, `admin-produtos.md`, `admin-precos.md`, `admin-estoque.md`, `auth-admin.md`) |
+| Carrinho, checkout, loja pública, painel | `docs/03-funcionalidades/` (`carrinho.md`, `CUPOM_NO_CHECKOUT.md`, `loja-publica.md`, `admin-produtos.md`, `admin-precos.md`, `admin-estoque.md`, `auth-admin.md`) |
 | Frete e peso | `UIUX_FRETE_MAIS_FACIL.md`, `UX_FRETE_CHECKOUT_CONTA.md`, `PESO_DO_PACOTE.md`, `R-190_FRETE_GRATIS_ATE_TETO.md` |
 | Caixa de compra e página do produto | `CAIXA_FIXA_PRODUTO.md`, `R-210_COMPRAR_AGORA.md`, `COMPRA_EM_QUANTIDADE.md`, `FOTO_AMPLIAR_PRODUTO.md` |
 | Mercado Livre, SEO, anúncios | `MERCADO_LIVRE_INTEGRACAO.md`, `SEO.md`, `GOOGLE_MERCHANT_FEED.md`, `MEDICAO_ANUNCIOS_GOOGLE.md` |

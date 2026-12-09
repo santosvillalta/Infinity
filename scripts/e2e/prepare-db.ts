@@ -30,6 +30,8 @@ async function main() {
   await updateSetting(admin, "store.origin_zip", "01001-000");
   await updateSetting(admin, "store.pickup_address", "Endereço de retirada de teste E2E");
   await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio padrão (teste)", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 500000, priceCents: 2500, etaDays: 3 }] } } });
+  // Arq 49 (tests/e2e/cupom-checkout.spec.ts): cupom de TESTE para aplicar na tela de finalizar — 10%, sem limite por cliente (vale sem conta)
+  await db.coupon.create({ data: { code: "E2E-CHECKOUT10", type: "percent", value: 10, isActive: true } });
   const estoqueRole = await db.role.findUniqueOrThrow({ where: { code: "estoque" } });
   const u = await db.user.create({ data: { email: E2E.stockEmail, name: "Operador de estoque", passwordHash: await hash(E2E.stockPassword), isActive: true } });
   await db.userRole.create({ data: { userId: u.id, roleId: estoqueRole.id } });

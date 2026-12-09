@@ -11,6 +11,7 @@ import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type Ch
 import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
+import { CouponBox } from "@/components/store/coupon-box";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
@@ -25,7 +26,7 @@ import {
   type Address, type CheckoutStep, type Contact, type PaymentChoice,
 } from "@/modules/checkout/checkout-request";
 
-type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; couponCode: string | null };
+type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; couponCode: string | null; couponProblem: string | null };
 type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null; pickupNotice: string | null };
 type SavedAddress = Address & { id: string };
 /** Conta logada (24B.2): só dados da própria conta para PREENCHER; nada disso define preço/frete. */
@@ -68,6 +69,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const [quoting, startQuote] = useTransition();
   const [reviewing, startReview] = useTransition();
   const [submitting, startSubmit] = useTransition();
+  // Arq 49: caixas do cupom com envio pendente (o resumo e os Valores podem ter uma cada) — o "Finalizar" espera o servidor responder
+  const [couponBusy, setCouponBusy] = useState(0);
   const sending = useRef(false);
   const seenLines = useRef(initial.lines.map((l) => ({ offerId: l.offerId, unitPriceCents: l.unitPriceCents })));
   const calculated = useRef(new Set<string>());
@@ -114,8 +117,12 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     if (moved.length) setChanged((c) => [...new Set([...c, ...moved])]);
     setReview(r);
   };
+  // só a resposta do ÚLTIMO pedido de revisão vale (Arq 49: a revisão pedida antes de aplicar o cupom pode chegar depois da nova)
+  const reviewSeq = useRef(0);
   const fetchReview = (zip: string, option: string | null, then?: () => void) => startReview(async () => {
+    const my = ++reviewSeq.current;
     const r = await checkoutReviewAction(zip, option);
+    if (my !== reviewSeq.current) return;
     if (r.ok) { applyReview(r.review); then?.(); return; }
     setReview(null);
     if (r.step === 2) { setStep(2); setQuote(null); setOptionId(null); }
@@ -207,8 +214,17 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   };
   const next3 = () => { go(4); fetchReview(zipDigits, optionId); };
 
+  // Arq 49 (CUPOM_NO_CHECKOUT.md): cupom aplicado/removido no servidor → a revisão da tela ficou velha: sai da tela (o "Finalizar" desliga) e é
+  // pedida de novo com o CEP e a entrega já escolhidos; sem revisão ainda, o resumo usa o que a página recebe de novo do servidor
+  const onCouponChanged = () => {
+    const refetch = review || step === 4;
+    setReview(null);
+    if (refetch) fetchReview(zipDigits, optionId);
+  };
+  const onCouponBusy = (b: boolean) => setCouponBusy((n) => Math.max(0, n + (b ? 1 : -1)));
+
   const finalize = () => {
-    if (!review || review.totalCents == null || sending.current) return;
+    if (!review || review.totalCents == null || sending.current || couponBusy > 0) return;
     sending.current = true;
     const expected = { totalCents: review.totalCents, shippingCents: review.shipping?.priceCents ?? 0,
       lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) };
@@ -231,13 +247,17 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const lines = review?.lines ?? initial.lines;
   const subtotal = review?.subtotalCents ?? initial.subtotalCents;
   const discount = review?.discountCents ?? initial.discountCents;
-  const coupon = review?.coupon?.code ?? initial.couponCode;
+  // a revisão mais recente manda; sem ela, o que a página recebeu do servidor (nunca as duas misturadas)
+  const coupon = review ? review.coupon?.code ?? null : initial.couponCode;
+  const couponProblem = review ? review.couponProblem : initial.couponProblem;
+  const couponBox = (<CouponBox applied={coupon} problem={couponProblem} onChanged={onCouponChanged} onBusyChange={onCouponBusy} disabled={submitting} />);
   const summary = (<div className="text-sm">
     <ul className="grid gap-3">{lines.map((l) => (<li key={l.offerId} className="flex justify-between gap-3">
       <span className="min-w-0"><span className="block font-medium leading-snug">{l.productName}</span>
         <span className="block text-xs text-st-muted">{compactLine(l)}</span>
         {changed.includes(l.offerId) && <span className="mt-0.5 block text-xs font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
       <span className="shrink-0 tabular-nums">{l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"}</span></li>))}</ul>
+    <div className="mt-4 border-t border-st-line pt-3">{couponBox}</div>
     <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? (selected ? { ...selected } : null)} total={review?.totalCents ?? null} loading={reviewing} />
   </div>);
   const totalText = review?.totalCents != null ? formatBRL(review.totalCents) : formatBRL(subtotal - discount);
@@ -442,6 +462,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
           <h3 className="text-sm font-semibold">Valores</h3>
           <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
           {/* 2ª passada da revisão final (B-1): o frete grátis do cupom não vale nesta entrega (a combinar) — o cliente fica sabendo */}
+          {/* Arq 49: no celular o resumo fica recolhido no topo — o cupom também aparece aqui, colado ao "Finalizar" (no computador está na coluna do resumo) */}
+          <div className="mt-3 lg:hidden" data-testid="cupom-valores">{couponBox}</div>
           {review?.couponNotice && <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{review.couponNotice}</p>}
           <FiscalNotice whatsappUrl={whatsappUrl} newTab className="mt-4 border-t border-st-line pt-4" />
         </div>
@@ -453,7 +475,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         {review?.shipping && isPickupExpressOptionId(review.shipping.id) && review.shipping.pickupClosed && <p className="mt-5 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="retirada-fechada-final"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{review.shipping.note}</p>}
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <button type="button" onClick={() => go(3)} disabled={submitting} className="st-btn text-st-ink hover:bg-st-soft"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar</button>
-          <button type="button" onClick={finalize} disabled={submitting || reviewing || !review || review.totalCents == null} aria-describedby="co-final-nota"
+          <button type="button" onClick={finalize} disabled={submitting || reviewing || couponBusy > 0 || !review || review.totalCents == null} aria-describedby="co-final-nota"
             className="st-btn st-btn-primary min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-8">
             {submitting ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Finalizando pedido…</> : <><Lock className="h-4 w-4" aria-hidden />Finalizar pedido</>}</button>
         </div>

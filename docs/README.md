@@ -30,6 +30,7 @@
 | | [`seed.md`](02-arquitetura/seed.md) | o que o seed cria | referência |
 | **Funcionalidades** | [`admin-produtos.md`](03-funcionalidades/admin-produtos.md) · [`admin-precos.md`](03-funcionalidades/admin-precos.md) · [`admin-estoque.md`](03-funcionalidades/admin-estoque.md) · [`auth-admin.md`](03-funcionalidades/auth-admin.md) | painel: catálogo, preços, estoque, acesso | referência |
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
+| | [`CUPOM_NO_CHECKOUT.md`](03-funcionalidades/CUPOM_NO_CHECKOUT.md) | cupom também na tela de finalizar (Arq 49): mesma caixa e mesmas actions do carrinho, revisão refeita no servidor, cenários de falha e rollback | vivo |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`V-62_BLOQUEADOR_DE_ANUNCIOS.md`](03-funcionalidades/V-62_BLOQUEADOR_DE_ANUNCIOS.md) | listas do painel sumindo com AdBlock (classe `.ad-table` na EasyList): nomes trocados, varredura das telas e teste-guarda | referência |
 | | [`MEDICAO_ANUNCIOS_GOOGLE.md`](03-funcionalidades/MEDICAO_ANUNCIOS_GOOGLE.md) · [`GUIA_ANUNCIOS_GOOGLE.md`](03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md) | medição das vendas dos anúncios do Google (R-220): faixa de cookies, Consent Mode v2, evento de compra uma vez por pedido, CSP, impacto e rollback; guia do dono | referência |
