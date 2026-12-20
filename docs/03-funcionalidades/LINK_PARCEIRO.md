@@ -249,3 +249,56 @@ são afetados; na subida não há problema, porque o campo é opcional.
 gasto sem aviso; corrigido com `expected.partnerDiscount`) e este ponto do rollback. Prova por mutação: com a regra antiga, com o empate
 trocado, sem a conferência do vencedor, sem o N-1 ou com a revisão sem a entrega, os testes falham
 (`docs/evidence/arq51-link-parceiro/maior-desconto.txt`).
+
+## 14. PR 2: editor de textos e cor, prévia e logo do parceiro (dono, 20/12) — escrito antes do código
+
+Pedidos do dono: §10 ("o que vai estar escrito, cor, … tudo") e §12 do brief ("coloca a logo da empresa"). **Só apresentação**: nenhum
+valor, regra de desconto, marca de origem ou e-mail muda de conta. Tudo mora em `partners.display` (JSONB, já existe): **sem migration**.
+
+**O que entra**
+- **Textos por posição**, com variáveis prontas e limite de caracteres. Vazio = texto padrão (o de hoje, aprovado). Cada posição aceita só as
+  variáveis que fazem sentido nela; variável desconhecida, `<`, `>` ou caractere de controle = o painel recusa salvar.
+  | Posição | Variáveis | Limite |
+  |---|---|---|
+  | Faixa no topo | `{parceiro}` `{desconto}` `{validade}` | 200 |
+  | Linha da página do produto | `{parceiro}` `{desconto}` `{preco}` `{economia}` | 90 |
+  | Aviso no carrinho / no checkout | `{parceiro}` `{desconto}` `{validade}` `{economia}` | 160 |
+  | Linha do e-mail / da página do pedido | `{parceiro}` | 60 |
+  O e-mail e a página do pedido só aceitam `{parceiro}` porque o pedido é antigo: o % e a validade de hoje não são os do pedido; o nome é o
+  congelado no pedido. Os avisos que explicam a regra (cupom que vale no lugar, frete grátis, "o checkout decide") **não** são editáveis:
+  precisam dizer a verdade em cada combinação (§13).
+- **Cor da faixa**: "padrão da loja" (acompanha o tema claro/escuro, como hoje), cores da marca prontas, ou cor livre (`#rrggbb`) com texto
+  claro ou escuro. O servidor calcula o contraste (WCAG 2.1) e **recusa abaixo de 4,5:1** (AA); a tela avisa antes, ao vivo.
+- **Prévia** ao vivo da faixa no celular e no computador, com o mesmo componente da loja, antes de salvar.
+- **Logo** (§12 do brief): envio pela rota de fotos do painel (mesmas defesas da foto de produto: mesma origem, tamanho declarado e real,
+  permissão `coupons.write`, limite por pessoa, tipo pelo CONTEÚDO e metadados fora — `sanitizeImage`, R-10). Só PNG, JPEG ou WebP (SVG
+  recusado), até 2 MB. Guardada em `partners/<id>/<uuid>.<ext>`; a loja mostra a versão leve da fábrica de fotos (`/fotos/v1/320/partners/…`),
+  que passa a aceitar a pasta `partners/` com as mesmas regras de caminho. Aparece numa **plaquinha arredondada** (escura por padrão, ou
+  clara), com altura fixa (24 px no celular, 28 px no computador), à esquerda do texto, no lugar do aperto de mão; uma caixa para a faixa,
+  outra para a linha do produto e outra para o aviso do carrinho. Texto alternativo = nome do parceiro. Sem logo = o ícone de hoje.
+  Nunca entra no feed, no JSON-LD, nos metadados nem no sitemap, e só aparece para quem tem o cookie do parceiro ativo.
+- **C-2 da r250-c**: com os dois descontos em R$ 0,00 (carrinho sem valor), a frase "é igual ao do cupom" some. Só texto; a regra não muda.
+- **C-3 da r250-c**: no "Finalizar", `expected.partnerDiscount` ausente conta como `false`. Um parceiro que aparece entre a revisão e o
+  "Finalizar" (link aberto em outra aba) passa a recusar o pedido, como os outros casos de troca de vencedor.
+- **CI**: `docker pull` do Postgres com 5 tentativas e espera crescente, e o Docker Hub (mesma imagem oficial, mesma etiqueta) como segunda
+  fonte. Hoje caiu 3 vezes em `toomanyrequests`.
+- **C-1 (pedido mínimo)**: só com o "sim" do dono, confirmado pela coordenação. Não entra sem isso.
+
+**Impacto**
+- Loja: muda só para quem tem o cookie de um parceiro ativo, e só a aparência. Sem textos, cor ou logo cadastrados, a faixa e os avisos ficam
+  **iguais aos aprovados**.
+- Painel: a tela do parceiro ganha os campos novos; salvar continua pedindo o código do aplicativo e gravando o histórico. A logo é gravada pela
+  rota própria (como a foto de produto, sem código do aplicativo: não dá desconto), com histórico `partner.logo.updated`/`partner.logo.removed`.
+- Rota pública `/fotos`: passa a servir também `partners/<pasta>/<arquivo>`; as outras pastas continuam recusadas.
+- Checkout (C-3): só quem tem o link e revisou SEM ele. Nada é cobrado nem gravado na recusa.
+
+**Cenários de falha**
+- Texto com HTML, `{variável}` inventada, controle ou longo demais → recusado no servidor (o React e o e-mail escapam de qualquer jeito).
+- Cor ilegível → recusada no servidor, mesmo que a tela seja burlada.
+- Logo SVG/HTML renomeado, arquivo truncado, imagem gigante, envio de outra origem, sem permissão, envio repetido → recusado antes de gravar;
+  falha do armazenamento → nada muda no cadastro. Duas abas: envio e formulário gravam chaves diferentes do `display`, sob a mesma trava.
+- Logo que não carrega (disco, S3) → volta o ícone de hoje; a variante que falha → o original.
+- `display` antigo, estranho ou editado à mão → leitura tolerante: cada campo inválido volta ao padrão.
+
+**Rollback**: voltar o commit. Sem migration e sem dado obrigatório: o código do PR 1 lê `display.positions` e ignora as chaves novas
+(`texts`, `color`, `logo`, `logoOptions`), então a loja volta à faixa padrão. Os arquivos de logo ficam em `uploads/partners/` sem uso.
