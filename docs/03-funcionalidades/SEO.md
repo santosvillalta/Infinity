@@ -41,7 +41,7 @@ Hoje a loja está no ar **fechada** (senha da porta + `noindex` no nginx). Isso 
   "<Loja>: peças e manutenção para painéis de LED." (com ponto final no texto do dono, se faltar) — só se o total couber em **155** (o texto do dono nunca é cortado para isso).
 - **Canonical** em páginas públicas; listagem com filtro/busca/paginação aponta para a versão limpa e fica `noindex, follow`.
   Sem canonical global no layout (antes todas as páginas sem canonical próprio apontavam para a Home).
-- **Open Graph e Twitter** em todas as páginas públicas; imagem principal do produto quando houver (`summary_large_image`).
+- **Open Graph e Twitter** em todas as páginas públicas; imagem principal do produto quando houver (`summary_large_image`). Desde o Arq 50 (19/12/2026) a do produto é a versão leve JPEG 1200×630 (≤ 300 KB, `/fotos/v1/og/...`) com `og:image:width/height/type`, para a prévia do WhatsApp aparecer: [`FOTO_NO_COMPARTILHAMENTO.md`](FOTO_NO_COMPARTILHAMENTO.md).
 - `lang="pt-BR"`, um `h1` por página, `alt` nas fotos de produto (o do cadastro; sem ele, o nome do produto). Conferido à mão nas páginas da loja; não há teste automático para isso.
 - **JSON-LD**: `Product` (preço, moeda e disponibilidade em faixa — nunca a quantidade; marca/GTIN só se cadastrados; sem
   avaliações), `BreadcrumbList` (Início › Produtos › Categoria › Produto), `WebSite` e

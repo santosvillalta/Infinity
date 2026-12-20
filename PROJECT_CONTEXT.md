@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Infinity LED (Infinity Technology Store)
 
-> **Leia este arquivo antes de qualquer alteração.** Ele responde: o que o sistema faz, como está organizado, onde alterar cada coisa e quais regras não podem ser quebradas. **É uma FOTO DE HOJE (08/12/2026), curta de propósito** — não é diário.
+> **Leia este arquivo antes de qualquer alteração.** Ele responde: o que o sistema faz, como está organizado, onde alterar cada coisa e quais regras não podem ser quebradas. **É uma FOTO DE HOJE (19/12/2026), curta de propósito** — não é diário.
 >
 > **Regra de manutenção (dono, 08/12/2026):** PR novo **atualiza a foto** — troca o texto que mudou, não acrescenta linha de "o que este PR fez". O **histórico** (o que cada PR/etapa entregou, números, SHAs de época, decisões datadas) vai para o diário em [`docs/08-historico/DIARIO_PROJECT_CONTEXT.md`](docs/08-historico/DIARIO_PROJECT_CONTEXT.md) e [`docs/08-historico/DIARIO_CURRENT_STATE.md`](docs/08-historico/DIARIO_CURRENT_STATE.md). O estado de hoje (produção, abertos, decisões vigentes) está em [`docs/00-comece-aqui/CURRENT_STATE.md`](docs/00-comece-aqui/CURRENT_STATE.md).
 
@@ -8,7 +8,7 @@
 
 E-commerce próprio da **Infinity LED** (nome da loja decidido pelo dono em 10/11/2026; a empresa e o logo seguem "Infinity Technology"; `storeDefaults.name` e `NOME_DA_LOJA_E_TERMOS.md`) — manutenção, peças e componentes para painéis de LED: pixels, PCBs/módulos, receiving cards Novastar/DH, CIs, kits. A empresa também vende no Mercado Livre; o site é o segundo canal, com catálogo, estoque, custos e pedidos **centralizados** e integrados ao ML (hoje só leitura de anúncios e vendas, mais aviso de venda; sincronizar preço/estoque exige confirmação do administrador).
 
-**Estado em 08/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **Produção = `main` = `93a9675d`** (07/12/2026, 22h50; #244 + #245; sem migration; rollback `06e5eabb`; evidência em `coordenacao/evidencias/deploy-93a9675d.md`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
+**Estado em 19/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **Produção = `main` = `4f9baa8c`** (desde 08/12/2026, 21h39; #246 + #247 + #248; sem migration; rollback `93a9675d`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
 
 O que ainda está aberto, a ordem do que vem e as decisões vigentes do dono ficam em `CURRENT_STATE.md`, `NEXT_STEPS.md` e `docs/06-riscos-e-bugs/RISK_REGISTER.md` (o veredito de lançamento escrito em `LAUNCH_READINESS.md` é de 24/10 e está desatualizado — quem o atualiza é a coordenação).
 
@@ -132,6 +132,7 @@ Os antigos §11b–§11w (o que existe no código por etapa; checkout, frete, pa
 | Carrinho, checkout, loja pública, painel | `docs/03-funcionalidades/` (`carrinho.md`, `CUPOM_NO_CHECKOUT.md`, `loja-publica.md`, `admin-produtos.md`, `admin-precos.md`, `admin-estoque.md`, `auth-admin.md`) |
 | Frete e peso | `UIUX_FRETE_MAIS_FACIL.md`, `UX_FRETE_CHECKOUT_CONTA.md`, `PESO_DO_PACOTE.md`, `R-190_FRETE_GRATIS_ATE_TETO.md` |
 | Caixa de compra e página do produto | `CAIXA_FIXA_PRODUTO.md`, `R-210_COMPRAR_AGORA.md`, `COMPRA_EM_QUANTIDADE.md`, `FOTO_AMPLIAR_PRODUTO.md` |
+| Fotos leves e foto do produto ao compartilhar o link (WhatsApp) | `FOTOS_LEVES.md`, `FOTO_NO_COMPARTILHAMENTO.md` |
 | Mercado Livre, SEO, anúncios | `MERCADO_LIVRE_INTEGRACAO.md`, `SEO.md`, `GOOGLE_MERCHANT_FEED.md`, `MEDICAO_ANUNCIOS_GOOGLE.md` |
 | Banco e migrations | `docs/02-arquitetura/banco.md` · `03-MODELO-DADOS.md` · `docs/rollback/` |
 | CI e testes | `docs/00-comece-aqui/CI_LOCAL.md` · `START_HERE.md` §6–§7 |

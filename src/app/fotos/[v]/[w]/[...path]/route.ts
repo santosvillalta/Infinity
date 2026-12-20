@@ -1,12 +1,13 @@
 import { photoVariants } from "@config/photo-variants";
 import { uploadRoot } from "@/integrations/storage/local/local-storage";
-import { isCurrentVersion, parseWidth } from "@/modules/photo-variants/paths";
+import { isCurrentVersion, parseVariant } from "@/modules/photo-variants/paths";
 import { variantService, type VariantResult } from "@/modules/photo-variants/service";
 
 export const dynamic = "force-dynamic";
 
 /**
  * `GET /fotos/<versão>/<largura>/products/<produtoId>/<arquivo>` (ex.: `/fotos/v1/480/products/…`) — versão leve (WebP) de uma foto de produto (Arq 42b; docs/03-funcionalidades/FOTOS_LEVES.md).
+ * `/fotos/<versão>/og/products/…` (Arq 50) = JPEG 1200×630 ≤ 300 KB para a prévia de compartilhamento (WhatsApp etc.): docs/03-funcionalidades/FOTO_NO_COMPARTILHAMENTO.md.
  * Pública e lê do disco: largura só da lista fixa, caminho só `products/<pasta>/<arquivo>.png|jpg|jpeg|webp` (ver `paths.ts`), nunca URL externa.
  *
  * Cache-Control (Cloudflare na frente): a URL é derivada do arquivo original, que tem nome único (uuid) e nunca é reescrito → a variante pronta é
@@ -24,8 +25,8 @@ function reply(r: VariantResult): Response {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ v: string; w: string; path: string[] }> }) {
   const { v, w, path: parts = [] } = await params;
-  const width = parseWidth(w);
-  if (!isCurrentVersion(v) || !width) return reply({ kind: "notfound" });
+  const spec = parseVariant(w);
+  if (!isCurrentVersion(v) || !spec) return reply({ kind: "notfound" });
   const service = variantService(uploadRoot());
-  return reply(photoVariants.enabled ? await service.serve(parts, width) : await service.serveOriginal(parts));
+  return reply(photoVariants.enabled ? await service.serve(parts, spec) : await service.serveOriginal(parts));
 }
