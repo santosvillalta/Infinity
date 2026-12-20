@@ -46,7 +46,7 @@ describe("cartão de produto com foto leve", () => {
   });
 });
 
-describe("feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise)", () => {
+describe("feed do Google, JSON-LD e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise); o OG do produto usa só share-image (Arq 50)", () => {
   for (const f of ["src/modules/seo/merchant-feed.ts", "src/app/feeds/google-merchant.xml/route.ts", "src/components/store/json-ld.tsx"]) {
     it(`${f} não usa as variantes`, () => {
       const src = readFileSync(f, "utf8");

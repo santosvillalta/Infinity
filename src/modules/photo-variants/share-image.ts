@@ -9,7 +9,7 @@ import { localProductPhotoRel } from "./photo-url";
  */
 export const SHARE_WIDTH = photoVariants.share.width;
 export const SHARE_HEIGHT = photoVariants.share.height;
-export const SHARE_TYPE = "image/jpeg" as const;
+export const SHARE_TYPE = photoVariants.share.type;   // o MESMO valor que a rota manda no Content-Type (r249 B8)
 
 export function shareImageUrl(url: string | null | undefined): string | undefined {
   if (!photoVariants.enabled) return undefined;

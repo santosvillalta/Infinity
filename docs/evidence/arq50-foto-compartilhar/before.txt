@@ -1,0 +1,34 @@
+   × metadata de produto e categoria > prévia do WhatsApp (Arq 50): foto principal local vira JPEG leve 1200×630 (URL absoluta /fotos/v1/og, tipo e dimensões nas metas) — OG e Twitter iguais 40ms
+   × metadata de produto e categoria > sem foto marcada como principal usa a 1ª; foto fora do armazenamento local (CDN) e produto sem foto seguem como antes 5ms
+[fotos] conversão falhou: Error
+[fotos] conversão falhou: Error
+ ✓ src/modules/photo-variants/__tests__/service.test.ts (19 tests | 2 skipped) 1484ms
+   ✓ falhou ou demorou: devolve o ORIGINAL (nunca imagem quebrada) > conversão que passa do tempo → original, e a vaga da fila é liberada 431ms
+[fotos] conversão falhou: Error
+   × GET /fotos/<largura>/<caminho> > imagem de compartilhamento (/fotos/v1/og/…): JPEG 1200×630 ≤ 300 KB, cache longo, sem cookie e com nosniff — o que o WhatsApp precisa 13ms
+   × GET /fotos/<largura>/<caminho> > og de foto estragada → original com cache curto (não fica preso 1 ano) 5ms
+   × interruptor PHOTO_VARIANTS desligado > a rota devolve o ORIGINAL (cache curto), sem converter nem criar a pasta de variantes 24ms
+   × feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise) > seo.service.ts só usa `photo-variants/share-image` (nada de photo-srcset nem de /fotos/ escrito à mão) e só dentro de productMetadata 10ms
+ ✓ src/modules/photo-variants/__tests__/paths.test.ts (35 tests) 15ms
+[fotos] sharp indisponível — respondendo os originais: Error
+[fotos] conversão falhou: Error
+[fotos] conversão falhou: Error
+ ✓ src/modules/photo-variants/__tests__/sharp-ausente.test.ts (3 tests) 67ms
+ FAIL  src/modules/photo-variants/__tests__/share.test.ts [ src/modules/photo-variants/__tests__/share.test.ts ]
+Error: Failed to load url ../share-image (resolved id: ../share-image) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq50-foto-compartilhar-a938b1/src/modules/photo-variants/__tests__/share.test.ts. Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/store/__tests__/photo-srcset.test.ts > feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise) > seo.service.ts só usa `photo-variants/share-image` (nada de photo-srcset nem de /fotos/ escrito à mão) e só dentro de productMetadata
+AssertionError: expected null to deeply equal [ 'photo-variants/share-image' ]
+ FAIL  src/modules/photo-variants/__tests__/route.test.ts > GET /fotos/<largura>/<caminho> > imagem de compartilhamento (/fotos/v1/og/…): JPEG 1200×630 ≤ 300 KB, cache longo, sem cookie e com nosniff — o que o WhatsApp precisa
+AssertionError: expected 404 to be 200 // Object.is equality
+     34|   it("imagem de compartilhamento (/fotos/v1/og/…): JPEG 1200×630 ≤ 300…
+ FAIL  src/modules/photo-variants/__tests__/route.test.ts > GET /fotos/<largura>/<caminho> > og de foto estragada → original com cache curto (não fica preso 1 ano)
+AssertionError: expected 404 to be 200 // Object.is equality
+ FAIL  src/modules/photo-variants/__tests__/route.test.ts > interruptor PHOTO_VARIANTS desligado > a rota devolve o ORIGINAL (cache curto), sem converter nem criar a pasta de variantes
+AssertionError: expected 404 to be 200 // Object.is equality
+ FAIL  src/modules/seo/__tests__/seo.service.test.ts > metadata de produto e categoria > prévia do WhatsApp (Arq 50): foto principal local vira JPEG leve 1200×630 (URL absoluta /fotos/v1/og, tipo e dimensões nas metas) — OG e Twitter iguais
+AssertionError: expected { type: 'website', …(6) } to match object { images: [ { …(5) } ] }
+ FAIL  src/modules/seo/__tests__/seo.service.test.ts > metadata de produto e categoria > sem foto marcada como principal usa a 1ª; foto fora do armazenamento local (CDN) e produto sem foto seguem como antes
+AssertionError: expected { type: 'website', …(6) } to match object { images: [ { …(4) } ] }
+ Test Files  4 failed | 3 passed (7)
+      Tests  6 failed | 148 passed | 2 skipped (156)

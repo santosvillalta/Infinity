@@ -160,7 +160,7 @@ export function createVariantService(deps: VariantDeps) {
   return {
     /** `parts` = segmentos do caminho depois de `/fotos/<versão>/<largura>/`; `spec` = largura JÁ validada pela lista, ou `"og"` (imagem de compartilhamento, JPEG). */
     async serve(parts: string[], spec: VariantSpec): Promise<VariantResult> {
-      const type = spec === photoVariants.share.token ? "image/jpeg" as const : "image/webp" as const;
+      const type = spec === photoVariants.share.token ? photoVariants.share.type : "image/webp" as const;
       const rel = safeOriginalRel(parts);
       if (!rel) return { kind: "notfound" };
       const paths = originalAndCachePaths(deps.root, rel, spec);

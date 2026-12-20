@@ -61,7 +61,7 @@ describe("tamanho pedido (Arq 50): largura da lista ou og", () => {
   it("og é o texto exato; o resto segue a lista de larguras", () => {
     expect(parseVariant("og")).toBe("og");
     expect(parseVariant("480")).toBe(480);
-    for (const v of ["OG", "og ", " og", "og.jpg", "0g", "o", "", "share", "481", "%6fg"]) expect(parseVariant(v), v).toBeNull();
+    for (const v of ["OG", "og ", " og", "og.jpg", "0g", "o", "", "share", "481", "o%67"]) expect(parseVariant(v), v).toBeNull();   // o Next já decodifica o segmento: "%6fg" chega como "og" (apelido inofensivo da mesma imagem, r249 B2); aqui só textos que chegam assim
   });
   it("cache da og: _variantes/<versão>/og/<caminho>.jpg (não colide com as larguras nem com o WebP)", () => {
     const root = path.resolve("/srv/uploads");

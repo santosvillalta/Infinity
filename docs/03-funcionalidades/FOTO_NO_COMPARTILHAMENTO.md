@@ -37,10 +37,17 @@ Conversão lenta, fila cheia ou erro → ORIGINAL com `max-age=60` (não fica pr
 
 ## Passo a passo para o Arq 35 (depois da instalação, só com autorização do dono)
 1. `curl -sI https://infinityled.com.br/fotos/v1/og/products/<id>/<arquivo>` → `200`, `content-type: image/jpeg`, `cache-control: public, max-age=31536000, immutable`, `content-length` ≤ 300000. 2º `curl -sI`: `cf-cache-status: HIT`.
-2. Aquecer (ensaio sem `--run`, depois com `--run`): `… worker pnpm exec tsx scripts/ops/photo-variants-warmup.ts --width og --run` (comandos completos em FOTOS_LEVES.md, runbook, passo 3).
-3. Conferir o HTML: `curl -s https://infinityled.com.br/p/<slug> | grep -o '<meta property="og:image[^>]*>'` → 4 metas (`og:image`, `og:image:width` 1200, `og:image:height` 630, `og:image:type` image/jpeg) e `twitter:image` com a mesma URL `/fotos/v1/og/...`.
+2. Aquecer (ensaio sem `--run`, depois com `--run`; repetir depois de cadastrar vários produtos novos, r249 B5): `… worker pnpm exec tsx scripts/ops/photo-variants-warmup.ts --width og --run` (comandos completos em FOTOS_LEVES.md, runbook, passo 3).
+3. Conferir o HTML: `curl -s https://infinityled.com.br/p/<slug> | grep -o '<meta[^>]*image[^>]*>'` → as metas (`og:image`, `og:image:width` 1200, `og:image:height` 630, `og:image:type` image/jpeg) e `twitter:image` com a mesma URL `/fotos/v1/og/...`.
 4. Validadores públicos (colar a URL do produto): opengraph.xyz e o Depurador de Compartilhamento do Facebook (developers.facebook.com/tools/debug → "Buscar novamente"). Deve aparecer a foto do produto com 1200×630. No WhatsApp: mandar o link a si mesmo (um link novo; links já compartilhados antes ficam em cache no aparelho).
 5. Atenção: se `SEARCH_INDEXING` estiver desligado, o `robots.txt` diz `Disallow: /`; o WhatsApp ignora, mas o Facebook/Telegram podem respeitar. Isso é da abertura aos buscadores, fora deste PR.
 
 ## Testes
 `src/modules/photo-variants/__tests__/{paths,service,route,share}.test.ts` (JPEG ≤ 300 KB, 1200×630, sem cortar, foto pequena/transparente/ruidosa, cache, fallback, interruptor), `src/modules/seo/__tests__/seo.service.test.ts` (URL, dimensões, tipo; JSON-LD no original), `src/components/store/__tests__/photo-srcset.test.ts` (feed/JSON-LD/sitemap continuam sem variantes).
+Evidência de "teste antes": `docs/evidence/arq50-foto-compartilhar/before.txt` (falha no código antigo) e `after.txt` (passa); 3 fotos reais em `evidencia-3-produtos.json`.
+
+## Pendências anotadas (revisão r249, BAIXA — não bloqueiam o merge)
+- **B3:** falha de conversão não fica em cache, então cada pedido tenta de novo. Para o `og`, o pior caso são 6 codificações. Sugestão (pós-lançamento): cache negativo curto por `spec:rel`.
+- **B4:** a URL `og` termina em `.png` e a resposta é JPEG. No fallback, as metas declaram JPEG 1200×630 sobre o original. Ao subir para `v2`, considerar o sufixo `.jpg`.
+- **B5:** foto cadastrada depois do aquecimento depende da conversão no 1º acesso do robô. Depois de cadastrar vários produtos, rodar o aquecimento `--width og --run`; no pós-lançamento, gerar o `og` no upload.
+- **B9:** as metas `og:image:width/height/type` são testadas no objeto `Metadata`, não no HTML renderizado. O passo 3 do roteiro confere em produção.
