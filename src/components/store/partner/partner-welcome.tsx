@@ -23,7 +23,7 @@ export function PartnerWelcome({ name, percent, untilLabel, overriddenBy, depend
         <b>Bem-vindo, cliente {name}!</b> Você tem <b>{percent}% de desconto</b> em todos os produtos, aplicado automaticamente no carrinho. Válido até {untilLabel}.
         {overriddenBy && <span className="mt-1 block font-medium" data-testid="faixa-parceiro-cupom">{dependsOnShipping
           ? `Seu cupom ${overriddenBy} é de frete grátis: o checkout mostra se vale ele ou o desconto ${name} (vale um desconto por pedido).`
-          : `Seu cupom ${overriddenBy} está valendo no lugar do desconto ${name} (vale um desconto por pedido).`}</span>}
+          : `Seu cupom ${overriddenBy} está valendo no lugar do desconto ${name}, porque você economiza mais com ele (vale um desconto por pedido).`}</span>}
       </>}</p>
       <button type="button" onClick={() => toggle(!collapsed)} aria-expanded={!collapsed} aria-controls={id}
         className={collapsed ? "inline-flex min-h-9 items-center gap-1 underline underline-offset-2" : "-my-1 inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs opacity-90 hover:opacity-100"}>

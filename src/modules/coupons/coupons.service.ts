@@ -79,19 +79,23 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
 export type PartnerCouponRef = { id: string; couponCode: string };
 export type AppliedDiscount = { code: string; type: "percent" | "fixed" | "free_shipping";
   discountCents: number; freeShipping: boolean; partner: boolean };
-/** A entrega escolhida, para saber se um cupom de frete grátis muda alguma coisa. */
-export type ShippingFact = { priceStatus: "quoted" | "free" | "not_quoted" };
+/** A entrega escolhida (já recotada), para saber quanto um cupom de frete grátis economiza. `priceCents`: o que o cliente pagaria. */
+export type ShippingFact = { priceStatus: "quoted" | "free" | "not_quoted"; priceCents: number };
 export type NoEffectReason = "not_quoted" | "already_free";
 /** R-148: o frete grátis do cupom só zera frete COTADO. Nos outros casos ele não muda nada — e este é o motivo (null = muda). */
-export const freeShippingNoEffect = (s: ShippingFact): NoEffectReason | null => (s.priceStatus === "quoted" ? null : s.priceStatus === "not_quoted" ? "not_quoted" : "already_free");
+export const freeShippingNoEffect = (s: Pick<ShippingFact, "priceStatus">): NoEffectReason | null => (s.priceStatus === "quoted" ? null : s.priceStatus === "not_quoted" ? "not_quoted" : "already_free");
+
+/** O cupom digitado valia, mas o do parceiro economiza mais (ou o mesmo: `tie`). `savingsCents`: quanto o digitado daria. */
+export type OutweighedCoupon = { code: string; savingsCents: number; tie: boolean; freeShipping: boolean };
 
 /**
- * QUAL desconto vale no pedido (Arq 51) — a ÚNICA regra, usada pelo carrinho, pela revisão e pelo pedido. Um desconto por pedido:
- *  1. o cupom DIGITADO pelo cliente, se valer (vale "no lugar" do desconto do parceiro);
- *  2. senão, o cupom do PARCEIRO do cookie (motor R11 de sempre, `validateCoupon` com o id do parceiro).
- * r250 M-2: "valer" é ter EFEITO. Cupom digitado de frete grátis numa entrega sem frete a zerar (já grátis ou "a combinar") não muda nada,
- * então vale o do parceiro, e `typedNoEffect` traz o motivo. Quem sabe a entrega informa `shipping` (revisão e pedido, a MESMA opção
- * recotada); sem ela (carrinho) o digitado segue aplicado e `dependsOnShipping` avisa a tela para não prometer. Sem parceiro, nada muda.
+ * QUAL desconto vale no pedido (Arq 51) — a ÚNICA regra, usada pelo carrinho, pela revisão e pelo pedido. Um desconto por pedido, sem somar:
+ * o MAIOR entre o cupom DIGITADO e o do PARCEIRO do cookie (decisão do dono, 20/12/2026 — LINK_PARCEIRO.md §13), em centavos que o cliente
+ * de fato economiza: o desconto nos produtos ou, no frete grátis, o frete cotado que seria zerado. Empate = parceiro, para não gastar o
+ * cupom do cliente. Quem perde volta em `typedOutweighed` e não gasta uso. Digitado inválido → o do parceiro. Sem parceiro, nada muda.
+ * Frete grátis sem frete a zerar (grátis, "a combinar" ou cotado a R$ 0,00 — r250 M-2, r250-b N-1) não compete: `typedNoEffect` traz o
+ * motivo. Quem sabe a entrega informa `shipping` (revisão e pedido, a MESMA opção recotada); sem ela (carrinho) o digitado segue aplicado e
+ * `dependsOnShipping` avisa a tela para não prometer.
  * `partnerActive`: o cupom do parceiro vale agora (ativo, existe) — decide a marca de origem no pedido, mesmo quando o digitado vence.
  * `lock` (só dentro da transação do pedido, depois de travar os produtos — R-147): trava os cupons envolvidos (digitado e do parceiro) em
  * ORDEM FIXA, pelo código — duas transações nunca travam os mesmos dois cupons em ordem inversa (autorrevisão Arq 51: digitar o código
@@ -104,24 +108,30 @@ export async function resolveOrderDiscount(i: { typedCode: string | null; partne
     const codes = [...new Set([i.typedCode, i.partner?.couponCode].filter((x): x is string => !!x).map((x) => x.trim().toUpperCase()))].sort();
     for (const code of codes) await lockCoupon(tx, code);
   }
-  let applied: AppliedDiscount | null = null; let typedProblem: string | null = null;
+  let typed: AppliedDiscount | null = null; let typedProblem: string | null = null;
   if (i.typedCode) {
     const r = await validateCoupon(i.typedCode, i.subtotalCents, i.customerId, at, client);
-    if (r.valid) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: false };
+    if (r.valid) typed = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: false };
     else typedProblem = r.reason;
   }
-  let partnerActive = false; let typedNoEffect: { code: string; reason: NoEffectReason } | null = null; let dependsOnShipping = false;
+  let applied = typed; let partnerActive = false; let dependsOnShipping = false;
+  let typedNoEffect: { code: string; reason: NoEffectReason } | null = null; let typedOutweighed: OutweighedCoupon | null = null;
   if (i.partner) {
     const r = await validateCoupon(i.partner.couponCode, i.subtotalCents, i.customerId, at, client, { partnerId: i.partner.id });
     partnerActive = r.valid;
-    if (r.valid && applied?.freeShipping) {
-      const reason = i.shipping ? freeShippingNoEffect(i.shipping) : null;
-      if (!i.shipping) dependsOnShipping = true;
-      else if (reason) { typedNoEffect = { code: applied.code, reason }; applied = null; }
+    if (r.valid) {
+      const mine: AppliedDiscount = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: true };
+      if (!typed) applied = mine;
+      else if (typed.freeShipping && !i.shipping) dependsOnShipping = true;
+      else {
+        const reason = typed.freeShipping ? freeShippingNoEffect(i.shipping!) ?? (i.shipping!.priceCents <= 0 ? "already_free" as const : null) : null;
+        const savingsCents = typed.freeShipping ? i.shipping!.priceCents : typed.discountCents;
+        if (reason) { applied = mine; typedNoEffect = { code: typed.code, reason }; }
+        else if (savingsCents <= mine.discountCents) { applied = mine; typedOutweighed = { code: typed.code, savingsCents, tie: savingsCents === mine.discountCents, freeShipping: typed.freeShipping }; }
+      }
     }
-    if (r.valid && !applied) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: true };
   }
-  return { applied, typedProblem, partnerActive, typedNoEffect, dependsOnShipping };
+  return { applied, typedProblem, partnerActive, typedNoEffect, typedOutweighed, dependsOnShipping };
 }
 
 // Criar, editar, pausar e reativar: SÓ por `coupons-admin.service.ts` (tetos, foto, auditoria; revisão r221, M-1). Os testes do

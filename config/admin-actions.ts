@@ -460,7 +460,7 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ parceiros (partners-admin.service — docs/03-funcionalidades/LINK_PARCEIRO.md, R-221)
   "partner.save": { stepUp: true, label: "Salvar parceiro (link com desconto)", cls: "financial", reversibility: "reversible_until",
     undo: "Edite de novo ou pause o parceiro. Pedidos já feitos mantêm o desconto e a marca que tiveram (isso não volta). Parceiro nunca é apagado.",
-    customer: "Quem clicar no link do parceiro recebe o desconto automático em todos os produtos (o frete não muda), dentro das datas, por quantos dias o clique valer. Vale um desconto por pedido: se o cliente digitar outro cupom, vale o cupom.",
+    customer: "Quem clicar no link do parceiro recebe o desconto automático em todos os produtos (o frete não muda), dentro das datas, por quantos dias o clique valer. Vale um desconto por pedido: se o cliente digitar outro cupom, vale o maior dos dois (no empate, o do parceiro).",
     operation: "Nenhuma mudança de estoque ou de pedido já feito. Trocar o apelido faz o link antigo parar de dar desconto.", money: "Receita menor nos pedidos que vierem do link (o desconto sai do valor dos produtos).",
     permission: "coupons.write", risk: "Confira o % e as datas antes de salvar: o desconto vale para todos que clicarem no link, assim que o parceiro estiver ativo. Links são repassados — trate o link como público." },
   "partner.pause": { stepUpExempt: "Tira o desconto de quem vem pelo link: não barateia nada (reativar pede o código).", label: "Pausar parceiro", cls: "sensitive", reversibility: "reversible",

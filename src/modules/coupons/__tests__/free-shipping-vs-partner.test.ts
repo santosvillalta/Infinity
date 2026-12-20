@@ -13,7 +13,7 @@ const rows: Record<string, unknown> = {
 };
 const client = { coupon: { findUnique: async ({ where }: { where: { code: string } }) => rows[where.code] ?? null } } as never;
 const partner = { id: "p1", couponCode: "PARCEIRO-X" };
-type Ship = { priceStatus: "quoted" | "free" | "not_quoted" } | null;
+type Ship = { priceStatus: "quoted" | "free" | "not_quoted"; priceCents?: number } | null;
 const go = (typedCode: string | null, shipping?: Ship, p: typeof partner | null = partner) => resolveOrderDiscount({ typedCode, partner: p, subtotalCents: 20_000, customerId: null, client, ...(shipping === undefined ? {} : { shipping }) } as never);
 
 describe("frete grátis digitado × desconto do parceiro", () => {
@@ -22,8 +22,8 @@ describe("frete grátis digitado × desconto do parceiro", () => {
     expect(d.applied).toMatchObject({ code: "PARCEIRO-X", partner: true, discountCents: 2_000, freeShipping: false });
     expect(d).toMatchObject({ typedNoEffect: { code: "FRETEZERO", reason }, typedProblem: null });
   });
-  it("frete cotado → o cupom zera o frete e vale no lugar (regra do dono: o digitado que tem efeito vence)", async () => {
-    const d = await go("FRETEZERO", { priceStatus: "quoted" });
+  it("frete cotado → o cupom zera o frete e vale no lugar (frete de R$ 25,00 é mais que os R$ 20,00 do parceiro)", async () => {
+    const d = await go("FRETEZERO", { priceStatus: "quoted", priceCents: 2_500 });
     expect(d.applied).toMatchObject({ code: "FRETEZERO", partner: false, freeShipping: true });
     expect(d).toMatchObject({ typedNoEffect: null, dependsOnShipping: false });
   });
@@ -32,9 +32,9 @@ describe("frete grátis digitado × desconto do parceiro", () => {
     expect(d.applied).toMatchObject({ code: "FRETEZERO" });
     expect(d).toMatchObject({ dependsOnShipping: true });
   });
-  it("cupom com desconto em dinheiro, mesmo menor, não depende do frete e vence", async () => {
+  it("cupom com desconto em dinheiro não depende do frete; menor que o do parceiro, perde (dono, 20/12)", async () => {
     for (const s of [undefined, { priceStatus: "free" }, { priceStatus: "not_quoted" }] as (Ship | undefined)[])
-      expect(await go("CINCO", s)).toMatchObject({ applied: { code: "CINCO", discountCents: 1_000, partner: false }, dependsOnShipping: false, typedNoEffect: null });
+      expect(await go("CINCO", s)).toMatchObject({ applied: { code: "PARCEIRO-X", discountCents: 2_000, partner: true }, dependsOnShipping: false, typedNoEffect: null });
   });
   it("sem parceiro nada muda: o frete grátis continua 'aplicado' e quem decide o frete é a regra de sempre (R-148)", async () => {
     for (const s of [undefined, { priceStatus: "free" }, { priceStatus: "not_quoted" }] as (Ship | undefined)[])

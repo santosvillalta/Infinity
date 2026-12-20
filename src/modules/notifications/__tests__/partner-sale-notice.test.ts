@@ -27,6 +27,7 @@ describe("aviso de venda pelo link de parceiro", () => {
   it("com outro cupom no lugar, explica (a venda continua contando como do link)", () => {
     const t = partnerSaleNoticeEmail({ ...v, partnerDiscount: false }, brand).text;
     expect(t).toContain("outro cupom");
+    expect(t).toContain("maior que o do parceiro");                       // dono, 20/12: vale o maior desconto
     expect(t).not.toContain("Desconto parceiro RGBTech");
   });
   it("r250 M-2: cupom de frete grátis no lugar → fala em frete grátis, sem afirmar um 'outro desconto' que não existe", () => {

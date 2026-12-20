@@ -85,6 +85,13 @@ describe("r250 B-4: link de anúncio (longo) não perde a página nem a campanha
     expect(safePartnerDest(`/p/fita-led?x=${"a".repeat(5_000)}`)).toBe("/p/fita-led");
     expect(safePartnerDest(`/p/fita-led?x=${"%C3%A9".repeat(400)}`)).toBe("/p/fita-led");       // o que conta é o tamanho já codificado
   });
+  it("r250-b N-2: o teto do destino codificado é 1.500 (folga para os cabeçalhos no nginx)", () => {
+    const at = (n: number) => `/p/fita-led?x=${"a".repeat(n)}`;
+    const base = encodeURIComponent(at(0)).length;
+    expect(safePartnerDest(at(1_500 - base))).toBe(at(1_500 - base));
+    expect(safePartnerDest(at(1_501 - base))).toBe("/p/fita-led");
+    expect(encodeURIComponent(safePartnerDest(`/${"%C3%A9/".repeat(71)}`)).length).toBeLessThanOrEqual(1_500);   // só o caminho também cabe
+  });
   it("continua fechado para fora da loja quando é longo", () => {
     for (const bad of ["//mal.example", "/x/..//mal.example", "/%2e//mal.example", "https://mal.example/", "/\\mal.example", "/admin/pedidos", "/x/../admin", "/api/x", "/parceiro/outro"])
       for (const n of [1_000, 5_000]) expect(safePartnerDest(`${bad}?x=${"a".repeat(n)}`), bad).toBe("/");

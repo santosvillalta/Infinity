@@ -34,6 +34,9 @@ async function main() {
   await db.coupon.create({ data: { code: "E2E-CHECKOUT10", type: "percent", value: 10, isActive: true } });
   // r250 M-2 (tests/e2e/link-parceiro.spec.ts): cupom de TESTE de frete grátis, para a entrega que já é grátis (retirada na loja)
   await db.coupon.create({ data: { code: "E2E-FRETEZERO", type: "free_shipping", value: 0, isActive: true } });
+  // dono, 20/12 (maior desconto; mesmo spec): um cupom MENOR e um MAIOR que os 10% da RGBTech
+  await db.coupon.create({ data: { code: "E2E-MENOR5", type: "percent", value: 5, isActive: true } });
+  await db.coupon.create({ data: { code: "E2E-MAIOR15", type: "percent", value: 15, isActive: true } });
   const estoqueRole = await db.role.findUniqueOrThrow({ where: { code: "estoque" } });
   const u = await db.user.create({ data: { email: E2E.stockEmail, name: "Operador de estoque", passwordHash: await hash(E2E.stockPassword), isActive: true } });
   await db.userRole.create({ data: { userId: u.id, roleId: estoqueRole.id } });

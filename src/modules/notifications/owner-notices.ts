@@ -106,7 +106,7 @@ export function partnerSaleNoticeEmail(v: PartnerSaleView, brand?: EmailBrand): 
         { label: "Frete", value: v.shippingCents > 0 ? brl(v.shippingCents) : "grátis ou a combinar" },
         { label: "Total pago", value: brl(v.totalCents) },
       ] },
-      ...(!v.partnerDiscount ? [para(bold("Por que sem o desconto do parceiro?"), v.discountCents > 0 ? " O cliente digitou um cupom de desconto." : " O cliente digitou um cupom de frete grátis.", " Vale um desconto por pedido, então o cupom valeu no lugar do desconto do parceiro — mas a venda continua contando como vinda do link.")] : []),
+      ...(!v.partnerDiscount ? [para(bold("Por que sem o desconto do parceiro?"), v.discountCents > 0 ? " O cliente digitou um cupom com desconto maior que o do parceiro." : " O cliente digitou um cupom de frete grátis, e o frete era maior que o desconto do parceiro.", " Vale um desconto por pedido, sempre o maior. A venda continua contando como vinda do link.")] : []),
       para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome, endereço, cidade nem contato do cliente."),
     ],
     ...(v.adminUrl ? { cta: { label: "Ver pedido no painel", href: v.adminUrl } } : {}),

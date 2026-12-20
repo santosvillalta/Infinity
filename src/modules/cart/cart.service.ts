@@ -6,8 +6,8 @@
  *  - nenhuma reserva física de estoque: o carrinho só consulta disponibilidade. Reserva é do checkout (Etapa 12);
  *  - item que deixa de ser comprável NUNCA é removido em silêncio: ganha `problems[]` com motivo e sugestão;
  *  - cupom é desconto de PEDIDO (R11), validado no servidor a cada leitura;
- *  - Arq 51: o desconto do PARCEIRO (link) é o cupom do parceiro, pelo MESMO motor (`resolveOrderDiscount`): vale quando não há cupom
- *    digitado que valha. O parceiro vem do cookie, conferido por quem chama (`currentPartner`), nunca do formulário.
+ *  - Arq 51: o desconto do PARCEIRO (link) é o cupom do parceiro, pelo MESMO motor (`resolveOrderDiscount`): entre ele e o cupom digitado
+ *    vale o MAIOR (dono, 20/12). O parceiro vem do cookie, conferido por quem chama (`currentPartner`), nunca do formulário.
  */
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
@@ -15,7 +15,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
-import { resolveOrderDiscount, validateCoupon, type ShippingFact } from "@/modules/coupons/coupons.service";
+import { resolveOrderDiscount, validateCoupon, type OutweighedCoupon, type ShippingFact } from "@/modules/coupons/coupons.service";
 import type { PartnerContext } from "@/modules/partners/partners.service";
 import type { PartnerPositions } from "@/modules/partners/partner-display";
 import { getSellableStock } from "@/modules/inventory/inventory.service";
@@ -46,7 +46,7 @@ export type CartLine = {
 };
 /** Desconto do pedido que está valendo. `code` = o cupom DIGITADO; no desconto do parceiro é null (o código interno não sai do servidor). */
 export type CartCoupon = { code: string | null; discountCents: number; freeShipping: boolean; partner: { name: string; percent: number } | null };
-/** Arq 51: o parceiro do clique (ativo). `applied`: o desconto do pedido é o dele; `overriddenBy`: o cupom digitado que vale no lugar.
+/** Arq 51: o parceiro do clique (ativo). `applied`: o desconto do pedido é o dele; `overriddenBy`: o cupom digitado que vale no lugar (economiza mais).
  *  `dependsOnShipping` (r250 M-2): o digitado é de frete grátis e a entrega ainda não foi escolhida — só o checkout decide qual vale. */
 export type CartPartner = { name: string; percent: number; expiresAt: string; applied: boolean; overriddenBy: string | null; dependsOnShipping: boolean; positions: PartnerPositions };
 export type CartView = {
@@ -67,13 +67,16 @@ export async function discountView(i: { typedCode: string | null; partner: Partn
   const d = await resolveOrderDiscount({ typedCode: i.typedCode, partner: p ? { id: p.id, couponCode: p.couponCode } : null, subtotalCents: i.subtotalCents, customerId: i.customerId, shipping: i.shipping });
   const coupon: CartCoupon | null = d.applied ? { code: d.applied.partner ? null : d.applied.code, discountCents: d.applied.discountCents, freeShipping: d.applied.freeShipping,
     partner: d.applied.partner && p ? { name: p.name, percent: p.percent } : null } : null;
-  const couponProblem = p && d.typedNoEffect ? freeShippingNoEffectText(d.typedNoEffect.code, p) : d.typedProblem;
+  const couponProblem = p && d.typedNoEffect ? freeShippingNoEffectText(d.typedNoEffect.code, p) : p && d.typedOutweighed ? outweighedText(d.typedOutweighed, p) : d.typedProblem;
   const partner: CartPartner | null = p && d.partnerActive ? { name: p.name, percent: p.percent, expiresAt: p.expiresAt.toISOString(), applied: !!d.applied?.partner,
     overriddenBy: d.applied && !d.applied.partner ? d.applied.code : null, dependsOnShipping: d.dependsOnShipping, positions: p.positions } : null;
   return { coupon, couponProblem, partner, discountCents: coupon?.discountCents ?? 0 };
 }
 /** r250 M-2: o frete grátis digitado não muda a entrega escolhida (já grátis, retirada ou "a combinar") — e o que vale no lugar. */
 const freeShippingNoEffectText = (code: string, p: { name: string; percent: number }) => `O cupom ${code} é de frete grátis e não muda o frete desta entrega. Por isso vale o desconto ${p.name} (${p.percent}%).`;
+/** Dono, 20/12: o cupom digitado vale, mas o desconto do parceiro economiza mais (ou o mesmo) — vale ele, e o cupom não é gasto. */
+const outweighedText = (c: OutweighedCoupon, p: { name: string; percent: number }) => `O desconto ${p.name} (${p.percent}%) ${c.freeShipping
+  ? `economiza ${c.tie ? "o mesmo" : "mais"} que o frete grátis do cupom ${c.code} nesta entrega` : `é ${c.tie ? "igual ao" : "maior que o"} do cupom ${c.code}`}, então vale ele. Seu cupom não é gasto neste pedido.`;
 
 const quantitySchema = z.number().int().positive().max(quantityLimits.maxPerLine);
 /** "pacote(s)" em pack, "unidade(s)" em oferta unitária — a mesma contagem de `cart_items.quantity`. */
@@ -156,7 +159,7 @@ export async function getCart(token: string, customerId: string | null = null, p
 
   const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
   // R-146: o cliente do cupom é quem está NA SESSÃO — o `cart.customerId` pode ser de uma sessão que já saiu. Arq 51: a regra ÚNICA de
-  // qual desconto vale (digitado → parceiro), a mesma da revisão e do pedido
+  // qual desconto vale (o maior entre o digitado e o do parceiro), a mesma da revisão e do pedido
   const { coupon, couponProblem, partner: partnerView, discountCents } = await discountView({ typedCode: cart.couponCode, partner, subtotalCents, customerId });
   const blocking = lines.flatMap((l) => l.problems);
   // Arq 51: pedido mínimo pela MESMA conta do `placeOrder` (produtos − desconto). Antes o carrinho deixava seguir e o pedido recusava

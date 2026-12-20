@@ -50,6 +50,6 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               {p.summary.withCouponOrders > 0 && <span className="block text-xs text-ad-muted">{p.summary.withCouponOrders} com outro cupom no lugar</span>}</TD>
           </TR>); })}</TBody>
       </DataTable>)}
-    <p className="mt-4 text-xs text-ad-muted">Pedidos pagos e total vendido contam pela data do pagamento; cancelados e estornados não contam. Total vendido = o que o cliente pagou, com frete. Desconto dado = só os pedidos em que o desconto foi o do parceiro (se o cliente digitou outro cupom, vale o cupom — um desconto por pedido — mas o pedido continua marcado como vindo do parceiro).</p>
+    <p className="mt-4 text-xs text-ad-muted">Pedidos pagos e total vendido contam pela data do pagamento; cancelados e estornados não contam. Total vendido = o que o cliente pagou, com frete. Desconto dado = só os pedidos em que o desconto foi o do parceiro (vale um por pedido, o maior: se o cupom que o cliente digitou dá mais, vale o cupom, e o pedido continua marcado como vindo do parceiro).</p>
   </div>);
 }

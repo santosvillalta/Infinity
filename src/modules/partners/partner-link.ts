@@ -17,10 +17,11 @@ export function normalizePartnerSlug(raw: unknown): string | null {
 /**
  * Destino depois do link: só caminho INTERNO da loja (evita open redirect). `//x`, `/\x`, esquema, controle, `/admin`, `/api` e o próprio
  * link → home. Mantém a consulta (ex.: `?q=pixel` e a campanha de um anúncio), sem o `parceiro`. O destino viaja CODIFICADO no cabeçalho do
- * redirecionamento (o nginx guarda ~4 KB de cabeçalhos da resposta): acima do teto perde só a consulta, nunca a página (r250 B-4). As
+ * redirecionamento (o nginx guarda ~4 KB de cabeçalhos da resposta): acima do teto perde só a consulta, nunca a página (r250 B-4; 1.500
+ * pela r250-b N-2: com 2.000, os cabeçalhos da resposta chegavam a 3.987 bytes). As
  * conferências de segurança são as mesmas e vêm antes, sobre o caminho já normalizado.
  */
-const MAX_RAW = 16_000, MAX_PATH = 500, MAX_ENCODED = 2_000;
+const MAX_RAW = 16_000, MAX_PATH = 500, MAX_ENCODED = 1_500;
 export function safePartnerDest(raw: unknown): string {
   if (typeof raw !== "string" || raw.length > MAX_RAW) return "/";
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f\u007f]/.test(raw)) return "/";

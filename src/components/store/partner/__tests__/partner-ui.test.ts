@@ -12,10 +12,10 @@ describe("textos do parceiro", () => {
     expect(discountRowLabel({ code: "VOLTEI10", partner: null })).toBe("Desconto (cupom VOLTEI10)");
     expect(discountRowLabel(null)).toBe("Desconto");
   });
-  it("aviso: automático, ou o cupom digitado valendo no lugar (um desconto por pedido)", () => {
+  it("aviso: automático, ou o cupom digitado quando ele economiza mais (dono, 20/12: vale o maior; um desconto por pedido)", () => {
     expect(partnerNoteText({ name: "RGBTech", percent: 10, applied: true, overriddenBy: null })).toMatch(/aplicado automaticamente/);
     expect(partnerNoteText({ name: "RGBTech", percent: 10, applied: false, overriddenBy: "VOLTEI10" })).toBe(
-      "Seu cupom VOLTEI10 está valendo no lugar do desconto RGBTech. Vale um desconto por pedido: para usar o desconto RGBTech (10%), remova o cupom.");
+      "Com o cupom VOLTEI10 você economiza mais do que com o desconto RGBTech (10%), então vale ele. Vale um desconto por pedido.");
     expect(partnerNoteText(null)).toBeNull();
     expect(partnerNoteText({ name: "RGBTech", percent: 10, applied: false, overriddenBy: null })).toBeNull();
   });
@@ -33,13 +33,13 @@ describe("r250: o aviso não promete o que o checkout desmente", () => {
   it("M-2: cupom de frete grátis no carrinho (frete ainda desconhecido) → diz que o checkout decide, nunca 'está valendo'", () => {
     const t = partnerNoteText({ ...base, dependsOnShipping: true })!;
     for (const p of ["FRETEZERO", "frete", "checkout", "RGBTech (10%)"]) expect(t).toContain(p);
-    expect(t).not.toMatch(/está valendo/);
-    expect(partnerNoteText({ ...base, dependsOnShipping: false })).toMatch(/está valendo no lugar/);
+    expect(t).not.toMatch(/economiza mais/); expect(t).toMatch(/compara/); expect(t).toMatch(/o maior/);
+    expect(partnerNoteText({ ...base, dependsOnShipping: false })).toMatch(/economiza mais/);
   });
   it("M-2: a faixa usa o mesmo cuidado", () => {
-    expect(faixa("FRETEZERO", true)).not.toMatch(/está valendo/);
+    expect(faixa("FRETEZERO", true)).not.toMatch(/economiza mais/);
     expect(faixa("FRETEZERO", true)).toContain("checkout");
-    expect(faixa("FRETEZERO", false)).toMatch(/está valendo no lugar/);
+    expect(faixa("FRETEZERO", false)).toMatch(/economiza mais com ele/);
   });
   it("B-2: a página do produto só promete o preço do parceiro quando nenhum cupom digitado está no lugar", () => {
     const positions = { topo: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };

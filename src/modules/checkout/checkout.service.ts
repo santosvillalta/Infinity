@@ -68,6 +68,8 @@ export const checkoutInputSchema = z.object({
     totalCents: z.number().int().min(0).max(1_000_000_000),
     shippingCents: z.number().int().min(0).max(100_000_000),
     lines: z.array(z.object({ offerId: z.string().uuid(), quantity: z.number().int().positive().max(100_000), unitPriceCents: z.number().int().min(0).max(1_000_000_000) }).strict()).max(checkoutConfig.maxItemsPerCart),
+    /** Só com o link de um parceiro: o desconto mostrado era o DELE? Com valores iguais, só isto denuncia a troca do vencedor (dono, 20/12). */
+    partnerDiscount: z.boolean().optional(),
   }).strict().optional(),
 });
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
@@ -87,7 +89,7 @@ export class CheckoutChangedError extends ValidationError {
 }
 
 /** Compara o recalculado com o revisado. Puro; só aponta divergência — nunca escolhe o valor do navegador. */
-export function compareWithExpected(expected: CheckoutExpected | undefined, actual: { lines: { offerId: string; quantity: number; unitPriceCents: number }[]; shippingCents: number; totalCents: number }): CheckoutChangedError | null {
+export function compareWithExpected(expected: CheckoutExpected | undefined, actual: { lines: { offerId: string; quantity: number; unitPriceCents: number }[]; shippingCents: number; totalCents: number; partnerDiscount?: boolean }): CheckoutChangedError | null {
   if (!expected) return null;
   const key = (l: { offerId: string; quantity: number }) => `${l.offerId}:${l.quantity}`;
   const seen = new Set(expected.lines.map(key));
@@ -96,6 +98,8 @@ export function compareWithExpected(expected: CheckoutExpected | undefined, actu
   if (changed.length) return new CheckoutChangedError("price", changed);
   if (expected.shippingCents !== actual.shippingCents) return new CheckoutChangedError("shipping");
   if (expected.totalCents !== actual.totalCents) return new CheckoutChangedError("price");   // ex.: cupom deixou de valer
+  // mesmo total com outro desconto (empate + parceiro pausado): gastaria o cupom que a tela disse que não seria gasto
+  if (expected.partnerDiscount !== undefined && expected.partnerDiscount !== !!actual.partnerDiscount) return new CheckoutChangedError("price");
   return null;
 }
 
@@ -176,8 +180,8 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   }
   const { packages, subtotalCents } = await packagesForCart(cartToken);
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId, await activePickupFacts(cartToken));
-  // r250 M-2: agora a entrega é conhecida — cupom de frete grátis sem efeito devolve o lugar ao desconto do parceiro (a MESMA regra do
-  // pedido, com a MESMA opção recotada). Só nesse caso o desconto pode diferir do carrinho; o pedido mínimo é reconferido com ele
+  // agora a entrega é conhecida — o cupom de frete grátis é comparado com o desconto do parceiro (a MESMA regra do pedido, com a MESMA opção
+  // recotada; r250 M-2 e dono, 20/12). Só nesse caso o desconto pode diferir do carrinho; o pedido mínimo é reconferido com ele
   const d = cart.partner?.dependsOnShipping ? await discountView({ typedCode: cart.partner.overriddenBy, partner, subtotalCents: cart.subtotalCents, customerId, shipping: o })
     : { coupon: cart.coupon, couponProblem: cart.couponProblem, partner: cart.partner, discountCents: cart.discountCents };
   const shown = { ...base, ...d };
@@ -335,7 +339,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       let discountCents = 0; let couponCode: string | null = null; let freeShipping = false;
       // R-147: trava o(s) cupom(ns) e conta os usos nesta transação; R-146: o cliente do cupom é o da SESSÃO (sem sessão, o cupom com
       // limite por cliente não vale — nunca o `cart.customerId` de uma sessão antiga nem o cliente do e-mail). Arq 51: a MESMA regra do
-      // carrinho e da revisão decide qual desconto vale (digitado → parceiro); o parceiro pausado agora não dá desconto nem marca
+      // carrinho e da revisão decide qual desconto vale (o MAIOR, empate = parceiro); o parceiro pausado agora não dá desconto nem marca
       const d = await resolveOrderDiscount({ typedCode: cart.couponCode, partner: partner ? { id: partner.id, couponCode: partner.couponCode } : null, subtotalCents, customerId, at: now, client: tx, lock: true, shipping: chosen });
       if (d.applied) { discountCents = d.applied.discountCents; couponCode = d.applied.code; freeShipping = d.applied.freeShipping; }
       const partnerMark = partner && d.partnerActive ? { partnerId: partner.id, partnerName: partner.name } : null;
@@ -345,13 +349,15 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // frete grátis sem frete a zerar: o uso não é gasto, e o pedido registra o cupom e o motivo para a equipe (2ª passada, B-1)
       // r250 M-2: com o parceiro, o desconto dele já entrou no lugar (`typedNoEffect`) e o `couponCode` é o dele — só registra o digitado
       const couponNotApplied = d.typedNoEffect ?? (ship.notApplied && couponCode ? { code: couponCode, reason: ship.notApplied } : null);
+      // dono, 20/12: o digitado perdeu para o do parceiro — não gasta uso (o resgate é o do `couponCode`); fica o registro para a equipe
+      const couponOutweighed = d.typedOutweighed ? { code: d.typedOutweighed.code, savingsCents: d.typedOutweighed.savingsCents } : null;
       if (ship.notApplied) couponCode = null;
       const shippingCents = ship.shippingCents;
       const totalCents = subtotalCents - discountCents + shippingCents;
       // R-181: R$ 0,00 não tem como ser pago (o Checkout Pro recusa) — recusa antes de gravar: o cupom não é gasto e nada é reservado
       if (totalCents <= 0) throw new CheckoutBlockedError([nothingToPay(ship.priceStatus)]);
       // o cliente revisou valores do servidor; se algo mudou desde então, recusa (nada é gravado) em vez de cobrar diferente
-      const changed = compareWithExpected(input.expected, { lines: items.map((i) => ({ offerId: i.offerId!, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), shippingCents, totalCents });
+      const changed = compareWithExpected(input.expected, { lines: items.map((i) => ({ offerId: i.offerId!, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), shippingCents, totalCents, partnerDiscount: !!d.applied?.partner });
       if (changed) throw changed;
 
       const customer = await upsertCustomer(tx, input, customerId);
@@ -377,7 +383,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
             ...(ship.freeByCoupon ? { freeByCoupon: true, quotedCents: chosen.priceCents } : {}),
             // R-190: frete grátis com teto — quanto a loja pagou e o valor cotado (o cliente paga `costCents`; o estorno usa `shipping_cents`)
             ...(chosen.storeSubsidyCents ? { storeSubsidyCents: chosen.storeSubsidyCents, fullPriceCents: chosen.priceCents + chosen.storeSubsidyCents } : {}),
-            ...(couponNotApplied ? { couponNotApplied } : {}) },
+            ...(couponNotApplied ? { couponNotApplied } : {}), ...(couponOutweighed ? { couponOutweighed } : {}) },
           notesCustomer: input.notes ?? null,
           items: { createMany: { data: items } },
         },

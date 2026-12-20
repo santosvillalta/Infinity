@@ -229,7 +229,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     if (!review || review.totalCents == null || sending.current || couponBusy > 0) return;
     sending.current = true;
     const expected = { totalCents: review.totalCents, shippingCents: review.shipping?.priceCents ?? 0,
-      lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) };
+      lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+      ...(review.partner ? { partnerDiscount: review.partner.applied } : {}) };   // só com parceiro: qual desconto a tela mostrou
     startSubmit(async () => {
       let r: CheckoutState | undefined;
       try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, ...(isPickupExpressOptionId(optionId) ? { pickupTermsAccepted: pickupAck } : {}), paymentMethod: submittedPaymentChoice(payMode, payment), notes, idempotencyKey, expected }); }

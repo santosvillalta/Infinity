@@ -50,7 +50,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
-  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string }; storeSubsidyCents?: number; fullPriceCents?: number } | null;
+  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string }; couponOutweighed?: { code: string; savingsCents: number }; storeSubsidyCents?: number; fullPriceCents?: number } | null;
   const shipment = o.shipments[0] ?? null;
   const payment = o.payments[0] ?? null;
   const unconfirmed = !!payment && (payment.creationStatus === "unknown" || payment.creationStatus === "requesting");
@@ -154,6 +154,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {ship?.couponNotApplied && <p className="mt-1 text-xs">Cupom de frete grátis {ship.couponNotApplied.code} não aplicado: {ship.couponNotApplied.reason === "not_quoted"
           ? o.partnerDiscount ? "a entrega é a combinar." : "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."
           : pickup ? "a retirada expressa não tem frete da loja para zerar." : "o frete já era grátis nesta entrega."}{o.partnerDiscount && " No lugar dele, valeu o desconto do parceiro."}</p>}
+        {/* dono, 20/12 (Arq 51): o cupom digitado valia, mas o desconto do parceiro era maior ou igual */}
+        {ship?.couponOutweighed && <p className="mt-1 text-xs">Cupom {ship.couponOutweighed.code} não usado: ele daria {formatBRL(ship.couponOutweighed.savingsCents)}, e o desconto do parceiro deu {formatBRL(o.discountCents)}. Vale o maior (no empate, o do parceiro), e o uso do cupom não foi gasto.</p>}
       </Section>
     </div>
 

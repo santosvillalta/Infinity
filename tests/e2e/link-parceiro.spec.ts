@@ -81,6 +81,53 @@ test.describe("Arq 51 — link de parceiro (computador)", () => {
   });
 });
 
+test.describe("dono, 20/12: vale o MAIOR desconto entre o cupom digitado e o do parceiro", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("cupom de 15% vence os 10% da RGBTech; cupom de 5% perde, a tela explica e o pedido sai com o desconto do parceiro", async ({ page }) => {
+    const apply = async (code: string) => {
+      const field = page.getByLabel("Código do cupom").first();
+      if (!(await field.isVisible())) await page.getByText("Tenho um cupom de desconto").first().click();
+      await field.fill(code); await page.getByRole("button", { name: "Aplicar" }).first().click();
+    };
+    await page.goto(`/parceiro/rgbtech?para=${encodeURIComponent(PIXEL)}`); await page.waitForLoadState("networkidle");
+    await page.getByRole("radio", { name: /^100 unidades/ }).check();
+    await page.getByRole("button", { name: /Adicionar ao carrinho/ }).first().click();
+    await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
+
+    await page.goto("/carrinho"); await page.waitForLoadState("networkidle");
+    await apply("E2E-MAIOR15");
+    await expect(page.getByTestId("linha-desconto").first()).toContainText("Desconto (cupom E2E-MAIOR15)", { timeout: 30_000 });
+    await expect(page.getByTestId("aviso-parceiro").first()).toContainText("Com o cupom E2E-MAIOR15 você economiza mais do que com o desconto RGBTech (10%)");
+    await expect(page.getByTestId("faixa-parceiro")).toContainText("porque você economiza mais com ele");
+    await page.goto(PIXEL); await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("preco-parceiro")).toHaveCount(0);                 // o carrinho não daria esse preço
+
+    await page.goto("/carrinho"); await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: /Remover cupom/ }).first().click();
+    await expect(page.getByTestId("linha-desconto").first()).toContainText("Desconto parceiro RGBTech (10%)", { timeout: 30_000 });
+    await apply("E2E-MENOR5");
+    await expect(page.getByText("O desconto RGBTech (10%) é maior que o do cupom E2E-MENOR5, então vale ele. Seu cupom não é gasto neste pedido.").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("linha-desconto").first()).toContainText("Desconto parceiro RGBTech (10%)");
+    await page.goto(PIXEL); await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("preco-parceiro")).toBeVisible();                  // o cupom perdeu: o preço do parceiro continua
+
+    await page.goto("/checkout"); await page.waitForLoadState("networkidle");
+    await page.getByLabel("Nome completo").fill("Cliente Parceiro"); await page.getByLabel("E-mail").fill("parceiro.maior.e2e@exemplo.com"); await page.getByLabel("Telefone / WhatsApp").fill("11999990000");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByLabel("CEP").fill("04567000");
+    await page.getByRole("radio", { name: /Envio padrão \(teste\)/ }).check({ timeout: 30_000 });
+    await page.getByLabel("Rua / avenida").fill("Rua de Teste"); await page.getByLabel("Número").fill("100");
+    await page.getByLabel("Bairro").fill("Centro"); await page.getByLabel("Cidade").fill("São Paulo"); await page.getByLabel("Estado (UF)").fill("SP");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "Revisar pedido" }).click();
+    await expect(page.getByTestId("linha-desconto").filter({ visible: true }).first()).toContainText("Desconto parceiro RGBTech (10%)", { timeout: 30_000 });
+    await page.getByRole("button", { name: "Finalizar pedido" }).click();
+    await page.waitForURL(/\/pedido\/[0-9a-f-]{36}/, { timeout: 30_000 });
+    await expect(page.locator("dt", { hasText: "Desconto parceiro RGBTech" }).first()).toBeVisible();
+  });
+});
+
 test.describe("Arq 51 — link de parceiro (celular)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -116,8 +163,8 @@ test.describe("Arq 51 — link de parceiro (celular)", () => {
     await page.getByText("Tenho um cupom de desconto").first().click();
     await page.getByLabel("Código do cupom").first().fill("E2E-FRETEZERO");
     await page.getByRole("button", { name: "Aplicar" }).first().click();
-    await expect(page.getByTestId("aviso-parceiro").first()).toContainText("ele vale se houver frete para zerar", { timeout: 30_000 });
-    await expect(page.getByText(/está valendo no lugar/)).toHaveCount(0);
+    await expect(page.getByTestId("aviso-parceiro").first()).toContainText("o checkout compara o frete da entrega escolhida com o desconto RGBTech (10%)", { timeout: 30_000 });
+    await expect(page.getByText(/economiza mais/)).toHaveCount(0);
     await expect(page.getByTestId("linha-desconto")).toHaveCount(0);
     await page.goto(PIXEL); await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("faixa-parceiro")).toContainText("o checkout mostra se vale ele ou o desconto RGBTech");

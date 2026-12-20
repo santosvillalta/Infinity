@@ -28,12 +28,12 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
   (`partners.service.activeBySlug`). O cupom do parceiro é escrito só por
   `coupons-admin.service.ts` (a regra "um só escritor de cupom", teste `coupons-single-writer`), com os mesmos tetos (1% a 50%).
 - **O desconto é o motor R11 de sempre** (`validateCoupon`): o carrinho, a revisão e o pedido chamam a MESMA função nova
-  `resolveOrderDiscount` (em `coupons.service.ts`), que decide qual cupom vale. Ordem: (1) o cupom **digitado** pelo cliente, se valer;
-  (2) senão, o cupom do **parceiro** do cookie. Um desconto por pedido. Nenhuma conta de desconto nova.
+  `resolveOrderDiscount` (em `coupons.service.ts`), que decide qual cupom vale: o **maior** entre o digitado pelo cliente e o do **parceiro**
+  do cookie (decisão do dono de 20/12, §13; empate = parceiro). Um desconto por pedido. Nenhuma conta de desconto nova.
 - **O cupom do parceiro não pode ser digitado**: `validateCoupon` recusa, com a frase única do R-149 ("Cupom inválido ou indisponível."),
   um cupom de parceiro que não chegou pelo cookie daquele parceiro. O código interno (`PARCEIRO-…`) nunca vai ao navegador.
 - **No pedido** (`placeOrder`, na transação, sob a trava): trava o cupom digitado e o do parceiro em ordem fixa, pelo código (R-147), valida os
-  dois e grava a **marca de origem congelada**: `orders.partner_id`, `orders.partner_name` (foto do nome) e `orders.partner_discount`
+  dois, aplica o maior e grava a **marca de origem congelada**: `orders.partner_id`, `orders.partner_name` (foto do nome) e `orders.partner_discount`
   (o desconto do pedido foi o do parceiro). Com cupom digitado valendo, a marca continua e `partner_discount = false`.
 - **Valor cobrado** continua vindo só de `order.totalCents` → Mercado Pago. `compareWithExpected` recusa o pedido se o desconto mudou
   entre a revisão e o "Finalizar" (parceiro pausado, clique vencido, % alterado).
@@ -56,13 +56,13 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 - **Faixa de boas-vindas** no topo de todas as páginas, no fluxo da página (não é fixa: não cobre cabeçalho, botões nem a caixa de compra
   — #245/#247): "Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos, aplicado automaticamente no carrinho. Válido
-  até DD/MM." Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom valendo: "Seu cupom X está
-  valendo no lugar do desconto RGBTech." Texto do cadastro (nome, %, data do cookie).
+  até DD/MM." Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom vencendo: "Seu cupom X está
+  valendo no lugar do desconto RGBTech, porque você economiza mais com ele." Texto do cadastro (nome, %, data do cookie).
 - **Página do produto**, abaixo do preço cheio: "Com seu desconto RGBTech: R$ X no carrinho" (estimativa com o MESMO `percentOf` do
   motor, sobre o preço mostrado). O preço principal, o JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
   análise; o robô do Google nunca tem o cookie).
 - **Carrinho e checkout**: linha verde "Desconto parceiro RGBTech (10%) −R$ X" e selo "Você economiza R$ X". A caixa de cupom continua
-  (para digitar outro cupom, que vale no lugar — avisado).
+  (para digitar outro cupom; vale o maior dos dois, e a tela diz qual e por quê — §13).
 - **E-mail de pedido recebido/pago e página do pedido**: "Desconto parceiro RGBTech: −R$ X".
 - Leitor de tela: a faixa é uma região rotulada; a linha do desconto faz parte do resumo (`dl`); o selo tem texto, não só cor.
 - **Posições** (`partners.display.positions`, uma caixa por posição no painel): topo, produto, carrinho, checkout, e-mail, pedido. Só
@@ -109,11 +109,15 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 | Parceiro pausado entre carrinho e pagamento | `placeOrder` recalcula sem desconto → `CheckoutChangedError("price")`, nada gravado; pedido novo sem marca | db |
 | % alterado entre revisão e "Finalizar" | idem (total diferente do revisado é recusado) | db |
 | Pedido já criado e parceiro pausado antes do pagamento | o pedido mantém o total combinado (nunca cobra diferente do revisado) | db |
-| Parceiro + cupom digitado | vale o digitado; marca de origem continua; `partner_discount = false`; faixa avisa | db |
-| Cupom de **frete grátis** digitado numa entrega já grátis ou "a combinar" (r250 M-2) | não muda o frete → vale o desconto do parceiro, com o mesmo total na revisão e no pedido; o uso do cupom não é gasto; a tela explica e o pedido registra o cupom digitado para a equipe | unit `free-shipping-vs-partner` + db `r250-link-parceiro` + E2E |
+| Parceiro + cupom digitado **maior** | vale o digitado; marca de origem continua; `partner_discount = false`; faixa avisa | db `arq51-maior-desconto` + E2E |
+| Parceiro + cupom digitado **menor ou igual** | vale o parceiro; o uso do cupom não é gasto; a caixa do cupom explica; o pedido guarda o código para a equipe | unit `biggest-discount` + db + E2E |
+| Parceiro + frete grátis, frete maior / menor / igual ao desconto | maior → frete grátis; menor ou igual → parceiro | unit + db |
+| O vencedor muda entre a revisão e "Finalizar" (frete, % ou pausa; inclusive no empate, com o mesmo total) | recusado, nada gravado | db |
+| 4 pedidos ao mesmo tempo no último uso do cupom maior | um leva; os outros são recusados e, revisando, vale o parceiro | db |
+| Cupom de **frete grátis** digitado numa entrega já grátis, "a combinar" ou cotada a R$ 0,00 (r250 M-2, r250-b N-1) | não muda o frete → vale o desconto do parceiro, com o mesmo total na revisão e no pedido; o uso do cupom não é gasto; a tela explica e o pedido registra o cupom digitado para a equipe | unit `free-shipping-vs-partner` + db `r250-link-parceiro` + E2E |
 | O frete muda de pago para grátis entre a revisão e "Finalizar" com esse cupom | recusado (total diferente do revisado), nada gravado | db |
 | Parceiro com data de fim antes do fim do clique (r250 M-1) | a faixa mostra o que acabar primeiro (com a hora, se for no meio do dia) | unit `partner-until` + db |
-| Link de anúncio longo (utm, fbclid, gclid) | volta para a mesma página com a campanha; acima de 2.000 caracteres codificados perde só os parâmetros | unit `partner-link` |
+| Link de anúncio longo (utm, fbclid, gclid) | volta para a mesma página com a campanha; acima de 1.500 caracteres codificados (r250-b N-2) perde só os parâmetros | unit `partner-link` |
 | Dois pedidos/6 pedidos/pausa no meio, ao mesmo tempo, no Postgres real | sem deadlock; cada pedido sai com o total revisado ou é recusado | db `r250-link-parceiro` |
 | `/admin?parceiro=x` sem sessão | login do painel, nunca o link | unit `middleware-parceiro` |
 | Cliente digita o código interno do parceiro | recusado com a frase única (R-149), conta no limite de tentativas | db |
@@ -157,7 +161,7 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 - Da revisão r250, anotado para depois: B-5 (nome do parceiro no lugar do código interno em duas telas da equipe), B-6 (leituras repetidas),
   B-7 (o resumo conta o total cheio de pedido com estorno parcial), B-8 (aviso que falha na primeira gravação).
-- Decisão do dono pendente (r250 B-1): "vale o maior desconto". Até lá, o cupom digitado **que tem efeito** vence, mesmo sendo menor.
+- O B-1 da r250 foi decidido pelo dono em 20/12 ("sim ao maior desconto"): §13.
 - Comissão ao parceiro, relatório para o parceiro e link por produto curto: fora do pedido do dono.
 
 ## 10. Módulo reaproveitável (pedido do dono, 20/12) — 2 PRs
@@ -188,7 +192,7 @@ antes (`docs/evidence/arq51-link-parceiro/r250.txt`):
 
 - **M-1** — a validade mostrada é a menor entre o fim do clique e a data de fim do parceiro (exclusiva: fim à meia-noite do dia 25 → "até
   24/12"; fim no meio do dia → "até 24/12 às 10h"). Validade do clique continua só com o dia.
-- **M-2** — cupom digitado de frete grátis só vence se houver frete a zerar. A regra continua única (`resolveOrderDiscount`): a revisão e o
+- **M-2** — cupom digitado de frete grátis só vence se houver frete a zerar (a regra de quem vence mudou depois: §13). A regra continua única (`resolveOrderDiscount`): a revisão e o
   pedido informam a mesma opção de entrega recotada; o carrinho, que ainda não conhece o frete, diz que o checkout decide e não mostra
   nenhum dos dois como certo. Com o desconto do parceiro de volta, o pedido mínimo é reconferido na revisão, com a mesma conta do pedido.
 - **B-2** — a página do produto só mostra o preço do parceiro se nenhum cupom digitado estiver no lugar.
@@ -201,3 +205,47 @@ antes (`docs/evidence/arq51-link-parceiro/r250.txt`):
 Impacto: só muda valor para quem tem o link **e** digitou cupom de frete grátis numa entrega sem frete a zerar (o total diminui). Sem o
 link, revisão, pedido, frete e uso do cupom ficam iguais; muda só o texto do pedido mínimo na recusa do "Finalizar". Rollback: voltar o
 commit (sem migration nem dado).
+
+## 13. Vale o MAIOR desconto (decisão do dono, 20/12/2026)
+
+Escrita antes do código. O dono decidiu em 20/12: "sim ao maior desconto" (registro no PR #250). Resolve o B-1 da r250 e **substitui** a regra
+anterior ("o cupom digitado vence sempre"). Continua **um desconto por pedido**, sem somar.
+
+**A regra** (só em `resolveOrderDiscount`; carrinho, revisão e pedido chamam a mesma função):
+
+| Cupom digitado × parceiro | Vale |
+|---|---|
+| inválido, vencido, esgotado, só com conta | o do parceiro (como antes) |
+| percentual ou fixo | o que tira mais **centavos** dos produtos |
+| frete grátis, entrega já escolhida | compara o frete cotado que o cliente pagaria com o desconto do parceiro |
+| frete grátis sem frete a zerar (grátis, "a combinar" ou cotado a R$ 0,00 — N-1 da r250-b) | o do parceiro |
+| frete grátis no carrinho (entrega desconhecida) | nenhum dos dois é prometido: "o checkout decide" |
+| empate | o do parceiro, para não gastar o cupom do cliente |
+
+- O cupom que perde **não gasta uso** (o resgate gravado é só o do vencedor), mas os dois continuam travados em ordem fixa.
+- A marca de origem fica no pedido nos dois casos; `partner_discount` diz quem venceu. Quando o digitado perde, o pedido guarda o código e
+  quanto ele daria (`shipping_selected.couponOutweighed`), só para a equipe.
+- **Empate e corrida:** com valores iguais, o total não denuncia a troca do vencedor (parceiro pausado entre a revisão e o "Finalizar" gastaria
+  o cupom que a tela disse que não seria gasto). Por isso a tela devolve também `expected.partnerDiscount`, e o pedido recusa se mudou.
+
+**Impacto:** só quem tem o link de um parceiro ativo **e** digitou um cupom válido. Sem parceiro, nenhuma conta muda. O cliente nunca paga mais
+do que pagaria com a regra antiga, porque vale o maior dos dois.
+
+**Cenários de falha:** frete, % ou pausa mudando entre a revisão e "Finalizar" → recusado, nada gravado; dois pedidos no último uso do cupom →
+em série pela trava, e só o vencedor conta; clique duplo → idempotência de sempre.
+
+**Ponto em aberto para o dono — pedido mínimo.** A conta do mínimo é produtos − desconto. O desconto maior pode levar o pedido abaixo do mínimo
+quando o menor não levaria (ex.: mínimo R$ 95,00, carrinho R$ 100,00, cupom de 5% passa e os 10% do parceiro não), e o cliente não tem como
+recusar o desconto do parceiro. Nenhuma regra nova foi inventada: o pedido é recusado com a frase de sempre. O pedido mínimo nasce em R$ 0,00
+(desligado); só aparece se o dono ligar. Cupom digitado que cobre tudo (R-181) também continua recusado quando não sobra valor a pagar, mas
+esse o cliente pode remover.
+
+**Rollback:** voltar o commit (sem migration nem dado novo obrigatório). Pedidos gravados continuam válidos: o código antigo ignora
+`couponOutweighed`. O formulário antigo é estrito e recusa `expected.partnerDiscount`: quem tem o link e estava com o checkout **aberto** na hora
+da volta precisa atualizar a página (nada é cobrado nem gravado). A tela só manda esse campo quando há parceiro, então os outros clientes não
+são afetados; na subida não há problema, porque o campo é opcional.
+
+**Autorrevisão (20/12, `infinity-reviewer` + `infinity-financial-review`):** achou o caso do empate com o parceiro pausado (mesmo total, cupom
+gasto sem aviso; corrigido com `expected.partnerDiscount`) e este ponto do rollback. Prova por mutação: com a regra antiga, com o empate
+trocado, sem a conferência do vencedor, sem o N-1 ou com a revisão sem a entrega, os testes falham
+(`docs/evidence/arq51-link-parceiro/maior-desconto.txt`).

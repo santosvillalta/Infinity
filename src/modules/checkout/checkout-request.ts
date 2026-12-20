@@ -87,6 +87,7 @@ export const checkoutRequestSchema = z.object({
     totalCents: z.number().int().min(0),
     shippingCents: z.number().int().min(0),
     lines: z.array(z.object({ offerId: z.string().uuid(), quantity: z.number().int().positive(), unitPriceCents: z.number().int().min(0) }).strict()).max(checkoutConfig.maxItemsPerCart),
+    partnerDiscount: z.boolean().optional(),
   }).strict(),
 }).strict();
 export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>;
