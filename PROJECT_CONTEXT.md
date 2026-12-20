@@ -8,7 +8,7 @@
 
 E-commerce próprio da **Infinity LED** (nome da loja decidido pelo dono em 10/11/2026; a empresa e o logo seguem "Infinity Technology"; `storeDefaults.name` e `NOME_DA_LOJA_E_TERMOS.md`) — manutenção, peças e componentes para painéis de LED: pixels, PCBs/módulos, receiving cards Novastar/DH, CIs, kits. A empresa também vende no Mercado Livre; o site é o segundo canal, com catálogo, estoque, custos e pedidos **centralizados** e integrados ao ML (hoje só leitura de anúncios e vendas, mais aviso de venda; sincronizar preço/estoque exige confirmação do administrador).
 
-**Estado em 19/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **Produção = `main` = `4f9baa8c`** (desde 08/12/2026, 21h39; #246 + #247 + #248; sem migration; rollback `93a9675d`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
+**Estado em 20/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **`main` = produção = `9fff0877`** (#249; no ar desde 20/12/2026, 14h46 BRT; sem migration; rollback `4f9baa8c`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
 
 O que ainda está aberto, a ordem do que vem e as decisões vigentes do dono ficam em `CURRENT_STATE.md`, `NEXT_STEPS.md` e `docs/06-riscos-e-bugs/RISK_REGISTER.md` (o veredito de lançamento escrito em `LAUNCH_READINESS.md` é de 24/10 e está desatualizado — quem o atualiza é a coordenação).
 
@@ -53,7 +53,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 
 1. **Nunca confiar no navegador.** Preço, desconto, frete, estoque e total são recalculados no servidor a cada mutação do checkout.
 2. **Nunca expor dado interno ao público**: custo, margem, lucro, markup, tarifas, frete pago pela loja, imposto, estoque exato, dados de canal, credenciais. Leitura pública só via `*.public-repo.ts`.
-3. **Preços**: resolvidos no servidor por (oferta, canal, quantidade, data); precedência estrita promotion > tier > wholesale > promo_price > regular; cupom é desconto de pedido; preço nunca é copiado entre canais; promoção nunca altera o regular.
+3. **Preços**: resolvidos no servidor por (oferta, canal, quantidade, data); precedência estrita promotion > tier > wholesale > promo_price > regular; cupom é desconto de pedido (o link de parceiro aplica o cupom PRÓPRIO do parceiro pelo mesmo motor, um desconto por pedido: vale o maior entre ele e o cupom digitado — `LINK_PARCEIRO.md`); preço nunca é copiado entre canais; promoção nunca altera o regular.
 4. **Financeiro**: `lucro = faturamento − custo − tarifa − frete − imposto`; `margem = lucro / faturamento`. Produto sem custo → custo, lucro e margem **NULL** com alerta — nunca 0 nem 100 %.
 5. **Custo é versionado** (`product_costs.valid_from`); a venda guarda `unit_cost_snapshot_cents` da sua data.
 6. **Estoque é derivado** de `inventory_movements` + `stock_reservations`; nunca editar caches à mão. `inventory_movements` é **imutável** (correção = novo movimento). Baixa definitiva só em `paid` (`consume`); reserva em `awaiting_payment` com expiração; todas as operações são idempotentes e sob `FOR UPDATE` (ver `docs/03-funcionalidades/admin-estoque.md`).
@@ -129,7 +129,7 @@ Os antigos §11b–§11w (o que existe no código por etapa; checkout, frete, pa
 | Lançamento, servidor, backup, emergência | `docs/07-lancamento/` (`IMPLANTACAO_SERVIDOR.md`, `LAUNCH_READINESS.md`, `PLANO_DE_EMERGENCIA.md`, `MANUAL_DO_DONO.md`) |
 | Pagamento (Checkout Pro) e estorno | `docs/04-pagamentos/CHECKOUT_PRO.md` · `docs/08-historico/HANDOFF_26C.md` (R-37/R-38) |
 | Segurança, acesso, LGPD | `docs/05-seguranca/` (`SECURITY_BASELINE.md`, `THREAT_MODEL_ADMIN.md`, `R-02_2FA_PAINEL.md`, `R-08_LGPD_DIREITOS_DO_TITULAR.md`) |
-| Carrinho, checkout, loja pública, painel | `docs/03-funcionalidades/` (`carrinho.md`, `CUPOM_NO_CHECKOUT.md`, `loja-publica.md`, `admin-produtos.md`, `admin-precos.md`, `admin-estoque.md`, `auth-admin.md`) |
+| Carrinho, checkout, loja pública, painel | `docs/03-funcionalidades/` (`carrinho.md`, `CUPOM_NO_CHECKOUT.md`, `LINK_PARCEIRO.md`, `loja-publica.md`, `admin-produtos.md`, `admin-precos.md`, `admin-estoque.md`, `auth-admin.md`) |
 | Frete e peso | `UIUX_FRETE_MAIS_FACIL.md`, `UX_FRETE_CHECKOUT_CONTA.md`, `PESO_DO_PACOTE.md`, `R-190_FRETE_GRATIS_ATE_TETO.md` |
 | Caixa de compra e página do produto | `CAIXA_FIXA_PRODUTO.md`, `R-210_COMPRAR_AGORA.md`, `COMPRA_EM_QUANTIDADE.md`, `FOTO_AMPLIAR_PRODUTO.md` |
 | Fotos leves e foto do produto ao compartilhar o link (WhatsApp) | `FOTOS_LEVES.md`, `FOTO_NO_COMPARTILHAMENTO.md` |

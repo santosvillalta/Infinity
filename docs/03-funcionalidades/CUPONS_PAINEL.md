@@ -129,3 +129,7 @@ Lida com `infinity-reviewer`, `infinity-financial-review` e `infinity-security-r
 | B-4 E2E do Estoque fraco | `/admin/cupons` e `/admin/cupons/novo` → `/admin?sem-permissao=1` | `tests/e2e/cupons.spec.ts` |
 | B-5 N+1 em `usageOf` | vagas ocupadas no mesmo SQL agregado (mesma régua de `heldUseWhere`) | `r213`: tela = checkout nos casos 1 e 5 |
 | B-6 `ForbiddenError` cru em novo/detalhe | "Sem permissão" amigável, igual à lista | (o middleware já barra; ver B-4) |
+
+> **Arq 51 (20/12/2026, R-221):** os cupons de **parceiro** (link com desconto automático, código interno `PARCEIRO-…`) não aparecem nesta
+> tela e não são editáveis aqui (`lockById` recusa); o %, o pausar e as datas deles ficam em Vendas › Parceiros ([`LINK_PARCEIRO.md`](LINK_PARCEIRO.md)).
+> O escritor continua um só (`coupons-admin.service.ts`).

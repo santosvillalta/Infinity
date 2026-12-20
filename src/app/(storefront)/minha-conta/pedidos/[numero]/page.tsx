@@ -115,7 +115,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
           <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
         <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4 text-sm">
           <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(v.subtotalCents)}</dd></div>
-          {v.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto{v.couponCode ? ` (cupom ${v.couponCode})` : ""}</dt><dd className="tabular-nums">−{formatBRL(v.discountCents)}</dd></div>}
+          {v.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>{v.discountLabel}</dt><dd className="tabular-nums">−{formatBRL(v.discountCents)}</dd></div>}
           <div className="flex justify-between gap-3"><dt>Frete</dt><dd className="tabular-nums">{v.shippingStatus ? shippingPriceLabel({ priceLabel: v.shippingLabel, priceCents: v.shippingCents, priceStatus: v.shippingStatus as "quoted" | "free" | "not_quoted" }) : formatBRL(v.shippingCents)}</dd></div>
           <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(v.totalCents)}</dd></div>
         </dl>

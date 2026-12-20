@@ -4,6 +4,8 @@
 
 Pedido do dono, 19/12/2026: "na hora de compartilhar o link dos produtos em específico eu queria que a imagem do próprio produto ficasse, por exemplo compartilhar por whats".
 
+**Estado (20/12/2026): no ar** (#249, produção `9fff0877`, desde 14h46 BRT). As 81 fotos já foram preparadas (81 variantes `og`, 0 falhas), e 3 produtos foram conferidos de fora: JPEG 1200×630 com menos de 300 KB, mais o opengraph.xyz. **Ainda não conferido:** o envio real no WhatsApp (usar um link ainda não compartilhado, porque os já enviados guardam a prévia antiga) e o Depurador do Facebook, que pede login.
+
 ## Diagnóstico
 A página `/p/<slug>` já tinha `og:image`/`twitter:image` com a foto do produto, mas era o **ORIGINAL** (`/uploads/products/<id>/<uuid>.png`), um PNG de até **1,87 MB**. O WhatsApp só mostra a imagem da prévia
 quando ela é leve (limite prático ~300 KB); com a foto pesada, a prévia saía sem foto. Facebook, Telegram e X também preferem ~1200×630.

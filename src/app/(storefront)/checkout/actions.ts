@@ -12,6 +12,7 @@ import { InsufficientStockError } from "@/modules/inventory/inventory.service";
 import { allowUnquotedShipping, ShippingUnavailableError, zipSchema } from "@/modules/shipping/shipping.service";
 import { checkoutRequestSchema, stepForField, toCheckoutInput, type CheckoutStep } from "@/modules/checkout/checkout-request";
 import { currentCustomer } from "@/lib/customer-session";
+import { currentPartner } from "@/modules/partners/partner.session";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordOrderEvents } from "@/modules/analytics/collect";
 
@@ -41,7 +42,7 @@ export async function checkoutShippingAction(rawZip: string): Promise<ShippingQu
   const token = await readCartToken();
   if (!token) return { ok: false, field: "cart", message: "Seu carrinho está vazio." };
   try {
-    const s = await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, zip.data);
+    const s = await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, zip.data, await currentPartner());
     if (s.empty) return { ok: false, field: "cart", message: "Seu carrinho está vazio." };
     return { ok: true, zip: zip.data, unavailableReason: s.shippingUnavailableReason, dispatchDays: s.dispatchDays, pickupNotice: s.pickupNotice, unquotedAllowed: s.shippingOptions.length === 0 && (await allowUnquotedShipping()),
       options: s.shippingOptions.map((o) => ({ id: o.id, name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null, pickupClosed: o.pickupClosed ?? false, priceLabel: o.priceLabel ?? null })) };
@@ -59,7 +60,7 @@ export async function checkoutReviewAction(rawZip: string, shippingOptionId: str
   const token = await readCartToken();
   if (!token) return { ok: false, field: "cart", step: 4, message: "Seu carrinho está vazio." };
   try {
-    const review = await getCheckoutReview(token, (await currentCustomer())?.id ?? null, String(rawZip ?? ""), typeof shippingOptionId === "string" ? shippingOptionId.slice(0, 120) : null);
+    const review = await getCheckoutReview(token, (await currentCustomer())?.id ?? null, String(rawZip ?? ""), typeof shippingOptionId === "string" ? shippingOptionId.slice(0, 120) : null, await currentPartner());
     if (review.empty) return { ok: false, field: "cart", step: 4, message: "Seu carrinho está vazio." };
     if (!review.ready) return { ok: false, field: "cart", step: 4, message: "Revise seu carrinho antes de continuar.", issues: review.issues };
     return { ok: true, review };
@@ -95,7 +96,8 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
     const customer = await currentCustomer();
     loggedIn = !!customer;
     const input = toCheckoutInput(parsed.data);
-    const placed = await placeOrder(token, customer?.id ?? null, customer ? { ...input, email: customer.email } : input);
+    // Arq 51: o parceiro do cookie (conferido de novo aqui e revalidado sob a trava no pedido)
+    const placed = await placeOrder(token, customer?.id ?? null, customer ? { ...input, email: customer.email } : input, await currentPartner());
     orderId = placed.orderId;
     grant = grantsOrderCookie({ loggedIn, reused: placed.reused, withoutAccount: placed.withoutAccount });
   } catch (e) {

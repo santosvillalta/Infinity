@@ -9,6 +9,7 @@ import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/paym
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
+import { PartnerOrderBadge } from "@/components/admin/partner-order-badge";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
 import { orderNextStep } from "@/modules/orders/next-step";
@@ -49,7 +50,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
-  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string }; storeSubsidyCents?: number; fullPriceCents?: number } | null;
+  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string; couponNotApplied?: { code: string; reason: string }; couponOutweighed?: { code: string; savingsCents: number }; storeSubsidyCents?: number; fullPriceCents?: number } | null;
   const shipment = o.shipments[0] ?? null;
   const payment = o.payments[0] ?? null;
   const unconfirmed = !!payment && (payment.creationStatus === "unknown" || payment.creationStatus === "requesting");
@@ -85,6 +86,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
       description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+      meta={o.partnerName ? <PartnerOrderBadge name={o.partnerName} discount={o.partnerDiscount} /> : undefined}
       actions={<NextStepAction step={step} canWrite={canWrite} />} />
     {pv.length > 0 && <div id="solicitacao" tabIndex={-1} role="region" aria-label="Solicitação do cliente" className={anchor}><Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert></div>}
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
@@ -150,8 +152,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {ship?.storeSubsidyCents ? <p className="mt-1 text-xs">Frete grátis: a loja pagou {formatBRL(ship.storeSubsidyCents)} do frete cotado{ship.fullPriceCents ? ` de ${formatBRL(ship.fullPriceCents)}` : ""}.</p> : null}
         {/* 2ª passada da revisão final (B-1): o cliente aplicou cupom de frete grátis que não valeu nesta entrega */}
         {ship?.couponNotApplied && <p className="mt-1 text-xs">Cupom de frete grátis {ship.couponNotApplied.code} não aplicado: {ship.couponNotApplied.reason === "not_quoted"
-          ? "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."
-          : pickup ? "a retirada expressa não tem frete da loja para zerar." : "o frete já era grátis nesta entrega."}</p>}
+          ? o.partnerDiscount ? "a entrega é a combinar." : "a entrega é a combinar — o cliente foi avisado de que o frete é combinado depois; decida se honra o frete grátis."
+          : pickup ? "a retirada expressa não tem frete da loja para zerar." : "o frete já era grátis nesta entrega."}{o.partnerDiscount && " No lugar dele, valeu o desconto do parceiro."}</p>}
+        {/* dono, 20/12 (Arq 51): o cupom digitado valia, mas o desconto do parceiro era maior ou igual */}
+        {ship?.couponOutweighed && <p className="mt-1 text-xs">Cupom {ship.couponOutweighed.code} não usado: ele daria {formatBRL(ship.couponOutweighed.savingsCents)}, e o desconto do parceiro deu {formatBRL(o.discountCents)}. Vale o maior (no empate, o do parceiro), e o uso do cupom não foi gasto.</p>}
       </Section>
     </div>
 
@@ -163,7 +167,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       </tbody></table>
       <div className="mt-3 text-sm">
         <div className="flex justify-between"><span>Subtotal</span><span>{formatBRL(o.subtotalCents)}</span></div>
-        {o.discountCents > 0 && <div className="flex justify-between"><span>Desconto {o.couponCode}</span><span>− {formatBRL(o.discountCents)}</span></div>}
+        {o.discountCents > 0 && <div className="flex justify-between"><span>{o.partnerDiscount && o.partnerName ? `Desconto parceiro ${o.partnerName}` : `Desconto ${o.couponCode ?? ""}`}</span><span>− {formatBRL(o.discountCents)}</span></div>}
         <div className="flex justify-between"><span>Frete cobrado</span><span>{formatBRL(o.shippingCents)}</span></div>
         <div className="flex justify-between font-semibold"><span>Total</span><span>{formatBRL(o.totalCents)}</span></div>
       </div>

@@ -41,7 +41,8 @@ describe("reautenticação nas ações críticas", () => {
       "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
       "category.change", "coupon.resume", "coupon.save", "customer.unlock_codes",              // cupom: desconto no carrinho (CUPONS_PAINEL.md)
       "ml.connect",                                                                          // Mercado Livre E1-a: autoriza uma conta externa (MERCADO_LIVRE_INTEGRACAO.md §5.6)
-      "order.pickup_code_reset",                                                             // retirada expressa: código novo destrava a entrega da peça
+      "order.pickup_code_reset",
+      "partner.resume", "partner.save",                                                     // R-221 (Arq 51): link de parceiro = desconto automático para quem clicar (LINK_PARCEIRO.md)                                                             // retirada expressa: código novo destrava a entrega da peça
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
       "privacy.request_create", "privacy.request_status",                                    // LGPD PR-L4: registro dos pedidos do titular (dado pessoal)
       "product.category",                                                                    // N-3; 3ª revisão (R3-4): em qualquer situação do produto
@@ -60,7 +61,7 @@ describe("reautenticação nas ações críticas", () => {
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/savePickupExpressAction", "frete/saveTableOptionsAction",
       "integracoes/connectAction", "integracoes/saveAdsTrackingAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
-      "pacotes/saveMaintenancePlansAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
+      "pacotes/saveMaintenancePlansAction", "parceiros/createPartnerAction", "parceiros/resumePartnerAction", "parceiros/updatePartnerAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
       "privacidade/changeRequestStatusAction", "privacidade/registerRequestAction",
       "produtos/addBundleComponentAction", "produtos/planilha/applyCatalogAction", "produtos/planilha/rollbackCatalogAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",

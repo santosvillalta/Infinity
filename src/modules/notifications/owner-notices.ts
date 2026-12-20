@@ -21,7 +21,8 @@ import { storeDefaults } from "@config/store";
 
 export const OWNER_SETTINGS = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
 /** `owner_product_doubt`: dúvida nova pela página do produto (enfileirada pelo Atendimento, na transação da conversa). */
-export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt", "owner_product_question", "owner_ml_sale", "owner_ml_sale_cancelled"] as const;
+/** `owner_partner_sale` (Arq 51): venda PAGA que veio do link de um parceiro — vai ao e-mail do parceiro no painel (vazio = e-mail de avisos). */
+export const OWNER_TEMPLATES = ["owner_sale", "owner_quote_request", "owner_product_doubt", "owner_product_question", "owner_ml_sale", "owner_ml_sale_cancelled", "owner_partner_sale"] as const;
 export type OwnerTemplate = (typeof OWNER_TEMPLATES)[number];
 export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLATES as readonly string[]).includes(t);
 
@@ -86,6 +87,30 @@ export function saleNoticeEmail(v: SaleView, brand?: EmailBrand): RenderedEmail 
     ],
     cta: { label: "Ver pedido no painel", href: v.adminUrl },
     footer: SALE_FOOTER,
+  });
+}
+
+/** Venda pelo link de parceiro (Arq 51). Sem NENHUM dado do cliente (nem cidade): o destinatário pode ser de fora da loja. */
+export type PartnerSaleView = { partnerName: string; number: string; subtotalCents: number; discountCents: number; partnerDiscount: boolean; shippingCents: number;
+  totalCents: number; itemCount: number; adminUrl: string | null };
+export function partnerSaleNoticeEmail(v: PartnerSaleView, brand?: EmailBrand): RenderedEmail {
+  const discount = v.partnerDiscount ? `Desconto parceiro ${v.partnerName}` : "Desconto (outro cupom, no lugar do desconto do parceiro)";
+  return renderEmail({
+    subject: `Venda pelo link ${v.partnerName}: pedido nº ${v.number}`, title: `Venda pelo link ${v.partnerName}`, brand,
+    blocks: [
+      para(`Pagamento confirmado de um pedido que veio pelo link do parceiro ${v.partnerName}.`),
+      { kind: "facts", rows: [
+        { label: "Pedido", value: `nº ${v.number} (${v.itemCount} ${v.itemCount === 1 ? "item" : "itens"})` },
+        { label: "Produtos", value: brl(v.subtotalCents) },
+        ...(v.discountCents > 0 ? [{ label: discount, value: `−${brl(v.discountCents)}` }] : []),
+        { label: "Frete", value: v.shippingCents > 0 ? brl(v.shippingCents) : "grátis ou a combinar" },
+        { label: "Total pago", value: brl(v.totalCents) },
+      ] },
+      ...(!v.partnerDiscount ? [para(bold("Por que sem o desconto do parceiro?"), v.discountCents > 0 ? " O cliente digitou um cupom com desconto maior que o do parceiro." : " O cliente digitou um cupom de frete grátis, e o frete era maior que o desconto do parceiro.", " Vale um desconto por pedido, sempre o maior. A venda continua contando como vinda do link.")] : []),
+      para(bold("Por que o cliente não aparece aqui?"), " Por segurança, este aviso não leva nome, endereço, cidade nem contato do cliente."),
+    ],
+    ...(v.adminUrl ? { cta: { label: "Ver pedido no painel", href: v.adminUrl } } : {}),
+    footer: `${storeDefaults.name} — aviso automático de venda pelo link de parceiro.`,
   });
 }
 
@@ -219,10 +244,16 @@ async function enqueueOwner(eventKey: string, template: OwnerTemplate, entityTyp
   return { queued: !!d };
 }
 
-/** NOVA VENDA — chamado no ponto do "pagamento aprovado" ao cliente (pedido pago e atendível). Sem e-mail do dono → nada. */
+/**
+ * NOVA VENDA — chamado no ponto do "pagamento aprovado" ao cliente (pedido pago e atendível). Sem e-mail do dono → sem o aviso de venda.
+ * Arq 51: pedido que veio do link de um parceiro com o aviso LIGADO → também o aviso do parceiro (outra chave: um de cada, nunca dois iguais).
+ */
 export async function notifyOwnerSale(orderId: string) {
-  if (!(await ownerNoticeEmail())) return { queued: false };
-  return enqueueOwner(`owner.sale:${orderId}`, "owner_sale", "order", orderId);
+  const owner = await ownerNoticeEmail();
+  const sale = owner ? await enqueueOwner(`owner.sale:${orderId}`, "owner_sale", "order", orderId) : { queued: false };
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { partner: { select: { notifyEnabled: true, notifyEmail: true } } } });
+  if (o?.partner?.notifyEnabled && (o.partner.notifyEmail || owner)) await enqueueOwner(`owner.partner_sale:${orderId}`, "owner_partner_sale", "order", orderId);
+  return sale;
 }
 
 /** NOVO PEDIDO de orçamento/manutenção feito pelo SITE. Opção desligada ou sem e-mail → nada. */
@@ -236,9 +267,11 @@ type Rendered = { to: string; mail: RenderedEmail } | { error: "no_recipient" | 
 
 /** Monta o aviso na hora do envio (estado atual). Venda que deixou de valer (cancelada/estornada antes do envio) não sai. */
 export async function renderOwnerNotice(template: OwnerTemplate, entityId: string): Promise<Rendered> {
-  const to = await ownerNoticeEmail();
-  if (!to) return { error: "no_recipient" };
+  const owner = await ownerNoticeEmail();
   const base = publicBaseUrl();
+  if (template === "owner_partner_sale") return renderPartnerSale(entityId, owner, base);
+  const to = owner;
+  if (!to) return { error: "no_recipient" };
   if (!base) return { error: "no_public_url" };
   const brand = await loadEmailBrand({ contacts: false });                       // aviso interno: sem o WhatsApp/e-mail de Empresa no rodapé
   const abs = (u: string | null) => (!u ? null : /^https?:\/\//i.test(u) ? u : `${base}${u.startsWith("/") ? u : `/${u}`}`);
@@ -283,6 +316,23 @@ export async function renderOwnerNotice(template: OwnerTemplate, entityId: strin
     // manutenção: o item é fixo do servidor (sem valor para o dono) — vão os grupos de defeito e quantas fotos
     items: maintenance ? [] : q.items.map((i) => ({ name: i.productId ? i.description : null, quantity: i.quantity })),
     issueGroups: [...new Set(q.issues.map((i) => groupByCode(i.groupCode)?.label ?? i.groupCode))], photos: q.attachments.length }, brand) };
+}
+
+/**
+ * Arq 51: aviso de venda do parceiro, montado na hora do envio. Só sai com o pedido pago/preparando (cancelado ou estornado antes = não sai),
+ * com o aviso do parceiro ainda LIGADO e com destinatário (e-mail do parceiro; vazio = e-mail de avisos da loja). O botão do painel só vai
+ * quando o destinatário é o e-mail da loja (quem é de fora não entra no painel).
+ */
+async function renderPartnerSale(orderId: string, owner: string | null, base: string | null): Promise<Rendered> {
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true,
+    partnerName: true, partnerDiscount: true, partner: { select: { notifyEnabled: true, notifyEmail: true } }, _count: { select: { items: true } } } });
+  if (!o || !o.partner || !o.partnerName || !["paid", "preparing"].includes(o.status)) return { error: "entity_missing" };
+  const to = o.partner.notifyEnabled ? (o.partner.notifyEmail ?? owner) : null;
+  if (!to) return { error: "no_recipient" };
+  const brand = await loadEmailBrand({ contacts: false });
+  const adminUrl = base && owner && to === owner ? `${base}/admin/pedidos/${o.id}` : null;
+  return { to, mail: partnerSaleNoticeEmail({ partnerName: o.partnerName, number: String(o.number), subtotalCents: o.subtotalCents, discountCents: o.discountCents,
+    partnerDiscount: o.partnerDiscount, shippingCents: o.shippingCents, totalCents: o.totalCents, itemCount: o._count.items, adminUrl }, brand) };
 }
 
 // ------------------------------------------------------------------ LGPD, PR-L3 (R-08 §15): avisos de privacidade ao dono

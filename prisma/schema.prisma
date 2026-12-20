@@ -866,8 +866,31 @@ model Coupon {
   endsAt             DateTime?          @map("ends_at") @db.Timestamptz
   isActive           Boolean            @default(true) @map("is_active")
   redemptions        CouponRedemption[]
+  /// Arq 51: cupom de PARCEIRO (link). Só vale pelo cookie daquele parceiro; digitado = "indisponível" (R-149).
+  partner            Partner?
 
   @@map("coupons")
+}
+
+/// Arq 51 (docs/03-funcionalidades/LINK_PARCEIRO.md): parceiro com link de desconto. O % e o ativo/pausado moram no CUPOM (uma fonte
+/// de verdade, motor R11), assim como as datas de início/fim; aqui ficam o apelido do link, o nome, os dias do clique, o aviso por e-mail
+/// (liga/desliga + endereço; vazio = e-mail de avisos da loja) e a exibição (`display`).
+model Partner {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  cookieDays  Int      @map("cookie_days")
+  notifyEnabled Boolean @default(true) @map("notify_enabled")
+  notifyEmail String?  @map("notify_email")
+  /// posições, textos e cor da exibição (validados em partner-display.ts; `{}` = padrão)
+  display     Json     @default("{}")
+  couponId    String   @unique @map("coupon_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  coupon      Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  orders      Order[]
+
+  @@map("partners")
 }
 
 model CouponRedemption {
@@ -1013,6 +1036,11 @@ model Order {
   cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz
   /// R-38: pagamento que LIQUIDOU o pedido (identidade; nunca "o mais recente"). Nulo = não liquidado, ou legado ambíguo.
   settledPaymentId  String?            @map("settled_payment_id") @db.Uuid
+  /// Arq 51: marca de origem CONGELADA no pedido (link de parceiro): o parceiro, a foto do nome e se o desconto do pedido foi o dele.
+  partnerId         String?            @map("partner_id") @db.Uuid
+  partnerName       String?            @map("partner_name")
+  partnerDiscount   Boolean            @default(false) @map("partner_discount")
+  partner           Partner?           @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   settledPayment    Payment?           @relation("OrderSettledPayment", fields: [settledPaymentId], references: [id], onDelete: Restrict)
@@ -1039,6 +1067,7 @@ model Order {
 
   @@index([status, placedAt])
   @@index([customerId])
+  @@index([partnerId, placedAt])
   @@map("orders")
 }
 

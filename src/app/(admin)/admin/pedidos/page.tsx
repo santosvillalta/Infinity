@@ -8,13 +8,15 @@ import { formatBRL } from "@/lib/money";
 import { civilDayBounds } from "@/lib/dates";
 import { DateShortcutNav } from "@/components/admin/date-shortcut-nav";
 import { periodHref } from "@/components/admin/date-shortcuts";
-import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
+import { Button, Input, Select, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from "@config/labels";
 import { PICKUP_EXPRESS_PROVIDER } from "@config/pickup-express";
 import { pickupWaitingCount } from "@/modules/pickup-express";
+import { partnerOptions } from "@/modules/partners/partners-admin.service";
+import { PartnerOrderBadge } from "@/components/admin/partner-order-badge";
 
 
 
@@ -26,12 +28,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
   const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
   // filtros da tela que os atalhos de período e a paginação mantêm (só valores conhecidos vão para os links)
-  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined, retirada: sp.retirada === "expressa" ? sp.retirada : undefined };
+  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined, retirada: sp.retirada === "expressa" ? sp.retirada : undefined, parceiro: /^[0-9a-f-]{36}$/i.test(sp.parceiro ?? "") ? sp.parceiro : undefined };
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
     listOrders(user, { ...keep, from, to, page: sp.page }),
     orderCounters(user),
   ]);
-  const [semConfirmacao, cobrancasSemConfirmacao, excecoes, retiradas] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount(), pickupWaitingCount(user)]);
+  const [semConfirmacao, cobrancasSemConfirmacao, excecoes, retiradas, parceiros] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount(), pickupWaitingCount(user), partnerOptions(user)]);
   const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
@@ -63,12 +65,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       {sp.status && <input type="hidden" name="status" value={sp.status} />}
       <FieldLabel label="De"><Input name="from" type="date" defaultValue={sp.from} /></FieldLabel>
       <FieldLabel label="Até"><Input name="to" type="date" defaultValue={sp.to} /></FieldLabel>
+      {parceiros.length > 0 && <FieldLabel label="Parceiro"><Select name="parceiro" defaultValue={keep.parceiro ?? ""}>
+        <option value="">Todos</option>{parceiros.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>}
       <Button type="submit" variant="secondary">Filtrar</Button>
     </Toolbar></form>
     <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
       {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
         return (<TR key={o.id}>
-          <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="ui-link">#{o.number}</Link></TD>
+          <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="ui-link">#{o.number}</Link>{o.partnerName && <> <PartnerOrderBadge name={o.partnerName} discount={o.partnerDiscount} /></>}</TD>
           <TD label="Data" m="meta"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
           <TD label="Cliente" m="meta">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
           <TD label="Produtos" m="wide"><OrderProducts preview={previews[o.id]} /></TD>
@@ -78,7 +82,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <TD label="Situação" m="badge"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
     </TBody></DataTable>
     {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"
-      description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
+      description={sp.q || sp.status || sp.from || keep.parceiro ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
     </Card>
     {/* a paginação leva o período (De / Até válidos) e os outros filtros — antes a página 2 perdia o período */}
     {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={periodHref("/admin/pedidos", { from, to }, { ...keep, page: String(n) })} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}

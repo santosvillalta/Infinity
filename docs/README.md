@@ -30,6 +30,8 @@
 | | [`seed.md`](02-arquitetura/seed.md) | o que o seed cria | referência |
 | **Funcionalidades** | [`admin-produtos.md`](03-funcionalidades/admin-produtos.md) · [`admin-precos.md`](03-funcionalidades/admin-precos.md) · [`admin-estoque.md`](03-funcionalidades/admin-estoque.md) · [`auth-admin.md`](03-funcionalidades/auth-admin.md) | painel: catálogo, preços, estoque, acesso | referência |
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
+| | [`LINK_PARCEIRO.md`](03-funcionalidades/LINK_PARCEIRO.md) | link de parceiro com desconto automático (Arq 51, R-221): cookie assinado → cupom do parceiro no motor R11, marca de origem no pedido, Painel › Parceiros, aviso de venda, cenários de falha e rollback da migration | vivo |
+| | [`GUIA_LINK_PARCEIRO.md`](03-funcionalidades/GUIA_LINK_PARCEIRO.md) | guia do dono: criar um parceiro, mandar o link, pausar e acompanhar as vendas | vivo |
 | | [`CUPOM_NO_CHECKOUT.md`](03-funcionalidades/CUPOM_NO_CHECKOUT.md) | cupom também na tela de finalizar (Arq 49): mesma caixa e mesmas actions do carrinho, revisão refeita no servidor, cenários de falha e rollback | vivo |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`V-62_BLOQUEADOR_DE_ANUNCIOS.md`](03-funcionalidades/V-62_BLOQUEADOR_DE_ANUNCIOS.md) | listas do painel sumindo com AdBlock (classe `.ad-table` na EasyList): nomes trocados, varredura das telas e teste-guarda | referência |

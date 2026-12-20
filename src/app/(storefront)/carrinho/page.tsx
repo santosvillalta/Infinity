@@ -15,6 +15,8 @@ import { MAINTENANCE_PATH } from "@config/maintenance";
 import { SafeImg } from "@/components/store/safe-img";
 import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { storeContact } from "@/modules/settings/store-contact";
+import { currentPartner } from "@/modules/partners/partner.session";
+import { PartnerNote, SavingsBadge, discountRowLabel } from "@/components/store/partner/partner-ui";
 
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
 export const metadata = { title: "Carrinho", robots: { index: false } };
@@ -28,13 +30,14 @@ const DOT: Record<CartLine["availabilityLabel"], string> = { "Disponível": "bg-
 export default async function CartPage() {
   const token = await readCartToken();
   // R-146: o cupom é conferido para o cliente NA SESSÃO (o mesmo que o pedido vai usar)
-  const cart = token ? await getCart(token, (await currentCustomer())?.id ?? null) : null;
+  // Arq 51: o parceiro do link (cookie conferido) — o desconto dele sai do MESMO motor de cupom
+  const cart = token ? await getCart(token, (await currentCustomer())?.id ?? null, await currentPartner()) : null;
   const pickupOn = await pickupExpressPublic().catch(() => false);
   if (!cart || cart.lines.length === 0) return <EmptyCart />;
   const { whatsappUrl } = await storeContact();   // só o número da loja (configuração do painel) para o aviso de compra em quantidade
 
   const blocked = cart.problems.length > 0;
-  const belowMin = cart.subtotalCents < cart.minOrderCents;
+  const belowMin = cart.belowMinOrder;   // a MESMA conta do pedido (produtos − desconto)
   return (<div className="pb-24 lg:pb-0">
     <TrackEvent type="cart_view" />
     <header className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
@@ -56,15 +59,19 @@ export default async function CartPage() {
           <h2 id="resumo-t" className="text-lg font-semibold">Resumo</h2>
           <dl className="mt-4 grid gap-2 text-sm">
             <div className="flex justify-between gap-3"><dt>Produtos ({itemsLabel(cart.lines.length)})</dt><dd className="tabular-nums">{formatBRL(cart.subtotalCents)}</dd></div>
-            {cart.coupon && cart.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {cart.coupon.code})</dt><dd className="tabular-nums">−{formatBRL(cart.discountCents)}</dd></div>}
+            {cart.coupon && cart.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400" data-testid="linha-desconto"><dt>{discountRowLabel(cart.coupon)}</dt><dd className="tabular-nums">−{formatBRL(cart.discountCents)}</dd></div>}
             <div className="flex justify-between gap-3 text-st-muted"><dt>Frete</dt><dd>calculado no checkout</dd></div>
             <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Subtotal</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(cart.totalCents)}</dd></div>
           </dl>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
+          {cart.partner?.positions.carrinho && <>
+            {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}
+            <PartnerNote partner={cart.partner} className="mt-3" />
+          </>}
 
           <div aria-live="polite">
             {blocked && <p role="status" className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Ajuste os itens destacados para continuar.</p>}
-            {!blocked && belowMin && <p className="mt-4 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido mínimo é de {formatBRL(cart.minOrderCents)}.</p>}
+            {!blocked && belowMin && <p className="mt-4 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido mínimo é de {formatBRL(cart.minOrderCents)}{cart.discountCents > 0 ? " (conta o valor dos produtos já com o desconto)" : ""}.</p>}
           </div>
           {cart.checkoutReady
             ? <Link href="/checkout" className="st-btn st-btn-primary mt-4 min-h-12 w-full text-base">Continuar para o checkout<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>

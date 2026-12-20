@@ -3,6 +3,7 @@
  * Nada de dado interno (custo, margem, tarifa) no conteúdo. Falha de envio não derruba a operação do pedido.
  */
 import { db } from "@/lib/db";
+import { orderDiscountLabel } from "@/modules/partners/partner-rules";
 import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
 import { PICKUP_EXPRESS_PROVIDER, pickupWhenLabel } from "@config/pickup-express";
@@ -73,7 +74,10 @@ export type OrderEmailInput = { number: string; totalCents: number; items: { nam
   /** Retirada expressa: o destaque do link, nunca o código nem o endereço (plano §2.4). */
   pickupExpress?: boolean; pickupCollectedLabel?: string | null;
   /** O botão do pedido (a mesma regra de acesso do R-87: conta → pedido na conta; sem conta → Meus pedidos + código). */
-  follow?: NonNullable<EmailSpec["cta"]> };
+  follow?: NonNullable<EmailSpec["cta"]>;
+  /** Arq 51: com desconto, o resumo mostra Produtos, a linha do desconto ("Desconto parceiro RGBTech" ou "Desconto (cupom X)"), o Frete
+   *  (se houver) e o Total — para a conta fechar à vista. Sem desconto = só o total (como antes). */
+  discount?: { label: string; cents: number; subtotalCents: number; shippingCents: number } | null };
 export function orderEmail(kind: OrderEmailKind, o: OrderEmailInput, channels: { whatsappUrl: string | null; supportUrl: string }, brand?: EmailBrand): RenderedEmail {
   const copy = orderCopy(kind, { tracking: o.tracking, etaDays: o.etaDays, dispatchDays: o.dispatchDays, pickup: o.pickup, pickupExpress: o.pickupExpress, pickupCollectedLabel: o.pickupCollectedLabel, supportUrl: channels.supportUrl });
   const subject = SUBJECTS[kind](o.number);
@@ -81,7 +85,11 @@ export function orderEmail(kind: OrderEmailKind, o: OrderEmailInput, channels: {
   return renderEmail({ subject, title: subject, brand: NO_CONTACTS_KINDS.has(kind) ? withoutContacts(marca) : marca, blocks: [
     { kind: "p", text: copy.intro },
     ...copy.before,
-    { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [{ label: "Total", value: formatBRL(o.totalCents), strong: true }] },
+    { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [...(o.discount && o.discount.cents > 0 ? [
+      { label: "Produtos", value: formatBRL(o.discount.subtotalCents) },
+      { label: o.discount.label, value: `−${formatBRL(o.discount.cents)}` },
+      ...(o.discount.shippingCents > 0 ? [{ label: "Frete", value: formatBRL(o.discount.shippingCents) }] : []),
+    ] : []), { label: "Total", value: formatBRL(o.totalCents), strong: true }] },
     ...(kind === "order_placed" ? [{ kind: "note", text: fiscalInline(channels) } as const] : []),
     ...copy.after,
   ], cta: o.follow ? { ...o.follow, label: kind === "order_placed" ? "Ver pedido e pagar" : "Ver pedido" } : undefined });
@@ -117,7 +125,7 @@ async function skippedForRemovedSubject(entityType: string, entityId: string, se
 export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const already = await db.auditLog.findFirst({ where: { entityType: "order", entityId: orderId, action: `email.sent.${kind}` } });
   if (already) return { sent: false, reason: "já enviado" };
-  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, totalCents: true, customerSnapshot: true, shippingSelected: true, pickupHandoff: { select: { collectedAt: true } }, ...FOLLOW_SELECT, items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true, productId: true } }, shipments: { select: { trackingCode: true, provider: true, serviceName: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, totalCents: true, subtotalCents: true, shippingCents: true, discountCents: true, couponCode: true, partnerName: true, partnerDiscount: true, partner: { select: { display: true } }, customerSnapshot: true, shippingSelected: true, pickupHandoff: { select: { collectedAt: true } }, ...FOLLOW_SELECT, items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true, productId: true } }, shipments: { select: { trackingCode: true, provider: true, serviceName: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
@@ -131,7 +139,7 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const content = orderEmail(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items,
     tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider, service: order.shipments[0].serviceName } : null,
     etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" || kind === "order_placed" ? await orderDispatchDays(order.shippingSelected, order.items) : null, pickup, pickupExpress, pickupCollectedLabel: order.pickupHandoff?.collectedAt ? pickupWhenLabel(order.pickupHandoff.collectedAt) : null,
-    follow: followUp(site, String(order.number), order) },
+    follow: followUp(site, String(order.number), order), discount: order.discountCents > 0 ? { label: orderDiscountLabel(order, "email"), cents: order.discountCents, subtotalCents: order.subtotalCents, shippingCents: order.shippingCents } : null },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }, buildBrand(contact));
   const sender = getEmailSender();
   try {

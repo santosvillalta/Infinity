@@ -1,8 +1,9 @@
 import NextAuth from "next-auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth.config";
 import { adminRouteDecision } from "@/modules/auth/admin-route-guard";
 import { resolveAdminSession } from "@/modules/auth/admin-sessions.service";
+import { partnerLinkRedirect } from "@/modules/partners/partner-link";
 
 const { auth } = NextAuth(authConfig);
 
@@ -17,7 +18,7 @@ const { auth } = NextAuth(authConfig);
  * B1 (R-02, R-125): toda rota protegida confere a SESSÃO DO SERVIDOR (`resolveAdminSession`). Cookie do Auth.js presente mas
  * sessão vencida/revogada/sem `sid` → login (com aviso de sessão encerrada), nunca o painel.
  */
-export default auth(async (req) => {
+const adminMiddleware = auth(async (req) => {
   const { pathname } = req.nextUrl;
   const u = req.auth?.user as { id?: string; sessionId?: string } | undefined;
   const isPublic = adminRouteDecision(pathname, false, null) === "public";
@@ -42,4 +43,22 @@ export default auth(async (req) => {
   return NextResponse.next({ request: { headers } });
 });
 
-export const config = { matcher: ["/admin/:path*"], runtime: "nodejs" };
+/**
+ * Arq 51 (docs/03-funcionalidades/LINK_PARCEIRO.md §3): página da LOJA com `?parceiro=<apelido>` → a rota do link (grava o cookie e
+ * volta à página sem o parâmetro). Só fora de `/admin`, `/api`, `/_next` e do próprio link (`partnerLinkRedirect` devolve null lá);
+ * tudo que é `/admin` segue SEMPRE pelo caminho de antes (a proteção do painel não muda).
+ */
+export default async function middleware(req: NextRequest, ev: NextFetchEvent) {
+  if (!req.nextUrl.pathname.startsWith("/admin")) {
+    const hop = partnerLinkRedirect(req.nextUrl);
+    return hop ? NextResponse.redirect(hop, 307) : NextResponse.next();
+  }
+  return (adminMiddleware as unknown as (r: NextRequest, e: NextFetchEvent) => Promise<Response>)(req, ev);
+}
+
+export const config = {
+  matcher: ["/admin/:path*",
+    // Arq 51: só páginas da loja que trazem `?parceiro=` (o resto da loja nem passa pelo middleware)
+    { source: "/((?!api|_next|admin|parceiro|fotos|uploads|feeds).*)", has: [{ type: "query", key: "parceiro" }] }],
+  runtime: "nodejs",
+};

@@ -1,0 +1,46 @@
+# Ensaio do rollback da migration 20261220100000_partners (Arq 51) — banco descartável infinity_arq51_rb_test (Postgres 16, contêiner local).
+# Roteiro: (1) estado depois do migrate deploy; (2) pedido COM marca de parceiro → o script deve RECUSAR sem mudar nada;
+#          (3) sem pedido marcado → o script remove tudo; (4) o esquema fica IGUAL ao de um banco só até a migration anterior;
+#          (5) migrate deploy de novo → a migration volta (ida e volta).
+
+## (1) depois do migrate deploy
+parceiro: rgbtech RGBTech 7d notify=true display={} cupom=PARCEIRO-RGBTECH 10% ativo=true
+colunas novas em orders: partner_discount,partner_id,partner_name
+
+## (2) um pedido com a marca do parceiro → o script deve recusar
+pedidos com marca: 1
+$ psql -f docs/rollback/20261220100000_partners.down.sql
+BEGIN
+ERROR:  rollback recusado: há pedidos com marca de parceiro (orders.partner_id). Nada foi alterado.
+CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+(saída do psql: 3)
+depois da recusa — tabela partners existe: true; linha da migration: 1; pedidos com marca: 1; cupom PARCEIRO-RGBTECH ativo: true
+
+## (3) sem pedido marcado → rollback de verdade
+BEGIN
+DO
+SELECT 1
+ALTER TABLE
+ALTER TABLE
+DROP INDEX
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+DROP TABLE
+UPDATE 1
+DELETE 1
+DELETE 1
+COMMIT
+(saída do psql: 0)
+tabela partners existe: false
+colunas partner* em orders: 0
+cupons PARCEIRO-*: 0
+linha da migration: 0
+
+## (4) esquema depois do rollback × banco só até 20261112130000_review_invites (pg_dump -s, sem as linhas \restrict aleatórias)
+IGUAIS (3556 linhas de esquema)
+
+## (5) migrate deploy de novo (ida e volta)
+Applying migration `20261220100000_partners`
+All migrations have been successfully applied.
+parceiro: rgbtech cupom=PARCEIRO-RGBTECH 10% ativo=true

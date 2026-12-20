@@ -49,7 +49,8 @@ describe("depois de aplicar ou remover, os valores voltam do servidor", () => {
     expect(service).toMatch(/const base = \{[^}]*couponProblem: cart\.couponProblem/);
     expect(page).toMatch(/couponProblem: summary\.couponProblem/);
     expect(flow).toMatch(/const couponProblem = review \? review\.couponProblem : initial\.couponProblem/);
-    expect(flow).toMatch(/const coupon = review \? review\.coupon\?\.code \?\? null : initial\.couponCode/);
+    // Arq 51: o cupom inteiro vem do servidor (revisão ou página); só o DIGITADO vai à caixa (o do parceiro chega com `code: null`)
+    expect(flow).toMatch(/const couponNow: CouponLike = review \? review\.coupon : initial\.coupon;\s*const coupon = couponNow\?\.code \?\? null;/);
   });
 });
 

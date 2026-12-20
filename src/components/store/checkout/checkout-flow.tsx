@@ -12,6 +12,8 @@ import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { CouponBox } from "@/components/store/coupon-box";
+import { PartnerNote, SavingsBadge, discountRowLabel, type CouponLike } from "@/components/store/partner/partner-ui";
+import type { CartCoupon, CartPartner } from "@/modules/cart/cart.service";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
@@ -26,7 +28,7 @@ import {
   type Address, type CheckoutStep, type Contact, type PaymentChoice,
 } from "@/modules/checkout/checkout-request";
 
-type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; couponCode: string | null; couponProblem: string | null };
+type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; coupon: CartCoupon | null; couponProblem: string | null; partner: CartPartner | null };
 type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null; pickupNotice: string | null };
 type SavedAddress = Address & { id: string };
 /** Conta logada (24B.2): só dados da própria conta para PREENCHER; nada disso define preço/frete. */
@@ -227,7 +229,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     if (!review || review.totalCents == null || sending.current || couponBusy > 0) return;
     sending.current = true;
     const expected = { totalCents: review.totalCents, shippingCents: review.shipping?.priceCents ?? 0,
-      lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) };
+      lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+      ...(review.partner ? { partnerDiscount: review.partner.applied } : {}) };   // só com parceiro: qual desconto a tela mostrou
     startSubmit(async () => {
       let r: CheckoutState | undefined;
       try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, ...(isPickupExpressOptionId(optionId) ? { pickupTermsAccepted: pickupAck } : {}), paymentMethod: submittedPaymentChoice(payMode, payment), notes, idempotencyKey, expected }); }
@@ -248,8 +251,12 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const subtotal = review?.subtotalCents ?? initial.subtotalCents;
   const discount = review?.discountCents ?? initial.discountCents;
   // a revisão mais recente manda; sem ela, o que a página recebeu do servidor (nunca as duas misturadas)
-  const coupon = review ? review.coupon?.code ?? null : initial.couponCode;
+  const couponNow: CouponLike = review ? review.coupon : initial.coupon;
+  const coupon = couponNow?.code ?? null;                     // só o cupom DIGITADO vai à caixa (Arq 51: o do parceiro não tem "Remover")
   const couponProblem = review ? review.couponProblem : initial.couponProblem;
+  const partner = review ? review.partner : initial.partner;
+  const discountLabel = discountRowLabel(couponNow);
+  const partnerSavings = couponNow?.partner && partner?.positions.checkout ? discount : 0;
   const couponBox = (<CouponBox applied={coupon} problem={couponProblem} onChanged={onCouponChanged} onBusyChange={onCouponBusy} disabled={submitting} />);
   const summary = (<div className="text-sm">
     <ul className="grid gap-3">{lines.map((l) => (<li key={l.offerId} className="flex justify-between gap-3">
@@ -258,7 +265,9 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         {changed.includes(l.offerId) && <span className="mt-0.5 block text-xs font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
       <span className="shrink-0 tabular-nums">{l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"}</span></li>))}</ul>
     <div className="mt-4 border-t border-st-line pt-3">{couponBox}</div>
-    <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? (selected ? { ...selected } : null)} total={review?.totalCents ?? null} loading={reviewing} />
+    <Values subtotal={subtotal} discount={discount} discountLabel={discountLabel} shipping={review?.shipping ?? (selected ? { ...selected } : null)} total={review?.totalCents ?? null} loading={reviewing} />
+    <SavingsBadge cents={partnerSavings} className="mt-3" />
+    {partner?.positions.checkout && <PartnerNote partner={partner} className="mt-3" />}
   </div>);
   const totalText = review?.totalCents != null ? formatBRL(review.totalCents) : formatBRL(subtotal - discount);
 
@@ -460,7 +469,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
 
         <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="text-sm font-semibold">Valores</h3>
-          <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
+          <Values subtotal={subtotal} discount={discount} discountLabel={discountLabel} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
+          <SavingsBadge cents={partnerSavings} className="mt-3" />
           {/* 2ª passada da revisão final (B-1): o frete grátis do cupom não vale nesta entrega (a combinar) — o cliente fica sabendo */}
           {/* Arq 49: no celular o resumo fica recolhido no topo — o cupom também aparece aqui, colado ao "Finalizar" (no computador está na coluna do resumo) */}
           <div className="mt-3 lg:hidden" data-testid="cupom-valores">{couponBox}</div>
@@ -527,10 +537,10 @@ function PickupExpressTerms({ closed, accepted, onAccept }: { closed: boolean; a
   </div>);
 }
 
-function Values({ subtotal, discount, coupon, shipping, total, loading, large = false }: { subtotal: number; discount: number; coupon: string | null; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; priceLabel?: string | null } | null; total: number | null; loading: boolean; large?: boolean }) {
+function Values({ subtotal, discount, discountLabel, shipping, total, loading, large = false }: { subtotal: number; discount: number; discountLabel: string; shipping: { name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; priceLabel?: string | null } | null; total: number | null; loading: boolean; large?: boolean }) {
   return (<dl className={`mt-4 grid gap-2 border-t border-st-line pt-4 ${large ? "text-[0.95rem]" : "text-sm"}`}>
     <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(subtotal)}</dd></div>
-    {discount > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto{coupon ? ` (cupom ${coupon})` : ""}</dt><dd className="tabular-nums">−{formatBRL(discount)}</dd></div>}
+    {discount > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400" data-testid="linha-desconto"><dt>{discountLabel}</dt><dd className="tabular-nums">−{formatBRL(discount)}</dd></div>}
     <div className="flex justify-between gap-3"><dt>Frete</dt><dd className={shipping ? "tabular-nums" : "text-st-muted"}>{shipping ? shippingPriceLabel(shipping) : "a calcular"}</dd></div>
     <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3" aria-live="polite">
       <dt className="font-semibold">Total</dt>

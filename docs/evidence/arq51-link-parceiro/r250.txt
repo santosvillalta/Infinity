@@ -1,0 +1,38 @@
+# Correcoes da revisao r250: testes novos ANTES da correcao (codigo bae1f768). Esperado: FALHAM.
+
+## Unidade
+      Tests  17 failed | 66 passed (83)
+ FAIL  src/components/store/partner/__tests__/partner-ui.test.ts > r250: o aviso não promete o que o checkout desmente > B-2: a página do produto só promete o preço do parceiro quando nenhum cupom digitado está no lugar
+ FAIL  src/components/store/partner/__tests__/partner-ui.test.ts > r250: o aviso não promete o que o checkout desmente > B-9: um botão só, e o aria-controls aponta para um id que existe (o foco é provado no E2E)
+ FAIL  src/components/store/partner/__tests__/partner-ui.test.ts > r250: o aviso não promete o que o checkout desmente > M-2: a faixa usa o mesmo cuidado
+ FAIL  src/components/store/partner/__tests__/partner-ui.test.ts > r250: o aviso não promete o que o checkout desmente > M-2: cupom de frete grátis no carrinho (frete ainda desconhecido) → diz que o checkout decide, nunca 'está valendo'
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > cupom com desconto em dinheiro, mesmo menor, não depende do frete e vence
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > frete ainda desconhecido (carrinho) → o digitado segue aplicado, marcado como 'depende do frete'
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > frete cotado → o cupom zera o frete e vale no lugar (regra do dono: o digitado que tem efeito vence)
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > frete free → vale o parceiro (R$ 20,00), e o motivo volta (already_free)
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > frete not_quoted → vale o parceiro (R$ 20,00), e o motivo volta (not_quoted)
+ FAIL  src/modules/coupons/__tests__/free-shipping-vs-partner.test.ts > frete grátis digitado × desconto do parceiro > sem parceiro nada muda: o frete grátis continua 'aplicado' e quem decide o frete é a regra de sempre (R-148)
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > r250 M-2: cupom de frete grátis no lugar → fala em frete grátis, sem afirmar um 'outro desconto' que não existe
+ FAIL  src/modules/partners/__tests__/partner-link.test.ts > r250 B-4: link de anúncio (longo) não perde a página nem a campanha > acima de 576 caracteres com utm, fbclid e gclid: volta para a MESMA página com a campanha inteira
+ FAIL  src/modules/partners/__tests__/partner-link.test.ts > r250 B-4: link de anúncio (longo) não perde a página nem a campanha > longo demais para o cabeçalho do redirecionamento: perde só os parâmetros, nunca a página
+ FAIL  src/modules/partners/__tests__/partner-until.test.ts > validade mostrada na faixa = o que acabar primeiro > o parceiro termina DEPOIS do clique: vale o clique, só com o dia
+ FAIL  src/modules/partners/__tests__/partner-until.test.ts > validade mostrada na faixa = o que acabar primeiro > o parceiro termina antes do clique: vale o fim do parceiro; meia-noite (exclusiva) → o último dia é o ANTERIOR
+ FAIL  src/modules/partners/__tests__/partner-until.test.ts > validade mostrada na faixa = o que acabar primeiro > o parceiro termina no meio do dia: a hora aparece (só o dia prometeria horas que não valem)
+ FAIL  src/modules/partners/__tests__/partner-until.test.ts > validade mostrada na faixa = o que acabar primeiro > sem data de fim: a validade do clique (7 dias)
+ Test Files  5 failed | 6 passed (11)
+
+## Banco _test (Postgres 16)
+ Test Files  1 failed (1)
+      Tests  7 failed | 4 passed (11)
+
+# Os que ja passavam antes sao cobertura que faltava (B-11): partner-route, middleware-parceiro e as 3 corridas no Postgres.
+# Prova de que a corrida mede algo: sem o .sort() das travas em resolveOrderDiscount, o teste '25 vezes' FALHA (1 failed).
+
+# DEPOIS da correcao, no codigo final
+## Banco _test: 12 arquivos (cupom, carrinho, checkout, frete, parceiro)
+ Test Files  12 passed (12)
+      Tests  154 passed (154)
+## E2E (next dev local): link-parceiro.spec.ts 6 passed; cupom-checkout.spec.ts 3 passed (o 1o teste falhou na primeira rodada, com o servidor ainda compilando, e passou na repeticao)
+## Unidade (src + config, sem banco)
+ Test Files  210 passed (210)
+      Tests  2175 passed | 102 skipped (2277)

@@ -1,0 +1,86 @@
+Arq 51 — vale o MAIOR desconto (decisão do dono, 20/12/2026), N-1 e N-2 da r250-b
+Regra: docs/03-funcionalidades/LINK_PARCEIRO.md §13. Banco descartável (Postgres 16 em contêiner), dados de teste.
+
+== ANTES (testes novos sobre o código de a4037ebc) ==
+Unidade:
+ Test Files  6 failed | 7 passed (13)
+      Tests  23 failed | 85 passed (108)
+Banco (tests/db/arq51-maior-desconto.test.ts):
+ Test Files  1 failed (1)
+      Tests  21 failed | 1 passed (22)
+O que passou no banco é "sem parceiro nada muda", como esperado.
+Ressalva: parte dos testes "o vencedor muda entre a revisão e o Finalizar" falhou antes só porque o campo expected.partnerDiscount ainda não
+existia (o formulário é estrito). A prova de que eles pegam o defeito está nas MUTAÇÕES abaixo, feitas com o campo já existente.
+
+== DEPOIS ==
+Banco — 23 arquivos (cupom, carrinho, checkout, Checkout Pro, frete, parceiro):
+ Test Files  23 passed (23)
+      Tests  350 passed (350)
+Unidade — suíte completa:
+ Test Files  211 passed (211)
+      Tests  2193 passed | 102 skipped (2295)
+Ponta a ponta (link-parceiro + cupom-checkout, computador e celular):
+  ok 1 tests/e2e/cupom-checkout.spec.ts:55:7 › Arq 49 — cupom no checkout (computador) › inválido (frase do carrinho) → aplica → total da revisão muda, nada preenchido se perde → finaliza → pedido com o MESMO total (30.6s)
+  ok 2 tests/e2e/cupom-checkout.spec.ts:84:7 › Arq 49 — cupom no checkout (computador) › aplicado na etapa 1 (sem entrega ainda) o resumo já mostra o desconto; remover na revisão volta ao total cheio e o pedido sai sem desconto (1
+  ok 3 tests/e2e/cupom-checkout.spec.ts:111:7 › Arq 49 — cupom no checkout (celular, só teclado) › nos Valores da revisão, colado ao Finalizar: abre e aplica pelo teclado; total muda; 390 px sem rolagem lateral (10.0s)
+  ok 4 tests/e2e/link-parceiro.spec.ts:21:7 › Arq 51 — link de parceiro (computador) › link → faixa → produto (preço público igual) → carrinho com desconto → checkout → pedido marcado (15.9s)
+  ok 5 tests/e2e/link-parceiro.spec.ts:64:7 › Arq 51 — link de parceiro (computador) › ?parceiro= em qualquer página leva ao mesmo desconto; apelido que não existe → nada, sem erro (8.7s)
+  ok 6 tests/e2e/link-parceiro.spec.ts:75:7 › Arq 51 — link de parceiro (computador) › cookie adulterado → sem faixa e sem desconto (6.8s)
+  ok 7 tests/e2e/link-parceiro.spec.ts:87:7 › dono, 20/12: vale o MAIOR desconto entre o cupom digitado e o do parceiro › cupom de 15% vence os 10% da RGBTech; cupom de 5% perde, a tela explica e o pedido sai com o desconto do par
+  ok 8 tests/e2e/link-parceiro.spec.ts:134:7 › Arq 51 — link de parceiro (celular) › a faixa fica acima do cabeçalho, no fluxo, recolhe pelo botão e não cria rolagem lateral (3.1s)
+  ok 9 tests/e2e/link-parceiro.spec.ts:145:7 › Arq 51 — link de parceiro (celular) › r250 B-9: pelo teclado, recolher e mostrar mantêm o foco no botão, e o aria-controls sempre existe (2.9s)
+  ok 10 tests/e2e/link-parceiro.spec.ts:156:7 › Arq 51 — link de parceiro (celular) › r250 B-2 e M-2: cupom de frete grátis → o produto não promete o preço do parceiro, o carrinho não promete, e na retirada (já grátis) vale o parc
+  10 passed (2.3m)
+Antes desta, uma rodada reprovou 9 de 10: o servidor de desenvolvimento tinha caído por falta de memória no PC (página de erro do Next
+"Jest worker encountered 2 child process exceptions"), inclusive nos testes de cupom sem parceiro. Com o servidor reiniciado, sem mudar o
+código, passaram os 10.
+
+== MUTAÇÕES (cada uma quebra o código de propósito; os testes têm de falhar; código restaurado depois) ==
+## MUTACAO: regra antiga (o digitado vence sempre)
+      Tests  24 failed | 14 passed (38)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > o que não muda > propriedade: com parceiro, o cliente nunca economiza menos do que com qualquer um dos dois sozinho
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: frete grátis contra o frete cotado > frete de 1 centavos → vale PARCEIRO-X
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: frete grátis contra o frete cotado > frete de 1999 centavos → vale PARCEIRO-X
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: frete grátis contra o frete cotado > frete de 2000 centavos → vale PARCEIRO-X
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > FIXO19 é menor → vale o parceiro, e o cupom que perdeu volta com o quanto daria
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > FIXO20 é igual → empate fica com o parceiro (o cupom do cliente não é gasto)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > PCT10 é igual → empate fica com o parceiro (o cupom do cliente não é gasto)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > PCT5 é menor → vale o parceiro, e o cupom que perdeu volta com o quanto daria
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > frete igual → vale o parceiro, o frete é cobrado e o cupom não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > frete menor → vale o parceiro, o frete é cobrado e o cupom não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > FIXOIGUAL (igual) → vale o parceiro e o cupom do cliente não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > FIXOMENOR (menor) → vale o parceiro, e a tela explica
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > PCT10 (igual) → vale o parceiro e o cupom do cliente não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > PCT5 (menor) → vale o parceiro, e a tela explica
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > carrinho, revisão e pedido escolhem o mesmo desconto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > limites de uso: só o vencedor conta > maxUses = 1: perdendo, a vaga continua livre para outro cliente; depois de usada, vale só o parceiro
+ FAIL  tests/db/arq51-maior-desconto.test.ts > limites de uso: só o vencedor conta > maxUsesPerCustomer = 1: perdeu para o parceiro → o cliente ainda pode usar o cupom depois
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > EMPATE e o parceiro é pausado: mesmo total, mas gastaria o cupom que a tela disse qu
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o % do parceiro cai e o cupom passa a ganhar
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o % do parceiro sobe e ele passa a ganhar
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o frete cai e o parceiro passa a ganhar
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o frete sobe e o cupom passa a ganhar
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o parceiro é pausado e sobra o cupom menor
+ FAIL  tests/db/arq51-maior-desconto.test.ts > pedido mínimo e parceiro ausente > o desconto maior leva abaixo do mínimo, o menor não levaria → carrinho, revisão e pedido recusam IGUAL (ponto em aberto, �
+## MUTACAO: empate gasta o cupom do cliente
+      Tests  7 failed | 31 passed (38)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: frete grátis contra o frete cotado > frete de 2000 centavos → vale PARCEIRO-X
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > FIXO20 é igual → empate fica com o parceiro (o cupom do cliente não é gasto)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: percentual e fixo > PCT10 é igual → empate fica com o parceiro (o cupom do cliente não é gasto)
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > frete igual → vale o parceiro, o frete é cobrado e o cupom não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > FIXOIGUAL (igual) → vale o parceiro e o cupom do cliente não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom em dinheiro ou percentual × parceiro de 10% > PCT10 (igual) → vale o parceiro e o cupom do cliente não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > EMPATE e o parceiro é pausado: mesmo total, mas gastaria o cupom que a tela disse qu
+## MUTACAO: sem conferir quem venceu (expected.partnerDiscount)
+      Tests  1 failed | 37 passed (38)
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > EMPATE e o parceiro é pausado: mesmo total, mas gastaria o cupom que a tela disse qu
+## MUTACAO: frete cotado a zero nao tratado
+      Tests  2 failed | 36 passed (38)
+ FAIL  src/modules/coupons/__tests__/biggest-discount.test.ts > vale o maior desconto: frete grátis contra o frete cotado > N-1: frete cotado a R$ 0,00 → não há o que zerar, valem os 10%
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > N-1: frete cotado a R$ 0,00 → o cupom não muda nada e não tira os 10%
+## MUTACAO: revisao sem a entrega
+      Tests  4 failed | 34 passed (38)
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > N-1: frete cotado a R$ 0,00 → o cupom não muda nada e não tira os 10%
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > frete igual → vale o parceiro, o frete é cobrado e o cupom não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > cupom de frete grátis × parceiro: compara com o frete cotado > frete menor → vale o parceiro, o frete é cobrado e o cupom não é gasto
+ FAIL  tests/db/arq51-maior-desconto.test.ts > o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gravado > o frete sobe e o cupom passa a ganhar

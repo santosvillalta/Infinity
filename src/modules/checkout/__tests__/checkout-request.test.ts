@@ -64,4 +64,11 @@ describe("24B.1 — fronteira do checkout", () => {
   it("destaca só itens cujo preço (vindo do servidor) mudou", () => {
     expect(changedPriceOfferIds([{ offerId: "a", unitPriceCents: 100 }, { offerId: "b", unitPriceCents: 50 }], [{ offerId: "a", unitPriceCents: 120 }, { offerId: "b", unitPriceCents: 50 }, { offerId: "c", unitPriceCents: 1 }])).toEqual(["a"]);
   });
+
+  it("dono 20/12 (maior desconto): a tela pode dizer se o desconto revisado era o do parceiro; sem parceiro o campo nem vai", () => {
+    const r = checkoutRequestSchema.parse({ ...valid, expected: { ...valid.expected, partnerDiscount: true } });
+    expect(toCheckoutInput(r).expected).toMatchObject({ partnerDiscount: true });
+    expect(checkoutRequestSchema.safeParse({ ...valid, expected: { ...valid.expected, partnerDiscount: "sim" } }).success).toBe(false);
+    expect(checkoutRequestSchema.safeParse(valid).success).toBe(true);
+  });
 });

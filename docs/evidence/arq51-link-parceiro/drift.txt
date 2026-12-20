@@ -1,0 +1,4 @@
+# Drift: prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma (shadow DB descartável).
+# As diferenças que existem são ANTIGAS da main (defaults gen_random_uuid() e nomes de FK/índice das migrations escritas à mão),
+# iguais antes desta branch. Linhas que citam as tabelas/colunas deste PR (partners, partner_*):
+0

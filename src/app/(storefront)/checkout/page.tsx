@@ -11,6 +11,7 @@ import { TrackEvent } from "@/components/store/track-event";
 import { CheckoutFlow } from "@/components/store/checkout/checkout-flow";
 import { ScrollToTop } from "@/components/store/checkout/scroll-to-top";
 import { currentCustomer } from "@/lib/customer-session";
+import { currentPartner } from "@/modules/partners/partner.session";
 import { listCustomerAddresses } from "@/modules/customers/customer-account.service";
 import { BUY_NOW_OTHERS_NOTICE, buyNowQuantityNotice, showBuyNowOthersNotice } from "@/modules/cart/buy-now";
 
@@ -26,7 +27,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const token = await readCartToken();
   const { cep, via, item, antes } = await searchParams;
   // R-146: o desconto mostrado é o do cliente NA SESSÃO (o mesmo que o pedido vai aplicar)
-  const summary = token ? await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, null) : null;
+  const summary = token ? await getCheckoutSummary(token, (await currentCustomer())?.id ?? null, null, await currentPartner()) : null;
   if (!summary || summary.empty) return (<div className="mx-auto max-w-lg py-12 text-center sm:py-16">
     <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-st-soft"><ShoppingBag className="h-6 w-6" /></span>
     <h1 className="mt-5 text-2xl font-semibold tracking-tight">Seu carrinho está vazio.</h1>
@@ -36,7 +37,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <h1 className="text-2xl font-semibold tracking-tight">Revise seu carrinho</h1>
     <p className="mt-2 text-st-muted">Alguns itens mudaram desde que foram adicionados. Ajuste no carrinho para continuar.</p>
     <ul className="mt-4 grid gap-2">{summary.issues.map((i) => <li key={i} className="flex gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{i}</li>)}
-      {summary.issues.length === 0 && summary.subtotalCents < summary.minOrderCents && <li className="rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido ainda não atingiu o valor mínimo.</li>}</ul>
+      {summary.issues.length === 0 && summary.belowMinOrder && <li className="rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido ainda não atingiu o valor mínimo{summary.discountCents > 0 ? " (conta o valor dos produtos já com o desconto)" : ""}.</li>}</ul>
     <Link href="/carrinho" className="st-btn st-btn-primary mt-6 min-h-12"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar ao carrinho</Link></div>);
 
   const [contact, me] = await Promise.all([storeContact(), currentCustomer()]);
@@ -59,7 +60,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     {qtyNotice && <p role="status" data-testid="aviso-quantidade-trocada" className="mb-5 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
       <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>{qtyNotice}</span></p>}
     <CheckoutFlow
-      initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, couponCode: summary.coupon?.code ?? null, couponProblem: summary.couponProblem }}
+      initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, coupon: summary.coupon, couponProblem: summary.couponProblem, partner: summary.partner }}
       initialZip={cep && /^\d{5}-?\d{3}$/.test(cep) ? cep : ""}
       gatewayReady={gatewayReady} checkoutPro={checkoutPro} whatsappUrl={contact.whatsappUrl} reservationMinutes={checkoutConfig.reservationTtlMinutes} account={account} />
   </div>);
