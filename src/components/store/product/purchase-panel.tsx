@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
-import { formatBRL } from "@/lib/money";
+import { formatBRL, percentOf } from "@/lib/money";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
@@ -29,6 +29,8 @@ type Props = {
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço reservado na caixa de compra, logo abaixo do frete: selo "Retirada expressa em SP" do plano #205 (hoje vazio) */
   shippingBadge?: React.ReactNode;
+  /** Arq 51: parceiro do link (cookie válido, parceiro ativo) — só a linha informativa abaixo do preço; o preço principal não muda */
+  partner?: { name: string; percent: number } | null;
 };
 
 /** "Tire sua dúvida sobre este produto" (PR 1): conversa particular do Atendimento ligada ao produto — com e sem compra possível. */
@@ -47,7 +49,7 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
-export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge }: Props) {
+export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge, partner = null }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
   const offer = offers.find((o) => o.id === offerId);
@@ -147,6 +149,9 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       <p className="mt-2 text-sm text-st-muted">
         {[price && qty > 1 && isPack ? `${formatBRL(price.unitPriceCents)} por pacote` : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
       </p>
+      {/* Arq 51 (LINK_PARCEIRO.md §4): estimativa com o MESMO `percentOf` do motor, sobre o preço mostrado; o desconto de verdade é do carrinho (servidor) */}
+      {partner && !demo && shown != null && <p className="mt-2 inline-flex flex-wrap items-baseline gap-x-1.5 rounded-xl bg-green-50 px-3 py-1.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200" data-testid="preco-parceiro">
+        Com seu desconto {partner.name}: <b className="tabular-nums">{formatBRL(shown - percentOf(shown, partner.percent))}</b> no carrinho</p>}
       {priceError && <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{priceError}</p>}
     </div>
 

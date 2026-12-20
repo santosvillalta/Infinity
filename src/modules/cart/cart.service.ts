@@ -5,7 +5,9 @@
  *    disponibilidade são SEMPRE recalculados aqui (`getCart`), a cada leitura;
  *  - nenhuma reserva física de estoque: o carrinho só consulta disponibilidade. Reserva é do checkout (Etapa 12);
  *  - item que deixa de ser comprável NUNCA é removido em silêncio: ganha `problems[]` com motivo e sugestão;
- *  - cupom é desconto de PEDIDO (R11), validado no servidor a cada leitura.
+ *  - cupom é desconto de PEDIDO (R11), validado no servidor a cada leitura;
+ *  - Arq 51: o desconto do PARCEIRO (link) é o cupom do parceiro, pelo MESMO motor (`resolveOrderDiscount`): vale quando não há cupom
+ *    digitado que valha. O parceiro vem do cookie, conferido por quem chama (`currentPartner`), nunca do formulário.
  */
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
@@ -13,7 +15,9 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
-import { validateCoupon } from "@/modules/coupons/coupons.service";
+import { resolveOrderDiscount, validateCoupon } from "@/modules/coupons/coupons.service";
+import type { PartnerContext } from "@/modules/partners/partners.service";
+import type { PartnerPositions } from "@/modules/partners/partner-display";
 import { getSellableStock } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity, publicStockView, showStockNumber, SHORTAGE_NO_NUMBER } from "@/modules/catalog/offer-availability";
 import { getStockDisplayThreshold } from "@/modules/store-settings/store-settings.service";
@@ -40,11 +44,17 @@ export type CartLine = {
   /** Apresentação (24B.1): `quantity` conta ofertas — pacotes quando packQty > 1; unidades físicas = quantity × packQty. */
   packQty: number; baseUnit: { one: string; many: string };
 };
+/** Desconto do pedido que está valendo. `code` = o cupom DIGITADO; no desconto do parceiro é null (o código interno não sai do servidor). */
+export type CartCoupon = { code: string | null; discountCents: number; freeShipping: boolean; partner: { name: string; percent: number } | null };
+/** Arq 51: o parceiro do clique (ativo). `applied`: o desconto do pedido é o dele; `overriddenBy`: o cupom digitado que vale no lugar. */
+export type CartPartner = { name: string; percent: number; expiresAt: string; applied: boolean; overriddenBy: string | null; positions: PartnerPositions };
 export type CartView = {
   token: string; customerId: string | null; lines: CartLine[]; itemCount: number;
   subtotalCents: number; discountCents: number; totalCents: number;
-  coupon: { code: string; discountCents: number; freeShipping: boolean } | null; couponProblem: string | null;
+  coupon: CartCoupon | null; couponProblem: string | null; partner: CartPartner | null;
   problems: CartProblem[]; checkoutReady: boolean; minOrderCents: number;
+  /** Abaixo do pedido mínimo pela MESMA conta do pedido (produtos − desconto; `placeOrder`). */
+  belowMinOrder: boolean;
 };
 
 const quantitySchema = z.number().int().positive().max(quantityLimits.maxPerLine);
@@ -63,10 +73,10 @@ async function findOrCreate(token: string, customerId: string | null, tx: Tx | D
 }
 
 /** Sessão inválida/expirada nunca quebra a loja: devolve um carrinho vazio com o mesmo token. */
-export async function getCart(token: string, customerId: string | null = null): Promise<CartView> {
+export async function getCart(token: string, customerId: string | null = null, partner: PartnerContext | null = null): Promise<CartView> {
   const cart = await db.cart.findUnique({ where: { sessionToken: token }, include: { items: { include: { offer: { include: { product: { include: { images: { where: { isPrimary: true }, take: 1 } } } } } } } } });
   const minOrderCents = await getSetting<number>("checkout.min_order_cents", checkoutConfig.minOrderCentsFallback);
-  if (!cart || cart.expiresAt < new Date()) return { token, customerId, lines: [], itemCount: 0, subtotalCents: 0, discountCents: 0, totalCents: 0, coupon: null, couponProblem: null, problems: [], checkoutReady: false, minOrderCents };
+  if (!cart || cart.expiresAt < new Date()) return { token, customerId, lines: [], itemCount: 0, subtotalCents: 0, discountCents: 0, totalCents: 0, coupon: null, couponProblem: null, partner: partner ? { name: partner.name, percent: partner.percent, expiresAt: partner.expiresAt.toISOString(), applied: false, overriddenBy: null, positions: partner.positions } : null, problems: [], checkoutReady: false, minOrderCents, belowMinOrder: false };
 
   const lines: CartLine[] = [];
   const displayThreshold = await getStockDisplayThreshold();
@@ -127,17 +137,20 @@ export async function getCart(token: string, customerId: string | null = null): 
   }
 
   const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
-  let coupon: CartView["coupon"] = null; let couponProblem: string | null = null;
-  if (cart.couponCode) {
-    // R-146: o cliente do cupom é quem está NA SESSÃO — o `cart.customerId` pode ser de uma sessão que já saiu
-    const r = await validateCoupon(cart.couponCode, subtotalCents, customerId);
-    if (r.valid) coupon = { code: r.code, discountCents: r.discountCents, freeShipping: r.freeShipping };
-    else couponProblem = r.reason;
-  }
+  // R-146: o cliente do cupom é quem está NA SESSÃO — o `cart.customerId` pode ser de uma sessão que já saiu. Arq 51: a regra ÚNICA de
+  // qual desconto vale (digitado → parceiro), a mesma da revisão e do pedido
+  const d = await resolveOrderDiscount({ typedCode: cart.couponCode, partner: partner ? { id: partner.id, couponCode: partner.couponCode } : null, subtotalCents, customerId });
+  const coupon: CartCoupon | null = d.applied ? { code: d.applied.partner ? null : d.applied.code, discountCents: d.applied.discountCents, freeShipping: d.applied.freeShipping,
+    partner: d.applied.partner && partner ? { name: partner.name, percent: partner.percent } : null } : null;
+  const couponProblem = d.typedProblem;
+  const partnerView: CartPartner | null = partner && d.partnerActive ? { name: partner.name, percent: partner.percent, expiresAt: partner.expiresAt.toISOString(),
+    applied: !!d.applied?.partner, overriddenBy: d.applied && !d.applied.partner ? d.applied.code : null, positions: partner.positions } : null;
   const discountCents = coupon?.discountCents ?? 0;
   const blocking = lines.flatMap((l) => l.problems);
-  const checkoutReady = lines.length > 0 && blocking.length === 0 && subtotalCents >= minOrderCents;
-  return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, problems: blocking, checkoutReady, minOrderCents };
+  // Arq 51: pedido mínimo pela MESMA conta do `placeOrder` (produtos − desconto). Antes o carrinho deixava seguir e o pedido recusava
+  const belowMinOrder = subtotalCents - discountCents < minOrderCents;
+  const checkoutReady = lines.length > 0 && blocking.length === 0 && !belowMinOrder;
+  return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, partner: partnerView, problems: blocking, checkoutReady, minOrderCents, belowMinOrder };
 }
 
 /** Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje. */

@@ -4,6 +4,7 @@
  * Nunca sai daqui: custo, margem, tarifa, notas internas, ids de canal/gateway, estoque, dados de outros clientes.
  */
 import { z } from "zod";
+import { orderDiscountLabel } from "@/modules/partners/partner-rules";
 import { db } from "@/lib/db";
 import { customerAccount } from "@config/customer-account";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -27,7 +28,7 @@ import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
 
 const ORDER_SELECT = {
   id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, placedWithoutAccount: true,
-  subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
+  subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, partnerName: true, partnerDiscount: true, partner: { select: { display: true } }, shippingSelected: true,
   // foto ATUAL do produto (mesma regra do painel, `order-thumbs`); nenhum CAMPO de id (produto/imagem) é lido nem sai no DTO —
   // a URL é a pública da vitrine (`/uploads/products/<produto>/<arquivo>`), a mesma que qualquer visitante já vê
   items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true,
@@ -134,7 +135,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
     ...toSummary(o), id: o.id,
     items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
     moreItems: 0,
-    values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, shippingLabel: sel.priceLabel ?? null, totalCents: o.totalCents },
+    values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, discountLabel: orderDiscountLabel(o), shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, shippingLabel: sel.priceLabel ?? null, totalCents: o.totalCents },
     shippingMethod: sel.displayName ?? null,
     address: hide ? null : { recipient: a.recipient ?? "", street: a.street ?? "", number: a.number ?? "", complement: a.complement ?? null, district: a.district ?? "", city: a.city ?? "", state: a.state ?? "", zip: a.zip ?? "" },
     steps: steps(v), timeline: timeline(v), notes: hide ? null : o.notesCustomer, nextInfo: nextInfo(v), orderStatus: o.status,

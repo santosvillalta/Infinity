@@ -22,6 +22,8 @@ import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
 import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
+import { currentPartner } from "@/modules/partners/partner.session";
+import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
 
 /** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Trabalhos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
 const FOOTER_GROUPS = [
@@ -34,8 +36,10 @@ const FOOTER_GROUPS = [
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const token = await readCartToken();
-  const cart = token ? await getCart(token) : null;
-  const [organization, contact, categories, customer] = await Promise.all([organizationJsonLd(), storeContact(), navCategories(), currentCustomer()]);
+  // Arq 51: o parceiro do link (cookie conferido) e o cliente da sessão — o carrinho daqui diz se um cupom digitado vale no lugar do desconto
+  const [customer, partner] = await Promise.all([currentCustomer(), currentPartner()]);
+  const cart = token ? await getCart(token, customer?.id ?? null, partner) : null;
+  const [organization, contact, categories] = await Promise.all([organizationJsonLd(), storeContact(), navCategories()]);
   const pickupOn = await pickupExpressPublic().catch(() => false);   // configuração fora do ar não derruba a loja: a faixa só não aparece
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
   // LGPD parte 1 (R-08 §12, D-7): a faixa discreta de estatística só aparece na 1ª visita — sem escolha feita e sem Sec-GPC/DNT (que já recusam)
@@ -51,6 +55,8 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
+      {partner?.positions.topo && <PartnerWelcome name={partner.name} percent={partner.percent} overriddenBy={cart?.partner?.overriddenBy ?? null} storageKey={`parceiro-recolhido:${partner.slug}:${partner.expiresAt.getTime()}`}
+        untilLabel={partner.expiresAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} />}
       {pickupOn && <PickupStrip />}
       <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
       <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>

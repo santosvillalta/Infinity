@@ -9,6 +9,7 @@ import { ArrowRight, CheckCircle2, Clock, Mail, UserRound } from "lucide-react";
 import { currentCustomer } from "@/lib/customer-session";
 import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
+import { orderDiscountLabel } from "@/modules/partners/partner-rules";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { getPublicPaymentState, directChargeReady } from "@/modules/payments/payments.service";
 import { PaymentBox } from "@/components/store/payment-box";
@@ -95,7 +96,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
       <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4">
         <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(order.subtotalCents)}</dd></div>
-        {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {order.couponCode})</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
+        {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>{orderDiscountLabel(order)}</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
         <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus, priceLabel: shipping.priceLabel }) : formatBRL(order.shippingCents)}</dd></div>
         {/* R-183: o prazo prometido na revisão (despacho + transporte), gravado no pedido; pedido antigo sem despacho não mostra linha nova */}
         {/* B6/B8 da revisão do #190: só enquanto o prazo ainda corre (enviado → só o transporte; entregue/cancelado/estornado → nada); `div`, não `p`, dentro do `dl` */}

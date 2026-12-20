@@ -1,0 +1,169 @@
+# Link de parceiro — desconto automático e marca de origem (Arq 51, R-221)
+
+> [Índice da documentação](../README.md) › Funcionalidades
+>
+> Escrito ANTES do código (regra "Segurança e dinheiro vêm antes de prazo", `CLAUDE.md`). Toca checkout, desconto, pedido, migration,
+> painel e e-mail: **risco ALTO**. Revisão independente Opus com `infinity-reviewer` + `infinity-financial-review` antes do merge.
+
+## 1. O que o dono pediu (19/12/2026)
+
+"Estou com uma parceria com a RGBTech e quero que, a partir de um link que ela mande, um desconto seja aplicado para o cliente
+diretamente na hora da compra, sem precisar aplicar cupom, mas que, se a venda for feita pelo link, eu saiba da mesma forma que a venda
+veio de um cliente RGBTech." E: "quero que de alguma forma o site mostre pra pessoa que eu sei que ela veio pelo link e que ela está
+recebendo um desconto e que esse desconto fique claro".
+
+Decisões do dono: **10%**, em **todos os produtos** (o frete não muda), o clique vale **7 dias** no mesmo aparelho, aviso **no painel e
+por e-mail** a cada venda **paga** do parceiro, parceiros **cadastráveis** no painel (pensando no white-label).
+
+Pedido seguinte do dono (20/12): "deixa isso de alguma maneira modular, para que eu consiga reaproveitar [...] ativar, desativar, escolher as
+posições dos banners, o que vai estar escrito, cor, porcentagem de desconto, tudo". **Nada da RGBTech fica no código**: ela é só a primeira
+linha da tabela `partners`. Dividido em 2 PRs (§10).
+
+## 2. Desenho — uma fonte de verdade para o desconto
+
+- **O parceiro é um cadastro** (`partners`): nome, apelido do link (`rgbtech`), dias de validade do clique, aviso por e-mail (liga/desliga
+  + endereço; vazio = o e-mail de avisos da loja), **onde aparece** (`display`, §4) e **um cupom próprio** (`partners.coupon_id`, único).
+  O **%, o ativo/pausado e as datas de início/fim moram no cupom** (tipo `percent`, sem limites de uso): não existem dois lugares com o
+  mesmo número, e as datas usam as MESMAS regras do motor (`validateCoupon`) — a faixa e o link seguem a mesma régua
+  (`partners.service.activeBySlug`). O cupom do parceiro é escrito só por
+  `coupons-admin.service.ts` (a regra "um só escritor de cupom", teste `coupons-single-writer`), com os mesmos tetos (1% a 50%).
+- **O desconto é o motor R11 de sempre** (`validateCoupon`): o carrinho, a revisão e o pedido chamam a MESMA função nova
+  `resolveOrderDiscount` (em `coupons.service.ts`), que decide qual cupom vale. Ordem: (1) o cupom **digitado** pelo cliente, se valer;
+  (2) senão, o cupom do **parceiro** do cookie. Um desconto por pedido. Nenhuma conta de desconto nova.
+- **O cupom do parceiro não pode ser digitado**: `validateCoupon` recusa, com a frase única do R-149 ("Cupom inválido ou indisponível."),
+  um cupom de parceiro que não chegou pelo cookie daquele parceiro. O código interno (`PARCEIRO-…`) nunca vai ao navegador.
+- **No pedido** (`placeOrder`, na transação, sob a trava): trava o cupom digitado e o do parceiro em ordem fixa, pelo código (R-147), valida os
+  dois e grava a **marca de origem congelada**: `orders.partner_id`, `orders.partner_name` (foto do nome) e `orders.partner_discount`
+  (o desconto do pedido foi o do parceiro). Com cupom digitado valendo, a marca continua e `partner_discount = false`.
+- **Valor cobrado** continua vindo só de `order.totalCents` → Mercado Pago. `compareWithExpected` recusa o pedido se o desconto mudou
+  entre a revisão e o "Finalizar" (parceiro pausado, clique vencido, % alterado).
+
+## 3. Link e cookie
+
+- `https://infinityled.com.br/parceiro/rgbtech` (rota `src/app/parceiro/[slug]/route.ts`): parceiro ativo → grava o cookie e leva à
+  home (ou a `?para=/caminho` interno, conferido contra open redirect). Apelido inválido ou parceiro pausado → leva ao mesmo destino,
+  **sem cookie e sem erro**. Resposta `no-store` e `X-Robots-Tag: noindex`.
+- `?parceiro=rgbtech` em qualquer página da loja: o `middleware` (mesmo arquivo do painel; o ramo do parceiro roda ANTES e só para
+  caminhos fora de `/admin`, `/api`, `/_next`, `/parceiro`) redireciona para `/parceiro/rgbtech?para=<a página sem o parâmetro>`.
+- Cookie `infinity_parceiro`: `httpOnly`, `Secure` (produção), `SameSite=Lax`, `path=/`, validade = dias do cadastro. Valor
+  `apelido.expira.assinatura` (HMAC-SHA256 com o segredo do servidor, rótulo `partner|`). **Só o apelido e a data**: nenhum dado pessoal.
+  Assinado para que ninguém estique a validade à mão. Cookie forjado, adulterado ou vencido = ignorado (sem desconto, sem marca).
+- Política de privacidade: a página `/institucional/privacidade` ganha um quadro fixo (do código, com o nome do cookie e o teto de dias de
+  `config/partners.ts`) explicando o `infinity_parceiro` — necessário para o desconto, sem dado pessoal, sem publicidade. O texto da
+  política em si é do dono (Painel › Empresa) e não é alterado.
+
+## 4. O que o cliente vê (só com o cookie válido e o parceiro ativo)
+
+- **Faixa de boas-vindas** no topo de todas as páginas, no fluxo da página (não é fixa: não cobre cabeçalho, botões nem a caixa de compra
+  — #245/#247): "Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos, aplicado automaticamente no carrinho. Válido
+  até DD/MM." Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom valendo: "Seu cupom X está
+  valendo no lugar do desconto RGBTech." Texto do cadastro (nome, %, data do cookie).
+- **Página do produto**, abaixo do preço cheio: "Com seu desconto RGBTech: R$ X no carrinho" (estimativa com o MESMO `percentOf` do
+  motor, sobre o preço mostrado). O preço principal, o JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
+  análise; o robô do Google nunca tem o cookie).
+- **Carrinho e checkout**: linha verde "Desconto parceiro RGBTech (10%) −R$ X" e selo "Você economiza R$ X". A caixa de cupom continua
+  (para digitar outro cupom, que vale no lugar — avisado).
+- **E-mail de pedido recebido/pago e página do pedido**: "Desconto parceiro RGBTech: −R$ X".
+- Leitor de tela: a faixa é uma região rotulada; a linha do desconto faz parte do resumo (`dl`); o selo tem texto, não só cor.
+- **Posições** (`partners.display.positions`, uma caixa por posição no painel): topo, produto, carrinho, checkout, e-mail, pedido. Só
+  APARÊNCIA: desligar esconde o aviso daquele lugar; o valor do desconto e o total continuam aparecendo (o cliente vê o que paga). No
+  e-mail e no pedido, desligado = a linha diz só "Desconto". `{}` (ou lixo) no banco = tudo ligado (`partner-display.ts`, leitura
+  tolerante; gravação estrita com zod).
+
+## 5. Painel
+
+- **Painel › Parceiros** (`/admin/parceiros`, grupo Vendas, permissão `coupons.write`, só Administrador): lista com situação (Ativo,
+  Pausado, Agendado, Encerrado), link para copiar e o **resumo por período** (pela data do PAGAMENTO: pedidos pagos, total vendido, desconto
+  do parceiro dado, quantos usaram outro cupom no lugar, aguardando pagamento); criar/editar com nome, apelido, %, dias do clique, datas,
+  posições e aviso por e-mail (salvar e reativar pedem o código do aplicativo — `partner.save`, `partner.resume`; pausar é o freio de
+  emergência, sem código — `partner.pause`). Trava a linha do parceiro e a do cupom e confere a "foto" (duas abas: a segunda é recusada).
+  Auditoria `partner.*` + a do cupom (`coupon.*`). Parceiro nunca é apagado. Os cupons de parceiro não aparecem em Painel › Cupons e
+  não são editáveis lá. Trocar o apelido faz o link antigo (e os cookies já gravados) parar de dar desconto.
+- **Pedidos**: selo do parceiro na lista e no detalhe, e filtro "Parceiro".
+- **E-mail ao dono** (`owner_partner_sale`) quando o pedido do parceiro fica **pago** — no mesmo ponto do aviso de venda (`notifyOwnerSale`,
+  chamado pelo webhook e pela conciliação). Fila `notification_deliveries` com `event_key = owner.partner_sale:<pedido>` único + claim
+  atômico: webhook repetido não duplica. Sem NENHUM dado do cliente (nem cidade — o destinatário pode ser de fora). Vai ao e-mail do
+  parceiro no painel (vazio = e-mail de avisos da loja); o botão "Ver pedido no painel" só vai quando o destinatário é o e-mail da loja.
+  Aviso desligado no parceiro → não enfileira (e, se desligar depois de enfileirar, não sai). O aviso de venda normal da loja continua.
+- **E-mails do pedido ao cliente** ganham a linha do desconto acima do total ("Desconto parceiro RGBTech" ou "Desconto (cupom X)").
+
+## 6. Impacto
+
+| Área | Muda? | Como |
+|---|---|---|
+| Preço público, catálogo, feed, JSON-LD, sitemap | **não** | o desconto é de PEDIDO; só carrinho/checkout/pedido/e-mail mostram |
+| Carrinho/checkout sem cookie | **não** | `resolveOrderDiscount` com `partner = null` = o comportamento de hoje |
+| Pedido mínimo | **sim (correção)** | o carrinho passa a usar a MESMA conta do pedido (produtos − desconto ≥ mínimo); antes o carrinho deixava seguir e o pedido recusava |
+| Pagamento, estorno, estoque, reserva | **não** | só o total do pedido (já calculado como hoje) vai ao MP; estorno usa os mesmos campos |
+| Financeiro (views) | **não** | o desconto já entra em `discount_cents` |
+| Middleware do painel | **sim (ramo novo)** | antes de tudo, só para `?parceiro=` fora de `/admin`; o caminho do painel não muda (teste) |
+
+## 7. Cenários de falha
+
+| Cenário | Resultado esperado | Teste |
+|---|---|---|
+| Cookie forjado / adulterado / vencido / apelido inexistente | ignorado: sem desconto, sem marca, sem erro | unit `partner-cookie` + db |
+| `?para=` tentando sair da loja (`//site`, `/x/..//site`, `/%2e//site`, `\`, esquema, painel, API) | vai para a home: o destino é conferido DEPOIS de a URL ser normalizada | unit `partner-link` |
+| Dois pedidos ao mesmo tempo com os mesmos dois cupons trocados | travas em ordem fixa, sem deadlock | unit `resolve-order-discount-lock` |
+| Link com apelido inválido ou parceiro pausado | redireciona sem cookie, sem erro | unit `partner-link` + db |
+| Parceiro pausado entre carrinho e pagamento | `placeOrder` recalcula sem desconto → `CheckoutChangedError("price")`, nada gravado; pedido novo sem marca | db |
+| % alterado entre revisão e "Finalizar" | idem (total diferente do revisado é recusado) | db |
+| Pedido já criado e parceiro pausado antes do pagamento | o pedido mantém o total combinado (nunca cobra diferente do revisado) | db |
+| Parceiro + cupom digitado | vale o digitado; marca de origem continua; `partner_discount = false`; faixa avisa | db |
+| Cliente digita o código interno do parceiro | recusado com a frase única (R-149), conta no limite de tentativas | db |
+| Limite de tentativas (R-149) | inalterado: o link não passa por `applyCoupon` | existente |
+| Cupom só com conta (R-146) digitado sem conta | não vale → cai no desconto do parceiro | db |
+| Cupom que cobre tudo (R-181) | `% ≤ 50` (teto) e o `totalCents ≤ 0` continua recusado | existente + db |
+| Pedido mínimo | carrinho e pedido usam produtos − desconto | db |
+| Clique duplo / retry no "Finalizar" | idempotência do pedido de sempre | existente |
+| Webhook repetido / conciliação + webhook | um e-mail só ao dono (event_key único + claim) | db |
+| Pedido cancelado/estornado antes do e-mail sair | o e-mail não sai (montado na hora, exige pago/preparando) | db |
+| Duas abas salvando o parceiro no painel | a segunda é recusada pela "foto" (como cupons) | db |
+| Cliente sem JavaScript | link e `?parceiro=` funcionam (servidor); a faixa aparece; recolher precisa de JS (fica aberta) | — |
+| LGPD | cookie só com apelido + data + assinatura; política atualizada; e-mail ao dono sem dado do cliente | unit |
+
+## 8. Migration `20261220100000_partners` (aditiva) e rollback
+
+- Cria `partners` (FK `coupon_id` → `coupons`, `ON DELETE RESTRICT`, único; `notify_enabled boolean default true`; `display jsonb
+  default '{}'` com CHECK de objeto — guarda as posições hoje e os textos/cor do PR 2, sem outra migration), colunas novas em `orders` (`partner_id` FK RESTRICT,
+  `partner_name`, `partner_discount boolean default false`) com CHECKs de coerência e índice `(partner_id, placed_at)`. **Nada é apagado
+  nem reescrito**: pedidos antigos ficam com `partner_id NULL`, `partner_discount = false`.
+- Já deixa a **RGBTech** criada (não destrutivo, `ON CONFLICT DO NOTHING`): cupom `PARCEIRO-RGBTECH` 10% ativo + parceiro `rgbtech`,
+  7 dias, e-mail vazio (= e-mail de avisos da loja). O dono pode pausar ou mudar no painel.
+- **Por que a RGBTech vem na migration** (e não criada à mão depois): são só dados decididos pelo dono, sem nenhum dado pessoal (o
+  repositório é público), os dois `INSERT` são idempotentes (`ON CONFLICT DO NOTHING`) e o link só dá desconto a quem o recebe. Enquanto
+  ninguém mandar o link, nada muda na loja. O aviso usa o destinatário que a loja já tem (Painel › Empresa); sem esse e-mail, nada é
+  enviado. No rollback, o script remove a linha e o cupom dela (ou deixa o cupom pausado, se algum pedido o usou).
+- **Rollback** (`docs/rollback/20261220100000_partners.down.sql`): 0) pause a RGBTech no painel (o desconto some na hora); 1) volte o
+  código (o código antigo não lê as colunas novas: com elas no banco ele continua funcionando — compatível); 2) se quiser tirar do banco,
+  rode o script: ele **recusa** apagar se algum pedido tiver `partner_id` (a marca de origem é histórico de venda), senão remove colunas,
+  tabela, o cupom de parceiro sem uso e a linha da migration. Ensaiado em banco `_test` descartável (`docs/evidence/arq51-link-parceiro/`).
+- Código antigo + banco novo: seguro (colunas com default; `partners` ignorada). Código novo + banco antigo: não sobe sem a migration
+  (o deploy aplica `migrate deploy` antes).
+
+## 9. Fora do escopo (anotado)
+
+- Cupom digitado de **frete grátis** com frete "a combinar" não é usado (R-148) e, como ele "vale", o desconto do parceiro também não
+  entra nesse pedido. Caso raro; o cliente pode remover o cupom. Registrado para depois.
+- Comissão ao parceiro, relatório para o parceiro e link por produto curto: fora do pedido do dono.
+
+## 10. Módulo reaproveitável (pedido do dono, 20/12) — 2 PRs
+
+- **PR 1 (este)**: motor (cupom do parceiro no R11), link e cookie, desconto, marca no pedido, e-mails, Painel › Parceiros com
+  ativo/pausado, datas, apelido + copiar link, %, dias do clique, aviso por e-mail liga/desliga + endereço, **posições** (uma caixa cada)
+  e o resumo por período; selo e filtro em Pedidos. A migration já cria `partners.display` (JSONB), então o PR 2 não precisa de migration.
+- **PR 2**: textos de cada posição com variáveis prontas (`{parceiro}` `{desconto}` `{validade}` `{economia}`), texto padrão, limite de
+  caracteres e escape (sem HTML livre); cor da faixa (cores da marca + cor livre com verificação de contraste AA que recusa salvar
+  ilegível); prévia ao vivo no celular e no computador. Só apresentação: não toca no desconto.
+- Arquitetura: `src/modules/partners` (`partners.public-repo.ts` — a única leitura pública da tabela; `partners.service.ts` — o clique e o
+  parceiro ativo; `partners-admin.service.ts` — o painel; `partner-rules.ts`/`partner-display.ts`/`partner-link.ts`/`partner-cookie.ts` —
+  puros). A UI não acessa o Prisma.
+
+## 11. Autorrevisão (Arq 51, 20/12) — não substitui a revisão independente
+
+Com `infinity-reviewer`, `infinity-financial-review` e `infinity-security-review`. Dois achados, corrigidos com teste que falhava antes
+(`docs/evidence/arq51-link-parceiro/autorrevisao.txt`):
+- **ALTA (segurança), só nesta branch:** open redirect em `/parceiro/<apelido>?para=/x/..//site.com` — o `new URL` resolve os pontos e deixa
+  `//site.com`, que o navegador lê como outro site. Agora o caminho já normalizado que começa com `//` vai para a home.
+- **BAIXA (concorrência):** dois pedidos com os mesmos dois cupons trocados podiam travar em ordem inversa (deadlock, pedido recusado, nada
+  gravado). Agora a ordem é fixa, pelo código.

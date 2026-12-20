@@ -9,6 +9,7 @@ import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/paym
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
+import { PartnerOrderBadge } from "@/components/admin/partner-order-badge";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
 import { orderNextStep } from "@/modules/orders/next-step";
@@ -85,6 +86,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
       description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+      meta={o.partnerName ? <PartnerOrderBadge name={o.partnerName} discount={o.partnerDiscount} /> : undefined}
       actions={<NextStepAction step={step} canWrite={canWrite} />} />
     {pv.length > 0 && <div id="solicitacao" tabIndex={-1} role="region" aria-label="Solicitação do cliente" className={anchor}><Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert></div>}
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
@@ -163,7 +165,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       </tbody></table>
       <div className="mt-3 text-sm">
         <div className="flex justify-between"><span>Subtotal</span><span>{formatBRL(o.subtotalCents)}</span></div>
-        {o.discountCents > 0 && <div className="flex justify-between"><span>Desconto {o.couponCode}</span><span>− {formatBRL(o.discountCents)}</span></div>}
+        {o.discountCents > 0 && <div className="flex justify-between"><span>{o.partnerDiscount && o.partnerName ? `Desconto parceiro ${o.partnerName}` : `Desconto ${o.couponCode ?? ""}`}</span><span>− {formatBRL(o.discountCents)}</span></div>}
         <div className="flex justify-between"><span>Frete cobrado</span><span>{formatBRL(o.shippingCents)}</span></div>
         <div className="flex justify-between font-semibold"><span>Total</span><span>{formatBRL(o.totalCents)}</span></div>
       </div>

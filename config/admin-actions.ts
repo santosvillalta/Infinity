@@ -457,6 +457,18 @@ export const ADMIN_ACTIONS = {
   "coupon.resume": { stepUp: true, label: "Reativar cupom", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
     customer: "O código volta a dar desconto no carrinho na hora (se estiver dentro da validade e dos limites).", operation: "Nenhuma.",
     money: "Receita menor nos pedidos que usarem o cupom.", permission: "coupons.write" },
+  // ------------------------------------------------------------------ parceiros (partners-admin.service — docs/03-funcionalidades/LINK_PARCEIRO.md, R-221)
+  "partner.save": { stepUp: true, label: "Salvar parceiro (link com desconto)", cls: "financial", reversibility: "reversible_until",
+    undo: "Edite de novo ou pause o parceiro. Pedidos já feitos mantêm o desconto e a marca que tiveram (isso não volta). Parceiro nunca é apagado.",
+    customer: "Quem clicar no link do parceiro recebe o desconto automático em todos os produtos (o frete não muda), dentro das datas, por quantos dias o clique valer. Vale um desconto por pedido: se o cliente digitar outro cupom, vale o cupom.",
+    operation: "Nenhuma mudança de estoque ou de pedido já feito. Trocar o apelido faz o link antigo parar de dar desconto.", money: "Receita menor nos pedidos que vierem do link (o desconto sai do valor dos produtos).",
+    permission: "coupons.write", risk: "Confira o % e as datas antes de salvar: o desconto vale para todos que clicarem no link, assim que o parceiro estiver ativo. Links são repassados — trate o link como público." },
+  "partner.pause": { stepUpExempt: "Tira o desconto de quem vem pelo link: não barateia nada (reativar pede o código).", label: "Pausar parceiro", cls: "sensitive", reversibility: "reversible",
+    undo: "Reative quando quiser (pede o código do aplicativo).", customer: "O link passa a abrir a loja sem desconto e sem a faixa, na hora — inclusive para quem já tinha clicado. Pedidos já feitos não mudam.",
+    operation: "Nenhuma.", money: "Nenhum desconto novo por este link.", permission: "coupons.write" },
+  "partner.resume": { stepUp: true, label: "Reativar parceiro", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
+    customer: "O link volta a dar o desconto na hora (dentro das datas), também para quem clicou e ainda está dentro dos dias do clique.", operation: "Nenhuma.",
+    money: "Receita menor nos pedidos que vierem do link.", permission: "coupons.write" },
   // ------------------------------------------------------------------ busca da loja (search-aliases.service)
   "search.alias": { label: "Termo de busca da loja", cls: "safe_reversible", reversibility: "reversible", undo: "Desative o termo; o histórico fica e a busca volta a funcionar como antes.",
     customer: "A busca da loja passa a entender o termo (ou deixa de entender, ao desativar).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },

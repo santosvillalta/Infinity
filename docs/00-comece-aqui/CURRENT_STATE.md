@@ -1,4 +1,4 @@
-# CURRENT STATE — foto de 19/12/2026
+# CURRENT STATE — foto de 20/12/2026
 
 > [Índice da documentação](../README.md) › **Comece aqui**
 
@@ -49,6 +49,7 @@
 | Backup fora do PC (R-04) | código pronto; falta a **prova de restauração** com o dono (BLOCKED na prontidão) | [`R-04_BACKUP_FORA_DO_PC.md`](../07-lancamento/R-04_BACKUP_FORA_DO_PC.md) |
 | Alertas e monitor (R-23) | alertas completos no código; falta o dono autorizar `ALERTS_CONFIGURED_AT` depois do teste dos avisos | [`ALERTAS_SEGURANCA_EMAIL.md`](../05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) |
 | Fiscal (R-39, HIGH) | nota emitida à mão sob pedido, comprador CNPJ; a pergunta ao Sebrae/contador sobre o momento do estorno no arrependimento segue aberta | [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md) |
+| Link de parceiro (Arq 51, R-221; pedido do dono, 19 e 20/12) | **no código da branch do Arq 51 (PR 1 de 2)**: `/parceiro/<apelido>` e `?parceiro=` dão desconto automático pelo cupom próprio do parceiro (motor R11, um desconto por pedido), marca de origem no pedido, Painel › Parceiros (datas, %, dias do clique, posições, aviso por e-mail, resumo por período) e aviso de venda; a RGBTech vem pela migration `20261220100000_partners` (aditiva). Toca checkout, desconto e migration: só entra na `main` com CI verde, revisão independente Opus (financeira) e o "sim" do dono às telas e ao e-mail; a migration em produção fica com o Arq 35. PR 2: textos, cor e prévia | [`LINK_PARCEIRO.md`](../03-funcionalidades/LINK_PARCEIRO.md) · [`GUIA_LINK_PARCEIRO.md`](../03-funcionalidades/GUIA_LINK_PARCEIRO.md) |
 | Foto do produto ao compartilhar o link (Arq 50; pedido do dono, 19/12) | **no código da branch do Arq 50** o `og:image`/`twitter:image` do produto passa a ser um JPEG leve 1200×630 (≤ 300 KB; antes era o PNG original de ~1,9 MB, que o WhatsApp ignora), pela mesma rota das fotos leves (`/fotos/v1/og/...`). Rota pública que lê do disco: só entra na `main` com CI verde e revisão independente Opus; depois da instalação, aquecer (`photo-variants-warmup.ts --width og --run`) e conferir num validador público | [`FOTO_NO_COMPARTILHAMENTO.md`](../03-funcionalidades/FOTO_NO_COMPARTILHAMENTO.md) |
 | Google Merchant | Merchant Center em análise (em 19/11 houve reprovação por "Deturpação", tratada na transparência: telefone, compatibilidade, logo); medição de anúncios desligada até o dono colar a frase de privacidade e o `AW-…` | [`TRANSPARENCIA_MERCHANT.md`](../03-funcionalidades/TRANSPARENCIA_MERCHANT.md) · [`GUIA_ANUNCIOS_GOOGLE.md`](../03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md) |
 | LGPD | política a publicar, `PRIVACY_RETENTION=on` e perguntas ao contador | [`NEXT_STEPS.md`](NEXT_STEPS.md) (seção LGPD) |

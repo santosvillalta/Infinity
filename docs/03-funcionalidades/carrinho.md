@@ -37,7 +37,7 @@ que avisa quando o pedido inclui outros itens do carrinho). Detalhes, cenários 
 [R-210_COMPRAR_AGORA.md](R-210_COMPRAR_AGORA.md); testes em `tests/db/buy-now.test.ts` e `tests/e2e/comprar-agora.spec.ts`.
 
 ## Cupom
-Só o código vem do cliente; `validateCoupon` roda no servidor a cada leitura (janela, mínimo, limite de uso). É desconto de **pedido** (R11), aplicado sobre o subtotal já resolvido. Cupom que deixa de valer vira aviso (`couponProblem`), sem desconto fantasma.
+Só o código vem do cliente; `validateCoupon` roda no servidor a cada leitura (janela, mínimo, limite de uso). É desconto de **pedido** (R11), aplicado sobre o subtotal já resolvido. Cupom que deixa de valer vira aviso (`couponProblem`), sem desconto fantasma. Com o link de parceiro (Arq 51, [`LINK_PARCEIRO.md`](LINK_PARCEIRO.md)), a MESMA função `resolveOrderDiscount` escolhe o desconto: o cupom digitado, se valer; senão, o cupom do parceiro do cookie (um desconto por pedido). O pedido mínimo do carrinho conta produtos − desconto, igual ao pedido.
 A caixa do cupom (`src/components/store/coupon-box.tsx`) é a MESMA no carrinho e no checkout (resumo do pedido e, no celular, quadro
 Valores da revisão), com as mesmas actions e frases; no checkout, aplicar ou remover refaz a revisão no servidor
 ([`CUPOM_NO_CHECKOUT.md`](CUPOM_NO_CHECKOUT.md)).

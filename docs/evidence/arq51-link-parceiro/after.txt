@@ -1,0 +1,105 @@
+# after: os mesmos testes novos na branch do Arq 51. Esperado: PASSAM.
+# comando: vitest run src/modules/partners src/components/store/partner src/modules/notifications/__tests__/partner-sale-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <branch>
+
+stdout | src/modules/partners/__tests__/partner-rules.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > o caso da RGBTech passa e vira o rascunho esperado
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > teto do %: o mesmo dos cupons; 0, negativo, quebrado e texto são recusados
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > dias do clique: 1 até o teto de config/partners
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > nome e apelido: tamanho, controle e formato do link
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > e-mail do aviso: vazio = e-mail de avisos da loja; inválido recusado; desligar o aviso guarda o endereço
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > datas no horário de Brasília: fim depois do início, fim no futuro (salvo o fim já salvo), nada a mais de 3 anos
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > formulário do parceiro > posições: caixa desmarcada = posição desligada
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > foto, situação, rótulo e link > a foto muda quando qualquer campo muda (duas abas: a segunda é recusada)
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > foto, situação, rótulo e link > situação: pausado vence; depois encerrado, agendado e ativo
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > foto, situação, rótulo e link > rótulo do desconto do pedido: o do parceiro só quando o desconto foi o dele; nunca o código interno do cupom do parceiro
+ ✓ src/modules/partners/__tests__/partner-rules.test.ts > foto, situação, rótulo e link > link público
+stdout | src/modules/notifications/__tests__/partner-sale-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > é um template de aviso ao dono (fila com chave única: um por pedido)
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > assunto, valores e a linha do desconto do parceiro
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > com outro cupom no lugar, explica (a venda continua contando como do link)
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > sem nenhum dado do cliente; botão do painel só quando vai para o e-mail da loja
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > e-mail do pedido ao cliente: linha do desconto acima do total > com desconto do parceiro: 'Desconto parceiro RGBTech −R$ 20,00' e o total
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > e-mail do pedido ao cliente: linha do desconto acima do total > sem desconto: só o total (como antes)
+stdout | src/modules/partners/__tests__/partner-link.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > apelido do link > aceita minúsculas, números e hífen no meio; normaliza maiúscula e espaço nas pontas
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > apelido do link > recusa o resto (vira null: o link segue sem desconto)
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > apelido do link > o formato é o mesmo do CHECK da migration
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > destino depois do link (sem open redirect) > caminho interno passa, com a consulta e sem o parâmetro do parceiro
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > destino depois do link (sem open redirect) > qualquer coisa fora da loja, do painel, da API ou o próprio link → home
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > ?parceiro= em qualquer página (middleware) > página da loja com apelido válido → passa pela rota do link e volta para a mesma página
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > ?parceiro= em qualquer página (middleware) > apelido em formato inválido → só limpa o parâmetro (sem cookie, sem erro)
+ ✓ src/modules/partners/__tests__/partner-link.test.ts > ?parceiro= em qualquer página (middleware) > sem o parâmetro, no painel, na API ou no próprio link → nada muda
+stdout | src/modules/partners/__tests__/partner-cookie.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > ida e volta: o apelido e a validade voltam iguais; nada além disso no valor
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > vencido (passou dos dias do clique) → null
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > forjado: trocar o apelido, esticar a validade ou inventar a assinatura → null
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > lixo, vazio, longo demais ou apelido fora do formato → null (sem exceção)
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > validade além do teto de dias é recusada mesmo assinada; o encode nunca passa do teto
+ ✓ src/modules/partners/__tests__/partner-cookie.test.ts > cookie do link de parceiro > opções: httpOnly, SameSite=Lax, caminho / (Secure em produção)
+stdout | src/modules/partners/__tests__/partner-display.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/partners/__tests__/partner-display.test.ts > posições do parceiro > as seis posições do pedido do dono
+ ✓ src/modules/partners/__tests__/partner-display.test.ts > posições do parceiro > leitura tolerante: vazio, lixo ou campo estranho = padrão daquela posição
+ ✓ src/modules/partners/__tests__/partner-display.test.ts > posições do parceiro > gravação estrita: campo a mais, faltando ou não booleano é recusado
+ ✓ src/modules/partners/__tests__/partner-display.test.ts > posições do parceiro > formulário: caixa marcada = 'on'
+ ✓ src/modules/partners/__tests__/partner-display.test.ts > posições do parceiro > gravar posições mantém outras chaves que já existirem (textos e cor do PR 2)
+stdout | src/components/store/partner/__tests__/partner-ui.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/components/store/partner/__tests__/partner-ui.test.ts > textos do parceiro > linha do desconto: parceiro com nome e %; cupom com o código; senão 'Desconto'
+ ✓ src/components/store/partner/__tests__/partner-ui.test.ts > textos do parceiro > aviso: automático, ou o cupom digitado valendo no lugar (um desconto por pedido)
+ ✓ src/components/store/partner/__tests__/partner-ui.test.ts > textos do parceiro > a faixa não é fixa (fica no fluxo: não cobre cabeçalho, botões nem a caixa de compra) e é rotulada
+
+ Test Files  6 passed (6)
+      Tests  39 passed (39)
+   Start at  02:17:51
+   Duration  8.23s (transform 1.54s, setup 90ms, collect 5.62s, tests 88ms, environment 1ms, prepare 890ms)
+
+
+# banco (Postgres 16 descartável): tests/db/arq51-link-parceiro.test.ts
+ ✓ tests/db/arq51-link-parceiro.test.ts (19 tests)
+   ✓ o caminho feliz: link → carrinho → checkout → pedido marcado → pago → um aviso > 10% automáticos nos produtos (frete igual), marca congelada no pedido, um aviso do parceiro mesmo com webhook repetido
+   ✓ cookie e apelido > cookie forjado, adulterado ou de apelido que não existe → sem desconto, sem faixa, sem marca
+   ✓ parceiro pausado, datas e % mudando entre a revisão e o 'Finalizar' > pausado depois da revisão: pedido recusado sem gravar nada; depois, tudo some (desconto, faixa, marca)
+   ✓ parceiro pausado, datas e % mudando entre a revisão e o 'Finalizar' > % mudou depois da revisão → total diferente do revisado → recusado
+   ✓ um desconto por pedido: parceiro × cupom digitado > cupom digitado vence; o aviso diz que ele vale no lugar; o pedido continua marcado como do parceiro, sem o desconto dele
+   ✓ pedido mínimo conta o valor JÁ com o desconto do parceiro (carrinho e pedido iguais) > produtos acima do mínimo, mas com o desconto abaixo → o carrinho avisa e o pedido é recusado
+   ✓ depois do pedido criado > pausar o parceiro antes do pagamento NÃO muda o pedido (cobra o total revisado; a marca e o aviso continuam)
+   ✓ depois do pedido criado > pedido cancelado antes de o aviso sair → o aviso do parceiro não sai (montado na hora, exige pago/preparando)
+   ✓ aviso por e-mail do parceiro > desligado → nenhum aviso do parceiro (o aviso de venda da loja continua)
+   ✓ aviso por e-mail do parceiro > com e-mail do parceiro → vai para ele, sem botão do painel e sem dado do cliente
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+
+# suítes vizinhas de banco (cupons, carrinho, checkout, pedidos, avisos, pagamentos, privacidade) — 21 arquivos:
+#  1ª rodada: 19 arquivos passam; privacy-export e privacy-anonymize recusam sem AUTH_SECRET/APP_ENCRYPTION_KEY (ambiente, o CI define).
+#  2ª rodada dessas duas com as chaves de teste: Test Files 2 passed (2) · Tests 43 passed (43).
+#  resumo bruto da 1ª rodada (os 14 que falharam são os das duas suítes de privacidade, sem as chaves):
+ Test Files  2 failed | 19 passed (21)
+      Tests  14 failed | 290 passed | 21 skipped (325)
+
+# E2E (Playwright, servidor local next dev + banco _test): tests/e2e/link-parceiro.spec.ts
+  4 passed
+
+# depois do ajuste do e-mail ao cliente (Produtos, desconto, Frete e Total no resumo): unidade de src/modules/notifications
+ Test Files  13 passed (13)
+      Tests  137 passed (137)
+# e banco: arq51-link-parceiro + owner-sale-notice + r117-refund-emails → Test Files 3 passed (3) · Tests 37 passed (37)

@@ -15,7 +15,8 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
-import { lockCoupon, validateCoupon } from "@/modules/coupons/coupons.service";
+import { resolveOrderDiscount } from "@/modules/coupons/coupons.service";
+import type { PartnerContext } from "@/modules/partners/partners.service";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { getStock, InsufficientStockError, kitParts, lockProductRows, mayExceedStock, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { getSetting } from "@/modules/settings/settings.service";
@@ -131,8 +132,8 @@ function pickupNoticeFor(f: PickupFacts, zip: string, packages: PickupPackage[])
 }
 
 /** Resumo para a tela de revisão — sempre do servidor, nunca do navegador. */
-export async function getCheckoutSummary(cartToken: string, customerId: string | null = null, destinationZip?: string | null) {
-  const cart = await getCart(cartToken, customerId);
+export async function getCheckoutSummary(cartToken: string, customerId: string | null = null, destinationZip?: string | null, partner: PartnerContext | null = null) {
+  const cart = await getCart(cartToken, customerId, partner);
   const { packages, missingDimensions, subtotalCents } = destinationZip ? await packagesForCart(cartToken) : { packages: [], missingDimensions: [] as string[], subtotalCents: cart.subtotalCents };
   const pickupFacts = destinationZip ? await activePickupFacts(cartToken) : undefined;
   const quote = destinationZip ? await quoteShipping(destinationZip, packages, subtotalCents, pickupFacts).catch(() => null) : null;
@@ -149,9 +150,9 @@ export async function getCheckoutSummary(cartToken: string, customerId: string |
     lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents,
     shipping: PROVISIONAL_SHIPPING, shippingCents: PROVISIONAL_SHIPPING.costCents,
     totalCents: Math.max(0, cart.subtotalCents - cart.discountCents) + PROVISIONAL_SHIPPING.costCents,
-    coupon: cart.coupon, couponProblem: cart.couponProblem,
+    coupon: cart.coupon, couponProblem: cart.couponProblem, partner: cart.partner,
     issues: cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`)),
-    ready: cart.checkoutReady, minOrderCents: cart.minOrderCents, empty: cart.lines.length === 0,
+    ready: cart.checkoutReady, minOrderCents: cart.minOrderCents, belowMinOrder: cart.belowMinOrder, empty: cart.lines.length === 0,
   };
 }
 
@@ -161,11 +162,11 @@ export async function getCheckoutSummary(cartToken: string, customerId: string |
  * total = subtotal − desconto + frete. A tela mostra isto e devolve em `expected`; se o pedido recalculado
  * divergir, `placeOrder` recusa. Lança `ShippingUnavailableError`/`ValidationError("shipping")` como o pedido.
  */
-export async function getCheckoutReview(cartToken: string, customerId: string | null, destinationZip: unknown, shippingOptionId: string | null) {
-  const cart = await getCart(cartToken, customerId);
+export async function getCheckoutReview(cartToken: string, customerId: string | null, destinationZip: unknown, shippingOptionId: string | null, partner: PartnerContext | null = null) {
+  const cart = await getCart(cartToken, customerId, partner);
   const issues = cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
   // Arq 49: `couponProblem` (só leitura, a MESMA frase do carrinho) — a caixa do cupom do checkout avisa o cupom que deixou de valer
-  const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, couponProblem: cart.couponProblem, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
+  const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, couponProblem: cart.couponProblem, partner: cart.partner, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
   if (!cart.checkoutReady) return { ...base, shipping: null, couponNotice: null, totalCents: null };
   // R-180 (M-1 da revisão do #189): o visitante sabe do teto "sem conta" AQUI, não só ao clicar "Finalizar" — a mesma regra do pedido, só
   // leitura e sem trava (a decisão final continua no `placeOrder`, sob a trava dos produtos)
@@ -253,7 +254,8 @@ async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds:
     throw new CheckoutBlockedError(["A composição de um kit mudou enquanto o pedido era feito. Tente de novo."]);
 }
 
-export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown): Promise<CheckoutResult> {
+/** `partner` (Arq 51): o parceiro do cookie, conferido por quem chama (`currentPartner`); revalidado aqui sob a trava do cupom. */
+export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown, partner: PartnerContext | null = null): Promise<CheckoutResult> {
   const input = checkoutInputSchema.parse(raw);
 
   if (input.idempotencyKey) {
@@ -261,7 +263,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
     if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
   }
 
-  const view = await getCart(cartToken, customerId);
+  const view = await getCart(cartToken, customerId, partner);
   if (view.lines.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
   const issues = view.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
   if (issues.length) throw new CheckoutBlockedError(issues);
@@ -322,13 +324,12 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       }
 
       let discountCents = 0; let couponCode: string | null = null; let freeShipping = false;
-      if (cart.couponCode) {
-        // R-147: trava o cupom e conta os usos nesta transação; R-146: o cliente do cupom é o da SESSÃO (sem sessão, o
-        // cupom com limite por cliente não vale — nunca o `cart.customerId` de uma sessão antiga nem o cliente do e-mail)
-        await lockCoupon(tx, cart.couponCode);
-        const c = await validateCoupon(cart.couponCode, subtotalCents, customerId, now, tx);
-        if (c.valid) { discountCents = c.discountCents; couponCode = c.code; freeShipping = c.freeShipping; }
-      }
+      // R-147: trava o(s) cupom(ns) e conta os usos nesta transação; R-146: o cliente do cupom é o da SESSÃO (sem sessão, o cupom com
+      // limite por cliente não vale — nunca o `cart.customerId` de uma sessão antiga nem o cliente do e-mail). Arq 51: a MESMA regra do
+      // carrinho e da revisão decide qual desconto vale (digitado → parceiro); o parceiro pausado agora não dá desconto nem marca
+      const d = await resolveOrderDiscount({ typedCode: cart.couponCode, partner: partner ? { id: partner.id, couponCode: partner.couponCode } : null, subtotalCents, customerId, at: now, client: tx, lock: true });
+      if (d.applied) { discountCents = d.applied.discountCents; couponCode = d.applied.code; freeShipping = d.applied.freeShipping; }
+      const partnerMark = partner && d.partnerActive ? { partnerId: partner.id, partnerName: partner.name } : null;
       if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([`Pedido mínimo de R$ ${(minOrderCents / 100).toFixed(2)}.`]);
 
       const ship = couponShipping(chosen, freeShipping);              // R-148
@@ -351,6 +352,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
           placedWithoutAccount: !customerId,                       // R-87: sem sessão, a conta não prova quem comprou
           idempotencyKey: input.idempotencyKey ?? null,
           subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents, couponCode,
+          // Arq 51: marca de origem CONGELADA (parceiro + foto do nome) e se o desconto deste pedido foi o do parceiro
+          ...(partnerMark ? { ...partnerMark, partnerDiscount: !!d.applied?.partner && couponCode !== null } : {}),
           customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document },
           shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
           shippingSelected: { provider: chosen.providerId, serviceCode: chosen.serviceCode, displayName: chosen.displayName, costCents: chosen.priceCents,
@@ -414,7 +417,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (couponCode) await tx.couponRedemption.create({ data: { couponId: (await tx.coupon.findUniqueOrThrow({ where: { code: couponCode } })).id, orderId: order.id, customerId: customer.id } });
 
       await audit({ actorType: customerId ? "customer" : "system", actorId: customerId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
-        after: { number: String(order.number), subtotalCents, discountCents, shippingCents, totalCents, items: items.length, shipping: optionId(chosen), shippingPriceStatus: chosen.priceStatus } }, tx);
+        after: { number: String(order.number), subtotalCents, discountCents, shippingCents, totalCents, items: items.length, shipping: optionId(chosen), shippingPriceStatus: chosen.priceStatus,
+          ...(partnerMark ? { partner: partner!.slug, partnerDiscount: !!d.applied?.partner && couponCode !== null } : {}) } }, tx);
 
       createdOrderId = order.id;
       return { orderId: order.id, orderNumber: String(order.number), totalCents, reused: false };
@@ -438,7 +442,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
 export async function getOrderConfirmation(orderId: string) {
   const o = await db.order.findUnique({
     where: { id: orderId },
-    select: { id: true, number: true, status: true, placedAt: true, subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, customerSnapshot: true, shippingAddress: true, shippingSelected: true, notesCustomer: true,
+    select: { id: true, number: true, status: true, placedAt: true, subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, partnerName: true, partnerDiscount: true, partner: { select: { display: true } }, customerSnapshot: true, shippingAddress: true, shippingSelected: true, notesCustomer: true,
       items: { select: { nameSnapshot: true, skuSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true } },
       reservations: { select: { expiresAt: true, status: true }, where: { status: ReservationStatus.active }, orderBy: { expiresAt: "asc" }, take: 1 } },
   });

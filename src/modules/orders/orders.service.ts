@@ -64,6 +64,8 @@ export const orderFilterSchema = z.object({
   /** R-37: `sem_confirmacao` = cobrança de resultado não confirmado (tentativa `unknown` / `requesting` antiga);
    *  `excecao` = dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo). */
   pagamento: z.enum(["sem_confirmacao", "excecao"]).optional(),
+  /** Arq 51: pedidos que vieram do link de um parceiro (marca de origem congelada no pedido). Valor estranho = sem filtro. */
+  parceiro: z.string().uuid().optional().catch(undefined),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -78,6 +80,7 @@ export async function listOrders(user: SessionUser, raw: unknown) {
     ...(f.estorno ? { refunds: { some: unconfirmedRefundWhere() } } : {}),
     ...(f.pagamento === "sem_confirmacao" ? { payments: { some: unconfirmedPaymentWhere() } } : {}),
     ...(f.pagamento === "excecao" ? { paymentExceptions: { some: openPaymentExceptionWhere } } : {}),
+    ...(f.parceiro ? { partnerId: f.parceiro } : {}),
     ...(f.from || f.to ? { placedAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
     ...(f.q
       ? { OR: [
@@ -90,7 +93,7 @@ export async function listOrders(user: SessionUser, raw: unknown) {
   };
   const [rows, total] = await Promise.all([
     db.order.findMany({ where, orderBy: { placedAt: "desc" }, skip: (f.page - 1) * f.pageSize, take: f.pageSize,
-      select: { id: true, number: true, status: true, placedAt: true, totalCents: true, customerSnapshot: true, shippingSelected: true,
+      select: { id: true, number: true, status: true, placedAt: true, totalCents: true, customerSnapshot: true, shippingSelected: true, partnerName: true, partnerDiscount: true,
         _count: { select: { items: true } }, payments: { select: { method: true, status: true }, orderBy: { createdAt: "desc" }, take: 1 },
         shipments: { select: { status: true, trackingCode: true }, orderBy: { createdAt: "desc" }, take: 1 } } }),
     db.order.count({ where }),

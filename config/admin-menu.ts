@@ -21,6 +21,8 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Orçamentos", href: "/admin/orcamentos", permission: "quotes.write", description: "Pedidos de orçamento e conversão em venda", stage: 16 },
     { label: "Funil de compra", href: "/admin/analytics", permission: "finance.read", description: "Visualização → carrinho → checkout → compra, no site", stage: 23 },
     { label: "Importação", href: "/admin/importacao", permission: "integrations.write", description: "Vendas do Mercado Livre por arquivo", stage: 18 },
+    // Arq 51 (20/12, docs/03-funcionalidades/LINK_PARCEIRO.md): links de parceiro com desconto automático (ex.: /parceiro/rgbtech) e as vendas que vieram deles
+    { label: "Parceiros", href: "/admin/parceiros", permission: "coupons.write", description: "Links de parceiro com desconto automático: criar, pausar e ver as vendas", stage: 30 },
   ] },
   { group: "Clientes", items: [
     { label: "Atendimento", href: "/admin/atendimento", permission: "support.read", description: "Conversas com clientes: fila, respostas e notas internas", stage: 26 },
@@ -94,6 +96,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/precos", permission: "products.write" },
   { href: "/admin/promocoes", permission: "products.write" },
   { href: "/admin/cupons", permission: "coupons.write" },
+  { href: "/admin/parceiros", permission: "coupons.write" },
   { href: "/admin/estoque", permission: "inventory.write" },
   { href: "/admin/custos", permission: "costs.read" },
   { href: "/admin/pedidos", permission: "orders.read" },

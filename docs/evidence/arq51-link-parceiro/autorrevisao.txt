@@ -1,0 +1,7 @@
+# Autorrevisão do Arq 51 (20/12/2026): os testes novos contra o código de ANTES da correção e depois dela.
+## open redirect — vitest run src/modules/partners/__tests__/partner-link.test.ts
+ANTES:  /.//evil.com, /x/..//evil.com, /..//evil.com/a, /%2e//evil.com, /%2E%2e//evil.com, /x/.././/evil.com?a=1, /.///evil.com → FALHAM
+        AssertionError: expected 'https://evil.com' to be 'https://loja.test'   ·   Tests 7 failed | 10 passed (17)
+## ordem das travas — vitest run src/modules/coupons/__tests__/resolve-order-discount-lock.test.ts
+ANTES:  AssertionError: expected [ 'PARCEIRO-ZETA', 'PARCEIRO-ALFA' ] to deeply equal [ 'PARCEIRO-ALFA', 'PARCEIRO-ZETA' ]   ·   Tests 2 failed
+DEPOIS: vitest run src/modules/partners src/modules/coupons → Tests 41 passed (41)

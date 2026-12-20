@@ -54,11 +54,17 @@ export async function lockCoupon(tx: Prisma.TransactionClient, code: string) {
  * `customerId` = quem está NA SESSÃO (R-146) — nunca o cliente guardado no carrinho nem o achado pelo e-mail. `client`: a
  * transação do pedido, depois de `lockCoupon` (R-147); fora do pedido (carrinho, revisão) é só uma prévia.
  */
-export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date(), client: Client = db): Promise<CouponResult> {
-  const c = await client.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
+/**
+ * `opts.partnerId` (Arq 51, docs/03-funcionalidades/LINK_PARCEIRO.md): o cupom de um PARCEIRO só vale chamado com o id daquele parceiro
+ * (o cookie do link, conferido por `resolveOrderDiscount`). Digitado no carrinho — ou com outro parceiro — é "indisponível", com a MESMA
+ * frase do R-149 (sem oráculo de que o código existe).
+ */
+export async function validateCoupon(code: string, subtotalCents: number, customerId: string | null, at = new Date(), client: Client = db, opts: { partnerId?: string } = {}): Promise<CouponResult> {
+  const c = await client.coupon.findUnique({ where: { code: code.trim().toUpperCase() }, include: { partner: { select: { id: true } } } });
   // R-149: o que não serve a ninguém (não existe, desligado, ainda não começou, vencido, esgotado) tem UMA frase — senão um robô
   // separa "não existe" de "existe mas acabou". As explicações abaixo só aparecem para cupom que VALE (e que aplicar já revelaria).
   if (!c || !c.isActive) return { valid: false, reason: COUPON_UNAVAILABLE };
+  if ((c.partner?.id ?? null) !== (opts.partnerId ?? null)) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (c.startsAt && c.startsAt > at) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (c.endsAt && c.endsAt <= at) return { valid: false, reason: COUPON_UNAVAILABLE };
   if (c.maxUses != null && (await heldUses(client, c.id, at)) >= c.maxUses) return { valid: false, reason: COUPON_UNAVAILABLE };
@@ -67,6 +73,42 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
   if (c.maxUsesPerCustomer != null && customerId && (await usesByCustomer(client, c.id, customerId, at)) >= c.maxUsesPerCustomer) return { valid: false, reason: "Você já usou este cupom" };
   const discountCents = c.type === "percent" ? percentOf(subtotalCents, c.value) : c.type === "fixed" ? Math.min(c.value, subtotalCents) : 0;
   return { valid: true, code: c.code, type: c.type, discountCents, freeShipping: c.type === "free_shipping" };
+}
+
+/** Parceiro do cookie já conferido (assinatura + validade): o que o motor precisa para aplicar o cupom DELE. */
+export type PartnerCouponRef = { id: string; couponCode: string };
+export type AppliedDiscount = { code: string; type: "percent" | "fixed" | "free_shipping";
+  discountCents: number; freeShipping: boolean; partner: boolean };
+
+/**
+ * QUAL desconto vale no pedido (Arq 51) — a ÚNICA regra, usada pelo carrinho, pela revisão e pelo pedido. Um desconto por pedido:
+ *  1. o cupom DIGITADO pelo cliente, se valer (vale "no lugar" do desconto do parceiro);
+ *  2. senão, o cupom do PARCEIRO do cookie (motor R11 de sempre, `validateCoupon` com o id do parceiro).
+ * `partnerActive`: o cupom do parceiro vale agora (ativo, existe) — decide a marca de origem no pedido, mesmo quando o digitado vence.
+ * `lock` (só dentro da transação do pedido, depois de travar os produtos — R-147): trava os cupons envolvidos (digitado e do parceiro) em
+ * ORDEM FIXA, pelo código — duas transações nunca travam os mesmos dois cupons em ordem inversa (autorrevisão Arq 51: digitar o código
+ * interno de OUTRO parceiro tendo o cookie de um parceiro não vale como desconto, mas trava aquela linha).
+ */
+export async function resolveOrderDiscount(i: { typedCode: string | null; partner: PartnerCouponRef | null; subtotalCents: number; customerId: string | null; at?: Date; client?: Client; lock?: boolean }) {
+  const at = i.at ?? new Date(); const client = i.client ?? db;
+  if (i.lock) {
+    const tx = client as Prisma.TransactionClient;
+    const codes = [...new Set([i.typedCode, i.partner?.couponCode].filter((x): x is string => !!x).map((x) => x.trim().toUpperCase()))].sort();
+    for (const code of codes) await lockCoupon(tx, code);
+  }
+  let applied: AppliedDiscount | null = null; let typedProblem: string | null = null;
+  if (i.typedCode) {
+    const r = await validateCoupon(i.typedCode, i.subtotalCents, i.customerId, at, client);
+    if (r.valid) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: false };
+    else typedProblem = r.reason;
+  }
+  let partnerActive = false;
+  if (i.partner) {
+    const r = await validateCoupon(i.partner.couponCode, i.subtotalCents, i.customerId, at, client, { partnerId: i.partner.id });
+    partnerActive = r.valid;
+    if (r.valid && !applied) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: true };
+  }
+  return { applied, typedProblem, partnerActive };
 }
 
 // Criar, editar, pausar e reativar: SÓ por `coupons-admin.service.ts` (tetos, foto, auditoria; revisão r221, M-1). Os testes do

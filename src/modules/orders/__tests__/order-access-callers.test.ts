@@ -85,6 +85,7 @@ describe("R-71 — quem pode emitir permissão de pedido", () => {
       "src/modules/product-feedback/review-invite-token.ts": 2,   // R-218: import + HMAC do e-mail para o descadastro (rótulo `review-optout-email|`)
       "src/modules/conversion-measurement/ads.service.ts": 2,   // R-220 (#233, B-3): import + HMAC do código da venda enviado ao Google (rótulo `purchase-conversion:v1:`; NÃO assina permissão nenhuma)
       "src/modules/auth/admin-mfa.service.ts": 2,       // import + HMAC dos códigos de recuperação do 2FA (rótulo `admin-recovery|`; 3ª revisão do #69, R3-1)
+      "src/modules/partners/partner-cookie.ts": 2,      // R-221 (Arq 51): import + HMAC do cookie do link de parceiro (rótulo `partner|`; só o apelido e a validade — NÃO dá acesso a nada, só o desconto do parceiro ativo)
     });
   });
 });

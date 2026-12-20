@@ -1,0 +1,179 @@
+# before: testes novos do Arq 51 rodados sobre a main 4f9baa8c (sem a mudança). Esperado: FALHAM (módulos e funções ainda não existem).
+# comando: vitest run src/modules/partners src/components/store/partner src/modules/notifications/__tests__/partner-sale-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <copia-da-main-4f9baa8c>
+
+stdout | src/modules/partners/__tests__/partner-rules.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | src/modules/notifications/__tests__/partner-sale-notice.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ × src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > é um template de aviso ao dono (fila com chave única: um por pedido)
+   → expected [ 'owner_sale', …(5) ] to include 'owner_partner_sale'
+ × src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > assunto, valores e a linha do desconto do parceiro
+   → partnerSaleNoticeEmail is not a function
+ × src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > com outro cupom no lugar, explica (a venda continua contando como do link)
+   → partnerSaleNoticeEmail is not a function
+ × src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > sem nenhum dado do cliente; botão do painel só quando vai para o e-mail da loja
+   → partnerSaleNoticeEmail is not a function
+ × src/modules/notifications/__tests__/partner-sale-notice.test.ts > e-mail do pedido ao cliente: linha do desconto acima do total > com desconto do parceiro: 'Desconto parceiro RGBTech −R$ 20,00' e o total
+   → expected 'Pedido 1050 recebido\n\nRecebemos seu…' to contain 'Desconto parceiro RGBTech'
+ ✓ src/modules/notifications/__tests__/partner-sale-notice.test.ts > e-mail do pedido ao cliente: linha do desconto acima do total > sem desconto: só o total (como antes)
+stdout | src/modules/partners/__tests__/partner-link.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | src/modules/partners/__tests__/partner-cookie.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | src/modules/partners/__tests__/partner-display.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | src/components/store/partner/__tests__/partner-ui.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/partners/__tests__/partner-cookie.test.ts [ src/modules/partners/__tests__/partner-cookie.test.ts ]
+Error: Failed to load url ../partner-cookie (resolved id: ../partner-cookie) in <copia-da-main-4f9baa8c>/src/modules/partners/__tests__/partner-cookie.test.ts. Does the file exist?
+ ❯ loadAndTransform <node_modules>/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  src/modules/partners/__tests__/partner-display.test.ts [ src/modules/partners/__tests__/partner-display.test.ts ]
+Error: Failed to load url ../partner-display (resolved id: ../partner-display) in <copia-da-main-4f9baa8c>/src/modules/partners/__tests__/partner-rules.test.ts. Does the file exist?
+ ❯ loadAndTransform <node_modules>/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  src/modules/partners/__tests__/partner-link.test.ts [ src/modules/partners/__tests__/partner-link.test.ts ]
+Error: Failed to load url ../partner-link (resolved id: ../partner-link) in <copia-da-main-4f9baa8c>/src/modules/partners/__tests__/partner-link.test.ts. Does the file exist?
+ ❯ loadAndTransform <node_modules>/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  src/modules/partners/__tests__/partner-rules.test.ts [ src/modules/partners/__tests__/partner-rules.test.ts ]
+Error: Cannot find module '@config/partners' imported from '<copia-da-main-4f9baa8c>/src/modules/partners/__tests__/partner-rules.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ src/modules/partners/__tests__/partner-rules.test.ts:3:31
+      1| /**
+      2|  * R-221 (Arq 51 — docs/03-funcionalidades/LINK_PARCEIRO.md §5): o for…
+      3|  * é o MESMO dos cupons (`config/coupons.ts`): um link repassado em ma…
+       |                               ^
+      4|  */
+      5| import { describe, expect, it } from "vitest";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  src/components/store/partner/__tests__/partner-ui.test.ts [ src/components/store/partner/__tests__/partner-ui.test.ts ]
+Error: Failed to load url ../partner-ui (resolved id: ../partner-ui) in <copia-da-main-4f9baa8c>/src/components/store/partner/__tests__/partner-ui.test.ts. Does the file exist?
+ ❯ loadAndTransform <node_modules>/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > é um template de aviso ao dono (fila com chave única: um por pedido)
+AssertionError: expected [ 'owner_sale', …(5) ] to include 'owner_partner_sale'
+ ❯ src/modules/notifications/__tests__/partner-sale-notice.test.ts:19:29
+     17| describe("aviso de venda pelo link de parceiro", () => {
+     18|   it("é um template de aviso ao dono (fila com chave única: um por ped…
+     19|     expect(OWNER_TEMPLATES).toContain("owner_partner_sale");
+       |                             ^
+     20|   });
+     21|   it("assunto, valores e a linha do desconto do parceiro", () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > assunto, valores e a linha do desconto do parceiro
+TypeError: partnerSaleNoticeEmail is not a function
+ ❯ src/modules/notifications/__tests__/partner-sale-notice.test.ts:22:15
+     20|   });
+     21|   it("assunto, valores e a linha do desconto do parceiro", () => {
+     22|     const e = partnerSaleNoticeEmail(v, brand);
+       |               ^
+     23|     expect(e.subject).toBe("Venda pelo link RGBTech: pedido nº 1050");
+     24|     const t = nbsp(e.text);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > com outro cupom no lugar, explica (a venda continua contando como do link)
+TypeError: partnerSaleNoticeEmail is not a function
+ ❯ src/modules/notifications/__tests__/partner-sale-notice.test.ts:28:15
+     26|   });
+     27|   it("com outro cupom no lugar, explica (a venda continua contando com…
+     28|     const t = partnerSaleNoticeEmail({ ...v, partnerDiscount: false },…
+       |               ^
+     29|     expect(t).toContain("outro cupom");
+     30|     expect(t).not.toContain("Desconto parceiro RGBTech");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > aviso de venda pelo link de parceiro > sem nenhum dado do cliente; botão do painel só quando vai para o e-mail da loja
+TypeError: partnerSaleNoticeEmail is not a function
+ ❯ src/modules/notifications/__tests__/partner-sale-notice.test.ts:33:15
+     31|   });
+     32|   it("sem nenhum dado do cliente; botão do painel só quando vai para o…
+     33|     const e = partnerSaleNoticeEmail(v, brand);
+       |               ^
+     34|     expect(e.text).toMatch(/não leva nome, endereço, cidade nem contat…
+     35|     expect(e.html).toContain("/admin/pedidos/");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  src/modules/notifications/__tests__/partner-sale-notice.test.ts > e-mail do pedido ao cliente: linha do desconto acima do total > com desconto do parceiro: 'Desconto parceiro RGBTech −R$ 20,00' e o total
+AssertionError: expected 'Pedido 1050 recebido\n\nRecebemos seu…' to contain 'Desconto parceiro RGBTech'
+
+- Expected
++ Received
+
+- Desconto parceiro RGBTech
++ Pedido 1050 recebido
++
++ Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.
++
++ Falta só o pagamento. Para pagar, abra o pedido pelo botão abaixo e escolha pagar com o Mercado Pago (cartão ou Pix): o pagamento acontece na página do Mercado Pago e a loja não recebe os dados do seu cartão.
++
++ Por quanto tempo os itens ficam separados? Por 30 minutos a partir do pedido. Se esse prazo passar sem o pagamento, os itens voltam para a venda; se você pagar depois, conferimos se ainda temos tudo e, se faltar algum item, falamos com você antes de enviar.
++
++ 2× Placa P39
++
++ Total: R$ 205,00
++
++ Nota fiscal: emitimos quando você solicitar. Precisa? Peça na página de Atendimento (http://localhost:3000/institucional/contato), informando o número do pedido.
++
++ E depois? Quando o pagamento for confirmado, você recebe um e-mail de confirmação, nós preparamos o pedido e avisamos de novo quando ele for enviado, com o código de rastreio.
++
++ Ficou com alguma dúvida? Fale com a gente pela página de Atendimento: http://localhost:3000/institucional/contato
++
++ Acompanhe em http://localhost:3000/meus-pedidos com o número do pedido (1050) e um código enviado a este e-mail.
++
++ Infinity Technology
+
+ ❯ src/modules/notifications/__tests__/partner-sale-notice.test.ts:47:15
+     45|   it("com desconto do parceiro: 'Desconto parceiro RGBTech −R$ 20,00' …
+     46|     const t = nbsp(orderEmail("order_placed", { ...order, discount: { …
+     47|     expect(t).toContain("Desconto parceiro RGBTech");
+       |               ^
+     48|     expect(t).toContain("−R$ 20,00");
+     49|     expect(t.indexOf("Desconto parceiro RGBTech")).toBeLessThan(t.inde…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  6 failed (6)
+      Tests  5 failed | 1 passed (6)
+   Start at  02:17:15
+   Duration  11.51s (transform 4.26s, setup 157ms, collect 8.11s, tests 52ms, environment 2ms, prepare 984ms)
+

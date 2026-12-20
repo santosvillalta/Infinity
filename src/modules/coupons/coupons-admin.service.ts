@@ -13,6 +13,9 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { PAID_ORDER_STATUSES } from "./coupons.service";
 import { checkoutConfig } from "@config/checkout";
 import { couponFingerprint, couponState, parseCouponForm, type CouponDraft } from "./coupon-rules";
+import { randomBytes } from "node:crypto";
+import { couponsConfig } from "@config/coupons";
+import { partnersConfig } from "@config/partners";
 
 const PERM = "coupons.write" as const;
 const STALE = "Este cupom mudou desde que você abriu a tela (outra aba ou outra pessoa). Recarregue a página e confira antes de salvar.";
@@ -21,12 +24,17 @@ const snapshot = (c: CouponDraft & { isActive: boolean }) => ({ code: c.code, ty
   maxUsesPerCustomer: c.maxUsesPerCustomer, startsAt: c.startsAt?.toISOString() ?? null, endsAt: c.endsAt?.toISOString() ?? null, isActive: c.isActive });
 
 type Tx = Prisma.TransactionClient;
-async function lockById(tx: Tx, id: string) {
+async function lockById(tx: Tx, id: string, kind: "coupon" | "partner" = "coupon") {
   await tx.$queryRaw`SELECT id FROM coupons WHERE id = ${uuid(id)}::uuid FOR NO KEY UPDATE`;
-  const c = await tx.coupon.findUnique({ where: { id } });
+  const c = await tx.coupon.findUnique({ where: { id }, include: { partner: { select: { id: true } } } });
   if (!c) throw new NotFoundError("Cupom");
-  return c;
+  // Arq 51: o cupom de um parceiro só muda pela tela Parceiros (o % e o pausar ficam junto do link); e a tela de parceiros só mexe nele
+  if (kind === "coupon" && c.partner) throw new ValidationError(PARTNER_COUPON, "code");
+  if (kind === "partner" && !c.partner) throw new NotFoundError("Cupom do parceiro");
+  const { partner: _partner, ...coupon } = c;
+  return coupon;
 }
+const PARTNER_COUPON = "Este é o desconto de um parceiro (link). Mude o desconto ou pause em Painel › Parceiros.";
 
 /** Criar. `isActive` vem do formulário (ligado por padrão). */
 export async function createCoupon(user: SessionUser, raw: unknown, now = new Date()) {
@@ -111,15 +119,15 @@ async function usageOf(ids: string[], now: Date): Promise<Map<string, CouponUsag
 
 export async function listCouponsForPanel(user: SessionUser, now = new Date()) {
   requirePermission(user, PERM);
-  const cs = await db.coupon.findMany({ orderBy: { code: "asc" } });
+  const cs = await db.coupon.findMany({ where: { partner: null }, orderBy: { code: "asc" } });   // Arq 51: os de parceiro ficam em Parceiros
   const usage = await usageOf(cs.map((c) => c.id), now);
   return cs.map((c) => { const u = usage.get(c.id) ?? EMPTY; return { ...c, usage: u, state: couponState(c, u.heldUses, now), fingerprint: couponFingerprint(c) }; });
 }
 
 export async function getCouponForPanel(user: SessionUser, id: string, now = new Date()) {
   requirePermission(user, PERM);
-  const c = await db.coupon.findUnique({ where: { id: uuid(id) } });
-  if (!c) throw new NotFoundError("Cupom");
+  const c = await db.coupon.findUnique({ where: { id: uuid(id) }, include: { partner: { select: { id: true } } } });
+  if (!c || c.partner) throw new NotFoundError("Cupom");                 // Arq 51: cupom de parceiro abre em Parceiros
   const usage = (await usageOf([c.id], now)).get(c.id) ?? EMPTY;
   const orders = await db.couponRedemption.findMany({ where: { couponId: c.id }, orderBy: { redeemedAt: "desc" }, take: 30,
     select: { redeemedAt: true, order: { select: { id: true, number: true, status: true, discountCents: true, totalCents: true } } } });
@@ -128,4 +136,49 @@ export async function getCouponForPanel(user: SessionUser, id: string, now = new
   const redeemed = await db.couponRedemption.count({ where: { couponId: c.id } });
   return { ...c, usage, redeemed, state: couponState(c, usage.heldUses, now), fingerprint: couponFingerprint(c), orders,
     history: history.map((h) => ({ ...h, actorName: h.actorId ? names.get(h.actorId) ?? "—" : "Sistema" })) };
+}
+
+// ------------------------------------------------------------------ Arq 51: cupom do PARCEIRO (docs/03-funcionalidades/LINK_PARCEIRO.md)
+// O único escritor de cupons continua sendo este arquivo (teste coupons-single-writer). Quem chama (`partners-admin.service`) já conferiu
+// o código do aplicativo e as regras do formulário (`parsePartnerForm`); aqui o cupom é gravado com a trava e a auditoria de cupom.
+
+/** Cria o cupom do parceiro: porcentagem, sem limites, sem datas. Código interno aleatório (nunca digitável — o motor recusa). */
+export type PartnerCouponFields = { percent: number; isActive: boolean; startsAt: Date | null; endsAt: Date | null };
+
+export async function createPartnerCoupon(tx: Tx, user: SessionUser, f: PartnerCouponFields) {
+  requirePermission(user, PERM);
+  assertPartnerCoupon(f);
+  const code = `${partnersConfig.couponCodePrefix}${randomBytes(6).toString("hex").toUpperCase()}`;
+  const c = await tx.coupon.create({ data: { code, type: "percent", value: f.percent, minSubtotalCents: 0, maxUses: null, maxUsesPerCustomer: null, startsAt: f.startsAt, endsAt: f.endsAt, isActive: f.isActive } });
+  await audit({ actorType: "user", actorId: user.id, action: "coupon.created", entityType: "coupon", entityId: c.id, after: { partnerCoupon: true, type: "percent", value: f.percent, isActive: f.isActive, startsAt: f.startsAt?.toISOString() ?? null, endsAt: f.endsAt?.toISOString() ?? null } }, tx);
+  return c;
+}
+
+/** Trava o cupom do parceiro (a MESMA trava do checkout, R-147) e devolve como está. */
+export async function lockPartnerCoupon(tx: Tx, couponId: string) { return lockById(tx, couponId, "partner"); }
+
+/** Muda o %, as datas e/ou liga/desliga o cupom do parceiro (trava a linha antes). Nada mudou → não grava nem audita. */
+export async function writePartnerCoupon(tx: Tx, user: SessionUser, couponId: string, change: Partial<PartnerCouponFields>) {
+  requirePermission(user, PERM);
+  const before = await lockById(tx, couponId, "partner");
+  const next: PartnerCouponFields = {
+    percent: change.percent ?? before.value, isActive: change.isActive ?? before.isActive,
+    startsAt: change.startsAt !== undefined ? change.startsAt : before.startsAt, endsAt: change.endsAt !== undefined ? change.endsAt : before.endsAt,
+  };
+  assertPartnerCoupon(next);
+  const t = (d: Date | null) => d?.getTime() ?? null;
+  const datesChanged = t(next.startsAt) !== t(before.startsAt) || t(next.endsAt) !== t(before.endsAt);
+  if (next.percent === before.value && next.isActive === before.isActive && !datesChanged) return before;
+  const c = await tx.coupon.update({ where: { id: couponId }, data: { value: next.percent, isActive: next.isActive, startsAt: next.startsAt, endsAt: next.endsAt } });
+  const action = next.percent !== before.value || datesChanged ? "coupon.updated" : next.isActive ? "coupon.resumed" : "coupon.paused";
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+  await audit({ actorType: "user", actorId: user.id, action, entityType: "coupon", entityId: couponId,
+    before: { value: before.value, isActive: before.isActive, startsAt: iso(before.startsAt), endsAt: iso(before.endsAt) },
+    after: { partnerCoupon: true, value: next.percent, isActive: next.isActive, startsAt: iso(next.startsAt), endsAt: iso(next.endsAt) } }, tx);
+  return c;
+}
+
+function assertPartnerCoupon(f: PartnerCouponFields) {
+  if (!Number.isInteger(f.percent) || f.percent < 1 || f.percent > couponsConfig.maxPercent) throw new ValidationError(`O desconto vai de 1% a ${couponsConfig.maxPercent}% (o mesmo teto dos cupons).`, "percent");
+  if (f.startsAt && f.endsAt && f.endsAt <= f.startsAt) throw new ValidationError("A data de fim precisa ser depois da data de início.", "endsAt");
 }

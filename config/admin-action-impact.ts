@@ -36,6 +36,11 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "cupons/updateCouponAction": ["coupon.save"],
   "cupons/pauseCouponAction": ["coupon.pause"],
   "cupons/resumeCouponAction": ["coupon.resume"],
+  // ---------------------------------------------------------------- parceiros (docs/03-funcionalidades/LINK_PARCEIRO.md)
+  "parceiros/createPartnerAction": ["partner.save"],
+  "parceiros/updatePartnerAction": ["partner.save"],
+  "parceiros/pausePartnerAction": ["partner.pause"],
+  "parceiros/resumePartnerAction": ["partner.resume"],
   "pedidos/verifyPaymentCreationAction": ["payment.verify"],
   "pedidos/verifyCheckoutSessionAction": ["payment.verify"],
   "pedidos/verifyExceptionAction": ["exception.verify"],
