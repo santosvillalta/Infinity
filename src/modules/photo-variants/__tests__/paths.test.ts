@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isCurrentVersion, originalAndCachePaths, originalContentType, parseWidth, safeOriginalRel } from "../paths";
+import { isCurrentVersion, localProductPhotoRel, originalAndCachePaths, originalContentType, parseVariant, parseWidth, safeOriginalRel } from "../paths";
 
 describe("versão na URL", () => {
   it("só a versão atual (v1) é aceita", () => {
@@ -55,6 +55,27 @@ describe("caminho do original — só products/<pasta>/<arquivo> de imagem", () 
     ["unicode", ["products", "abc", "foto\u202e.png"]],
   ];
   for (const [name, parts] of bad) it(`recusa: ${name}`, () => expect(safeOriginalRel(parts)).toBeNull());
+});
+
+describe("tamanho pedido (Arq 50): largura da lista ou og", () => {
+  it("og é o texto exato; o resto segue a lista de larguras", () => {
+    expect(parseVariant("og")).toBe("og");
+    expect(parseVariant("480")).toBe(480);
+    for (const v of ["OG", "og ", " og", "og.jpg", "0g", "o", "", "share", "481", "o%67"]) expect(parseVariant(v), v).toBeNull();   // o Next já decodifica o segmento: "%6fg" chega como "og" (apelido inofensivo da mesma imagem, r249 B2); aqui só textos que chegam assim
+  });
+  it("cache da og: _variantes/<versão>/og/<caminho>.jpg (não colide com as larguras nem com o WebP)", () => {
+    const root = path.resolve("/srv/uploads");
+    expect(originalAndCachePaths(root, "products/p1/a.png", "og")!.cache).toBe(path.join(root, "_variantes", "v1", "og", "products", "p1", "a.png.jpg"));
+  });
+});
+
+describe("foto local do cadastro → caminho relativo", () => {
+  it("só /uploads/products/<pasta>/<arquivo> de imagem, com as mesmas regras do caminho", () => {
+    expect(localProductPhotoRel("/uploads/products/abc/8d4ef20f-1.png")).toBe("products/abc/8d4ef20f-1.png");
+    for (const u of ["/uploads/products/abc/a..b.png", "/uploads/products/../x.png", "https://cdn.x/uploads/products/a/b.png", "/uploads/products/a/b.svg", "/uploads/_variantes/v1/480/products/a/b.png", "/uploads/p.jpg", "", null, undefined]) {
+      expect(localProductPhotoRel(u), String(u)).toBeNull();
+    }
+  });
 });
 
 describe("caminhos resolvidos", () => {

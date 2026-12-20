@@ -27,9 +27,49 @@ describe("GET /fotos/<largura>/<caminho>", () => {
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("image/webp");
     expect(r.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(Number(r.headers.get("content-length"))).toBeGreaterThan(0);
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     const body = Buffer.from(await r.arrayBuffer());
     expect((await sharp(body).metadata()).width).toBe(480);
+  });
+  it("imagem de compartilhamento (/fotos/v1/og/…): JPEG 1200×630 ≤ 300 KB, cache longo, sem cookie e com nosniff — o que o WhatsApp precisa", async () => {
+    const r = await call("og", ["products", "p1", "a.png"]);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/jpeg");
+    expect(r.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("set-cookie")).toBeNull();
+    const body = Buffer.from(await r.arrayBuffer());
+    expect(body.length).toBeLessThanOrEqual(300 * 1000);
+    expect(r.headers.get("content-length")).toBe(String(body.length));   // r249 M1: o tamanho vai no cabeçalho
+    const m = await sharp(body).metadata();
+    expect([m.format, m.width, m.height]).toEqual(["jpeg", 1200, 630]);
+  });
+  it("HEAD (o curl -sI do roteiro e robôs que olham o tamanho antes de baixar): mesmos cabeçalhos, Content-Length ≤ 300 KB, sem corpo", async () => {
+    const { HEAD } = await import("@/app/fotos/[v]/[w]/[...path]/route");
+    const parts = ["products", "p1", "a.png"];
+    const r = await HEAD(new Request("http://localhost/fotos/v1/og/products/p1/a.png", { method: "HEAD" }), { params: Promise.resolve({ v: "v1", w: "og", path: parts }) });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/jpeg");
+    expect(r.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const len = Number(r.headers.get("content-length"));
+    expect(len).toBeGreaterThan(0); expect(len).toBeLessThanOrEqual(300 * 1000);
+    expect((await r.arrayBuffer()).byteLength).toBe(0);
+    const bad = await HEAD(new Request("http://localhost/x", { method: "HEAD" }), { params: Promise.resolve({ v: "v1", w: "og", path: ["products", "..", "a.png"] }) });
+    expect(bad.status).toBe(404);
+  });
+  it("og com versão errada ou variação do nome → 404 sem cache", async () => {
+    for (const [w, v] of [["og", "v2"], ["og", "v0"], ["OG", "v1"], ["og ", "v1"], ["og.jpg", "v1"]]) {
+      const r = await call(w, ["products", "p1", "a.png"], v);
+      expect(r.status, `${v}/${w}`).toBe(404);
+      expect(r.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+  it("og de foto estragada → original com cache curto (não fica preso 1 ano)", async () => {
+    const r = await call("og", ["products", "p1", "ruim.png"]);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/png");
+    expect(r.headers.get("cache-control")).toBe("public, max-age=60");
   });
   it("fallback (conversão impossível) devolve o ORIGINAL com cache curto — não fica preso 1 ano sob a URL da variante", async () => {
     const r = await call("480", ["products", "p1", "ruim.png"]);
@@ -71,6 +111,10 @@ describe("interruptor PHOTO_VARIANTS desligado", () => {
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("image/png");
     expect(r.headers.get("cache-control")).toBe("public, max-age=60");
+    const og = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ v: "v1", w: "og", path: parts }) });
+    expect(og.status).toBe(200);
+    expect(og.headers.get("content-type")).toBe("image/png");
+    expect(og.headers.get("cache-control")).toBe("public, max-age=60");
     const bad = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ v: "v1", w: "320", path: ["products", "..", "a.png"] }) });
     expect(bad.status).toBe(404);
     vi.doUnmock("@config/photo-variants");

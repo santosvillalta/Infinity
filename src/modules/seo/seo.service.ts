@@ -16,6 +16,7 @@ import { kindText, PORTFOLIO_DEFAULT_KIND } from "@config/portfolio";
 import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
+import { SHARE_HEIGHT, SHARE_TYPE, SHARE_WIDTH, shareImageUrl } from "@/modules/photo-variants/share-image";
 import type { MaintenancePlan } from "@config/maintenance-plans";
 import { categoryBrandNames, publishedProductTitleSources, sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
@@ -238,7 +239,11 @@ export async function productMetadata(p: PublicProductForSeo): Promise<Metadata>
   const description = productDescription(p, storeName);
   const canonical = productCanonical(p);
   const image = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
-  const images = [image ? { url: absoluteUrl(image.url), alt: image.alt ?? p.name } : { url: absoluteUrl(DEFAULT_OG_IMAGE.url), alt: DEFAULT_OG_IMAGE.alt }];
+  // Prévia do WhatsApp/Facebook/Telegram/X (Arq 50): foto principal em JPEG leve 1200×630 (≤ 300 KB; o original de ~2 MB é ignorado pelos robôs). Foto fora do armazenamento local = o original, como antes.
+  const share = image ? shareImageUrl(image.url) : undefined;
+  const images = [image
+    ? { url: absoluteUrl(share ?? image.url), alt: image.alt ?? p.name, ...(share ? { width: SHARE_WIDTH, height: SHARE_HEIGHT, type: SHARE_TYPE } : {}) }
+    : { url: absoluteUrl(DEFAULT_OG_IMAGE.url), alt: DEFAULT_OG_IMAGE.alt }];
   return {
     title: meta,
     ...(description ? { description } : {}),

@@ -170,6 +170,33 @@ describe("metadata de produto e categoria", () => {
     expect(m.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/uploads/p.jpg", alt: "Pixel LED P3.9" }] });
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
   });
+  it("prévia do WhatsApp (Arq 50): foto principal local vira JPEG leve 1200×630 (URL absoluta /fotos/v1/og, tipo e dimensões nas metas) — OG e Twitter iguais", async () => {
+    const m = await Seo.productMetadata(product({ images: [
+      { url: "/uploads/products/p9/outra.png", alt: null, isPrimary: false },
+      { url: "/uploads/products/p9/8d4ef20f-0001.png", alt: "Foto do kit", isPrimary: true }] }));
+    const leve = "https://infinityled.com.br/fotos/v1/og/products/p9/8d4ef20f-0001.png";
+    expect(m.openGraph).toMatchObject({ images: [{ url: leve, alt: "Foto do kit", width: 1200, height: 630, type: "image/jpeg" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image", images: [leve] });
+  });
+  it("sem foto marcada como principal usa a 1ª; foto fora do armazenamento local (CDN) e produto sem foto seguem como antes", async () => {
+    const primeira = await Seo.productMetadata(product({ images: [{ url: "/uploads/products/p9/a.jpg", alt: null, isPrimary: false }] }));
+    expect(primeira.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/fotos/v1/og/products/p9/a.jpg", width: 1200, height: 630, type: "image/jpeg" }] });
+    const cdn = await Seo.productMetadata(product({ images: [{ url: "https://cdn.exemplo.com/p/a.png", alt: null, isPrimary: true }] }));
+    expect(cdn.openGraph).toMatchObject({ images: [{ url: "https://cdn.exemplo.com/p/a.png" }] });
+    expect((cdn.openGraph as { images: object[] }).images[0]).not.toHaveProperty("width");
+    const sem = await Seo.productMetadata(product());
+    expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png" }] });
+    expect(sem.twitter).toMatchObject({ images: ["https://infinityled.com.br/brand/og-infinity.png"] });
+  });
+  it("JSON-LD e sitemap do produto continuam com a foto ORIGINAL (a imagem leve é só da prévia)", async () => {
+    const p = product({ images: [{ url: "/uploads/products/p9/8d4ef20f-0001.png", alt: null, isPrimary: true }] });
+    const ld = Seo.productJsonLd(p, null, null) as { image?: string[] };
+    expect(ld.image).toEqual(["https://infinityled.com.br/uploads/products/p9/8d4ef20f-0001.png"]);
+    expect(JSON.stringify(ld)).not.toContain("/fotos/");
+    h.products = [{ slug: "pixel-p39", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: "/uploads/products/p9/8d4ef20f-0001.png" }] }];
+    const e = (await Seo.buildSitemap()).find((u) => u.url.endsWith("/p/pixel-p39"))!;
+    expect(e.images).toEqual(["https://infinityled.com.br/uploads/products/p9/8d4ef20f-0001.png"]);
+  });
   it("categoria sem descrição ganha frase com o nome real", async () => {
     const m = await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null });
     expect(m.description).toBe("Fontes: produtos para painéis de LED na Infinity Technology.");

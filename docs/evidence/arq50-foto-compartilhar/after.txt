@@ -1,0 +1,16 @@
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (79 tests) 291ms
+   × pedidos ao mesmo tempo > dois serviços (dois processos) pedindo o mesmo arquivo ao mesmo tempo: escrita atômica, arquivo final íntegro 160ms
+   ✓ falhou ou demorou: devolve o ORIGINAL (nunca imagem quebrada) > conversão que passa do tempo → original, e a vaga da fila é liberada 447ms
+stderr | src/modules/photo-variants/__tests__/share.test.ts > serve(…, 'og'): JPEG leve 1200×630 > se mesmo assim passar de 300 KB → ORIGINAL (como hoje), sem gravar no cache — nunca um JPEG pesado sob a URL da prévia
+stderr | src/modules/photo-variants/__tests__/share.test.ts > serve(…, 'og'): JPEG leve 1200×630 > foto estragada → original (nunca imagem quebrada)
+ ✓ src/modules/photo-variants/__tests__/share.test.ts (12 tests) 7436ms
+   ✓ serve(…, 'og'): JPEG leve 1200×630 > foto grande vira JPEG 1200×630 de até 300 KB, bem menor que o original, guardado em _variantes/<v>/og 5432ms
+   ✓ serve(…, 'og'): JPEG leve 1200×630 > foto difícil (ruído puro, o pior caso do JPEG): a qualidade desce em degraus até caber em 300 KB 1425ms
+ ✓ src/modules/photo-variants/__tests__/route.test.ts (9 tests) 275ms
+ ✓ src/components/store/__tests__/photo-srcset.test.ts (12 tests) 67ms
+ ✓ src/modules/photo-variants/__tests__/paths.test.ts (38 tests) 23ms
+ ✓ src/modules/photo-variants/__tests__/sharp-ausente.test.ts (3 tests) 66ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/photo-variants/__tests__/service.test.ts > pedidos ao mesmo tempo > dois serviços (dois processos) pedindo o mesmo arquivo ao mesmo tempo: escrita atômica, arquivo final íntegro
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 169 passed | 2 skipped (172)

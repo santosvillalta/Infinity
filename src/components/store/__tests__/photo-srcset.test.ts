@@ -46,8 +46,8 @@ describe("cartão de produto com foto leve", () => {
   });
 });
 
-describe("feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise)", () => {
-  for (const f of ["src/modules/seo/merchant-feed.ts", "src/modules/seo/seo.service.ts", "src/app/feeds/google-merchant.xml/route.ts", "src/components/store/json-ld.tsx"]) {
+describe("feed do Google, JSON-LD e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise); o OG do produto usa só share-image (Arq 50)", () => {
+  for (const f of ["src/modules/seo/merchant-feed.ts", "src/app/feeds/google-merchant.xml/route.ts", "src/components/store/json-ld.tsx"]) {
     it(`${f} não usa as variantes`, () => {
       const src = readFileSync(f, "utf8");
       expect(src).not.toContain("photo-srcset");
@@ -55,6 +55,28 @@ describe("feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do 
       expect(src).not.toContain("/fotos/");
     });
   }
+  // Arq 50: a ÚNICA exceção é o Open Graph/Twitter do produto (prévia do WhatsApp), pelo módulo `share-image`. JSON-LD e sitemap (no mesmo arquivo) seguem no original.
+  it("seo.service.ts só usa `photo-variants/share-image` (nada de photo-srcset nem de /fotos/ escrito à mão) e só dentro de productMetadata", () => {
+    const src = readFileSync("src/modules/seo/seo.service.ts", "utf8");
+    expect(src).not.toContain("photo-srcset");
+    expect(src).not.toContain("/fotos/");
+    expect(src.match(/photo-variants[^"']*/g)).toEqual(["photo-variants/share-image"]);
+    expect(src.match(/shareImageUrl\(/g)?.length).toBe(1);
+    const meta = src.slice(src.indexOf("export async function productMetadata"), src.indexOf("export async function categoryMetadata"));
+    expect(meta).toContain("shareImageUrl(");
+    const jsonLd = src.slice(src.indexOf("export function productJsonLd"));
+    expect(jsonLd).not.toContain("shareImageUrl");
+  });
+});
+
+describe("photo-srcset roda no NAVEGADOR (photo-viewer, galeria e busca são client components)", () => {
+  it("photo-srcset.ts e o que ele importa (photo-url.ts) não trazem nada do Node — senão o build do cliente quebra", () => {
+    for (const f of ["src/components/store/photo-srcset.ts", "src/modules/photo-variants/photo-url.ts", "config/photo-variants.ts"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).not.toMatch(/from ["'](node:|fs|path|sharp)/);
+      expect(src, f).not.toMatch(/from ["'][.]{1,2}[/]paths["']|photo-variants[/](paths|service)["']/);
+    }
+  });
 });
 
 describe("ampliar (photo-viewer): aproximado = original (r239 M2)", () => {

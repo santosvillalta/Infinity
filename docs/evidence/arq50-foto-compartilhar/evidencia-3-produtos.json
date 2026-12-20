@@ -1,0 +1,53 @@
+[
+  {
+    "produto": "kit-10-un-ci-icnd2153ap-chiphone-para-reposicao",
+    "original": {
+      "bytes": 1871934,
+      "formato": "png",
+      "largura": 1536,
+      "altura": 1024,
+      "alpha": false
+    },
+    "leve": {
+      "bytes": 51086,
+      "formato": "jpeg",
+      "largura": 1200,
+      "altura": 630
+    },
+    "url_nova": "https://infinityled.com.br/fotos/v1/og/products/26fbe7e7-0eac-4ced-8cc4-363b7dbd145e/8d4ef20f-d080-4506-9b7c-23428dd4b085.png"
+  },
+  {
+    "produto": "fonte-chaveada-hanyuan-5v-40a-200w-bivolt-para-painel-led",
+    "original": {
+      "bytes": 1757505,
+      "formato": "png",
+      "largura": 1536,
+      "altura": 1024,
+      "alpha": false
+    },
+    "leve": {
+      "bytes": 52835,
+      "formato": "jpeg",
+      "largura": 1200,
+      "altura": 630
+    },
+    "url_nova": "https://infinityled.com.br/fotos/v1/og/products/69b908b9-8154-4812-95bc-8f5524efc2d4/55a30e59-2ebf-4706-aefc-ab999e53a28e.png"
+  },
+  {
+    "produto": "kit-100-pixels-led-smd-1921-rgb-p3-9-outdoor-reposicao-painel-led",
+    "original": {
+      "bytes": 1491341,
+      "formato": "png",
+      "largura": 1536,
+      "altura": 1024,
+      "alpha": false
+    },
+    "leve": {
+      "bytes": 30387,
+      "formato": "jpeg",
+      "largura": 1200,
+      "altura": 630
+    },
+    "url_nova": "https://infinityled.com.br/fotos/v1/og/products/a8e220ec-fe85-492a-bb97-8e46cb1849d3/3ff09eb6-6770-42fb-b35d-ba2127b8047c.png"
+  }
+]

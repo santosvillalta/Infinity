@@ -1,4 +1,4 @@
-# CURRENT STATE — foto de 08/12/2026
+# CURRENT STATE — foto de 19/12/2026
 
 > [Índice da documentação](../README.md) › **Comece aqui**
 
@@ -17,10 +17,8 @@
 > [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (o resumo dos riscos abertos sai de `pnpm risk:summary`).
 
 ## 1. No ar hoje
-- **Produção = `main` = `93a9675d`** (07/12/2026, 22h50 BRT; #244 acertos internos + #245 caixa de compra compacta). Sem migration, sem
-  variável nova, sem dependência nova nessa atualização. **Rollback: `infinity-atualizar 06e5eabb`** (a versão anterior; dump do banco
-  feito antes da troca). Evidência: `coordenacao\evidencias\deploy-93a9675d.md` (fora do repositório). CI da `main` verde no
-  GitHub (run 47960682395).
+- **Produção = `main` = `4f9baa8c`** (desde 08/12/2026, 21h39 BRT; #246 faxina de documentos + #247 balão do WhatsApp fora da página do
+  produto + #248 cupom também na tela de finalizar). **Rollback: `infinity-atualizar 93a9675d`** (a versão anterior).
 - Loja pública em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"; roteiro e riscos em
   [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md)). **Pagamento online em modo produção** (Mercado Pago, só pelo
   Checkout Pro). A prontidão (`pnpm ops:readiness`) em 07/12 acusa BLOCKED só em dois itens conhecidos: prova de restauração do backup
@@ -51,11 +49,10 @@
 | Backup fora do PC (R-04) | código pronto; falta a **prova de restauração** com o dono (BLOCKED na prontidão) | [`R-04_BACKUP_FORA_DO_PC.md`](../07-lancamento/R-04_BACKUP_FORA_DO_PC.md) |
 | Alertas e monitor (R-23) | alertas completos no código; falta o dono autorizar `ALERTS_CONFIGURED_AT` depois do teste dos avisos | [`ALERTAS_SEGURANCA_EMAIL.md`](../05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) |
 | Fiscal (R-39, HIGH) | nota emitida à mão sob pedido, comprador CNPJ; a pergunta ao Sebrae/contador sobre o momento do estorno no arrependimento segue aberta | [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md) |
-| Cupom na tela de finalizar (Arq 49; pedido do dono, 08/12) | **no código da branch do Arq 49** o mesmo campo de cupom do carrinho aparece no checkout (resumo e, no celular, nos Valores da revisão); aplicar/remover refaz a revisão no servidor e o "Finalizar" espera. Toca checkout: só entra na `main` com CI verde, revisão independente Opus (financeira) e o "sim às telas" do dono | [`CUPOM_NO_CHECKOUT.md`](../03-funcionalidades/CUPOM_NO_CHECKOUT.md) |
+| Foto do produto ao compartilhar o link (Arq 50; pedido do dono, 19/12) | **no código da branch do Arq 50** o `og:image`/`twitter:image` do produto passa a ser um JPEG leve 1200×630 (≤ 300 KB; antes era o PNG original de ~1,9 MB, que o WhatsApp ignora), pela mesma rota das fotos leves (`/fotos/v1/og/...`). Rota pública que lê do disco: só entra na `main` com CI verde e revisão independente Opus; depois da instalação, aquecer (`photo-variants-warmup.ts --width og --run`) e conferir num validador público | [`FOTO_NO_COMPARTILHAMENTO.md`](../03-funcionalidades/FOTO_NO_COMPARTILHAMENTO.md) |
 | Google Merchant | Merchant Center em análise (em 19/11 houve reprovação por "Deturpação", tratada na transparência: telefone, compatibilidade, logo); medição de anúncios desligada até o dono colar a frase de privacidade e o `AW-…` | [`TRANSPARENCIA_MERCHANT.md`](../03-funcionalidades/TRANSPARENCIA_MERCHANT.md) · [`GUIA_ANUNCIOS_GOOGLE.md`](../03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md) |
 | LGPD | política a publicar, `PRIVACY_RETENTION=on` e perguntas ao contador | [`NEXT_STEPS.md`](NEXT_STEPS.md) (seção LGPD) |
 | Riscos de severidade MEDIUM/LOW | registrados, sem bloqueio de lançamento | [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) |
-| Balão do WhatsApp na página do produto (Arq 48) | em 1366×768 o balão "Vai comprar em quantidade?" cobria "Adicionar ao carrinho" da caixa fixa; **no código da branch do Arq 48** o balão não abre em `/p/...` (o botão do WhatsApp continua; nas outras páginas nada muda). Muda tela: só entra na `main` com CI verde, revisão independente e o "sim às telas" do dono | [`COMPRA_EM_QUANTIDADE.md`](../03-funcionalidades/COMPRA_EM_QUANTIDADE.md) |
 | Pós-lançamento | dividir os 4 `*.service.ts` com mais de 850 linhas (um por PR, revisão Opus), NF-e automática, integração de etiqueta | [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md) · `coordenacao\PENDENCIAS_POS_LANCAMENTO.md` |
 
 `LAUNCH_READINESS.md` ainda traz o veredito escrito em 24/10 ("NÃO PRONTO PARA PRODUÇÃO"); o estado real de hoje é o da seção 1. Quem
