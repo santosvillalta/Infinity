@@ -53,5 +53,10 @@ O desconto também funciona em qualquer página da loja: basta pôr `?parceiro=a
 
 - Vale **um desconto por pedido**. Se o cliente digitar outro cupom, vale o cupom, e a faixa avisa. O pedido continua contando como venda do
   parceiro.
+- Cupom de **frete grátis**: só entra no lugar do desconto do parceiro se houver frete para zerar. Se a entrega já for grátis, retirada ou a
+  combinar, vale o desconto do parceiro, e o checkout explica.
+- Se você puser uma data em **Termina em**, a faixa mostra o que acabar primeiro: essa data ou a validade do clique.
+- **Voltar a loja para uma versão antiga?** Antes, pause **todos** os parceiros. A versão antiga aceitaria o código interno do parceiro como
+  um cupom comum.
 - O link é público: quem receber o link repassado também ganha o desconto. Se isso virar problema, pause o parceiro.
 - O desconto fica no aparelho de quem clicou. Em outro celular ou navegador, a pessoa precisa clicar no link de novo.

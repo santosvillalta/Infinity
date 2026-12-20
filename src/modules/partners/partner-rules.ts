@@ -64,6 +64,17 @@ export function orderDiscountLabel(o: { partnerDiscount?: boolean | null; partne
   return o.couponCode ? `Desconto (cupom ${o.couponCode})` : "Desconto";
 }
 
+/**
+ * "Válido até …" da faixa (horário de Brasília). A validade é EXCLUSIVA: acabando à meia-noite do dia 25, o último dia é 24. Quando quem
+ * acaba é o PARCEIRO no meio do dia, a hora aparece — só o dia prometeria horas que não valem (r250 M-1).
+ */
+export function partnerUntilLabel(p: { expiresAt: Date; endsWithPartner: boolean }): string {
+  const tz = { timeZone: "America/Sao_Paulo" } as const;
+  const day = new Date(p.expiresAt.getTime() - 1).toLocaleDateString("pt-BR", { ...tz, day: "2-digit", month: "2-digit" });
+  const [h, m] = p.expiresAt.toLocaleTimeString("pt-BR", { ...tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":");
+  return !p.endsWithPartner || (h === "00" && m === "00") ? day : `${day} às ${Number(h)}h${m === "00" ? "" : m}`;
+}
+
 /** Link público do parceiro (para copiar e mandar). */
 export const partnerLink = (base: string, slug: string) => `${base.replace(/\/$/, "")}${P.linkPath}/${slug}`;
 

@@ -24,6 +24,7 @@ import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 import { currentPartner } from "@/modules/partners/partner.session";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
+import { partnerUntilLabel } from "@/modules/partners/partner-rules";
 
 /** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Trabalhos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
 const FOOTER_GROUPS = [
@@ -55,8 +56,8 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
-      {partner?.positions.topo && <PartnerWelcome name={partner.name} percent={partner.percent} overriddenBy={cart?.partner?.overriddenBy ?? null} storageKey={`parceiro-recolhido:${partner.slug}:${partner.expiresAt.getTime()}`}
-        untilLabel={partner.expiresAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} />}
+      {partner?.positions.topo && <PartnerWelcome name={partner.name} percent={partner.percent} overriddenBy={cart?.partner?.overriddenBy ?? null} dependsOnShipping={cart?.partner?.dependsOnShipping ?? false} storageKey={`parceiro-recolhido:${partner.slug}:${partner.expiresAt.getTime()}`}
+        untilLabel={partnerUntilLabel(partner)} />}
       {pickupOn && <PickupStrip />}
       <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
       <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>

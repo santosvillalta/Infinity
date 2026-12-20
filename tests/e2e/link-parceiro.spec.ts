@@ -94,4 +94,48 @@ test.describe("Arq 51 — link de parceiro (celular)", () => {
     await faixa.getByRole("button", { name: /Mostrar/ }).click();
     await expect(faixa).toContainText("Bem-vindo, cliente RGBTech!");
   });
+
+  test("r250 B-9: pelo teclado, recolher e mostrar mantêm o foco no botão, e o aria-controls sempre existe", async ({ page }) => {
+    await page.goto(`/parceiro/rgbtech?para=${encodeURIComponent(PIXEL)}`); await page.waitForLoadState("networkidle");
+    const btn = page.getByTestId("faixa-parceiro").getByRole("button");
+    const controls = () => btn.evaluate((b) => !!document.getElementById(b.getAttribute("aria-controls") ?? ""));
+    await btn.focus();
+    await page.keyboard.press("Enter");
+    await expect(btn).toHaveAttribute("aria-expanded", "false"); await expect(btn).toBeFocused(); expect(await controls()).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(btn).toHaveAttribute("aria-expanded", "true"); await expect(btn).toBeFocused(); expect(await controls()).toBe(true);
+  });
+
+  test("r250 B-2 e M-2: cupom de frete grátis → o produto não promete o preço do parceiro, o carrinho não promete, e na retirada (já grátis) vale o parceiro", async ({ page }) => {
+    await page.goto(`/parceiro/rgbtech?para=${encodeURIComponent(PIXEL)}`); await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("preco-parceiro")).toBeVisible();
+    await page.getByRole("radio", { name: /^100 unidades/ }).check();
+    await page.getByRole("button", { name: /Adicionar ao carrinho/ }).first().click();
+    await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
+    await page.goto("/carrinho"); await page.waitForLoadState("networkidle");
+    await page.getByText("Tenho um cupom de desconto").first().click();
+    await page.getByLabel("Código do cupom").first().fill("E2E-FRETEZERO");
+    await page.getByRole("button", { name: "Aplicar" }).first().click();
+    await expect(page.getByTestId("aviso-parceiro").first()).toContainText("ele vale se houver frete para zerar", { timeout: 30_000 });
+    await expect(page.getByText(/está valendo no lugar/)).toHaveCount(0);
+    await expect(page.getByTestId("linha-desconto")).toHaveCount(0);
+    await page.goto(PIXEL); await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("faixa-parceiro")).toContainText("o checkout mostra se vale ele ou o desconto RGBTech");
+    await expect(page.getByTestId("preco-parceiro")).toHaveCount(0);
+
+    await page.goto("/checkout"); await page.waitForLoadState("networkidle");
+    await page.getByLabel("Nome completo").fill("Cliente Parceiro"); await page.getByLabel("E-mail").fill("parceiro.frete.e2e@exemplo.com"); await page.getByLabel("Telefone / WhatsApp").fill("11999990000");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByLabel("CEP").fill("04567000");
+    await page.getByRole("radio", { name: /Retirar na loja/ }).check({ timeout: 30_000 });
+    await page.getByLabel("Rua / avenida").fill("Rua de Teste"); await page.getByLabel("Número").fill("100");
+    await page.getByLabel("Bairro").fill("Centro"); await page.getByLabel("Cidade").fill("São Paulo"); await page.getByLabel("Estado (UF)").fill("SP");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "Revisar pedido" }).click();
+    await expect(page.getByTestId("linha-desconto").filter({ visible: true }).first()).toContainText("Desconto parceiro RGBTech (10%)", { timeout: 30_000 });
+    await expect(page.getByTestId("cupom-valores").getByRole("alert")).toContainText("E2E-FRETEZERO é de frete grátis e não muda o frete desta entrega");
+    await page.getByRole("button", { name: "Finalizar pedido" }).click();
+    await page.waitForURL(/\/pedido\/[0-9a-f-]{36}/, { timeout: 30_000 });
+    await expect(page.locator("dt", { hasText: "Desconto parceiro RGBTech" }).first()).toBeVisible();
+  });
 });

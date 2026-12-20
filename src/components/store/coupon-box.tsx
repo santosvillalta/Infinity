@@ -35,7 +35,9 @@ export function CouponBox({ applied, problem, onChanged, onBusyChange, disabled 
   useEffect(() => {
     const target = focusNext.current === "applied" && applied ? appliedRef.current : focusNext.current === "summary" && !applied ? summaryRef.current : null;
     if (target) { focusNext.current = null; target.focus({ preventScroll: true }); }
-  }, [applied]);
+    // aplicado, mas sem efeito nesta entrega (r250 M-2): o aviso é lido pelo role="alert"; o foco não salta depois, ao trocar a entrega
+    else if (focusNext.current === "applied" && !applied && problem) focusNext.current = null;
+  }, [applied, problem]);
   const remove = () => startRemove(async () => { await removeCouponAction(); focusNext.current = "summary"; cb.current.onChanged?.(); });
 
   // flex-wrap: na coluna estreita do resumo (checkout) o "Remover" desce de linha em vez de vazar da caixa

@@ -46,6 +46,7 @@ async function privacyExtras(email: string | null) {
     <section className="rounded-xl border border-st-line p-4 text-sm" data-testid="cookie-parceiro">
       <p className="font-medium">Link de parceiro (desconto automático)</p>
       <p className="mt-1 text-st-muted">Se você chegou à loja pelo link de um parceiro, guardamos neste aparelho um cookie (<code>{partnersConfig.cookieName}</code>) só com o apelido do parceiro e até quando o desconto vale (no máximo {partnersConfig.maxCookieDays} dias). Ele serve só para dar o desconto no carrinho: não guarda nome, e-mail, o que você vê nem o que compra, e não é usado para publicidade. Para tirar o desconto, apague os cookies deste site no navegador.</p>
+      <p className="mt-2 text-st-muted">Se você fizer um pedido com esse desconto disponível, o pedido guarda que veio pelo link: o nome do parceiro e se o desconto dele foi usado. Quando o pedido é pago, um aviso com o número do pedido, a quantidade de itens e os valores vai para a loja ou para o e-mail que ela cadastrou para o parceiro, sem seu nome, endereço ou contato.</p>
     </section>
     <StatsChoicePanel choice={parseStatsChoice(jar.get(STATS_COOKIE)?.value)} browserOptOut={optedOutByBrowser(h)} />
     {ads && <CookieChoicePanel consent={ads.consent} explicit={ads.explicit} browserOptOut={optedOutByBrowser(h)} />}

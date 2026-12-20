@@ -1,5 +1,6 @@
 -- ROLLBACK da migration 20261220100000_partners (Arq 51 — docs/03-funcionalidades/LINK_PARCEIRO.md §8).
--- ORDEM: 0) pause o parceiro no painel (Parceiros › Pausar): o desconto some do carrinho na hora — muitas vezes isto basta;
+-- ORDEM: 0) OBRIGATÓRIO: pause TODOS os parceiros no painel (Parceiros › Pausar, um por um). O desconto some na hora — muitas vezes isto
+--           basta. Sem este passo, o código antigo aceita o cupom interno (PARCEIRO-…) digitado como cupom comum (LINK_PARCEIRO.md §8);
 --        1) volte o CÓDIGO (git revert do merge + deploy). O código antigo não lê as colunas novas e continua funcionando com elas
 --           no banco (default false/NULL): este arquivo só é necessário para tirar a estrutura do banco;
 --        2) rode este arquivo. Ele RECUSA (e não muda nada) se algum pedido tiver a marca de um parceiro: a origem de uma venda é

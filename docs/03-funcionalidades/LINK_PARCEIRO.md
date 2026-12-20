@@ -110,6 +110,12 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 | % alterado entre revisão e "Finalizar" | idem (total diferente do revisado é recusado) | db |
 | Pedido já criado e parceiro pausado antes do pagamento | o pedido mantém o total combinado (nunca cobra diferente do revisado) | db |
 | Parceiro + cupom digitado | vale o digitado; marca de origem continua; `partner_discount = false`; faixa avisa | db |
+| Cupom de **frete grátis** digitado numa entrega já grátis ou "a combinar" (r250 M-2) | não muda o frete → vale o desconto do parceiro, com o mesmo total na revisão e no pedido; o uso do cupom não é gasto; a tela explica e o pedido registra o cupom digitado para a equipe | unit `free-shipping-vs-partner` + db `r250-link-parceiro` + E2E |
+| O frete muda de pago para grátis entre a revisão e "Finalizar" com esse cupom | recusado (total diferente do revisado), nada gravado | db |
+| Parceiro com data de fim antes do fim do clique (r250 M-1) | a faixa mostra o que acabar primeiro (com a hora, se for no meio do dia) | unit `partner-until` + db |
+| Link de anúncio longo (utm, fbclid, gclid) | volta para a mesma página com a campanha; acima de 2.000 caracteres codificados perde só os parâmetros | unit `partner-link` |
+| Dois pedidos/6 pedidos/pausa no meio, ao mesmo tempo, no Postgres real | sem deadlock; cada pedido sai com o total revisado ou é recusado | db `r250-link-parceiro` |
+| `/admin?parceiro=x` sem sessão | login do painel, nunca o link | unit `middleware-parceiro` |
 | Cliente digita o código interno do parceiro | recusado com a frase única (R-149), conta no limite de tentativas | db |
 | Limite de tentativas (R-149) | inalterado: o link não passa por `applyCoupon` | existente |
 | Cupom só com conta (R-146) digitado sem conta | não vale → cai no desconto do parceiro | db |
@@ -134,17 +140,24 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
   repositório é público), os dois `INSERT` são idempotentes (`ON CONFLICT DO NOTHING`) e o link só dá desconto a quem o recebe. Enquanto
   ninguém mandar o link, nada muda na loja. O aviso usa o destinatário que a loja já tem (Painel › Empresa); sem esse e-mail, nada é
   enviado. No rollback, o script remove a linha e o cupom dela (ou deixa o cupom pausado, se algum pedido o usou).
-- **Rollback** (`docs/rollback/20261220100000_partners.down.sql`): 0) pause a RGBTech no painel (o desconto some na hora); 1) volte o
-  código (o código antigo não lê as colunas novas: com elas no banco ele continua funcionando — compatível); 2) se quiser tirar do banco,
+- **Rollback** (`docs/rollback/20261220100000_partners.down.sql`): 0) **OBRIGATÓRIO, antes de voltar o código: pause TODOS os parceiros**
+  (Painel › Parceiros, um por um; confira que nenhum está "Ativo" nem "Agendado") — o desconto some na hora e o motivo está no item
+  seguinte; 1) volte o código (o código antigo não lê as colunas novas e continua funcionando com elas no banco); 2) se quiser tirar do banco,
   rode o script: ele **recusa** apagar se algum pedido tiver `partner_id` (a marca de origem é histórico de venda), senão remove colunas,
   tabela, o cupom de parceiro sem uso e a linha da migration. Ensaiado em banco `_test` descartável (`docs/evidence/arq51-link-parceiro/`).
-- Código antigo + banco novo: seguro (colunas com default; `partners` ignorada). Código novo + banco antigo: não sobe sem a migration
+- **Código antigo + banco novo: a loja funciona, mas o cupom do parceiro vira cupom COMUM.** A trava que recusa digitar `PARCEIRO-RGBTECH`
+  está no código novo, e esse código é público (repositório aberto). Isso acontece em dois momentos:
+  - **na subida**, entre o `migrate deploy` e a troca do app (minutos): quem digitar o código ganha os mesmos 10% do link, sem a marca de
+    origem e sem o aviso ao dono. Aceito: é o desconto que o link já dá a qualquer um. Depois da troca, o código digitado é recusado;
+  - **no rollback só do código**: duraria até alguém pausar. Por isso o passo 0 é obrigatório para todos os parceiros.
+- Código novo + banco antigo: não sobe sem a migration
   (o deploy aplica `migrate deploy` antes).
 
 ## 9. Fora do escopo (anotado)
 
-- Cupom digitado de **frete grátis** com frete "a combinar" não é usado (R-148) e, como ele "vale", o desconto do parceiro também não
-  entra nesse pedido. Caso raro; o cliente pode remover o cupom. Registrado para depois.
+- Da revisão r250, anotado para depois: B-5 (nome do parceiro no lugar do código interno em duas telas da equipe), B-6 (leituras repetidas),
+  B-7 (o resumo conta o total cheio de pedido com estorno parcial), B-8 (aviso que falha na primeira gravação).
+- Decisão do dono pendente (r250 B-1): "vale o maior desconto". Até lá, o cupom digitado **que tem efeito** vence, mesmo sendo menor.
 - Comissão ao parceiro, relatório para o parceiro e link por produto curto: fora do pedido do dono.
 
 ## 10. Módulo reaproveitável (pedido do dono, 20/12) — 2 PRs
@@ -167,3 +180,24 @@ Com `infinity-reviewer`, `infinity-financial-review` e `infinity-security-review
   `//site.com`, que o navegador lê como outro site. Agora o caminho já normalizado que começa com `//` vai para a home.
 - **BAIXA (concorrência):** dois pedidos com os mesmos dois cupons trocados podiam travar em ordem inversa (deadlock, pedido recusado, nada
   gravado). Agora a ordem é fixa, pelo código.
+
+## 12. Correções da revisão independente r250 (20/12)
+
+A r250 (Opus, sobre `bae1f768`) aprovou com ressalvas: 0 bloqueante, 0 alta, 2 médias, 11 baixas. Corrigido no mesmo PR, com teste que falhava
+antes (`docs/evidence/arq51-link-parceiro/r250.txt`):
+
+- **M-1** — a validade mostrada é a menor entre o fim do clique e a data de fim do parceiro (exclusiva: fim à meia-noite do dia 25 → "até
+  24/12"; fim no meio do dia → "até 24/12 às 10h"). Validade do clique continua só com o dia.
+- **M-2** — cupom digitado de frete grátis só vence se houver frete a zerar. A regra continua única (`resolveOrderDiscount`): a revisão e o
+  pedido informam a mesma opção de entrega recotada; o carrinho, que ainda não conhece o frete, diz que o checkout decide e não mostra
+  nenhum dos dois como certo. Com o desconto do parceiro de volta, o pedido mínimo é reconferido na revisão, com a mesma conta do pedido.
+- **B-2** — a página do produto só mostra o preço do parceiro se nenhum cupom digitado estiver no lugar.
+- **B-3** — §8: pausar todos antes de voltar o código, e o intervalo da subida explicado.
+- **B-4** — destino longo (§7). As conferências contra redirecionamento aberto são as mesmas e vêm antes.
+- **B-9** — um botão só na faixa: o foco fica nele, e o `aria-controls` sempre aponta para um elemento que existe.
+- **B-10** — a página de privacidade diz que o pedido guarda a origem e o que vai no aviso de venda.
+- **B-11** — testes que faltavam (§7).
+
+Impacto: só muda valor para quem tem o link **e** digitou cupom de frete grátis numa entrega sem frete a zerar (o total diminui). Sem o
+link, revisão, pedido, frete e uso do cupom ficam iguais; muda só o texto do pedido mínimo na recusa do "Finalizar". Rollback: voltar o
+commit (sem migration nem dado).

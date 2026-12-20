@@ -72,3 +72,22 @@ describe("autorrevisão Arq 51 (segurança): o destino continua interno DEPOIS d
     }
   });
 });
+
+describe("r250 B-4: link de anúncio (longo) não perde a página nem a campanha", () => {
+  const ad = `/p/fita-led?utm_source=instagram&utm_medium=cpc&utm_campaign=${"natal-".repeat(20)}&fbclid=${"Iw".repeat(120)}&gclid=${"Cj".repeat(80)}`;
+  it("acima de 576 caracteres com utm, fbclid e gclid: volta para a MESMA página com a campanha inteira", () => {
+    expect(ad.length).toBeGreaterThan(576);
+    expect(safePartnerDest(ad)).toBe(ad);
+    const hop = partnerLinkRedirect(new URL(`https://loja.test${ad}&parceiro=rgbtech`))!;
+    expect(hop.searchParams.get("para")).toBe(ad);
+  });
+  it("longo demais para o cabeçalho do redirecionamento: perde só os parâmetros, nunca a página", () => {
+    expect(safePartnerDest(`/p/fita-led?x=${"a".repeat(5_000)}`)).toBe("/p/fita-led");
+    expect(safePartnerDest(`/p/fita-led?x=${"%C3%A9".repeat(400)}`)).toBe("/p/fita-led");       // o que conta é o tamanho já codificado
+  });
+  it("continua fechado para fora da loja quando é longo", () => {
+    for (const bad of ["//mal.example", "/x/..//mal.example", "/%2e//mal.example", "https://mal.example/", "/\\mal.example", "/admin/pedidos", "/x/../admin", "/api/x", "/parceiro/outro"])
+      for (const n of [1_000, 5_000]) expect(safePartnerDest(`${bad}?x=${"a".repeat(n)}`), bad).toBe("/");
+    expect(safePartnerDest(`/${"a".repeat(600)}?x=1`)).toBe("/");
+  });
+});

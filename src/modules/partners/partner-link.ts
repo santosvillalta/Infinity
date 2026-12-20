@@ -16,10 +16,13 @@ export function normalizePartnerSlug(raw: unknown): string | null {
 
 /**
  * Destino depois do link: só caminho INTERNO da loja (evita open redirect). `//x`, `/\x`, esquema, controle, `/admin`, `/api` e o próprio
- * link → home. Mantém a consulta (ex.: `?q=pixel`), sem o `parceiro`.
+ * link → home. Mantém a consulta (ex.: `?q=pixel` e a campanha de um anúncio), sem o `parceiro`. O destino viaja CODIFICADO no cabeçalho do
+ * redirecionamento (o nginx guarda ~4 KB de cabeçalhos da resposta): acima do teto perde só a consulta, nunca a página (r250 B-4). As
+ * conferências de segurança são as mesmas e vêm antes, sobre o caminho já normalizado.
  */
+const MAX_RAW = 16_000, MAX_PATH = 500, MAX_ENCODED = 2_000;
 export function safePartnerDest(raw: unknown): string {
-  if (typeof raw !== "string" || raw.length > 500) return "/";
+  if (typeof raw !== "string" || raw.length > MAX_RAW) return "/";
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f\u007f]/.test(raw)) return "/";
   let u: URL;
   try { u = new URL(raw, "http://loja.invalid"); } catch { return "/"; }
@@ -27,9 +30,11 @@ export function safePartnerDest(raw: unknown): string {
   // o `new URL` resolve "." e "..": "/x/..//evil.com" vira o caminho "//evil.com", que no redirecionamento é outro SITE
   if (u.pathname.startsWith("//")) return "/";
   if (/^\/(admin|api|_next)(\/|$)/i.test(u.pathname) || u.pathname === P.linkPath || u.pathname.startsWith(`${P.linkPath}/`)) return "/";
+  if (u.pathname.length > MAX_PATH) return "/";
   u.searchParams.delete(P.queryParam);
   const q = u.searchParams.toString();
-  return `${u.pathname}${q ? `?${q}` : ""}`;
+  const full = `${u.pathname}${q ? `?${q}` : ""}`;
+  return encodeURIComponent(full).length <= MAX_ENCODED ? full : u.pathname;
 }
 
 /**

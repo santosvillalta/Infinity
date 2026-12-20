@@ -29,6 +29,11 @@ describe("aviso de venda pelo link de parceiro", () => {
     expect(t).toContain("outro cupom");
     expect(t).not.toContain("Desconto parceiro RGBTech");
   });
+  it("r250 M-2: cupom de frete grátis no lugar → fala em frete grátis, sem afirmar um 'outro desconto' que não existe", () => {
+    const t = partnerSaleNoticeEmail({ ...v, partnerDiscount: false, discountCents: 0, shippingCents: 0, totalCents: 20_000 }, brand).text;
+    expect(t).toContain("frete grátis");
+    expect(t).not.toContain("outro desconto");
+  });
   it("sem nenhum dado do cliente; botão do painel só quando vai para o e-mail da loja", () => {
     const e = partnerSaleNoticeEmail(v, brand);
     expect(e.text).toMatch(/não leva nome, endereço, cidade nem contato/);

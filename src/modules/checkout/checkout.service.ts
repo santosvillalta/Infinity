@@ -13,9 +13,9 @@ import { hasControlChars } from "@/lib/text";
 import { db, Prisma, type Db } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
-import { getCart } from "@/modules/cart/cart.service";
+import { discountView, getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
-import { resolveOrderDiscount } from "@/modules/coupons/coupons.service";
+import { freeShippingNoEffect, resolveOrderDiscount } from "@/modules/coupons/coupons.service";
 import type { PartnerContext } from "@/modules/partners/partners.service";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { getStock, InsufficientStockError, kitParts, lockProductRows, mayExceedStock, physicalNeeds } from "@/modules/inventory/inventory.service";
@@ -176,20 +176,28 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
   }
   const { packages, subtotalCents } = await packagesForCart(cartToken);
   const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId, await activePickupFacts(cartToken));
-  const s = couponShipping(o, cart.coupon?.freeShipping ?? false);
+  // r250 M-2: agora a entrega é conhecida — cupom de frete grátis sem efeito devolve o lugar ao desconto do parceiro (a MESMA regra do
+  // pedido, com a MESMA opção recotada). Só nesse caso o desconto pode diferir do carrinho; o pedido mínimo é reconferido com ele
+  const d = cart.partner?.dependsOnShipping ? await discountView({ typedCode: cart.partner.overriddenBy, partner, subtotalCents: cart.subtotalCents, customerId, shipping: o })
+    : { coupon: cart.coupon, couponProblem: cart.couponProblem, partner: cart.partner, discountCents: cart.discountCents };
+  const shown = { ...base, ...d };
+  if (cart.subtotalCents - d.discountCents < cart.minOrderCents) return { ...shown, ready: false, issues: [...issues, belowMinimum(cart.minOrderCents)], shipping: null, couponNotice: null, totalCents: null };
+  const s = couponShipping(o, d.coupon?.freeShipping ?? false);
   // R-181: total ≤ 0 não vira pedido (o pagamento online não aceita R$ 0,00) — o cliente sabe aqui, antes de "Finalizar"
-  if (cart.subtotalCents - cart.discountCents + s.shippingCents <= 0) return { ...base, ready: false, issues: [...issues, nothingToPay(s.priceStatus)], shipping: null, couponNotice: null, totalCents: null };
-  return { ...base,
+  if (cart.subtotalCents - d.discountCents + s.shippingCents <= 0) return { ...shown, ready: false, issues: [...issues, nothingToPay(s.priceStatus)], shipping: null, couponNotice: null, totalCents: null };
+  return { ...shown,
     shipping: { id: optionId(o), name: o.displayName, priceCents: s.shippingCents, priceStatus: s.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null,
       // R-183: o prazo prometido é despacho (o maior dos itens, a regra da página do produto) + transporte — nunca só o da transportadora
       // retirada expressa: o prazo é o do `note` (minutos, dentro do horário), sem despacho
       dispatchDays: o.providerId === PICKUP_EXPRESS_PROVIDER ? null : await dispatchDaysForCart(cartToken), pickupClosed: o.pickupClosed ?? false, priceLabel: o.priceLabel ?? null },
     // 2ª passada da revisão final (B-1): o cliente fica sabendo que o frete grátis do cupom não vale nesta entrega (a combinar)
     couponNotice: s.notApplied === "not_quoted" ? FREE_SHIPPING_COUPON_NOT_QUOTED : null,
-    totalCents: cart.subtotalCents - cart.discountCents + s.shippingCents };
+    totalCents: cart.subtotalCents - d.discountCents + s.shippingCents };
 }
 
 export const FREE_SHIPPING_COUPON_NOT_QUOTED = "O frete grátis do cupom vale só para entregas com frete calculado no site. Nesta entrega, o frete é combinado depois.";
+/** Pedido mínimo: a MESMA conta (produtos − desconto) e a mesma frase na revisão e no pedido. */
+const belowMinimum = (cents: number) => `Pedido mínimo de R$ ${(cents / 100).toFixed(2).replace(".", ",")} (conta o valor dos produtos já com o desconto).`;
 /** R-181: pedido sem valor a pagar — recusado na revisão e no pedido, sem gastar o cupom nem reservar estoque. */
 export const NOTHING_TO_PAY = "O desconto cobre o pedido inteiro e não sobra valor para pagar online. Fale conosco pelo WhatsApp para concluir esta compra.";
 /** B-2 da revisão do #189: com frete "a combinar", o motivo é outro — o desconto cobre os produtos e o frete ainda não tem valor. */
@@ -208,9 +216,10 @@ async function guestHoldForCart(cartToken: string) {
  * "grátis"; frete já grátis ou "a combinar" fica como está, e o pedido não gasta o uso do cupom (autorrevisão, B-1/B-2).
  */
 function couponShipping(o: { priceCents: number; priceStatus: "quoted" | "free" | "not_quoted" }, freeShipping: boolean) {
-  const freeByCoupon = freeShipping && o.priceStatus === "quoted";
+  const noEffect = freeShippingNoEffect(o);
+  const freeByCoupon = freeShipping && !noEffect;
   /** por que o cupom de frete grátis NÃO foi aplicado (a equipe vê no pedido; "a combinar" também vira aviso na revisão) */
-  const notApplied = freeShipping && !freeByCoupon ? (o.priceStatus === "not_quoted" ? "not_quoted" as const : "already_free" as const) : null;
+  const notApplied = freeShipping ? noEffect : null;
   return { freeByCoupon, notApplied, shippingCents: freeByCoupon ? 0 : o.priceCents, priceStatus: freeByCoupon ? "free" as const : o.priceStatus };
 }
 export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
@@ -327,15 +336,16 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // R-147: trava o(s) cupom(ns) e conta os usos nesta transação; R-146: o cliente do cupom é o da SESSÃO (sem sessão, o cupom com
       // limite por cliente não vale — nunca o `cart.customerId` de uma sessão antiga nem o cliente do e-mail). Arq 51: a MESMA regra do
       // carrinho e da revisão decide qual desconto vale (digitado → parceiro); o parceiro pausado agora não dá desconto nem marca
-      const d = await resolveOrderDiscount({ typedCode: cart.couponCode, partner: partner ? { id: partner.id, couponCode: partner.couponCode } : null, subtotalCents, customerId, at: now, client: tx, lock: true });
+      const d = await resolveOrderDiscount({ typedCode: cart.couponCode, partner: partner ? { id: partner.id, couponCode: partner.couponCode } : null, subtotalCents, customerId, at: now, client: tx, lock: true, shipping: chosen });
       if (d.applied) { discountCents = d.applied.discountCents; couponCode = d.applied.code; freeShipping = d.applied.freeShipping; }
       const partnerMark = partner && d.partnerActive ? { partnerId: partner.id, partnerName: partner.name } : null;
-      if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([`Pedido mínimo de R$ ${(minOrderCents / 100).toFixed(2)}.`]);
+      if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([belowMinimum(minOrderCents)]);
 
       const ship = couponShipping(chosen, freeShipping);              // R-148
       // frete grátis sem frete a zerar: o uso não é gasto, e o pedido registra o cupom e o motivo para a equipe (2ª passada, B-1)
-      const couponNotApplied = ship.notApplied && couponCode ? { code: couponCode, reason: ship.notApplied } : null;
-      if (couponNotApplied) couponCode = null;
+      // r250 M-2: com o parceiro, o desconto dele já entrou no lugar (`typedNoEffect`) e o `couponCode` é o dele — só registra o digitado
+      const couponNotApplied = d.typedNoEffect ?? (ship.notApplied && couponCode ? { code: couponCode, reason: ship.notApplied } : null);
+      if (ship.notApplied) couponCode = null;
       const shippingCents = ship.shippingCents;
       const totalCents = subtotalCents - discountCents + shippingCents;
       // R-181: R$ 0,00 não tem como ser pago (o Checkout Pro recusa) — recusa antes de gravar: o cupom não é gasto e nada é reservado

@@ -1,7 +1,10 @@
 /** Arq 51: os textos do desconto do parceiro no carrinho e no checkout (leitor de tela lê o mesmo texto; nada depende de cor). */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { discountRowLabel, partnerNoteText } from "../partner-ui";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { discountRowLabel, partnerForProduct, partnerNoteText } from "../partner-ui";
+import { PartnerWelcome } from "../partner-welcome";
 
 describe("textos do parceiro", () => {
   it("linha do desconto: parceiro com nome e %; cupom com o código; senão 'Desconto'", () => {
@@ -21,5 +24,38 @@ describe("textos do parceiro", () => {
     expect(src).not.toMatch(/\b(fixed|sticky)\b/);
     expect(src).toMatch(/<section aria-label=/);
     expect(src).toMatch(/aria-expanded/);
+  });
+});
+
+describe("r250: o aviso não promete o que o checkout desmente", () => {
+  const base = { name: "RGBTech", percent: 10, applied: false, overriddenBy: "FRETEZERO" };
+  const faixa = (overriddenBy: string | null, dependsOnShipping: boolean) => renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, untilLabel: "27/12", overriddenBy, dependsOnShipping, storageKey: "k" }));
+  it("M-2: cupom de frete grátis no carrinho (frete ainda desconhecido) → diz que o checkout decide, nunca 'está valendo'", () => {
+    const t = partnerNoteText({ ...base, dependsOnShipping: true })!;
+    for (const p of ["FRETEZERO", "frete", "checkout", "RGBTech (10%)"]) expect(t).toContain(p);
+    expect(t).not.toMatch(/está valendo/);
+    expect(partnerNoteText({ ...base, dependsOnShipping: false })).toMatch(/está valendo no lugar/);
+  });
+  it("M-2: a faixa usa o mesmo cuidado", () => {
+    expect(faixa("FRETEZERO", true)).not.toMatch(/está valendo/);
+    expect(faixa("FRETEZERO", true)).toContain("checkout");
+    expect(faixa("FRETEZERO", false)).toMatch(/está valendo no lugar/);
+  });
+  it("B-2: a página do produto só promete o preço do parceiro quando nenhum cupom digitado está no lugar", () => {
+    const positions = { topo: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };
+    const p = { name: "RGBTech", percent: 10, positions };
+    expect(partnerForProduct(p, null)).toEqual({ name: "RGBTech", percent: 10 });
+    expect(partnerForProduct(p, { overriddenBy: null })).toEqual({ name: "RGBTech", percent: 10 });
+    expect(partnerForProduct(p, { overriddenBy: "CINCO" })).toBeNull();
+    expect(partnerForProduct({ ...p, positions: { ...positions, produto: false } }, null)).toBeNull();
+    expect(partnerForProduct(null, null)).toBeNull();
+  });
+  it("B-9: um botão só, e o aria-controls aponta para um id que existe (o foco é provado no E2E)", () => {
+    const html = faixa(null, false);
+    const id = /aria-controls="([^"]+)"/.exec(html)![1];
+    expect(html).toContain(` id="${id}"`);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    // recolhida e aberta usam o MESMO botão e o MESMO id: dois ramos com botões próprios derrubavam o foco
+    expect(readFileSync("src/components/store/partner/partner-welcome.tsx", "utf8").match(/<button/g)).toHaveLength(1);
   });
 });

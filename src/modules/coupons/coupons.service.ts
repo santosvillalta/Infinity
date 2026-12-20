@@ -79,17 +79,25 @@ export async function validateCoupon(code: string, subtotalCents: number, custom
 export type PartnerCouponRef = { id: string; couponCode: string };
 export type AppliedDiscount = { code: string; type: "percent" | "fixed" | "free_shipping";
   discountCents: number; freeShipping: boolean; partner: boolean };
+/** A entrega escolhida, para saber se um cupom de frete grátis muda alguma coisa. */
+export type ShippingFact = { priceStatus: "quoted" | "free" | "not_quoted" };
+export type NoEffectReason = "not_quoted" | "already_free";
+/** R-148: o frete grátis do cupom só zera frete COTADO. Nos outros casos ele não muda nada — e este é o motivo (null = muda). */
+export const freeShippingNoEffect = (s: ShippingFact): NoEffectReason | null => (s.priceStatus === "quoted" ? null : s.priceStatus === "not_quoted" ? "not_quoted" : "already_free");
 
 /**
  * QUAL desconto vale no pedido (Arq 51) — a ÚNICA regra, usada pelo carrinho, pela revisão e pelo pedido. Um desconto por pedido:
  *  1. o cupom DIGITADO pelo cliente, se valer (vale "no lugar" do desconto do parceiro);
  *  2. senão, o cupom do PARCEIRO do cookie (motor R11 de sempre, `validateCoupon` com o id do parceiro).
+ * r250 M-2: "valer" é ter EFEITO. Cupom digitado de frete grátis numa entrega sem frete a zerar (já grátis ou "a combinar") não muda nada,
+ * então vale o do parceiro, e `typedNoEffect` traz o motivo. Quem sabe a entrega informa `shipping` (revisão e pedido, a MESMA opção
+ * recotada); sem ela (carrinho) o digitado segue aplicado e `dependsOnShipping` avisa a tela para não prometer. Sem parceiro, nada muda.
  * `partnerActive`: o cupom do parceiro vale agora (ativo, existe) — decide a marca de origem no pedido, mesmo quando o digitado vence.
  * `lock` (só dentro da transação do pedido, depois de travar os produtos — R-147): trava os cupons envolvidos (digitado e do parceiro) em
  * ORDEM FIXA, pelo código — duas transações nunca travam os mesmos dois cupons em ordem inversa (autorrevisão Arq 51: digitar o código
  * interno de OUTRO parceiro tendo o cookie de um parceiro não vale como desconto, mas trava aquela linha).
  */
-export async function resolveOrderDiscount(i: { typedCode: string | null; partner: PartnerCouponRef | null; subtotalCents: number; customerId: string | null; at?: Date; client?: Client; lock?: boolean }) {
+export async function resolveOrderDiscount(i: { typedCode: string | null; partner: PartnerCouponRef | null; subtotalCents: number; customerId: string | null; at?: Date; client?: Client; lock?: boolean; shipping?: ShippingFact | null }) {
   const at = i.at ?? new Date(); const client = i.client ?? db;
   if (i.lock) {
     const tx = client as Prisma.TransactionClient;
@@ -102,13 +110,18 @@ export async function resolveOrderDiscount(i: { typedCode: string | null; partne
     if (r.valid) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: false };
     else typedProblem = r.reason;
   }
-  let partnerActive = false;
+  let partnerActive = false; let typedNoEffect: { code: string; reason: NoEffectReason } | null = null; let dependsOnShipping = false;
   if (i.partner) {
     const r = await validateCoupon(i.partner.couponCode, i.subtotalCents, i.customerId, at, client, { partnerId: i.partner.id });
     partnerActive = r.valid;
+    if (r.valid && applied?.freeShipping) {
+      const reason = i.shipping ? freeShippingNoEffect(i.shipping) : null;
+      if (!i.shipping) dependsOnShipping = true;
+      else if (reason) { typedNoEffect = { code: applied.code, reason }; applied = null; }
+    }
     if (r.valid && !applied) applied = { code: r.code, type: r.type, discountCents: r.discountCents, freeShipping: r.freeShipping, partner: true };
   }
-  return { applied, typedProblem, partnerActive };
+  return { applied, typedProblem, partnerActive, typedNoEffect, dependsOnShipping };
 }
 
 // Criar, editar, pausar e reativar: SÓ por `coupons-admin.service.ts` (tetos, foto, auditoria; revisão r221, M-1). Os testes do

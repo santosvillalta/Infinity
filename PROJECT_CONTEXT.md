@@ -8,7 +8,7 @@
 
 E-commerce próprio da **Infinity LED** (nome da loja decidido pelo dono em 10/11/2026; a empresa e o logo seguem "Infinity Technology"; `storeDefaults.name` e `NOME_DA_LOJA_E_TERMOS.md`) — manutenção, peças e componentes para painéis de LED: pixels, PCBs/módulos, receiving cards Novastar/DH, CIs, kits. A empresa também vende no Mercado Livre; o site é o segundo canal, com catálogo, estoque, custos e pedidos **centralizados** e integrados ao ML (hoje só leitura de anúncios e vendas, mais aviso de venda; sincronizar preço/estoque exige confirmação do administrador).
 
-**Estado em 19/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **Produção = `main` = `4f9baa8c`** (desde 08/12/2026, 21h39; #246 + #247 + #248; sem migration; rollback `93a9675d`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
+**Estado em 19/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **`main` = `9fff0877`** (#249); **produção = `4f9baa8c`** (desde 08/12/2026, 21h39; #246 + #247 + #248; sem migration; rollback `93a9675d`). 64 migrations (a última da `main`: `20261112130000_review_invites`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
 
 O que ainda está aberto, a ordem do que vem e as decisões vigentes do dono ficam em `CURRENT_STATE.md`, `NEXT_STEPS.md` e `docs/06-riscos-e-bugs/RISK_REGISTER.md` (o veredito de lançamento escrito em `LAUNCH_READINESS.md` é de 24/10 e está desatualizado — quem o atualiza é a coordenação).
 

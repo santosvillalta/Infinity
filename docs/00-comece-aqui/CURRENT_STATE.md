@@ -17,7 +17,7 @@
 > [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (o resumo dos riscos abertos sai de `pnpm risk:summary`).
 
 ## 1. No ar hoje
-- **Produção = `main` = `4f9baa8c`** (desde 08/12/2026, 21h39 BRT; #246 faxina de documentos + #247 balão do WhatsApp fora da página do
+- **`main` = `9fff0877`** (#249, foto do produto na prévia do WhatsApp). **Produção = `4f9baa8c`** (desde 08/12/2026, 21h39 BRT; #246 faxina de documentos + #247 balão do WhatsApp fora da página do
   produto + #248 cupom também na tela de finalizar). **Rollback: `infinity-atualizar 93a9675d`** (a versão anterior).
 - Loja pública em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"; roteiro e riscos em
   [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md)). **Pagamento online em modo produção** (Mercado Pago, só pelo

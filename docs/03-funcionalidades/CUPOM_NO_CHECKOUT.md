@@ -54,7 +54,7 @@ para "Tenho um cupom de desconto"); e a linha quebra em vez de vazar quando o es
 | Cupom removido ou vencido entre a revisão e o "Finalizar" (outra aba, painel pausou, prazo acabou) | `placeOrder` revalida o cupom sob trava; o total muda → recusa com "valores mudaram", nada gravado, nenhum uso de cupom gasto, nenhuma reserva. A revisão nova mostra o total sem desconto e o aviso do cupom. |
 | Duas abas: aplica numa, finaliza na outra | A outra aba tem a revisão sem desconto; `placeOrder` vê o cupom e recusa a divergência. Depois de revisar de novo, finaliza com o desconto. |
 | Cupom cobre o pedido inteiro (R-181) | A revisão volta "não pronta" com a frase de sempre (`NOTHING_TO_PAY`) e o "Finalizar" fica desligado. |
-| Cupom de frete grátis com frete "a combinar" (R-148) | A revisão volta com `couponNotice` (aviso já existente) e o uso não é gasto. |
+| Cupom de frete grátis com frete "a combinar" (R-148) | A revisão volta com `couponNotice` (aviso já existente) e o uso não é gasto. Com o link de um parceiro, vale o desconto dele e a caixa do cupom explica (`LINK_PARCEIRO.md` §12). |
 | Limite de tentativas (R-149) | Mesma frase do carrinho; o limite por IP e por carrinho é o mesmo (as tentativas do checkout somam com as do carrinho). |
 | Pedido já criado e resposta perdida; o cliente troca o cupom e finaliza de novo | A chave de idempotência da tela devolve o **pedido já criado**, com o total dele (comportamento de antes, vale também para troca de frete). A página do pedido e o Mercado Pago mostram o valor real antes de pagar; nada é cobrado a mais sem o cliente ver. |
 | Mercado Pago fora | Não muda: o cupom não toca o pagamento; a sessão de pagamento só nasce depois do pedido. |
