@@ -15,7 +15,7 @@
 [fotos] conversão falhou: Error
  ✓ src/modules/photo-variants/__tests__/sharp-ausente.test.ts (3 tests) 67ms
  FAIL  src/modules/photo-variants/__tests__/share.test.ts [ src/modules/photo-variants/__tests__/share.test.ts ]
-Error: Failed to load url ../share-image (resolved id: ../share-image) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq50-foto-compartilhar-a938b1/src/modules/photo-variants/__tests__/share.test.ts. Does the file exist?
+Error: Failed to load url ../share-image (resolved id: ../share-image) in <repo>/src/modules/photo-variants/__tests__/share.test.ts. Does the file exist?
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/components/store/__tests__/photo-srcset.test.ts > feed do Google, JSON-LD, OG e sitemap continuam no ORIGINAL (regra do dono até o Merchant sair da análise) > seo.service.ts só usa `photo-variants/share-image` (nada de photo-srcset nem de /fotos/ escrito à mão) e só dentro de productMetadata
 AssertionError: expected null to deeply equal [ 'photo-variants/share-image' ]
