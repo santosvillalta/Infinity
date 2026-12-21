@@ -4,6 +4,7 @@ import { Button, Input, FieldLabel, Feedback } from "./ui";
 import type { PasswordState } from "@/app/(admin)/admin/usuarios/actions";
 import type { StepUpView } from "@/modules/auth/step-up";
 import { StepUpField } from "./step-up-field";
+import { useKeepForm } from "../use-keep-form";
 
 /** Mostra a senha provisória uma única vez, com orientação. Some ao recarregar a página. */
 function TemporaryPassword({ s }: { s: PasswordState }) {
@@ -20,8 +21,9 @@ function TemporaryPassword({ s }: { s: PasswordState }) {
 
 export function CreateUserForm({ action, roles, stepUp }: { action: (s: PasswordState, fd: FormData) => Promise<PasswordState>; roles: { code: string; label: string; description: string }[]; stepUp: StepUpView }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(!!state.error);
   return (
-    <form action={formAction} className="space-y-3">
+    <form ref={form} action={formAction} className="space-y-3">
       <TemporaryPassword s={state} />
       <div className="grid gap-3 md:grid-cols-2">
         <FieldLabel label="Nome completo"><Input name="name" required minLength={3} /></FieldLabel>

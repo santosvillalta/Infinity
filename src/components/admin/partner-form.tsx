@@ -10,7 +10,7 @@ import { PartnerLookEditor } from "./partner-look-editor";
 import { PartnerPreview } from "./partner-preview";
 import { Button, Feedback, Field, Input } from "./ui";
 import { StepUpField } from "./step-up-field";
-import { useKeepForm } from "./use-keep-form";
+import { useKeepForm } from "../use-keep-form";
 
 export type PartnerFormValues = { name: string; slug: string; percent: string; cookieDays: string; startsAt: string; endsAt: string;
   notifyEnabled: boolean; notifyEmail: string; positions: PartnerPositions; look: LookFormValues };
@@ -25,7 +25,7 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl,
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string; logo?: PartnerLogo | null;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
-  const keep = useKeepForm();
+  const keep = useKeepForm(true);
   const [v, setV] = useState<PartnerFormValues>(initial);
   const set = (k: keyof PartnerFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
   const err = (f: string) => (state.field === f ? state.error : undefined);

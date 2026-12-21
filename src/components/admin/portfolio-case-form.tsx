@@ -5,6 +5,7 @@ import Link from "next/link";
 import { kindText, PANEL_TYPE_SUGGESTIONS, portfolioLimits, type PortfolioKindView } from "@config/portfolio";
 import { Button, Feedback, Field, Input, Textarea } from "./ui";
 import { cn } from "./ui/cn";
+import { useKeepForm } from "../use-keep-form";
 
 type Values = { panelType: string; kind: string; problem: string; solution: string };
 const MAX = portfolioLimits.text;
@@ -20,11 +21,12 @@ export function PortfolioCaseForm({ action, initial, id, version, published = fa
   /** trabalho já na loja: o texto muda lá na hora, então pede a confirmação de LGPD (revisão do #128) */ published?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(true);
   const [v, setV] = useState<Values>(initial ?? { panelType: "", kind: kinds[0]?.code ?? "", problem: "", solution: "" });
   const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
   const err = (f: string) => (state.field === f ? state.error : undefined);
   const kt = kindText(kinds.find((k) => k.code === v.kind));
-  return (<form action={formAction} className="grid gap-4">
+  return (<form ref={form} action={formAction} className="grid gap-4">
     {id && <input type="hidden" name="$id" value={id} />}
     {version != null && <input type="hidden" name="version" value={version} />}
     {state.error && !state.field && <Feedback kind="error">{state.error}</Feedback>}
@@ -53,7 +55,7 @@ export function PortfolioCaseForm({ action, initial, id, version, published = fa
     </Field>
     <p className="text-xs text-ad-muted">Não escreva nome, cidade ou contato do cliente: este texto vai para a loja quando o trabalho for publicado.</p>
     {published && <label className="flex items-start gap-3 rounded-xl border border-ad-line-strong p-3 text-sm leading-relaxed">
-      <input type="checkbox" name="confirmPrivacy" required className="mt-1 h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />
+      <input type="checkbox" name="confirmPrivacy" required data-once className="mt-1 h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />
       <span><strong>Este trabalho está publicado:</strong> o texto muda na loja na hora. Conferi: não traz nome, cidade, contato nem outro dado do cliente.</span>
     </label>}
     {err("confirmPrivacy") && <p className="text-xs text-ad-danger">{err("confirmPrivacy")}</p>}

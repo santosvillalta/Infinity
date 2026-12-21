@@ -5,6 +5,7 @@ import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { payOrderAction, verifyPaymentAction, type PayState } from "@/app/(storefront)/pedido/[id]/actions";
 import { formatBRL } from "@/lib/money";
 import { isPayableInstrument } from "@/modules/payments/payment-identity";
+import { useKeepForm } from "../use-keep-form";
 
 type Payment = { method: string; status: string; installments: number; pixQrCode: string | null; pixQrBase64: string | null; pixExpiresAt: Date | null; boletoUrl: string | null; boletoBarcode: string | null; cardBrand: string | null; cardLast4: string | null; creationStatus?: string; attention?: "stock_review" | "paid_on_cancelled" | null } | null;
 
@@ -18,6 +19,7 @@ const METHODS = [{ code: "pix", label: "PIX", Icon: QrCode }, { code: "boleto", 
  */
 export function PaymentBox({ orderId, email, status, payment, gatewayReady, whatsappUrl, totalCents, preferred }: { orderId: string; email: string | null; status: string; payment: Payment; gatewayReady: boolean; whatsappUrl: string | null; totalCents: number; preferred: string | null }) {
   const [state, action, pending] = useActionState<PayState, FormData>(payOrderAction, {});
+  const form = useKeepForm(true);
   const [vState, verify, verifying] = useActionState<PayState, FormData>(verifyPaymentAction, {});
   const [method, setMethod] = useState<string>(preferred === "boleto" ? "boleto" : "pix");
   // R-37: pagamento recebido DEPOIS do cancelamento — o dinheiro não some nem é "reaproveitado" sem decisão da equipe
@@ -67,7 +69,7 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
       : payable && payment?.boletoUrl && !retry ? <p><a className="ui-link" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
       : closed && !gatewayReady ? <div data-payment-state="instrument-closed"><p>{payment?.status === "chargeback" ? "O pagamento anterior deste pedido foi contestado" : "O pagamento anterior deste pedido foi estornado"} e não vale mais — não use o PIX ou o boleto gerados antes.</p>
           <p className="mt-1 text-st-muted">Para continuar com este pedido,{whatsappUrl ? <> <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><WhatsAppIcon className="h-4 w-4" />fale conosco</a>.</> : " fale conosco pelos contatos da loja."}</p></div>
-      : gatewayReady ? (<form action={action} className="grid gap-3" data-payment-state={closed ? "instrument-closed" : undefined}>
+      : gatewayReady ? (<form ref={form} action={action} className="grid gap-3" data-payment-state={closed ? "instrument-closed" : undefined}>
           <input type="hidden" name="orderId" value={orderId} />
           {email && <input type="hidden" name="email" value={email} />}
           <input type="hidden" name="method" value={method} />

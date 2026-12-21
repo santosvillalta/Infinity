@@ -468,3 +468,15 @@ movidos. Rollback: voltar o PR (sem banco).
 **Autorrevisão (não substitui a revisão independente).** Testes em `docs/evidence/arq49-previa-parceiro/`. Defeitos meus pegos pelos testes e corrigidos:
 ao trocar a logo, o navegador aplicava a escala da imagem anterior; e, ao fechar a prévia, o foco não voltava ao botão. O teste confere que nenhum envio sai
 do navegador enquanto se mexe na prévia, que a CSP não acusa nada e que recarregar a página traz de volta o que estava salvo.
+
+**Revisão independente r253 (sobre `5f005d6a`): aprovado com ressalvas; tratadas no mesmo PR.**
+
+| Achado | O que foi feito |
+|---|---|
+| F-1 (média): recusado, o formulário voltava às escolhas antigas e a prévia seguia nas novas | `useKeepForm`, a solução comum do R-222. Teste: recusar, reenviar sem tocar, comparar os dois envios |
+| F-2 (baixa): menu lateral recolhido por cima da prévia ampliada | a área da prévia sobe de camada enquanto está ampliada. Teste a 1366 px |
+| N-1: nome de 60 letras sem espaço criava rolagem a 320 px | o nome quebra a linha |
+| N-2: arquivo que não é imagem dizia "Com a logo escolhida" | a tela abre a imagem antes e avisa quando não abre |
+| N-3: logo acima de 4.000 px só era recusada no envio | avisa ao escolher; o servidor continua conferindo |
+| N-4: botão "Ver prévia" cobre parte do texto no celular | fica: rolando, tudo aparece |
+| N-5: faltava teste de recusa e de menu recolhido | testes novos em `parceiro-previa.spec.ts` |

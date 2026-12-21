@@ -1,9 +1,10 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useCallback, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ActionState } from "@/lib/admin-action";
 import { FieldLabel, inputClass, Button, Alert } from "./ui";
 import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
+import { useKeepForm } from "../use-keep-form";
 
 type Opt = { id: string; name: string };
 type Values = Partial<Record<string, string | number | boolean | null>>;
@@ -28,12 +29,14 @@ function Group({ title, hint, children, open = false }: { title: string; hint: s
  */
 export function ProductForm({ action, values = {}, categories, brands, mode }: { action: (s: ActionState, fd: FormData) => Promise<ActionState>; values?: Values; categories: Opt[]; brands: Opt[]; mode: "create" | "edit" }) {
   const [state, act, pending] = useActionState<ActionState, FormData>(action, {});
+  const keep = useKeepForm(!!state.error);
   const v = (k: string) => (values[k] == null ? "" : String(values[k]));
   const chk = (k: string) => Boolean(values[k]);
   const check = "h-4 w-4 accent-[var(--ad-accent)]";
   // campo inválido dentro de um grupo FECHADO: o navegador não consegue mostrar o erro e o envio parece travado.
   // `invalid` não borbulha, mas passa pela fase de captura do formulário: abre o grupo antes do aviso do navegador.
   const formRef = useRef<HTMLFormElement>(null);
+  const setForm = useCallback((el: HTMLFormElement | null) => { formRef.current = el; return keep(el); }, [keep]);
   useEffect(() => {
     const form = formRef.current; if (!form) return;
     const open = (e: Event) => { (e.target as HTMLElement).closest("details")?.setAttribute("open", ""); };
@@ -41,7 +44,7 @@ export function ProductForm({ action, values = {}, categories, brands, mode }: {
     return () => form.removeEventListener("invalid", open, true);
   }, []);
   return (
-    <form ref={formRef} action={act} className="grid gap-4 md:grid-cols-2">
+    <form ref={setForm} action={act} className="grid gap-4 md:grid-cols-2">
       {values.id && <input type="hidden" name="$id" value={String(values.id)} />}
       {state.error && <div className="md:col-span-2"><Alert kind="error">{state.error}</Alert></div>}
       {state.ok && <div className="md:col-span-2"><Alert kind="ok">Salvo.</Alert></div>}

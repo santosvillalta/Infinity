@@ -27,3 +27,16 @@
   ok 26 tests/e2e/preco-parceria.spec.ts:148:9 › botão do WhatsApp e barras fixas do produto › 1366×768: com o aviso de estatística aberto, o botão fica acima dele (e desce quando ele fecha) (2.3s)
   ok 27 tests/e2e/preco-parceria.spec.ts:165:7 › botão do WhatsApp e barras fixas do produto › celular: a barra de compra mostra o preço cortado e o WhatsApp fica acima dela (3.9s)
   27 passed (2.2m)
+
+# Depois da r253 + solução comum do R-222 (merge de claude/arq49-hotfix-formularios), build de produção, 21/12/2026
+  ok 1 tests/e2e/formularios-recusa.spec.ts:16:7 › R-222 — formulário depois da resposta do servidor › cupom: R$ 20 pausado, recusado e reenviado, continua R$ 20 pausado; a mensagem diz o que nasceu (7.8s)
+  ok 2 tests/e2e/formularios-recusa.spec.ts:36:7 › R-222 — formulário depois da resposta do servidor › “Entendi” vale para UMA ação: depois da resposta, o botão trava de novo (4.8s)
+  ok 3 tests/e2e/formularios-recusa.spec.ts:45:7 › R-222 — formulário depois da resposta do servidor › produto: lista mostra o valor SALVO, e salvar de novo não desfaz (6.8s)
+  ok 4 tests/e2e/formularios-recusa.spec.ts:59:7 › R-222 — formulário depois da resposta do servidor › produto novo: recusado, o que foi preenchido continua lá (4.0s)
+  ok 5 tests/e2e/formularios-recusa.spec.ts:69:7 › R-222 — formulário depois da resposta do servidor › liberar códigos: a finalidade escolhida não volta para “Todas” (3.2s)
+  ok 6 tests/e2e/formularios-recusa.spec.ts:78:7 › R-222 — formulário depois da resposta do servidor › usuário novo: recusado, nome, e-mail e papéis marcados continuam (4.5s)
+  ok 7 tests/e2e/parceiro-previa.spec.ts:19:5 › computador: nome, desconto, cor, tema, tela e logo aparecem na hora, e nada é gravado (7.0s)
+  ok 8 tests/e2e/parceiro-previa.spec.ts:72:5 › celular: abre por cima, fecha com Esc e não perde o que foi digitado (4.2s)
+  ok 9 tests/e2e/parceiro-previa.spec.ts:91:5 › recusado e reenviado: chega ao servidor o que a tela e a prévia mostram (4.4s)
+  ok 10 tests/e2e/parceiro-previa.spec.ts:118:5 › menu lateral recolhido não fica por cima da prévia ampliada (4.0s)
+  10 passed (54.1s)

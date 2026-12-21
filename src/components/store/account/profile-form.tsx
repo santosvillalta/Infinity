@@ -3,12 +3,14 @@ import { useActionState, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { saveProfileAction, type ProfileState } from "@/app/(storefront)/minha-conta/dados/actions";
 import { formatPhone } from "@/modules/checkout/checkout-request";
+import { useKeepForm } from "../../use-keep-form";
 
 export function ProfileForm({ name, phone, email }: { name: string; phone: string | null; email: string }) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(saveProfileAction, {});
+  const form = useKeepForm(!!state.error);
   const [tel, setTel] = useState(formatPhone(phone ?? ""));
   const input = "mt-1.5 h-12 w-full rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none focus:border-st-ink aria-[invalid=true]:border-amber-600";
-  return (<form action={action} className="grid gap-5 sm:grid-cols-2">
+  return (<form ref={form} action={action} className="grid gap-5 sm:grid-cols-2">
     <label className="block text-sm font-medium sm:col-span-2">Nome
       <input name="name" defaultValue={name} autoComplete="name" maxLength={120} aria-invalid={state.field === "name" || undefined} className={input} /></label>
     <label className="block text-sm font-medium">Telefone / WhatsApp <span className="font-normal text-st-muted">(opcional)</span>
