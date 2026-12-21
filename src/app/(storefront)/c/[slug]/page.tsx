@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { queryString, resolveSlugRedirect } from "@/modules/catalog/slug-redirects";
 import { publicCategory } from "@/modules/catalog/catalog.service";
 import { JsonLd } from "@/components/store/json-ld";
+import { currentPricePartner } from "@/components/store/partner/current-partner";
 import { CatalogView } from "@/components/store/catalog/catalog-view";
 import { categoryMetadata, breadcrumbJsonLd, filteredListingMetadata, categoryPath } from "@/modules/seo/seo.service";
 import { storeContact } from "@/modules/settings/store-contact";
@@ -30,9 +31,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (to) { const qs = queryString(await searchParams); permanentRedirect(`/c/${to}${qs ? `?${qs}` : ""}`); }
     notFound();
   }
-  const [{ state, result }, { whatsappUrl }] = await Promise.all([loadCatalog(await searchParams, slug), storeContact()]);
+  const [{ state, result }, { whatsappUrl }, partner] = await Promise.all([loadCatalog(await searchParams, slug), storeContact(), currentPricePartner("cartoes")]);
   return (<>
     <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, { name: category.name, path: `/c/${slug}` }])} />
-    <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} whatsappUrl={whatsappUrl} />
+    <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} whatsappUrl={whatsappUrl} partner={partner} />
   </>);
 }

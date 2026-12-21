@@ -28,6 +28,7 @@ import { createPartner, getPartnerForPanel, setPartnerLogo, updatePartner } from
 import { storedDisplay } from "@/modules/partners/partner-display";
 import { handlePartnerLogoUpload, PARTNER_LOGO_RATE } from "@/lib/partner-logo-upload-route";
 import { partnersConfig } from "@config/partners";
+import { sanitizeImage } from "@/modules/quotes/image-sanitize";
 
 const HOST = "loja.test", ZIP = "04567-000", SHIP = "internal_table:table";
 const estoque: SessionUser = { ...admin, id: "00000000-0000-4000-8000-0000000051e2", roles: ["estoque"], permissions: [...roles.estoque] };
@@ -71,7 +72,7 @@ describe("editor: textos e cor salvos pelo painel", () => {
     const d = storedDisplay(await display());
     expect(d.texts).toMatchObject({ topo: "Oi, cliente *{parceiro}*! {desconto} até {validade}", email: "Parceria {parceiro}", produto: null });
     expect(d.color).toEqual({ bg: "#0f7a4f", fg: "#ffffff" });
-    expect(d.logoOptions).toEqual({ plate: "escura", show: { topo: true, produto: false, carrinho: false } });
+    expect(d.logoOptions).toEqual({ plate: "escura", show: { topo: true, cartoes: false, produto: false, carrinho: false, checkout: false } });
     const log = await db.auditLog.findFirstOrThrow({ where: { entityId: partnerId, action: "partner.updated" }, orderBy: { createdAt: "desc" } });
     expect(JSON.stringify(log.after)).toContain("Parceria {parceiro}");
   });
@@ -121,6 +122,18 @@ describe("logo: POST /api/painel/parceiros/[id]/logo (as defesas da foto de prod
     expect(store.puts).toHaveLength(0);
     expect(await display()).toEqual(before);
   });
+  it("r251 L-1: lado acima de 4.000 px → 400 pedindo para diminuir, nada guardado; 4.000 px exatos passa na regra do tamanho", async () => {
+    const before = await display();
+    const big = await sharp({ create: { width: 4001, height: 10, channels: 3, background: "#000000" } }).png().toBuffer();
+    const r = await send({ body: big, name: "l.png", type: "image/png" });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/4\.000 pixels.*Diminua a imagem/);
+    expect(store.puts).toHaveLength(0);
+    expect(await display()).toEqual(before);
+    const limit = await sharp({ create: { width: 4000, height: 10, channels: 3, background: "#000000" } }).png().toBuffer();
+    expect(sanitizeImage(limit, { maxSide: 4000 }).type).toBe("image/png");
+    expect(sanitizeImage(big).type).toBe("image/png");   // as outras fotos do site: limite de sempre
+  });
   it("PNG válido → guardado em partners/<id>/<uuid>.png, display.logo, histórico; a loja recebe a versão leve", async () => {
     const r = await send({ body: await png(), name: "rgb.png", type: "image/png" });
     expect(r).toEqual({ status: 200, body: { ok: true } });
@@ -138,7 +151,7 @@ describe("logo: POST /api/painel/parceiros/[id]/logo (as defesas da foto de prod
     await updatePartner(admin, partnerId, { ...BASE, text_topo: "Bem-vindo {parceiro}", logoPlate: "clara", logo_produto: "on" }, v.fingerprint);
     const d = storedDisplay(await display());
     expect(d.logo).toEqual(logo);
-    expect(d.logoOptions).toEqual({ plate: "clara", show: { topo: true, produto: true, carrinho: false } });
+    expect(d.logoOptions).toEqual({ plate: "clara", show: { topo: true, cartoes: false, produto: true, carrinho: false, checkout: false } });
     await send({ body: await png(), name: "nova.png", type: "image/png" });
     const d2 = storedDisplay(await display());
     expect(d2.logo?.url).not.toBe(logo?.url);

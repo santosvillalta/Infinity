@@ -16,6 +16,8 @@ export const partnersConfig = {
   couponCodePrefix: "PARCEIRO-",
   /** logo do parceiro (PR 2, LINK_PARCEIRO.md §14): teto do arquivo enviado. PNG, JPEG ou WebP (tipo pelo conteúdo); a loja mostra a versão leve. */
   logoMaxBytes: 2 * 1024 * 1024,
+  /** lado máximo da logo, em pixels (r251 L-1): acima disso a fábrica de fotos não faz a versão leve, e o celular baixaria o original em toda página */
+  logoMaxSidePx: 4000,
   /** largura da versão leve da logo (uma das larguras de `config/photo-variants.ts`): a faixa mostra a logo com 24–28 px de altura */
   logoVariantWidth: 320,
   /** o desconto automático do parceiro conta para o pedido mínimo? Dono, 20/12/2026: NÃO (o cupom digitado continua contando) — §15, `order-minimum.ts` */

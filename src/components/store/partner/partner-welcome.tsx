@@ -2,7 +2,8 @@
 import { useEffect, useId, useState } from "react";
 import { ChevronDown, Handshake, X } from "lucide-react";
 import type { PartnerLook } from "@/modules/partners/partner-look";
-import { PartnerLogo, TemplateText } from "./partner-bits";
+import { TemplateText } from "./partner-bits";
+import { PartnershipSeal } from "./partner-price-tag";
 
 /**
  * Faixa de boas-vindas do link de parceiro (Arq 51 — docs/03-funcionalidades/LINK_PARCEIRO.md §4 e §14). Só aparece com o cookie do clique válido e
@@ -22,21 +23,25 @@ export function PartnerWelcome({ name, percent, look, overriddenBy, dependsOnShi
   useEffect(() => { if (preview) return; try { setCollapsed(localStorage.getItem(storageKey) === "1"); } catch { /* sem armazenamento: fica aberta */ } }, [storageKey, preview]);
   const toggle = (v: boolean) => { setCollapsed(v); if (preview) return; try { if (v) localStorage.setItem(storageKey, "1"); else localStorage.removeItem(storageKey); } catch { /* ok */ } };
   const short = !overriddenBy ? `Desconto ${name} de ${percent}% ativo` : dependsOnShipping ? `Cupom ${overriddenBy} ou desconto ${name}: o checkout define` : `Cupom ${overriddenBy} valendo no lugar do desconto ${name}`;
-  const logo = look.logo?.show.topo ? look.logo : null;
+  const seal = look.seal.topo;
   const style = look.color ? { backgroundColor: look.color.bg, color: look.color.fg } : undefined;
 
-  return (<section aria-label={`Desconto ${name}`} className={`@container relative ${look.color ? "" : "bg-st-ink text-st-bg"}`} style={style} data-testid="faixa-parceiro">
+  return (<section aria-label={`Desconto ${name}`} className={`st-partner-band @container relative ${look.color ? "" : "bg-st-ink text-st-bg"}`} style={style} data-testid="faixa-parceiro">
     <div className={collapsed ? "mx-auto flex min-h-9 max-w-7xl items-center justify-center gap-2 px-4 text-xs @min-[40rem]:text-sm" : "mx-auto flex max-w-7xl items-start gap-3 px-4 py-2.5 text-sm @min-[40rem]:items-center @min-[48rem]:px-6 @min-[64rem]:px-8"}>
-      {logo ? <PartnerLogo logo={logo} name={name} size={collapsed ? "sm" : "banner"} fallback={<Handshake className={collapsed ? "h-4 w-4 shrink-0" : "mt-0.5 h-5 w-5 shrink-0 @min-[40rem]:mt-0"} aria-hidden />} />
+      {/* celular: o selo em cima do texto; a partir de 40rem, ao lado. Recolhida: só o ícone e o texto, para caber numa linha */}
+      <div className={collapsed ? "flex min-w-0 items-center gap-2" : `flex min-w-0 flex-1 gap-x-3 gap-y-1.5 @min-[40rem]:flex-row @min-[40rem]:items-center ${seal ? "flex-col" : ""}`}>
+      {seal && !collapsed ? <PartnershipSeal name={name} logo={look.logo} banner className="shrink-0" />
         : <Handshake className={collapsed ? "h-4 w-4 shrink-0" : "mt-0.5 h-5 w-5 shrink-0 @min-[40rem]:mt-0"} aria-hidden />}
       <p id={id} className={collapsed ? undefined : "min-w-0 flex-1 text-pretty"}>{collapsed ? short : <>
-        <TemplateText template={look.texts.topo} values={{ parceiro: name, desconto: `${percent}%`, validade: look.untilLabel }} />
+        {/* com um cupom no lugar (ou à espera do frete), os preços voltam ao cheio: o texto do painel ("os preços já aparecem…") não valeria */}
+        {overriddenBy ? <b>{`Bem-vindo, cliente ${name}!`}</b> : <TemplateText template={look.texts.topo} values={{ parceiro: name, desconto: `${percent}%`, validade: look.untilLabel }} />}
         {overriddenBy && <span className="mt-1 block font-medium" data-testid="faixa-parceiro-cupom">{dependsOnShipping
           ? `Seu cupom ${overriddenBy} é de frete grátis: o checkout mostra se vale ele ou o desconto ${name} (vale um desconto por pedido).`
           : `Seu cupom ${overriddenBy} está valendo no lugar do desconto ${name}, porque você economiza mais com ele (vale um desconto por pedido).`}</span>}
       </>}</p>
+      </div>
       <button type="button" onClick={() => toggle(!collapsed)} aria-expanded={!collapsed} aria-controls={id}
-        className={collapsed ? "inline-flex min-h-9 items-center gap-1 underline underline-offset-2" : "-my-1 inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs opacity-90 hover:opacity-100"}>
+        className={collapsed ? "inline-flex min-h-9 items-center gap-1 underline underline-offset-2" : "-my-1 inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs hover:underline"}>
         {collapsed ? <>Mostrar<span className="sr-only"> o aviso do desconto {name}</span><ChevronDown className="h-3.5 w-3.5" aria-hidden /></>
           : <><X className="h-4 w-4" aria-hidden /><span className="sr-only @min-[40rem]:not-sr-only">Recolher</span><span className="sr-only"> o aviso do desconto {name}</span></>}</button>
     </div>

@@ -4,7 +4,7 @@
  * Nunca sai daqui: custo, margem, tarifa, notas internas, ids de canal/gateway, estoque, dados de outros clientes.
  */
 import { z } from "zod";
-import { orderDiscountLabel } from "@/modules/partners/partner-rules";
+import { orderDiscountLabel, orderPartnerLines } from "@/modules/partners/partner-rules";
 import { db } from "@/lib/db";
 import { customerAccount } from "@config/customer-account";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -133,7 +133,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
   const hide = o.placedWithoutAccount;
   return {
     ...toSummary(o), id: o.id,
-    items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
+    items: o.items.map((i, n) => ({ partnerPrice: orderPartnerLines(o, o.items.map((x) => x.totalCents))[n], name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
     moreItems: 0,
     values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, discountLabel: orderDiscountLabel(o), shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, shippingLabel: sel.priceLabel ?? null, totalCents: o.totalCents },
     shippingMethod: sel.displayName ?? null,

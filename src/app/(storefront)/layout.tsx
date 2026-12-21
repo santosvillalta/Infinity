@@ -8,7 +8,7 @@ import { getAdsTrackingConfig } from "@/modules/conversion-measurement/ads.servi
 import { CONSENT_COOKIE, adsConsentState } from "@/modules/conversion-measurement/consent";
 import { CookieConsentBanner } from "@/components/store/ads/cookie-consent";
 import { GoogleAdsTag } from "@/components/store/ads/google-ads-tag";
-import { getCart } from "@/modules/cart/cart.service";
+import { currentCartView } from "@/components/store/partner/current-partner";
 import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
@@ -18,7 +18,6 @@ import { bulkWhatsappHref } from "@config/bulk-purchase";
 import { BrandLogo } from "@/components/store/brand";
 import { ContactPhone } from "@/components/store/contact-phone";
 import { FocusAware } from "@/components/store/focus-aware";
-import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
 import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
@@ -35,10 +34,8 @@ const FOOTER_GROUPS = [
 ];
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const token = await readCartToken();
   // Arq 51: o parceiro do link (cookie conferido) e o cliente da sessão — o carrinho daqui diz se um cupom digitado vale no lugar do desconto
-  const [customer, partner] = await Promise.all([currentCustomer(), currentPartner()]);
-  const cart = token ? await getCart(token, customer?.id ?? null, partner) : null;
+  const [customer, partner, cart] = await Promise.all([currentCustomer(), currentPartner(), currentCartView()]);
   const [organization, contact, categories] = await Promise.all([organizationJsonLd(), storeContact(), navCategories()]);
   const pickupOn = await pickupExpressPublic().catch(() => false);   // configuração fora do ar não derruba a loja: a faixa só não aparece
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente

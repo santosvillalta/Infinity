@@ -12,7 +12,7 @@ import { lookLogo, partnerLook } from "../partner-look";
 import { orderDiscountLabel } from "../partner-rules";
 import { localPartnerLogoRel, localProductPhotoRel, safeOriginalRel } from "@/modules/photo-variants/photo-url";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
-import { PartnerNote, partnerForProduct, partnerNoteText } from "@/components/store/partner/partner-ui";
+import { PartnerNote, partnerForPrice, partnerNoteText } from "@/components/store/partner/partner-ui";
 import { compareWithExpected } from "@/modules/checkout/checkout.service";
 import { formatBRL } from "@/lib/money";
 
@@ -60,9 +60,9 @@ describe("cor da faixa: contraste AA (WCAG 2.1) — o painel avisa e o SERVIDOR 
 });
 
 describe("textos: variáveis, negrito e escape", () => {
-  it("o padrão de cada posição é o texto aprovado no PR 1 (sem nada salvo, a loja fica igual)", () => {
+  it("o padrão de cada posição (PR 3: a faixa diz que os preços já aparecem com o desconto)", () => {
     expect(templateText(TEXT_SPECS.topo.def, { parceiro: "RGBTech", desconto: "10%", validade: "27/12" }))
-      .toBe("Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos, aplicado automaticamente no carrinho. Válido até 27/12.");
+      .toBe("Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos: os preços já aparecem com o desconto. Válido até 27/12.");
     expect(templateParts(TEXT_SPECS.topo.def, { parceiro: "RGBTech", desconto: "10%", validade: "27/12" }).filter((p) => p.bold).map((p) => p.text))
       .toEqual(["Bem-vindo, cliente RGBTech!", "10% de desconto"]);
     expect(templateText(TEXT_SPECS.carrinho.def, { parceiro: "RGBTech" })).toBe("Desconto RGBTech aplicado automaticamente: você não precisa digitar nenhum cupom.");
@@ -100,7 +100,7 @@ describe("textos: variáveis, negrito e escape", () => {
   });
   it("leitura: texto do banco que não passaria hoje volta ao padrão (nunca derruba a loja)", () => {
     const d = storedDisplay({ texts: { topo: "<b>x</b>", produto: 3, email: "Oi {desconto}", carrinho: "Oi {parceiro}" } });
-    expect(d.texts).toEqual({ topo: null, produto: null, carrinho: "Oi {parceiro}", checkout: null, email: null, pedido: null });
+    expect(d.texts).toEqual({ topo: null, cartoes: null, produto: null, carrinho: "Oi {parceiro}", checkout: null, email: null, pedido: null });
     expect(effectiveTemplate("topo", d.texts.topo)).toBe(TEXT_SPECS.topo.def);
   });
 });
@@ -109,10 +109,14 @@ describe("textos nas posições", () => {
   const base = storedDisplay({});
   const look = (texts: Partial<typeof base.texts>) => partnerLook({ ...base, texts: { ...base.texts, ...texts } }, "27/12");
   it("faixa do topo usa o texto do painel; o aviso do cupom no lugar continua o da regra", () => {
-    const html = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: "VOLTEI15", storageKey: "k",
+    const html = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k",
       look: look({ topo: "Parceria *{parceiro}*: {desconto} até {validade}" }) }));
     expect(html).toContain("<span>Parceria </span><b>RGBTech</b><span>: 10% até 27/12</span>");
-    expect(html).toContain("está valendo no lugar do desconto RGBTech");
+    // PR 3: com um cupom no lugar, o texto do painel (que fala do desconto nos preços) dá lugar às boas-vindas + a regra
+    const cupom = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: "VOLTEI15", storageKey: "k", look: look({ topo: "Os preços já têm {desconto}" }) }));
+    expect(cupom).not.toContain("Os preços já têm");
+    expect(cupom).toContain("Bem-vindo, cliente RGBTech!");
+    expect(cupom).toContain("está valendo no lugar do desconto RGBTech");
   });
   it("aviso do carrinho/checkout: texto do painel com {economia} só no desconto automático", () => {
     const p = { name: "RGBTech", percent: 10, applied: true, overriddenBy: null, look: look({ carrinho: "Você economiza {economia} com {parceiro}", checkout: "Checkout {parceiro} {desconto}" }) };
@@ -120,13 +124,14 @@ describe("textos nas posições", () => {
     expect(partnerNoteText(p, "checkout", 2500)).toBe("Checkout RGBTech 10%");
     expect(partnerNoteText({ ...p, applied: false, overriddenBy: "VOLTEI15" }, "carrinho", 0)).toMatch(/Com o cupom VOLTEI15 você economiza mais/);
   });
-  it("linha do produto: texto e logo (só se marcada para o produto)", () => {
-    const withLogo = partnerLook({ ...base, logo: { url: LOGO }, logoOptions: { plate: "escura", show: { topo: true, produto: true, carrinho: false } } }, "27/12");
-    const r = partnerForProduct({ name: "RGBTech", percent: 10, positions: base.positions, look: withLogo }, null)!;
+  it("página do produto e cartões: texto, logo do cadastro e selo (se marcado para o lugar); sem logo o selo continua, com o nome", () => {
+    const withLogo = partnerLook({ ...base, logo: { url: LOGO }, logoOptions: { plate: "escura", show: { ...DEFAULT_LOGO_OPTIONS.show, produto: false } } }, "27/12");
+    const r = partnerForPrice("produto", { name: "RGBTech", percent: 10, positions: base.positions, look: withLogo }, null)!;
     expect(r.text).toBe(TEXT_SPECS.produto.def);
-    expect(r.logo?.src).toBe(LOGO);
-    const sem = partnerForProduct({ name: "RGBTech", percent: 10, positions: base.positions, look: partnerLook({ ...base, logo: { url: LOGO } }, "x") }, null)!;
-    expect(sem.logo).toBeNull();
+    expect(r.logo?.src).toBe(LOGO); expect(r.seal).toBe(false);
+    const sem = partnerForPrice("produto", { name: "RGBTech", percent: 10, positions: base.positions, look: partnerLook(base, "x") }, null)!;
+    expect(sem).toMatchObject({ logo: null, seal: true });
+    expect(partnerForPrice("cartoes", { name: "RGBTech", percent: 10, positions: base.positions, look: withLogo }, null)).toMatchObject({ seal: true, text: TEXT_SPECS.cartoes.def });
   });
   it("e-mail e página do pedido: texto do painel com o nome CONGELADO no pedido; posição desligada = 'Desconto'", () => {
     const order = { partnerDiscount: true, partnerName: "RGBTech", couponCode: "PARCEIRO-X", partner: { display: { texts: { email: "Parceria {parceiro}", pedido: "Pedido {parceiro}" } } } };
@@ -156,24 +161,24 @@ describe("logo: endereço, versão leve e plaquinha", () => {
     expect(localProductPhotoRel(LOGO)).toBeNull();   // a regra das fotos de PRODUTO não muda
   });
   it("versão leve (320 px) no armazenamento local; S3/CDN = só o original", () => {
-    expect(lookLogo({ url: LOGO }, DEFAULT_LOGO_OPTIONS)).toEqual({ src: LOGO, srcSet: `/fotos/v1/320/partners/${ID}/${FILE}.png 320w`, plate: "escura", show: DEFAULT_LOGO_OPTIONS.show });
+    expect(lookLogo({ url: LOGO }, DEFAULT_LOGO_OPTIONS)).toEqual({ src: LOGO, srcSet: `/fotos/v1/320/partners/${ID}/${FILE}.png 320w`, plate: "escura" });
     expect(lookLogo({ url: `https://cdn.x.com/partners/${ID}/${FILE}.png` }, DEFAULT_LOGO_OPTIONS)!.srcSet).toBeNull();
     expect(lookLogo(null, DEFAULT_LOGO_OPTIONS)).toBeNull();
   });
-  it("faixa com logo: plaquinha de altura fixa, texto alternativo = nome; sem logo = o ícone de sempre", () => {
+  it("faixa com logo: plaquinha de altura fixa, texto alternativo = nome; sem logo = o selo com o nome", () => {
     const d = storedDisplay({ logo: { url: LOGO } });
     const com = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k", look: partnerLook(d, "27/12") }));
     expect(com).toMatch(/class="[^"]*h-6 @min-\[40rem\]:h-7[^"]*" data-testid="logo-parceiro"/);
     expect(com).toContain('alt="RGBTech"');
     expect(com).toContain("bg-[#0b0b0c]");
     const sem = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k", look: partnerLook(storedDisplay({}), "27/12") }));
-    expect(sem).not.toContain("<img");
+    expect(sem).not.toContain("<img"); expect(sem).toContain('data-testid="selo-parceria"');
     const oculta = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k",
-      look: partnerLook({ ...d, logoOptions: { plate: "clara", show: { topo: false, produto: true, carrinho: true } } }, "27/12") }));
+      look: partnerLook({ ...d, logoOptions: { plate: "clara", show: { ...DEFAULT_LOGO_OPTIONS.show, topo: false } } }, "27/12") }));
     expect(oculta).not.toContain("<img");
   });
-  it("aviso do carrinho com logo marcada para o carrinho (não no checkout)", () => {
-    const look = partnerLook({ ...storedDisplay({ logo: { url: LOGO } }), logoOptions: { plate: "clara", show: { topo: true, produto: false, carrinho: true } } }, "27/12");
+  it("aviso do carrinho com selo marcado para o carrinho (e desmarcado no checkout)", () => {
+    const look = partnerLook({ ...storedDisplay({ logo: { url: LOGO } }), logoOptions: { plate: "clara", show: { ...DEFAULT_LOGO_OPTIONS.show, checkout: false } } }, "27/12");
     const p = { name: "RGBTech", percent: 10, applied: true, overriddenBy: null, look };
     expect(renderToStaticMarkup(createElement(PartnerNote, { partner: p, where: "carrinho" }))).toContain('alt="RGBTech"');
     expect(renderToStaticMarkup(createElement(PartnerNote, { partner: p, where: "checkout" }))).not.toContain("<img");
@@ -188,12 +193,12 @@ describe("logo: endereço, versão leve e plaquinha", () => {
 });
 
 describe("formulário → display (o formulário e o envio da logo não apagam um ao outro)", () => {
-  const all = { pos_topo: "on", pos_produto: "on", pos_carrinho: "on", pos_checkout: "on", pos_email: "on", pos_pedido: "on" };
+  const all = { pos_topo: "on", pos_cartoes: "on", pos_produto: "on", pos_carrinho: "on", pos_checkout: "on", pos_email: "on", pos_pedido: "on" };
   it("salvar o formulário mantém a logo enviada; enviar a logo mantém textos, cor e opções", () => {
     const d = displayFromForm(form({ ...all, text_topo: "Oi {parceiro}", color: "verde", logoPlate: "clara", logo_topo: "on" }));
     const saved = withDisplay({ logo: { url: LOGO }, futuro: 1 }, d);
     expect(saved).toEqual({ logo: { url: LOGO }, futuro: 1, positions: d.positions, texts: { topo: "Oi {parceiro}" }, color: { bg: "#0f7a4f", fg: "#ffffff" },
-      logoOptions: { plate: "clara", show: { topo: true, produto: false, carrinho: false } } });
+      logoOptions: { plate: "clara", show: { topo: true, cartoes: false, produto: false, carrinho: false, checkout: false } } });
     expect(withLogo(saved, { url: LOGO.replace(".png", ".webp") })).toEqual({ ...saved, logo: { url: LOGO.replace(".png", ".webp") } });
     const semLogo: Record<string, unknown> = { ...saved }; delete semLogo.logo;
     expect(withLogo(saved, null)).toEqual(semLogo);

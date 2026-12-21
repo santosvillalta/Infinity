@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_POSITIONS, PARTNER_POSITIONS, parsePositions, positionsFromForm, storedPositions, withPositions } from "../partner-display";
 
 describe("posições do parceiro", () => {
-  it("as seis posições do pedido do dono", () => {
-    expect([...PARTNER_POSITIONS]).toEqual(["topo", "produto", "carrinho", "checkout", "email", "pedido"]);
+  it("as posições do pedido do dono (PR 3: os cartões)", () => {
+    expect([...PARTNER_POSITIONS]).toEqual(["topo", "cartoes", "produto", "carrinho", "checkout", "email", "pedido"]);
   });
   it("leitura tolerante: vazio, lixo ou campo estranho = padrão daquela posição", () => {
     for (const v of [{}, null, undefined, [], "x", 3, { positions: null }, { positions: [] }, { positions: "x" }]) expect(storedPositions(v), JSON.stringify(v)).toEqual(DEFAULT_POSITIONS);
@@ -16,7 +16,7 @@ describe("posições do parceiro", () => {
     expect(() => parsePositions({ ...DEFAULT_POSITIONS, topo: "on" })).toThrow();
   });
   it("formulário: caixa marcada = 'on'", () => {
-    expect(positionsFromForm((k) => (k === "pos_topo" ? "on" : ""))).toEqual({ topo: true, produto: false, carrinho: false, checkout: false, email: false, pedido: false });
+    expect(positionsFromForm((k) => (k === "pos_topo" ? "on" : ""))).toEqual({ topo: true, cartoes: false, produto: false, carrinho: false, checkout: false, email: false, pedido: false });
   });
   it("gravar posições mantém outras chaves que já existirem (textos e cor do PR 2)", () => {
     expect(withPositions({ texts: { topo: "oi" } }, DEFAULT_POSITIONS)).toEqual({ texts: { topo: "oi" }, positions: DEFAULT_POSITIONS });

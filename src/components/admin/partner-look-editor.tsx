@@ -4,7 +4,7 @@ import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
 import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor } from "@/modules/partners/partner-color";
 import { LOGO_SPOTS, LOGO_SPOT_LABELS, PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPosition } from "@/modules/partners/partner-display";
 import { lookLogo, type LookFormValues, type PartnerLook } from "@/modules/partners/partner-look";
-import { TEXT_SPECS, VAR_HINTS, parseTemplate } from "@/modules/partners/partner-text";
+import { TEXT_SPECS, VAR_HINTS, hasTypedPercent, parseTemplate } from "@/modules/partners/partner-text";
 import { Button, Field, Input, Textarea } from "./ui";
 
 /**
@@ -33,8 +33,8 @@ export function PartnerLookEditor({ initial, name, percent, cookieDays, logo, se
   const contrast = v.color === "livre" && color ? checkContrast(color) : null;
   const days = Math.min(90, Math.max(1, Number(cookieDays) || 7));
   const until = new Date(Date.now() + days * 86_400_000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
-  const look: PartnerLook = { untilLabel: until, color: contrast && !contrast.ok ? null : color, logo: lookLogo(logo, v.logo),
-    texts: { topo: v.texts.topo, produto: v.texts.produto, carrinho: v.texts.carrinho, checkout: v.texts.checkout } };
+  const look: PartnerLook = { untilLabel: until, color: contrast && !contrast.ok ? null : color, logo: lookLogo(logo, v.logo), seal: v.logo.show,
+    texts: { topo: v.texts.topo, cartoes: v.texts.cartoes, produto: v.texts.produto, carrinho: v.texts.carrinho, checkout: v.texts.checkout } };
   const pct = /^\d+$/.test(percent) ? Number(percent) : 10;
   const banner = (key: string) => (<PartnerWelcome key={key} name={name.trim() || "Parceiro"} percent={pct} look={{ ...look, texts: { ...look.texts, topo: textError("topo", v.texts.topo) ? TEXT_SPECS.topo.def : v.texts.topo } }}
     overriddenBy={null} storageKey={`previa-${key}`} preview />);
@@ -50,6 +50,7 @@ export function PartnerLookEditor({ initial, name, percent, cookieDays, logo, se
           hint={`${t.length}/${spec.max} caracteres. Variáveis: ${spec.vars.map((x) => `{${x}} = ${VAR_HINTS[x]}`).join("; ")}.${spec.bold ? "" : " Sem negrito aqui."}`}>
           <div className="grid gap-1.5">
             <Textarea id={id} name={`text_${pos}`} value={t} rows={spec.max > 100 ? 3 : 2} maxLength={spec.max + 40} onChange={(e) => setText(pos, e.target.value)} aria-invalid={!!err} />
+            {hasTypedPercent(t) && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Este texto tem um percentual escrito à mão. {(spec.vars as readonly string[]).includes("desconto") ? "Prefira {desconto}: ele acompanha" : "Prefira não escrever o número aqui: ele não acompanha"} a mudança do desconto.</p>}
             {t !== spec.def && <div><Button type="button" variant="secondary" size="sm" onClick={() => setText(pos, spec.def)}>Voltar ao texto padrão</Button></div>}
           </div>
         </Field>);
@@ -91,8 +92,8 @@ export function PartnerLookEditor({ initial, name, percent, cookieDays, logo, se
     </fieldset>
 
     <fieldset className="grid gap-3 rounded-xl border border-ad-line-strong p-3">
-      <legend className="px-1 text-sm font-medium">Logo do parceiro</legend>
-      <p className="text-xs text-ad-muted">{logo ? "A logo enviada aparece no lugar do ícone de aperto de mão, numa plaquinha arredondada." : "Nenhuma logo enviada ainda: aparece o ícone de aperto de mão. Envie a logo na seção “Logo” desta página (depois de criar o parceiro)."} Só quem veio pelo link vê a logo; ela nunca vai para o Google.</p>
+      <legend className="px-1 text-sm font-medium">Selo da parceria (Infinity + parceiro)</legend>
+      <p className="text-xs text-ad-muted">{logo ? "O selo mostra a logo da Infinity, o aperto de mão e a logo enviada, numa plaquinha arredondada." : "Nenhuma logo enviada ainda: o selo mostra o nome do parceiro. Envie a logo na seção “Logo” desta página (depois de criar o parceiro)."} Escolha onde o selo aparece. Só quem veio pelo link vê o selo; ele nunca vai para o Google.</p>
       <div className="grid gap-2 sm:grid-cols-3">{LOGO_SPOTS.map((s) => (
         <label key={s} className="flex min-h-11 items-center gap-3 rounded-lg border border-ad-line px-3 text-sm">
           <input type="checkbox" name={`logo_${s}`} checked={v.logo.show[s]} onChange={(e) => setV((x) => ({ ...x, logo: { ...x.logo, show: { ...x.logo.show, [s]: e.target.checked } } }))} className="h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />

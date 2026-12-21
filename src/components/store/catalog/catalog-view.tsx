@@ -8,6 +8,7 @@ import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { activeFilterCount, catalogHref, type CatalogQuery } from "@/modules/catalog/catalog.query";
 import type { CatalogFacets, PublicCard, PublicSearchMeta } from "@/modules/catalog/catalog.service";
 import { TileGrid } from "../product-tile";
+import type { ProductPartner } from "../partner/partner-ui";
 import { tileFromCard, type TileItem } from "../tile-model";
 import { FiltersShell } from "./filters-shell";
 import { SortSelect } from "./sort-select";
@@ -26,10 +27,12 @@ type Props = {
   search?: PublicSearchMeta | null;
   /** número da loja (`storeContact().whatsappUrl`) para o aviso de compra em quantidade; sem ele o aviso leva ao orçamento */
   whatsappUrl?: string | null;
+  /** Arq 49: parceiro do link (preço cortado nos cartões); null = preço cheio */
+  partner?: ProductPartner | null;
 };
 
 /** Visão única do catálogo — `/c`, `/c/<categoria>` e `/buscar` usam esta mesma base (grade, filtros, ordem, vazio). */
-export function CatalogView({ mode, basePath, state, result, category, demo, search, whatsappUrl = null }: Props) {
+export function CatalogView({ mode, basePath, state, result, category, demo, search, whatsappUrl = null, partner = null }: Props) {
   const { facets, total, items, page, pageSize } = result;
   const filters = activeFilterCount(state);
   const chips = activeChips(basePath, state, facets, mode);
@@ -97,7 +100,7 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
 
       {demoItems ? <TileGrid items={demoItems} layout="sidebar" />
         : empty ? <EmptyState kind={empty} mode={mode} state={state} basePath={basePath} category={category?.name ?? null} search={search ?? null} />
-        : <TileGrid items={items.map(tileFromCard)} layout="sidebar" />}
+        : <TileGrid items={items.map(tileFromCard)} layout="sidebar" partner={partner} />}
 
       {!empty && total > pageSize && <Pagination basePath={basePath} state={state} page={page} pages={Math.ceil(total / pageSize)} />}
       {!empty && <HelpBand />}

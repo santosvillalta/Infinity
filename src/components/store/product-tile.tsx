@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { partnerPrice } from "@/modules/partners/partner-price";
+import { TemplateText } from "./partner/partner-bits";
+import { PartnerPriceTag, PartnershipSeal } from "./partner/partner-price-tag";
+import type { ProductPartner } from "./partner/partner-ui";
 import { Price } from "./ui";
 import { SafeImg } from "./safe-img";
 import { photoSrcSet } from "./photo-srcset";
@@ -41,7 +45,9 @@ const TILE_SIZES = { wide: "(min-width: 1024px) 300px, 50vw", sidebar: "(min-wid
  *  Desktop com hover, e foco por teclado: cresce 3%, sobe 4px, a imagem amplia e uma faixa com a descrição curta
  *  sobe DENTRO da área da imagem — não cobre outro card nem empurra o layout, mesmo em grade de várias linhas.
  *  Toque: sem faixa extra; nome, aplicação, preço e disponibilidade estão sempre visíveis. */
-export function ProductTile({ item, priority = false, layout = "wide" }: { item: TileItem; priority?: boolean; layout?: "wide" | "sidebar" }) {
+/** `partner` (Arq 49, PR 3): só para quem veio pelo link — preço cortado, valor da parceria e selo; sem ele, o cartão é o de sempre. */
+export function ProductTile({ item, priority = false, layout = "wide", partner = null }: { item: TileItem; priority?: boolean; layout?: "wide" | "sidebar"; partner?: ProductPartner | null }) {
+  const deal = partner && !item.demo ? partnerPrice(item.priceCents, partner.percent) : null;
   const srcSet = photoSrcSet(item.imageUrl, 640);
   return (<Link href={item.href} className="st-product">
     {/* no tema escuro o fundo clareia um pouco para peças escuras (placas, CIs) não sumirem */}
@@ -62,7 +68,12 @@ export function ProductTile({ item, priority = false, layout = "wide" }: { item:
       <p className="mt-1 line-clamp-3 text-[0.93rem] font-medium leading-snug sm:text-[0.95rem] lg:line-clamp-2 lg:min-h-[2.6em]">{item.name}</p>
       {item.application && <p className="mt-2 truncate text-xs text-st-muted">{item.application}</p>}
       <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pt-3">
-        {item.demo ? <span className="text-sm text-st-muted">Preço a definir</span> : <Price cents={item.priceCents} regular={item.regularCents} onSale={item.onSale} />}
+        {item.demo ? <span className="text-sm text-st-muted">Preço a definir</span>
+          : partner && deal ? <span className="grid w-full gap-1"><PartnerPriceTag price={deal} />
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-green-800 dark:text-green-300">
+              {partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} symbol decorative />}
+              <span>{partner.text ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%` }} /> : `com a parceria ${partner.name}`}</span></span></span>
+          : <Price cents={item.priceCents} regular={item.regularCents} onSale={item.onSale} />}
         {item.availabilityLabel && <span className="inline-flex items-center gap-1.5 text-xs text-st-muted">
           <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${item.purchasable ? "bg-[var(--st-g-ui)]" : "bg-st-line-strong"}`} />{item.availabilityLabel}</span>}
       </div>
@@ -75,9 +86,9 @@ export function ProductTile({ item, priority = false, layout = "wide" }: { item:
 
 /** Grade de produtos. `mobileLimit` / `desktopLimit` limitam quantos cartões aparecem abaixo / a partir de `lg` (ver `tileVisibilityClass`).
  *  `layout="sidebar"`: grade ao lado dos filtros do catálogo (3 colunas no desktop). */
-export function TileGrid({ items, mobileLimit, desktopLimit, priorityCount = 0, layout = "wide" }: { items: TileItem[]; mobileLimit?: number; desktopLimit?: number; priorityCount?: number; layout?: "wide" | "sidebar" }) {
+export function TileGrid({ items, mobileLimit, desktopLimit, priorityCount = 0, layout = "wide", partner = null }: { partner?: ProductPartner | null; items: TileItem[]; mobileLimit?: number; desktopLimit?: number; priorityCount?: number; layout?: "wide" | "sidebar" }) {
   const cols = layout === "sidebar" ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
   return (<ul className={`grid ${cols} gap-3 sm:gap-4 lg:gap-5`}>
-    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} priority={n < priorityCount} layout={layout} /></li>)}
+    {items.map((i, n) => <li key={i.key} className={tileVisibilityClass(n, mobileLimit, desktopLimit)}><ProductTile item={i} priority={n < priorityCount} layout={layout} partner={partner} /></li>)}
   </ul>);
 }

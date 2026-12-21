@@ -33,7 +33,7 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null }: { partner?: ProductPartner | null; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
+export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null, cardPartner = null }: { partner?: ProductPartner | null; /** o mesmo, para os cartões "Da mesma categoria" */ cardPartner?: ProductPartner | null; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
   /** R-190 lido no servidor (`publicFreeShippingPolicy`); sem ele, a linha do frete subsidiado não aparece */
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço do selo "Retirada expressa em SP" (#205), logo abaixo do frete na caixa de compra; hoje ninguém passa nada */
@@ -181,7 +181,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
             <h2 id="rel-titulo" className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">Da mesma categoria</h2></div>
           {p.category && <Link href={`/c/${p.category.slug}`} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Ver {p.category.name.toLowerCase()}</span><ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>}
         </div>
-        <TileGrid items={related} />
+        <TileGrid items={related} partner={cardPartner} />
       </section>}
     </div>
   </div>);

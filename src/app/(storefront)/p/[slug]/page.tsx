@@ -12,10 +12,7 @@ import { publicQuestions, publicReviews, reviewSummary } from "@/modules/product
 import { reviewsForJsonLd } from "@/modules/product-feedback/reviews.service";
 import { currentCustomer } from "@/lib/customer-session";
 import { publicFreeShippingPolicy } from "@/modules/shipping/shipping.service";
-import { currentPartner } from "@/modules/partners/partner.session";
-import { partnerForProduct } from "@/components/store/partner/partner-ui";
-import { getCart } from "@/modules/cart/cart.service";
-import { readCartToken } from "@/modules/cart/cart.session";
+import { currentPricePartner } from "@/components/store/partner/current-partner";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
 export const dynamic = "force-dynamic";
@@ -41,11 +38,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
     publicQuestions(slug, { all, page }), currentCustomer(), reviewSummary(slug), publicReviews(slug, { stars: stars ?? undefined, all: allRev, page: pageRev }), reviewsForJsonLd(slug),
     // r212 M-1: a linha do frete subsidiado é só informação — se a leitura falhar, a linha some e a página continua
     publicFreeShippingPolicy().catch(() => null)]);
-  // Arq 51: só a linha "Com seu desconto <parceiro>" abaixo do preço; preço, metadados e JSON-LD continuam os de sempre (o robô não tem o cookie)
-  // r250 B-2: com um cupom digitado no lugar, o carrinho NÃO dá esse preço — a linha some (só quem tem o cookie paga esta leitura)
-  const partner = await currentPartner();
-  const cartToken = partner ? await readCartToken() : undefined;
-  const cartPartner = cartToken ? (await getCart(cartToken, me?.id ?? null, partner)).partner : null;
+  // Arq 49 (LINK_PARCEIRO.md §17): preço cortado só na tela de quem tem o cookie; metadados e JSON-LD continuam com o preço cheio (o robô não o tem).
+  // r250 B-2: com um cupom digitado no lugar, o carrinho NÃO dá esse preço — volta o preço cheio (só quem tem o cookie paga esta leitura)
+  const [partner, cardPartner] = await Promise.all([currentPricePartner("produto"), currentPricePartner("cartoes")]);
   if (!view || !seo) {
     // RG-9: o endereço mudou? vai para o atual (permanente), mantendo a paginação/filtros da URL; senão, 404 como sempre
     const to = await resolveSlugRedirect("product", slug);
@@ -61,7 +56,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       productJsonLd(seo as unknown as PublicProductForSeo, jsonLdOffer(view), gtin, rld),
       breadcrumbJsonLd(crumbs),
     ]} />
-    <ProductView p={view} pickupBadge={pickupBadge} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping} partner={partnerForProduct(partner, cartPartner)}
+    <ProductView p={view} pickupBadge={pickupBadge} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping} partner={partner} cardPartner={cardPartner}
       questions={qs.enabled ? { items: qs.items, total: qs.total, all, page, loggedIn: !!me } : null}
       reviews={rs.enabled ? { summary: rs, items: rv.items, total: rv.total, stars, all: allRev, page: pageRev } : null} />
   </>);

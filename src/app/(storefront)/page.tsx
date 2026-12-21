@@ -11,6 +11,7 @@ import { LedPanelArt } from "@/components/store/led-panel-art";
 import { HeroLogoLight } from "@/components/store/hero-logo/hero-logo-light";
 import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupHomeBlock } from "@/components/store/pickup-express/pickup-showcase";
+import { currentPricePartner } from "@/components/store/partner/current-partner";
 import { TileGrid } from "@/components/store/product-tile";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { homeCategoryView, pickSection, portfolioCaseView, tileFromCard } from "@/components/store/home-content";
@@ -52,7 +53,7 @@ function SectionHead({ id, eyebrow, title, text, action, phoneCompact = false }:
 }
 
 export default async function HomePage() {
-  const [{ featured, latest }, cats, contact, published] = await Promise.all([homeData(), homeCategories(storefrontHome.categorySlugs), storeContact(), listPublishedCases(3)]);
+  const [{ featured, latest }, cats, contact, published, partner] = await Promise.all([homeData(), homeCategories(storefrontHome.categorySlugs), storeContact(), listPublishedCases(3), currentPricePartner("cartoes")]);
 
   // Dado real sempre vence; a demonstração só preenche seção vazia em desenvolvimento.
   const categories = homeCategoryView(cats, DEMO_ENABLED);
@@ -120,7 +121,7 @@ export default async function HomePage() {
     {products && <section aria-labelledby="produtos-titulo" className={`${CONTAINER} pt-2 md:pt-16`}>
       <SectionHead id="produtos-titulo" eyebrow="Loja" title="Produtos em destaque" action={{ href: "/c", label: "Ver catálogo" }} phoneCompact />
       {products.demo && <DemoNotice>Produtos de exemplo — só em desenvolvimento; somem quando houver catálogo publicado</DemoNotice>}
-      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} desktopLimit={storefrontHome.products} priorityCount={storefrontHome.productsPriority} />
+      <TileGrid items={products.items} mobileLimit={storefrontHome.productsMobile} desktopLimit={storefrontHome.products} priorityCount={storefrontHome.productsPriority} partner={partner} />
       <div className="mt-6 flex justify-center lg:hidden"><Link href="/c" className="st-btn st-btn-secondary w-full sm:w-auto">Ver todos os produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link></div>
     </section>}
 
