@@ -170,9 +170,9 @@ describe("balão do botão flutuante", () => {
   });
   it("sobe junto com o botão: as mesmas regras de empilhamento (barra de compra e faixa de estatística) valem para o balão", () => {
     const css = read("src/app/globals.css");
-    expect(css).toMatch(/\.store:has\(\.st-buybar\) \.st-wa-note \{ bottom: calc\(5\.75rem \+ env\(safe-area-inset-bottom\)\)/);
+    expect(css).toMatch(/\.store:has\(\.st-buybar\) \.st-wa-note \{ bottom: calc\(var\(--st-buybar-h, 5\.75rem\) \+ env\(safe-area-inset-bottom\)\)/);
     expect(css).toMatch(/\.store:has\(\.st-stats\) \.st-wa-note \{ bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
-    expect(css).toMatch(/\.store:has\(\.st-buybar\):has\(\.st-stats\) \.st-wa-note \{ bottom: calc\(5\.75rem \+ var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
+    expect(css).toMatch(/\.store:has\(\.st-buybar\):has\(\.st-stats\) \.st-wa-note \{ bottom: calc\(var\(--st-buybar-h, 5\.75rem\) \+ var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
   });
 });
 

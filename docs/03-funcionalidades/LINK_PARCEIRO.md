@@ -421,3 +421,25 @@ frete, o pedido mínimo e a marca de origem **não mudam**. Sem migration.
 
 **Rollback:** `infinity-atualizar` para o commit anterior. Sem migration nem dado obrigatório: o código antigo ignora a posição e as caixas novas de
 `display`. Freio imediato, sem servidor: desligar "Preço nos cartões" e "Página do produto" no painel, ou pausar o parceiro.
+
+## 18. Autorrevisão e revisão r252 do PR 3 (Arq 49, 21/12) — a autorrevisão não substitui a revisão independente
+
+**Corrigido depois da r252** (testes escritos antes: falharam no `a209795f`, passam agora — `docs/evidence/arq49-preco-parceria/`)
+- **P-1:** na página do produto, em tablet e computador, o botão do WhatsApp fica acima do aviso de estatística/cookies (mesmo canto).
+- **P-2:** ao mudar a quantidade, "por pacote" e "por unidade" usam a quantidade **do preço mostrado**, não a recém-digitada.
+
+**Pego pelos testes e pelas capturas**
+- Em celular de 320 px, a barra de compra com o preço cortado crescia e encostava no WhatsApp. Com o link, ela informa a própria altura
+  (`--st-buybar-h`); sem o link, vale a altura de sempre.
+- A 20 px, o nome dentro da logo da RGBTech sumia. A logo passou a 28 px nos lugares pequenos e a 32–36 px na faixa; na barra do celular, o nome
+  fica ao lado dela.
+
+**Depois de instalar:** enviar a logo em Painel › Parceiros › RGBTech. Sem ela, o selo mostra o nome.
+
+**Pendências anotadas (não pedem mudança antes de juntar)**
+- P-3: a faixa vem do layout e não é relida ao trocar de página por clique. Se o parceiro for pausado durante a visita, ela só atualiza ao
+  recarregar ou mexer no carrinho; os preços e o pedido já fazem a conta certa.
+- P-4: salvar o formulário entre o #251 e este PR grava "produto" e "carrinho" desligados no selo. Instalar os dois juntos, ou conferir as caixas.
+- P-6: o parceiro é lido do banco algumas vezes por página (só para quem tem o link).
+- P-7: cupom fixo pequeno que vence só naquele carrinho deixa os outros produtos com o preço cheio (promete a menos, nunca a mais).
+- Da r251: N-2 e os comentários antigos da N-6.

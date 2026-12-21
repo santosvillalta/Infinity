@@ -31,7 +31,7 @@ export function PartnerPriceTag({ price, size = "card", className = "" }: { pric
  */
 export function PartnershipSeal({ name, logo, symbol = false, banner = false, decorative = false, className = "" }: { name: string; logo: LookLogo | null; symbol?: boolean; banner?: boolean; decorative?: boolean; className?: string }) {
   const label = <span className="max-w-32 truncate text-sm font-semibold">{name}</span>;
-  return (<span className={`inline-flex max-w-full items-center gap-1.5 ${className}`} aria-hidden={decorative || undefined} data-testid="selo-parceria">
+  return (<span className={`inline-flex max-w-full items-center gap-1.5 ${symbol ? "flex-wrap" : ""} ${className}`} aria-hidden={decorative || undefined} data-testid="selo-parceria">
     {/* na faixa (fundo próprio) o nome "infinity" acompanha a cor do texto dela */}
     <span className={`inline-flex shrink-0 ${banner ? "[--brand-ink:currentColor]" : ""}`}><BrandLogo variant={symbol ? "simbolo" : "compacta"} label="Infinity" className={banner ? "h-5 w-auto" : symbol ? "h-3.5 w-auto" : "h-4 w-auto"} /></span>
     <span className="sr-only"> em parceria com </span><Handshake className="h-4 w-4 shrink-0" aria-hidden />

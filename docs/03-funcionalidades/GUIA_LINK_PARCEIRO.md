@@ -28,6 +28,9 @@ A RGBTech já vem cadastrada: 10% de desconto, e o clique vale 7 dias.
      de avisos da loja, ou ponha o e-mail do parceiro (ele recebe só o número do pedido e os valores, nunca os dados do cliente).
 4. Deixe **Ativo** marcado, digite o **código do aplicativo** de 2 etapas e clique em **Criar parceiro**.
 
+> **RGBTech, um passo depois da instalação:** envie a logo em **Vendas › Parceiros › RGBTech › Logo** (o passo 5 abaixo). Enquanto ela não for
+> enviada, o selo mostra só o nome "RGBTech" no lugar da logo.
+
 > **RGBTech:** ela já vem criada com o aviso ligado e o endereço vazio, então o aviso chega no e-mail de avisos da loja (Painel › Empresa).
 > Se esse e-mail não estiver preenchido, nenhum aviso sai: preencha lá ou ponha um endereço no próprio parceiro.
 
@@ -46,7 +49,8 @@ Tudo na página do parceiro (**Vendas › Parceiros** › clique no nome). Nada 
    painel avisa (mas deixa salvar).
    Para **negrito**, ponha entre asteriscos: `*assim*`. Cada caixa mostra quantas letras cabem e quais variáveis valem ali. Se algo estiver
    errado (uma variável que não existe, `<` ou `>`, texto longo demais), a tela avisa na hora e o painel não salva. **Voltar ao texto padrão**
-   desfaz. No e-mail e na página do pedido só vale `{parceiro}`, porque o pedido é de antes e o % de hoje pode ser outro.
+   desfaz. No e-mail e na página do pedido só vale `{parceiro}`, porque o pedido é de antes e o % de hoje pode ser outro. Atenção: mudar o
+   texto da página do pedido muda também a frase nos pedidos antigos (só a frase; os valores continuam os que foram pagos).
 2. **Cor da faixa**: escolha a **cor da loja** (escura no tema claro, clara no tema escuro), uma das cores prontas da marca, ou **Outra cor**.
    Em "Outra cor", escolha também se o texto é claro ou escuro; a tela mostra se fica **legível** (contraste de pelo menos 4,5:1). Se ficar
    ilegível, o painel não salva.

@@ -343,15 +343,20 @@ body { background: var(--background); color: var(--foreground); }
 
 /* Prévia UI/UX (fora do @layer: precisa vencer o utilitário `bottom-5`): com uma barra fixa de compra no celular
    (produto: `purchase-panel`; carrinho: `sticky-total-bar`), o botão flutuante do WhatsApp (`whatsapp-fab`) sobe
-   para não ficar escondido atrás dela. */
-@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+   para não ficar escondido atrás dela. `--st-buybar-h` (Arq 49): só com o preço da parceria, em que a barra do produto pode ficar mais alta. */
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(var(--st-buybar-h, 5.75rem) + env(safe-area-inset-bottom)); } }
 /* LGPD parte 1 (R-08 §12) + lote L1 (docs/03-funcionalidades/UIUX_L1_BOTOES_FLUTUANTES.md): no celular, de baixo para cima — barra fixa de
    compra (produto), faixa de estatística (.st-stats), botão do WhatsApp (.st-wa) — e nenhum cobre o outro. A faixa informa a própria
    altura em `--st-stats-h` (stats-notice.tsx; sem JavaScript vale a reserva de 9rem). Fora do @layer, para vencer `bottom-0`/`bottom-5`. */
-@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-stats { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-stats { bottom: calc(var(--st-buybar-h, 5.75rem) + env(safe-area-inset-bottom)); } }
 @media (max-width: 639.98px) {
   .store:has(.st-stats) .st-wa { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
-  .store:has(.st-buybar):has(.st-stats) .st-wa { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
+  .store:has(.st-buybar):has(.st-stats) .st-wa { bottom: calc(var(--st-buybar-h, 5.75rem) + var(--st-stats-h, 9rem) + 0.75rem); }
+}
+/* r252 P-1: no produto, em tablet e computador, o botão mora no canto ESQUERDO, o mesmo do cartão de estatística/cookies (bottom-4): com ele aberto, o botão sobe */
+@media (min-width: 768px) {
+  .store:has(.st-stats) .st-wa-left { bottom: calc(1.75rem + var(--st-stats-h, 9rem)); }
+  @media (max-width: 1023.98px) { .store:has(.st-buybar):has(.st-stats) .st-wa-left { bottom: calc(var(--st-buybar-h, 5.75rem) + 0.75rem + var(--st-stats-h, 9rem) + env(safe-area-inset-bottom)); } }
 }
 /* Balão de compra em quantidade (`.st-wa-note`, whatsapp-fab.tsx; docs/03-funcionalidades/COMPRA_EM_QUANTIDADE.md): sobe junto com o botão do WhatsApp, pelas mesmas regras.
    SAI do ícone: cresce da direita (onde está o botão) e desliza uns centímetros, UMA vez, alguns segundos depois de a página abrir (`both` + `visibility`: escondido até
@@ -364,10 +369,10 @@ body { background: var(--background); color: var(--foreground); }
 @media (prefers-reduced-motion: reduce) { .store .st-wa-note { animation: none; } }
 /* r242 M2: entre 640 e 800 px a faixa de estatística/cookies vira cartão no canto esquerdo (448 px) e o balão ficaria por baixo dela: some enquanto ela está aberta */
 @media (min-width: 640px) and (max-width: 799.98px) { .store:has(.st-stats) .st-wa-note { display: none; } }
-@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa-note { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa-note { bottom: calc(var(--st-buybar-h, 5.75rem) + env(safe-area-inset-bottom)); } }
 @media (max-width: 639.98px) {
   .store:has(.st-stats) .st-wa-note { bottom: calc(var(--st-stats-h, 9rem) + 0.75rem); }
-  .store:has(.st-buybar):has(.st-stats) .st-wa-note { bottom: calc(5.75rem + var(--st-stats-h, 9rem) + 0.75rem); }
+  .store:has(.st-buybar):has(.st-stats) .st-wa-note { bottom: calc(var(--st-buybar-h, 5.75rem) + var(--st-stats-h, 9rem) + 0.75rem); }
 }
 /* com o menu do celular aberto a faixa sai da frente das categorias (volta ao fechar; a escolha não muda) */
 .store:has(#menu-loja) .st-stats { display: none; }

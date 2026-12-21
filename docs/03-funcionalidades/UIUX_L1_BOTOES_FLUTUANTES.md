@@ -35,7 +35,8 @@
    - o **texto, os botões, o link da política e o funcionamento (formulário sem JavaScript) não mudam** (LGPD, R-08 §12, D-7);
    - enquanto a faixa está aberta, a página ganha espaço embaixo, para o último conteúdo poder subir acima dela;
    - **some enquanto o menu do celular está aberto** e volta ao fechar (a escolha não muda);
-   - no computador fica igual (cartão no canto esquerdo).
+   - no computador fica igual (cartão no canto esquerdo). Desde 21/12/2026 (Arq 49), na **página do produto**, em tablet e computador, o botão do
+     WhatsApp também fica à esquerda, para não encostar na caixa de compra. Com o cartão aberto, ele sobe e fica acima do cartão (`.st-wa-left`).
 4. **Ordem de baixo para cima no celular:**
    - barra fixa de compra (só no produto), depois a faixa de estatística, depois o botão do WhatsApp;
    - **nenhum cobre o outro**;

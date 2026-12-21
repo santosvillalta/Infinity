@@ -53,6 +53,16 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
+/** Com o preço da parceria a barra do celular pode passar da altura de sempre (tela estreita): ela informa a própria altura, e o WhatsApp e o aviso
+ *  de estatística sobem com ela (globals.css). Sem o link não é usada, e vale o 5.75rem de sempre. */
+function reportBarHeight(el: HTMLDivElement | null) {
+  if (!el || typeof ResizeObserver === "undefined") return;
+  const root = document.documentElement;
+  const tell = () => { const safeArea = Math.max(0, parseFloat(getComputedStyle(el).paddingBottom) - 12); if (el.offsetHeight) root.style.setProperty("--st-buybar-h", `max(5.75rem, ${Math.ceil(el.offsetHeight - safeArea + 10)}px)`); };
+  const ro = new ResizeObserver(tell); ro.observe(el); tell();
+  return () => { ro.disconnect(); root.style.removeProperty("--st-buybar-h"); };
+}
+
 export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge, partner = null }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
@@ -134,12 +144,14 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const save = price?.onSale ? savingsPercent(price.unitPriceCents, price.regularPriceCents) : null;
   // Arq 49: o preço da parceria sai da função única, sobre o TOTAL da quantidade; "por pacote" e "por unidade" saem desse total
   const deal = partner && !demo ? partnerPrice(shown, partner.percent) : null;
-  const unitRef = price ? perUnitLabel(deal ? deal.finalCents / qty : price.unitPriceCents, offer.packQty, baseUnit) : null;
+  // r252 P-2: a quantidade muda na hora e o preço só depois da resposta; divide-se pela quantidade DO PREÇO mostrado, nunca pela recém-digitada
+  const pricedQty = price && shown != null && price.unitPriceCents > 0 ? Math.max(1, Math.round(shown / price.unitPriceCents)) : qty;
+  const unitRef = price ? perUnitLabel(deal ? deal.finalCents / pricedQty : price.unitPriceCents, offer.packQty, baseUnit) : null;
   const partnerText = partner && deal ? (partner.text
     ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(deal.finalCents), economia: formatBRL(deal.discountCents) }} />
     : <>Preço com a parceria {partner.name} ({partner.percent}%)</>) : null;
-  /** nas barras fixas: o selo pequeno e o texto curto */
-  const barNote = partner && deal ? <span className="flex min-w-0 items-center gap-1.5 text-xs text-green-800 dark:text-green-300">{partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} symbol decorative className="shrink-0" />}<span className="truncate">com a parceria {partner.name}</span></span> : null;
+  /** nas barras fixas: o selo pequeno e o texto curto; na do celular, estreita, só o nome ao lado da logo (sem logo, o selo já é o nome); o leitor de tela ouve a frase inteira */
+  const barNote = (narrow: boolean) => partner && deal ? <span className="flex min-w-0 items-center gap-1.5 text-xs text-green-800 dark:text-green-300">{partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} symbol decorative className="shrink-0" />}{narrow && partner.seal ? <><span className="sr-only">com a parceria {partner.name}</span>{partner.logo && <b className="truncate font-semibold" aria-hidden>{partner.name}</b>}</> : <span className="truncate">com a parceria {partner.name}</span>}</span> : null;
   const quoteHref = demo ? "/orcamento" : `/orcamento?produto=${offer.id}`;
   const waHref = whatsappUrl ? `${whatsappUrl}?text=${encodeURIComponent(`Olá! Tenho interesse em ${productName} (${offer.label}).`)}` : null;
   const priceCaption = isPack ? (qty > 1 ? `Total de ${qty} pacotes de ${offer.label}` : `Preço do pacote de ${offer.label}`) : qty > 1 ? `Total de ${qty} ${baseUnit.many}` : "Preço";
@@ -160,7 +172,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         {pricing && <Loader2 className="h-5 w-5 animate-spin text-st-muted" aria-label="Atualizando preço" />}
       </div>
       <p className="mt-2 text-sm text-st-muted">
-        {[price && qty > 1 && isPack ? (deal ? eachText(deal.finalCents, qty, "pacote") : `${formatBRL(price.unitPriceCents)} por pacote`) : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
+        {[price && qty > 1 && isPack ? (deal ? eachText(deal.finalCents, pricedQty, "pacote") : `${formatBRL(price.unitPriceCents)} por pacote`) : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
       </p>
       {/* selo A + texto do painel + economia (Arq 49): a mesma conta do carrinho; o desconto de verdade é do servidor */}
       {partner && deal && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-testid="preco-parceiro">
@@ -281,15 +293,15 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
 
     {/* ===== Versão compacta (computador/tablet, só quando a caixa inteira não cabe na tela e já saiu dela; StickyBox) ===== */}
     {canBuy && compactSlot && compactShown && createPortal(
-      <CompactBuyBar name={productName} priceText={deal ? <PartnerPriceTag price={deal} size="compact" /> : shown != null ? formatBRL(shown) : ""} note={barNote} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
+      <CompactBuyBar name={productName} priceText={deal ? <PartnerPriceTag price={deal} size="compact" /> : shown != null ? formatBRL(shown) : ""} note={barNote(false)} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
         buying={buying} adding={adding} busy={busy} buyAction={buyAction} onBuyClick={() => setLastAction("buy")} onAddClick={() => setLastAction("add")} onChange={goToChoice}
         addedOk={lastAction === "add" && !!cart.ok} error={shownError} onHeight={reportHeight} />, compactSlot)}
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
-    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+    {canBuy && ctaPos !== "visible" && <div ref={deal ? reportBarHeight : undefined} className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
-          <p className="text-lg font-semibold leading-tight tabular-nums">{deal ? <PartnerPriceTag price={deal} size="bar" /> : shown != null ? formatBRL(shown) : ""}</p>{barNote}</div>
+          <p className="text-lg font-semibold leading-tight tabular-nums">{deal ? <PartnerPriceTag price={deal} size="bar" /> : shown != null ? formatBRL(shown) : ""}</p>{barNote(true)}</div>
         {ctaPos === "below"
           ? <button type="button" onClick={goToBuy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{offers.length > 1 ? "Escolher e comprar" : "Comprar"}</button>
           : <button type="submit" form="form-carrinho" onClick={() => setLastAction("add")} disabled={busy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>}

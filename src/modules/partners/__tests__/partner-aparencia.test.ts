@@ -168,7 +168,7 @@ describe("logo: endereço, versão leve e plaquinha", () => {
   it("faixa com logo: plaquinha de altura fixa, texto alternativo = nome; sem logo = o selo com o nome", () => {
     const d = storedDisplay({ logo: { url: LOGO } });
     const com = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k", look: partnerLook(d, "27/12") }));
-    expect(com).toMatch(/class="[^"]*h-6 @min-\[40rem\]:h-7[^"]*" data-testid="logo-parceiro"/);
+    expect(com).toMatch(/class="[^"]*h-8 @min-\[40rem\]:h-9[^"]*" data-testid="logo-parceiro"/);
     expect(com).toContain('alt="RGBTech"');
     expect(com).toContain("bg-[#0b0b0c]");
     const sem = renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, overriddenBy: null, storageKey: "k", look: partnerLook(storedDisplay({}), "27/12") }));

@@ -77,8 +77,9 @@ for (const [device, viewport] of [["computador", { width: 1366, height: 768 }], 
         const ctx = await browser.newContext({ viewport }); const p = await ctx.newPage();
         if (link) await viaLink(p, PIXEL); else await open(p, PIXEL);
         await expect(p.getByTestId("faixa-parceiro")).toHaveCount(link ? 1 : 0);
+        await p.waitForSelector('meta[property="og:title"]', { state: "attached" });                // o Next entrega os metadados em partes (às vezes fora do <head>)
         const out = { ld: await p.locator('script[type="application/ld+json"]').allTextContents(), title: await p.title(),
-          meta: await p.locator("head meta[name], head meta[property]").evaluateAll((m) => m.map((x) => x.outerHTML.replace(/nonce="[^"]*"/, ""))),
+          meta: await p.locator("meta[name], meta[property]").evaluateAll((m) => m.map((x) => x.outerHTML.replace(/nonce="[^"]*"/, "")).sort()),
           feed: (await (await ctx.request.get("/feeds/google-merchant.xml")).text()).match(/<g:(sale_)?price>[^<]*/g), map: (await (await ctx.request.get("/sitemap.xml")).text()).includes("parceiro") };
         await ctx.close(); return out;
       };
@@ -102,6 +103,21 @@ for (const [device, viewport] of [["computador", { width: 1366, height: 768 }], 
   });
 }
 
+test("r252 P-2: ao mudar a quantidade com o servidor lento, 'por pacote' nunca divide o total antigo pela quantidade nova", async ({ page }) => {
+  await viaLink(page, PIXEL);
+  await page.getByRole("radio", { name: /^100 unidades/ }).check(); await page.waitForLoadState("networkidle");
+  const box = page.getByTestId("caixa-compra"); const { full, final } = await deal(box.getByTestId("preco-parceria").first());
+  let held = 0;
+  await page.route((u) => u.pathname === PIXEL, async (r) => { if (r.request().method() === "POST") { held++; await new Promise((ok) => setTimeout(ok, 2_500)); } await r.continue(); });
+  await box.getByRole("button", { name: /Aumentar/ }).click();
+  const each = async () => cents(((await box.textContent()) ?? "").match(/R\$\s*[\d.]+,\d{2}(?= por pacote)/)![0]);
+  await expect(box).toContainText(/por pacote/);
+  expect(held).toBe(1);                                                                              // a resposta ainda está presa
+  expect(Math.abs((await each()) - final)).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await deal(box.getByTestId("preco-parceria").first())).full, { timeout: 15_000 }).toBeGreaterThan(full);
+  expect(Math.abs((await each()) - final)).toBeLessThanOrEqual(1);
+});
+
 test.describe("botão do WhatsApp e barras fixas do produto", () => {
   // número FICTÍCIO só enquanto roda (o banco de teste nasce sem número, e sem número não há botão) — o mesmo caminho do balao-whatsapp-produto
   const fx = (...args: string[]) => execFileSync(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/whatsapp-number.ts", ...args], { env: process.env }).toString();
@@ -124,6 +140,25 @@ test.describe("botão do WhatsApp e barras fixas do produto", () => {
         const compact = page.getByTestId("caixa-compacta");
         if (await compact.count()) { expect(await overlap(fab, compact), `compacta, rolagem ${y}`).toBe(false); await expect(compact.getByTestId("preco-parceria")).toBeVisible(); }
       }
+      await ctx.close();
+    });
+  }
+  // r252 P-1: vale para TODO visitante, com ou sem o link — o aviso de estatística/cookies é um cartão no mesmo canto
+  for (const viewport of [{ width: 820, height: 1180 }, { width: 1366, height: 768 }]) {
+    test(`${viewport.width}×${viewport.height}: com o aviso de estatística aberto, o botão fica acima dele (e desce quando ele fecha)`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport, storageState: { cookies: [], origins: [] } }); const page = await ctx.newPage();
+      await open(page, PIXEL);
+      const fab = page.getByRole("link", { name: "Falar no WhatsApp" }); const notice = page.locator(".st-stats");
+      await expect(notice).toBeVisible();
+      expect(await overlap(fab, notice)).toBe(false);
+      const free = () => fab.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+      expect(await free(), "nada na frente do botão").toBe(true);
+      expect(await overlap(fab, page.getByTestId("caixa-compra"))).toBe(false);
+      const before = (await fab.boundingBox())!.y;
+      await notice.getByRole("button", { name: "Entendi" }).click();
+      await expect(notice).toHaveCount(0);
+      await expect.poll(async () => (await fab.boundingBox())!.y).toBeGreaterThan(before);
+      expect(await free()).toBe(true);
       await ctx.close();
     });
   }
