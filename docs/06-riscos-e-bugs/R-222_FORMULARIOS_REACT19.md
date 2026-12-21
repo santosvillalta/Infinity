@@ -6,7 +6,7 @@ Achado pelo Revisor Geral 2 (r253, 21/12/2026). Já estava em produção (`cde5f
 Num `<form action={…}>`, o React 19 chama `form.reset()` depois de toda resposta da action. Rádio, caixa e lista voltam ao valor **inicial do HTML**. O estado
 do React não muda, então a tela não os remarca, e o reenvio manda a escolha antiga.
 
-Pior caso, provado em `docs/evidence/r222-formularios/before.log`: cupom de "Valor fixo" R$ 20, "Ativo" desmarcado, recusado por outro motivo. A tela segue
+Pior caso, provado em `docs/evidence/r222-formularios/before.txt`: cupom de "Valor fixo" R$ 20, "Ativo" desmarcado, recusado por outro motivo. A tela segue
 mostrando "Valor fixo"; o reenvio manda `type=percent` e `isActive=on`. Se as outras regras passarem, nasce um cupom de **20%, ativo**.
 
 ## A correção

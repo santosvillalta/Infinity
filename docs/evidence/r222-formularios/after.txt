@@ -1,0 +1,10 @@
+# DEPOIS (build da branch, 21/12/2026): formularios-recusa + cupons
+  ok 1 tests/e2e/cupons.spec.ts:35:7 › Painel › Cupons › criar (recusa 60%) → cliente aplica → pausar → recusado → reativar com o código (32.3s)
+  ok 2 tests/e2e/cupons.spec.ts:87:7 › Painel › Cupons › quem não é Administrador não abre a tela de Cupons (Estoque) (2.1s)
+  ok 3 tests/e2e/formularios-recusa.spec.ts:16:7 › R-222 — formulário depois da resposta do servidor › cupom: R$ 20 pausado, recusado e reenviado, continua R$ 20 pausado; a mensagem diz o que nasceu (5.0s)
+  ok 4 tests/e2e/formularios-recusa.spec.ts:37:7 › R-222 — formulário depois da resposta do servidor › “Entendi” vale para UMA ação: depois da resposta, o botão trava de novo (4.2s)
+  ok 5 tests/e2e/formularios-recusa.spec.ts:46:7 › R-222 — formulário depois da resposta do servidor › produto: lista mostra o valor SALVO, e salvar de novo não desfaz (6.3s)
+  ok 6 tests/e2e/formularios-recusa.spec.ts:60:7 › R-222 — formulário depois da resposta do servidor › produto novo: recusado, o que foi preenchido continua lá (4.0s)
+  ok 7 tests/e2e/formularios-recusa.spec.ts:70:7 › R-222 — formulário depois da resposta do servidor › liberar códigos: a finalidade escolhida não volta para “Todas” (3.8s)
+  ok 8 tests/e2e/formularios-recusa.spec.ts:79:7 › R-222 — formulário depois da resposta do servidor › usuário novo: recusado, nome, e-mail e papéis marcados continuam (4.4s)
+  8 passed (1.1m)
