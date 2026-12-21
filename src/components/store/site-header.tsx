@@ -42,7 +42,8 @@ function AccountMenu({ firstName, active }: { firstName: string; active: boolean
 /** Destinos da navegação principal. "Manutenção" leva ao caminho de manutenção da Home (a página própria vem depois). */
 const NAV = [
   { href: "/c", label: "Produtos", match: (p: string) => p === "/c" || p.startsWith("/c/") || p.startsWith("/p/") || p.startsWith("/buscar") },
-  { href: "/manutencao", label: "Manutenção", match: (p: string) => p.startsWith("/manutencao") },
+  { href: "/manutencao", label: "Manutenção", match: (p: string) => p.startsWith("/manutencao") && !p.startsWith("/manutencao/trabalhos") },
+  { href: "/trabalhos", label: "Projetos", match: (p: string) => p.startsWith("/trabalhos") || p.startsWith("/projetos") || p.startsWith("/manutencao/trabalhos") },
   { href: "/orcamento", label: "Orçamento", match: (p: string) => p.startsWith("/orcamento") },
 ];
 

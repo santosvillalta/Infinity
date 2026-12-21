@@ -3,17 +3,17 @@ import { ArrowRight } from "lucide-react";
 import { breadcrumbJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases, publishedCaseCount, publishedKindFilters } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
-import { PortfolioCard } from "@/components/store/portfolio-card";
+import { ProjectCard } from "@/components/store/project-card";
 import { pickSection, portfolioCaseView } from "@/components/store/home-content";
 import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { PORTFOLIO_PAGE } from "@config/portfolio";
 
 /**
- * TRABALHOS — página pública com TODOS os tipos de serviço (os do painel — tabela editável; TRABALHOS_E_MANUTENCAO.md §12).
+ * PROJETOS (antes "Trabalhos"; mesmo cadastro, mesmo painel, mesmos endereços — decisão 21/12: coordenacao/portfolio/2026-12-21-projetos-pr1/processo/decisao-projetos-x-trabalhos.md) — página pública com TODOS os tipos de serviço (os do painel — tabela editável; TRABALHOS_E_MANUTENCAO.md §12).
  * Filtro por tipo com LINKS (`?tipo=<código estável do tipo>`), sem JavaScript e sem depender de passar o mouse; só aparece tipo ATIVO
  * com trabalho publicado, na ordem do painel e com o nome que o dono deu. O endereço com filtro aponta o canonical para `/trabalhos` (uma página só para o Google). Leitura só pelo `public-repo`
- * (só publicado). A página de cada trabalho continua em `/manutencao/trabalhos/<slug>`.
+ * (só publicado). A página de cada projeto continua em `/manutencao/trabalhos/<slug>`.
  */
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 type Props = { searchParams: Promise<{ tipo?: string }> };
@@ -31,10 +31,10 @@ export default async function PortfolioPage({ searchParams }: Props) {
   const chip = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium";
 
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
-    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Trabalhos", path: "/trabalhos" }])} />
+    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Projetos", path: "/trabalhos" }])} />
     <nav aria-label="Trilha de navegação" className="pt-6 text-sm text-st-muted">
       <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden>›</li>
-        <li aria-current="page" className="text-st-ink">Trabalhos</li></ol>
+        <li aria-current="page" className="text-st-ink">Projetos</li></ol>
     </nav>
     <header className="max-w-3xl pt-5">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">Portfólio</p>
@@ -53,13 +53,13 @@ export default async function PortfolioPage({ searchParams }: Props) {
       })}
     </nav>}
 
-    <section aria-label={kind ? `Trabalhos: ${kind.name}` : "Todos os trabalhos"} className="mt-7">
+    <section aria-label={kind ? `Projetos: ${kind.name}` : "Todos os projetos"} className="mt-7">
       {cases
         ? <>{cases.demo && <p className="mb-5 inline-flex rounded-full border border-dashed border-st-line-strong px-3 py-1 text-xs text-st-muted">Estrutura de exemplo — ilustrações, não são trabalhos reais; só em desenvolvimento</p>}
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {cases.items.map((c) => <li key={c.key}><PortfolioCard item={c} /></li>)}
+            {cases.items.map((c) => <li key={c.key}><ProjectCard item={c} /></li>)}
           </ul></>
-        : <p className="rounded-2xl border border-st-line bg-st-surface p-6 text-st-muted">{kind ? "Nenhum trabalho deste tipo publicado ainda." : "Nenhum trabalho publicado ainda."}{kind && <>{" "}<Link href="/trabalhos" className="ui-link">Ver todos os trabalhos</Link></>}</p>}
+        : <p className="rounded-2xl border border-st-line bg-st-surface p-6 text-st-muted">{kind ? "Nenhum projeto deste tipo publicado ainda." : "Nenhum projeto publicado ainda."}{kind && <>{" "}<Link href="/trabalhos" className="ui-link">Ver todos os projetos</Link></>}</p>}
     </section>
 
     <section aria-labelledby="cta-titulo" className="mt-12 grid gap-4 rounded-[1.25rem] border border-st-line bg-st-surface p-6 sm:p-7 md:grid-cols-[1fr_auto] md:items-center">

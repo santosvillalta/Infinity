@@ -55,13 +55,13 @@ export const PORTFOLIO_TEXT: Record<"maintenance" | "service", PortfolioKindText
 };
 export const kindText = (k: { maintenance: boolean } | null | undefined): PortfolioKindText => PORTFOLIO_TEXT[k?.maintenance === false ? "service" : "maintenance"];
 
-/** Página pública `/trabalhos` (SEO pelo `pageMetadata`; título ABSOLUTO para não passar de 60 com o nome da loja). */
+/** Página pública `/trabalhos`, que o público vê como "Projetos" (SEO pelo `pageMetadata`; título ABSOLUTO para não passar de 60 com o nome da loja). */
 export const PORTFOLIO_PAGE = {
-  title: "Trabalhos: instalação e manutenção de painéis de LED",
+  title: "Projetos: instalação e manutenção de painéis de LED",
   absoluteTitle: true as boolean,
-  description: "Antes e depois de painéis de LED instalados, consertados e revisados pela Infinity, de São Paulo, com fotos e vídeos de cada serviço.",
-  heading: "Trabalhos da Infinity",
-  lead: "Antes e depois de cada serviço: tipo de painel, o que o cliente precisava e o que foi feito.",
+  description: "Projetos de painéis de LED instalados, consertados e revisados pela Infinity, de São Paulo, com fotos, vídeos e o antes e depois de cada serviço.",
+  heading: "Projetos da Infinity",
+  lead: "Painéis de LED instalados, consertados e revisados pela Infinity: veja o antes, o depois e o que foi feito em cada projeto.",
 } as const;
 export const PORTFOLIO_PHASES = ["before", "after"] as const;
 export type PortfolioPhaseCode = (typeof PORTFOLIO_PHASES)[number];
