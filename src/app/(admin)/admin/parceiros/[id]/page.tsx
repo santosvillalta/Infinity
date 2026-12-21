@@ -8,19 +8,24 @@ import { env } from "@config/env";
 import { getPartnerForPanel } from "@/modules/partners/partners-admin.service";
 import { PARTNER_STATE, partnerLink } from "@/modules/partners/partner-rules";
 import { orderStatusLabels } from "@config/labels";
-import { Badge, BackLink, Card, EmptyState, Feedback, PageHeader, Section, StatCard, StatusBadge } from "@/components/admin/ui";
+import { Badge, BackLink, Button, Card, EmptyState, Feedback, PageHeader, Section, StatCard, StatusBadge } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { CopyLink, PartnerForm } from "@/components/admin/partner-form";
-import { pausePartnerAction, resumePartnerAction, updatePartnerAction } from "../actions";
+import { PartnerLogoUpload } from "@/components/admin/partner-logo-upload";
+import { PartnerLogo } from "@/components/store/partner/partner-bits";
+import { lookLogo } from "@/modules/partners/partner-look";
+
+import { pausePartnerAction, removePartnerLogoAction, resumePartnerAction, updatePartnerAction } from "../actions";
 import { brl, fmtDateTime, partnerToForm } from "../format";
 import { PartnerPeriodFilter, partnerPeriod } from "../period";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Parceiro" };
 
-const HIST: Record<string, string> = { "partner.created": "Criado", "partner.updated": "Alterado (nome, link, aviso ou posições)", "partner.paused": "Pausado", "partner.resumed": "Reativado",
+const HIST: Record<string, string> = { "partner.created": "Criado", "partner.updated": "Alterado (nome, link, aviso, posições, textos, cor ou logo)", "partner.paused": "Pausado", "partner.resumed": "Reativado",
+  "partner.logo.updated": "Logo enviada", "partner.logo.removed": "Logo retirada",
   "coupon.created": "Desconto criado", "coupon.updated": "Desconto ou datas alterados", "coupon.paused": "Desconto pausado", "coupon.resumed": "Desconto reativado" };
 
 /** Detalhe do parceiro: link para copiar, resumo do período, pedidos, histórico; editar, pausar e reativar (salvar e reativar pedem o código). */
@@ -31,6 +36,7 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
   const { f, range, erro } = partnerPeriod(sp);
   const p = await getPartnerForPanel(user, id, range).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
   const S = PARTNER_STATE[p.state];
+  const logoNow = lookLogo(p.logo, p.logoOptions);
   const hidden = <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="fingerprint" value={p.fingerprint} /></>;
   return (<div>
     <BackLink href="/admin/parceiros">Parceiros</BackLink>
@@ -54,7 +60,21 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
         </section>
 
         <Section title="Editar" description="Salvar pede o código do aplicativo. Pedidos já feitos não mudam." className="mt-0">
-          <PartnerForm action={updatePartnerAction} stepUp={stepUpView(user)} id={p.id} fingerprint={p.fingerprint} initial={partnerToForm(p)} siteUrl={env.NEXT_PUBLIC_SITE_URL} />
+          <PartnerForm action={updatePartnerAction} stepUp={stepUpView(user)} id={p.id} fingerprint={p.fingerprint} initial={partnerToForm(p)} siteUrl={env.NEXT_PUBLIC_SITE_URL} logo={p.logo} />
+        </Section>
+
+        <Section title="Logo" description="Aparece na faixa do topo (e, se marcado no formulário, na linha do produto e no aviso do carrinho), só para quem veio pelo link." className="mt-0">
+          <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-start">
+            {logoNow ? <div className="grid gap-2" data-testid="logo-atual">
+              <p className="text-xs text-ad-muted">Como fica, nas duas plaquinhas:</p>
+              <div className="store flex flex-wrap items-center gap-3 rounded-lg bg-[#ededea] p-3">
+                <PartnerLogo logo={{ ...logoNow, plate: "escura" }} name={p.name} size="banner" fallback={<span className="text-xs">sem imagem</span>} />
+                <PartnerLogo logo={{ ...logoNow, plate: "clara" }} name={p.name} size="banner" fallback={<span className="text-xs">sem imagem</span>} />
+              </div>
+              <form action={removePartnerLogoAction}><input type="hidden" name="id" value={p.id} /><Button type="submit" variant="secondary" size="sm">Tirar logo</Button></form>
+            </div> : <p className="text-sm text-ad-muted">Sem logo: a faixa mostra o ícone de aperto de mão.</p>}
+            <PartnerLogoUpload partnerId={p.id} hasLogo={!!logoNow} />
+          </div>
         </Section>
 
         <Section title="Pedidos que vieram deste link" description="Os 30 mais recentes, de qualquer situação." className="mt-0">

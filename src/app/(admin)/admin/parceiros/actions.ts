@@ -3,15 +3,16 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { runAdminAction, type ActionState } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
+import { revalidateStore } from "@/lib/store-revalidate";
 import { requireStepUp } from "@/modules/auth/step-up";
-import { PARTNER_POSITIONS } from "@/modules/partners/partner-display";
-import { createPartner, setPartnerActive, updatePartner } from "@/modules/partners/partners-admin.service";
+import { DISPLAY_FORM_FIELDS } from "@/modules/partners/partner-display";
+import { createPartner, setPartnerActive, setPartnerLogo, updatePartner } from "@/modules/partners/partners-admin.service";
 
 /*
  * Painel › Parceiros (docs/03-funcionalidades/LINK_PARCEIRO.md §5). Finas: permissão (`coupons.write`), regras, travas, "foto" e auditoria
  * ficam no SERVIÇO. Criar, editar e reativar dão desconto = código do aplicativo ANTES de tudo; pausar só tira desconto.
  */
-const FIELDS = ["name", "slug", "percent", "cookieDays", "notifyEnabled", "notifyEmail", "startsAt", "endsAt", ...PARTNER_POSITIONS.map((p) => `pos_${p}`)] as const;
+const FIELDS = ["name", "slug", "percent", "cookieDays", "notifyEnabled", "notifyEmail", "startsAt", "endsAt", ...DISPLAY_FORM_FIELDS] as const;
 const form = (fd: FormData) => Object.fromEntries(FIELDS.map((k) => [k, String(fd.get(k) ?? "")]));
 const idOf = (fd: FormData) => String(fd.get("id") ?? "").replace(/[^0-9a-f-]/gi, "").slice(0, 36);
 
@@ -52,4 +53,13 @@ export async function resumePartnerAction(fd: FormData) {
   });
   revalidatePath("/admin/parceiros");
   backWith(`/admin/parceiros/${id}`, r, "Parceiro reativado: o link volta a dar desconto (dentro das datas).");
+}
+
+/** Tirar a logo (PR 2): volta o ícone de aperto de mão. Só aparência — sem código do aplicativo (como apagar a foto de um produto); fica no histórico. O arquivo fica guardado (sem uso). */
+export async function removePartnerLogoAction(fd: FormData) {
+  const id = idOf(fd);
+  const r = await runAdminAction(async (u) => { await setPartnerLogo(u, id, null); });
+  revalidatePath("/admin/parceiros");
+  if (!r.error) revalidateStore();
+  backWith(`/admin/parceiros/${id}`, r, "Logo retirada: a faixa volta a mostrar o ícone.");
 }

@@ -14,4 +14,8 @@ export const partnersConfig = {
   maxCookieDays: 90,
   /** prefixo do código INTERNO do cupom do parceiro (nunca digitável: o motor recusa cupom de parceiro fora do cookie) */
   couponCodePrefix: "PARCEIRO-",
+  /** logo do parceiro (PR 2, LINK_PARCEIRO.md §14): teto do arquivo enviado. PNG, JPEG ou WebP (tipo pelo conteúdo); a loja mostra a versão leve. */
+  logoMaxBytes: 2 * 1024 * 1024,
+  /** largura da versão leve da logo (uma das larguras de `config/photo-variants.ts`): a faixa mostra a logo com 24–28 px de altura */
+  logoVariantWidth: 320,
 } as const;

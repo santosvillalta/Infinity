@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { discountRowLabel, partnerForProduct, partnerNoteText } from "../partner-ui";
+import { partnerLook } from "@/modules/partners/partner-look";
+import { storedDisplay } from "@/modules/partners/partner-display";
 import { PartnerWelcome } from "../partner-welcome";
 
 describe("textos do parceiro", () => {
@@ -29,7 +31,7 @@ describe("textos do parceiro", () => {
 
 describe("r250: o aviso não promete o que o checkout desmente", () => {
   const base = { name: "RGBTech", percent: 10, applied: false, overriddenBy: "FRETEZERO" };
-  const faixa = (overriddenBy: string | null, dependsOnShipping: boolean) => renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, untilLabel: "27/12", overriddenBy, dependsOnShipping, storageKey: "k" }));
+  const faixa = (overriddenBy: string | null, dependsOnShipping: boolean) => renderToStaticMarkup(createElement(PartnerWelcome, { name: "RGBTech", percent: 10, look: partnerLook(storedDisplay({}), "27/12"), overriddenBy, dependsOnShipping, storageKey: "k" }));
   it("M-2: cupom de frete grátis no carrinho (frete ainda desconhecido) → diz que o checkout decide, nunca 'está valendo'", () => {
     const t = partnerNoteText({ ...base, dependsOnShipping: true })!;
     for (const p of ["FRETEZERO", "frete", "checkout", "RGBTech (10%)"]) expect(t).toContain(p);

@@ -12,6 +12,11 @@
 set -euo pipefail
 
 IMAGE="public.ecr.aws/docker/library/postgres:16"   # a mesma Docker Official Image de antes (ECR Public: sem rate limit do Hub)
+# Segunda fonte (Arq 51 PR 2, 20/12/2026): o ECR Public também devolve "toomanyrequests" (3 jobs caíram assim num dia). Mesma imagem oficial
+# (Docker Official Image `library/postgres`), mesma etiqueta, no Docker Hub. Só é usada se o ECR falhar todas as tentativas.
+IMAGE_FALLBACK="docker.io/library/postgres:16"
+PULL_TRIES=${PULL_TRIES:-5}          # por fonte
+PULL_WAIT_FIRST=${PULL_WAIT_FIRST:-5}     # segundos; dobra a cada tentativa (5, 10, 20, 40): espera crescente, sem martelar o registro
 PG_PORT_MIN=30000
 PG_PORT_MAX=31999
 MAX_LIFE="90m"   # teto de vida: um job morto à força não deixa o banco ligado (o contêiner do runner persiste entre jobs)
@@ -29,9 +34,27 @@ own_server_on() {
   [ -n "$local_id" ] && [ "$local_id" = "$tcp_id" ]
 }
 
+# Baixa a imagem ANTES do `docker run` (que baixaria sem nova tentativa): até PULL_TRIES vezes no ECR, com espera crescente; se todas
+# falharem, as mesmas tentativas no Docker Hub. Imagem já presente no runner = nada a baixar. Escolhe IMAGE = a fonte que respondeu.
+pull_image() {
+  local src wait try
+  for src in "$IMAGE" "$IMAGE_FALLBACK"; do
+    if docker image inspect "$src" >/dev/null 2>&1; then IMAGE="$src"; return 0; fi
+    wait=$PULL_WAIT_FIRST
+    for try in $(seq 1 "$PULL_TRIES"); do
+      if docker pull --quiet "$src" >/dev/null; then IMAGE="$src"; echo "imagem do Postgres: $src (tentativa $try)"; return 0; fi
+      if [ "$try" -lt "$PULL_TRIES" ]; then echo "::warning::docker pull $src falhou (tentativa $try de $PULL_TRIES); nova tentativa em ${wait}s"; sleep "$wait"; wait=$((wait * 2)); fi
+    done
+    echo "::warning::$src indisponível depois de $PULL_TRIES tentativas"
+  done
+  echo "::error::não deu para baixar a imagem do Postgres ($IMAGE nem $IMAGE_FALLBACK)"
+  return 1
+}
+
 up() {
   local env_file="${GITHUB_ENV:?GITHUB_ENV ausente: este script roda dentro do GitHub Actions}"
   docker rm -f "$NAME" >/dev/null 2>&1 || true
+  pull_image
   for _attempt in 1 2 3 4 5; do
     local p=$((PG_PORT_MIN + RANDOM % (PG_PORT_MAX - PG_PORT_MIN + 1)))
     port_free "$p" || continue

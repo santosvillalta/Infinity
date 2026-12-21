@@ -41,6 +41,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "parceiros/updatePartnerAction": ["partner.save"],
   "parceiros/pausePartnerAction": ["partner.pause"],
   "parceiros/resumePartnerAction": ["partner.resume"],
+  "parceiros/removePartnerLogoAction": { fora: "Só a aparência da faixa do parceiro (volta o ícone): sem dinheiro, desconto, pedido, estoque ou acesso." },
   "pedidos/verifyPaymentCreationAction": ["payment.verify"],
   "pedidos/verifyCheckoutSessionAction": ["payment.verify"],
   "pedidos/verifyExceptionAction": ["exception.verify"],

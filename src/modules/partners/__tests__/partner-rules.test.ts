@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { couponsConfig as C } from "@config/coupons";
 import { partnersConfig as P } from "@config/partners";
 import { orderDiscountLabel, parsePartnerForm, partnerFingerprint, partnerLink, partnerState } from "../partner-rules";
-import { DEFAULT_POSITIONS } from "../partner-display";
+import { DEFAULT_POSITIONS, displayFromForm } from "../partner-display";
 
 const NOW = new Date("2026-12-20T15:00:00Z");
 const ALL_ON = Object.fromEntries(Object.keys(DEFAULT_POSITIONS).map((k) => [`pos_${k}`, "on"]));
@@ -16,7 +16,10 @@ const field = (raw: Record<string, string>) => { try { parsePartnerForm(raw, NOW
 describe("formulário do parceiro", () => {
   it("o caso da RGBTech passa e vira o rascunho esperado", () => {
     expect(parsePartnerForm(ok, NOW)).toEqual({ name: "RGBTech", slug: "rgbtech", percent: 10, cookieDays: 7, notifyEnabled: true, notifyEmail: null,
-      startsAt: null, endsAt: null, positions: DEFAULT_POSITIONS });
+      startsAt: null, endsAt: null, positions: DEFAULT_POSITIONS,
+      // PR 2: sem textos, cor nem caixas da logo no formulário = textos padrão, cor da loja, logo em lugar nenhum
+      texts: { topo: null, produto: null, carrinho: null, checkout: null, email: null, pedido: null }, color: null,
+      logoOptions: { plate: "escura", show: { topo: false, produto: false, carrinho: false } } });
   });
   it("teto do %: o mesmo dos cupons; 0, negativo, quebrado e texto são recusados", () => {
     expect(parsePartnerForm({ ...ok, percent: String(C.maxPercent) }, NOW).percent).toBe(C.maxPercent);
@@ -52,10 +55,12 @@ describe("formulário do parceiro", () => {
 });
 
 describe("foto, situação, rótulo e link", () => {
-  const base = { name: "RGBTech", slug: "rgbtech", cookieDays: 7, notifyEnabled: true, notifyEmail: null, percent: 10, isActive: true, startsAt: null, endsAt: null, positions: DEFAULT_POSITIONS };
+  const base = { name: "RGBTech", slug: "rgbtech", cookieDays: 7, notifyEnabled: true, notifyEmail: null, percent: 10, isActive: true, startsAt: null, endsAt: null,
+    ...displayFromForm((k) => (k.startsWith("pos_") || k === "logo_topo" ? "on" : undefined)) };
   it("a foto muda quando qualquer campo muda (duas abas: a segunda é recusada)", () => {
     const f = partnerFingerprint(base);
-    for (const change of [{ percent: 11 }, { isActive: false }, { slug: "rgb" }, { notifyEnabled: false }, { endsAt: new Date(NOW) }, { positions: { ...DEFAULT_POSITIONS, email: false } }])
+    for (const change of [{ percent: 11 }, { isActive: false }, { slug: "rgb" }, { notifyEnabled: false }, { endsAt: new Date(NOW) }, { positions: { ...DEFAULT_POSITIONS, email: false } },
+      { texts: { ...base.texts, topo: "Oi, cliente {parceiro}!" } }, { color: { bg: "#16181d", fg: "#ffffff" } }, { logoOptions: { ...base.logoOptions, plate: "clara" as const } }])
       expect(partnerFingerprint({ ...base, ...change }), JSON.stringify(change)).not.toBe(f);
     expect(partnerFingerprint({ ...base })).toBe(f);
   });

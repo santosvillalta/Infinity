@@ -3,7 +3,8 @@
  * viraria prejuízo ou confusão. O desconto em si continua calculado SÓ por `validateCoupon` (motor R11), sobre o cupom do parceiro.
  */
 import { z } from "zod";
-import { PARTNER_POSITIONS, positionsFromForm, storedPositions, type PartnerPositions } from "./partner-display";
+import { DISPLAY_FORM_FIELDS, displayFromForm, displaySnapshot, storedDisplay, type DisplayDraft } from "./partner-display";
+import { effectiveTemplate, templateText } from "./partner-text";
 import { spLocalToDate } from "@/modules/coupons/coupon-rules";
 import { createHash } from "node:crypto";
 import { couponsConfig as C } from "@config/coupons";
@@ -12,11 +13,11 @@ import { ValidationError } from "@/lib/errors";
 import { hasControlChars } from "@/lib/text";
 import { PARTNER_SLUG } from "./partner-link";
 
-export type PartnerDraft = { name: string; slug: string; percent: number; cookieDays: number; notifyEnabled: boolean; notifyEmail: string | null; startsAt: Date | null; endsAt: Date | null; positions: PartnerPositions };
+export type PartnerDraft = { name: string; slug: string; percent: number; cookieDays: number; notifyEnabled: boolean; notifyEmail: string | null; startsAt: Date | null; endsAt: Date | null } & DisplayDraft;
 
 const text = z.union([z.string(), z.number()]).optional().nullable().transform((v) => (v == null ? "" : String(v).trim()));
 export const partnerFormSchema = z.object({ name: text, slug: text, percent: text, cookieDays: text, notifyEnabled: text, notifyEmail: text, startsAt: text, endsAt: text,
-  ...Object.fromEntries(PARTNER_POSITIONS.map((p) => [`pos_${p}`, text])) });
+  ...Object.fromEntries(DISPLAY_FORM_FIELDS.map((k) => [k, text])) });
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,13 +46,12 @@ export function parsePartnerForm(raw: unknown, now = new Date(), opts: { keepEnd
   if (endsAt && endsAt <= now && !untouched) throw new ValidationError("A data de fim já passou. Escolha uma data futura (para parar agora, use Pausar).", "endsAt");
   const limit = new Date(now.getTime() + C.maxDaysAhead * 86_400_000);
   if ((endsAt && endsAt > limit) || (startsAt && startsAt > limit)) throw new ValidationError("A data está longe demais (mais de 3 anos). Confira o ano.", endsAt && endsAt > limit ? "endsAt" : "startsAt");
-  const positions = positionsFromForm((k) => f[k]);
-  return { name, slug, percent, cookieDays, notifyEnabled, notifyEmail: email || null, startsAt, endsAt, positions };
+  return { name, slug, percent, cookieDays, notifyEnabled, notifyEmail: email || null, startsAt, endsAt, ...displayFromForm((k) => f[k]) };
 }
 
 /** "Foto" do parceiro que a tela mostrou: o servidor recusa salvar por cima de uma mudança feita em outra aba. */
-export function partnerFingerprint(p: { name: string; slug: string; cookieDays: number; notifyEnabled: boolean; notifyEmail: string | null; percent: number; isActive: boolean; startsAt: Date | null; endsAt: Date | null; positions: PartnerPositions }): string {
-  const v = [p.name, p.slug, p.cookieDays, p.notifyEnabled, p.notifyEmail, p.percent, p.isActive, p.startsAt?.toISOString() ?? null, p.endsAt?.toISOString() ?? null, PARTNER_POSITIONS.map((k) => p.positions[k])];
+export function partnerFingerprint(p: { name: string; slug: string; cookieDays: number; notifyEnabled: boolean; notifyEmail: string | null; percent: number; isActive: boolean; startsAt: Date | null; endsAt: Date | null } & DisplayDraft): string {
+  const v = [p.name, p.slug, p.cookieDays, p.notifyEnabled, p.notifyEmail, p.percent, p.isActive, p.startsAt?.toISOString() ?? null, p.endsAt?.toISOString() ?? null, displaySnapshot(p)];
   return createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 32);
 }
 
@@ -60,7 +60,11 @@ export function partnerFingerprint(p: { name: string; slug: string; cookieDays: 
  * Nunca mostra o código interno do cupom do parceiro.
  */
 export function orderDiscountLabel(o: { partnerDiscount?: boolean | null; partnerName?: string | null; couponCode?: string | null; partner?: { display: unknown } | null }, where: "pedido" | "email" = "pedido"): string {
-  if (o.partnerDiscount && o.partnerName) return storedPositions(o.partner?.display)[where] ? `Desconto parceiro ${o.partnerName}` : "Desconto";
+  if (o.partnerDiscount && o.partnerName) {
+    const d = storedDisplay(o.partner?.display);
+    // o texto do painel (PR 2) com o nome CONGELADO no pedido; só `{parceiro}` vale aqui (o % e a validade de hoje não são os do pedido)
+    return d.positions[where] ? templateText(effectiveTemplate(where, d.texts[where]), { parceiro: o.partnerName }) || "Desconto" : "Desconto";
+  }
   return o.couponCode ? `Desconto (cupom ${o.couponCode})` : "Desconto";
 }
 

@@ -32,7 +32,8 @@ let n = 0;
 const finalize = (t: string, r: CheckoutReview, p: PartnerContext | null, zip = ZIP, ship = SHIP) => placeOrder(t, null, {
   name: "Cliente Parceiro", email: `r250-${++n}@exemplo.com`, phone: "11999990000", shippingOptionId: ship, idempotencyKey: randomUUID(),
   address: { zip, street: "Rua Parceiro", number: "1", district: "Centro", city: "São Paulo", state: "SP" },
-  expected: { totalCents: r.totalCents!, shippingCents: r.shipping?.priceCents ?? 0, lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) } }, p);
+  expected: { totalCents: r.totalCents!, shippingCents: r.shipping?.priceCents ?? 0, lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+    ...(r.partner ? { partnerDiscount: r.partner.applied } : {}) } }, p);   // como a tela (checkout-flow): com parceiro na revisão, diz qual desconto foi mostrado (C-3)
 const orderOf = (id: string) => db.order.findUniqueOrThrow({ where: { id } });
 const uses = (code: string) => db.couponRedemption.count({ where: { coupon: { code } } });
 const setNumber = (key: string, value: number) => db.setting.upsert({ where: { key }, create: { key, value, type: "number", group: "checkout", label: "x" }, update: { value } });

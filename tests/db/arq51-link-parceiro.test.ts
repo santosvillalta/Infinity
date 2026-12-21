@@ -31,7 +31,8 @@ const form = (o: Record<string, string> = {}) => ({ name: "RGBTech", slug: "rgbt
 const dados = (email: string) => ({ name: "Cliente Parceiro", email, phone: "11999990000", shippingOptionId: SHIP,
   address: { zip: ZIP, street: "Rua Parceiro", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
 const expectedOf = (r: CheckoutReview) => ({ totalCents: r.totalCents!, shippingCents: r.shipping?.priceCents ?? 0,
-  lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) });
+  lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+  ...(r.partner ? { partnerDiscount: r.partner.applied } : {}) });   // como a tela (checkout-flow): com parceiro na revisão, diz qual desconto foi mostrado (C-3)
 const newCart = async (qty = 1) => { const t = Cart.newCartToken(); await Cart.addItem(t, null, ctx.off100, qty); return t; };
 const click = (slug: string, days = 7) => resolvePartnerClick(encodePartnerCookie(slug, days).value);
 const review = (t: string, p: PartnerContext | null, customerId: string | null = null) => getCheckoutReview(t, customerId, ZIP, SHIP, p);

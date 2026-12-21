@@ -66,7 +66,7 @@ export default async function CartPage() {
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
           {cart.partner?.positions.carrinho && <>
             {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}
-            <PartnerNote partner={cart.partner} className="mt-3" />
+            <PartnerNote partner={cart.partner} where="carrinho" savingsCents={cart.coupon?.partner ? cart.discountCents : 0} className="mt-3" />
           </>}
 
           <div aria-live="polite">

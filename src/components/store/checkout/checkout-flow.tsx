@@ -267,7 +267,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     <div className="mt-4 border-t border-st-line pt-3">{couponBox}</div>
     <Values subtotal={subtotal} discount={discount} discountLabel={discountLabel} shipping={review?.shipping ?? (selected ? { ...selected } : null)} total={review?.totalCents ?? null} loading={reviewing} />
     <SavingsBadge cents={partnerSavings} className="mt-3" />
-    {partner?.positions.checkout && <PartnerNote partner={partner} className="mt-3" />}
+    {partner?.positions.checkout && <PartnerNote partner={partner} where="checkout" savingsCents={couponNow?.partner ? discount : 0} className="mt-3" />}
   </div>);
   const totalText = review?.totalCents != null ? formatBRL(review.totalCents) : formatBRL(subtotal - discount);
 

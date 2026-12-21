@@ -17,6 +17,7 @@ import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
 import { resolveOrderDiscount, validateCoupon, type OutweighedCoupon, type ShippingFact } from "@/modules/coupons/coupons.service";
 import type { PartnerContext } from "@/modules/partners/partners.service";
+import type { PartnerLook } from "@/modules/partners/partner-look";
 import type { PartnerPositions } from "@/modules/partners/partner-display";
 import { getSellableStock } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity, publicStockView, showStockNumber, SHORTAGE_NO_NUMBER } from "@/modules/catalog/offer-availability";
@@ -48,7 +49,7 @@ export type CartLine = {
 export type CartCoupon = { code: string | null; discountCents: number; freeShipping: boolean; partner: { name: string; percent: number } | null };
 /** Arq 51: o parceiro do clique (ativo). `applied`: o desconto do pedido é o dele; `overriddenBy`: o cupom digitado que vale no lugar (economiza mais).
  *  `dependsOnShipping` (r250 M-2): o digitado é de frete grátis e a entrega ainda não foi escolhida — só o checkout decide qual vale. */
-export type CartPartner = { name: string; percent: number; expiresAt: string; applied: boolean; overriddenBy: string | null; dependsOnShipping: boolean; positions: PartnerPositions };
+export type CartPartner = { name: string; percent: number; expiresAt: string; applied: boolean; overriddenBy: string | null; dependsOnShipping: boolean; positions: PartnerPositions; look: PartnerLook };
 export type CartView = {
   token: string; customerId: string | null; lines: CartLine[]; itemCount: number;
   subtotalCents: number; discountCents: number; totalCents: number;
@@ -67,13 +68,18 @@ export async function discountView(i: { typedCode: string | null; partner: Partn
   const d = await resolveOrderDiscount({ typedCode: i.typedCode, partner: p ? { id: p.id, couponCode: p.couponCode } : null, subtotalCents: i.subtotalCents, customerId: i.customerId, shipping: i.shipping });
   const coupon: CartCoupon | null = d.applied ? { code: d.applied.partner ? null : d.applied.code, discountCents: d.applied.discountCents, freeShipping: d.applied.freeShipping,
     partner: d.applied.partner && p ? { name: p.name, percent: p.percent } : null } : null;
-  const couponProblem = p && d.typedNoEffect ? freeShippingNoEffectText(d.typedNoEffect.code, p) : p && d.typedOutweighed ? outweighedText(d.typedOutweighed, p) : d.typedProblem;
+  // r250-c C-2: carrinho sem valor (os dois descontos dão R$ 0,00) não tem "igual": a frase diz que a comparação espera haver o que comparar
+  const zeroTie = !!d.typedOutweighed?.tie && d.typedOutweighed.savingsCents === 0;
+  const couponProblem = p && d.typedNoEffect ? freeShippingNoEffectText(d.typedNoEffect.code, p)
+    : p && d.typedOutweighed ? (zeroTie ? zeroValueText(d.typedOutweighed.code, p) : outweighedText(d.typedOutweighed, p)) : d.typedProblem;
   const partner: CartPartner | null = p && d.partnerActive ? { name: p.name, percent: p.percent, expiresAt: p.expiresAt.toISOString(), applied: !!d.applied?.partner,
-    overriddenBy: d.applied && !d.applied.partner ? d.applied.code : null, dependsOnShipping: d.dependsOnShipping, positions: p.positions } : null;
+    overriddenBy: d.applied && !d.applied.partner ? d.applied.code : null, dependsOnShipping: d.dependsOnShipping, positions: p.positions, look: p.look } : null;
   return { coupon, couponProblem, partner, discountCents: coupon?.discountCents ?? 0 };
 }
 /** r250 M-2: o frete grátis digitado não muda a entrega escolhida (já grátis, retirada ou "a combinar") — e o que vale no lugar. */
 const freeShippingNoEffectText = (code: string, p: { name: string; percent: number }) => `O cupom ${code} é de frete grátis e não muda o frete desta entrega. Por isso vale o desconto ${p.name} (${p.percent}%).`;
+/** r250-c C-2: nada a comparar ainda (produtos sem valor). Nenhum dos dois é prometido; o cupom não é gasto. */
+const zeroValueText = (code: string, p: { name: string }) => `Seu cupom ${code} fica guardado: com o carrinho sem valor, ainda não há desconto para comparar com o desconto ${p.name}. Vale o que economizar mais.`;
 /** Dono, 20/12: o cupom digitado vale, mas o desconto do parceiro economiza mais (ou o mesmo) — vale ele, e o cupom não é gasto. */
 const outweighedText = (c: OutweighedCoupon, p: { name: string; percent: number }) => `O desconto ${p.name} (${p.percent}%) ${c.freeShipping
   ? `economiza ${c.tie ? "o mesmo" : "mais"} que o frete grátis do cupom ${c.code} nesta entrega` : `é ${c.tie ? "igual ao" : "maior que o"} do cupom ${c.code}`}, então vale ele. Seu cupom não é gasto neste pedido.`;
@@ -97,7 +103,7 @@ async function findOrCreate(token: string, customerId: string | null, tx: Tx | D
 export async function getCart(token: string, customerId: string | null = null, partner: PartnerContext | null = null): Promise<CartView> {
   const cart = await db.cart.findUnique({ where: { sessionToken: token }, include: { items: { include: { offer: { include: { product: { include: { images: { where: { isPrimary: true }, take: 1 } } } } } } } } });
   const minOrderCents = await getSetting<number>("checkout.min_order_cents", checkoutConfig.minOrderCentsFallback);
-  if (!cart || cart.expiresAt < new Date()) return { token, customerId, lines: [], itemCount: 0, subtotalCents: 0, discountCents: 0, totalCents: 0, coupon: null, couponProblem: null, partner: partner ? { name: partner.name, percent: partner.percent, expiresAt: partner.expiresAt.toISOString(), applied: false, overriddenBy: null, dependsOnShipping: false, positions: partner.positions } : null, problems: [], checkoutReady: false, minOrderCents, belowMinOrder: false };
+  if (!cart || cart.expiresAt < new Date()) return { token, customerId, lines: [], itemCount: 0, subtotalCents: 0, discountCents: 0, totalCents: 0, coupon: null, couponProblem: null, partner: partner ? { name: partner.name, percent: partner.percent, expiresAt: partner.expiresAt.toISOString(), applied: false, overriddenBy: null, dependsOnShipping: false, positions: partner.positions, look: partner.look } : null, problems: [], checkoutReady: false, minOrderCents, belowMinOrder: false };
 
   const lines: CartLine[] = [];
   const displayThreshold = await getStockDisplayThreshold();

@@ -98,8 +98,9 @@ export function compareWithExpected(expected: CheckoutExpected | undefined, actu
   if (changed.length) return new CheckoutChangedError("price", changed);
   if (expected.shippingCents !== actual.shippingCents) return new CheckoutChangedError("shipping");
   if (expected.totalCents !== actual.totalCents) return new CheckoutChangedError("price");   // ex.: cupom deixou de valer
-  // mesmo total com outro desconto (empate + parceiro pausado): gastaria o cupom que a tela disse que não seria gasto
-  if (expected.partnerDiscount !== undefined && expected.partnerDiscount !== !!actual.partnerDiscount) return new CheckoutChangedError("price");
+  // mesmo total com outro desconto (empate + parceiro pausado): gastaria o cupom que a tela disse que não seria gasto.
+  // r250-c C-3: campo AUSENTE = a tela não mostrou desconto de parceiro (false) — um parceiro que aparece depois da revisão também recusa.
+  if ((expected.partnerDiscount ?? false) !== !!actual.partnerDiscount) return new CheckoutChangedError("price");
   return null;
 }
 

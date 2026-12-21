@@ -1,0 +1,27 @@
+"use client";
+import { SafeImg } from "@/components/store/safe-img";
+import type { LookLogo } from "@/modules/partners/partner-look";
+import { templateParts, type TextValues } from "@/modules/partners/partner-text";
+
+/**
+ * Peças da aparência do parceiro (Arq 51, PR 2 — LINK_PARCEIRO.md §14), usadas na loja e na prévia do painel.
+ *
+ * `TemplateText`: o texto do painel vira TEXTO (o React escapa cada pedaço); o negrito vem só dos asteriscos do modelo (`partner-text.ts`).
+ *
+ * `PartnerLogo`: a logo numa plaquinha arredondada de ALTURA FIXA (24 px no celular, 28 px no computador na faixa; 20 px nas linhas), para a
+ * logo de fundo preto nunca virar um quadrado solto no tema escuro, nem empurrar o cabeçalho. A versão leve vem no `srcSet` (fábrica de fotos);
+ * se ela falhar, o original; se o original falhar, `fallback` (o ícone de sempre). Texto alternativo = nome do parceiro.
+ */
+export function TemplateText({ template, values }: { template: string; values: TextValues }) {
+  return <>{templateParts(template, values).map((p, i) => (p.bold ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</>;
+}
+
+const PLATE = { escura: "bg-[#0b0b0c]", clara: "bg-white ring-1 ring-black/10" } as const;
+/** banner: 24 px, e 28 px quando a FAIXA (o `@container` dela) passa de 40rem — o computador; sm: 20 px, nas linhas e na faixa recolhida */
+const SIZE = { banner: "h-6 @min-[40rem]:h-7", sm: "h-5" } as const;
+
+export function PartnerLogo({ logo, name, size = "sm", fallback, className = "" }: { logo: LookLogo; name: string; size?: keyof typeof SIZE; fallback: React.ReactNode; className?: string }) {
+  return (<span className={`inline-flex shrink-0 items-center overflow-hidden rounded-md px-1 py-0.5 ${PLATE[logo.plate]} ${SIZE[size]} ${className}`} data-testid="logo-parceiro">
+    <SafeImg src={logo.src} srcSet={logo.srcSet ?? undefined} sizes="96px" alt={name} className="h-full w-auto max-w-24 object-contain" decoding="async" fallback={fallback} />
+  </span>);
+}

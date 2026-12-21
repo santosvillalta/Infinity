@@ -155,6 +155,9 @@ Settings → Actions → Runners.
   (`if: always()`), e tem teto de vida de 90 min. A porta do servidor do E2E é sorteada entre as livres de 20000 a 29999. As duas
   faixas ficam fora da 5432 do banco de desenvolvimento, das faixas das sessões (3240–3299) e da faixa que o Docker usa (32768+).
   Se não houver porta livre, o job falha antes de começar, sem tocar em dado nenhum.
+- **Imagem do Postgres (20/12/2026).** O `docker pull` vem antes do `docker run`, com até 5 tentativas e espera crescente (5, 10, 20 e 40 s).
+  Se o ECR Public (`public.ecr.aws/docker/library/postgres:16`) falhar todas, por exemplo com `toomanyrequests` (três jobs caíram assim num
+  dia), o script tenta a MESMA imagem oficial no Docker Hub (`docker.io/library/postgres:16`). Imagem já no runner = nada a baixar.
 
 ## 6. Se o CI ficar parado ou falhar sem motivo
 
