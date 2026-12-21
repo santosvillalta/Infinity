@@ -6,9 +6,8 @@ import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, Package
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { formatBRL } from "@/lib/money";
 import { eachText, partnerPrice } from "@/modules/partners/partner-price";
-import { TemplateText } from "@/components/store/partner/partner-bits";
 import { PartnerPriceTag, PartnershipSeal } from "@/components/store/partner/partner-price-tag";
-import { SavingsBadge, type ProductPartner } from "@/components/store/partner/partner-ui";
+import { ProductPartnerNote, type ProductPartner } from "@/components/store/partner/partner-ui";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
@@ -48,11 +47,6 @@ function AskAboutProduct({ href }: { href: string }) {
 const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
   o?.price ? { unitPriceCents: o.price.unitPriceCents, lineTotalCents: o.price.unitPriceCents * o.minQty, regularPriceCents: o.price.regularPriceCents, onSale: o.price.onSale } : null;
 
-/**
- * Compra: preço (destaque) → packs → disponibilidade/prazo → quantidade + botão → ações secundárias → frete.
- * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
- * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
- */
 /** Com o preço da parceria a barra do celular pode passar da altura de sempre (tela estreita): ela informa a própria altura, e o WhatsApp e o aviso
  *  de estatística sobem com ela (globals.css). Sem o link não é usada, e vale o 5.75rem de sempre. */
 function reportBarHeight(el: HTMLDivElement | null) {
@@ -63,6 +57,11 @@ function reportBarHeight(el: HTMLDivElement | null) {
   return () => { ro.disconnect(); root.style.removeProperty("--st-buybar-h"); };
 }
 
+/**
+ * Compra: preço (destaque) → packs → disponibilidade/prazo → quantidade + botão → ações secundárias → frete.
+ * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
+ * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
+ */
 export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge, partner = null }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
@@ -147,9 +146,6 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   // r252 P-2: a quantidade muda na hora e o preço só depois da resposta; divide-se pela quantidade DO PREÇO mostrado, nunca pela recém-digitada
   const pricedQty = price && shown != null && price.unitPriceCents > 0 ? Math.max(1, Math.round(shown / price.unitPriceCents)) : qty;
   const unitRef = price ? perUnitLabel(deal ? deal.finalCents / pricedQty : price.unitPriceCents, offer.packQty, baseUnit) : null;
-  const partnerText = partner && deal ? (partner.text
-    ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(deal.finalCents), economia: formatBRL(deal.discountCents) }} />
-    : <>Preço com a parceria {partner.name} ({partner.percent}%)</>) : null;
   /** nas barras fixas: o selo pequeno e o texto curto; na do celular, estreita, só o nome ao lado da logo (sem logo, o selo já é o nome); o leitor de tela ouve a frase inteira */
   const barNote = (narrow: boolean) => partner && deal ? <span className="flex min-w-0 items-center gap-1.5 text-xs text-green-800 dark:text-green-300">{partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} symbol decorative className="shrink-0" />}{narrow && partner.seal ? <><span className="sr-only">com a parceria {partner.name}</span>{partner.logo && <b className="truncate font-semibold" aria-hidden>{partner.name}</b>}</> : <span className="truncate">com a parceria {partner.name}</span>}</span> : null;
   const quoteHref = demo ? "/orcamento" : `/orcamento?produto=${offer.id}`;
@@ -175,10 +171,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         {[price && qty > 1 && isPack ? (deal ? eachText(deal.finalCents, pricedQty, "pacote") : `${formatBRL(price.unitPriceCents)} por pacote`) : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
       </p>
       {/* selo A + texto do painel + economia (Arq 49): a mesma conta do carrinho; o desconto de verdade é do servidor */}
-      {partner && deal && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-testid="preco-parceiro">
-        {partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} />}
-        <span className="min-w-0 tabular-nums">{partnerText}</span>
-        <SavingsBadge cents={deal.discountCents} /></div>}
+      {partner && deal && <ProductPartnerNote partner={partner} deal={deal} />}
       {priceError && <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{priceError}</p>}
     </div>
 

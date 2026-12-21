@@ -7,6 +7,7 @@ import { partnersConfig as P } from "@config/partners";
 import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPositions } from "@/modules/partners/partner-display";
 import type { LookFormValues } from "@/modules/partners/partner-look";
 import { PartnerLookEditor } from "./partner-look-editor";
+import { PartnerPreview } from "./partner-preview";
 import { Button, Feedback, Field, Input } from "./ui";
 import { StepUpField } from "./step-up-field";
 
@@ -67,7 +68,8 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl,
         </label>))}</div>
     </fieldset>
 
-    <PartnerLookEditor initial={initial.look} name={v.name} percent={v.percent} cookieDays={v.cookieDays} logo={logo} serverError={err} />
+    <PartnerLookEditor value={v.look} onChange={(next) => setV((o) => ({ ...o, look: next(o.look) }))} logo={logo} serverError={err} />
+    <PartnerPreview name={v.name} percent={v.percent} cookieDays={v.cookieDays} positions={v.positions} look={v.look} logo={logo} />
 
     <fieldset className="grid gap-3 rounded-xl border border-ad-line-strong p-3">
       <legend className="px-1 text-sm font-medium">Aviso de venda por e-mail</legend>

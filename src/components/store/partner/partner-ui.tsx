@@ -1,6 +1,7 @@
 import { BadgePercent, Handshake } from "lucide-react";
 import { formatBRL } from "@/lib/money";
 import type { LookLogo, PartnerLook } from "@/modules/partners/partner-look";
+import type { PartnerPrice } from "@/modules/partners/partner-price";
 import { templateText, type TextValues } from "@/modules/partners/partner-text";
 import { TemplateText } from "./partner-bits";
 import { PartnershipSeal } from "./partner-price-tag";
@@ -50,6 +51,26 @@ export function SavingsBadge({ cents, className = "" }: { cents: number; classNa
   if (cents <= 0) return null;
   return (<p className={`inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-sm font-semibold text-green-800 dark:bg-green-950 dark:text-green-300 ${className}`} data-testid="selo-economia">
     <BadgePercent className="h-4 w-4" aria-hidden />Você economiza {formatBRL(cents)}</p>);
+}
+
+/** Página do produto: selo A + texto do painel + economia, com o MESMO valor do preço cortado (`deal`). Usada pela loja e pela prévia do painel. */
+export function ProductPartnerNote({ partner, deal }: { partner: ProductPartner; deal: PartnerPrice }) {
+  return (<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-testid="preco-parceiro">
+    {partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} />}
+    <span className="min-w-0 tabular-nums">{partner.text
+      ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(deal.finalCents), economia: formatBRL(deal.discountCents) }} />
+      : <>Preço com a parceria {partner.name} ({partner.percent}%)</>}</span>
+    <SavingsBadge cents={deal.discountCents} /></div>);
+}
+
+/** Linhas do resumo do carrinho (produtos, desconto, frete, subtotal). Só mostra: os valores chegam prontos. Usada pela loja e pela prévia do painel. */
+export function CartTotalRows({ items, subtotalCents, discountCents, totalCents, coupon }: { items: string; subtotalCents: number; discountCents: number; totalCents: number; coupon: CouponLike }) {
+  return (<dl className="mt-4 grid gap-2 text-sm">
+    <div className="flex justify-between gap-3"><dt>Produtos ({items})</dt><dd className="tabular-nums">{formatBRL(subtotalCents)}</dd></div>
+    {coupon && discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400" data-testid="linha-desconto"><dt>{discountRowLabel(coupon)}</dt><dd className="tabular-nums">−{formatBRL(discountCents)}</dd></div>}
+    <div className="flex justify-between gap-3 text-st-muted"><dt>Frete</dt><dd>calculado no checkout</dd></div>
+    <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Subtotal</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(totalCents)}</dd></div>
+  </dl>);
 }
 
 /** Aviso do parceiro (desconto automático ou cupom no lugar). No automático, o texto do painel (com negrito) e o selo da parceria, se marcado. */
