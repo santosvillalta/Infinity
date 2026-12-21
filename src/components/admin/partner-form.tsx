@@ -5,7 +5,8 @@ import type { StepUpView } from "@/modules/auth/step-up";
 import { couponsConfig as C } from "@config/coupons";
 import { partnersConfig as P } from "@config/partners";
 import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPositions } from "@/modules/partners/partner-display";
-import { PartnerLookEditor, type LookFormValues } from "./partner-look-editor";
+import type { LookFormValues } from "@/modules/partners/partner-look";
+import { PartnerLookEditor } from "./partner-look-editor";
 import { Button, Feedback, Field, Input } from "./ui";
 import { StepUpField } from "./step-up-field";
 

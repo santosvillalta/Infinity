@@ -18,4 +18,6 @@ export const partnersConfig = {
   logoMaxBytes: 2 * 1024 * 1024,
   /** largura da versão leve da logo (uma das larguras de `config/photo-variants.ts`): a faixa mostra a logo com 24–28 px de altura */
   logoVariantWidth: 320,
+  /** o desconto automático do parceiro conta para o pedido mínimo? Dono, 20/12/2026: NÃO (o cupom digitado continua contando) — §15, `order-minimum.ts` */
+  discountCountsForMinimum: false as boolean,
 } as const;

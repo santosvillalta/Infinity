@@ -7,8 +7,8 @@ import { photoVariants } from "@config/photo-variants";
 import { partnersConfig } from "@config/partners";
 import { localPartnerLogoRel } from "@/modules/photo-variants/photo-url";
 import { effectiveTemplate } from "./partner-text";
-import type { BannerColor } from "./partner-color";
-import type { LogoOptions, LogoPlate, LogoSpot, PartnerLogo, PartnerTexts } from "./partner-display";
+import { TEXT_COLORS, presetOf, type BannerColor, type TextTone } from "./partner-color";
+import { PARTNER_POSITIONS, type LogoOptions, type LogoPlate, type LogoSpot, type PartnerLogo, type PartnerPosition, type PartnerTexts } from "./partner-display";
 
 export type LookLogo = { src: string; srcSet: string | null; plate: LogoPlate; show: Record<LogoSpot, boolean> };
 export type PartnerLook = { untilLabel: string; texts: { topo: string; produto: string; carrinho: string; checkout: string }; color: BannerColor | null; logo: LookLogo | null };
@@ -29,4 +29,14 @@ export function partnerLook(d: { texts: PartnerTexts; color: BannerColor | null;
     color: d.color,
     logo: lookLogo(d.logo, d.logoOptions),
   };
+}
+
+/** O que o editor do painel mostra ao abrir. Mora aqui (e não no componente do navegador) porque quem monta é a página, no SERVIDOR. */
+export type LookFormValues = { texts: Record<PartnerPosition, string>; color: string; colorBg: string; colorFg: TextTone; logo: LogoOptions };
+
+export function lookFormValues(d: { texts: Record<PartnerPosition, string | null>; color: BannerColor | null; logoOptions: LogoOptions }): LookFormValues {
+  const preset = presetOf(d.color);
+  return { texts: Object.fromEntries(PARTNER_POSITIONS.map((p) => [p, effectiveTemplate(p, d.texts[p])])) as Record<PartnerPosition, string>,
+    color: !d.color ? "padrao" : preset ?? "livre", colorBg: d.color?.bg ?? "#1f6feb", colorFg: d.color?.fg === TEXT_COLORS.escuro ? "escuro" : "claro",
+    logo: { plate: d.logoOptions.plate, show: { ...d.logoOptions.show } } };
 }

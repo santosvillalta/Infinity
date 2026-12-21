@@ -1,10 +1,10 @@
 "use client";
 import { useId, useState } from "react";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
-import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, presetOf, type BannerColor, type TextTone } from "@/modules/partners/partner-color";
-import { LOGO_SPOTS, LOGO_SPOT_LABELS, PARTNER_POSITIONS, POSITION_LABELS, type LogoOptions, type PartnerLogo, type PartnerPosition } from "@/modules/partners/partner-display";
-import { lookLogo, type PartnerLook } from "@/modules/partners/partner-look";
-import { TEXT_SPECS, VAR_HINTS, effectiveTemplate, parseTemplate } from "@/modules/partners/partner-text";
+import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor, type TextTone } from "@/modules/partners/partner-color";
+import { LOGO_SPOTS, LOGO_SPOT_LABELS, PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPosition } from "@/modules/partners/partner-display";
+import { lookLogo, type LookFormValues, type PartnerLook } from "@/modules/partners/partner-look";
+import { TEXT_SPECS, VAR_HINTS, parseTemplate } from "@/modules/partners/partner-text";
 import { Button, Field, Input, Textarea } from "./ui";
 
 /**
@@ -13,15 +13,6 @@ import { Button, Field, Input, Textarea } from "./ui";
  * celular e no computador, com o MESMO componente da loja. A tela só ajuda: o SERVIDOR confere tudo de novo e recusa o que não pode ir à loja.
  * Sem hover; cada controle tem rótulo.
  */
-export type LookFormValues = { texts: Record<PartnerPosition, string>; color: string; colorBg: string; colorFg: TextTone; logo: LogoOptions };
-
-export function lookFormValues(d: { texts: Record<PartnerPosition, string | null>; color: BannerColor | null; logoOptions: LogoOptions }): LookFormValues {
-  const preset = presetOf(d.color);
-  return { texts: Object.fromEntries(PARTNER_POSITIONS.map((p) => [p, effectiveTemplate(p, d.texts[p])])) as Record<PartnerPosition, string>,
-    color: !d.color ? "padrao" : preset ?? "livre", colorBg: d.color?.bg ?? "#1f6feb", colorFg: d.color?.fg === TEXT_COLORS.escuro ? "escuro" : "claro",
-    logo: { plate: d.logoOptions.plate, show: { ...d.logoOptions.show } } };
-}
-
 /** A cor escolhida na tela (null = a da loja). Cor livre ainda inválida (texto incompleto) = null, só para a prévia. */
 function chosenColor(v: LookFormValues): BannerColor | null {
   if (v.color === "padrao") return null;

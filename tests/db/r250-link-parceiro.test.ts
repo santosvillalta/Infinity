@@ -119,11 +119,13 @@ describe("M-2 — cupom de frete grátis que não muda o frete não tira o desco
     expect((await review(t, p)).partner).toMatchObject({ applied: true });
   });
 
-  it("pedido mínimo: com o desconto do parceiro de volta, a revisão e o pedido bloqueiam IGUAL", async () => {
+  it("pedido mínimo: o desconto do parceiro que volta não conta (C-1, §15); com os produtos abaixo, a revisão e o pedido bloqueiam IGUAL", async () => {
     await freeTable(true);
     const p = await click(); const t = await newCart("FRETEZERO");
     const r = await review(t, p);
-    await setNumber("checkout.min_order_cents", r.subtotalCents - 1);
+    await setNumber("checkout.min_order_cents", r.subtotalCents);
+    expect(await review(t, p)).toMatchObject({ ready: true, totalCents: r.totalCents });
+    await setNumber("checkout.min_order_cents", r.subtotalCents + 1);
     const r2 = await review(t, p);
     expect(r2).toMatchObject({ ready: false, totalCents: null });
     expect(r2.issues.join(" ")).toMatch(/pedido mínimo/i);

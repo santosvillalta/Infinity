@@ -1,0 +1,62 @@
+# Arq 51 PR 2 — evidências (20 e 21/12/2026; banco _test descartável, serviços reais)
+
+## C-2 e C-3 ANTES da correção (código do PR 1)
+   × r250-c C-3: campo ausente no 'Finalizar' = a tela não mostrou desconto de parceiro > parceiro apareceu depois da revisão (mesmo total) → recusado 25ms
+     → expected null not to be null
+   × r250-c C-2: carrinho sem valor não diz que os descontos são 'iguais' > subtotal R$ 0,00 + cupom de 15% → frase neutra (nada a comparar); com valor, a comparação de sempre 91ms
+     → expected 'O desconto RGBTech (10%) é igual ao d…' not to match /igual/
+   × r250-c C-3: o parceiro que aparece DEPOIS da revisão recusa o pedido > revisou com o cupom PCT10 sem o link; abriu o link em outra aba (empate: valeria o parceiro) → recusado, nada gravado 1392ms
+   ✓ r250-c C-3: o parceiro que aparece DEPOIS da revisão recusa o pedido > sem o link dos dois lados: o pedido sai como sempre 1000ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected null not to be null
+    211|   const expected = { totalCents: 9000, shippingCents: 0, lines };
+    213|     expect(compareWithExpected(expected, { lines, shippingCents: 0, to…
+AssertionError: expected 'O desconto RGBTech (10%) é igual ao d…' not to match /igual/
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+      Tests  3 failed | 2 passed | 39 skipped (44)
+
+## C-1 ANTES (testes novos sobre a conta antiga do pedido mínimo)
+   ✓ um desconto por pedido: parceiro × cupom digitado > cupom digitado vence; o aviso diz que ele vale no lugar; o pedido continua marcado como do parceiro, sem o desconto dele 968ms
+   ✓ um desconto por pedido: parceiro × cupom digitado > R-146: cupom só com conta digitado sem conta → não vale (aviso); o desconto do parceiro continua 322ms
+   ✓ um desconto por pedido: parceiro × cupom digitado > R-149: digitar o código interno do cupom do parceiro → a MESMA frase de cupom inexistente; e ele nunca vale digitado 432ms
+   ✓ um desconto por pedido: parceiro × cupom digitado > R-181: cupom que cobre tudo vence o do parceiro e o total dos produtos nunca fica negativo (só o frete) 300ms
+   × pedido mínimo: o desconto do parceiro NÃO conta (dono, 20/12 — C-1, §15; carrinho e pedido iguais) > produtos acima do mínimo, mas com o desconto abaixo → aceito; produtos abaixo do mínimo → o carrinho avisa e o pedido é recusado 365ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > PCT5 (menor) → vale o parceiro, e a tela explica 816ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > FIXOMENOR (menor) → vale o parceiro, e a tela explica 711ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > PCT10 (igual) → vale o parceiro e o cupom do cliente não é gasto 702ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > FIXOIGUAL (igual) → vale o parceiro e o cupom do cliente não é gasto 678ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > PCT15 (maior) → vale o cupom; a venda continua marcada como do parceiro 1067ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > FIXOMAIOR (maior) → vale o cupom; a venda continua marcada como do parceiro 887ms
+   ✓ cupom em dinheiro ou percentual × parceiro de 10% > carrinho, revisão e pedido escolhem o mesmo desconto 1097ms
+   ✓ cupom de frete grátis × parceiro: compara com o frete cotado > frete maior que o desconto → vale o frete grátis 678ms
+   ✓ cupom de frete grátis × parceiro: compara com o frete cotado > frete menor → vale o parceiro, o frete é cobrado e o cupom não é gasto 705ms
+   ✓ cupom de frete grátis × parceiro: compara com o frete cotado > frete igual → vale o parceiro, o frete é cobrado e o cupom não é gasto 634ms
+   ✓ cupom de frete grátis × parceiro: compara com o frete cotado > N-1: frete cotado a R$ 0,00 → o cupom não muda nada e não tira os 10% 677ms
+   × pedido mínimo e parceiro ausente > o desconto maior (do parceiro) levaria abaixo do mínimo, o menor não → não conta para o mínimo: carrinho, revisão e pedido aceitam IGUAL (C-1, §15) 380ms
+   × M-2 — cupom de frete grátis que não muda o frete não tira o desconto do parceiro > pedido mínimo: o desconto do parceiro que volta não conta (C-1, §15); com os produtos abaixo, a revisão e o pedido bloqueiam IGUAL 538ms
+   × desconto do parceiro não conta para o mínimo > produtos = mínimo exato → carrinho, revisão e pedido aceitam, com o desconto do parceiro inteiro 245ms
+   × desconto do parceiro não conta para o mínimo > cupom digitado MENOR perde para o parceiro → quem vale é o parceiro, e ele não conta 263ms
+   × desconto do parceiro não conta para o mínimo > produtos 1 centavo abaixo do mínimo → os três recusam, e a frase diz que o desconto do parceiro não conta 684ms
+   × frete grátis + mínimo: o que vale na entrega escolhida não muda a resposta do mínimo > o parceiro vence (frete R$ 10,00 < R$ 19,90) → aceita com os produtos no mínimo exato 467ms
+   × frete grátis + mínimo: o que vale na entrega escolhida não muda a resposta do mínimo > frete cotado a R$ 0,00: vale o parceiro → aceita com os produtos no mínimo exato 436ms
+   × mudança entre a revisão e o 'Finalizar' > parceiro pausado → recusado porque o total mudou (nunca cobra diferente), nada gravado 151ms
+   × mudança entre a revisão e o 'Finalizar' > clique duplo com o mínimo exato → um pedido só 129ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 53 passed (63)
+
+## DEPOIS (código final): C-1, C-2, C-3, aparência, upload da logo e as suítes de carrinho/checkout/cupom
+ ✓ tests/db/arq51-link-parceiro.test.ts (19 tests) 16323ms
+ ✓ tests/db/r146-cupom-frete.test.ts (21 tests) 24839ms
+ ✓ tests/db/checkout.test.ts (13 tests) 10810ms
+ ✓ tests/db/cart.test.ts (13 tests) 7989ms
+ ✓ tests/db/arq51-maior-desconto.test.ts (22 tests) 23538ms
+ ✓ tests/db/arq51-pr2-aparencia.test.ts (15 tests) 6430ms
+ ✓ tests/db/r250-link-parceiro.test.ts (11 tests) 14815ms
+ ✓ tests/db/arq51-pr2-pedido-minimo.test.ts (11 tests) 16712ms
+ ✓ tests/db/arq49-cupom-checkout.test.ts (6 tests) 11312ms
+ Test Files  9 passed (9)
+      Tests  131 passed (131)
+
+## docker pull (docker falso): ECR recusa sempre
+Hub responde -> 5 tentativas no ECR + 1 no Hub, segue com docker.io/library/postgres:16
+Hub também falha -> 5 + 5 tentativas, erro claro e rc=1

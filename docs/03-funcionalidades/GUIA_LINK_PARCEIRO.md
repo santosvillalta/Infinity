@@ -81,10 +81,12 @@ O desconto também funciona em qualquer página da loja: basta pôr `?parceiro=a
   continua contando como venda do parceiro nos dois casos.
 - Cupom de **frete grátis**: o checkout compara o valor do frete com o desconto do parceiro e aplica o maior. Se a entrega já for grátis,
   retirada ou a combinar, vale o desconto do parceiro.
-- **Pedido mínimo** (hoje desligado): se você ligar, ele conta os produtos já com o desconto. Um cliente do parceiro com pouco acima do mínimo
-  pode ficar abaixo dele por causa do desconto, e o site não deixa finalizar.
+- **Pedido mínimo** (hoje desligado; sua decisão de 20/12): se você ligar, o desconto automático do parceiro **não conta** para o mínimo. Exemplo:
+  mínimo de R$ 100,00, cliente da RGBTech com R$ 100,00 em produtos paga R$ 90,00 e o site aceita. O **cupom digitado continua contando**: com um
+  cupom de 15%, os mesmos R$ 100,00 viram R$ 85,00 e ficam abaixo do mínimo. O frete não entra nessa conta.
 - Se você puser uma data em **Termina em**, a faixa mostra o que acabar primeiro: essa data ou a validade do clique.
-- **Voltar a loja para uma versão antiga?** Antes, pause **todos** os parceiros. A versão antiga aceitaria o código interno do parceiro como
-  um cupom comum.
+- **Deu problema com o desconto do parceiro?** Pause o parceiro no painel: resolve na hora, sem mexer no servidor. Voltar a loja para uma versão
+  de antes dos parceiros só com a equipe técnica: a loja sai do ar por alguns minutos e, depois da primeira venda marcada, o sistema não deixa
+  apagar o histórico dela.
 - O link é público: quem receber o link repassado também ganha o desconto. Se isso virar problema, pause o parceiro.
 - O desconto fica no aparelho de quem clicou. Em outro celular ou navegador, a pessoa precisa clicar no link de novo.

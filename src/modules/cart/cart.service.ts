@@ -18,6 +18,7 @@ import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/prici
 import { resolveOrderDiscount, validateCoupon, type OutweighedCoupon, type ShippingFact } from "@/modules/coupons/coupons.service";
 import type { PartnerContext } from "@/modules/partners/partners.service";
 import type { PartnerLook } from "@/modules/partners/partner-look";
+import { belowOrderMinimum } from "./order-minimum";
 import type { PartnerPositions } from "@/modules/partners/partner-display";
 import { getSellableStock } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity, publicStockView, showStockNumber, SHORTAGE_NO_NUMBER } from "@/modules/catalog/offer-availability";
@@ -55,7 +56,7 @@ export type CartView = {
   subtotalCents: number; discountCents: number; totalCents: number;
   coupon: CartCoupon | null; couponProblem: string | null; partner: CartPartner | null;
   problems: CartProblem[]; checkoutReady: boolean; minOrderCents: number;
-  /** Abaixo do pedido mínimo pela MESMA conta do pedido (produtos − desconto; `placeOrder`). */
+  /** Abaixo do pedido mínimo pela MESMA conta do pedido (`order-minimum.ts`: o desconto do parceiro não conta; o cupom digitado conta). */
   belowMinOrder: boolean;
 };
 
@@ -168,8 +169,8 @@ export async function getCart(token: string, customerId: string | null = null, p
   // qual desconto vale (o maior entre o digitado e o do parceiro), a mesma da revisão e do pedido
   const { coupon, couponProblem, partner: partnerView, discountCents } = await discountView({ typedCode: cart.couponCode, partner, subtotalCents, customerId });
   const blocking = lines.flatMap((l) => l.problems);
-  // Arq 51: pedido mínimo pela MESMA conta do `placeOrder` (produtos − desconto). Antes o carrinho deixava seguir e o pedido recusava
-  const belowMinOrder = subtotalCents - discountCents < minOrderCents;
+  // Arq 51: pedido mínimo pela MESMA conta da revisão e do `placeOrder`. Antes o carrinho deixava seguir e o pedido recusava
+  const belowMinOrder = belowOrderMinimum({ subtotalCents, discountCents, partnerDiscount: !!coupon?.partner }, minOrderCents);
   const checkoutReady = lines.length > 0 && blocking.length === 0 && !belowMinOrder;
   return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, partner: partnerView, problems: blocking, checkoutReady, minOrderCents, belowMinOrder };
 }

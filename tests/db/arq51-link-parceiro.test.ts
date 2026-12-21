@@ -222,20 +222,22 @@ describe("um desconto por pedido: parceiro × cupom digitado", () => {
   });
 });
 
-describe("pedido mínimo conta o valor JÁ com o desconto do parceiro (carrinho e pedido iguais)", () => {
-  it("produtos acima do mínimo, mas com o desconto abaixo → o carrinho avisa e o pedido é recusado", async () => {
+describe("pedido mínimo: o desconto do parceiro NÃO conta (dono, 20/12 — C-1, §15; carrinho e pedido iguais)", () => {
+  it("produtos acima do mínimo, mas com o desconto abaixo → aceito; produtos abaixo do mínimo → o carrinho avisa e o pedido é recusado", async () => {
     const p = await click("rgbtech");
     const t = await newCart();
     const semParceiro = await Cart.getCart(t, null, null);
     const antes = await review(t, p); // revisão feita ANTES de o mínimo subir (aba aberta)
-    await setMinOrder(semParceiro.subtotalCents - 1);
+    await setMinOrder(semParceiro.subtotalCents);
+    expect(await Cart.getCart(t, null, p)).toMatchObject({ belowMinOrder: false, checkoutReady: true });
+    expect((await review(t, p)).totalCents).toBe(antes.totalCents);
+    await setMinOrder(semParceiro.subtotalCents + 1);
     const cart = await Cart.getCart(t, null, p);
     expect(cart.belowMinOrder).toBe(true);
     expect(cart.checkoutReady).toBe(false);
-    expect((await Cart.getCart(t, null, null)).belowMinOrder).toBe(false);
+    expect((await Cart.getCart(t, null, null)).belowMinOrder).toBe(true); // sem o parceiro, a mesma resposta: só os produtos contam
     const r = await review(t, p);
     expect(r.totalCents ?? null).toBeNull(); // a revisão também bloqueia (sem total para pagar)
-    expect((await review(t, null)).totalCents).toBeGreaterThan(0); // sem o parceiro, o mesmo carrinho passa
     const before = await counts();
     await expect(finalize(t, antes, `minimo${++n}@exemplo.com`, p)).rejects.toBeInstanceOf(CheckoutBlockedError);
     expect(await counts()).toEqual(before);

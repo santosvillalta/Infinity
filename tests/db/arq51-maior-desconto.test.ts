@@ -11,7 +11,7 @@ import { admin, ctx, customer, setupStore } from "./helpers/stage25";
 import { upsertCoupon } from "./helpers/coupons";
 import * as Cart from "@/modules/cart/cart.service";
 import * as Pay from "@/modules/payments/payments.service";
-import { CheckoutBlockedError, CheckoutChangedError, getCheckoutReview, placeOrder, type CheckoutReview } from "@/modules/checkout/checkout.service";
+import { CheckoutChangedError, getCheckoutReview, placeOrder, type CheckoutReview } from "@/modules/checkout/checkout.service";
 import { encodePartnerCookie } from "@/modules/partners/partner-cookie";
 import { resolvePartnerClick, type PartnerContext } from "@/modules/partners/partners.service";
 import { createPartner } from "@/modules/partners/partners-admin.service";
@@ -173,13 +173,13 @@ describe("o vencedor muda entre a revisão e o 'Finalizar' → recusado, nada gr
 });
 
 describe("pedido mínimo e parceiro ausente", () => {
-  it("o desconto maior leva abaixo do mínimo, o menor não levaria → carrinho, revisão e pedido recusam IGUAL (ponto em aberto, §13)", async () => {
+  it("o desconto maior (do parceiro) levaria abaixo do mínimo, o menor não → não conta para o mínimo: carrinho, revisão e pedido aceitam IGUAL (C-1, §15)", async () => {
     const p = await click(); const t = await newCart("PCT5"); const r = await review(t, p);
     await setMin(SUB - 1_500);                                                    // 5% passa (R$ 189,05), 10% não (R$ 179,10)
-    expect(await Cart.getCart(t, null, p)).toMatchObject({ belowMinOrder: true, checkoutReady: false });
-    expect((await review(t, p)).totalCents).toBeNull();
-    await expect(finalize(t, r, p)).rejects.toBeInstanceOf(CheckoutBlockedError);
+    expect(await Cart.getCart(t, null, p)).toMatchObject({ belowMinOrder: false, checkoutReady: true });
+    expect((await review(t, p)).totalCents).toBe(SUB - PARTNER + 2_500);
     expect((await review(t, null)).totalCents).toBe(SUB - 995 + 2_500);
+    expect(await orderOf((await finalize(t, r, p)).orderId)).toMatchObject({ totalCents: SUB - PARTNER + 2_500, partnerDiscount: true });
   });
   it("sem parceiro nada muda: cada cupom vale como sempre, sem aviso novo nem registro novo", async () => {
     for (const [code, discountCents, shippingCents] of [["PCT5", 995, 2_500], ["FIXOMENOR", PARTNER - 1, 2_500], ["FRETEZERO", 0, 0]] as const) {
