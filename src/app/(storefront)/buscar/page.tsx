@@ -6,6 +6,7 @@ import { trustedRequestIp } from "@/lib/request-ip";
 import { sanitizeQueryForAnalytics } from "@/modules/search/sanitize";
 import { issueSearchReceipt } from "@/modules/search/search-receipts";
 import { storeContact } from "@/modules/settings/store-contact";
+import { currentPricePartner } from "@/components/store/partner/current-partner";
 import { loadCatalog } from "../c/load-catalog";
 
 /** Busca nunca é indexada (resultado muda com o catálogo e a consulta é livre). */
@@ -27,9 +28,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     searchId = issueSearchReceipt({ query: s.query, redacted: s.redacted, results: result.total, productIds: result.items.map((i) => i.id),
       engine: result.search.engine, ms: result.search.ms, page: state.page, didYouMean: !!result.search.didYouMean, problemLike: result.search.problemLike });
   }
+  const partner = await currentPricePartner("cartoes");
   return (<>
     {limited && <p role="status" className="mx-auto mt-4 max-w-7xl px-4 text-sm text-st-muted md:px-6 lg:px-8">Muitas buscas seguidas. Aguarde um minuto e tente de novo.</p>}
-    <CatalogView mode="search" basePath="/buscar" state={state} result={result} demo={{ enabled: false, items: [] }} search={result.search ?? null} whatsappUrl={whatsappUrl} />
+    <CatalogView mode="search" basePath="/buscar" state={state} result={result} demo={{ enabled: false, items: [] }} search={result.search ?? null} whatsappUrl={whatsappUrl} partner={partner} />
     {searchId && <SearchTracker searchId={searchId} items={result.items.map((i) => ({ productId: i.id, slug: i.slug }))} />}
   </>);
 }

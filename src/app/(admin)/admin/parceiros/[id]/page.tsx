@@ -63,7 +63,7 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
           <PartnerForm action={updatePartnerAction} stepUp={stepUpView(user)} id={p.id} fingerprint={p.fingerprint} initial={partnerToForm(p)} siteUrl={env.NEXT_PUBLIC_SITE_URL} logo={p.logo} />
         </Section>
 
-        <Section title="Logo" description="Aparece na faixa do topo (e, se marcado no formulário, na linha do produto e no aviso do carrinho), só para quem veio pelo link." className="mt-0">
+        <Section title="Logo" description="Aparece no selo da parceria, nos lugares marcados no formulário, só para quem veio pelo link." className="mt-0">
           <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-start">
             {logoNow ? <div className="grid gap-2" data-testid="logo-atual">
               <p className="text-xs text-ad-muted">Como fica, nas duas plaquinhas:</p>
@@ -72,7 +72,7 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
                 <PartnerLogo logo={{ ...logoNow, plate: "clara" }} name={p.name} size="banner" fallback={<span className="text-xs">sem imagem</span>} />
               </div>
               <form action={removePartnerLogoAction}><input type="hidden" name="id" value={p.id} /><Button type="submit" variant="secondary" size="sm">Tirar logo</Button></form>
-            </div> : <p className="text-sm text-ad-muted">Sem logo: a faixa mostra o ícone de aperto de mão.</p>}
+            </div> : <p className="text-sm text-ad-muted">Sem logo: o selo mostra o nome do parceiro.</p>}
             <PartnerLogoUpload partnerId={p.id} hasLogo={!!logoNow} />
           </div>
         </Section>

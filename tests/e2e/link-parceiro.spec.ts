@@ -33,7 +33,7 @@ test.describe("Arq 51 — link de parceiro (computador)", () => {
     await expect(faixa).toContainText("Bem-vindo, cliente RGBTech!");
     await expect(faixa).toContainText("10% de desconto");
     expect(await faixa.evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
-    await expect(page.getByTestId("preco-parceiro")).toContainText(/Com seu desconto RGBTech: R\$\s.* no carrinho/);
+    await expect(page.getByTestId("preco-parceiro")).toContainText("Preço com a parceria RGBTech (10%)");
     expect(await jsonLdPrices(page)).toEqual(ldBefore);                          // Merchant Center: preço público e JSON-LD iguais
 
     await page.getByRole("radio", { name: /^100 unidades/ }).check();

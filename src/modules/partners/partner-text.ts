@@ -34,8 +34,9 @@ type Spec = { vars: readonly TextVar[]; max: number; bold: boolean; def: string 
  */
 export const TEXT_SPECS: Record<PartnerPosition, Spec> = {
   topo: { vars: ["parceiro", "desconto", "validade"], max: 200, bold: true,
-    def: "*Bem-vindo, cliente {parceiro}!* Você tem *{desconto} de desconto* em todos os produtos, aplicado automaticamente no carrinho. Válido até {validade}." },
-  produto: { vars: ["parceiro", "desconto", "preco", "economia"], max: 90, bold: true, def: "Com seu desconto {parceiro}: *{preco}* no carrinho" },
+    def: "*Bem-vindo, cliente {parceiro}!* Você tem *{desconto} de desconto* em todos os produtos: os preços já aparecem com o desconto. Válido até {validade}." },
+  cartoes: { vars: ["parceiro", "desconto"], max: 60, bold: true, def: "com a parceria {parceiro}" },
+  produto: { vars: ["parceiro", "desconto", "preco", "economia"], max: 90, bold: true, def: "Preço com a parceria {parceiro} ({desconto})" },
   carrinho: { vars: ["parceiro", "desconto", "validade", "economia"], max: 160, bold: true,
     def: "Desconto {parceiro} aplicado automaticamente: você não precisa digitar nenhum cupom." },
   checkout: { vars: ["parceiro", "desconto", "validade", "economia"], max: 160, bold: true,
@@ -43,6 +44,9 @@ export const TEXT_SPECS: Record<PartnerPosition, Spec> = {
   email: { vars: ["parceiro"], max: 60, bold: false, def: "Desconto parceiro {parceiro}" },
   pedido: { vars: ["parceiro"], max: 60, bold: false, def: "Desconto parceiro {parceiro}" },
 };
+
+/** O texto padrão da faixa quando o painel desligou os preços com desconto (cartões ou produto): a faixa não pode dizer que eles já aparecem. */
+export const TOPO_WITHOUT_PRICES = "*Bem-vindo, cliente {parceiro}!* Você tem *{desconto} de desconto* em todos os produtos, aplicado automaticamente no carrinho. Válido até {validade}.";
 
 export type TextPart = { text: string; bold: boolean };
 
@@ -85,6 +89,9 @@ export function parseTemplate(pos: PartnerPosition, raw: unknown): string | null
   if ((s.split("*").length - 1) % 2 === 1) throw new ValidationError("Falta fechar o negrito: os asteriscos (*) vão em pares, *assim*.", field);
   return s;
 }
+
+/** Percentual escrito à mão ("10%") em vez de `{desconto}`: o painel avisa, sem bloquear, porque o texto não acompanha a mudança do desconto (r251 N-1). */
+export const hasTypedPercent = (t: string) => /\d\s*%/.test(t);
 
 /** O texto que vale na posição: o salvo, ou o padrão. */
 export const effectiveTemplate = (pos: PartnerPosition, saved: string | null | undefined) => saved || TEXT_SPECS[pos].def;

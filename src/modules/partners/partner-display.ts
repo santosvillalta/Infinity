@@ -18,20 +18,21 @@ import { ValidationError } from "@/lib/errors";
 import { BANNER_PRESETS, HEX, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor } from "./partner-color";
 import { parseTemplate } from "./partner-text";
 
-export const PARTNER_POSITIONS = ["topo", "produto", "carrinho", "checkout", "email", "pedido"] as const;
+export const PARTNER_POSITIONS = ["topo", "cartoes", "produto", "carrinho", "checkout", "email", "pedido"] as const;
 export type PartnerPosition = (typeof PARTNER_POSITIONS)[number];
 export type PartnerPositions = Record<PartnerPosition, boolean>;
 
 export const POSITION_LABELS: Record<PartnerPosition, string> = {
   topo: "Faixa no topo do site",
-  produto: "Linha na página do produto",
-  carrinho: "Aviso no carrinho",
-  checkout: "Aviso no checkout",
+  cartoes: "Preço nos cartões (início, catálogo, busca)",
+  produto: "Preço na página do produto",
+  carrinho: "Preço e aviso no carrinho",
+  checkout: "Preço e aviso no checkout",
   email: "Linha no e-mail de confirmação do pedido",
   pedido: "Linha na página do pedido",
 };
 
-export const DEFAULT_POSITIONS: PartnerPositions = { topo: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };
+export const DEFAULT_POSITIONS: PartnerPositions = { topo: true, cartoes: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };
 
 const positionsSchema = z.object(Object.fromEntries(PARTNER_POSITIONS.map((p) => [p, z.boolean()])) as Record<PartnerPosition, z.ZodBoolean>).strict();
 
@@ -57,13 +58,13 @@ export function positionsFromForm(get: (k: string) => unknown): PartnerPositions
 
 // ── logo ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Onde a logo pode aparecer (o brief: faixa; opcionalmente a linha do produto e o aviso do carrinho). */
-export const LOGO_SPOTS = ["topo", "produto", "carrinho"] as const;
+/** Onde o SELO da parceria (Infinity + parceiro) pode aparecer. PR 3 (§17): todos ligados por padrão; sem logo enviada, o selo mostra o nome. */
+export const LOGO_SPOTS = ["topo", "cartoes", "produto", "carrinho", "checkout"] as const;
 export type LogoSpot = (typeof LOGO_SPOTS)[number];
-export const LOGO_SPOT_LABELS: Record<LogoSpot, string> = { topo: "Na faixa do topo", produto: "Na linha da página do produto", carrinho: "No aviso do carrinho" };
+export const LOGO_SPOT_LABELS: Record<LogoSpot, string> = { topo: "Na faixa do topo", cartoes: "Nos cartões de produto", produto: "Na página do produto", carrinho: "No carrinho", checkout: "No checkout" };
 export type LogoPlate = "escura" | "clara";
 export type LogoOptions = { plate: LogoPlate; show: Record<LogoSpot, boolean> };
-export const DEFAULT_LOGO_OPTIONS: LogoOptions = { plate: "escura", show: { topo: true, produto: false, carrinho: false } };
+export const DEFAULT_LOGO_OPTIONS: LogoOptions = { plate: "escura", show: { topo: true, cartoes: true, produto: true, carrinho: true, checkout: true } };
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /**

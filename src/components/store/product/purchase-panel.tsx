@@ -4,9 +4,11 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
-import { formatBRL, percentOf } from "@/lib/money";
-import { PartnerLogo, TemplateText } from "@/components/store/partner/partner-bits";
-import type { ProductPartner } from "@/components/store/partner/partner-ui";
+import { formatBRL } from "@/lib/money";
+import { eachText, partnerPrice } from "@/modules/partners/partner-price";
+import { TemplateText } from "@/components/store/partner/partner-bits";
+import { PartnerPriceTag, PartnershipSeal } from "@/components/store/partner/partner-price-tag";
+import { SavingsBadge, type ProductPartner } from "@/components/store/partner/partner-ui";
 import type { PublicOffer } from "@/modules/catalog/catalog.service";
 import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
 import { addToCartAction, buyNowAction } from "@/app/(storefront)/carrinho/actions";
@@ -31,7 +33,7 @@ type Props = {
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço reservado na caixa de compra, logo abaixo do frete: selo "Retirada expressa em SP" do plano #205 (hoje vazio) */
   shippingBadge?: React.ReactNode;
-  /** Arq 51: parceiro do link (cookie válido, parceiro ativo) — só a linha informativa abaixo do preço; o preço principal não muda. PR 2: texto e logo do painel */
+  /** parceiro do link (cookie válido, parceiro ativo, sem cupom no lugar): preço cortado + valor da parceria + selo (Arq 49, §17); null = preço cheio */
   partner?: ProductPartner | null;
 };
 
@@ -51,6 +53,16 @@ const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
  * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
  * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
  */
+/** Com o preço da parceria a barra do celular pode passar da altura de sempre (tela estreita): ela informa a própria altura, e o WhatsApp e o aviso
+ *  de estatística sobem com ela (globals.css). Sem o link não é usada, e vale o 5.75rem de sempre. */
+function reportBarHeight(el: HTMLDivElement | null) {
+  if (!el || typeof ResizeObserver === "undefined") return;
+  const root = document.documentElement;
+  const tell = () => { const safeArea = Math.max(0, parseFloat(getComputedStyle(el).paddingBottom) - 12); if (el.offsetHeight) root.style.setProperty("--st-buybar-h", `max(5.75rem, ${Math.ceil(el.offsetHeight - safeArea + 10)}px)`); };
+  const ro = new ResizeObserver(tell); ro.observe(el); tell();
+  return () => { ro.disconnect(); root.style.removeProperty("--st-buybar-h"); };
+}
+
 export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false, askHref, freeShipping, shippingBadge, pickupBadge, partner = null }: Props) {
   const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
   const [offerId, setOfferId] = useState(start0?.id ?? "");
@@ -130,7 +142,16 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const offerStatus = publicOfferAvailabilityLabels[offer.availability] ?? availabilityLabel;
   const shown = price ? (qty > 1 ? price.lineTotalCents : price.unitPriceCents) : null;
   const save = price?.onSale ? savingsPercent(price.unitPriceCents, price.regularPriceCents) : null;
-  const unitRef = price ? perUnitLabel(price.unitPriceCents, offer.packQty, baseUnit) : null;
+  // Arq 49: o preço da parceria sai da função única, sobre o TOTAL da quantidade; "por pacote" e "por unidade" saem desse total
+  const deal = partner && !demo ? partnerPrice(shown, partner.percent) : null;
+  // r252 P-2: a quantidade muda na hora e o preço só depois da resposta; divide-se pela quantidade DO PREÇO mostrado, nunca pela recém-digitada
+  const pricedQty = price && shown != null && price.unitPriceCents > 0 ? Math.max(1, Math.round(shown / price.unitPriceCents)) : qty;
+  const unitRef = price ? perUnitLabel(deal ? deal.finalCents / pricedQty : price.unitPriceCents, offer.packQty, baseUnit) : null;
+  const partnerText = partner && deal ? (partner.text
+    ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(deal.finalCents), economia: formatBRL(deal.discountCents) }} />
+    : <>Preço com a parceria {partner.name} ({partner.percent}%)</>) : null;
+  /** nas barras fixas: o selo pequeno e o texto curto; na do celular, estreita, só o nome ao lado da logo (sem logo, o selo já é o nome); o leitor de tela ouve a frase inteira */
+  const barNote = (narrow: boolean) => partner && deal ? <span className="flex min-w-0 items-center gap-1.5 text-xs text-green-800 dark:text-green-300">{partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} symbol decorative className="shrink-0" />}{narrow && partner.seal ? <><span className="sr-only">com a parceria {partner.name}</span>{partner.logo && <b className="truncate font-semibold" aria-hidden>{partner.name}</b>}</> : <span className="truncate">com a parceria {partner.name}</span>}</span> : null;
   const quoteHref = demo ? "/orcamento" : `/orcamento?produto=${offer.id}`;
   const waHref = whatsappUrl ? `${whatsappUrl}?text=${encodeURIComponent(`Olá! Tenho interesse em ${productName} (${offer.label}).`)}` : null;
   const priceCaption = isPack ? (qty > 1 ? `Total de ${qty} pacotes de ${offer.label}` : `Preço do pacote de ${offer.label}`) : qty > 1 ? `Total de ${qty} ${baseUnit.many}` : "Preço";
@@ -142,21 +163,22 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       <p className="text-sm text-st-muted">{demo || !offer.price ? "Preço" : priceCaption}</p>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {demo ? <span className="text-[2.1rem] font-semibold leading-none tracking-tight text-st-muted sm:text-[2.4rem]">Preço a definir</span>
+          : deal ? <PartnerPriceTag price={deal} size="hero" />
           : shown != null ? <span className="text-[2.4rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2.6rem]">{formatBRL(shown)}</span>
           : <span className="text-[2.1rem] font-semibold leading-none tracking-tight sm:text-[2.5rem]">Sob consulta</span>}
-        {price?.onSale && <span className="text-base text-st-muted line-through tabular-nums">{formatBRL(qty > 1 ? price.regularPriceCents * qty : price.regularPriceCents)}</span>}
-        {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g-ui)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">−{save}%</span>}
+        {/* com a parceria, o riscado é o preço sem ela; o "de" da promoção some (nunca dois riscados) */}
+        {price?.onSale && !deal && <span className="text-base text-st-muted line-through tabular-nums">{formatBRL(qty > 1 ? price.regularPriceCents * qty : price.regularPriceCents)}</span>}
+        {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g-ui)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">{deal ? "Promoção " : ""}−{save}%</span>}
         {pricing && <Loader2 className="h-5 w-5 animate-spin text-st-muted" aria-label="Atualizando preço" />}
       </div>
       <p className="mt-2 text-sm text-st-muted">
-        {[price && qty > 1 && isPack ? `${formatBRL(price.unitPriceCents)} por pacote` : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
+        {[price && qty > 1 && isPack ? (deal ? eachText(deal.finalCents, pricedQty, "pacote") : `${formatBRL(price.unitPriceCents)} por pacote`) : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
       </p>
-      {/* Arq 51 (LINK_PARCEIRO.md §4): estimativa com o MESMO `percentOf` do motor, sobre o preço mostrado; o desconto de verdade é do carrinho (servidor) */}
-      {partner && !demo && shown != null && <p className="mt-2 inline-flex max-w-full items-center gap-2 rounded-xl bg-green-50 px-3 py-1.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200" data-testid="preco-parceiro">
-        {partner.logo && <PartnerLogo logo={partner.logo} name={partner.name} fallback={null} />}
-        <span className="min-w-0 tabular-nums">{partner.text
-          ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(shown - percentOf(shown, partner.percent)), economia: formatBRL(percentOf(shown, partner.percent)) }} />
-          : <>Com seu desconto {partner.name}: <b>{formatBRL(shown - percentOf(shown, partner.percent))}</b> no carrinho</>}</span></p>}
+      {/* selo A + texto do painel + economia (Arq 49): a mesma conta do carrinho; o desconto de verdade é do servidor */}
+      {partner && deal && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-testid="preco-parceiro">
+        {partner.seal && <PartnershipSeal name={partner.name} logo={partner.logo ?? null} />}
+        <span className="min-w-0 tabular-nums">{partnerText}</span>
+        <SavingsBadge cents={deal.discountCents} /></div>}
       {priceError && <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{priceError}</p>}
     </div>
 
@@ -165,7 +187,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
       <legend id={ids.group} className="mb-3 text-sm font-semibold">Escolha o pack</legend>
       {/* celular: lista (uma linha por pack, preço à direita); coluna com 28rem ou mais (@md, largura do bloco e não da tela): cartões em 3 colunas */}
       <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-1 gap-2 @md:grid-cols-3 @md:gap-2.5">
-        {offers.map((o) => { const on = o.id === offerId; const per = o.price ? perUnitLabel(o.price.unitPriceCents, o.packQty, baseUnit) : null;
+        {offers.map((o) => { const on = o.id === offerId; const od = partner && !demo ? partnerPrice(o.price?.unitPriceCents, partner.percent) : null;
+          const per = o.price ? perUnitLabel(od?.finalCents ?? o.price.unitPriceCents, o.packQty, baseUnit) : null;
           const out = o.availability === "out_of_stock";
           return (<label key={o.id} className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl @md:min-h-[5.25rem] @md:flex-col @md:items-stretch @md:justify-center @md:gap-0 border px-4 py-3 @md:px-3.5 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
             {/* rádio nativo invisível cobrindo o cartão: clique/toque em qualquer ponto, teclado (setas) e leitor de tela */}
@@ -173,7 +196,7 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
             {/* celular estreito: o rótulo pode quebrar ("10.000 / unidades") em vez de encostar no círculo de seleção */}
             <span className="min-w-0 text-[0.95rem] font-semibold leading-tight @md:pr-6">{o.label}</span>
             <span className="ml-auto flex flex-col items-end pr-7 text-right @md:ml-0 @md:items-start @md:pr-0 @md:text-left">
-            <span className="mt-1 text-sm tabular-nums text-st-muted">{demo ? "Preço a definir" : o.price ? formatBRL(o.price.unitPriceCents) : "Sob consulta"}</span>
+            <span className="mt-1 text-sm tabular-nums text-st-muted">{demo ? "Preço a definir" : od ? <PartnerPriceTag price={od} size="option" /> : o.price ? formatBRL(o.price.unitPriceCents) : "Sob consulta"}</span>
             {out ? <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Indisponível no momento</span> : per && <span className="text-xs text-st-muted">{per}</span>}</span>
             <span aria-hidden className={`absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 @md:top-3 @md:translate-y-0 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
           </label>); })}
@@ -270,15 +293,15 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
 
     {/* ===== Versão compacta (computador/tablet, só quando a caixa inteira não cabe na tela e já saiu dela; StickyBox) ===== */}
     {canBuy && compactSlot && compactShown && createPortal(
-      <CompactBuyBar name={productName} priceText={shown != null ? formatBRL(shown) : ""} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
+      <CompactBuyBar name={productName} priceText={deal ? <PartnerPriceTag price={deal} size="compact" /> : shown != null ? formatBRL(shown) : ""} note={barNote(false)} choiceText={`${qty} ${quantityNoun(qty, offer.packQty, baseUnit)}${isPack ? ` de ${offer.label}` : ""}`}
         buying={buying} adding={adding} busy={busy} buyAction={buyAction} onBuyClick={() => setLastAction("buy")} onAddClick={() => setLastAction("add")} onChange={goToChoice}
         addedOk={lastAction === "add" && !!cart.ok} error={shownError} onHeight={reportHeight} />, compactSlot)}
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
-    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+    {canBuy && ctaPos !== "visible" && <div ref={deal ? reportBarHeight : undefined} className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
-          <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>
+          <p className="text-lg font-semibold leading-tight tabular-nums">{deal ? <PartnerPriceTag price={deal} size="bar" /> : shown != null ? formatBRL(shown) : ""}</p>{barNote(true)}</div>
         {ctaPos === "below"
           ? <button type="button" onClick={goToBuy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{offers.length > 1 ? "Escolher e comprar" : "Comprar"}</button>
           : <button type="submit" form="form-carrinho" onClick={() => setLastAction("add")} disabled={busy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>}

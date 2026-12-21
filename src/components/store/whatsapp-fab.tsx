@@ -30,11 +30,12 @@ export function WhatsAppFab({ href, bulkHref }: { href: string; bulkHref?: strin
   const [noteOpen, setNoteOpen] = useState(true);
   useEffect(() => { try { if (sessionStorage.getItem(NOTE_STORAGE_KEY) === "closed") setNoteOpen(false); } catch { /* sem armazenamento: o balão segue aberto */ } }, []);
   if (fabHiddenOn(path)) return null;
+  const onProduct = noteHiddenOn(path);
   const closeNote = () => { setNoteOpen(false); try { sessionStorage.setItem(NOTE_STORAGE_KEY, "closed"); } catch { /* ignora */ } };
   // `st-wa`: no celular, sobe acima da faixa de estatística e da barra de compra fixa do produto (globals.css, lote L1); `st-wa-note` acompanha.
   // Redondo, só com o ícone; o nome "Falar no WhatsApp" vai para o leitor de tela. Verde #0d7f3f: ícone branco 5,1:1 e ≥ 3:1 nos dois fundos.
   return (<>
-    {bulkHref && noteOpen && !noteHiddenOn(path) && <aside aria-label="Atalho de compra em grande volume" data-testid="balao-quantidade"
+    {bulkHref && noteOpen && !onProduct && <aside aria-label="Atalho de compra em grande volume" data-testid="balao-quantidade"
       className="st-wa-note st-rgb-border [--st-rgb-fill:var(--st-surface)] fixed bottom-5 right-[4.75rem] z-30 flex h-14 max-w-[min(15rem,calc(100vw-6.5rem))] items-center rounded-2xl text-st-ink shadow-lg">
       <a href={bulkHref} target="_blank" rel="noopener noreferrer" className="flex h-full min-w-0 items-center rounded-2xl py-1.5 pl-3.5 pr-3 text-left text-[0.8125rem] leading-tight">
         <span><strong className="block font-semibold">{BULK.title}</strong><span className="text-st-muted">{BULK.noteText}</span></span></a>
@@ -45,7 +46,8 @@ export function WhatsAppFab({ href, bulkHref }: { href: string; bulkHref?: strin
         <X className="h-3.5 w-3.5" aria-hidden /></button>
     </aside>}
     <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp" title="Falar no WhatsApp"
-      className="st-wa fixed bottom-5 right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#0d7f3f] text-white shadow-lg transition-transform hover:-translate-y-0.5">
+      // Arq 49 (dono, 21/12): na página do produto, no computador, o botão vai para o canto ESQUERDO: à direita ele encostava na caixa de compra. `st-wa-left`: sobe acima do aviso de estatística/cookies, que é um cartão no mesmo canto (globals.css; r252 P-1)
+      className={`st-wa fixed bottom-5 right-5 ${onProduct ? "st-wa-left md:left-5 md:right-auto" : ""} z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#0d7f3f] text-white shadow-lg transition-transform hover:-translate-y-0.5`}>
       <WhatsAppIcon className="h-7 w-7" /></a>
   </>);
 }

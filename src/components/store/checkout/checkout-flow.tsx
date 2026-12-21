@@ -9,6 +9,8 @@ import type { CartLine } from "@/modules/cart/cart.service";
 import type { CheckoutReview } from "@/modules/checkout/checkout.service";
 import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type CheckoutState, type ShippingOptionView } from "@/app/(storefront)/checkout/actions";
 import { formatBRL } from "@/lib/money";
+import { eachText, partnerLines } from "@/modules/partners/partner-price";
+import { PartnerPriceTag } from "@/components/store/partner/partner-price-tag";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { CouponBox } from "@/components/store/coupon-box";
@@ -256,14 +258,17 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const couponProblem = review ? review.couponProblem : initial.couponProblem;
   const partner = review ? review.partner : initial.partner;
   const discountLabel = discountRowLabel(couponNow);
+  // Arq 49 (LINK_PARCEIRO.md §17): o desconto que o servidor deu, repartido pelas linhas (a soma é o total dos produtos)
+  const deals = partnerLines(lines.map((l) => l.lineTotalCents), { partnerDiscount: !!couponNow?.partner && !!partner?.positions.checkout, discountCents: discount });
+  const linePrice = (l: CartLine, i: number) => { const d = deals[i]; return d ? <PartnerPriceTag price={d} size="line" /> : l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"; };
   const partnerSavings = couponNow?.partner && partner?.positions.checkout ? discount : 0;
   const couponBox = (<CouponBox applied={coupon} problem={couponProblem} onChanged={onCouponChanged} onBusyChange={onCouponBusy} disabled={submitting} />);
   const summary = (<div className="text-sm">
-    <ul className="grid gap-3">{lines.map((l) => (<li key={l.offerId} className="flex justify-between gap-3">
+    <ul className="grid gap-3">{lines.map((l, i) => (<li key={l.offerId} className="flex justify-between gap-3">
       <span className="min-w-0"><span className="block font-medium leading-snug">{l.productName}</span>
         <span className="block text-xs text-st-muted">{compactLine(l)}</span>
         {changed.includes(l.offerId) && <span className="mt-0.5 block text-xs font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
-      <span className="shrink-0 tabular-nums">{l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"}</span></li>))}</ul>
+      <span className="shrink-0 text-right tabular-nums">{linePrice(l, i)}</span></li>))}</ul>
     <div className="mt-4 border-t border-st-line pt-3">{couponBox}</div>
     <Values subtotal={subtotal} discount={discount} discountLabel={discountLabel} shipping={review?.shipping ?? (selected ? { ...selected } : null)} total={review?.totalCents ?? null} loading={reviewing} />
     <SavingsBadge cents={partnerSavings} className="mt-3" />
@@ -443,11 +448,11 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <StepHead refEl={headRef} title="Revise seu pedido" hint="Confira tudo antes de finalizar. Os valores abaixo foram calculados agora pela loja." />
         <dl className="grid gap-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
           <ReviewBlock title="Produtos" edit={{ href: "/carrinho" }}>
-            <ul className="grid gap-2">{lines.map((l) => (<li key={l.offerId} className="flex justify-between gap-3">
+            <ul className="grid gap-2">{lines.map((l, i) => (<li key={l.offerId} className="flex justify-between gap-3">
               <span className="min-w-0"><span className="block font-medium">{l.productName}</span><span className="block text-st-muted">{compactLine(l)}</span>
-                {isPack(l) && l.unitPriceCents != null && l.quantity > 1 && <span className="block text-st-muted">{formatBRL(l.unitPriceCents)} por pacote</span>}
+                {isPack(l) && l.unitPriceCents != null && l.quantity > 1 && <span className="block text-st-muted">{deals[i] ? eachText(deals[i]!.finalCents, l.quantity, "pacote") : `${formatBRL(l.unitPriceCents)} por pacote`}</span>}
                 {changed.includes(l.offerId) && <span className="block font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
-              <span className="shrink-0 tabular-nums">{l.unitPriceCents != null ? formatBRL(l.unitPriceCents * l.quantity) : "—"}</span></li>))}</ul>
+              <span className="shrink-0 text-right tabular-nums">{linePrice(l, i)}</span></li>))}</ul>
           </ReviewBlock>
           <ReviewBlock title="Entrega" edit={{ onClick: () => go(2) }}>
             {review?.shipping ? (() => { const s = review.shipping; const prazo = deliveryPromise(s.dispatchDays, s.etaDays, s.estimated, s.id.startsWith("pickup:"));

@@ -6,28 +6,32 @@
 import { photoVariants } from "@config/photo-variants";
 import { partnersConfig } from "@config/partners";
 import { localPartnerLogoRel } from "@/modules/photo-variants/photo-url";
-import { effectiveTemplate } from "./partner-text";
+import { TOPO_WITHOUT_PRICES, effectiveTemplate } from "./partner-text";
 import { TEXT_COLORS, presetOf, type BannerColor, type TextTone } from "./partner-color";
-import { PARTNER_POSITIONS, type LogoOptions, type LogoPlate, type LogoSpot, type PartnerLogo, type PartnerPosition, type PartnerTexts } from "./partner-display";
+import { PARTNER_POSITIONS, type LogoOptions, type LogoPlate, type LogoSpot, type PartnerLogo, type PartnerPosition, type PartnerPositions, type PartnerTexts } from "./partner-display";
 
-export type LookLogo = { src: string; srcSet: string | null; plate: LogoPlate; show: Record<LogoSpot, boolean> };
-export type PartnerLook = { untilLabel: string; texts: { topo: string; produto: string; carrinho: string; checkout: string }; color: BannerColor | null; logo: LookLogo | null };
+export type LookLogo = { src: string; srcSet: string | null; plate: LogoPlate };
+export type PartnerLook = { untilLabel: string; texts: { topo: string; cartoes: string; produto: string; carrinho: string; checkout: string }; color: BannerColor | null; logo: LookLogo | null;
+  /** onde o selo da parceria aparece (PR 3, §17); vale também sem logo enviada (o selo mostra o nome) */
+  seal: Record<LogoSpot, boolean> };
 
 /** Logo → o que a tela usa: o original no `src` (reserva) e a versão leve no `srcSet` (só no armazenamento local; S3/CDN = só o original). */
 export function lookLogo(logo: PartnerLogo | null, o: LogoOptions): LookLogo | null {
   if (!logo) return null;
   const rel = photoVariants.enabled ? localPartnerLogoRel(logo.url) : null;
   const w = partnersConfig.logoVariantWidth;
-  return { src: logo.url, srcSet: rel ? `/fotos/${photoVariants.version}/${w}/${rel} ${w}w` : null, plate: o.plate, show: { ...o.show } };
+  return { src: logo.url, srcSet: rel ? `/fotos/${photoVariants.version}/${w}/${rel} ${w}w` : null, plate: o.plate };
 }
 
-export function partnerLook(d: { texts: PartnerTexts; color: BannerColor | null; logo: PartnerLogo | null; logoOptions: LogoOptions }, untilLabel: string): PartnerLook {
+export function partnerLook(d: { texts: PartnerTexts; color: BannerColor | null; logo: PartnerLogo | null; logoOptions: LogoOptions; positions?: PartnerPositions }, untilLabel: string): PartnerLook {
+  const pricesOff = !!d.positions && !(d.positions.cartoes && d.positions.produto);
   return {
     untilLabel,
-    texts: { topo: effectiveTemplate("topo", d.texts.topo), produto: effectiveTemplate("produto", d.texts.produto),
+    texts: { topo: !d.texts.topo && pricesOff ? TOPO_WITHOUT_PRICES : effectiveTemplate("topo", d.texts.topo), cartoes: effectiveTemplate("cartoes", d.texts.cartoes), produto: effectiveTemplate("produto", d.texts.produto),
       carrinho: effectiveTemplate("carrinho", d.texts.carrinho), checkout: effectiveTemplate("checkout", d.texts.checkout) },
     color: d.color,
     logo: lookLogo(d.logo, d.logoOptions),
+    seal: { ...d.logoOptions.show },
   };
 }
 

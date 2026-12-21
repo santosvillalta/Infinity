@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { DISPLAY_FORM_FIELDS, displayFromForm, displaySnapshot, storedDisplay, type DisplayDraft } from "./partner-display";
+import { partnerLines, type PartnerPrice } from "./partner-price";
 import { effectiveTemplate, templateText } from "./partner-text";
 import { spLocalToDate } from "@/modules/coupons/coupon-rules";
 import { createHash } from "node:crypto";
@@ -66,6 +67,11 @@ export function orderDiscountLabel(o: { partnerDiscount?: boolean | null; partne
     return d.positions[where] ? templateText(effectiveTemplate(where, d.texts[where]), { parceiro: o.partnerName }) || "Desconto" : "Desconto";
   }
   return o.couponCode ? `Desconto (cupom ${o.couponCode})` : "Desconto";
+}
+
+/** As linhas de um pedido com a parceria (PR 3, §17), só com os valores GRAVADOS nele: reparte o desconto do pedido, nunca o % de hoje. */
+export function orderPartnerLines(o: { partnerDiscount?: boolean | null; partnerName?: string | null; discountCents: number; partner?: { display: unknown } | null }, lineTotals: readonly number[]): (PartnerPrice | null)[] {
+  return partnerLines(lineTotals, { partnerDiscount: !!o.partnerDiscount && !!o.partnerName && storedDisplay(o.partner?.display).positions.pedido, discountCents: o.discountCents });
 }
 
 /**

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { discountRowLabel, partnerForProduct, partnerNoteText } from "../partner-ui";
+import { discountRowLabel, partnerForPrice, partnerNoteText } from "../partner-ui";
 import { partnerLook } from "@/modules/partners/partner-look";
 import { storedDisplay } from "@/modules/partners/partner-display";
 import { PartnerWelcome } from "../partner-welcome";
@@ -42,15 +42,22 @@ describe("r250: o aviso não promete o que o checkout desmente", () => {
     expect(faixa("FRETEZERO", true)).not.toMatch(/economiza mais/);
     expect(faixa("FRETEZERO", true)).toContain("checkout");
     expect(faixa("FRETEZERO", false)).toMatch(/economiza mais com ele/);
+    // PR 3: com um cupom no lugar os preços voltam ao cheio — a faixa não pode dizer que eles já aparecem com o desconto
+    for (const s of [true, false]) { expect(faixa("FRETEZERO", s)).not.toMatch(/já aparecem/); expect(faixa("FRETEZERO", s)).toContain("Bem-vindo, cliente RGBTech!"); }
+    expect(faixa(null, false)).toMatch(/já aparecem com o desconto/);
   });
   it("B-2: a página do produto só promete o preço do parceiro quando nenhum cupom digitado está no lugar", () => {
-    const positions = { topo: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };
+    const positions = { topo: true, cartoes: true, produto: true, carrinho: true, checkout: true, email: true, pedido: true };
     const p = { name: "RGBTech", percent: 10, positions };
-    expect(partnerForProduct(p, null)).toEqual({ name: "RGBTech", percent: 10 });
-    expect(partnerForProduct(p, { overriddenBy: null })).toEqual({ name: "RGBTech", percent: 10 });
-    expect(partnerForProduct(p, { overriddenBy: "CINCO" })).toBeNull();
-    expect(partnerForProduct({ ...p, positions: { ...positions, produto: false } }, null)).toBeNull();
-    expect(partnerForProduct(null, null)).toBeNull();
+    expect(partnerForPrice("produto", p, null)).toEqual({ name: "RGBTech", percent: 10 });
+    expect(partnerForPrice("produto", p, { overriddenBy: null })).toEqual({ name: "RGBTech", percent: 10 });
+    expect(partnerForPrice("produto", p, { overriddenBy: "CINCO" })).toBeNull();
+    expect(partnerForPrice("produto", { ...p, positions: { ...positions, produto: false } }, null)).toBeNull();
+    // PR 3: os cartões seguem a MESMA regra, com a posição deles
+    expect(partnerForPrice("cartoes", { ...p, positions: { ...positions, produto: false } }, null)).toEqual({ name: "RGBTech", percent: 10 });
+    expect(partnerForPrice("cartoes", { ...p, positions: { ...positions, cartoes: false } }, null)).toBeNull();
+    expect(partnerForPrice("cartoes", p, { overriddenBy: "CINCO" })).toBeNull();
+    expect(partnerForPrice("produto", null, null)).toBeNull();
   });
   it("B-9: um botão só, e o aria-controls aponta para um id que existe (o foco é provado no E2E)", () => {
     const html = faixa(null, false);

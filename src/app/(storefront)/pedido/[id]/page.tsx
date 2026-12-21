@@ -9,7 +9,8 @@ import { ArrowRight, CheckCircle2, Clock, Mail, UserRound } from "lucide-react";
 import { currentCustomer } from "@/lib/customer-session";
 import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
-import { orderDiscountLabel } from "@/modules/partners/partner-rules";
+import { PartnerPriceTag } from "@/components/store/partner/partner-price-tag";
+import { orderDiscountLabel, orderPartnerLines } from "@/modules/partners/partner-rules";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { getPublicPaymentState, directChargeReady } from "@/modules/payments/payments.service";
 import { PaymentBox } from "@/components/store/payment-box";
@@ -90,10 +91,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
     <section aria-labelledby="itens-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
       <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>
-      <ul className="grid gap-2.5">{order.items.map((i, n) => (<li key={n} className="flex justify-between gap-3">
+      <ul className="grid gap-2.5">{order.items.map((i, n) => { const deal = orderPartnerLines(order, order.items.map((x) => x.totalCents))[n]; return (<li key={n} className="flex justify-between gap-3">
         <span className="min-w-0"><span className="block font-medium">{i.nameSnapshot}</span>
           <span className="block text-st-muted">{i.packQtySnapshot > 1 ? `${i.quantity} ${i.quantity === 1 ? "pacote" : "pacotes"} de ${i.offerLabelSnapshot} · ${(i.quantity * i.packQtySnapshot).toLocaleString("pt-BR")} unidades` : `${i.quantity} ${i.quantity === 1 ? "unidade" : "unidades"}`}</span></span>
-        <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
+        <span className="shrink-0 text-right tabular-nums">{deal ? <PartnerPriceTag price={deal} size="line" /> : formatBRL(i.totalCents)}</span></li>); })}</ul>
       <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4">
         <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(order.subtotalCents)}</dd></div>
         {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>{orderDiscountLabel(order)}</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}

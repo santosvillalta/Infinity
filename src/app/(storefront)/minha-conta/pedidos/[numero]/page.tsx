@@ -16,6 +16,8 @@ import { ItemThumb } from "@/components/store/account/item-thumb";
 import { openCaseForOrder } from "@/modules/support/support.service";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
+import { eachText } from "@/modules/partners/partner-price";
+import { PartnerPriceTag } from "@/components/store/partner/partner-price-tag";
 import { pickupAddressForOrder, pickupCardForOrder } from "@/modules/pickup-express";
 import { PickupAddressCard, PickupExpressCard } from "@/components/store/pickup-express/pickup-express-card";
 
@@ -111,8 +113,8 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
         <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex items-center justify-between gap-3 text-sm">
           <ItemThumb thumb={i.thumb} size="md" />
           <span className="min-w-0 flex-1"><span className="block font-medium">{i.name}</span><span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span>
-            {i.quantity > 1 && <span className="block text-xs text-st-muted">{formatBRL(i.unitPriceCents)} por {i.packQty > 1 ? "pacote" : "unidade"}</span>}</span>
-          <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
+            {i.quantity > 1 && <span className="block text-xs text-st-muted">{i.partnerPrice ? eachText(i.partnerPrice.finalCents, i.quantity, i.packQty > 1 ? "pacote" : "unidade") : <>{formatBRL(i.unitPriceCents)} por {i.packQty > 1 ? "pacote" : "unidade"}</>}</span>}</span>
+          <span className="shrink-0 text-right tabular-nums">{i.partnerPrice ? <PartnerPriceTag price={i.partnerPrice} size="line" /> : formatBRL(i.totalCents)}</span></li>))}</ul>
         <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4 text-sm">
           <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(v.subtotalCents)}</dd></div>
           {v.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>{v.discountLabel}</dt><dd className="tabular-nums">−{formatBRL(v.discountCents)}</dd></div>}

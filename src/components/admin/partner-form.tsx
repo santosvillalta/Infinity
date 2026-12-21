@@ -59,7 +59,7 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl,
 
     <fieldset className="grid gap-2 rounded-xl border border-ad-line-strong p-3">
       <legend className="px-1 text-sm font-medium">Onde o desconto aparece para o cliente</legend>
-      <p className="text-xs text-ad-muted">Desligar uma posição só esconde o aviso daquele lugar. O valor do desconto e o total continuam aparecendo no carrinho, no checkout e no pedido.</p>
+      <p className="text-xs text-ad-muted">Nos cartões, na página do produto, no carrinho e no checkout, a posição liga o preço cortado com o valor da parceria. Para os valores não se contradizerem, deixe as quatro ligadas ou desligadas juntas. Desligar uma posição só esconde o aviso daquele lugar. O valor do desconto e o total continuam aparecendo no carrinho, no checkout e no pedido.</p>
       <div className="grid gap-2 sm:grid-cols-2">{PARTNER_POSITIONS.map((pos) => (
         <label key={pos} className="flex min-h-11 items-center gap-3 rounded-lg border border-ad-line px-3 text-sm">
           <input type="checkbox" name={`pos_${pos}`} checked={v.positions[pos]} onChange={(e) => setV((o) => ({ ...o, positions: { ...o.positions, [pos]: e.target.checked } }))}

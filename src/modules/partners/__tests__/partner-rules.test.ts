@@ -17,9 +17,9 @@ describe("formulário do parceiro", () => {
   it("o caso da RGBTech passa e vira o rascunho esperado", () => {
     expect(parsePartnerForm(ok, NOW)).toEqual({ name: "RGBTech", slug: "rgbtech", percent: 10, cookieDays: 7, notifyEnabled: true, notifyEmail: null,
       startsAt: null, endsAt: null, positions: DEFAULT_POSITIONS,
-      // PR 2: sem textos, cor nem caixas da logo no formulário = textos padrão, cor da loja, logo em lugar nenhum
-      texts: { topo: null, produto: null, carrinho: null, checkout: null, email: null, pedido: null }, color: null,
-      logoOptions: { plate: "escura", show: { topo: false, produto: false, carrinho: false } } });
+      // PR 2: sem textos, cor nem caixas da logo no formulário = textos padrão, cor da loja, selo em lugar nenhum
+      texts: { topo: null, cartoes: null, produto: null, carrinho: null, checkout: null, email: null, pedido: null }, color: null,
+      logoOptions: { plate: "escura", show: { topo: false, cartoes: false, produto: false, carrinho: false, checkout: false } } });
   });
   it("teto do %: o mesmo dos cupons; 0, negativo, quebrado e texto são recusados", () => {
     expect(parsePartnerForm({ ...ok, percent: String(C.maxPercent) }, NOW).percent).toBe(C.maxPercent);

@@ -54,12 +54,14 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 ## 4. O que o cliente vê (só com o cookie válido e o parceiro ativo)
 
+> Desde o PR 3 (§17), cartões, produto, carrinho, checkout e página do pedido mostram também o **preço cortado com o valor da parceria** e o
+> **selo** das duas marcas. O §17 vale sobre as frases antigas abaixo.
+
 - **Faixa de boas-vindas** no topo de todas as páginas, no fluxo da página (não é fixa: não cobre cabeçalho, botões nem a caixa de compra
   — #245/#247): "Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos, aplicado automaticamente no carrinho. Válido
-  até DD/MM." Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom vencendo: "Seu cupom X está
+  até DD/MM." (desde o PR 3: "…: os preços já aparecem com o desconto") Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom vencendo: "Seu cupom X está
   valendo no lugar do desconto RGBTech, porque você economiza mais com ele." Texto do cadastro (nome, %, data do cookie).
-- **Página do produto**, abaixo do preço cheio: "Com seu desconto RGBTech: R$ X no carrinho" (estimativa com o MESMO `percentOf` do
-  motor, sobre o preço mostrado). O preço principal, o JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
+- **Página do produto**: preço cheio cortado e o valor da parceria (§17; o PR 1 mostrava uma linha abaixo do preço cheio). O JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
   análise; o robô do Google nunca tem o cookie).
 - **Carrinho e checkout**: linha verde "Desconto parceiro RGBTech (10%) −R$ X" e selo "Você economiza R$ X". A caixa de cupom continua
   (para digitar outro cupom; vale o maior dos dois, e a tela diz qual e por quê — §13).
@@ -91,7 +93,7 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 | Área | Muda? | Como |
 |---|---|---|
-| Preço público, catálogo, feed, JSON-LD, sitemap | **não** | o desconto é de PEDIDO; só carrinho/checkout/pedido/e-mail mostram |
+| Preço público, catálogo, feed, JSON-LD, sitemap | **não** | o desconto é de PEDIDO; quem tem o cookie vê o preço cortado nas telas (§17); o JSON-LD, o feed e o mapa do site ficam com o preço cheio |
 | Carrinho/checkout sem cookie | **não** | `resolveOrderDiscount` com `partner = null` = o comportamento de hoje |
 | Pedido mínimo | **sim (correção)** | o carrinho passa a usar a MESMA conta do pedido (produtos − desconto ≥ mínimo); antes o carrinho deixava seguir e o pedido recusava |
 | Pagamento, estorno, estoque, reserva | **não** | só o total do pedido (já calculado como hoje) vai ao MP; estorno usa os mesmos campos |
@@ -366,3 +368,78 @@ Lidos de novo: a conta do mínimo nos três lugares, a rota da logo, os textos, 
 - Trocar a logo não pede o código do aplicativo: ela não dá desconto. Exige `coupons.write` e fica no histórico.
 - O arquivo da logo é público para quem souber o endereço (como toda foto da loja), mas nenhuma página, feed ou dado para o Google aponta para ele.
 - No celular, a prévia "Computador" é mais larga que a tela e rola para o lado dentro da própria caixa.
+
+## 17. PR 3: preço da parceria e selo no site inteiro (dono, 21/12/2026) — escrito antes do código
+
+O dono pediu "um texto cortando o valor original e substituindo pelo valor com a parceria", "um ícone com um sinal de parceria entre a Infinity e a
+RGBTech com as duas logos" e "o valor tem que estar condizente em todo o site"; aprovou o desenho em 21/12 ("sim, aprovo o preço riscado e O OPÇÃO A").
+**Substitui**, só para quem tem o cookie, as frases do §4 e do §6 que deixavam o preço cheio fora do carrinho. O motor de cupom, o valor cobrado, o
+frete, o pedido mínimo e a marca de origem **não mudam**. Sem migration.
+
+### 17.1 Onde a loja mostra preço de produto (levantado no código antes de mudar)
+
+| Lugar | Arquivo | Com o cookie |
+|---|---|---|
+| Cartões: início, catálogo, categoria, busca, relacionados | `product-tile.tsx` (`TileGrid`) | riscado + valor + selo |
+| Produto: preço grande, por pacote, por unidade | `purchase-panel.tsx` | riscado + valor + selo + economia, sobre o **total da quantidade** |
+| Produto: opções de pack | `purchase-panel.tsx` | riscado + valor |
+| Caixa compacta (computador) e barra do celular | `compact-buy-bar.tsx`, `purchase-panel.tsx` | riscado + valor + selo |
+| Carrinho: linhas | `carrinho/page.tsx` | riscado + valor (rateio) |
+| Checkout: resumo e revisão | `checkout-flow.tsx` | riscado + valor (rateio) |
+| Página do pedido e Minha conta › Pedido | `pedido/[id]`, `minha-conta/pedidos/[numero]` | riscado + valor (rateio dos valores **gravados**) |
+| Totais do carrinho, checkout, barra fixa e pagamento | os mesmos | já saem do motor; não mudam |
+| Sugestões da busca, e-mail do pedido | `search-combobox.tsx`, `notifications.service.ts` | não mostram preço por produto; nada a mudar (o e-mail já tem a linha do desconto) |
+| Frete ("a loja paga até…"), orçamento, reembolso | — | não são preço de produto com desconto; não mudam |
+| JSON-LD, metadados, feed, sitemap | `seo.service.ts`, `feeds/` | **sempre o preço cheio** |
+
+### 17.2 Regras
+
+- **Uma função** (`src/modules/partners/partner-price.ts`, pura): `partnerPrice` usa o MESMO `percentOf` do motor; nenhuma tela faz conta de %.
+- **Centavos (decisão da coordenação):** o motor calcula o % uma vez, sobre o subtotal. No carrinho, checkout e pedido, `splitDiscount` reparte o
+  desconto **já calculado** entre as linhas (os centavos que sobram vão para as maiores frações), e a soma das linhas é sempre o total dos produtos. Com
+  um produto só, a linha é igual à página do produto. Com vários, uma linha pode diferir em **no máximo 1 centavo**.
+- **Quantidade:** o desconto é sobre o total da quantidade. O valor "por pacote" sai desse total e ganha "≈" quando não divide exato.
+- **Promoção:** o % incide no preço promocional. O riscado é o preço que a pessoa pagaria **sem a parceria** (o promocional), e o "de" da promoção
+  some: nunca há dois riscados, e a diferença mostrada é só a da parceria. No produto, a etiqueta passa a dizer "Promoção −X%".
+- **Cupom digitado valendo no lugar, ou frete grátis à espera da entrega:** todas as telas voltam ao preço cheio, sem riscado, e a faixa explica. Quem decide
+  é o carrinho atual, pela mesma `resolveOrderDiscount`.
+- **Sob consulta, exemplo, item fora do total:** sem riscado e sem selo. Parceiro pausado ou vencido: `currentPartner()` é `null`, tudo cheio.
+- **Leitor de tela:** "de R$ X por R$ Y". O selo lê "Infinity em parceria com RGBTech"; nos cartões é decorativo, porque o texto ao lado já diz.
+- **Painel:** posição nova "Preço nos cartões"; "Página do produto" passa a ligar o preço riscado de lá. O selo tem uma caixa por lugar (faixa, cartões,
+  produto, carrinho, checkout). Tudo **ligado por padrão**, então o cadastro de produção funciona sem salvar de novo. Sem logo, o selo mostra o nome.
+
+### 17.3 Impacto e cenários de falha
+
+- **Sem o cookie:** nenhum componente recebe parceiro; HTML, preço, JSON-LD, metadados, feed e sitemap iguais aos de hoje.
+- **Cache:** o desconto é aplicado na renderização da página, depois da leitura do catálogo; não entra em leitura nem chave compartilhada. As páginas da loja
+  são `force-dynamic` (`Cache-Control` privado, sem armazenar). A API de sugestões e a de preço continuam devolvendo só o preço cheio.
+- **Mostrado × cobrado:** o pedido continua conferindo `expected` e recusando se algo mudou. A tela não manda preço com desconto ao servidor.
+- **Página aberta há tempo** (pausa, % ou promoção mudaram): a navegação seguinte lê de novo; o carrinho e o pedido refazem a conta.
+- **Cupom fixo que vence só com o carrinho pequeno:** o cartão decide pelo carrinho atual; ao mudar a quantidade, tudo é relido.
+- **Logo que não carrega:** o selo mostra o nome.
+- **Pedido antigo:** usa o nome e os valores gravados; mudar o % hoje não muda o pedido.
+
+**Rollback:** `infinity-atualizar` para o commit anterior. Sem migration nem dado obrigatório: o código antigo ignora a posição e as caixas novas de
+`display`. Freio imediato, sem servidor: desligar "Preço nos cartões" e "Página do produto" no painel, ou pausar o parceiro.
+
+## 18. Autorrevisão e revisão r252 do PR 3 (Arq 49, 21/12) — a autorrevisão não substitui a revisão independente
+
+**Corrigido depois da r252** (testes escritos antes: falharam no `a209795f`, passam agora — `docs/evidence/arq49-preco-parceria/`)
+- **P-1:** na página do produto, em tablet e computador, o botão do WhatsApp fica acima do aviso de estatística/cookies (mesmo canto).
+- **P-2:** ao mudar a quantidade, "por pacote" e "por unidade" usam a quantidade **do preço mostrado**, não a recém-digitada.
+
+**Pego pelos testes e pelas capturas**
+- Em celular de 320 px, a barra de compra com o preço cortado crescia e encostava no WhatsApp. Com o link, ela informa a própria altura
+  (`--st-buybar-h`); sem o link, vale a altura de sempre.
+- A 20 px, o nome dentro da logo da RGBTech sumia. A logo passou a 28 px nos lugares pequenos e a 32–36 px na faixa; na barra do celular, o nome
+  fica ao lado dela.
+
+**Depois de instalar:** enviar a logo em Painel › Parceiros › RGBTech. Sem ela, o selo mostra o nome.
+
+**Pendências anotadas (não pedem mudança antes de juntar)**
+- P-3: a faixa vem do layout e não é relida ao trocar de página por clique. Se o parceiro for pausado durante a visita, ela só atualiza ao
+  recarregar ou mexer no carrinho; os preços e o pedido já fazem a conta certa.
+- P-4: salvar o formulário entre o #251 e este PR grava "produto" e "carrinho" desligados no selo. Instalar os dois juntos, ou conferir as caixas.
+- P-6: o parceiro é lido do banco algumas vezes por página (só para quem tem o link).
+- P-7: cupom fixo pequeno que vence só naquele carrinho deixa os outros produtos com o preço cheio (promete a menos, nunca a mais).
+- Da r251: N-2 e os comentários antigos da N-6.

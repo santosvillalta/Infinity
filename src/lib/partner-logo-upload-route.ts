@@ -12,7 +12,7 @@ import { guardPanelUpload, isUploadFile, panelJson as json } from "@/lib/panel-u
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setPartnerLogo } from "@/modules/partners/partners-admin.service";
 import { getFileStorage } from "@/modules/storage/storage.service";
-import { InvalidImageError, sanitizeImage } from "@/modules/quotes/image-sanitize";
+import { ImageTooLargeError, InvalidImageError, sanitizeImage } from "@/modules/quotes/image-sanitize";
 import { partnersConfig as P } from "@config/partners";
 
 /** envios por pessoa do painel: a logo muda raramente */
@@ -36,11 +36,12 @@ export async function handlePartnerLogoUpload(req: Request, user: SessionUser, p
   const file = files[0];
   if (file.size > P.logoMaxBytes) return json(413, { error: TOO_BIG });
   try {
-    const img = sanitizeImage(Buffer.from(await file.arrayBuffer()));
+    const img = sanitizeImage(Buffer.from(await file.arrayBuffer()), { maxSide: P.logoMaxSidePx });
     const { url } = await getFileStorage().put(`partners/${partnerId}/${crypto.randomUUID()}.${img.ext}`, img.data, img.type);
     await setPartnerLogo(user, partnerId, { url });
     return json(200, { ok: true });
   } catch (e) {
+    if (e instanceof ImageTooLargeError) return json(400, { error: `${e.message} Diminua a imagem e envie de novo.` });
     if (e instanceof InvalidImageError) return json(400, { error: `A logo precisa ser PNG, JPEG ou WebP (SVG não é aceito). ${e.message}` });
     console.error("[parceiro:logo]", (e as Error).name);                       // sem conteúdo, nome de arquivo nem caminho
     return json(500, { error: "Não foi possível enviar agora. Tente de novo em instantes." });

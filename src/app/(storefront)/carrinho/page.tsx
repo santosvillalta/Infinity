@@ -17,6 +17,8 @@ import { SafeImg } from "@/components/store/safe-img";
 import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { storeContact } from "@/modules/settings/store-contact";
 import { currentPartner } from "@/modules/partners/partner.session";
+import { eachText, partnerLines, type PartnerPrice } from "@/modules/partners/partner-price";
+import { PartnerPriceTag } from "@/components/store/partner/partner-price-tag";
 import { PartnerNote, SavingsBadge, discountRowLabel } from "@/components/store/partner/partner-ui";
 
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
@@ -38,7 +40,9 @@ export default async function CartPage() {
   const { whatsappUrl } = await storeContact();   // só o número da loja (configuração do painel) para o aviso de compra em quantidade
 
   const blocked = cart.problems.length > 0;
-  const belowMin = cart.belowMinOrder;   // a MESMA conta do pedido (produtos − desconto)
+  const belowMin = cart.belowMinOrder;   // a MESMA conta do pedido (`order-minimum.ts`: o desconto do parceiro não conta)
+  // Arq 49 (§17): o desconto que o motor JÁ deu, repartido pelas linhas — a soma delas é sempre o total dos produtos
+  const deals = partnerLines(cart.lines.map((l) => l.lineTotalCents), { partnerDiscount: !!cart.coupon?.partner && !!cart.partner?.positions.carrinho, discountCents: cart.discountCents });
   return (<div className="pb-24 lg:pb-0">
     <TrackEvent type="cart_view" />
     <header className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
@@ -48,7 +52,7 @@ export default async function CartPage() {
 
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
       <section aria-label="Itens do carrinho" className="min-w-0">
-        <ul className="grid gap-3">{cart.lines.map((l) => <CartItem key={`${l.offerId}:${l.quantity}`} line={l} />)}</ul>
+        <ul className="grid gap-3">{cart.lines.map((l, i) => <CartItem key={`${l.offerId}:${l.quantity}`} line={l} deal={deals[i]} />)}</ul>
         <Link href="/c" className="mt-5 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
         {/* compra em quantidade (06/12/2026): na coluna dos itens, FORA do resumo fixo — não fica entre o cliente e o botão do checkout */}
         <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} quoteHref="/orcamento" className="mt-5" />
@@ -85,7 +89,7 @@ export default async function CartPage() {
   </div>);
 }
 
-function CartItem({ line: l }: { line: CartLine }) {
+function CartItem({ line: l, deal }: { line: CartLine; deal: PartnerPrice | null }) {
   const pack = isPack(l);
   const shownTotal = l.unitPriceCents != null ? l.unitPriceCents * l.quantity : null;
   const suggestion = l.problems.find((p) => p.suggestedQuantity != null)?.suggestedQuantity ?? null;
@@ -110,7 +114,10 @@ function CartItem({ line: l }: { line: CartLine }) {
       <div className="col-span-2 flex items-baseline justify-between gap-3 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:block sm:text-right">
         <span className="text-sm text-st-muted sm:hidden">Subtotal</span>
         <div>
-          {shownTotal != null ? <>
+          {deal ? <>
+            <p><PartnerPriceTag price={deal} size="line" className="text-lg" /></p>
+            {l.quantity > 1 && <p className="text-xs text-st-muted tabular-nums">{eachText(deal.finalCents, l.quantity, pack ? "pacote" : l.baseUnit.one)}</p>}
+          </> : shownTotal != null ? <>
             <p className={`text-lg font-semibold tabular-nums ${l.purchasable ? "" : "text-st-muted"}`}>{formatBRL(shownTotal)}</p>
             {l.onSale && l.regularUnitPriceCents && <p className="text-xs text-st-muted line-through tabular-nums">{formatBRL(l.regularUnitPriceCents * l.quantity)}</p>}
             {l.quantity > 1 && <p className="text-xs text-st-muted tabular-nums">{unitPriceText(l)}</p>}

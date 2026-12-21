@@ -59,8 +59,8 @@ describe("empilhamento no celular (globals.css)", () => {
     expect(css).toMatch(/\.store:has\(\.st-stats\) \.st-wa \{ bottom: calc\(var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
   });
   it("com a barra de compra: a faixa fica logo acima da barra e o WhatsApp acima das duas", () => {
-    expect(css).toMatch(/\.store:has\(\.st-buybar\) \.st-stats \{ bottom: calc\(5\.75rem \+ env\(safe-area-inset-bottom\)\)/);
-    expect(css).toMatch(/\.store:has\(\.st-buybar\):has\(\.st-stats\) \.st-wa \{ bottom: calc\(5\.75rem \+ var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
+    expect(css).toMatch(/\.store:has\(\.st-buybar\) \.st-stats \{ bottom: calc\(var\(--st-buybar-h, 5\.75rem\) \+ env\(safe-area-inset-bottom\)\)/);
+    expect(css).toMatch(/\.store:has\(\.st-buybar\):has\(\.st-stats\) \.st-wa \{ bottom: calc\(var\(--st-buybar-h, 5\.75rem\) \+ var\(--st-stats-h, [0-9.]+rem\) \+ [0-9.]+rem\)/);
   });
   it("a faixa some enquanto o menu do celular está aberto (não cobre as categorias)", () => {
     expect(css).toMatch(/\.store:has\(#menu-loja\) \.st-stats \{ display: none; \}/);

@@ -18,11 +18,12 @@ export function TemplateText({ template, values }: { template: string; values: T
 }
 
 const PLATE = { escura: "bg-[#0b0b0c]", clara: "bg-white ring-1 ring-black/10" } as const;
-/** banner: 24 px, e 28 px quando a FAIXA (o `@container` dela) passa de 40rem — o computador; sm: 20 px, nas linhas e na faixa recolhida */
-const SIZE = { banner: "h-6 @min-[40rem]:h-7", sm: "h-5" } as const;
+/** Alturas para o nome dentro da logo continuar legível (dono, 21/12). banner: 32 px, e 36 px quando a FAIXA (o `@container` dela) passa de 40rem — o
+ * computador; sm: 28 px, nos cartões, no produto, nas barras fixas e nos avisos */
+const SIZE = { banner: "h-8 @min-[40rem]:h-9", sm: "h-7" } as const;
 
 export function PartnerLogo({ logo, name, size = "sm", fallback, className = "" }: { logo: LookLogo; name: string; size?: keyof typeof SIZE; fallback: React.ReactNode; className?: string }) {
-  return (<span className={`inline-flex shrink-0 items-center overflow-hidden rounded-md px-1 py-0.5 ${PLATE[logo.plate]} ${SIZE[size]} ${className}`} data-testid="logo-parceiro">
+  return (<span className={`inline-flex shrink-0 items-center overflow-hidden rounded-md px-1.5 py-0.5 ${PLATE[logo.plate]} ${SIZE[size]} ${className}`} data-testid="logo-parceiro">
     <SafeImg src={logo.src} srcSet={logo.srcSet ?? undefined} sizes="96px" alt={name} className="h-full w-auto max-w-24 object-contain" decoding="async" fetchPriority="low" fallback={fallback} />
   </span>);
 }

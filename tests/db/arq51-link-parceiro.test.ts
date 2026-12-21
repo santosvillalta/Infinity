@@ -297,7 +297,7 @@ describe("posições: só aparência, nunca o valor", () => {
   it("desligar todas as posições não muda o desconto nem o total; o rótulo do pedido vira só 'Desconto'", async () => {
     await updatePartner(admin, partnerId, form({ pos_topo: "", pos_produto: "", pos_carrinho: "", pos_checkout: "", pos_email: "", pos_pedido: "" }), await fresh());
     const p = await click("rgbtech");
-    expect(p?.positions).toEqual({ topo: false, produto: false, carrinho: false, checkout: false, email: false, pedido: false });
+    expect(p?.positions).toEqual({ topo: false, cartoes: false, produto: false, carrinho: false, checkout: false, email: false, pedido: false });
     const t = await newCart();
     const r = await review(t, p);
     expect(r.discountCents).toBe(Math.round(r.subtotalCents * 0.1));

@@ -2,7 +2,8 @@ import { BadgePercent, Handshake } from "lucide-react";
 import { formatBRL } from "@/lib/money";
 import type { LookLogo, PartnerLook } from "@/modules/partners/partner-look";
 import { templateText, type TextValues } from "@/modules/partners/partner-text";
-import { PartnerLogo, TemplateText } from "./partner-bits";
+import { TemplateText } from "./partner-bits";
+import { PartnershipSeal } from "./partner-price-tag";
 
 /**
  * Peças de apresentação do desconto do PARCEIRO (Arq 51 — docs/03-funcionalidades/LINK_PARCEIRO.md §4). Só texto: todo valor vem do servidor
@@ -32,13 +33,16 @@ export function partnerNoteText(p: PartnerLike, where: NoteSpot = "carrinho", sa
   return null;
 }
 
-/** Página do produto: o preço com o desconto do parceiro só aparece se ele for mesmo valer no carrinho (r250 B-2): some quando o cupom
+/** Onde a loja mostra o preço cortado antes do carrinho (PR 3, §17): uma posição do painel para cada. */
+export type PriceSpot = "cartoes" | "produto";
+/** Cartões e página do produto: o preço com o desconto do parceiro só aparece se ele for mesmo valer no carrinho (r250 B-2): some quando o cupom
  *  digitado venceu e enquanto o de frete grátis espera a entrega (o carrinho ainda não dá esse preço); com cupom que perdeu, continua. */
-export type ProductPartner = { name: string; percent: number; text?: string; logo?: LookLogo | null };
-export function partnerForProduct(p: { name: string; percent: number; positions: { produto: boolean }; look?: PartnerLook } | null, cart: { overriddenBy: string | null } | null): ProductPartner | null {
-  if (!p || !p.positions.produto || cart?.overriddenBy) return null;
-  // PR 2: o texto da linha e a logo (se marcada para o produto) — só para quem tem o cookie; o preço, o JSON-LD e os metadados não mudam
-  return { name: p.name, percent: p.percent, ...(p.look ? { text: p.look.texts.produto, logo: p.look.logo?.show.produto ? p.look.logo : null } : {}) };
+/** `seal`: o selo da parceria aparece neste lugar; `logo`: a do cadastro (null = o selo mostra o nome). */
+export type ProductPartner = { name: string; percent: number; text?: string; seal?: boolean; logo?: LookLogo | null };
+export function partnerForPrice(spot: PriceSpot, p: { name: string; percent: number; positions: Record<PriceSpot, boolean>; look?: PartnerLook } | null, cart: { overriddenBy: string | null } | null): ProductPartner | null {
+  if (!p || !p.positions[spot] || cart?.overriddenBy) return null;
+  // só para quem tem o cookie; o JSON-LD, os metadados e o feed continuam com o preço cheio
+  return { name: p.name, percent: p.percent, ...(p.look ? { text: p.look.texts[spot], seal: p.look.seal[spot], logo: p.look.logo } : {}) };
 }
 
 /** Selo "Você economiza R$ X" (texto, não só cor — leitor de tela lê igual). */
@@ -48,14 +52,13 @@ export function SavingsBadge({ cents, className = "" }: { cents: number; classNa
     <BadgePercent className="h-4 w-4" aria-hidden />Você economiza {formatBRL(cents)}</p>);
 }
 
-/** Aviso do parceiro (desconto automático ou cupom no lugar). PR 2: no automático, o texto do painel (com negrito) e, no carrinho, a logo se marcada. */
+/** Aviso do parceiro (desconto automático ou cupom no lugar). No automático, o texto do painel (com negrito) e o selo da parceria, se marcado. */
 export function PartnerNote({ partner, where = "carrinho", savingsCents = 0, className = "" }: { partner: PartnerLike; where?: NoteSpot; savingsCents?: number; className?: string }) {
   const text = partnerNoteText(partner, where, savingsCents);
   if (!text || !partner) return null;
-  const icon = <Handshake className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />;
-  const logo = where === "carrinho" && partner.look?.logo?.show.carrinho ? partner.look.logo : null;
+  const seal = partner.applied && partner.look?.seal[where];   // com um cupom no lugar, o aviso explica a regra, sem selo
   const custom = partner.applied && partner.look;
-  return (<p role="status" className={`flex items-start gap-2 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm ${className}`} data-testid="aviso-parceiro">
-    {logo ? <PartnerLogo logo={logo} name={partner.name} fallback={icon} /> : icon}
+  return (<p role="status" className={`flex items-start gap-2 ${seal ? "flex-col" : ""} rounded-xl bg-st-soft px-3.5 py-2.5 text-sm ${className}`} data-testid="aviso-parceiro">
+    {seal ? <PartnershipSeal name={partner.name} logo={partner.look!.logo} /> : <Handshake className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
     <span>{custom ? <TemplateText template={partner.look!.texts[where]} values={noteValues(partner, savingsCents)} /> : text}</span></p>);
 }

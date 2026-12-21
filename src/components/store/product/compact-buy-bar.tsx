@@ -12,7 +12,9 @@ import { Check, Loader2, ShoppingBag } from "lucide-react";
  * inteira: ela só existe no DOM enquanto está à mostra.
  */
 export type CompactBuyBarProps = {
-  name: string; priceText: string; choiceText: string;
+  name: string; choiceText: string;
+  /** o preço (texto) ou, com a parceria, o preço cortado; `note`: o selo da parceria (Arq 49) */
+  priceText: React.ReactNode; note?: React.ReactNode;
   buying: boolean; adding: boolean; busy: boolean;
   /** ação do "Comprar agora" (a mesma da caixa inteira) */
   buyAction: (formData: FormData) => void;
@@ -24,7 +26,7 @@ export type CompactBuyBarProps = {
   onHeight?: (px: number) => void;
 };
 
-export function CompactBuyBar({ name, priceText, choiceText, buying, adding, busy, buyAction, onBuyClick, onAddClick, onChange, addedOk, error, onHeight }: CompactBuyBarProps) {
+export function CompactBuyBar({ name, priceText, note, choiceText, buying, adding, busy, buyAction, onBuyClick, onAddClick, onChange, addedOk, error, onHeight }: CompactBuyBarProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const n = ref.current; if (!n || !onHeight) return;
@@ -37,6 +39,7 @@ export function CompactBuyBar({ name, priceText, choiceText, buying, adding, bus
     <div className="flex items-end justify-between gap-3">
       <div className="min-w-0">
         <p className="text-[1.4rem] font-semibold leading-tight tabular-nums">{priceText}</p>
+        {note}
         <p className="truncate text-xs text-st-muted">{choiceText}</p>
       </div>
       <button type="button" onClick={onChange} className="st-link inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-medium">Alterar</button>

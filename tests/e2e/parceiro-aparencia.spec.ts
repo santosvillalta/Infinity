@@ -78,7 +78,23 @@ test.describe("Arq 51 PR 2 — aparência do parceiro (painel → loja)", () => 
     const img = faixa.getByRole("img", { name: NAME });
     await expect(img).toBeVisible();
     expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);       // a versão leve (ou o original) carregou
-    expect((await faixa.getByTestId("logo-parceiro").boundingBox())!.height).toBeLessThanOrEqual(24.5);   // celular: 24 px
+    expect((await faixa.getByTestId("logo-parceiro").boundingBox())!.height).toBeLessThanOrEqual(32.5);   // celular: 32 px
+    // PR 3: a MESMA logo do painel carrega no cartão, no produto, no carrinho e no checkout, com altura para o nome dela continuar legível
+    const loaded = async (where: string, scope: ReturnType<Page["locator"]>) => {
+      const plate = scope.getByTestId("logo-parceiro").filter({ visible: true }).first();
+      await plate.scrollIntoViewIfNeeded(); await expect(plate, where).toBeVisible();
+      await expect.poll(() => plate.locator("img").evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: where }).toBeGreaterThan(0);
+      expect((await plate.boundingBox())!.height, where).toBeGreaterThanOrEqual(27.5);
+    };
+    const main = shop.locator("main");
+    await loaded("produto", shop.getByTestId("preco-parceiro"));
+    await shop.getByRole("radio", { name: /^100 unidades/ }).check();
+    await shop.getByRole("button", { name: /Adicionar ao carrinho/ }).first().click();
+    await expect(shop.getByText(/Adicionado ao carrinho/)).toBeVisible();
+    for (const [where, href] of [["cartão do catálogo", "/c"], ["carrinho", "/carrinho"], ["início", "/"]] as const) { await open(shop, href); await loaded(where, main); }
+    await shop.setViewportSize({ width: 320, height: 700 }); await open(shop, "/c"); await loaded("cartão em 320 px", main);
+    expect(await shop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shop.setViewportSize({ width: 390, height: 844 }); await open(shop, PIXEL);
     const head = await shop.locator("head").innerHTML();
     expect(head).not.toContain("/partners/");
     const ld = (await shop.locator('script[type="application/ld+json"]').allTextContents()).join("\n");
