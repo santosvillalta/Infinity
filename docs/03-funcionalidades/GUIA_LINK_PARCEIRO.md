@@ -21,8 +21,9 @@ A RGBTech já vem cadastrada: 10% de desconto, e o clique vale 7 dias.
    - **Desconto (%)**: de 1% a 50%.
    - **Validade do clique (dias)**: por quantos dias o desconto fica guardado no celular ou computador de quem clicou (padrão: 7).
    - **Começa em / Termina em** (opcional): para uma campanha com data. Vazio = começa agora e não acaba.
-   - **Onde o desconto aparece**: marque os lugares onde o cliente vê o aviso (faixa no topo, produto, carrinho, checkout, e-mail e
-     página do pedido). Desmarcar só esconde o aviso daquele lugar: o desconto continua valendo e aparecendo no total.
+   - **Onde o desconto aparece**: marque os lugares (faixa no topo, cartões de produto, página do produto, carrinho, checkout, e-mail e página
+     do pedido). Nos cartões, no produto, no carrinho, no checkout e no pedido, a caixa liga o **preço cortado com o valor da parceria**. Deixe os
+     quatro primeiros lugares de preço ligados juntos, para o site inteiro mostrar o mesmo valor. Desmarcar não tira o desconto: ele continua no total.
    - **Aviso de venda por e-mail**: deixe marcado para receber um e-mail a cada venda paga. Deixe o endereço vazio para usar o e-mail
      de avisos da loja, ou ponha o e-mail do parceiro (ele recebe só o número do pedido e os valores, nunca os dados do cliente).
 4. Deixe **Ativo** marcado, digite o **código do aplicativo** de 2 etapas e clique em **Criar parceiro**.
@@ -34,13 +35,15 @@ A RGBTech já vem cadastrada: 10% de desconto, e o clique vale 7 dias.
 
 Tudo na página do parceiro (**Vendas › Parceiros** › clique no nome). Nada disso muda o desconto: só a aparência.
 
-1. **Textos**: cada lugar (faixa do topo, linha do produto, carrinho, checkout, e-mail e página do pedido) tem uma caixa com o texto de hoje.
+1. **Textos**: cada lugar (faixa do topo, cartões, página do produto, carrinho, checkout, e-mail e página do pedido) tem uma caixa com o texto de hoje.
    Troque como quiser, usando as **variáveis** entre chaves, que viram o valor certo para cada cliente:
    - `{parceiro}`: o nome do parceiro (ex.: RGBTech);
    - `{desconto}`: o percentual (ex.: 10%);
    - `{validade}`: até quando vale (ex.: 27/12);
    - `{economia}`: quanto o cliente economiza (no carrinho, no checkout e no produto);
-   - `{preco}`: o preço do produto já com o desconto (só na linha do produto).
+   - `{preco}`: o preço do produto já com o desconto (só na página do produto).
+   Use `{desconto}` em vez de escrever "10%": se um dia você mudar o desconto, o texto acompanha sozinho. Se você escrever o número à mão, o
+   painel avisa (mas deixa salvar).
    Para **negrito**, ponha entre asteriscos: `*assim*`. Cada caixa mostra quantas letras cabem e quais variáveis valem ali. Se algo estiver
    errado (uma variável que não existe, `<` ou `>`, texto longo demais), a tela avisa na hora e o painel não salva. **Voltar ao texto padrão**
    desfaz. No e-mail e na página do pedido só vale `{parceiro}`, porque o pedido é de antes e o % de hoje pode ser outro.
@@ -50,17 +53,17 @@ Tudo na página do parceiro (**Vendas › Parceiros** › clique no nome). Nada 
 3. **Prévia**: logo abaixo, a faixa aparece como no **celular** e no **computador**, com o que está na tela, antes de salvar.
 4. Digite o **código do aplicativo** e clique em **Salvar parceiro**.
 5. **Logo**: na seção **Logo** da página do parceiro, clique em **Enviar a logo**, escolha o arquivo (PNG, JPEG ou WebP, até 2 MB; SVG não é
-   aceito) e clique em **Enviar logo**. Ela aparece na hora na faixa de quem veio pelo link, no lugar do ícone de aperto de mão, numa
-   plaquinha arredondada. Logo com **fundo preto** (como a da RGBTech): deixe a plaquinha **Escura**. Logo escura com fundo transparente:
-   escolha **Clara**. No formulário, marque onde a logo aparece (faixa, linha do produto, aviso do carrinho). **Tirar logo** volta o ícone.
+   aceito, e a imagem pode ter no máximo 4.000 pixels de lado) e clique em **Enviar logo**. Ela aparece na hora no **selo da parceria**
+   (Infinity + aperto de mão + parceiro), numa plaquinha arredondada. Logo com **fundo preto** (como a da RGBTech): deixe a plaquinha **Escura**. Logo escura com fundo transparente:
+   escolha **Clara**. No formulário, marque onde o selo aparece (faixa, cartões, produto, carrinho, checkout). Sem logo, o selo mostra o nome do parceiro.
    A logo só aparece para quem veio pelo link; nunca vai para o Google.
 
 ## Mandar o link
 
 1. Na lista de parceiros (ou na página do parceiro), clique em **Copiar link**.
 2. Mande para o parceiro por WhatsApp ou e-mail.
-3. Antes de mandar, teste numa **janela anônima** do navegador: abra o link, confira a faixa (texto, cor e logo) e o desconto no
-   carrinho.
+3. Antes de mandar, teste numa **janela anônima** do navegador: abra o link, confira a faixa (texto, cor e logo), o preço cortado
+   nos produtos e o desconto no carrinho.
 
 O desconto também funciona em qualquer página da loja: basta pôr `?parceiro=apelido` no fim do endereço (ex.:
 `https://infinityled.com.br/p/fita-led?parceiro=rgbtech`).
@@ -76,6 +79,11 @@ O desconto também funciona em qualquer página da loja: basta pôr `?parceiro=a
 
 ## Bom saber
 
+- **Preço cortado**: quem veio pelo link vê o preço normal cortado e o valor da parceria em verde, no site inteiro. Quem não veio pelo link, e o Google,
+  continuam vendo o preço normal. Produto em promoção: o desconto é sobre o preço da promoção, e é esse que aparece cortado.
+- Com **vários produtos** no carrinho, uma linha pode mostrar **1 centavo** a mais ou a menos que a página do produto. É o arredondamento: a soma das
+  linhas é sempre o total cobrado.
+- Se o cliente digitar um **cupom maior**, os preços voltam ao normal em todas as telas (vale o cupom), e a faixa explica.
 - Vale **um desconto por pedido, sempre o maior** (sua decisão de 20/12). Se o cliente digitar outro cupom, o site compara os dois em reais e
   aplica o que economiza mais. No empate, vale o do parceiro, e o cupom do cliente não é gasto. A tela diz qual valeu e por quê. O pedido
   continua contando como venda do parceiro nos dois casos.

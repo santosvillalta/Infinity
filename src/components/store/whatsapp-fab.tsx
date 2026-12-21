@@ -47,7 +47,7 @@ export function WhatsAppFab({ href, bulkHref }: { href: string; bulkHref?: strin
     </aside>}
     <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp" title="Falar no WhatsApp"
       // Arq 49 (dono, 21/12): na página do produto, no computador, o botão vai para o canto ESQUERDO: à direita ele encostava na caixa de compra
-      className={`st-wa fixed bottom-5 right-5 ${onProduct ? "lg:left-5 lg:right-auto" : ""} z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#0d7f3f] text-white shadow-lg transition-transform hover:-translate-y-0.5`}>
+      className={`st-wa fixed bottom-5 right-5 ${onProduct ? "md:left-5 md:right-auto" : ""} z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#0d7f3f] text-white shadow-lg transition-transform hover:-translate-y-0.5`}>
       <WhatsAppIcon className="h-7 w-7" /></a>
   </>);
 }

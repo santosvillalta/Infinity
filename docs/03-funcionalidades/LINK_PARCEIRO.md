@@ -54,12 +54,14 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 ## 4. O que o cliente vê (só com o cookie válido e o parceiro ativo)
 
+> Desde o PR 3 (§17), cartões, produto, carrinho, checkout e página do pedido mostram também o **preço cortado com o valor da parceria** e o
+> **selo** das duas marcas. O §17 vale sobre as frases antigas abaixo.
+
 - **Faixa de boas-vindas** no topo de todas as páginas, no fluxo da página (não é fixa: não cobre cabeçalho, botões nem a caixa de compra
   — #245/#247): "Bem-vindo, cliente RGBTech! Você tem 10% de desconto em todos os produtos, aplicado automaticamente no carrinho. Válido
-  até DD/MM." Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom vencendo: "Seu cupom X está
+  até DD/MM." (desde o PR 3: "…: os preços já aparecem com o desconto") Pode ser recolhida (fica uma linha fina "Desconto RGBTech ativo · Mostrar"). Com outro cupom vencendo: "Seu cupom X está
   valendo no lugar do desconto RGBTech, porque você economiza mais com ele." Texto do cadastro (nome, %, data do cookie).
-- **Página do produto**, abaixo do preço cheio: "Com seu desconto RGBTech: R$ X no carrinho" (estimativa com o MESMO `percentOf` do
-  motor, sobre o preço mostrado). O preço principal, o JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
+- **Página do produto**: preço cheio cortado e o valor da parceria (§17; o PR 1 mostrava uma linha abaixo do preço cheio). O JSON-LD, os metadados, o feed e o sitemap **não mudam** (Merchant Center em
   análise; o robô do Google nunca tem o cookie).
 - **Carrinho e checkout**: linha verde "Desconto parceiro RGBTech (10%) −R$ X" e selo "Você economiza R$ X". A caixa de cupom continua
   (para digitar outro cupom; vale o maior dos dois, e a tela diz qual e por quê — §13).
@@ -91,7 +93,7 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
 
 | Área | Muda? | Como |
 |---|---|---|
-| Preço público, catálogo, feed, JSON-LD, sitemap | **não** | o desconto é de PEDIDO; só carrinho/checkout/pedido/e-mail mostram |
+| Preço público, catálogo, feed, JSON-LD, sitemap | **não** | o desconto é de PEDIDO; quem tem o cookie vê o preço cortado nas telas (§17); o JSON-LD, o feed e o mapa do site ficam com o preço cheio |
 | Carrinho/checkout sem cookie | **não** | `resolveOrderDiscount` com `partner = null` = o comportamento de hoje |
 | Pedido mínimo | **sim (correção)** | o carrinho passa a usar a MESMA conta do pedido (produtos − desconto ≥ mínimo); antes o carrinho deixava seguir e o pedido recusava |
 | Pagamento, estorno, estoque, reserva | **não** | só o total do pedido (já calculado como hoje) vai ao MP; estorno usa os mesmos campos |
