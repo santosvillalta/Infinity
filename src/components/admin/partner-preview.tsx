@@ -70,7 +70,7 @@ export function PartnerPreview(input: PreviewInput) {
   return createPortal(<>
     <section ref={panel} aria-label="Prévia da loja" role={open ? "dialog" : undefined} aria-modal={open || undefined} data-testid="previa-parceiro"
       className={open ? "fixed inset-0 z-[60] overflow-y-auto bg-ad-base p-3 md:p-6" : "hidden rounded-xl border border-ad-line-strong bg-ad-raised p-3 lg:block"}>
-      <div className={open ? "mx-auto grid max-w-6xl gap-3" : "grid gap-3"}>
+      <div className={open ? "mx-auto grid max-w-6xl grid-cols-1 gap-3" : "grid grid-cols-1 gap-3"}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Prévia ao vivo</h2>
           {open ? <Button type="button" variant="secondary" size="sm" data-fechar onClick={() => setOpen(false)}><X className="h-4 w-4" aria-hidden />Fechar prévia</Button>
@@ -83,7 +83,7 @@ export function PartnerPreview(input: PreviewInput) {
           <Choice label="Tema" options={THEMES} value={theme} onChange={setTheme} />
         </div>
         <div aria-live="polite" className="grid gap-1 text-xs">
-          <p data-testid="previa-conta" className="break-words [overflow-wrap:anywhere]">{m.name}: {formatBRL(PREVIEW_PRODUCTS[0].priceCents)} com {m.percent}% fica <strong>{formatBRL(partnerPrice(PREVIEW_PRODUCTS[0].priceCents, m.percent)?.finalCents ?? PREVIEW_PRODUCTS[0].priceCents)}</strong>.</p>
+          <p data-testid="previa-conta" className="[overflow-wrap:anywhere]">{m.name}: {formatBRL(PREVIEW_PRODUCTS[0].priceCents)} com {m.percent}% fica <strong>{formatBRL(partnerPrice(PREVIEW_PRODUCTS[0].priceCents, m.percent)?.finalCents ?? PREVIEW_PRODUCTS[0].priceCents)}</strong>.</p>
           {m.percentInvalid && <p className="text-ad-warning">O desconto digitado não vale. A prévia usa {m.percent}%, o último que valia.</p>}
           {area.draftLogo && <p className="text-ad-warning" data-testid="previa-logo-pendente">Com a logo escolhida, que ainda não foi enviada.</p>}
           {off.length > 0 && <p className="text-ad-muted">Desligado no formulário: {off.join(" e ")}.</p>}
