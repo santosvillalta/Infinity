@@ -1,0 +1,5 @@
+# ANTES: testes novos contra o build do cde5f618 (sem a prévia nova), 21/12/2026
+  x  1 tests/e2e/parceiro-aparencia.spec.ts:20:7 › Arq 51 PR 2 — aparência do parceiro (painel → loja) › textos, cor com contraste, prévia, logo → a faixa da loja mostra tudo, só para quem tem o link (15.4s)
+  x  2 tests/e2e/parceiro-previa.spec.ts:18:5 › computador: nome, desconto, cor, tema, tela e logo aparecem na hora, e nada é gravado (12.2s)
+  x  3 tests/e2e/parceiro-previa.spec.ts:65:5 › celular: abre por cima, fecha com Esc e não perde o que foi digitado (1.0m)
+  3 failed
