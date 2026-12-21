@@ -1,3 +1,4 @@
+import { minimumBasis } from "@/modules/cart/order-minimum";
 import Link from "next/link";
 import { ArrowRight, ImageOff, Info, Search, ShoppingBag, Truck } from "lucide-react";
 import { getCart, type CartLine } from "@/modules/cart/cart.service";
@@ -66,12 +67,12 @@ export default async function CartPage() {
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
           {cart.partner?.positions.carrinho && <>
             {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}
-            <PartnerNote partner={cart.partner} className="mt-3" />
+            <PartnerNote partner={cart.partner} where="carrinho" savingsCents={cart.coupon?.partner ? cart.discountCents : 0} className="mt-3" />
           </>}
 
           <div aria-live="polite">
             {blocked && <p role="status" className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Ajuste os itens destacados para continuar.</p>}
-            {!blocked && belowMin && <p className="mt-4 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido mínimo é de {formatBRL(cart.minOrderCents)}{cart.discountCents > 0 ? " (conta o valor dos produtos já com o desconto)" : ""}.</p>}
+            {!blocked && belowMin && <p className="mt-4 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido mínimo é de {formatBRL(cart.minOrderCents)}{cart.discountCents > 0 ? ` (${minimumBasis({ subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, partnerDiscount: !!cart.coupon?.partner })})` : ""}.</p>}
           </div>
           {cart.checkoutReady
             ? <Link href="/checkout" className="st-btn st-btn-primary mt-4 min-h-12 w-full text-base">Continuar para o checkout<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>

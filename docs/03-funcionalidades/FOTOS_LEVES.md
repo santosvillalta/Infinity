@@ -20,7 +20,7 @@ continuam no original. **Sem migration, sem mudar dado cadastrado, sem tocar no 
 
 ## Segurança (rota pública que lê do disco)
 Tudo recusa por padrão (`paths.ts`, `service.ts`; testes `paths.test.ts`, `service.test.ts`, `route.test.ts`):
-- caminho só `products/<pasta>/<arquivo>.png|jpg|jpeg|webp` com letras, números, `.`, `-`, `_`; nunca `..`, `%2e%2e`, barra invertida, caminho absoluto, `C:`, NUL, espaço, segmento que comece com `.` ou `_`;
+- caminho só `products/<pasta>/<arquivo>.png|jpg|jpeg|webp` (ou `partners/<pasta>/<arquivo>…`, a logo do parceiro — Arq 51 PR 2, LINK_PARCEIRO.md §14; nenhuma outra pasta) com letras, números, `.`, `-`, `_`; nunca `..`, `%2e%2e`, barra invertida, caminho absoluto, `C:`, NUL, espaço, segmento que comece com `.` ou `_`;
 - `_variantes` não pode ser lido como original e nunca gera variante de variante (segmento com `_` é recusado; o resolvido nunca cai dentro da pasta de variantes);
 - `realpath` do original: atalho (symlink ou junction) para fora da pasta de uploads ou para dentro de `_variantes` = 404; só arquivo comum;
 - largura só da lista; nunca URL externa (sem SSRF); SVG não existe (extensão fora da lista);

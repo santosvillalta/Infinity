@@ -144,16 +144,32 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
   repositório é público), os dois `INSERT` são idempotentes (`ON CONFLICT DO NOTHING`) e o link só dá desconto a quem o recebe. Enquanto
   ninguém mandar o link, nada muda na loja. O aviso usa o destinatário que a loja já tem (Painel › Empresa); sem esse e-mail, nada é
   enviado. No rollback, o script remove a linha e o cupom dela (ou deixa o cupom pausado, se algum pedido o usou).
-- **Rollback** (`docs/rollback/20261220100000_partners.down.sql`): 0) **OBRIGATÓRIO, antes de voltar o código: pause TODOS os parceiros**
-  (Painel › Parceiros, um por um; confira que nenhum está "Ativo" nem "Agendado") — o desconto some na hora e o motivo está no item
-  seguinte; 1) volte o código (o código antigo não lê as colunas novas e continua funcionando com elas no banco); 2) se quiser tirar do banco,
-  rode o script: ele **recusa** apagar se algum pedido tiver `partner_id` (a marca de origem é histórico de venda), senão remove colunas,
-  tabela, o cupom de parceiro sem uso e a linha da migration. Ensaiado em banco `_test` descartável (`docs/evidence/arq51-link-parceiro/`).
+- **Rollback, na ordem que funciona** (corrigido em 20/12/2026: o texto anterior mandava voltar só o código, e o `infinity-atualizar` **recusa**
+  isso, com código 3, quando o banco tem uma migration que o commit-alvo não conhece — achado do Arq 35 na instalação da `fa17f73e`):
+  1. **Pausar o parceiro no painel** (Parceiros › Pausar, todos os "Ativo" e "Agendado"). O desconto, a faixa e a marca de origem param na hora,
+     sem mexer no servidor. Na maioria dos casos **termina aqui**; o defeito se corrige num commit novo, para a frente
+     ([`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md) §9, caminho 1).
+  2. **Voltar para um commit que já conhece a migration** (da `fa17f73e` em diante; é o caso do PR 2): `infinity-atualizar <commit>` aceita,
+     sem `down.sql`.
+  3. **Só se for preciso voltar para ANTES da `fa17f73e`** (§9, caminho 3), dentro do `tmux`, com revisão e autorização do dono:
+     a) conferir se há pedido marcado: `SELECT count(*) FROM orders WHERE partner_id IS NOT NULL;` (qualquer status conta);
+     b) ensaiar o `down.sql` num banco `_test` descartável;
+     c) fazer e conferir um backup novo do banco;
+     d) `infinity-compose stop app worker backup`: o app novo lê a tabela e as colunas que o script apaga, então **a loja fica fora do ar** do
+        passo e) até o fim do f);
+     e) rodar `docs/rollback/20261220100000_partners.down.sql` no banco;
+     f) `infinity-atualizar <commit antigo>` (agora a trava aceita, faz o backup, monta e sobe) e conferir o `/api/health`.
+  - **Com pedido marcado**, o `down.sql` **recusa e não muda nada**: a marca é histórico de venda. O caminho é ficar com o código novo, com os
+    parceiros pausados (passo 1), e corrigir para a frente. Apagar a marca à mão para o script passar perde a origem das vendas e a prova do
+    desconto dado: só com decisão escrita do dono, depois de exportar os pedidos marcados. Restaurar um backup antigo não é atalho: perde os
+    pedidos feitos depois dele (§9, caminho 2).
+  - O `down.sql` remove colunas, tabela, o cupom de parceiro sem uso (o usado fica pausado) e a linha da migration. Ensaiado em banco `_test`
+    descartável (`docs/evidence/arq51-link-parceiro/`).
 - **Código antigo + banco novo: a loja funciona, mas o cupom do parceiro vira cupom COMUM.** A trava que recusa digitar `PARCEIRO-RGBTECH`
-  está no código novo, e esse código é público (repositório aberto). Isso acontece em dois momentos:
+  está no código novo, e esse código é público (repositório aberto). Isso acontece:
   - **na subida**, entre o `migrate deploy` e a troca do app (minutos): quem digitar o código ganha os mesmos 10% do link, sem a marca de
     origem e sem o aviso ao dono. Aceito: é o desconto que o link já dá a qualquer um. Depois da troca, o código digitado é recusado;
-  - **no rollback só do código**: duraria até alguém pausar. Por isso o passo 0 é obrigatório para todos os parceiros.
+  - **num código antigo posto no ar por fora do `infinity-atualizar`** (ele recusa): duraria até alguém pausar. Por isso pausar vem sempre primeiro.
 - Código novo + banco antigo: não sobe sem a migration
   (o deploy aplica `migrate deploy` antes).
 
@@ -234,7 +250,7 @@ do que pagaria com a regra antiga, porque vale o maior dos dois.
 **Cenários de falha:** frete, % ou pausa mudando entre a revisão e "Finalizar" → recusado, nada gravado; dois pedidos no último uso do cupom →
 em série pela trava, e só o vencedor conta; clique duplo → idempotência de sempre.
 
-**Ponto em aberto para o dono — pedido mínimo.** A conta do mínimo é produtos − desconto. O desconto maior pode levar o pedido abaixo do mínimo
+**Ponto que ficou em aberto — pedido mínimo (decidido pelo dono em 20/12 e feito no PR 2: §15).** No PR 1, a conta do mínimo era produtos − desconto. O desconto maior pode levar o pedido abaixo do mínimo
 quando o menor não levaria (ex.: mínimo R$ 95,00, carrinho R$ 100,00, cupom de 5% passa e os 10% do parceiro não), e o cliente não tem como
 recusar o desconto do parceiro. Nenhuma regra nova foi inventada: o pedido é recusado com a frase de sempre. O pedido mínimo nasce em R$ 0,00
 (desligado); só aparece se o dono ligar. Cupom digitado que cobre tudo (R-181) também continua recusado quando não sobra valor a pagar, mas
@@ -249,3 +265,104 @@ são afetados; na subida não há problema, porque o campo é opcional.
 gasto sem aviso; corrigido com `expected.partnerDiscount`) e este ponto do rollback. Prova por mutação: com a regra antiga, com o empate
 trocado, sem a conferência do vencedor, sem o N-1 ou com a revisão sem a entrega, os testes falham
 (`docs/evidence/arq51-link-parceiro/maior-desconto.txt`).
+
+## 14. PR 2: editor de textos e cor, prévia e logo do parceiro (dono, 20/12) — escrito antes do código
+
+Pedidos do dono: §10 ("o que vai estar escrito, cor, … tudo") e §12 do brief ("coloca a logo da empresa"). **Só apresentação**: nenhum
+valor, regra de desconto, marca de origem ou e-mail muda de conta. Tudo mora em `partners.display` (JSONB, já existe): **sem migration**.
+
+**O que entra**
+- **Textos por posição**, com variáveis prontas e limite de caracteres. Vazio = texto padrão (o de hoje, aprovado). Cada posição aceita só as
+  variáveis que fazem sentido nela; variável desconhecida, `<`, `>` ou caractere de controle = o painel recusa salvar.
+  | Posição | Variáveis | Limite |
+  |---|---|---|
+  | Faixa no topo | `{parceiro}` `{desconto}` `{validade}` | 200 |
+  | Linha da página do produto | `{parceiro}` `{desconto}` `{preco}` `{economia}` | 90 |
+  | Aviso no carrinho / no checkout | `{parceiro}` `{desconto}` `{validade}` `{economia}` | 160 |
+  | Linha do e-mail / da página do pedido | `{parceiro}` | 60 |
+  O e-mail e a página do pedido só aceitam `{parceiro}` porque o pedido é antigo: o % e a validade de hoje não são os do pedido; o nome é o
+  congelado no pedido. Os avisos que explicam a regra (cupom que vale no lugar, frete grátis, "o checkout decide") **não** são editáveis:
+  precisam dizer a verdade em cada combinação (§13).
+- **Cor da faixa**: "padrão da loja" (acompanha o tema claro/escuro, como hoje), cores da marca prontas, ou cor livre (`#rrggbb`) com texto
+  claro ou escuro. O servidor calcula o contraste (WCAG 2.1) e **recusa abaixo de 4,5:1** (AA); a tela avisa antes, ao vivo.
+- **Prévia** ao vivo da faixa no celular e no computador, com o mesmo componente da loja, antes de salvar.
+- **Logo** (§12 do brief): envio pela rota de fotos do painel (mesmas defesas da foto de produto: mesma origem, tamanho declarado e real,
+  permissão `coupons.write`, limite por pessoa, tipo pelo CONTEÚDO e metadados fora — `sanitizeImage`, R-10). Só PNG, JPEG ou WebP (SVG
+  recusado), até 2 MB. Guardada em `partners/<id>/<uuid>.<ext>`; a loja mostra a versão leve da fábrica de fotos (`/fotos/v1/320/partners/…`),
+  que passa a aceitar a pasta `partners/` com as mesmas regras de caminho. Aparece numa **plaquinha arredondada** (escura por padrão, ou
+  clara), com altura fixa (24 px no celular, 28 px no computador), à esquerda do texto, no lugar do aperto de mão; uma caixa para a faixa,
+  outra para a linha do produto e outra para o aviso do carrinho. Texto alternativo = nome do parceiro. Sem logo = o ícone de hoje.
+  Nunca entra no feed, no JSON-LD, nos metadados nem no sitemap, e só aparece para quem tem o cookie do parceiro ativo.
+- **C-2 da r250-c**: com os dois descontos em R$ 0,00 (carrinho sem valor), a frase "é igual ao do cupom" some. Só texto; a regra não muda.
+- **C-3 da r250-c**: no "Finalizar", `expected.partnerDiscount` ausente conta como `false`. Um parceiro que aparece entre a revisão e o
+  "Finalizar" (link aberto em outra aba) passa a recusar o pedido, como os outros casos de troca de vencedor.
+- **CI**: `docker pull` do Postgres com 5 tentativas e espera crescente, e o Docker Hub (mesma imagem oficial, mesma etiqueta) como segunda
+  fonte. Hoje caiu 3 vezes em `toomanyrequests`.
+- **C-1 (pedido mínimo)**: o dono disse "sim" em 20/12 (registro no PR #250). Desenho no §15.
+
+**Impacto**
+- Loja: muda só para quem tem o cookie de um parceiro ativo, e só a aparência. Sem textos, cor ou logo cadastrados, a faixa e os avisos ficam
+  **iguais aos aprovados**.
+- Painel: a tela do parceiro ganha os campos novos; salvar continua pedindo o código do aplicativo e gravando o histórico. A logo é gravada pela
+  rota própria (como a foto de produto, sem código do aplicativo: não dá desconto), com histórico `partner.logo.updated`/`partner.logo.removed`.
+- Rota pública `/fotos`: passa a servir também `partners/<pasta>/<arquivo>`; as outras pastas continuam recusadas.
+- Checkout (C-3): só quem tem o link e revisou SEM ele. Nada é cobrado nem gravado na recusa.
+
+**Cenários de falha**
+- Texto com HTML, `{variável}` inventada, controle ou longo demais → recusado no servidor (o React e o e-mail escapam de qualquer jeito).
+- Cor ilegível → recusada no servidor, mesmo que a tela seja burlada.
+- Logo SVG/HTML renomeado, arquivo truncado, imagem gigante, envio de outra origem, sem permissão, envio repetido → recusado antes de gravar;
+  falha do armazenamento → nada muda no cadastro. Duas abas: envio e formulário gravam chaves diferentes do `display`, sob a mesma trava.
+- Logo que não carrega (disco, S3) → volta o ícone de hoje; a variante que falha → o original.
+- `display` antigo, estranho ou editado à mão → leitura tolerante: cada campo inválido volta ao padrão.
+
+**Rollback**: `infinity-atualizar fa17f73e` (já conhece a migration dos parceiros, então a trava aceita — §8). Sem migration e sem dado obrigatório: o código do PR 1 lê `display.positions` e ignora as chaves novas
+(`texts`, `color`, `logo`, `logoOptions`), então a loja volta à faixa padrão. Os arquivos de logo ficam em `uploads/partners/` sem uso.
+
+## 15. Pedido mínimo: o desconto do parceiro não conta (C-1, decisão do dono, 20/12/2026) — escrito antes do código
+
+O dono respondeu "2 sim" (registro no PR #250): **o desconto automático do parceiro não conta para o pedido mínimo; o cupom digitado continua
+contando.** O pedido mínimo nasce desligado (R$ 0,00); a regra só aparece se o dono ligar.
+
+| Desconto que vale no pedido | O mínimo compara com |
+|---|---|
+| nenhum | valor dos produtos |
+| do parceiro (inclusive quando ganha do cupom digitado, ou no lugar de um frete grátis sem efeito) | valor dos produtos, **sem** tirar o desconto |
+| cupom digitado, percentual ou fixo | valor dos produtos **menos** o desconto (como sempre) |
+| cupom digitado de frete grátis | valor dos produtos (o frete nunca entrou nesta conta) |
+
+**Uma conta só:** `src/modules/cart/order-minimum.ts` (puro), chamada pelo carrinho, pela revisão e pelo pedido. Para desligar a regra, basta
+`partnersConfig.discountCountsForMinimum = true` em `config/partners.ts`; o resto do código não muda.
+
+**Impacto:** só quem tem o link de um parceiro ativo, com o pedido mínimo ligado e o carrinho entre "mínimo" e "mínimo + desconto". Esse cliente
+antes era recusado e agora compra. O valor cobrado não muda (mesmo desconto, mesmo frete, mesmo total); a loja aceita receber pelos produtos um
+pouco menos que o mínimo (no máximo o % do parceiro). O limite de total zero (R-181) continua valendo. Sem parceiro, nada muda, nem a frase.
+
+**Cenários de falha**
+- Mínimo aumentado, preço mudado ou parceiro pausado entre a revisão e o "Finalizar" → o pedido refaz a conta sob a trava: recusa pelo mínimo
+  ou pela diferença do que foi revisado; nada é gravado.
+- Frete grátis digitado + parceiro: o carrinho não promete nenhum dos dois; a revisão e o pedido fazem a conta com o desconto que **valeu** na
+  entrega escolhida. Nos dois casos o mínimo olha o valor dos produtos, então a resposta é a mesma do carrinho.
+- Cupom digitado que vence o parceiro e deixa o pedido abaixo do mínimo → recusado, como sempre foi com cupom; o cliente pode tirar o cupom, e aí
+  vale o desconto do parceiro, que não conta para o mínimo.
+- Clique duplo, concorrência e resposta perdida: nada muda (mesma transação, trava e idempotência).
+
+**Rollback:** o do §14 (sem migration nem dado novo). Pedidos aceitos pela regra nova continuam válidos: o mínimo só é conferido ao criar o pedido.
+
+## 16. Autorrevisão do PR 2 (Arq 51, 21/12) — não substitui a revisão independente
+
+Lidos de novo: a conta do mínimo nos três lugares, a rota da logo, os textos, a cor, a leitura do `display` e o script do CI.
+
+**Pego pelos testes e pelas capturas, e corrigido**
+- A tela "Novo parceiro" quebrava: o servidor chamava uma função de um componente do navegador. Tipos e testes unitários não pegavam; o E2E
+  pegou. A função foi para `partner-look.ts`.
+- A logo era pré-carregada no `<head>`, à frente da foto do produto. Agora tem prioridade baixa.
+- Com o carrinho barrado pelo mínimo, a revisão bloqueava sem dizer o motivo. Agora mostra a mesma frase do pedido.
+- No celular, a logo da linha do produto caía sozinha numa linha acima do texto. Agora fica ao lado.
+
+**Fica como está, de propósito**
+- Tirar ou trocar a logo não apaga o arquivo antigo do armazenamento (como na foto de produto). Se a gravação no banco falhar depois do envio,
+  sobra um arquivo sem uso; nada aparece na loja.
+- Trocar a logo não pede o código do aplicativo: ela não dá desconto. Exige `coupons.write` e fica no histórico.
+- O arquivo da logo é público para quem souber o endereço (como toda foto da loja), mas nenhuma página, feed ou dado para o Google aponta para ele.
+- No celular, a prévia "Computador" é mais larga que a tela e rola para o lado dentro da própria caixa.

@@ -1,10 +1,11 @@
 -- ROLLBACK da migration 20261220100000_partners (Arq 51 — docs/03-funcionalidades/LINK_PARCEIRO.md §8).
--- ORDEM: 0) OBRIGATÓRIO: pause TODOS os parceiros no painel (Parceiros › Pausar, um por um). O desconto some na hora — muitas vezes isto
---           basta. Sem este passo, o código antigo aceita o cupom interno (PARCEIRO-…) digitado como cupom comum (LINK_PARCEIRO.md §8);
---        1) volte o CÓDIGO (git revert do merge + deploy). O código antigo não lê as colunas novas e continua funcionando com elas
---           no banco (default false/NULL): este arquivo só é necessário para tirar a estrutura do banco;
---        2) rode este arquivo. Ele RECUSA (e não muda nada) se algum pedido tiver a marca de um parceiro: a origem de uma venda é
---           histórico — decida com o dono antes (exportar os pedidos marcados e só então limpar à mão).
+-- ORDEM (corrigida em 20/12/2026; passo a passo no §8):
+--        1) pause TODOS os parceiros no painel (Parceiros › Pausar, um por um). O desconto some na hora: muitas vezes isto basta;
+--        2) só para voltar o código a um commit ANTERIOR a esta migration: backup, `infinity-compose stop app worker backup` (o app novo lê o que
+--           este arquivo apaga) e ENTÃO rode este arquivo. O `infinity-atualizar` RECUSA o commit antigo enquanto a migration estiver no banco;
+--        3) `infinity-atualizar <commit antigo>`, que sobe a loja de novo.
+-- Este arquivo RECUSA (e não muda nada) se algum pedido tiver a marca de um parceiro: a origem de uma venda é histórico. Nesse caso, fique com o
+-- código novo e os parceiros pausados e corrija para a frente; apagar a marca só com decisão escrita do dono, depois de exportar os pedidos.
 -- O cupom de parceiro sai junto só se nenhum pedido o usou (coupon_redemptions); se foi usado, ele fica (pausado) como cupom comum.
 -- Ensaiado num banco _test descartável: docs/evidence/arq51-link-parceiro/rollback.txt.
 BEGIN;

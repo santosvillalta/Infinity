@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ProductPartner } from "@/components/store/partner/partner-ui";
 import { ArrowRight, ChevronRight, MessageCircle, PackageSearch, ShieldCheck, Undo2, Wrench } from "lucide-react";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import type { ProductPageView } from "@/modules/catalog/catalog.service";
@@ -32,7 +33,7 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null }: { partner?: { name: string; percent: number } | null; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
+export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null }: { partner?: ProductPartner | null; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
   /** R-190 lido no servidor (`publicFreeShippingPolicy`); sem ele, a linha do frete subsidiado não aparece */
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço do selo "Retirada expressa em SP" (#205), logo abaixo do frete na caixa de compra; hoje ninguém passa nada */

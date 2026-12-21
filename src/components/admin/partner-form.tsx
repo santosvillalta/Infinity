@@ -4,21 +4,23 @@ import type { ActionState } from "@/lib/admin-action";
 import type { StepUpView } from "@/modules/auth/step-up";
 import { couponsConfig as C } from "@config/coupons";
 import { partnersConfig as P } from "@config/partners";
-import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerPositions } from "@/modules/partners/partner-display";
+import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPositions } from "@/modules/partners/partner-display";
+import type { LookFormValues } from "@/modules/partners/partner-look";
+import { PartnerLookEditor } from "./partner-look-editor";
 import { Button, Feedback, Field, Input } from "./ui";
 import { StepUpField } from "./step-up-field";
 
 export type PartnerFormValues = { name: string; slug: string; percent: string; cookieDays: string; startsAt: string; endsAt: string;
-  notifyEnabled: boolean; notifyEmail: string; positions: PartnerPositions };
-const FIELDS = ["name", "slug", "percent", "cookieDays", "startsAt", "endsAt", "notifyEmail"];
+  notifyEnabled: boolean; notifyEmail: string; positions: PartnerPositions; look: LookFormValues };
+const FIELDS = ["name", "slug", "percent", "cookieDays", "startsAt", "endsAt", "notifyEmail", "colorBg", ...PARTNER_POSITIONS.map((p) => `text_${p}`)];
 
 /**
  * Formulário do parceiro (criar e editar — docs/03-funcionalidades/LINK_PARCEIRO.md §5). Cada campo explica o efeito em linguagem simples;
  * o SERVIDOR confere tudo de novo (teto do % em `config/coupons.ts`, dias do clique, datas, apelido único) e pede o código do aplicativo.
  * Sem hover. `fingerprint` = a "foto" que a tela mostrou (duas abas: a segunda é recusada).
  */
-export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl }: {
-  action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string;
+export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl, logo = null }: {
+  action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string; logo?: PartnerLogo | null;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [v, setV] = useState<PartnerFormValues>(initial);
@@ -64,6 +66,8 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl 
             className="h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />{POSITION_LABELS[pos]}
         </label>))}</div>
     </fieldset>
+
+    <PartnerLookEditor initial={initial.look} name={v.name} percent={v.percent} cookieDays={v.cookieDays} logo={logo} serverError={err} />
 
     <fieldset className="grid gap-3 rounded-xl border border-ad-line-strong p-3">
       <legend className="px-1 text-sm font-medium">Aviso de venda por e-mail</legend>

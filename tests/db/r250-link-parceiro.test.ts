@@ -32,7 +32,8 @@ let n = 0;
 const finalize = (t: string, r: CheckoutReview, p: PartnerContext | null, zip = ZIP, ship = SHIP) => placeOrder(t, null, {
   name: "Cliente Parceiro", email: `r250-${++n}@exemplo.com`, phone: "11999990000", shippingOptionId: ship, idempotencyKey: randomUUID(),
   address: { zip, street: "Rua Parceiro", number: "1", district: "Centro", city: "São Paulo", state: "SP" },
-  expected: { totalCents: r.totalCents!, shippingCents: r.shipping?.priceCents ?? 0, lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) } }, p);
+  expected: { totalCents: r.totalCents!, shippingCents: r.shipping?.priceCents ?? 0, lines: r.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+    ...(r.partner ? { partnerDiscount: r.partner.applied } : {}) } }, p);   // como a tela (checkout-flow): com parceiro na revisão, diz qual desconto foi mostrado (C-3)
 const orderOf = (id: string) => db.order.findUniqueOrThrow({ where: { id } });
 const uses = (code: string) => db.couponRedemption.count({ where: { coupon: { code } } });
 const setNumber = (key: string, value: number) => db.setting.upsert({ where: { key }, create: { key, value, type: "number", group: "checkout", label: "x" }, update: { value } });
@@ -118,11 +119,13 @@ describe("M-2 — cupom de frete grátis que não muda o frete não tira o desco
     expect((await review(t, p)).partner).toMatchObject({ applied: true });
   });
 
-  it("pedido mínimo: com o desconto do parceiro de volta, a revisão e o pedido bloqueiam IGUAL", async () => {
+  it("pedido mínimo: o desconto do parceiro que volta não conta (C-1, §15); com os produtos abaixo, a revisão e o pedido bloqueiam IGUAL", async () => {
     await freeTable(true);
     const p = await click(); const t = await newCart("FRETEZERO");
     const r = await review(t, p);
-    await setNumber("checkout.min_order_cents", r.subtotalCents - 1);
+    await setNumber("checkout.min_order_cents", r.subtotalCents);
+    expect(await review(t, p)).toMatchObject({ ready: true, totalCents: r.totalCents });
+    await setNumber("checkout.min_order_cents", r.subtotalCents + 1);
     const r2 = await review(t, p);
     expect(r2).toMatchObject({ ready: false, totalCents: null });
     expect(r2.issues.join(" ")).toMatch(/pedido mínimo/i);

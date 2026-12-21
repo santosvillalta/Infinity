@@ -14,7 +14,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { PAID_ORDER_STATUSES } from "@/modules/coupons/coupons.service";
 import { createPartnerCoupon, lockPartnerCoupon, writePartnerCoupon } from "@/modules/coupons/coupons-admin.service";
 import { partnerFingerprint, partnerState, parsePartnerForm, type PartnerDraft } from "./partner-rules";
-import { storedPositions, withPositions } from "./partner-display";
+import { displaySnapshot, storedDisplay, withDisplay, withLogo, type PartnerLogo } from "./partner-display";
 
 const PERM = "coupons.write" as const;
 const STALE = "Este parceiro mudou desde que você abriu a tela (outra aba ou outra pessoa). Recarregue a página e confira antes de salvar.";
@@ -27,13 +27,15 @@ const SELECT = { id: true, slug: true, name: true, cookieDays: true, notifyEnabl
 type Row = Prisma.PartnerGetPayload<{ select: typeof SELECT }>;
 
 function view(p: Row, now: Date) {
+  const { logo, ...look } = storedDisplay(p.display);
   const flat = { name: p.name, slug: p.slug, cookieDays: p.cookieDays, notifyEnabled: p.notifyEnabled, notifyEmail: p.notifyEmail, percent: p.coupon.value,
-    isActive: p.coupon.isActive, startsAt: p.coupon.startsAt, endsAt: p.coupon.endsAt, positions: storedPositions(p.display) };
-  return { id: p.id, couponId: p.couponId, createdAt: p.createdAt, ...flat, state: partnerState(flat, now), fingerprint: partnerFingerprint(flat) };
+    isActive: p.coupon.isActive, startsAt: p.coupon.startsAt, endsAt: p.coupon.endsAt, ...look };
+  return { id: p.id, couponId: p.couponId, createdAt: p.createdAt, ...flat, logo, state: partnerState(flat, now), fingerprint: partnerFingerprint(flat) };
 }
 export type PartnerPanelView = ReturnType<typeof view>;
 
-const snapshot = (d: Omit<PartnerDraft, "percent" | "startsAt" | "endsAt">) => ({ name: d.name, slug: d.slug, cookieDays: d.cookieDays, notifyEnabled: d.notifyEnabled, notifyEmail: d.notifyEmail, positions: d.positions });
+/** O que a auditoria guarda do parceiro (o %, as datas e o ativo têm o histórico do cupom). Textos, cor e opções da logo entram (PR 2). */
+const snapshot = (d: Omit<PartnerDraft, "percent" | "startsAt" | "endsAt">) => ({ name: d.name, slug: d.slug, cookieDays: d.cookieDays, notifyEnabled: d.notifyEnabled, notifyEmail: d.notifyEmail, ...displaySnapshot(d) });
 
 async function lockPartner(tx: Tx, id: string): Promise<Row> {
   await tx.$queryRaw`SELECT id FROM partners WHERE id = ${uuid(id)}::uuid FOR NO KEY UPDATE`;
@@ -54,7 +56,7 @@ export async function createPartner(user: SessionUser, raw: unknown, now = new D
       if (await tx.partner.findUnique({ where: { slug: d.slug }, select: { id: true } })) throw new ValidationError(SLUG_TAKEN, "slug");
       const coupon = await createPartnerCoupon(tx, user, { percent: d.percent, isActive, startsAt: d.startsAt, endsAt: d.endsAt });
       const p = await tx.partner.create({ data: { slug: d.slug, name: d.name, cookieDays: d.cookieDays, notifyEnabled: d.notifyEnabled, notifyEmail: d.notifyEmail,
-        display: withPositions({}, d.positions) as Prisma.InputJsonValue, couponId: coupon.id } });
+        display: withDisplay({}, d) as Prisma.InputJsonValue, couponId: coupon.id } });
       await audit({ actorType: "user", actorId: user.id, action: "partner.created", entityType: "partner", entityId: p.id,
         after: { ...snapshot(d), percent: d.percent, isActive, startsAt: d.startsAt?.toISOString() ?? null, endsAt: d.endsAt?.toISOString() ?? null } }, tx);
       return p;
@@ -78,7 +80,7 @@ export async function updatePartner(user: SessionUser, id: string, raw: unknown,
       if (d.slug !== before.slug && (await tx.partner.findUnique({ where: { slug: d.slug }, select: { id: true } }))) throw new ValidationError(SLUG_TAKEN, "slug");
       await writePartnerCoupon(tx, user, before.couponId, { percent: d.percent, startsAt: d.startsAt, endsAt: d.endsAt });
       const p = await tx.partner.update({ where: { id }, data: { slug: d.slug, name: d.name, cookieDays: d.cookieDays, notifyEnabled: d.notifyEnabled, notifyEmail: d.notifyEmail,
-        display: withPositions(before.display, d.positions) as Prisma.InputJsonValue } });
+        display: withDisplay(before.display, d) as Prisma.InputJsonValue } });
       const changed = JSON.stringify(snapshot(b)) !== JSON.stringify(snapshot(d));
       if (changed) await audit({ actorType: "user", actorId: user.id, action: "partner.updated", entityType: "partner", entityId: id, before: snapshot(b), after: snapshot(d) }, tx);
       return p;
@@ -104,6 +106,24 @@ export async function setPartnerActive(user: SessionUser, id: string, active: bo
     await audit({ actorType: "user", actorId: user.id, action: active ? "partner.resumed" : "partner.paused", entityType: "partner", entityId: id,
       before: { isActive: before.coupon.isActive }, after: { isActive: active } }, tx);
     return before;
+  });
+}
+
+/**
+ * Logo do parceiro (PR 2, §14): grava ou tira SÓ a chave `logo` de `display`, sob a trava da linha (o formulário, que grava as outras chaves,
+ * espera). Quem chama é a rota de envio (depois de conferir o arquivo e guardar no armazenamento) e o "Tirar logo". Sem código do aplicativo,
+ * como a foto de produto: não dá desconto. Mesma logo = nada (sem auditoria repetida). Devolve a logo anterior (para quem quiser limpar).
+ */
+export async function setPartnerLogo(user: SessionUser, id: string, logo: PartnerLogo | null) {
+  requirePermission(user, PERM);
+  return db.$transaction(async (tx) => {
+    const before = await lockPartner(tx, id);
+    const old = storedDisplay(before.display).logo;
+    if ((old?.url ?? null) === (logo?.url ?? null)) return { previous: old };
+    await tx.partner.update({ where: { id }, data: { display: withLogo(before.display, logo) as Prisma.InputJsonValue } });
+    await audit({ actorType: "user", actorId: user.id, action: logo ? "partner.logo.updated" : "partner.logo.removed", entityType: "partner", entityId: id,
+      before: { logo: old?.url ?? null }, after: { logo: logo?.url ?? null } }, tx);
+    return { previous: old };
   });
 }
 
@@ -140,7 +160,7 @@ export async function listPartnersForPanel(user: SessionUser, period: { from: Da
   return ps.map((p) => ({ ...view(p, now), summary: sums.get(p.id) ?? EMPTY }));
 }
 
-const HIST_ACTIONS = ["partner.created", "partner.updated", "partner.paused", "partner.resumed"];
+const HIST_ACTIONS = ["partner.created", "partner.updated", "partner.paused", "partner.resumed", "partner.logo.updated", "partner.logo.removed"];
 
 export async function getPartnerForPanel(user: SessionUser, id: string, period: { from: Date; to: Date }, now = new Date()) {
   requirePermission(user, PERM);
