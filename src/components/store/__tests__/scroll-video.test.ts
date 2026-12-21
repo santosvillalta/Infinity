@@ -22,3 +22,12 @@ describe("componente ScrollVideo", () => {
     expect(src).toContain("visibilitychange"); expect(src).toContain("NotAllowedError"); expect(src).toContain("IntersectionObserver");
   });
 });
+
+describe("foco do botão do vídeo (WCAG 2.4.7, r255 V-1)", () => {
+  const src = readFileSync("src/components/store/scroll-video.tsx", "utf8");
+  it("o contorno de foco fica POR DENTRO da caixa (overflow-hidden cortaria o de fora) e vence o foco global do site", () => {
+    expect(src).toContain("focus-visible:!outline-offset-[-6px]");
+    expect(src).toContain("focus-visible:!outline-white");
+    expect(src).toMatch(/className=\{`\$\{FOCUS\} /);          // vale para os três estados do botão
+  });
+});

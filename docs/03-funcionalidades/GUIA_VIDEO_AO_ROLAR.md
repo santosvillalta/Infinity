@@ -4,7 +4,7 @@
 
 ## O que o site faz com o vídeo (componente `ScrollVideo`)
 - Toca **sozinho e sem som** quando 60% dele aparece na tela; para ao sair da tela, com a aba escondida ou depois de **3 repetições** (fica a capa com ▶).
-- No máximo **2 ao mesmo tempo no celular** (3 no computador). Cada vídeo tem **um botão** de tocar/pausar de 44 px.
+- No máximo **1 tocando por vez no celular** (3 no computador). Cada vídeo tem **um botão** de tocar/pausar de 44 px.
 - Com **economia de dados**, **"reduzir movimento"**, conexão **2G** ou navegador que recusa tocar sozinho (iPhone em "Baixa energia"): só a **capa + botão ▶**, e nenhum byte do vídeo é baixado até a pessoa tocar.
 - **Uma versão só** do arquivo, igual em celular e computador (a "Melhor").
 

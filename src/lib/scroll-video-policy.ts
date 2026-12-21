@@ -8,8 +8,8 @@ export const SCROLL_VIDEO = {
   playRatio: 0.6,
   /** repete 3 vezes e para na capa com ▶ (WCAG 2.2.2: movimento automático acima de 5 s precisa poder parar) */
   maxLoops: 3,
-  /** no máximo 2 tocando ao mesmo tempo no celular e 3 no computador */
-  maxPlayingPhone: 2,
+  /** no máximo 1 tocando por vez no celular (roteiro dito ao dono) e 3 no computador; regra de prudência, sem número oficial dos navegadores */
+  maxPlayingPhone: 1,
   maxPlayingDesktop: 3,
   phoneMaxWidth: 480,
   /** começa a baixar só o início do arquivo quando está a ~1/3 de tela de aparecer */

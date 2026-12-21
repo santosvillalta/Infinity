@@ -18,16 +18,16 @@ describe("vídeo ao rolar — quando pode tocar sozinho", () => {
 });
 
 describe("vídeo ao rolar — quais tocam", () => {
-  it("limites: 2 no celular, 3 no computador, 3 repetições, 60% visível", () => {
-    expect(maxPlaying(390)).toBe(2); expect(maxPlaying(480)).toBe(2); expect(maxPlaying(481)).toBe(3); expect(maxPlaying(1440)).toBe(3);
+  it("limites: 1 no celular, 3 no computador, 3 repetições, 60% visível", () => {
+    expect(maxPlaying(390)).toBe(1); expect(maxPlaying(480)).toBe(1); expect(maxPlaying(481)).toBe(3); expect(maxPlaying(1440)).toBe(3);
     expect(SCROLL_VIDEO.maxLoops).toBe(3); expect(SCROLL_VIDEO.playRatio).toBe(0.6);
   });
   it("só os visíveis em 60% ou mais", () => {
     expect(pickPlaying([c("a", { ratio: 0.59 }), c("b", { ratio: 0.6 })], view)).toEqual(["b"]);
   });
-  it("no celular, no máximo 2: ficam os mais perto do meio da tela", () => {
+  it("no celular, só 1: fica o mais perto do meio da tela", () => {
     const r = pickPlaying([c("a", { centerY: 100 }), c("b", { centerY: 390 }), c("c", { centerY: 700 })], view);
-    expect(r).toEqual(["b", "a"]);
+    expect(r).toEqual(["b"]);
   });
   it("no computador, até 3", () => {
     const r = pickPlaying([c("a"), c("b"), c("c"), c("d")], { ...view, viewportWidth: 1440 });

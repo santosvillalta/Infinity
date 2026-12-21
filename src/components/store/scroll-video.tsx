@@ -7,7 +7,7 @@ import { autoplayAllowed, pickPlaying, SCROLL_VIDEO, type ScrollVideoEnv } from 
 /**
  * Vídeo que TOCA SOZINHO AO ROLAR (pedido do dono, 21/12/2026: "como se já estivesse tocando, é assim que o Mercado Livre faz").
  * Regras em `src/lib/scroll-video-policy.ts` (PESQUISA_VIDEOS_VERTICAIS.md §11.2): sem som, começa com ≥ 60% visível, para ao sair da tela e com a
- * aba escondida, no máximo 2 juntos no celular (3 no computador), repete 3 vezes e para na capa com ▶, UM botão (tocar/pausar, alvo ≥ 44 px).
+ * aba escondida, no máximo 1 tocando no celular (3 no computador), repete 3 vezes e para na capa com ▶, UM botão (tocar/pausar, alvo ≥ 44 px).
  * Capa = `<img>` leve (nunca o `poster` do <video>); o arquivo só começa a baixar quando está a ~1/3 de tela de aparecer. Com "reduzir movimento",
  * economia de dados, conexão 2G ou o navegador recusando (iPhone em baixa energia): só a capa + botão, e nada de vídeo é baixado até a pessoa tocar.
  * Uma versão só do arquivo (540 px, ~1 Mbps, H.264, sem som, faststart) em celular e computador.
@@ -67,6 +67,9 @@ function listen(on: boolean) {
   (on ? document.addEventListener : document.removeEventListener).call(document, "visibilitychange", onVisibility);
 }
 
+/** Foco POR DENTRO da caixa (WCAG 2.4.7): a caixa tem overflow-hidden e cortaria o contorno de fora; `!` vence o `.store :focus-visible` global (offset +3px). Branco com fundo escuro por baixo: aparece em vídeo claro e escuro. */
+const FOCUS = "focus-visible:!outline-white focus-visible:!outline-offset-[-6px] focus-visible:shadow-[inset_0_0_0_8px_rgba(0,0,0,0.55)]";
+
 export function ScrollVideo({ src, poster, alt, width, height, durationMs, className, fit = "contain" }: {
   src: string; poster: string | null; alt: string; width: number; height: number; durationMs: number | null; className?: string; fit?: "cover" | "contain";
 }) {
@@ -120,8 +123,8 @@ export function ScrollVideo({ src, poster, alt, width, height, durationMs, class
       className={`absolute inset-0 h-full w-full ${fit === "cover" ? "object-cover" : "object-contain"} transition-opacity duration-200 ${playing ? "opacity-100" : "opacity-0"}`} />
     {/* UM botão só: tocar/pausar (o foco não se perde); o rótulo e aria-pressed dizem o estado */}
     <button type="button" onClick={toggle} aria-pressed={playing} aria-label={playing ? `Pausar o vídeo: ${alt}` : `Tocar o vídeo: ${alt}`}
-      className={playing ? "absolute bottom-3 left-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-black/75 px-4 text-sm font-semibold text-white"
-        : idle ? "absolute inset-0 grid place-items-center" : "absolute bottom-3 left-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/60 text-white"}>
+      className={`${FOCUS} ${playing ? "absolute bottom-3 left-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-black/75 px-4 text-sm font-semibold text-white"
+        : idle ? "absolute inset-0 grid place-items-center" : "absolute bottom-3 left-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/60 text-white"}`}>
       {playing ? <><Pause className="h-4 w-4 fill-current" aria-hidden />Pausar</>
         : idle ? <span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-[#111] shadow-lg"><Play className="ml-0.5 h-6 w-6 fill-current" aria-hidden /></span>
           : <Play className="h-4 w-4 fill-current" aria-hidden />}
