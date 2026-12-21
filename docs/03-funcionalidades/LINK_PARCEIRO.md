@@ -144,16 +144,32 @@ linha da tabela `partners`. Dividido em 2 PRs (§10).
   repositório é público), os dois `INSERT` são idempotentes (`ON CONFLICT DO NOTHING`) e o link só dá desconto a quem o recebe. Enquanto
   ninguém mandar o link, nada muda na loja. O aviso usa o destinatário que a loja já tem (Painel › Empresa); sem esse e-mail, nada é
   enviado. No rollback, o script remove a linha e o cupom dela (ou deixa o cupom pausado, se algum pedido o usou).
-- **Rollback** (`docs/rollback/20261220100000_partners.down.sql`): 0) **OBRIGATÓRIO, antes de voltar o código: pause TODOS os parceiros**
-  (Painel › Parceiros, um por um; confira que nenhum está "Ativo" nem "Agendado") — o desconto some na hora e o motivo está no item
-  seguinte; 1) volte o código (o código antigo não lê as colunas novas e continua funcionando com elas no banco); 2) se quiser tirar do banco,
-  rode o script: ele **recusa** apagar se algum pedido tiver `partner_id` (a marca de origem é histórico de venda), senão remove colunas,
-  tabela, o cupom de parceiro sem uso e a linha da migration. Ensaiado em banco `_test` descartável (`docs/evidence/arq51-link-parceiro/`).
+- **Rollback, na ordem que funciona** (corrigido em 20/12/2026: o texto anterior mandava voltar só o código, e o `infinity-atualizar` **recusa**
+  isso, com código 3, quando o banco tem uma migration que o commit-alvo não conhece — achado do Arq 35 na instalação da `fa17f73e`):
+  1. **Pausar o parceiro no painel** (Parceiros › Pausar, todos os "Ativo" e "Agendado"). O desconto, a faixa e a marca de origem param na hora,
+     sem mexer no servidor. Na maioria dos casos **termina aqui**; o defeito se corrige num commit novo, para a frente
+     ([`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md) §9, caminho 1).
+  2. **Voltar para um commit que já conhece a migration** (da `fa17f73e` em diante; é o caso do PR 2): `infinity-atualizar <commit>` aceita,
+     sem `down.sql`.
+  3. **Só se for preciso voltar para ANTES da `fa17f73e`** (§9, caminho 3), dentro do `tmux`, com revisão e autorização do dono:
+     a) conferir se há pedido marcado: `SELECT count(*) FROM orders WHERE partner_id IS NOT NULL;` (qualquer status conta);
+     b) ensaiar o `down.sql` num banco `_test` descartável;
+     c) fazer e conferir um backup novo do banco;
+     d) `infinity-compose stop app worker backup`: o app novo lê a tabela e as colunas que o script apaga, então **a loja fica fora do ar** do
+        passo e) até o fim do f);
+     e) rodar `docs/rollback/20261220100000_partners.down.sql` no banco;
+     f) `infinity-atualizar <commit antigo>` (agora a trava aceita, faz o backup, monta e sobe) e conferir o `/api/health`.
+  - **Com pedido marcado**, o `down.sql` **recusa e não muda nada**: a marca é histórico de venda. O caminho é ficar com o código novo, com os
+    parceiros pausados (passo 1), e corrigir para a frente. Apagar a marca à mão para o script passar perde a origem das vendas e a prova do
+    desconto dado: só com decisão escrita do dono, depois de exportar os pedidos marcados. Restaurar um backup antigo não é atalho: perde os
+    pedidos feitos depois dele (§9, caminho 2).
+  - O `down.sql` remove colunas, tabela, o cupom de parceiro sem uso (o usado fica pausado) e a linha da migration. Ensaiado em banco `_test`
+    descartável (`docs/evidence/arq51-link-parceiro/`).
 - **Código antigo + banco novo: a loja funciona, mas o cupom do parceiro vira cupom COMUM.** A trava que recusa digitar `PARCEIRO-RGBTECH`
-  está no código novo, e esse código é público (repositório aberto). Isso acontece em dois momentos:
+  está no código novo, e esse código é público (repositório aberto). Isso acontece:
   - **na subida**, entre o `migrate deploy` e a troca do app (minutos): quem digitar o código ganha os mesmos 10% do link, sem a marca de
     origem e sem o aviso ao dono. Aceito: é o desconto que o link já dá a qualquer um. Depois da troca, o código digitado é recusado;
-  - **no rollback só do código**: duraria até alguém pausar. Por isso o passo 0 é obrigatório para todos os parceiros.
+  - **num código antigo posto no ar por fora do `infinity-atualizar`** (ele recusa): duraria até alguém pausar. Por isso pausar vem sempre primeiro.
 - Código novo + banco antigo: não sobe sem a migration
   (o deploy aplica `migrate deploy` antes).
 
@@ -234,7 +250,7 @@ do que pagaria com a regra antiga, porque vale o maior dos dois.
 **Cenários de falha:** frete, % ou pausa mudando entre a revisão e "Finalizar" → recusado, nada gravado; dois pedidos no último uso do cupom →
 em série pela trava, e só o vencedor conta; clique duplo → idempotência de sempre.
 
-**Ponto em aberto para o dono — pedido mínimo.** A conta do mínimo é produtos − desconto. O desconto maior pode levar o pedido abaixo do mínimo
+**Ponto que ficou em aberto — pedido mínimo (decidido pelo dono em 20/12 e feito no PR 2: §15).** No PR 1, a conta do mínimo era produtos − desconto. O desconto maior pode levar o pedido abaixo do mínimo
 quando o menor não levaria (ex.: mínimo R$ 95,00, carrinho R$ 100,00, cupom de 5% passa e os 10% do parceiro não), e o cliente não tem como
 recusar o desconto do parceiro. Nenhuma regra nova foi inventada: o pedido é recusado com a frase de sempre. O pedido mínimo nasce em R$ 0,00
 (desligado); só aparece se o dono ligar. Cupom digitado que cobre tudo (R-181) também continua recusado quando não sobra valor a pagar, mas
@@ -282,7 +298,7 @@ valor, regra de desconto, marca de origem ou e-mail muda de conta. Tudo mora em 
   "Finalizar" (link aberto em outra aba) passa a recusar o pedido, como os outros casos de troca de vencedor.
 - **CI**: `docker pull` do Postgres com 5 tentativas e espera crescente, e o Docker Hub (mesma imagem oficial, mesma etiqueta) como segunda
   fonte. Hoje caiu 3 vezes em `toomanyrequests`.
-- **C-1 (pedido mínimo)**: só com o "sim" do dono, confirmado pela coordenação. Não entra sem isso.
+- **C-1 (pedido mínimo)**: o dono disse "sim" em 20/12 (registro no PR #250). Desenho no §15.
 
 **Impacto**
 - Loja: muda só para quem tem o cookie de um parceiro ativo, e só a aparência. Sem textos, cor ou logo cadastrados, a faixa e os avisos ficam
@@ -300,5 +316,35 @@ valor, regra de desconto, marca de origem ou e-mail muda de conta. Tudo mora em 
 - Logo que não carrega (disco, S3) → volta o ícone de hoje; a variante que falha → o original.
 - `display` antigo, estranho ou editado à mão → leitura tolerante: cada campo inválido volta ao padrão.
 
-**Rollback**: voltar o commit. Sem migration e sem dado obrigatório: o código do PR 1 lê `display.positions` e ignora as chaves novas
+**Rollback**: `infinity-atualizar fa17f73e` (já conhece a migration dos parceiros, então a trava aceita — §8). Sem migration e sem dado obrigatório: o código do PR 1 lê `display.positions` e ignora as chaves novas
 (`texts`, `color`, `logo`, `logoOptions`), então a loja volta à faixa padrão. Os arquivos de logo ficam em `uploads/partners/` sem uso.
+
+## 15. Pedido mínimo: o desconto do parceiro não conta (C-1, decisão do dono, 20/12/2026) — escrito antes do código
+
+O dono respondeu "2 sim" (registro no PR #250): **o desconto automático do parceiro não conta para o pedido mínimo; o cupom digitado continua
+contando.** O pedido mínimo nasce desligado (R$ 0,00); a regra só aparece se o dono ligar.
+
+| Desconto que vale no pedido | O mínimo compara com |
+|---|---|
+| nenhum | valor dos produtos |
+| do parceiro (inclusive quando ganha do cupom digitado, ou no lugar de um frete grátis sem efeito) | valor dos produtos, **sem** tirar o desconto |
+| cupom digitado, percentual ou fixo | valor dos produtos **menos** o desconto (como sempre) |
+| cupom digitado de frete grátis | valor dos produtos (o frete nunca entrou nesta conta) |
+
+**Uma conta só:** `src/modules/cart/order-minimum.ts` (puro), chamada pelo carrinho, pela revisão e pelo pedido. Para desligar a regra, basta
+`partnersConfig.discountCountsForMinimum = true` em `config/partners.ts`; o resto do código não muda.
+
+**Impacto:** só quem tem o link de um parceiro ativo, com o pedido mínimo ligado e o carrinho entre "mínimo" e "mínimo + desconto". Esse cliente
+antes era recusado e agora compra. O valor cobrado não muda (mesmo desconto, mesmo frete, mesmo total); a loja aceita receber pelos produtos um
+pouco menos que o mínimo (no máximo o % do parceiro). O limite de total zero (R-181) continua valendo. Sem parceiro, nada muda, nem a frase.
+
+**Cenários de falha**
+- Mínimo aumentado, preço mudado ou parceiro pausado entre a revisão e o "Finalizar" → o pedido refaz a conta sob a trava: recusa pelo mínimo
+  ou pela diferença do que foi revisado; nada é gravado.
+- Frete grátis digitado + parceiro: o carrinho não promete nenhum dos dois; a revisão e o pedido fazem a conta com o desconto que **valeu** na
+  entrega escolhida. Nos dois casos o mínimo olha o valor dos produtos, então a resposta é a mesma do carrinho.
+- Cupom digitado que vence o parceiro e deixa o pedido abaixo do mínimo → recusado, como sempre foi com cupom; o cliente pode tirar o cupom, e aí
+  vale o desconto do parceiro, que não conta para o mínimo.
+- Clique duplo, concorrência e resposta perdida: nada muda (mesma transação, trava e idempotência).
+
+**Rollback:** o do §14 (sem migration nem dado novo). Pedidos aceitos pela regra nova continuam válidos: o mínimo só é conferido ao criar o pedido.
