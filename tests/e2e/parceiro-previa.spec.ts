@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
-import { staffLogin } from "./helpers/staff-login";
+import { recordFormSent } from "./helpers/form-sent";
+import { fillStepUp, staffLogin } from "./helpers/staff-login";
 
 /**
  * Arq 49 (LINK_PARCEIRO.md §19): prévia ao vivo do editor do parceiro. Nada é gravado: o teste confere que NENHUM envio sai do navegador e que a página
@@ -58,6 +59,12 @@ test("computador: nome, desconto, cor, tema, tela e logo aparecem na hora, e nad
   await page.getByLabel(/^(Enviar|Trocar) a logo/).setInputFiles({ name: "l.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg onload='alert(1)'/>") });
   await expect(panel.getByTestId("previa-logo-pendente")).toHaveCount(0); await expect(view.locator('img[src^="blob:"]')).toHaveCount(0);
 
+  // arquivo que só tem o nome de imagem, e logo grande demais: a prévia não diz que usa (r253 N-2, N-3)
+  await page.getByLabel(/^(Enviar|Trocar) a logo/).setInputFiles({ name: "falsa.png", mimeType: "image/png", buffer: Buffer.from("isto não é imagem") });
+  await expect(page.getByText("Não foi possível abrir esta imagem", { exact: false })).toBeVisible(); await expect(panel.getByTestId("previa-logo-pendente")).toHaveCount(0);
+  await page.getByLabel(/^(Enviar|Trocar) a logo/).setInputFiles({ name: "grande.png", mimeType: "image/png", buffer: await sharp({ create: { width: 4001, height: 10, channels: 3, background: "#d01050" } }).png().toBuffer() });
+  await expect(page.getByText("até 4.000 pixels de lado", { exact: false })).toBeVisible(); await expect(panel.getByTestId("previa-logo-pendente")).toHaveCount(0);
+
   expect(writes).toEqual([]); expect(csp).toEqual([]);
   await page.reload(); await expect(page.getByLabel("Nome do parceiro")).toHaveValue("RGBTech"); await expect(page.getByLabel("Desconto (%)")).toHaveValue("10");
 });
@@ -73,5 +80,46 @@ test("celular: abre por cima, fecha com Esc e não perde o que foi digitado", as
   await page.keyboard.press("Shift+Tab"); await expect(dialog.getByRole("button", { name: "Escuro", exact: true })).toBeFocused();   // o foco não sai da prévia
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(btn).toBeFocused();
+  // nome no limite, sem espaço, em tela estreita: sem rolagem lateral (r253 N-1)
+  await page.setViewportSize({ width: 320, height: 700 }); await page.getByLabel("Nome do parceiro").fill("M".repeat(60)); await btn.click();
+  await expect.poll(() => dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await page.keyboard.press("Escape"); await page.getByLabel("Nome do parceiro").fill("Digitado Antes");
   await expect(page.getByLabel("Nome do parceiro")).toHaveValue("Digitado Antes");
+});
+
+// r253 F-1: o React 19 restaura rádios e caixas depois da resposta da ação; a prévia seguia na escolha nova e a 2ª tentativa mandava a antiga
+test("recusado e reenviado: chega ao servidor o que a tela e a prévia mostram", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const sent = await recordFormSent(page);
+  await staffLogin(page, E2E_STAFF.admin); await page.goto("/admin/parceiros/novo"); await page.waitForLoadState("networkidle");
+  const form = page.locator("#partner-new"); const code = form.locator('input[name="stepUpCode"]');
+  await form.getByLabel("Nome do parceiro").fill("Recusado E2E"); await form.getByLabel("Apelido do link").fill(`recusado-${Date.now().toString(36)}`); await form.getByLabel("Desconto (%)").fill("99");   // acima do teto: o SERVIDOR recusa, com ou sem confirmação recente do código
+  await form.locator('input[name="color"][value="livre"]').check(); await form.getByLabel("Cor do fundo", { exact: true }).fill("#0f3d8a");
+  await form.locator('input[name="pos_cartoes"]').uncheck(); await form.locator('input[name="logo_topo"]').uncheck();
+  await form.locator('input[name="logoPlate"][value="clara"]').check(); await form.locator('input[name="isActive"]').uncheck();
+  await fillStepUp(page); if (!(await code.inputValue())) await code.fill("000000");
+
+  let block = false;                                                                    // o 2º envio só é lido: nenhum parceiro é criado
+  await page.route("**/admin/parceiros/novo", (route) => (block && route.request().method() === "POST" ? route.abort() : route.continue()));
+  const save = form.getByRole("button", { name: "Criar parceiro" });
+  await save.click(); await expect(form.getByText("o mesmo teto dos cupons", { exact: false })).toBeVisible(); await expect(save).toBeEnabled();
+  await expect(code).toHaveValue("");                                                   // o código recusado não fica no campo
+  await expect(form.locator('input[name="color"][value="livre"]')).toBeChecked(); await expect(form.locator('input[name="isActive"]')).not.toBeChecked();
+  await expect(shop(page).getByTestId("faixa-parceiro")).toHaveCSS("background-color", "rgb(15, 61, 138)");
+  block = true; await save.click(); await expect.poll(sent.count).toBe(2);
+  const [first, second] = await sent.all();
+  expect(first).toMatchObject({ name: ["Recusado E2E"], color: ["livre"], colorBg: ["#0f3d8a"], logoPlate: ["clara"] });
+  expect(first).not.toHaveProperty("pos_cartoes"); expect(first).not.toHaveProperty("isActive");
+  expect(second).toEqual(first);
+});
+
+// r253 F-2: `sticky` cria camada própria; com o menu recolhido (z-20), ele ficava por cima da prévia ampliada
+test("menu lateral recolhido não fica por cima da prévia ampliada", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await openPartner(page);
+  await page.getByRole("button", { name: "Recolher menu" }).click();
+  await page.getByTestId("previa-parceiro").getByRole("button", { name: "Ampliar" }).click();
+  await expect(page.getByRole("dialog", { name: "Prévia da loja" })).toBeVisible();
+  expect(await page.evaluate(() => !!document.elementFromPoint(20, 300)?.closest('[data-testid="previa-parceiro"]'))).toBe(true);
+  await page.keyboard.press("Escape"); await page.getByRole("button", { name: "Expandir menu" }).click();
 });

@@ -24,11 +24,19 @@ export function PartnerLogoUpload({ partnerId, hasLogo }: { partnerId: string; h
   useEffect(() => { setDraftLogo?.(file); }, [file, setDraftLogo]);
   const max = `${Math.round(P.logoMaxBytes / 1024 / 1024)} MB`;
 
-  function escolher(f: File | null) {
+  const vez = useRef(0);
+  async function escolher(f: File | null) {
+    const minha = ++vez.current;                                                       // trocou de arquivo enquanto o anterior abria: vale o último
     setOk(null);
     if (!f) { setFile(null); return; }
     if (!TIPOS.includes(f.type) || f.size > P.logoMaxBytes) { setFile(null); setErro(`Use PNG, JPEG ou WebP de até ${max} (SVG não é aceito).`); return; }
-    setErro(null); setFile(f);
+    // o navegador abre a imagem antes de a prévia dizer que a usa (r253 N-2 e N-3); o servidor confere de novo
+    setErro(null); setFile(null);
+    const img = await createImageBitmap(f).catch(() => null); const lado = img ? Math.max(img.width, img.height) : 0; img?.close();
+    if (minha !== vez.current) return;
+    if (!img) { setErro("Não foi possível abrir esta imagem. Exporte de novo em PNG, JPEG ou WebP."); return; }
+    if (lado > P.logoMaxSidePx) { setErro(`A logo pode ter até ${P.logoMaxSidePx.toLocaleString("pt-BR")} pixels de lado. Diminua a imagem e escolha de novo.`); return; }
+    setFile(f);
   }
   async function enviar() {
     if (!file || pct !== null) return;

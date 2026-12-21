@@ -18,8 +18,9 @@ export function PartnerPreviewArea({ children }: { children: React.ReactNode }) 
   return <Ctx.Provider value={area}>{children}</Ctx.Provider>;
 }
 
-/** Onde a prévia aparece no computador: gruda ao lado enquanto o formulário rola. No celular ela abre por um botão fixo. */
+/** Onde a prévia aparece no computador: gruda ao lado enquanto o formulário rola. No celular ela abre por um botão fixo.
+ *  `sticky` cria camada própria: aberta por cima, é o LUGAR que precisa subir, senão o menu recolhido (z-20) a cobre (r253 F-2). */
 export function PartnerPreviewSlot() {
   const area = usePartnerPreviewArea();
-  return <div ref={area?.setSlot} className="lg:sticky lg:top-4" />;
+  return <div ref={area?.setSlot} className="lg:sticky lg:top-4 lg:has-[[role=dialog]]:z-[60]" />;
 }

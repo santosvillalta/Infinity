@@ -83,7 +83,7 @@ export function PartnerPreview(input: PreviewInput) {
           <Choice label="Tema" options={THEMES} value={theme} onChange={setTheme} />
         </div>
         <div aria-live="polite" className="grid gap-1 text-xs">
-          <p data-testid="previa-conta">{m.name}: {formatBRL(PREVIEW_PRODUCTS[0].priceCents)} com {m.percent}% fica <strong>{formatBRL(partnerPrice(PREVIEW_PRODUCTS[0].priceCents, m.percent)?.finalCents ?? PREVIEW_PRODUCTS[0].priceCents)}</strong>.</p>
+          <p data-testid="previa-conta" className="break-words [overflow-wrap:anywhere]">{m.name}: {formatBRL(PREVIEW_PRODUCTS[0].priceCents)} com {m.percent}% fica <strong>{formatBRL(partnerPrice(PREVIEW_PRODUCTS[0].priceCents, m.percent)?.finalCents ?? PREVIEW_PRODUCTS[0].priceCents)}</strong>.</p>
           {m.percentInvalid && <p className="text-ad-warning">O desconto digitado não vale. A prévia usa {m.percent}%, o último que valia.</p>}
           {area.draftLogo && <p className="text-ad-warning" data-testid="previa-logo-pendente">Com a logo escolhida, que ainda não foi enviada.</p>}
           {off.length > 0 && <p className="text-ad-muted">Desligado no formulário: {off.join(" e ")}.</p>}
