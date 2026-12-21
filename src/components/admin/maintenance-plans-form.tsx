@@ -5,6 +5,7 @@ import type { ActionState } from "@/lib/admin-action";
 import type { StepUpView } from "@/modules/auth/step-up";
 import { maintenancePlanLimits as L, type MaintenancePlan, type MaintenancePlansDoc } from "@config/maintenance-plans";
 import { StepUpField } from "./step-up-field";
+import { useKeepForm } from "../use-keep-form";
 import { Button, Card, Feedback, Input, Textarea } from "./ui";
 
 /**
@@ -43,10 +44,11 @@ export function MaintenancePlansForm({ action, initial, version, stepUp }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; initial: MaintenancePlansDoc; version: string; stepUp: StepUpView;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(true);
   const [doc, setDoc] = useState<MaintenancePlansDoc>(initial);
   const setPlan = (i: number, p: Partial<MaintenancePlan>) => setDoc((d) => ({ ...d, plans: d.plans.map((x, k) => (k === i ? { ...x, ...p } : x)) }));
   const T = L.text;
-  return (<form action={formAction} className="grid gap-5">
+  return (<form ref={form} action={formAction} className="grid gap-5">
     <input type="hidden" name="payload" value={JSON.stringify(doc)} />
     <input type="hidden" name="version" value={state.ok && state.id ? state.id : version} />
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { couponsConfig as C } from "@config/coupons";
 import { ValidationError } from "@/lib/errors";
-import { fromDecimal } from "@/lib/money";
+import { formatBRL, fromDecimal } from "@/lib/money";
 
 export type CouponType = "percent" | "fixed" | "free_shipping";
 export type CouponDraft = {
@@ -84,6 +84,12 @@ export function parseCouponForm(raw: unknown, now = new Date(), opts: { keepEnds
   if (startsAt && startsAt > limit) throw new ValidationError("O começo está longe demais (mais de 3 anos). Confira o ano.", "startsAt");
 
   return { code, type: f.type, value, minSubtotalCents, maxUses, maxUsesPerCustomer, startsAt, endsAt };
+}
+
+/** O que foi GRAVADO, na mensagem de criar e salvar (R-222): quem criou confere tipo, valor e situação. */
+export function couponSummary(c: { type: CouponType; value: number; isActive: boolean }): string {
+  const what = c.type === "percent" ? `${c.value}% de desconto` : c.type === "fixed" ? `${formatBRL(c.value)} de desconto` : "frete grátis";
+  return `${what}, ${c.isActive ? "ativo" : "pausado"}`;
 }
 
 /** "Foto" do cupom que a tela mostrou: o servidor recusa salvar por cima de uma mudança feita em outra aba. */

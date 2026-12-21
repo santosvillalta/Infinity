@@ -116,6 +116,7 @@
 | | [`R-08_L4_GUARDA_E_REGISTRO.md`](05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md) | LGPD PR-L4: prazos de guarda, limpeza automática (nasce em ensaio), registro dos pedidos de privacidade e teto de 12 meses do backup; R-139 | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; resumo gerado por `pnpm risk:summary` | vivo — **fonte de verdade dos riscos** |
 | | [`RESERVAS.md`](06-riscos-e-bugs/RESERVAS.md) | regra de numeração, blocos e reservas de R-xx/B-xx (próximo livre) | vivo — **só a coordenação edita** |
+| | [`R-222_FORMULARIOS_REACT19.md`](06-riscos-e-bugs/R-222_FORMULARIOS_REACT19.md) | formulário que voltava ao valor inicial depois da resposta do servidor (React 19): defeito, tabela de todos os formulários, impacto, rollback | vivo |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | | [`REVISAO_GERAL_2026-10-31.md`](06-riscos-e-bugs/REVISAO_GERAL_2026-10-31.md) | revisão geral independente de dinheiro, estoque e site inteiro (main `59a31be4`): achados R-176 – R-187 com cenário, prova e correção sugerida; o que foi conferido e está OK | registro (correções em andamento) |
 | | [`BAIXOS_DINHEIRO_ACESSO.md`](06-riscos-e-bugs/BAIXOS_DINHEIRO_ACESSO.md) | PR dos baixos (parte 1): R-91, R-92, R-96, R-98 — cancelar × abrir Checkout Pro, notificação sem efeito, "Sair" e permissões, ordem de subida | vivo |
