@@ -60,3 +60,18 @@ AssertionError: promise resolved "{ …(4) }" instead of rejecting
 ## docker pull (docker falso): ECR recusa sempre
 Hub responde -> 5 tentativas no ECR + 1 no Hub, segue com docker.io/library/postgres:16
 Hub também falha -> 5 + 5 tentativas, erro claro e rc=1
+
+## E2E (servidor local, banco _test): parceiro-aparencia, link-parceiro e cupom-checkout
+- 1a rodada do parceiro-aparencia FALHOU: a página "Novo parceiro" chamava no servidor uma função de um componente do navegador
+  (lookFormValues). Corrigida: a função foi para src/modules/partners/partner-look.ts. Tipos e testes unitários não pegavam.
+- Depois: a logo aparecia num <link rel="preload"> no <head>, à frente da foto do produto. Corrigida com fetchPriority="low".
+- Código final, uma rodada só: 11 de 11 (cupom-checkout 3, link-parceiro 7, parceiro-aparencia 1).
+- Houve 4 falhas isoladas em rodadas anteriores, todas por prazo, com o servidor de DESENVOLVIMENTO recompilando ou frio. Medido em
+  uma delas: o "adicionar ao carrinho" levou 6,1 s logo após 30 s de compilação (prazo do teste: 5 s); os outros 35 levaram de 0,6 a 2,4 s.
+
+## Unitários e banco no código final (21/12)
+- Unitários (src/ e config/): 213 arquivos, 2227 passaram, 1 falhou, 102 pulados. O que falhou (outbox-message) foi porque o terminal
+  tinha EMAIL_TRANSPORT=outbox do E2E; num terminal limpo, o arquivo passa 3 de 3.
+- Banco (Postgres 16 descartável): 78 de 78 nos 5 arquivos do parceiro (19 + 22 + 15 + 11 + 11). Antes do último ajuste de tela, 131 de 131
+  nos 9 arquivos de parceiro, carrinho, checkout e cupom.
+- Tipos: 0 erros. ESLint: 0 erros nos arquivos mudados.

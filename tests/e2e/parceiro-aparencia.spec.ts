@@ -62,7 +62,7 @@ test.describe("Arq 51 PR 2 — aparência do parceiro (painel → loja)", () => 
     await expect(page.getByText("SVG não é aceito", { exact: false })).toBeVisible();
     await file.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logo });
     await page.getByRole("button", { name: "Enviar logo" }).click();
-    await expect(page.getByText("Logo enviada.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Logo enviada.", { exact: false })).toBeVisible({ timeout: 20_000 });   // envio de arquivo + gravação
     await expect(page.getByTestId("logo-atual").getByRole("img", { name: NAME })).toHaveCount(2);
     await expect(page.getByTestId("previa-computador").getByTestId("logo-parceiro")).toBeVisible();
 

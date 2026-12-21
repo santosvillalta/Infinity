@@ -1,7 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
-import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor, type TextTone } from "@/modules/partners/partner-color";
+import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor } from "@/modules/partners/partner-color";
 import { LOGO_SPOTS, LOGO_SPOT_LABELS, PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPosition } from "@/modules/partners/partner-display";
 import { lookLogo, type LookFormValues, type PartnerLook } from "@/modules/partners/partner-look";
 import { TEXT_SPECS, VAR_HINTS, parseTemplate } from "@/modules/partners/partner-text";

@@ -348,3 +348,21 @@ pouco menos que o mínimo (no máximo o % do parceiro). O limite de total zero (
 - Clique duplo, concorrência e resposta perdida: nada muda (mesma transação, trava e idempotência).
 
 **Rollback:** o do §14 (sem migration nem dado novo). Pedidos aceitos pela regra nova continuam válidos: o mínimo só é conferido ao criar o pedido.
+
+## 16. Autorrevisão do PR 2 (Arq 51, 21/12) — não substitui a revisão independente
+
+Lidos de novo: a conta do mínimo nos três lugares, a rota da logo, os textos, a cor, a leitura do `display` e o script do CI.
+
+**Pego pelos testes e pelas capturas, e corrigido**
+- A tela "Novo parceiro" quebrava: o servidor chamava uma função de um componente do navegador. Tipos e testes unitários não pegavam; o E2E
+  pegou. A função foi para `partner-look.ts`.
+- A logo era pré-carregada no `<head>`, à frente da foto do produto. Agora tem prioridade baixa.
+- Com o carrinho barrado pelo mínimo, a revisão bloqueava sem dizer o motivo. Agora mostra a mesma frase do pedido.
+- No celular, a logo da linha do produto caía sozinha numa linha acima do texto. Agora fica ao lado.
+
+**Fica como está, de propósito**
+- Tirar ou trocar a logo não apaga o arquivo antigo do armazenamento (como na foto de produto). Se a gravação no banco falhar depois do envio,
+  sobra um arquivo sem uso; nada aparece na loja.
+- Trocar a logo não pede o código do aplicativo: ela não dá desconto. Exige `coupons.write` e fica no histórico.
+- O arquivo da logo é público para quem souber o endereço (como toda foto da loja), mas nenhuma página, feed ou dado para o Google aponta para ele.
+- No celular, a prévia "Computador" é mais larga que a tela e rola para o lado dentro da própria caixa.

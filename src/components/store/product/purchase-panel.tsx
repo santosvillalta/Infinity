@@ -152,9 +152,9 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
         {[price && qty > 1 && isPack ? `${formatBRL(price.unitPriceCents)} por pacote` : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
       </p>
       {/* Arq 51 (LINK_PARCEIRO.md §4): estimativa com o MESMO `percentOf` do motor, sobre o preço mostrado; o desconto de verdade é do carrinho (servidor) */}
-      {partner && !demo && shown != null && <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-green-50 px-3 py-1.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200" data-testid="preco-parceiro">
+      {partner && !demo && shown != null && <p className="mt-2 inline-flex max-w-full items-center gap-2 rounded-xl bg-green-50 px-3 py-1.5 text-sm text-green-900 dark:bg-green-950 dark:text-green-200" data-testid="preco-parceiro">
         {partner.logo && <PartnerLogo logo={partner.logo} name={partner.name} fallback={null} />}
-        <span className="tabular-nums">{partner.text
+        <span className="min-w-0 tabular-nums">{partner.text
           ? <TemplateText template={partner.text} values={{ parceiro: partner.name, desconto: `${partner.percent}%`, preco: formatBRL(shown - percentOf(shown, partner.percent)), economia: formatBRL(percentOf(shown, partner.percent)) }} />
           : <>Com seu desconto {partner.name}: <b>{formatBRL(shown - percentOf(shown, partner.percent))}</b> no carrinho</>}</span></p>}
       {priceError && <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{priceError}</p>}
