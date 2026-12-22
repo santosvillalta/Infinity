@@ -2,7 +2,7 @@
 
 > Arquiteto 53, 22/12/2026, sobre `main` `8e217b88` (= produção). Desenho aprovado pelo dono (v2, 21/12):
 > `coordenacao\portfolio\2026-12-21-tela-clientes\processo\`. Número R-223 reservado pela Coordenação 14.
-> Escrito **antes** do código (CLAUDE.md, item 3). Ficha do cliente = PR B; etiquetas, anotações e planilha = PR C.
+> **No ar desde 22/12/2026** (`dbb926e2`, #256). Escrito **antes** do código (CLAUDE.md, item 3). Ficha do cliente = PR B; etiquetas, anotações e planilha = PR C.
 
 ## 1. O que muda
 - **Permissão nova `customers.overview`**, só do papel `admin`. Migration de DADOS `20261222130000_customers_overview_permission`
@@ -51,11 +51,14 @@
 | Base grande | medido com 50 mil clientes de teste: ~5 s caíram para ~1 s lendo numa transação só leitura com `SET LOCAL jit = off` (o custo era a compilação JIT do Postgres, não falta de índice); nenhum índice novo (`docs/evidence/r223-clientes/explain.log`). |
 
 ## 5. Plano de rollback
-1. **Volte o código** (`git revert` do merge + `infinity-atualizar <SHA anterior>`). O código antigo não conhece `customers.overview` e
-   a tela antiga não existia (o item do menu estava escondido).
+1. **No servidor, o banco vai antes do código:** o `infinity-atualizar` **recusa** voltar para um commit que não conhece uma migration do banco.
+   Cópia do banco → parar `app`, `worker` e `backup`.
 2. Rode `docs/rollback/20261222130000_customers_overview_permission.down.sql` (apaga a permissão, as ligações e a linha da migration).
-   Ensaiado num banco `_test` descartável (log em `docs/evidence/r223-clientes/`).
-3. Nenhum dado de cliente muda em nenhum dos dois sentidos; os registros `customers.list.viewed` do histórico **ficam** (trilha).
+   Ensaiado num banco `_test` descartável (log em `docs/evidence/r223-clientes/`). Para voltar ao `8e217b88`, rode **em seguida** o
+   `20261222120000_product_videos.down.sql` (cuidado: apaga o cadastro dos vídeos de produto; `VIDEO_NO_PRODUTO.md` §5).
+3. `infinity-atualizar <SHA anterior>`. O código antigo não conhece `customers.overview` e a tela antiga não existia (o item do menu estava
+   escondido).
+4. Nenhum dado de cliente muda em nenhum dos dois sentidos; os registros `customers.list.viewed` do histórico **ficam** (trilha).
 
 Ordem inversa também é segura: banco com a permissão e código antigo = permissão sem uso.
 
@@ -70,7 +73,7 @@ curinga na busca, filtro e ordenação forjados.
 - Cada abertura (inclusive troca de página) gera um registro no histórico.
 - **Clientes ativos × Financeiro (r256, B-1):** o total da tela é o dos clientes ativos. A venda paga de quem pediu exclusão continua no Financeiro e fica fora daqui; a tela diz isso e o teste prova a diferença exata.
 - **Compra sem login com o e-mail de uma conta entra nessa conta (r256, B-2; `upsertCustomer`, R-104, já existia):** a pessoa pode aparecer como "Comprou" ou "Recorrente" sem ter comprado. "Comprou" é **indício, não prova** de quem comprou. **Regra para o PR B:** nenhuma ação por cliente (contato, cupom, perfil) trata esse pedido como prova; a ficha marca os pedidos com `placed_without_account`.
-- **Texto buscado no endereço (`?q=`, formulário GET; r256, B-3): ACEITO com condição.** O histórico do painel não o grava e o `Referrer-Policy` impede que vá a outro site; sobram o histórico do navegador e o log de acesso. POST tiraria o "voltar" e o link da busca. **Condição, ainda ABERTA (operação, Arq 35):** confirmar e anotar por quanto tempo o log de acesso do Nginx fica na VPS e que ele não vai a terceiros, e conferir o Cloudflare; se o log for longo, mascarar `q=` no `log_format`.
+- **Texto buscado no endereço (`?q=`, formulário GET; r256, B-3): ACEITO com condição.** O histórico do painel não o grava e o `Referrer-Policy` impede que vá a outro site; sobram o histórico do navegador e o log de acesso. POST tiraria o "voltar" e o link da busca. **Condição, conferida EM PARTE em 22/12/2026 (Arq 35, só leitura da configuração, nenhuma linha de log aberta):** o log de acesso do Nginx fica na VPS por **14 dias mais o dia atual** (`logrotate`: `daily`, `rotate 14`), no formato padrão `combined`, que **grava a query string** (portanto o texto depois de `?q=`) junto com o IP e o navegador. **Ainda ABERTO:** confirmar que esse log não vai a terceiros e conferir o que o Cloudflare guarda. **Encaminhado para o PR B:** não gravar no Nginx o texto depois do `?` nas páginas `/admin`.
 - **Visitante (comprou sem conta):** nome e telefone mostrados são os que QUEM COMPROU digitou com aquele e-mail (R-104), que pode não ser o dono do e-mail; a etiqueta "Sem conta" avisa. É o mesmo dado que o pedido já mostra à Administração.
 
 ## 8. Provas (`docs/evidence/r223-clientes/`)

@@ -23,7 +23,7 @@
 | Pergunta | Resposta |
 |---|---|
 | **FK `product_id`** | `ON DELETE RESTRICT`. O app **nunca apaga produto** (só arquiva: `status`/`deletedAt`); um `DELETE` manual com vídeo **falha alto** em vez de largar arquivo para trás (testado). Arquivar tira o vídeo da loja **na hora** (a leitura exige `publicWhere`). |
-| **Arquivos órfãos** | Gravar: arquivo primeiro, linha depois, sob trava; se o banco recusar, o arquivo sai (testado). Remover: **primeiro o banco** (linha + auditoria `product.video.remove` com as chaves, na mesma transação; falhou = nada muda, testado); **só depois do commit** os arquivos saem do disco (3 tentativas cada). O que sobrar vira auditoria `product.video.file_pending` com a chave para limpeza manual + aviso no painel (testado). (r257 V-2) |
+| **Arquivos órfãos** | Gravar: arquivo primeiro, linha depois, sob trava; se o banco recusar, o arquivo sai (testado). Remover: **primeiro o banco** (linha + auditoria `product.video.remove` com as chaves, na mesma transação; falhou = nada muda, testado); **só depois do commit** os arquivos saem do disco (3 tentativas cada). O que sobrar vira auditoria `product.video.file_pending` com a chave para limpeza manual (passo a passo no §7) + aviso no painel (testado). (r257 V-2) |
 | **Limites** | **3 vídeos por produto** (serviço) e **1 GB** no total de vídeos de produto (serviço); 20 MB/60 s/capa 2 MB também **no banco** (CHECK, 2ª barreira, testado). Chave fora do molde, `alt` vazio e duração 0 são recusados pelo banco. |
 | **Concorrência** | Trava `FOR UPDATE` na linha do produto + fila (`pg_advisory_xact_lock`) para o teto de espaço; dois envios juntos não passam do teto. |
 | **Permissão** | `products.write` no serviço, na rota de envio e na rota de prévia do painel; a rota pública não usa sessão. |
@@ -52,3 +52,40 @@ Igual ao dos Projetos: [GUIA_VIDEO_AO_ROLAR.md](GUIA_VIDEO_AO_ROLAR.md) (MP4/H.2
 
 ## 6. O que fica de fora (de propósito)
 `VideoObject` no JSON-LD; vídeo no feed do Google; vídeo na vitrine/cartão do produto; trocar a capa de um vídeo já enviado (remover e enviar de novo); conversão de vídeo no servidor.
+
+## 7. Limpar o arquivo de vídeo que sobrou no disco (r257-b, N-1)
+**Quando:** o painel avisou "um arquivo dele não pôde ser apagado do servidor", ou o servidor caiu no meio de um envio ou de uma remoção. O
+arquivo que sobra **não aparece na loja** (sem linha em `product_videos`, a rota pública responde 404); ele só ocupa disco, **fora da conta de
+1 GB**. Não há pressa nem rotina automática.
+
+**Quem faz:** o Arquiteto do servidor, com a autorização escrita do dono, porque apagar é **irreversível**. Os passos 1 e 2 são só leitura.
+**Este roteiro foi escrito a partir do código e ainda não foi ensaiado no servidor:** na primeira vez, mostrar a saída dos passos 1 e 2 antes
+de seguir para o 3.
+
+1. **Listar as chaves anotadas que não pertencem a nenhum vídeo cadastrado** (psql do banco da loja, contêiner `db`):
+   ```sql
+   WITH anotadas AS (
+     SELECT after->>'key' AS chave FROM audit_logs WHERE action = 'product.video.file_pending'
+     UNION SELECT before->>'storageKey' FROM audit_logs WHERE action = 'product.video.remove'
+     UNION SELECT before->>'posterKey' FROM audit_logs WHERE action = 'product.video.remove'
+   )
+   SELECT chave FROM anotadas a
+   WHERE chave ~ '^product-videos/[0-9a-f-]{36}/[0-9a-f-]{36}[.](mp4|jpg|png|webp)$'
+     AND NOT EXISTS (SELECT 1 FROM product_videos v WHERE a.chave IN (v.storage_key, v.poster_key))
+   ORDER BY chave;
+   ```
+   A lista traz também o que já foi apagado normalmente (toda remoção anota as chaves); quem decide é o passo 2.
+2. **Ver quais ainda existem no disco**, uma chave por vez (a pasta privada é `/data/private` no contêiner `app`):
+   `infinity-compose exec -T app ls -l "/data/private/<chave>"`. "No such file" = já saiu, nada a fazer.
+3. **Apagar só os que existem**, um arquivo por comando, com a chave copiada do passo 1:
+   `infinity-compose exec -T app rm -- "/data/private/<chave>"`. Nunca usar `*`, nunca `rm -r`, nunca apagar a pasta `product-videos`: a mesma
+   raiz guarda fotos e anexos de clientes.
+4. **Conferir:** repetir o passo 2 (tem de dizer "No such file"), abrir na loja um produto que ainda tem vídeo e anotar na evidência do servidor
+   as chaves apagadas e a data.
+
+**Envio interrompido (caso raro):** se o servidor caiu entre gravar o arquivo e gravar a linha, a chave **não está** na auditoria. Ela só aparece
+comparando os arquivos de `/data/private/product-videos` com `storage_key` e `poster_key` da tabela. Olhar apenas arquivos com **mais de 1 dia**: num
+envio em andamento, o arquivo existe antes da linha.
+
+O backup fora do servidor pode manter uma cópia do arquivo até vencer o prazo dele. Os Projetos usam outra pasta e a tabela `portfolio_media`:
+este roteiro **não** serve para eles. Uma rotina única para os dois fica para depois.
