@@ -7,7 +7,7 @@ import { breadcrumbJsonLd, pageMetadata, portfolioCaseSeo } from "@/modules/seo/
 import { getPublishedCase, listPublishedCases, type PublicMedia } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { PortfolioCard } from "@/components/store/portfolio-card";
-import { PortfolioVideo } from "@/components/store/portfolio-video";
+import { ScrollVideo } from "@/components/store/scroll-video";
 import { SafeImg } from "@/components/store/safe-img";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { portfolioCaseView } from "@/components/store/home-content";
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props) {
 function Media({ m }: { m: PublicMedia }) {
   return (<figure className="m-0 overflow-hidden rounded-2xl border border-st-line bg-st-surface">
     {m.video
-      ? <PortfolioVideo src={m.src} poster={m.poster} alt={m.alt} width={m.width} height={m.height} durationMs={m.durationMs} className="aspect-[16/10]" />
+      ? <ScrollVideo src={m.src} poster={m.poster} alt={m.alt} width={m.width} height={m.height} durationMs={m.durationMs} className="aspect-[16/10]" />
       : <div className="aspect-[16/10] bg-[#0c0d10]"><SafeImg src={m.src} alt={m.alt} width={m.width} height={m.height} loading="lazy" decoding="async" className="h-full w-full object-contain"
           fallback={<LedPanelArt id={`f-${m.id}`} label={false} className="h-full w-full" />} /></div>}
     <figcaption className="px-4 py-2.5 text-sm text-st-muted">{m.alt}{m.video ? " (vídeo sem som)" : ""}</figcaption>
@@ -39,7 +39,7 @@ function Media({ m }: { m: PublicMedia }) {
 /**
  * Página de um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.4 e §12): os dois textos com os nomes do TIPO (problema/solução
  * ou necessidade/o que foi feito), antes e depois, chamada e outros trabalhos. O endereço continua em /manutencao/trabalhos/ (já indexado);
- * a trilha passa por "Trabalhos" (/trabalhos), que reúne todos os tipos.
+ * a trilha passa por "Projetos" (/trabalhos), que reúne todos os tipos.
  */
 export default async function PortfolioCasePage({ params }: Props) {
   const c = await getPublishedCase((await params).slug);
@@ -49,10 +49,10 @@ export default async function PortfolioCasePage({ params }: Props) {
   const path = `/manutencao/trabalhos/${c.slug}`;
   const kt = kindText(c.kind);
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
-    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Trabalhos", path: "/trabalhos" }, { name: c.panelType, path }])} />
+    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Projetos", path: "/trabalhos" }, { name: c.panelType, path }])} />
     <nav aria-label="Trilha de navegação" className="pt-6 text-sm text-st-muted">
       <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden>›</li>
-        <li><Link href="/trabalhos" className="ui-link">Trabalhos</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">Trabalho</li></ol>
+        <li><Link href="/trabalhos" className="ui-link">Projetos</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">Projeto</li></ol>
     </nav>
     <header className="max-w-3xl pt-5">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{c.kind.name}</p>
@@ -80,7 +80,7 @@ export default async function PortfolioCasePage({ params }: Props) {
       </div>
     </section>
     {more.length > 0 && <section aria-labelledby="outros-titulo" className="mt-12">
-      <h2 id="outros-titulo" className="mb-5 text-xl font-semibold tracking-tight">Outros trabalhos</h2>
+      <h2 id="outros-titulo" className="mb-5 text-xl font-semibold tracking-tight">Outros projetos</h2>
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0">
         {more.map((o) => <li key={o.key} className="w-[84%] shrink-0 snap-start sm:w-[60%] md:w-auto"><PortfolioCard item={o} /></li>)}
       </ul>

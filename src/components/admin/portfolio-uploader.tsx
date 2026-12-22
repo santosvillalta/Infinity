@@ -125,6 +125,7 @@ export function PortfolioUploader({ caseId, phase, label, published = false }: {
       <Upload className="h-5 w-5" aria-hidden />
       <p className="font-medium text-ad-ink">Escolher fotos ou vídeos de “{label}”</p>
       <p>A capa do vídeo sai sozinha; depois você pode trocar.</p>
+      <p className="text-xs">Vídeo ideal: vertical, 540 px de largura, de 6 a 15 segundos e sem som.</p>
       <p className="hidden md:block">No computador, você também pode arrastar os arquivos para cá.</p>
       <input ref={input} type="file" accept={ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden disabled={blocked} onChange={(e) => void run([...(e.target.files ?? [])])} />
       <Button type="button" variant="secondary" className="mt-1" disabled={blocked} onClick={() => input.current?.click()}>{busy ? "Enviando…" : "Escolher arquivos"}</Button>

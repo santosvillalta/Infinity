@@ -24,10 +24,10 @@ import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 import { currentPartner } from "@/modules/partners/partner.session";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
 
-/** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Trabalhos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
+/** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Projetos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
 const FOOTER_GROUPS = [
   { title: "Comprar", links: [{ href: "/c", label: "Produtos" }, { href: "/#categorias", label: "Categorias" }, { href: "/carrinho", label: "Carrinho" }] },
-  { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/trabalhos", label: "Trabalhos" }, { href: "/orcamento", label: "Orçamento" }] },
+  { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/trabalhos", label: "Projetos" }, { href: "/orcamento", label: "Orçamento" }] },
   { title: "Cliente", links: [{ href: "/minha-conta", label: "Minha conta" }, { href: "/meus-pedidos", label: "Meus pedidos" }, { href: "/orcamento?acompanhar=1", label: "Acompanhar orçamento" }, { href: "/institucional/contato", label: "Atendimento" }] },
   { title: "Infinity", links: [{ href: "/institucional/sobre", label: "Sobre" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/garantia", label: "Garantia" }] },
   { title: "Políticas", links: [{ href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/termos", label: "Termos de uso" }] },

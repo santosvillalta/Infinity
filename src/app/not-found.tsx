@@ -6,7 +6,7 @@ import StoreNotFound from "./(storefront)/not-found";
 export const metadata = { title: "Página não encontrada" };
 
 /** Destinos do cabeçalho e do rodapé deste 404 (os mesmos da loja; lista fixa, sem consultar o banco). */
-const NAV = [{ href: "/c", label: "Produtos" }, { href: "/manutencao", label: "Manutenção" }, { href: "/orcamento", label: "Orçamento" }];
+const NAV = [{ href: "/c", label: "Produtos" }, { href: "/manutencao", label: "Manutenção" }, { href: "/trabalhos", label: "Projetos" }, { href: "/orcamento", label: "Orçamento" }];
 const RODAPE = [{ href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/privacidade", label: "Privacidade" },
   { href: "/institucional/termos", label: "Termos de uso" }, { href: "/institucional/contato", label: "Atendimento" }];
 

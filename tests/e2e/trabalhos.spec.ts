@@ -61,9 +61,9 @@ for (const [name, device] of [["computador", DESKTOP], ["celular", PHONE]] as co
 
 test("loja: /trabalhos mostra a instalação com o filtro por tipo; a página de Manutenção não; a página do trabalho usa os nomes da instalação", async ({ page }) => {
   await page.goto("/trabalhos");
-  await expect(page.getByRole("heading", { level: 1, name: "Trabalhos da Infinity" })).toBeVisible();
-  await expect(page).toHaveTitle("Trabalhos: instalação e manutenção de painéis de LED");
-  const card = page.getByRole("link", { name: /Fachada E2E \(computador\)/ });
+  await expect(page.getByRole("heading", { level: 1, name: "Projetos da Infinity" })).toBeVisible();
+  await expect(page).toHaveTitle("Projetos: instalação e manutenção de painéis de LED");
+  const card = page.getByRole("article").filter({ hasText: /Fachada E2E \(computador\)/ });
   await expect(card).toBeVisible();
   await expect(card.getByText("Instalação", { exact: true })).toBeVisible();
   await expect(card.getByText("Necessidade:")).toBeVisible();
@@ -72,10 +72,10 @@ test("loja: /trabalhos mostra a instalação com o filtro por tipo; a página de
   await page.goto("/manutencao");
   await expect(page.getByText(/Fachada E2E/)).toHaveCount(0);
   await page.goto("/trabalhos");
-  await card.click();
+  await card.getByRole("link", { name: /Fachada E2E \(computador\)/ }).click();
   await expect(page.getByRole("heading", { name: "O que o cliente precisava" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que foi feito" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Trilha de navegação" }).getByRole("link", { name: "Trabalhos" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Trilha de navegação" }).getByRole("link", { name: "Projetos" })).toBeVisible();
 });
 
 for (const [name, device] of [["computador", DESKTOP], ["celular", PHONE]] as const) {
