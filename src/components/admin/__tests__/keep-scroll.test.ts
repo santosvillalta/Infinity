@@ -34,14 +34,42 @@ describe("painel: ficar onde estava", () => {
     back(t); expect(t.win.scrollY).toBe(900);
   });
 
-  it("conteúdo que ficou menor: para no fim da página", () => {
-    const t = fakeWindow(); t.keeper.submit(post); jump(t); back(t, 1200);
-    vi.advanceTimersByTime(3100); t.run(); expect(t.win.scrollY).toBe(400);
+  it("conteúdo que ficou menor: assim que a altura para de mudar vai para o fim da página, sem esperar 3 s (r259 M-2)", () => {
+    const t = fakeWindow(); t.keeper.submit(post); jump(t); t.win.document.documentElement.scrollHeight = 1200;
+    for (let i = 0; i < 12; i++) t.run();                              // uns poucos quadros, sem o relógio andar
+    expect(t.win.scrollY).toBe(400);
+  });
+
+  it("enquanto a altura ainda cresce, não devolve pela metade", () => {
+    const t = fakeWindow(); t.keeper.submit(post); jump(t);
+    for (let h = 900; h <= 1600; h += 100) { t.win.document.documentElement.scrollHeight = h; t.run(); }
+    expect(t.win.scrollTo).not.toHaveBeenCalled();
+    back(t); expect(t.win.scrollY).toBe(900);
+  });
+
+  it("gesto da pessoa durante a espera: larga a posição, não puxa de volta (r259 M-2)", () => {
+    const t = fakeWindow(); t.keeper.submit(post); jump(t); t.run();
+    vi.advanceTimersByTime(600); t.keeper.gesture(); t.win.scrollY = 0;
+    t.win.document.documentElement.scrollHeight = 2900; t.win.scrollY = 300;
+    for (let i = 0; i < 12; i++) t.run();
+    expect(t.win.scrollY).toBe(300); expect(t.win.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it.each(["erro", "aviso"])("o endereço com %s chega DEPOIS do salto: fica no topo, com a mensagem à vista (r259 M-3)", (nome) => {
+    const t = fakeWindow(); t.keeper.submit(post); jump(t, "?aba=fotos"); t.run();
+    t.win.location.search = "?aba=fotos&" + nome + "=recusado"; back(t);
+    for (let i = 0; i < 12; i++) t.run();
+    expect(t.win.scrollY).toBe(0); expect(t.win.scrollTo).not.toHaveBeenCalled();
   });
 
   it.each(["?erro=x", "?aba=fotos&aviso=sem%20confirmacao"])("mensagem no topo (%s): fica no topo", (search) => {
     const t = fakeWindow(); t.keeper.submit(post); jump(t, search); back(t);
     expect(t.win.scrollY).toBe(0);
+  });
+
+  it("erro antigo ainda no endereço na hora do salto não vale: quem decide é o endereço de quando o conteúdo volta", () => {
+    const t = fakeWindow(); t.keeper.submit(post); jump(t, "?aba=fotos&erro=antigo"); t.run();
+    t.win.location.search = "?aba=fotos&ok=1"; back(t); expect(t.win.scrollY).toBe(900);
   });
 
   it("formulário de busca (GET) não é guardado", () => {

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SuccessToast } from "@/components/admin/toast";
 import { requireCurrentUser } from "@/lib/auth";
 import { getImportReport } from "@/modules/imports/imports.service";
 import { NotFoundError } from "@/lib/errors";
@@ -24,7 +25,7 @@ export default async function ImportDetailPage({ params, searchParams }: { param
   return (<div>
     <PageHeader title={rel.fileName} breadcrumbs={[{ label: "Importar vendas do ML", href: "/admin/importacao" }, { label: rel.fileName }]} />
     <p className="mb-3 text-sm opacity-70">{rel.status === "validated" ? "Prévia pronta — nada foi gravado ainda." : rel.status === "applied" ? `Aplicada em ${rel.appliedAt?.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : rel.status === "rolled_back" ? "Revertida" : labelFor(importStatusLabels, rel.status).label}</p>
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Concluído.</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <SuccessToast text="Concluído." />}
 
     {c && <Section title="Resumo">
       <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">

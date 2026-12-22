@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview, mlLegacyReadEnabled } from "@/modules/marketplace/marketplace.service";
@@ -62,7 +63,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
     {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
-    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."}</Alert>}
+    {ok && !volta && <SuccessToast text={vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."} />}
 
     <Section title="Mercado Livre">
       {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}

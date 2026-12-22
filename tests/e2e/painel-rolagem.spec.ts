@@ -71,3 +71,49 @@ for (const [name, size] of SIZES) {
     }
   });
 }
+
+/** r259 (M-2 e M-3): no navegador, a recusa mostra a mensagem na tela; remover perto do fim não joga a tela para o topo. */
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const REFUSED = "O fim precisa ser no mesmo dia ou depois do início.";
+
+for (const [name, size] of SIZES) {
+  test(`${name}: data recusada mostra a mensagem; data removida perto do fim não joga a tela para o topo`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const { ctx, page } = await adminPage(browser, size);
+    const title = `E2E rolagem ${name} ${Date.now().toString(36)}`;
+    await page.goto("/admin/promocoes?aba=calendario"); await page.waitForLoadState("networkidle");
+    const box = page.locator("details", { hasText: "Adicionar data ao calendário" }).last();
+    const go = box.getByRole("button", { name: "Adicionar data" });
+    const item = page.getByRole("list", { name: "Datas" }).getByRole("listitem").filter({ hasText: title });
+    const fill = async (from: string, to: string) => {
+      await box.getByLabel("Nome").fill(title); await box.getByLabel("Início").fill(from); await box.getByLabel("Fim").fill(to);
+      await box.getByLabel("Entendi o que vai mudar").check(); await expect(go).toBeEnabled();
+    };
+    try {
+      await fill(day(364), day(354));                                   // fim antes do início: o servidor recusa
+      await aim(page, go); await go.click();
+      await page.waitForURL(/[?&]erro=/); await page.waitForTimeout(700);
+      await expect(page.getByText(REFUSED).first(), "a mensagem da recusa tem de estar na tela").toBeInViewport();
+
+      await fill(day(364), day(364));                                   // a mais distante que a lista mostra: fica no fim
+      await go.click();
+      await expect(item).toHaveCount(1, { timeout: 30_000 });
+      await page.waitForTimeout(1_500);                                 // a tela já devolveu a posição antes de o teste rolar de novo
+      const remove = item.getByRole("button", { name: "Remover do calendário" });
+      const before = await aim(page, remove);
+      await remove.click();
+      await expect(page.getByText("Data removida do calendário.")).toBeVisible({ timeout: 30_000 });
+      await expect(item).toHaveCount(0);
+      await page.waitForTimeout(700);
+      const { y, max } = await page.evaluate(() => ({ y: Math.round(window.scrollY), max: Math.round(document.documentElement.scrollHeight - window.innerHeight) }));
+      expect(Math.abs(y - Math.min(before, max)), `remover: estava em ${before}, ficou em ${y}, fim em ${max}`).toBeLessThanOrEqual(5);
+    } finally {
+      await page.goto("/admin/promocoes?aba=calendario");
+      while (await item.count()) {
+        await item.first().getByRole("button", { name: "Remover do calendário" }).click();
+        await page.waitForLoadState("networkidle");
+      }
+      await ctx.close();
+    }
+  });
+}
