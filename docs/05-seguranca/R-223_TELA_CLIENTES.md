@@ -68,6 +68,8 @@ curinga na busca, filtro e ordenação forjados.
 - "Já entrou" depende de `customer_sessions` (ver §2).
 - "Contas novas" usa `created_at` (ver §2).
 - Cada abertura (inclusive troca de página) gera um registro no histórico.
+- **Autorrevisão (Arq 53): o texto buscado vai no endereço da página** (formulário GET, `?q=`). O histórico do painel não o grava, mas ele aparece no histórico do navegador de quem buscou e pode aparecer no log de acesso do servidor e do Cloudflare. Trocar por POST tira o "voltar" e o link da busca; fica para a revisão de segurança decidir (pedir a troca ou aceitar, já que o painel é só da Administração e os logs não são públicos).
+- **Visitante (comprou sem conta):** nome e telefone mostrados são os que QUEM COMPROU digitou com aquele e-mail (R-104), que pode não ser o dono do e-mail; a etiqueta "Sem conta" avisa. É o mesmo dado que o pedido já mostra à Administração.
 
 ## 8. Provas (`docs/evidence/r223-clientes/`)
 - `after.log`: os 10 testes de banco passando (o estorno usa `refundOrder` de verdade, confirmado no razão como o Financeiro o enxerga).
