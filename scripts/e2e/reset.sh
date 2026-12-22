@@ -34,4 +34,5 @@ fixture prepare-after-sales   # pós-compra da Elisa, cenários A–J (24B.3)
 fixture prepare-stage25       # logística/devolução do Fábio, cenários A–N (25)
 fixture prepare-stage26       # atendimento A–K (26)
 fixture prepare-stage26 --26a # conversa + prioridade (26A.2)
+fixture prepare-customers     # clientes de exemplo da tela Clientes (R-223)
 echo "E2E: banco pronto"

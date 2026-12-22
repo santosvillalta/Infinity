@@ -30,6 +30,8 @@ const COLS: [CustomerSort, string][] = [["name", "Cliente"], ["city", "Cidade"],
   ["paidOrders", "Pedidos pagos"], ["paidCents", "Total pago"], ["lastPaid", "Última compra"]];
 
 const dt = (d: Date | null) => (d ? d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null);
+/** telefone brasileiro legível: (DD) 9XXXX-XXXX ou (DD) XXXX-XXXX; outro formato fica como foi digitado */
+const fone = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : p; };
 const brl0 = (c: number) => `R$ ${Math.round(c / 100).toLocaleString("pt-BR")}`;
 const MES = (k: string) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", "");
 
@@ -116,7 +118,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <label className="text-xs font-medium text-ad-muted">Ordenar por
             <Select name="sort" defaultValue={f.sort} className="mt-1">{COLS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</Select></label>
           <label className="text-xs font-medium text-ad-muted">Ordem
-            <Select name="dir" defaultValue={f.dir} className="mt-1"><option value="desc">Maior / mais recente primeiro</option><option value="asc">Menor / mais antigo primeiro</option></Select></label>
+            <Select name="dir" defaultValue={f.dir} className="mt-1"><option value="desc">Maior primeiro</option><option value="asc">Menor primeiro</option></Select></label>
         </div>
         <div className="mt-3 flex gap-2"><Button type="submit">Ver clientes</Button><ButtonLink href="/admin/clientes" variant="secondary">Limpar</ButtonLink></div>
       </details>
@@ -135,13 +137,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <TBody>{list.rows.map((c) => (<TR key={c.id}>
             <TD m="title"><span className="block font-semibold text-ad-ink">{c.companyName || c.name}</span>
               <span className="block break-all text-xs text-ad-muted">{c.email}</span></TD>
-            <TD label="Cidade">{c.city ? `${c.city} / ${c.uf ?? ""}` : "sem endereço"}<span className="block text-xs text-ad-muted">{c.phone || "sem telefone"}</span></TD>
+            <TD label="Cidade">{c.city ? `${c.city} / ${c.uf ?? ""}` : "sem endereço"}<span className="block text-xs text-ad-muted">{c.phone ? fone(c.phone) : "sem telefone"}</span></TD>
             <TD m="badge"><Badge tone={SIT[c.situation].tone}>{SIT[c.situation].label}</Badge></TD>
             <TD label="Cadastro">{dt(c.createdAt)}</TD>
             <TD label="Último acesso">{!c.hasAccount ? "sem conta" : dt(c.lastSeenAt) ?? "nunca entrou"}</TD>
-            <TD label="Pedidos pagos" className="text-right tabular-nums">{c.paidOrders}</TD>
-            <TD label="Total pago" className="text-right font-semibold tabular-nums">{c.paidCents ? formatBRL(c.paidCents) : "—"}</TD>
-            <TD label="Última compra" className="text-right tabular-nums">{dt(c.lastPaidAt) ?? "—"}</TD>
+            <TD label="Pedidos pagos" className="tabular-nums md:text-right">{c.paidOrders}</TD>
+            <TD label="Total pago" className="font-semibold tabular-nums md:text-right">{c.paidCents ? formatBRL(c.paidCents) : "—"}</TD>
+            <TD label="Última compra" className="tabular-nums md:text-right">{dt(c.lastPaidAt) ?? "—"}</TD>
           </TR>))}</TBody>
         </DataTable>)}
       {list.total > 0 && (<nav aria-label="Páginas da lista" className="mt-3 flex items-center justify-between gap-3 text-sm text-ad-muted">

@@ -6,8 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { admin, atendimento, customer, estoque, leitor, orderFor, setupStore } from "./helpers/stage25";
-import { applyPaymentStatus } from "@/modules/payments/payments.service";
-import { changeOrderStatus } from "@/modules/orders/orders.service";
+import { cancelOrder, refundOrder } from "@/modules/orders/orders.service";
 import { getKpis } from "@/modules/finance/finance.service";
 import { ForbiddenError } from "@/modules/auth/rbac";
 import { permissionForAdminPath } from "@config/admin-menu";
@@ -30,10 +29,10 @@ beforeAll(async () => {
   await orderFor(ids.pago, "pago@exemplo.test", "delivered", 2);
   // estornado: pago e depois estorno total confirmado; cancelado: nunca pago e cancelado; não pago: aguardando
   const e1 = await orderFor(ids.estornado, "estornado@exemplo.test", "paid");
-  const p = await db.payment.findFirstOrThrow({ where: { orderId: e1.orderId } });
-  await applyPaymentStatus(p.id, "refunded", { source: "manual" });
+  // estorno TOTAL pelo caminho real (gateway de teste do stage25): confirmado no razão, como o Financeiro o enxerga
+  expect((await refundOrder(admin, e1.orderId, undefined, `r223-${e1.orderId}`)).status).toBe("succeeded");
   const c1 = await orderFor(ids.estornado, "estornado@exemplo.test", "awaiting_payment");
-  await changeOrderStatus(admin, c1.orderId, "cancelled");
+  await cancelOrder(admin, c1.orderId, "teste: cancelado antes de pagar");
   await orderFor(ids.estornado, "estornado@exemplo.test", "awaiting_payment");
   await orderFor(ids.excluido, "excluido@exemplo.test", "paid");
   await db.customer.update({ where: { id: ids.excluido }, data: { deletedAt: new Date(), email: "anonimo-1@exemplo.test" } });
@@ -41,7 +40,7 @@ beforeAll(async () => {
   const mesma = new Date("2026-12-01T12:00:00Z");
   for (let i = 0; i < 7; i++) await db.customer.update({ where: { id: ids[`igual${i}`] }, data: { createdAt: mesma } });
 }, 180_000);
-afterAll(async () => { await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { if (!process.env.R223_KEEP) await truncateAll(); await db.$disconnect(); });
 
 describe("1. só a Administração (tela e servidor)", () => {
   it("Atendimento, Estoque e Financeiro recebem ForbiddenError e nada é gravado no histórico", async () => {
