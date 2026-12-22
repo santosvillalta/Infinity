@@ -326,3 +326,5 @@ Pedido do dono: "toda vez que eu adiciono uma foto e etc a pgina sobe automatico
 
 ## 22/12/2026 — Painel: menu em 11 linhas com abas e busca (Arq 54 e 55, #260)
 Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e se pode ser condensado de alguma forma, porque eu ja estou me perdendo no painel". Aprovação do desenho: "sim, aprovo o menu novo e a tela Guias". 34 itens em 8 grupos viraram 11 linhas; as outras telas de cada assunto são abas no alto, e há a busca "Ir para uma tela". Só a organização e os nomes mudaram (`PAINEL_MENU.md`); testes congelam as telas por papel, as permissões e o mapa de rotas de antes.
+
+- 22/12, Arq 55, #260, dois acertos da revisão r259-b do #259: “Desconectar” do Mercado Livre confirma por aviso flutuante (B-3) e o E2E da data recusada passa a exigir a tela no topo (N-3).

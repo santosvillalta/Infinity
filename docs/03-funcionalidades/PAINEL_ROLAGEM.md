@@ -27,7 +27,7 @@ Continua indo ao topo (não devolve):
 
 **Conteúdo mais curto** (ex.: algo foi removido perto do fim): assim que a altura para de mudar por alguns quadros, a tela vai para o novo fim, sem esperar os 3 s.
 
-**Confirmação de sucesso:** como a tela não sobe mais, o "deu certo" não pode ficar só no alto. Pedido, preço por oferta, orçamento, custos, importação, planilha e integrações passaram a usar o aviso flutuante (`SuccessToast`), como as outras telas. Erro e aviso continuam no alto.
+**Confirmação de sucesso:** como a tela não sobe mais, o "deu certo" não pode ficar só no alto. Pedido, preço por oferta, orçamento, custos, importação, planilha e integrações passaram a usar o aviso flutuante (`SuccessToast`), como as outras telas. Erro e aviso continuam no alto. Em integrações isso vale também para a volta do Mercado Livre que deu certo, como o “Desconectar” (r259 B-3, feito no #260).
 
 **Limite conhecido:** a posição fica guardada por até 60 s também quando a ação não fez a tela pular (envio de foto, `useActionState`, envio cancelado). Um código que levasse a mesma tela ao topo nesse prazo seria desfeito; hoje não há nenhum.
 

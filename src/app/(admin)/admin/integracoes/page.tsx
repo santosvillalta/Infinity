@@ -62,7 +62,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   return (<div>
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
-    {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
+    {volta && (volta.kind === "ok" ? <SuccessToast text={volta.text} /> : <Alert kind={volta.kind}>{volta.text}</Alert>)}
     {ok && !volta && <SuccessToast text={vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."} />}
 
     <Section title="Mercado Livre">

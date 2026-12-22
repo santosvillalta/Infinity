@@ -94,6 +94,7 @@ for (const [name, size] of SIZES) {
       await aim(page, go); await go.click();
       await page.waitForURL(/[?&]erro=/); await page.waitForTimeout(700);
       await expect(page.getByText(REFUSED).first(), "a mensagem da recusa tem de estar na tela").toBeInViewport();
+      expect(await scrollY(page), "recusa: a tela fica no topo, sem devolver a posição de antes").toBe(0);
 
       await fill(day(364), day(364));                                   // a mais distante que a lista mostra: fica no fim
       await go.click();

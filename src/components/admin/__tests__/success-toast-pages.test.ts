@@ -14,4 +14,11 @@ describe("painel: confirmação de sucesso à vista", () => {
     expect(fonte, "sucesso desenhado só no alto").not.toMatch(/\b(ok|msg)\b[^{}<]*&&\s*<(Alert|Feedback)\b/);
     expect(fonte, "o erro continua no lugar, no alto").toMatch(/erro && <(Alert|Feedback) kind="error">/);
   });
+
+  it("integracoes: a volta de sucesso do Mercado Livre (Desconectar) também fica à vista (r259 B-3)", () => {
+    const fonte = readFileSync("src/app/(admin)/admin/integracoes/page.tsx", "utf8");
+    expect(fonte).toMatch(/disconnected: \{ kind: "ok"/);                // Desconectar é um "deu certo"
+    expect(fonte).toMatch(/volta\.kind === "ok" \? <SuccessToast text=\{volta\.text\}/);
+    expect(fonte, "o sucesso não pode cair no aviso do alto").not.toMatch(/\{volta && <(Alert|Feedback)\b/);
+  });
 });
