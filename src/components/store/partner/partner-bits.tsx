@@ -24,6 +24,7 @@ const SIZE = { banner: "h-8 @min-[40rem]:h-9", sm: "h-7" } as const;
 
 export function PartnerLogo({ logo, name, size = "sm", fallback, className = "" }: { logo: LookLogo; name: string; size?: keyof typeof SIZE; fallback: React.ReactNode; className?: string }) {
   return (<span className={`inline-flex shrink-0 items-center overflow-hidden rounded-md px-1.5 py-0.5 ${PLATE[logo.plate]} ${SIZE[size]} ${className}`} data-testid="logo-parceiro">
-    <SafeImg src={logo.src} srcSet={logo.srcSet ?? undefined} sizes="96px" alt={name} className="h-full w-auto max-w-24 object-contain" decoding="async" fetchPriority="low" fallback={fallback} />
+    {/* key: ao trocar a logo na prévia do painel, a imagem recomeça (o navegador guardava a escala do srcSet da anterior) */}
+    <SafeImg key={logo.src} src={logo.src} srcSet={logo.srcSet ?? undefined} sizes="96px" alt={name} className="h-full w-auto max-w-24 object-contain" decoding="async" fetchPriority="low" fallback={fallback} />
   </span>);
 }

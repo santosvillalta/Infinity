@@ -13,6 +13,7 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { CopyLink, PartnerForm } from "@/components/admin/partner-form";
+import { PartnerPreviewArea, PartnerPreviewSlot } from "@/components/admin/partner-preview-area";
 import { PartnerLogoUpload } from "@/components/admin/partner-logo-upload";
 import { PartnerLogo } from "@/components/store/partner/partner-bits";
 import { lookLogo } from "@/modules/partners/partner-look";
@@ -38,7 +39,7 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
   const S = PARTNER_STATE[p.state];
   const logoNow = lookLogo(p.logo, p.logoOptions);
   const hidden = <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="fingerprint" value={p.fingerprint} /></>;
-  return (<div>
+  return (<PartnerPreviewArea>
     <BackLink href="/admin/parceiros">Parceiros</BackLink>
     <PageHeader title={p.name} description={`${p.percent}% de desconto automático · o clique vale ${p.cookieDays} ${p.cookieDays === 1 ? "dia" : "dias"}`}
       meta={<><Badge tone={S.tone}>{S.label}</Badge><span className="text-sm text-ad-muted">{S.hint}</span></>} />
@@ -94,7 +95,7 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
       </div>
 
       {/* no celular, ligar/desligar vem ANTES do formulário (senão o "Pausar" fica no fim da página) */}
-      <div className="order-first grid min-w-0 content-start gap-3 lg:order-none">
+      <div className="order-first flex min-w-0 flex-col gap-3 lg:order-none">
         <Card className="p-4 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Ligar e desligar</p>
           <p className="mt-2">Parceiro não é apagado: os pedidos apontam para ele. Para parar o desconto na hora (inclusive para quem já clicou), <strong>pause</strong>.</p>
@@ -103,7 +104,8 @@ export default async function PartnerDetail({ params, searchParams }: { params: 
           : <OpsAction action={resumePartnerAction} title="Reativar" submitLabel="Reativar parceiro" actionKey="partner.resume" defaultOpen>
             {hidden}<StepUpField stepUp={stepUpView(user)} id="pt-reativar" />
           </OpsAction>}
+        <PartnerPreviewSlot />
       </div>
     </div>
-  </div>);
+  </PartnerPreviewArea>);
 }

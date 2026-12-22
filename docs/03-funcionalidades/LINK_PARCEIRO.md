@@ -443,3 +443,40 @@ frete, o pedido mínimo e a marca de origem **não mudam**. Sem migration.
 - P-6: o parceiro é lido do banco algumas vezes por página (só para quem tem o link).
 - P-7: cupom fixo pequeno que vence só naquele carrinho deixa os outros produtos com o preço cheio (promete a menos, nunca a mais).
 - Da r251: N-2 e os comentários antigos da N-6.
+
+## 19. Prévia ao vivo no editor (dono, 21/12; Arq 49)
+
+Pedido: "eu gostaria de ter um preview de como ficaria cada cor assim que eu altero ela a mesma coisa para nome, logo e etc".
+
+**Como funciona**
+- `partner-preview.ts` (puro) leva o que está na tela aos componentes da loja pelas mesmas funções (`partnerLook`, `partnerPrice`, `partnerLines`,
+  `partnerForPrice`). Não há regra de preço nova. Produtos inventados, com "exemplo" no nome.
+- Componentes da loja reutilizados: `PartnerWelcome`, `TileGrid`, `PartnerPriceTag`, `PartnerNote`, `SavingsBadge`. Dois trechos saíram das telas para a
+  loja e a prévia usarem o mesmo código, sem mudar o que aparece: `ProductPartnerNote` (produto) e `CartTotalRows` (resumo do carrinho). A moldura do
+  produto e do carrinho na prévia é simplificada: não é a página inteira.
+- `partner-preview-frame.tsx`: um `<iframe>` vazio da própria página, com cópia dos estilos. A largura de dentro é a do aparelho escolhido, e o tema é
+  trocado só nessa cópia. O conteúdo é `inert`: nenhum link ou botão da prévia funciona.
+- Logo antes do envio: endereço local (`blob:`), que só este navegador vê. **A CSP não mudou**: `img-src` já aceitava `blob:`. O servidor continua
+  conferindo tipo, tamanho e permissão no envio.
+
+**Impacto e rollback.** Só o painel ganha tela nova. Não muda preço, desconto, pedido, banco, permissão nem o envio da logo. Na loja, só os dois trechos
+movidos. Rollback: voltar o PR (sem banco).
+
+**Limites.** Na página "Novo parceiro" a prévia mostra o nome no lugar da logo: a logo só pode ser escolhida depois de criar. Cor ilegível aparece na prévia
+(para ele ver), com o aviso de contraste, e o servidor continua recusando salvar.
+
+**Autorrevisão (não substitui a revisão independente).** Testes em `docs/evidence/arq49-previa-parceiro/`. Defeitos meus pegos pelos testes e corrigidos:
+ao trocar a logo, o navegador aplicava a escala da imagem anterior; e, ao fechar a prévia, o foco não voltava ao botão. O teste confere que nenhum envio sai
+do navegador enquanto se mexe na prévia, que a CSP não acusa nada e que recarregar a página traz de volta o que estava salvo.
+
+**Revisão independente r253 (sobre `5f005d6a`): aprovado com ressalvas; tratadas no mesmo PR.**
+
+| Achado | O que foi feito |
+|---|---|
+| F-1 (média): recusado, o formulário voltava às escolhas antigas e a prévia seguia nas novas | `useKeepForm`, a solução comum do R-222. Teste: recusar, reenviar sem tocar, comparar os dois envios |
+| F-2 (baixa): menu lateral recolhido por cima da prévia ampliada | a área da prévia sobe de camada enquanto está ampliada. Teste a 1366 px |
+| N-1: nome de 60 letras sem espaço criava rolagem a 320 px | o nome quebra a linha |
+| N-2: arquivo que não é imagem dizia "Com a logo escolhida" | a tela abre a imagem antes e avisa quando não abre |
+| N-3: logo acima de 4.000 px só era recusada no envio | avisa ao escolher; o servidor continua conferindo |
+| N-4: botão "Ver prévia" cobre parte do texto no celular | fica: rolando, tudo aparece |
+| N-5: faltava teste de recusa e de menu recolhido | testes novos em `parceiro-previa.spec.ts` |

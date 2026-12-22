@@ -11,7 +11,6 @@ const EXCEPTIONS: Record<string, string> = {
   "admin/shipping-test.tsx": "envia por onSubmit: sem reset",
   "admin/mfa-forms.tsx": "a caixa fica fora do formulário; dentro só há o código",
   "store/product/purchase-panel.tsx": "o formulário só tem campos ocultos; os rádios ficam fora dele",
-  "admin/partner-form.tsx": "corrigido no PR #253, que já altera este arquivo",
 };
 const root = path.join(__dirname, "..");
 const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx")).map((f) => f.replace(/\\/g, "/"));

@@ -34,8 +34,8 @@ test.describe("Arq 51 PR 2 — aparência do parceiro (painel → loja)", () => 
     await expect(form.getByText("A variável {desconto} não vale nesta posição.", { exact: false })).toBeVisible();
     await form.getByLabel("Texto: Linha no e-mail de confirmação do pedido").fill("Parceria {parceiro}");
 
-    // a prévia já mostra o texto novo, no celular e no computador
-    for (const id of ["previa-celular", "previa-computador"]) await expect(page.getByTestId(id).getByTestId("faixa-parceiro")).toContainText(`Olá, cliente ${NAME}! 10% de desconto`);
+    // a prévia ao vivo já mostra o texto novo (parceiro-previa.spec.ts confere o resto)
+    await expect(page.getByTestId("previa-parceiro").frameLocator("iframe").getByTestId("faixa-parceiro")).toContainText(`Olá, cliente ${NAME}! 10% de desconto`);
 
     // cor livre ilegível: o painel avisa ao vivo e o SERVIDOR recusa salvar
     await form.getByLabel("Outra cor (escolher)").check();
@@ -64,7 +64,7 @@ test.describe("Arq 51 PR 2 — aparência do parceiro (painel → loja)", () => 
     await page.getByRole("button", { name: "Enviar logo" }).click();
     await expect(page.getByText("Logo enviada.", { exact: false })).toBeVisible({ timeout: 20_000 });   // envio de arquivo + gravação
     await expect(page.getByTestId("logo-atual").getByRole("img", { name: NAME })).toHaveCount(2);
-    await expect(page.getByTestId("previa-computador").getByTestId("logo-parceiro")).toBeVisible();
+    await expect(page.getByTestId("previa-parceiro").frameLocator("iframe").getByTestId("logo-parceiro").first()).toBeVisible();
 
     // cliente: sem o link, nada; com o link, a faixa com o texto, a cor e a logo — o JSON-LD e os metadados sem logo
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -79,7 +79,7 @@ test.describe("Arq 51 PR 2 — aparência do parceiro (painel → loja)", () => 
     await expect(img).toBeVisible();
     expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);       // a versão leve (ou o original) carregou
     expect((await faixa.getByTestId("logo-parceiro").boundingBox())!.height).toBeLessThanOrEqual(32.5);   // celular: 32 px
-    // PR 3: a MESMA logo do painel carrega no cartão, no produto, no carrinho e no checkout, com altura para o nome dela continuar legível
+    // PR 3: a MESMA logo do painel carrega no produto, no cartão, no carrinho e no início, com altura para o nome dela continuar legível
     const loaded = async (where: string, scope: ReturnType<Page["locator"]>) => {
       const plate = scope.getByTestId("logo-parceiro").filter({ visible: true }).first();
       await plate.scrollIntoViewIfNeeded(); await expect(plate, where).toBeVisible();

@@ -1,4 +1,4 @@
-# CURRENT STATE — foto de 20/12/2026
+# CURRENT STATE — foto de 21/12/2026
 
 > [Índice da documentação](../README.md) › **Comece aqui**
 
@@ -17,9 +17,9 @@
 > [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (o resumo dos riscos abertos sai de `pnpm risk:summary`).
 
 ## 1. No ar hoje
-- **`main` = produção = `fa17f73e`** (#250, link de parceiro; no ar desde 20/12/2026, 18h04 BRT; com a migration `20261220100000_partners`).
-  **Rollback:** primeiro, pausar o parceiro no painel. `infinity-atualizar 9fff0877` (a versão anterior) é **recusado** enquanto a migration
-  estiver no banco: a ordem é parar a loja, rodar o `down.sql` e só então voltar o código ([`LINK_PARCEIRO.md`](../03-funcionalidades/LINK_PARCEIRO.md) §8).
+- **`main` = produção = `cde5f618`** (#251 + #252, preço da parceria e selo no site inteiro; no ar desde 21/12/2026, 10h45 BRT; sem migration nova).
+  **Rollback:** pausar o parceiro no painel, ou `infinity-atualizar fa17f73e` (sem banco). Voltar para antes do link de parceiro (`9fff0877`) exige o
+  `down.sql` antes ([`LINK_PARCEIRO.md`](../03-funcionalidades/LINK_PARCEIRO.md) §8).
 - Loja pública em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"; roteiro e riscos em
   [`IMPLANTACAO_SERVIDOR.md`](../07-lancamento/IMPLANTACAO_SERVIDOR.md)). **Pagamento online em modo produção** (Mercado Pago, só pelo
   Checkout Pro). A prontidão (`pnpm ops:readiness`) em 07/12 acusa BLOCKED só em dois itens conhecidos: prova de restauração do backup
@@ -50,7 +50,7 @@
 | Backup fora do PC (R-04) | código pronto; falta a **prova de restauração** com o dono (BLOCKED na prontidão) | [`R-04_BACKUP_FORA_DO_PC.md`](../07-lancamento/R-04_BACKUP_FORA_DO_PC.md) |
 | Alertas e monitor (R-23) | alertas completos no código; falta o dono autorizar `ALERTS_CONFIGURED_AT` depois do teste dos avisos | [`ALERTAS_SEGURANCA_EMAIL.md`](../05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) |
 | Fiscal (R-39, HIGH) | nota emitida à mão sob pedido, comprador CNPJ; a pergunta ao Sebrae/contador sobre o momento do estorno no arrependimento segue aberta | [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md) |
-| Link de parceiro (Arq 51, R-221; pedido do dono, 19 e 20/12) | **PR 1 (#250) na `main` (`fa17f73e`) e no ar desde 20/12/2026; PR 2 em revisão**: `/parceiro/<apelido>` e `?parceiro=` dão desconto automático pelo cupom próprio do parceiro (motor R11, um desconto por pedido: **vale o maior** entre ele e o cupom digitado — dono, 20/12), marca de origem no pedido, Painel › Parceiros (datas, %, dias do clique, posições, aviso por e-mail, resumo por período) e aviso de venda; a RGBTech vem pela migration `20261220100000_partners` (aditiva). **PR 2** (branch `claude/arq51-parceiro-pr2-editor-logo`, sem migration): o dono edita os textos de cada posição (com variáveis), a cor da faixa (contraste AA conferido no servidor), vê a prévia no celular e no computador e envia a logo do parceiro; mais C-2/C-3 da r250-c e o `docker pull` do CI com novas tentativas. **PR 3** (Arq 49, branch `claude/arq49-preco-parceria`, depende do #251, sem migration): para quem veio pelo link, o preço cheio aparece cortado com o valor da parceria e o selo Infinity + parceiro em início, catálogo, busca, produto, carrinho, checkout e pedido, com a mesma conta do motor; sem o link, no JSON-LD e no feed nada muda; logo limitada a 4.000 px; no computador, o botão do WhatsApp fica à esquerda na página do produto. Também muda o pedido mínimo (PR 2): o desconto do parceiro não conta, o cupom digitado conta (dono, 20/12). Entra com CI verde, revisão independente Opus e o "sim" do dono às telas | [`LINK_PARCEIRO.md`](../03-funcionalidades/LINK_PARCEIRO.md) · [`GUIA_LINK_PARCEIRO.md`](../03-funcionalidades/GUIA_LINK_PARCEIRO.md) |
+| Link de parceiro (R-221; pedidos do dono, 19 a 21/12) | **No ar (`cde5f618`)**: desconto automático pelo link (vale o maior entre ele e o cupom digitado), painel de parceiros com textos, cor e logo, e o preço cortado com o selo em todas as telas de quem veio pelo link. A RGBTech está com a logo. **Em revisão** (Arq 49, branch `claude/arq49-previa-parceiro`, sem migration): prévia ao vivo no editor do parceiro (faixa, cartões, produto e carrinho; celular e computador; claro e escuro; logo antes do envio). Só painel: não muda preço, desconto nem a loja. Entra com CI verde, revisão independente e o "sim" do dono às telas | [`LINK_PARCEIRO.md`](../03-funcionalidades/LINK_PARCEIRO.md) · [`GUIA_LINK_PARCEIRO.md`](../03-funcionalidades/GUIA_LINK_PARCEIRO.md) |
 | Foto do produto ao compartilhar o link (Arq 50; pedido do dono, 19/12) | no ar (seção 1); falta só o dono conferir um envio real no WhatsApp, com um link ainda não compartilhado | [`FOTO_NO_COMPARTILHAMENTO.md`](../03-funcionalidades/FOTO_NO_COMPARTILHAMENTO.md) |
 | Google Merchant | Merchant Center em análise (em 19/11 houve reprovação por "Deturpação", tratada na transparência: telefone, compatibilidade, logo); medição de anúncios desligada até o dono colar a frase de privacidade e o `AW-…` | [`TRANSPARENCIA_MERCHANT.md`](../03-funcionalidades/TRANSPARENCIA_MERCHANT.md) · [`GUIA_ANUNCIOS_GOOGLE.md`](../03-funcionalidades/GUIA_ANUNCIOS_GOOGLE.md) |
 | LGPD | política a publicar, `PRIVACY_RETENTION=on` e perguntas ao contador | [`NEXT_STEPS.md`](NEXT_STEPS.md) (seção LGPD) |

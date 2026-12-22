@@ -19,7 +19,7 @@ import { storeContact } from "@/modules/settings/store-contact";
 import { currentPartner } from "@/modules/partners/partner.session";
 import { eachText, partnerLines, type PartnerPrice } from "@/modules/partners/partner-price";
 import { PartnerPriceTag } from "@/components/store/partner/partner-price-tag";
-import { PartnerNote, SavingsBadge, discountRowLabel } from "@/components/store/partner/partner-ui";
+import { CartTotalRows, PartnerNote, SavingsBadge } from "@/components/store/partner/partner-ui";
 
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
 export const metadata = { title: "Carrinho", robots: { index: false } };
@@ -62,12 +62,7 @@ export default async function CartPage() {
       <aside aria-labelledby="resumo-t" className="lg:self-start">
         <div id="resumo-carrinho" className="rounded-2xl border border-st-line bg-st-surface p-5 lg:sticky lg:top-28">
           <h2 id="resumo-t" className="text-lg font-semibold">Resumo</h2>
-          <dl className="mt-4 grid gap-2 text-sm">
-            <div className="flex justify-between gap-3"><dt>Produtos ({itemsLabel(cart.lines.length)})</dt><dd className="tabular-nums">{formatBRL(cart.subtotalCents)}</dd></div>
-            {cart.coupon && cart.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400" data-testid="linha-desconto"><dt>{discountRowLabel(cart.coupon)}</dt><dd className="tabular-nums">−{formatBRL(cart.discountCents)}</dd></div>}
-            <div className="flex justify-between gap-3 text-st-muted"><dt>Frete</dt><dd>calculado no checkout</dd></div>
-            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Subtotal</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(cart.totalCents)}</dd></div>
-          </dl>
+          <CartTotalRows items={itemsLabel(cart.lines.length)} subtotalCents={cart.subtotalCents} discountCents={cart.discountCents} totalCents={cart.totalCents} coupon={cart.coupon} />
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
           {cart.partner?.positions.carrinho && <>
             {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}

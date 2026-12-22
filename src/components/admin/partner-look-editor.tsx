@@ -1,43 +1,26 @@
 "use client";
-import { useId, useState } from "react";
-import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
-import { BANNER_PRESETS, TEXT_COLORS, checkContrast, contrastLabel, normalizeHex, type BannerColor } from "@/modules/partners/partner-color";
+import { useId } from "react";
+import { BANNER_PRESETS, checkContrast, contrastLabel, normalizeHex } from "@/modules/partners/partner-color";
 import { LOGO_SPOTS, LOGO_SPOT_LABELS, PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPosition } from "@/modules/partners/partner-display";
-import { lookLogo, type LookFormValues, type PartnerLook } from "@/modules/partners/partner-look";
+import type { LookFormValues } from "@/modules/partners/partner-look";
+import { chosenColor } from "@/modules/partners/partner-preview";
 import { TEXT_SPECS, VAR_HINTS, hasTypedPercent, parseTemplate } from "@/modules/partners/partner-text";
 import { Button, Field, Input, Textarea } from "./ui";
 
 /**
  * Aparência do parceiro no formulário (Arq 51, PR 2 — docs/03-funcionalidades/LINK_PARCEIRO.md §14): textos de cada posição (com variáveis,
- * limite e o erro na hora), cor da faixa (cores da marca ou livre, com o contraste calculado ao vivo), opções da logo e a PRÉVIA da faixa no
- * celular e no computador, com o MESMO componente da loja. A tela só ajuda: o SERVIDOR confere tudo de novo e recusa o que não pode ir à loja.
+ * limite e o erro na hora), cor da faixa (cores da marca ou livre, com o contraste calculado ao vivo), opções da logo. A prévia ao vivo é a de
+ * `partner-preview.tsx`, ao lado do formulário (§19); por isso os valores moram no formulário, e não aqui. A tela só ajuda: o SERVIDOR confere tudo de novo e recusa o que não pode ir à loja.
  * Sem hover; cada controle tem rótulo.
  */
-/** A cor escolhida na tela (null = a da loja). Cor livre ainda inválida (texto incompleto) = null, só para a prévia. */
-function chosenColor(v: LookFormValues): BannerColor | null {
-  if (v.color === "padrao") return null;
-  const preset = BANNER_PRESETS.find((p) => p.id === v.color);
-  if (preset) return { bg: preset.bg, fg: preset.fg };
-  const bg = normalizeHex(v.colorBg);
-  return bg ? { bg, fg: TEXT_COLORS[v.colorFg] } : null;
-}
-
 const textError = (pos: PartnerPosition, t: string) => { try { parseTemplate(pos, t); return null; } catch (e) { return (e as Error).message; } };
 
-export function PartnerLookEditor({ initial, name, percent, cookieDays, logo, serverError }: {
-  initial: LookFormValues; name: string; percent: string; cookieDays: string; logo: PartnerLogo | null; serverError: (field: string) => string | undefined;
+export function PartnerLookEditor({ value: v, onChange: setV, logo, serverError }: {
+  value: LookFormValues; onChange: (next: (o: LookFormValues) => LookFormValues) => void; logo: PartnerLogo | null; serverError: (field: string) => string | undefined;
 }) {
-  const [v, setV] = useState(initial);
   const uid = useId();
   const color = chosenColor(v);
   const contrast = v.color === "livre" && color ? checkContrast(color) : null;
-  const days = Math.min(90, Math.max(1, Number(cookieDays) || 7));
-  const until = new Date(Date.now() + days * 86_400_000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
-  const look: PartnerLook = { untilLabel: until, color: contrast && !contrast.ok ? null : color, logo: lookLogo(logo, v.logo), seal: v.logo.show,
-    texts: { topo: v.texts.topo, cartoes: v.texts.cartoes, produto: v.texts.produto, carrinho: v.texts.carrinho, checkout: v.texts.checkout } };
-  const pct = /^\d+$/.test(percent) ? Number(percent) : 10;
-  const banner = (key: string) => (<PartnerWelcome key={key} name={name.trim() || "Parceiro"} percent={pct} look={{ ...look, texts: { ...look.texts, topo: textError("topo", v.texts.topo) ? TEXT_SPECS.topo.def : v.texts.topo } }}
-    overriddenBy={null} storageKey={`previa-${key}`} preview />);
   const setText = (pos: PartnerPosition, t: string) => setV((o) => ({ ...o, texts: { ...o.texts, [pos]: t } }));
 
   return (<div className="grid gap-5">
@@ -105,18 +88,5 @@ export function PartnerLookEditor({ initial, name, percent, cookieDays, logo, se
           {pl === "escura" ? "Escura (para logo com fundo preto, como a da RGBTech)" : "Clara (para logo escura com fundo transparente)"}</label>))}
       </fieldset>
     </fieldset>
-
-    <section aria-label="Prévia da faixa" className="grid gap-3 rounded-xl border border-ad-line-strong p-3">
-      <h3 className="text-sm font-medium">Prévia da faixa (antes de salvar)</h3>
-      <p className="text-xs text-ad-muted">É a faixa da loja, com o que está nesta tela. A validade mostrada é a de quem clicasse agora. A prévia segue o tema deste aparelho (claro ou escuro).</p>
-      <figure className="grid gap-1">
-        <figcaption className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Celular</figcaption>
-        <div className="store w-full max-w-[360px] overflow-hidden rounded-lg border border-ad-line" data-testid="previa-celular">{banner("celular")}</div>
-      </figure>
-      <figure className="grid gap-1">
-        <figcaption className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Computador</figcaption>
-        <div className="overflow-x-auto rounded-lg border border-ad-line"><div className="store w-[960px]" data-testid="previa-computador">{banner("computador")}</div></div>
-      </figure>
-    </section>
   </div>);
 }

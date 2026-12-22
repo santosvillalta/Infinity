@@ -54,7 +54,11 @@ Tudo na página do parceiro (**Vendas › Parceiros** › clique no nome). Nada 
 2. **Cor da faixa**: escolha a **cor da loja** (escura no tema claro, clara no tema escuro), uma das cores prontas da marca, ou **Outra cor**.
    Em "Outra cor", escolha também se o texto é claro ou escuro; a tela mostra se fica **legível** (contraste de pelo menos 4,5:1). Se ficar
    ilegível, o painel não salva.
-3. **Prévia**: logo abaixo, a faixa aparece como no **celular** e no **computador**, com o que está na tela, antes de salvar.
+3. **Prévia ao vivo**: enquanto você muda nome, desconto, textos, cor ou logo, a prévia mostra na hora como a loja fica. No computador ela fica ao lado e
+   acompanha a rolagem (**Ampliar** abre grande). No celular, toque em **Ver prévia**; ao fechar, o que você digitou continua lá. Escolha a tela
+   (**Início**, **Produto**, **Carrinho**), o tamanho (**Celular**, **Computador**) e o tema (**Claro**, **Escuro**). Os produtos são de exemplo.
+   **É só prévia**: nada vai para a loja até você salvar o parceiro. A logo escolhida também aparece ali, mas só vale depois de **Enviar logo**.
+   Checkout, e-mail e página do pedido não aparecem na prévia.
 4. Digite o **código do aplicativo** e clique em **Salvar parceiro**.
 5. **Logo**: na seção **Logo** da página do parceiro, clique em **Enviar a logo**, escolha o arquivo (PNG, JPEG ou WebP, até 2 MB; SVG não é
    aceito, e a imagem pode ter no máximo 4.000 pixels de lado) e clique em **Enviar logo**. Ela aparece na hora no **selo da parceria**
