@@ -48,7 +48,7 @@
 | Histórico fora (falha ao gravar o `AuditLog`) | erro; a lista não é lida nem mostrada. |
 | Parâmetro de URL forjado (ordenação, filtro, página) | lista fechada (Zod); valor desconhecido vira o padrão; página limitada. SQL só com parâmetros. |
 | Clique duplo / duas abas | só leitura: cada abertura gera um registro no histórico (aceito). |
-| Base grande | consultas por cliente agrupadas; índices novos só se o EXPLAIN em base grande de teste pedir (PLANO §Índices). |
+| Base grande | medido com 50 mil clientes de teste: ~5 s caíram para ~1 s lendo numa transação só leitura com `SET LOCAL jit = off` (o custo era a compilação JIT do Postgres, não falta de índice); nenhum índice novo (`docs/evidence/r223-clientes/explain.log`). |
 
 ## 5. Plano de rollback
 1. **Volte o código** (`git revert` do merge + `infinity-atualizar <SHA anterior>`). O código antigo não conhece `customers.overview` e
@@ -68,3 +68,9 @@ curinga na busca, filtro e ordenação forjados.
 - "Já entrou" depende de `customer_sessions` (ver §2).
 - "Contas novas" usa `created_at` (ver §2).
 - Cada abertura (inclusive troca de página) gera um registro no histórico.
+
+## 8. Provas (`docs/evidence/r223-clientes/`)
+- `after.log`: os 10 testes de banco passando (o estorno usa `refundOrder` de verdade, confirmado no razão como o Financeiro o enxerga).
+- `rollback.log`: ensaio do `.down.sql` num banco `_test` com seed e clientes de exemplo. Só a permissão sai e volta; a impressão digital dos clientes não muda; rodar a migration duas vezes não tem efeito.
+- `explain.log`: tempo numa base de 50 mil clientes, antes e depois do `jit = off`.
+- E2E `tests/e2e/clientes-lista.spec.ts` (6/6): o Atendimento não vê o item do menu nem a lista; a Administração vê números, gráficos e lista, filtra e ordena pelo endereço; fotos de computador e celular, claro e escuro, com a fixture `scripts/e2e/prepare-customers.ts` (só `_test`, dados `@exemplo.test`).

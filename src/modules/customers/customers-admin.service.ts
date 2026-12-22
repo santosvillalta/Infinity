@@ -124,13 +124,14 @@ type RawRow = { id: string; name: string; company_name: string | null; email: st
   city: string | null; uf: string | null; is_guest: boolean; email_verified_at: Date | null; created_at: Date; last_seen_at: Date | null;
   paid_orders: number; paid_cents: bigint; last_paid_at: Date | null; gone: boolean };
 
-async function readList(f: CustomerListQuery, now: Date) {
+type Q = Pick<Prisma.TransactionClient, "$queryRaw">;
+async function readList(q: Q, f: CustomerListQuery, now: Date) {
   const w = where(f, now);
-  const [{ n }] = await db.$queryRaw<{ n: bigint }[]>`${base(now)} SELECT COUNT(*)::bigint AS n FROM x ${w}`;
+  const [{ n }] = await q.$queryRaw<{ n: bigint }[]>`${base(now)} SELECT COUNT(*)::bigint AS n FROM x ${w}`;
   const total = Number(n);
   const dir = f.dir === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
   // desempate por id no MESMO sentido: ordem total e estável entre páginas (NULLS LAST para colunas que podem faltar)
-  const raw = await db.$queryRaw<RawRow[]>`${base(now)}
+  const raw = await q.$queryRaw<RawRow[]>`${base(now)}
     SELECT x.id, x.name, x.company_name, x.email, x.phone, x.document, x.company, x.city, x.uf, x.is_guest, x.email_verified_at, x.created_at,
            x.last_seen_at, x.paid_orders, x.paid_cents, x.last_paid_at, x.gone
       FROM x ${w}
@@ -145,8 +146,8 @@ async function readList(f: CustomerListQuery, now: Date) {
 }
 
 const MONTHS = 6;
-async function readOverview(now: Date): Promise<CustomersOverview> {
-  const [o] = await db.$queryRaw<Record<string, bigint | null>[]>`${base(now)}
+async function readOverview(q: Q, now: Date): Promise<CustomersOverview> {
+  const [o] = await q.$queryRaw<Record<string, bigint | null>[]>`${base(now)}
     SELECT COUNT(*) FILTER (WHERE NOT is_guest) AS accounts,
            COUNT(*) FILTER (WHERE NOT is_guest AND logged_in) AS logged_in,
            COUNT(*) FILTER (WHERE NOT is_guest AND created_at >= ${now}::timestamptz - interval '30 days') AS new30,
@@ -157,13 +158,13 @@ async function readOverview(now: Date): Promise<CustomersOverview> {
            COUNT(*) FILTER (WHERE paid_orders > 1) AS repeat_buyers,
            COALESCE(SUM(paid_orders), 0)::bigint AS paid_orders, COALESCE(SUM(paid_cents), 0)::bigint AS paid_cents
       FROM x`;
-  const months = await db.$queryRaw<{ m: string; n: bigint }[]>`${base(now)}
+  const months = await q.$queryRaw<{ m: string; n: bigint }[]>`${base(now)}
     SELECT to_char(date_trunc('month', created_at AT TIME ZONE 'America/Sao_Paulo'), 'YYYY-MM') AS m, COUNT(*)::bigint AS n
       FROM x WHERE NOT is_guest
        AND created_at >= (date_trunc('month', ${now}::timestamptz AT TIME ZONE 'America/Sao_Paulo') - make_interval(months => ${MONTHS - 1}::int)) AT TIME ZONE 'America/Sao_Paulo'
      GROUP BY 1`;
   // estado = o do endereço de ENTREGA de cada pedido pago (um cliente pode comprar para mais de um estado)
-  const states = await db.$queryRaw<{ uf: string; s: bigint }[]>`
+  const states = await q.$queryRaw<{ uf: string; s: bigint }[]>`
     SELECT upper(o.shipping_address->>'state') AS uf, SUM(l.revenue_cents)::bigint AS s
       FROM v_sale_lines_profit l JOIN orders o ON o.id = l.order_ref JOIN customers c ON c.id = o.customer_id
      WHERE l.channel_code = 'site' AND c.deleted_at IS NULL AND COALESCE(o.shipping_address->>'state', '') <> ''
@@ -195,6 +196,12 @@ export async function openCustomersPanel(user: SessionUser, raw: unknown, now = 
   const filters = FILTER_KEYS.filter((k) => f[k] !== undefined);
   await deps.audit({ actorType: "user", actorId: user.id, action: "customers.list.viewed", entityType: "customer", entityId: null,
     after: { filters, search: !!f.q, sort: f.sort, dir: f.dir, page: f.page } });
-  const [overview, list] = await Promise.all([readOverview(now), readList(f, now)]);
+  // leitura numa transação SÓ LEITURA e sem JIT: a estimativa de custo das subconsultas por cliente liga a compilação JIT do Postgres, que
+  // custava ~1,3 s por consulta numa base de 50 mil clientes (EXPLAIN em docs/evidence/r223-clientes/explain.log). `SET LOCAL` vale só aqui.
+  const [overview, list] = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+    await tx.$executeRaw`SET LOCAL jit = off`;
+    return [await readOverview(tx, now), await readList(tx, f, now)] as const;
+  }, { timeout: 30_000 });
   return { overview, list, filters: f };
 }
