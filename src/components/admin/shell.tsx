@@ -55,18 +55,25 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
   const tabs = activeGroup && activeGroup.items.length > 1 && pathname === activeHref ? activeGroup : null;
   const roles = user.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "sem papel";
   // atalhos do celular: até 4 destinos frequentes que o usuário PODE ver (o servidor continua autorizando cada rota)
-  const QUICK: { href: string; label: string; badgeFrom: string[] }[] = [
-    { href: "/admin", label: "Início", badgeFrom: [] },
-    { href: "/admin/pedidos", label: "Pedidos", badgeFrom: ["/admin/pedidos", "/admin/operacao"] },
-    { href: "/admin/atendimento", label: "Conversas", badgeFrom: ["/admin/atendimento"] },
-    { href: "/admin/produtos", label: "Produtos", badgeFrom: [] },
-    { href: "/admin/estoque", label: "Estoque", badgeFrom: [] },
+  const QUICK: { href: string; label: string }[] = [
+    { href: "/admin", label: "Início" },
+    { href: "/admin/pedidos", label: "Pedidos" },
+    { href: "/admin/atendimento", label: "Conversas" },
+    { href: "/admin/produtos", label: "Produtos" },
+    { href: "/admin/estoque", label: "Estoque" },
   ];
-  const quick = QUICK.filter((q) => hrefs.includes(q.href)).slice(0, 4)
-    .map((q) => ({ ...q, badge: q.badgeFrom.map((h) => badges[h]).find(Boolean) }));
+  const quick = QUICK.filter((q) => hrefs.includes(q.href)).slice(0, 4);
+  // atalho com o nome da entrada conta a entrada inteira; o de uma tela (Conversas) conta a tela, como a aba
+  const quickScreens = (q: { href: string; label: string }) => nav.find((g) => g.group === q.label)?.items.map((i) => i.href) ?? [q.href];
 
   const hint = (b: NavBadge) => `${b.count} ${b.hint ?? (b.count === 1 ? "pendente" : "pendentes")}`;
   const badgeTone = (urgent: boolean) => (urgent ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning");
+
+  /** Número de uma entrada: soma das telas dela, vermelho se qualquer uma for urgente. A linha do menu e a barra do celular usam ESTA. */
+  const entryBadge = (screens: string[]) => {
+    const pending = screens.flatMap((h) => (badges[h]?.count ? [badges[h]!] : []));
+    return { total: pending.reduce((n, b) => n + b.count, 0), urgent: pending.some((b) => b.severity === "acao"), hints: pending.map(hint).join(", ") };
+  };
 
   const navList = (compact: boolean) => (
     <nav aria-label="Seções do painel" className="flex-1 overflow-y-auto px-2 py-3">
@@ -74,10 +81,9 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
         {nav.map((g) => {
           const first = g.items[0]!;   // `visibleNav` já tirou o que a pessoa não pode ver: a entrada abre a primeira aba permitida
           const active = g === activeGroup; const Icon = GROUP_ICONS[g.group] ?? Circle;
-          const pending = g.items.flatMap((i) => (badges[i.href]?.count ? [badges[i.href]!] : []));
-          const total = pending.reduce((n, b) => n + b.count, 0);
-          const hints = pending.map(hint).join(", ");
-          const tip = [compact ? g.group : g.items.length > 1 ? g.items.map((i) => i.label).join(" · ") : first.description, hints].filter(Boolean).join(" · ");
+          const { total, urgent, hints } = entryBadge(g.items.map((i) => i.href));
+          const name = g.items.length === 1 ? first.label : g.group;   // uma só tela permitida: a linha diz qual é (r260 B-1)
+          const tip = [compact ? name : g.items.length > 1 ? g.items.map((i) => i.label).join(" · ") : first.description, hints].filter(Boolean).join(" · ");
           return (
             <li key={g.group}>
               <Link href={first.href} aria-current={active ? (pathname === first.href ? "page" : "true") : undefined} title={tip || undefined}
@@ -86,9 +92,9 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
                   active ? "bg-ad-raised font-medium text-ad-ink shadow-sm ring-1 ring-ad-line" : "text-ad-ink-2 hover:bg-ad-raised/70 hover:text-ad-ink")}>
                 {active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full" style={{ background: "var(--ad-rgb)" }} />}
                 <Icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", active ? "text-ad-ink" : "text-ad-muted")} />
-                <span className={cn("min-w-0 flex-1 truncate", compact && "sr-only")}>{g.group}</span>
+                <span className={cn("min-w-0 flex-1 truncate", compact && "sr-only")}>{name}</span>
                 {total > 0 && <>
-                  <span aria-hidden="true" className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", badgeTone(pending.some((b) => b.severity === "acao")), compact && "absolute right-1 top-0.5 px-1 text-[10px]")}>{total}</span>
+                  <span aria-hidden="true" className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", badgeTone(urgent), compact && "absolute right-1 top-0.5 px-1 text-[10px]")}>{total}</span>
                   <span className="sr-only"> {hints}</span>
                 </>}
               </Link>
@@ -185,7 +191,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
                   <X aria-hidden="true" className="h-5 w-5" />
                 </button>
               </div>
-              <ScreenSearch nav={nav} />
+              <ScreenSearch nav={nav} onPick={() => setDrawer(false)} />
               {navList(false)}
               {rodape(false)}
             </div>
@@ -201,14 +207,13 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
       <nav aria-label="Atalhos do painel" className="fixed inset-x-0 bottom-0 z-30 border-t border-ad-line bg-ad-raised/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {quick.map((q) => {
-            const Icon = QUICK_ICONS[q.href] ?? Circle; const active = q.href === activeHref; const b = q.badge;
+            const Icon = QUICK_ICONS[q.href] ?? Circle; const active = q.href === activeHref; const b = entryBadge(quickScreens(q));
             return (<li key={q.href}>
               <Link href={q.href} aria-current={active ? "page" : undefined}
                 className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]", active ? "font-semibold text-ad-ink" : "text-ad-muted")}>
                 {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[3px] rounded-b-full" style={{ background: "var(--ad-rgb)" }} />}
                 <Icon aria-hidden="true" className="h-5 w-5" />{q.label}
-                {b && <span className={cn("absolute left-1/2 top-1.5 ml-2 rounded-full px-1 text-[10px] font-semibold tabular-nums",
-                  b.severity === "acao" ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning")}>{b.count}<span className="sr-only"> {b.hint ?? (b.count === 1 ? "pendente" : "pendentes")}</span></span>}
+                {b.total > 0 && <span className={cn("absolute left-1/2 top-1.5 ml-2 rounded-full px-1 text-[10px] font-semibold tabular-nums", badgeTone(b.urgent))}>{b.total}<span className="sr-only"> {b.hints}</span></span>}
               </Link></li>);
           })}
           <li><button type="button" onClick={() => setDrawer(true)} aria-expanded={drawer} aria-controls="menu-lateral"

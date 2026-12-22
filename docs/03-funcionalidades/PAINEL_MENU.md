@@ -36,7 +36,9 @@ palavra "trabalho" continua (ex.: "Cadastrar trabalho"): só o nome da tela mudo
 
 - **Abas só na tela principal** de cada item. Dentro de um pedido, de um produto ou de uma conversa há o "voltar" (e o produto já
   tem as próprias abas).
-- **Contadores:** a linha do menu soma as pendências das abas dela; cada aba mostra o seu.
+- **Uma só tela permitida na linha:** a linha leva o nome da tela (o Financeiro vê "Custos"; o Estoque vê "Campanhas").
+- **Contadores:** a linha do menu soma as pendências das abas dela; cada aba mostra o seu. A barra de baixo do celular usa o
+  mesmo total e a mesma cor para o atalho com o nome da entrada ("Pedidos"); "Conversas" é uma tela e conta como a aba dela.
 - **"Ir para uma tela…"** no alto do menu: acha por nome novo ou antigo, sem acento ("cupom", "frete", "lucro", "pos venda").
   Enter abre o primeiro resultado. Procura só **telas**, nunca pedido, cliente ou produto, e nada vai ao servidor.
 - **Celular:** o menu é a gaveta de sempre (com a busca no alto) e a barra de baixo continua igual. Abas e resultados têm 44 px.
@@ -60,7 +62,7 @@ existem) **e** a rota em `routePermissions`. No máximo 6 abas por linha (há te
 | Cenário | O que acontece |
 |---|---|
 | Papel sem acesso à primeira aba da linha | a linha abre a primeira aba permitida |
-| Papel com uma só tela na linha | não há faixa de abas |
+| Papel com uma só tela na linha | a linha leva o nome da tela; não há faixa de abas |
 | Linha sem nenhuma tela permitida | a linha não aparece |
 | Endereço digitado de tela não permitida | middleware recusa, como antes |
 | Busca sem resultado | "Nenhuma tela com esse nome." (também dito ao leitor de tela) |

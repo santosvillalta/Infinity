@@ -27,7 +27,7 @@ arquivo** estão na seção "Para acrescentar depois" (no fim deste arquivo), ca
 2. **Copie** todo o texto do bloco abaixo (de "POLÍTICA DE PRIVACIDADE" até a última linha) para um **bloco de notas** e resolva ali cada `[PREENCHER: …]`
    (Ctrl+F "PREENCHER" até não achar mais): troque pelo dado real; onde o campo disser para apagar o parágrafo seguinte, apague o campo **e** o parágrafo
    (a menos que a condição já seja verdade).
-3. Abra **Políticas** (grupo "Loja e empresa") → **Política de privacidade (LGPD)**, **cole** o texto já resolvido e toque em **Salvar e publicar**
+3. Abra **Políticas** (grupo "Páginas do site") → **Política de privacidade (LGPD)**, **cole** o texto já resolvido e toque em **Salvar e publicar**
    (pede o código do celular, como em toda mudança de política). **O painel recusa salvar enquanto sobrar um `[PREENCHER`**, um `PREENCHER:` em maiúsculas em qualquer lugar ou uma linha que comece com `preencher:`, e, ao
    recusar, **o texto colado não fica na caixa**: por isso o passo 2 vem antes.
 4. Toque em **Ver na loja** e confira a página `/institucional/privacidade`: o texto, o quadro **"Pedidos sobre os seus dados"** (com o e-mail da loja e

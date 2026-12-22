@@ -29,7 +29,7 @@ Continua indo ao topo (não devolve):
 
 **Confirmação de sucesso:** como a tela não sobe mais, o "deu certo" não pode ficar só no alto. Pedido, preço por oferta, orçamento, custos, importação, planilha e integrações passaram a usar o aviso flutuante (`SuccessToast`), como as outras telas. Erro e aviso continuam no alto. Em integrações isso vale também para a volta do Mercado Livre que deu certo, como o “Desconectar” (r259 B-3, feito no #260).
 
-**Limite conhecido:** a posição fica guardada por até 60 s também quando a ação não fez a tela pular (envio de foto, `useActionState`, envio cancelado). Um código que levasse a mesma tela ao topo nesse prazo seria desfeito; hoje não há nenhum.
+**Limite conhecido:** a posição fica guardada por até 60 s também quando a ação não fez a tela pular (envio de foto, `useActionState`, envio cancelado). Um código que levasse a mesma tela ao topo nesse prazo seria desfeito. Há um caso de efeito mínimo: na busca “Ir para uma tela”, dar Enter na própria tela em que se está; se a resposta demorar mais de meio segundo, a posição guardada pode voltar.
 
 ## Impacto
 Só a rolagem das telas do painel. Nenhuma action, service, permissão, preço, estoque, pedido, dado ou migration muda. Loja sem mudança. Sem JavaScript, nada muda.

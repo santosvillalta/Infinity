@@ -103,7 +103,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           </div>
           <p className="text-xs text-ad-muted">A loja também lê sozinha (vendas a cada 10 minutos, anúncios a cada 5) quando o serviço de leitura do Mercado Livre está ligado no servidor.</p>
           {mlLegacyReadEnabled() && <details className="rounded-lg border border-ad-line p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para Importar vendas do ML (prévia para confirmar)</summary>
+            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para a tela Importar vendas do ML (prévia para confirmar)</summary>
             <form action={readOrdersAction} className="mt-3 flex flex-wrap items-end gap-2">
               <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
               <button className={btnGhost}>Buscar pedidos</button></form>

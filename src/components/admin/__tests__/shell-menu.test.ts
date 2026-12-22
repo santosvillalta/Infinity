@@ -75,3 +75,41 @@ describe("menu do painel — abas no alto", () => {
     expect(abas).toContain("flex-wrap");
   });
 });
+
+const linha = (html: string, rotulo: string, href: string) => new RegExp(`<a [^>]*href="${href}"[^>]*>[\\s\\S]*?</a>`).exec(bloco(html, rotulo))?.[0] ?? "";
+
+describe("menu do painel — entrada com uma só tela permitida mostra o nome dela (r260 B-1)", () => {
+  it.each([
+    ["financeiro", "/admin/custos", "Custos"],
+    ["estoque", "/admin/promocoes", "Campanhas"],
+    ["estoque", "/admin", "Visão geral"],
+    ["estoque", "/admin/produtos", "Produtos"],          // 4 abas: nome da entrada
+    ["financeiro", "/admin/pedidos", "Pedidos"],
+    ["admin", "/admin/promocoes", "Promoções"],
+    ["admin", "/admin", "Início"],
+  ] as const)("%s em %s: %s", (papel, href, nome) => {
+    expect(linha(desenhar("/admin", papel), "Seções do painel", href)).toContain(`>${nome}</span>`);
+  });
+});
+
+describe("menu do painel — barra do celular e linha do menu contam igual (r260 B-2)", () => {
+  const pedidos = (urgente: "acao" | "atencao") => ({
+    "/admin/pedidos": { count: 1, severity: urgente, hint: "a verificar" },
+    "/admin/operacao": { count: 8, severity: "atencao", hint: "a preparar" },
+    "/admin/pos-venda": { count: 3, severity: "atencao", hint: "devoluções" },
+  });
+  it.each([["acao", "bg-ad-danger-bg"], ["atencao", "bg-ad-warning-bg"]] as const)("1 + 8 + 3 (%s): 12 nos dois lugares, na mesma cor", (urgente, cor) => {
+    const html = desenhar("/admin", "admin", pedidos(urgente));
+    for (const rotulo of ["Seções do painel", "Atalhos do painel"]) {
+      const a = linha(html, rotulo, "/admin/pedidos");
+      expect(a, rotulo).toContain(">12<");
+      expect(a, rotulo).toContain(cor);
+      for (const h of ["1 a verificar", "8 a preparar", "3 devoluções"]) expect(a, rotulo).toContain(h);
+    }
+  });
+  it("o atalho Conversas é de uma tela (não da entrada Mensagens): conta o mesmo que a aba Conversas", () => {
+    const html = desenhar("/admin", "admin", { "/admin/atendimento": { count: 5, severity: "atencao", hint: "conversas" }, "/admin/perguntas": { count: 2, severity: "atencao", hint: "perguntas" } });
+    expect(linha(html, "Seções do painel", "/admin/atendimento")).toContain(">7<");
+    expect(linha(html, "Atalhos do painel", "/admin/atendimento")).toContain(">5<");
+  });
+});
