@@ -79,13 +79,14 @@ de seguir para o 3.
    `infinity-compose exec -T app ls -l "/data/private/<chave>"`. "No such file" = já saiu, nada a fazer.
 3. **Apagar só os que existem**, um arquivo por comando, com a chave copiada do passo 1:
    `infinity-compose exec -T app rm -- "/data/private/<chave>"`. Nunca usar `*`, nunca `rm -r`, nunca apagar a pasta `product-videos`: a mesma
-   raiz guarda fotos e anexos de clientes.
+   raiz guarda fotos e anexos de clientes. Se der "Permission denied", **parar e investigar a permissão**; não usar root para forçar.
 4. **Conferir:** repetir o passo 2 (tem de dizer "No such file"), abrir na loja um produto que ainda tem vídeo e anotar na evidência do servidor
    as chaves apagadas e a data.
 
-**Envio interrompido (caso raro):** se o servidor caiu entre gravar o arquivo e gravar a linha, a chave **não está** na auditoria. Ela só aparece
-comparando os arquivos de `/data/private/product-videos` com `storage_key` e `poster_key` da tabela. Olhar apenas arquivos com **mais de 1 dia**: num
-envio em andamento, o arquivo existe antes da linha.
+**Envio interrompido (caso raro):** se o servidor caiu entre gravar o arquivo e gravar a linha, ou se o banco recusou o envio e o disco não
+deixou apagar o arquivo, a chave **não está** na auditoria. Ela só aparece comparando os arquivos de `/data/private/product-videos` com `storage_key` e `poster_key` da tabela. Olhar apenas arquivos com **mais de 1 dia**: num
+envio em andamento, o arquivo existe antes da linha. **Nunca use esta comparação depois de um rollback ou de restaurar uma cópia do banco:** a
+tabela volta vazia ou antiga, e vídeos bons do dono pareceriam sobra. Nesse caso, parar e perguntar a ele.
 
 O backup fora do servidor pode manter uma cópia do arquivo até vencer o prazo dele. Os Projetos usam outra pasta e a tabela `portfolio_media`:
 este roteiro **não** serve para eles. Uma rotina única para os dois fica para depois.

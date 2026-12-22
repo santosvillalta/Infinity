@@ -60,7 +60,8 @@
    escondido).
 4. Nenhum dado de cliente muda em nenhum dos dois sentidos; os registros `customers.list.viewed` do histórico **ficam** (trilha).
 
-Ordem inversa também é segura: banco com a permissão e código antigo = permissão sem uso.
+Banco com a permissão e código antigo não expõe nada (permissão sem uso), mas o `infinity-atualizar` não deixa chegar a esse estado: siga a
+ordem acima.
 
 ## 6. Testes escritos antes do código (`tests/db/r223-clientes-lista.test.ts`)
 Atendimento sem acesso (servidor e rota); conta excluída não aparece; estornado e cancelado não somam (e a soma bate com o Financeiro);
@@ -73,7 +74,7 @@ curinga na busca, filtro e ordenação forjados.
 - Cada abertura (inclusive troca de página) gera um registro no histórico.
 - **Clientes ativos × Financeiro (r256, B-1):** o total da tela é o dos clientes ativos. A venda paga de quem pediu exclusão continua no Financeiro e fica fora daqui; a tela diz isso e o teste prova a diferença exata.
 - **Compra sem login com o e-mail de uma conta entra nessa conta (r256, B-2; `upsertCustomer`, R-104, já existia):** a pessoa pode aparecer como "Comprou" ou "Recorrente" sem ter comprado. "Comprou" é **indício, não prova** de quem comprou. **Regra para o PR B:** nenhuma ação por cliente (contato, cupom, perfil) trata esse pedido como prova; a ficha marca os pedidos com `placed_without_account`.
-- **Texto buscado no endereço (`?q=`, formulário GET; r256, B-3): ACEITO com condição.** O histórico do painel não o grava e o `Referrer-Policy` impede que vá a outro site; sobram o histórico do navegador e o log de acesso. POST tiraria o "voltar" e o link da busca. **Condição, conferida EM PARTE em 22/12/2026 (Arq 35, só leitura da configuração, nenhuma linha de log aberta):** o log de acesso do Nginx fica na VPS por **14 dias mais o dia atual** (`logrotate`: `daily`, `rotate 14`), no formato padrão `combined`, que **grava a query string** (portanto o texto depois de `?q=`) junto com o IP e o navegador. **Ainda ABERTO:** confirmar que esse log não vai a terceiros e conferir o que o Cloudflare guarda. **Encaminhado para o PR B:** não gravar no Nginx o texto depois do `?` nas páginas `/admin`.
+- **Texto buscado no endereço (`?q=`, formulário GET; r256, B-3): ACEITO com condição.** O histórico do painel não o grava e o `Referrer-Policy` impede que vá a outro site; sobram o histórico do navegador e o log de acesso. POST tiraria o "voltar" e o link da busca. **Condição, conferida EM PARTE em 22/12/2026 (Arq 35, só leitura da configuração, nenhuma linha de log aberta):** o log de acesso do Nginx fica na VPS por **14 dias mais o dia atual** (`logrotate`: `daily`, `rotate 14`), no formato padrão `combined`, que **grava a query string** (portanto o texto depois de `?q=`) junto com o IP e o navegador. O `error.log` guarda por **mais tempo** (o arquivo mais antigo é de 13/11, porque dia sem erro não gera arquivo) e pode trazer a linha do pedido quando uma página falha (não verificado: ninguém abriu o log). **Ainda ABERTO:** confirmar que esses logs não vão a terceiros e conferir o que o Cloudflare guarda. **Encaminhado para o PR B:** não gravar no Nginx o texto depois do `?` nas páginas `/admin`, nem na linha do pedido, nem no **referer** (os pedidos seguintes levam nele o endereço completo), e tratar o `error.log` (r258, D-3).
 - **Visitante (comprou sem conta):** nome e telefone mostrados são os que QUEM COMPROU digitou com aquele e-mail (R-104), que pode não ser o dono do e-mail; a etiqueta "Sem conta" avisa. É o mesmo dado que o pedido já mostra à Administração.
 
 ## 8. Provas (`docs/evidence/r223-clientes/`)
