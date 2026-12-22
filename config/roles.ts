@@ -21,6 +21,9 @@ export const permissions = [
   // Cupons (docs/03-funcionalidades/CUPONS_PAINEL.md): criar, editar, pausar/reativar e ver os usos — só o Administrador (desconto é
   // dinheiro). Antes vinha em products.write (Estoque também), sem tela. Migration 20261108140000_coupons_permission.
   "coupons.write",
+  // Painel › Clientes (docs/05-seguranca/R-223_TELA_CLIENTES.md): visão geral e lista com dados pessoais e dinheiro de TODOS os clientes —
+  // só o Administrador (dono, 21/12). `customers.read` (Atendimento) não abre esta tela. Migration 20261222100000_customers_overview_permission.
+  "customers.overview",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

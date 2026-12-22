@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { adminNav, adminMenu, permissionForAdminPath, routePermissions, visibleNav } from "../admin-menu";
+import { roles } from "../roles";
 
 /** Os grupos, na ordem, e os itens de cada um (só os implementados) — a organização aprovada. */
 const GRUPOS: [string, string[]][] = [
@@ -21,7 +22,7 @@ const GRUPOS: [string, string[]][] = [
 /** A permissão de CADA item, como era antes da reorganização (congelada: reorganizar não pode mudar quem vê o quê). */
 const PERMISSAO_ANTES: Record<string, string | null> = {
   "/admin": null, "/admin/atencao": "finance.read", "/admin/operacao": "orders.read", "/admin/pedidos": "orders.read", "/admin/pos-venda": "orders.read",
-  "/admin/atendimento": "support.read", "/admin/orcamentos": "quotes.write", "/admin/clientes": "customers.read", "/admin/produtos": "products.read",
+  "/admin/atendimento": "support.read", "/admin/orcamentos": "quotes.write", "/admin/clientes": "customers.overview" /* R-223: era customers.read (escondida); hoje só Administração */, "/admin/produtos": "products.read",
   "/admin/categorias": "products.read", "/admin/precos": "products.write", "/admin/promocoes": "products.write", "/admin/estoque": "inventory.write",
   "/admin/frete": "settings.write", "/admin/financeiro": "finance.read", "/admin/custos": "costs.read", "/admin/insights": "finance.read", "/admin/busca": "finance.read",
   "/admin/analytics": "finance.read", "/admin/analytics/produtos": "finance.read", "/admin/canais": "finance.read", "/admin/importacao": "integrations.write",
@@ -60,8 +61,11 @@ describe("menu do painel — 8 grupos", () => {
     const rotas = new Set(routePermissions.map((r) => r.href));
     for (const extra of ["/admin/marcas", "/admin/indicadores"]) expect(rotas.has(extra), `${extra} (fora do menu, mas protegida)`).toBe(true);
   });
-  it("'Clientes' (ainda não existe) continua escondido; sem nenhuma permissão sobra só a visão geral, sem grupo vazio", () => {
-    expect(adminNav.flatMap((g) => g.items).find((i) => i.href === "/admin/clientes")?.implemented).toBe(false);
+  it("'Lista de clientes' (R-223) é só da Administração; sem nenhuma permissão sobra só a visão geral, sem grupo vazio", () => {
+    const item = adminNav.flatMap((g) => g.items).find((i) => i.href === "/admin/clientes");
+    expect(item?.implemented).not.toBe(false);
+    expect(item?.permission).toBe("customers.overview");
+    for (const papel of ["atendimento", "financeiro", "estoque"] as const) expect(roles[papel]).not.toContain("customers.overview");
     expect(visibleNav(() => false).flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin"]);
     expect(visibleNav(() => false).map((g) => g.group)).toEqual(["Início"]);
     expect(visibleNav(() => true).every((g) => g.items.length > 0)).toBe(true);
