@@ -13,6 +13,7 @@ import { reviewsForJsonLd } from "@/modules/product-feedback/reviews.service";
 import { currentCustomer } from "@/lib/customer-session";
 import { publicFreeShippingPolicy } from "@/modules/shipping/shipping.service";
 import { currentPricePartner } from "@/components/store/partner/current-partner";
+import { publicProductVideos } from "@/modules/product-videos/product-videos.public-repo";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
 export const dynamic = "force-dynamic";
@@ -41,6 +42,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   // Arq 49 (LINK_PARCEIRO.md §17): preço cortado só na tela de quem tem o cookie; metadados e JSON-LD continuam com o preço cheio (o robô não o tem).
   // r250 B-2: com um cupom digitado no lugar, o carrinho NÃO dá esse preço — volta o preço cheio (só quem tem o cookie paga esta leitura)
   const [partner, cardPartner] = await Promise.all([currentPricePartner("produto"), currentPricePartner("cartoes")]);
+  // vídeos da galeria: só a tela os usa (preço, metadados e JSON-LD não os leem); se a leitura falhar, a galeria fica só com as fotos
+  const videos = await publicProductVideos(slug).catch(() => []);
   if (!view || !seo) {
     // RG-9: o endereço mudou? vai para o atual (permanente), mantendo a paginação/filtros da URL; senão, 404 como sempre
     const to = await resolveSlugRedirect("product", slug);
@@ -56,7 +59,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       productJsonLd(seo as unknown as PublicProductForSeo, jsonLdOffer(view), gtin, rld),
       breadcrumbJsonLd(crumbs),
     ]} />
-    <ProductView p={view} pickupBadge={pickupBadge} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping} partner={partner} cardPartner={cardPartner}
+    <ProductView p={view} videos={videos} pickupBadge={pickupBadge} whatsappUrl={contact.whatsappUrl} related={related.map(tileFromCard)} freeShipping={freeShipping} partner={partner} cardPartner={cardPartner}
       questions={qs.enabled ? { items: qs.items, total: qs.total, all, page, loggedIn: !!me } : null}
       reviews={rs.enabled ? { summary: rs, items: rv.items, total: rv.total, stars, all: allRev, page: pageRev } : null} />
   </>);

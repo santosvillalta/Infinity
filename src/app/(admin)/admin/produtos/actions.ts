@@ -17,6 +17,7 @@ import { applyEmptyClears } from "@/modules/products/clearable-fields";
 import { uuid } from "@/modules/products/products.schema";
 import { labelPackConflict } from "@/modules/products/offer-label";
 import { requirePermission } from "@/modules/auth/rbac";
+import { moveVideo, removeVideo, updateVideoAlt } from "@/modules/product-videos/product-videos.service";
 
 const CHECKS = ["allowBackorder", "isFeatured", "needsReview"];
 /** Volta para a aba de origem do produto com a mensagem da ação. */
@@ -228,6 +229,22 @@ export async function setPrimaryImageAction(fd: FormData) {
   const id = String(fd.get("$id")); const imageId = String(fd.get("imageId"));
   const r = await runAdminAction(async (u) => { if (!(await imageBelongs(imageId, id))) return { error: "Foto não encontrada neste produto." }; await P.setPrimaryImage(u, imageId); });
   back(id, "fotos", r, "Foto principal definida.");
+}
+/** VÍDEOS do produto (aba Fotos; docs/03-funcionalidades/VIDEO_NO_PRODUTO.md). `products.write` é checada no SERVIÇO; o ENVIO não passa por aqui (Server Action limita o corpo a 1 MB): é a rota `/api/painel/produtos/[id]/videos`. */
+export async function removeVideoAction(fd: FormData) {
+  const id = String(fd.get("$id"));
+  const r = await runAdminAction(async (u) => { await removeVideo(u, String(fd.get("videoId")), { productId: id }); });
+  back(id, "fotos", r, "Vídeo removido.");
+}
+export async function moveVideoAction(fd: FormData) {
+  const id = String(fd.get("$id"));
+  const r = await runAdminAction(async (u) => { await moveVideo(u, String(fd.get("videoId")), fd.get("dir") === "up" ? "up" : "down", { productId: id }); });
+  back(id, "fotos", r, "Ordem dos vídeos atualizada.");
+}
+export async function updateVideoAltAction(fd: FormData) {
+  const id = String(fd.get("$id"));
+  const r = await runAdminAction(async (u) => { await updateVideoAlt(u, String(fd.get("videoId")), { alt: fd.get("alt") }, { productId: id }); });
+  back(id, "fotos", r, "Descrição do vídeo salva.");
 }
 export async function moveImageAction(fd: FormData) {
   const id = String(fd.get("$id")); const imageId = String(fd.get("imageId"));

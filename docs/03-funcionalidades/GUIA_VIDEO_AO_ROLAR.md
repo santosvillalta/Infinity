@@ -33,3 +33,6 @@ Três vídeos hoje publicados: 9,99 MB juntos. Na versão "Melhor" (540 px, ~1 M
 - "Este arquivo não é um vídeo MP4 válido" → reexportar em MP4/H.264 (não HEVC) e sem "fragmentado".
 - Vídeo demora a começar → faltou "Otimizado para a web" (faststart).
 - Para tirar um vídeo do ar: despublicar o projeto no painel. O arquivo some do servidor na hora e do navegador de quem já viu em até **1 dia** (cache de 1 dia só para o arquivo de vídeo; foto e capa seguem em 1 hora).
+
+## Também vale para o vídeo do PRODUTO (22/12/2026)
+O mesmo arquivo (mesmos parâmetros e o mesmo `ScrollVideo`) serve para a galeria da página do produto: painel → Produtos → o produto → aba **Fotos** → **Vídeos** (até 3 por produto). Lá o vídeo entra **depois das fotos** e a 1ª foto continua principal. Detalhes: [`VIDEO_NO_PRODUTO.md`](VIDEO_NO_PRODUTO.md).
