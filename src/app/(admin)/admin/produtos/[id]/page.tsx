@@ -18,6 +18,8 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView, type StepUpView } from "@/modules/auth/step-up";
 import { ImageDropzone } from "@/components/admin/image-dropzone";
+import { ProductVideosSection } from "@/components/admin/product-videos";
+import { listVideosForAdmin } from "@/modules/product-videos/product-videos.service";
 import { offerPackage } from "@/modules/shipping/offer-package";
 import * as A from "../actions";
 import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
@@ -48,6 +50,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const [checklist, categories, brands, resumo] = await Promise.all([publicationChecklist(id), listCategories(user), listBrands(user), getProductSummary(user, id)]);
   const falta = missingSentence(checklist);
   const canWrite = user.permissions.includes("products.write");
+  const videos = tab === "fotos" && canWrite ? await listVideosForAdmin(user, id) : [];       // vídeos do produto (só na aba Fotos; a tabela é à parte das fotos)
   const H = () => <><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$tab" value={tab} /></>;
 
   return (<div>
@@ -136,7 +139,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} su={su} />}
     {tab === "estoque" && <EstoqueTab productId={p.id} kind={p.kind} stockMin={p.stockMin} canAdjust={user.permissions.includes("inventory.write")} user={user} H={H} />}
 
-    {tab === "fotos" && <Section title="Fotos" description="A primeira foto marcada como principal aparece no catálogo. JPG, PNG ou WEBP, até 5 MB cada.">
+    {tab === "fotos" && <><Section title="Fotos" description="A primeira foto marcada como principal aparece no catálogo. JPG, PNG ou WEBP, até 5 MB cada.">
       {p.images.length === 0 && <EmptyState title="Nenhuma foto ainda" description="A foto é obrigatória para publicar." />}
       <ul className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {p.images.map((img, i) => (
@@ -154,7 +157,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </li>))}
       </ul>
       {canWrite && <ImageDropzone productId={p.id} />}
-    </Section>}
+    </Section>
+    {canWrite && <ProductVideosSection productId={p.id} videos={videos} canWrite={canWrite} H={H} />}</>}
 
     {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete. Peça muito leve vendida em pacote (menos de 1 g por unidade): deixe o peso em branco e preencha o peso e as medidas do pacote na aba Venda.">
       <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />

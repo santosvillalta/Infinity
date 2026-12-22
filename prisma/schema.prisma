@@ -582,6 +582,7 @@ model Product {
   category          Category?               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   brand             Brand?                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
   images            ProductImage[]
+  videos            ProductVideo[]
   attributes        ProductAttributeValue[]
   aliases           ProductAlias[]
   searchAliases     SearchAlias[]
@@ -622,6 +623,29 @@ model ProductImage {
 
   @@index([productId])
   @@map("product_images")
+}
+
+/// VÍDEO de um produto, mostrado na galeria da página do produto (docs/03-funcionalidades/VIDEO_NO_PRODUTO.md). Arquivo e capa no armazenamento
+/// PRIVADO (`product-videos/<produto>/<uuid>.<ext>`, chave gerada no servidor); a loja só lê pela rota que confere "produto publicado". Tabela
+/// À PARTE de `product_images` de propósito: foto de produto alimenta feed do Google, JSON-LD, vitrines e Mercado Livre; o vídeo não entra em nenhum.
+/// RESTRICT: o produto só é arquivado no app (nunca apagado); um DELETE manual falha em vez de largar arquivo para trás.
+model ProductVideo {
+  id          String   @id @default(uuid()) @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  storageKey  String   @unique @map("storage_key")
+  posterKey   String   @unique @map("poster_key")
+  bytes       Int
+  posterBytes Int      @map("poster_bytes")
+  width       Int
+  height      Int
+  durationMs  Int      @map("duration_ms")
+  alt         String
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([productId, sortOrder])
+  @@map("product_videos")
 }
 
 model Attribute {
