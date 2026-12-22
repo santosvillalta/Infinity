@@ -37,6 +37,7 @@ palavra "trabalho" continua (ex.: "Cadastrar trabalho"): só o nome da tela mudo
 - **Abas só na tela principal** de cada item. Dentro de um pedido, de um produto ou de uma conversa há o "voltar" (e o produto já
   tem as próprias abas).
 - **Uma só tela permitida na linha:** a linha leva o nome da tela (o Financeiro vê "Custos"; o Estoque vê "Campanhas").
+  Exceção: "Início" continua "Início", o mesmo nome da barra do celular.
 - **Contadores:** a linha do menu soma as pendências das abas dela; cada aba mostra o seu. A barra de baixo do celular usa o
   mesmo total e a mesma cor para o atalho com o nome da entrada ("Pedidos"); "Conversas" é uma tela e conta como a aba dela.
 - **"Ir para uma tela…"** no alto do menu: acha por nome novo ou antigo, sem acento ("cupom", "frete", "lucro", "pos venda").

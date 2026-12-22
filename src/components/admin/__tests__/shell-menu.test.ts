@@ -82,13 +82,21 @@ describe("menu do painel — entrada com uma só tela permitida mostra o nome de
   it.each([
     ["financeiro", "/admin/custos", "Custos"],
     ["estoque", "/admin/promocoes", "Campanhas"],
-    ["estoque", "/admin", "Visão geral"],
+    ["estoque", "/admin", "Início"],                   // r260 B-4: a exceção
     ["estoque", "/admin/produtos", "Produtos"],          // 4 abas: nome da entrada
     ["financeiro", "/admin/pedidos", "Pedidos"],
     ["admin", "/admin/promocoes", "Promoções"],
     ["admin", "/admin", "Início"],
   ] as const)("%s em %s: %s", (papel, href, nome) => {
     expect(linha(desenhar("/admin", papel), "Seções do painel", href)).toContain(`>${nome}</span>`);
+  });
+});
+
+describe("menu do painel — \"Início\" tem o mesmo nome no menu e no celular (r260 B-4)", () => {
+  it.each(["estoque", "atendimento"] as const)("%s", (papel) => {
+    const html = desenhar("/admin", papel);
+    expect(linha(html, "Seções do painel", "/admin")).toContain(">Início</span>");
+    expect(linha(html, "Atalhos do painel", "/admin")).toContain("Início");
   });
 });
 

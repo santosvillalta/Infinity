@@ -6,7 +6,7 @@ export const TODO_QUEUES = [
   { href: "/admin/pedidos", title: "Pagamentos a conferir", cta: "Conferir" },
   { href: "/admin/atendimento", title: "Conversas aguardando", cta: "Responder" },
   { href: "/admin/pos-venda", title: "Cancelamentos e devoluções", cta: "Resolver" },
-  { href: "/admin/operacao", title: "Para despachar", cta: "Abrir operação" },
+  { href: "/admin/operacao", title: "Para despachar", cta: "Abrir Despachar hoje" },
   { href: "/admin/orcamentos", title: "Orçamentos novos", cta: "Responder" },
 ] as const;
 

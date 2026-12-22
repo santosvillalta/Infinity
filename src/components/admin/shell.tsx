@@ -82,7 +82,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
           const first = g.items[0]!;   // `visibleNav` já tirou o que a pessoa não pode ver: a entrada abre a primeira aba permitida
           const active = g === activeGroup; const Icon = GROUP_ICONS[g.group] ?? Circle;
           const { total, urgent, hints } = entryBadge(g.items.map((i) => i.href));
-          const name = g.items.length === 1 ? first.label : g.group;   // uma só tela permitida: a linha diz qual é (r260 B-1)
+          const name = g.items.length === 1 && first.href !== "/admin" ? first.label : g.group;   // uma só tela permitida: a linha diz qual é (r260 B-1); "Início" fica (B-4)
           const tip = [compact ? name : g.items.length > 1 ? g.items.map((i) => i.label).join(" · ") : first.description, hints].filter(Boolean).join(" · ");
           return (
             <li key={g.group}>
