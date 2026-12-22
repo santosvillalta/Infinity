@@ -6,7 +6,7 @@ import type { ProductPageView } from "@/modules/catalog/catalog.service";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
 import { TileGrid } from "../product-tile";
 import { artForCategory, type TileItem } from "../tile-model";
-import { ProductGallery } from "./product-gallery";
+import { ProductGallery, type GalleryVideo } from "./product-gallery";
 import { PurchasePanel } from "./purchase-panel";
 import { StickyBox } from "./sticky-box";
 import { ReturnNotice } from "./return-notice";
@@ -33,7 +33,7 @@ function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow: string; 
 }
 
 /** Página de produto — só o DTO público chega aqui. Mesma composição para produto real e exemplo (dev). */
-export function ProductView({ p, whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null, cardPartner = null }: { partner?: ProductPartner | null; /** o mesmo, para os cartões "Da mesma categoria" */ cardPartner?: ProductPartner | null; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
+export function ProductView({ p, videos = [], whatsappUrl, related, questions, reviews, freeShipping, shippingBadge, pickupBadge, partner = null, cardPartner = null }: { partner?: ProductPartner | null; /** o mesmo, para os cartões "Da mesma categoria" */ cardPartner?: ProductPartner | null; /** vídeos da galeria (tabela à parte das fotos; depois das fotos, nunca a 1ª mídia) */ videos?: GalleryVideo[]; p: ProductPageView; pickupBadge?: { offerIds: string[]; label: string | null }; whatsappUrl: string | null; related: TileItem[]; questions?: QuestionsBlock | null; reviews?: ReviewsBlock | null;
   /** R-190 lido no servidor (`publicFreeShippingPolicy`); sem ele, a linha do frete subsidiado não aparece */
   freeShipping?: { capCents: number; freeAboveCents: number } | null;
   /** espaço do selo "Retirada expressa em SP" (#205), logo abaixo do frete na caixa de compra; hoje ninguém passa nada */
@@ -74,7 +74,7 @@ export function ProductView({ p, whatsappUrl, related, questions, reviews, freeS
         tablet (md): foto à esquerda, compra à direita; computador (lg): miniaturas em pé | foto | compra. */}
     <div className="grid gap-x-6 gap-y-8 md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-10">
       <div className="min-w-0 md:col-start-1 md:row-start-1">
-        <ProductGallery images={p.images} name={p.name} art={artForCategory(p.category?.name ?? null)} />
+        <ProductGallery images={p.images} videos={videos} name={p.name} art={artForCategory(p.category?.name ?? null)} />
       </div>
 
       {/* PR B: caixa de compra em cartão, fixa ao rolar a partir do tablet (StickyBox decide grudar no topo ou pelo fim) */}
