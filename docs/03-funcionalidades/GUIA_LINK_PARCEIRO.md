@@ -12,7 +12,7 @@ A RGBTech já vem cadastrada: 10% de desconto, e o clique vale 7 dias.
 
 ## Criar um parceiro novo (passo a passo)
 
-1. Entre no painel e abra **Vendas › Parceiros**.
+1. Entre no painel e abra **Promoções › Parceiros**.
 2. Clique em **Novo parceiro**.
 3. Preencha:
    - **Nome do parceiro**: como o cliente vai ver (ex.: RGBTech).
@@ -28,15 +28,15 @@ A RGBTech já vem cadastrada: 10% de desconto, e o clique vale 7 dias.
      de avisos da loja, ou ponha o e-mail do parceiro (ele recebe só o número do pedido e os valores, nunca os dados do cliente).
 4. Deixe **Ativo** marcado, digite o **código do aplicativo** de 2 etapas e clique em **Criar parceiro**.
 
-> **RGBTech, um passo depois da instalação:** envie a logo em **Vendas › Parceiros › RGBTech › Logo** (o passo 5 abaixo). Enquanto ela não for
+> **RGBTech, um passo depois da instalação:** envie a logo em **Promoções › Parceiros › RGBTech › Logo** (o passo 5 abaixo). Enquanto ela não for
 > enviada, o selo mostra só o nome "RGBTech" no lugar da logo.
 
-> **RGBTech:** ela já vem criada com o aviso ligado e o endereço vazio, então o aviso chega no e-mail de avisos da loja (Painel › Empresa).
+> **RGBTech:** ela já vem criada com o aviso ligado e o endereço vazio, então o aviso chega no e-mail de avisos da loja (Painel › Configurações › Dados da empresa).
 > Se esse e-mail não estiver preenchido, nenhum aviso sai: preencha lá ou ponha um endereço no próprio parceiro.
 
 ## Mudar o que está escrito, a cor e a logo
 
-Tudo na página do parceiro (**Vendas › Parceiros** › clique no nome). Nada disso muda o desconto: só a aparência.
+Tudo na página do parceiro (**Promoções › Parceiros** › clique no nome). Nada disso muda o desconto: só a aparência.
 
 1. **Textos**: cada lugar (faixa do topo, cartões, página do produto, carrinho, checkout, e-mail e página do pedido) tem uma caixa com o texto de hoje.
    Troque como quiser, usando as **variáveis** entre chaves, que viram o valor certo para cada cliente:
@@ -82,7 +82,7 @@ O desconto também funciona em qualquer página da loja: basta pôr `?parceiro=a
   Não pede código. Para voltar, use **Reativar** (pede o código do aplicativo).
 - **Mudar o %, as datas ou o resto**: edite e salve (pede o código). Pedidos já feitos não mudam.
 - **Trocar o apelido** faz o link antigo parar de dar desconto. Mande o link novo.
-- **Vendas**: a lista mostra, no período escolhido, os pedidos pagos, o total vendido e o desconto dado. Em **Vendas › Pedidos** há o selo
+- **Parceiros**: a lista mostra, no período escolhido, os pedidos pagos, o total vendido e o desconto dado. Em **Pedidos** há o selo
   "Parceiro …" e o filtro **Parceiro**.
 
 ## Bom saber

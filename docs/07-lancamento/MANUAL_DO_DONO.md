@@ -32,18 +32,23 @@
 | ligar o botão "Entrar com o Google" (uma vez, no lançamento) | [13. Ligar o "Entrar com o Google"](#13-ligar-o-entrar-com-o-google-uma-vez) |
 
 ## Onde fica cada coisa no painel
-O menu tem oito grupos. Cada pessoa vê só os itens que o papel dela permite.
+O menu tem onze linhas. Ao abrir uma delas, as outras telas do mesmo assunto aparecem como **abas no alto**. Cada pessoa vê só o que o papel
+dela permite. Para não precisar procurar, escreva o nome em **"Ir para uma tela…"**, no alto do menu (no celular, abra o menu primeiro): vale o
+nome novo ou o antigo, como "cupom", "frete", "lucro" ou "pós-venda".
 
-| Grupo do menu | O que tem |
+| Linha do menu | Abas no alto da tela |
 |---|---|
-| **Início** | Visão geral · Centro de atenção · Insights |
-| **Vendas** | Pedidos · Orçamentos · Funil de compra · Importação |
-| **Clientes** | Atendimento · Pós-venda |
-| **Catálogo** | Produtos · Categorias e marcas · Preços · Promoções · Estoque · Comparar produtos · Busca inteligente |
-| **Entregas** | Operação de hoje · Frete |
-| **Financeiro** | Relatórios (a tela se chama **Financeiro**) · Custos · Desempenho por canal |
-| **Loja e empresa** | Status da loja · Dados da empresa · Políticas · Integrações |
-| **Equipe e segurança** | Usuários e acessos |
+| **Início** | Visão geral · Centro de atenção |
+| **Pedidos** | Todos os pedidos · Despachar hoje · Cancelamentos e devoluções |
+| **Orçamentos** | (uma tela só) |
+| **Mensagens** | Conversas · Perguntas · Avaliações |
+| **Produtos** | Produtos · Categorias e marcas · Preços · Custos |
+| **Estoque** | (uma tela só) |
+| **Promoções** | Campanhas · Cupons · Parceiros |
+| **Clientes** | Lista de clientes · Privacidade (LGPD) |
+| **Relatórios** | Faturamento e lucro · Por canal · Funil de compra · Comparar produtos · Buscas na loja · Insights |
+| **Páginas do site** | Projetos · Pacotes de manutenção · Políticas |
+| **Configurações** | Dados da empresa · Frete · Usuários e acessos · Integrações · Importar vendas do ML · Status da loja |
 | **Embaixo no menu, onde aparecem o seu nome e o botão "Sair"** | **Segurança**: a segurança da sua própria conta (qualquer papel) |
 
 ## Antes de começar: a vida de um pedido
@@ -61,17 +66,17 @@ Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em 
 Pagamento: a loja vende **só pelo Mercado Pago** (cartão ou Pix, na página do Mercado Pago). A Infinity nunca vê os dados do cartão.
 
 ## 1. O dia a dia: pedido novo, pago ou parado
-- Abra **Operação de hoje** (no menu, grupo **Entregas**): ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
+- Abra **Pedidos** e a aba **Despachar hoje**: ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
   *Registrar expedição*, *Postar e informar rastreio*, *Marcar como enviado* ou *Acompanhar entrega*.
 - Abra o pedido (**Pedidos**): no topo há a **"Próxima ação"** em destaque, e o botão leva direto à parte da página certa.
 - Se o topo disser **qualquer coisa que não seja uma das próximas ações acima**, **pare**: há dinheiro ou pedido em dúvida. Por exemplo:
   **"Resolver a exceção de pagamento"**, **"Verificar o pagamento no Mercado Pago"**, **"Conferir a cobrança retida no Mercado Pago"**,
   **"Resolver a disputa no Mercado Pago"**, **"Conferir o estorno sem resultado confirmado"**, **"Conferir o estorno antes de expedir"** ou
   **"Ver o pedido de cancelamento do cliente"**. Veja o [capítulo 9](#9-quando-algo-foge-do-normal). Nada é enviado nem estornado "por suposição".
-  (Na **Operação de hoje**, um pedido com o prazo de despacho vencido aparece como **"Despachar — prazo vencido"**: é urgente, mas é uma próxima
+  (Em **Despachar hoje**, um pedido com o prazo de despacho vencido aparece como **"Despachar — prazo vencido"**: é urgente, mas é uma próxima
   ação normal; no topo do pedido ele aparece como "Separar e preparar". E num pedido ainda não pago o topo diz **"Aguardar pagamento"**: isso é
   normal. Mas, se o bloco "Pagamento pelo Mercado Pago" disser **"Criação não confirmada"**, não cancele nem ofereça outro pagamento.)
-- O **Centro de atenção** (no menu, grupo **Início**) junta sinais de **vendas e estoque** (estoque acabando, funil de compra, buscas, canais).
+- O **Centro de atenção** (aba de **Início**) junta sinais de **vendas e estoque** (estoque acabando, funil de compra, buscas, canais).
   Ele **não mostra pagamento**. Dinheiro em dúvida aparece: no **topo de cada pedido**; no **Status da loja**, no item **"Checkout Pro sem
   pendências"** (criação de pagamento não confirmada, cobrança retida e cobrança em disputa — inclusive uma cobrança retida que ainda não tem
   pedido); em **Pedidos**, no **aviso vermelho** de pagamento que exige ação (por exemplo, pago sem estoque); e no alerta por e-mail "atenção
@@ -101,7 +106,7 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
    não foi informado e que vai aparecer na página do pedido. Nas expedições salvas antes da regra do passo 3, um texto que o e-mail não aceita
    fica de fora (e um código inválido aparece como "ainda não informado").
    **O e-mail sai uma vez só:** se você corrigir o código ou a transportadora **depois** de marcar como enviado, o e-mail **não é reenviado**
-   — avise o cliente pelo Atendimento.
+   — avise o cliente por **Mensagens → Conversas**.
    **Não tem volta**: pedido enviado não "desenvia"; se o cliente desistir, o caminho é a [devolução](#4-devolução-e-arrependimento-7-dias).
    (Na prática, "enviado" começa quando você salva a expedição **com o código de rastreio** — veja o passo 3.)
 5. **Acompanhar:** o botão **"Atualizar rastreio"** consulta a transportadora (só quando há rastreio automático configurado; no começo, o
@@ -151,12 +156,12 @@ consegue estornar**: não compartilhe esse login, ative os avisos do próprio Me
    **Pagamento** do pedido, a linha **"Estorno de R$ … feito no Mercado Pago"** com a situação **concluído** ao lado (se disser em processamento,
    recusado ou cancelado, o dinheiro **ainda não voltou**) e, sendo o estorno total, o pedido ficar **Estornado**. **Antes de estornar de novo,
    veja os estornos no próprio Mercado Pago**: a Infinity pode estar só atrasada.
-3. **Cancelamento aprovado no Pós-venda:** a solicitação **não conclui sozinha** nesse caminho. O pedido continua "Pago" até o estorno
+3. **Cancelamento aprovado em Cancelamentos e devoluções:** a solicitação **não conclui sozinha** nesse caminho. O pedido continua "Pago" até o estorno
    aparecer; **só conclua a solicitação depois de o pedido aparecer como Estornado**. Concluir antes encerra a retenção da expedição: o topo
    do pedido volta a dizer "Separar e preparar" e o pacote pode sair com o dinheiro já devolvido. Enquanto o pedido não estiver Estornado,
    **não prepare nem poste**.
-4. **O site não manda e-mail de estorno nesse caminho** (a tela do pedido não avisa isso). **Sempre avise o cliente você mesmo, pelo
-   Atendimento.** O prazo para o valor aparecer na fatura ou no extrato **depende do banco dele** — não prometa data.
+4. **O site não manda e-mail de estorno nesse caminho** (a tela do pedido não avisa isso). **Sempre avise o cliente você mesmo, por
+   Mensagens → Conversas.** O prazo para o valor aparecer na fatura ou no extrato **depende do banco dele** — não prometa data.
 - **Estorno concluído não se desfaz.** Confira o valor e o pedido antes.
 - Resultado desconhecido **nunca** vira "falhou" nem "estornado": o valor fica reservado até a confirmação. Se o painel mostrar um estorno
   sem resultado confirmado e oferecer **"Registrar análise"**, confira no Mercado Pago (data, hora, origem) e registre. Isso só aparece em
@@ -170,7 +175,7 @@ consegue estornar**: não compartilhe esse login, ative os avisos do próprio Me
   feito no Mercado Pago" do pedido), **não sabe quem o fez** e **não manda alerta**. No painel da Infinity, o atendimento **não** mexe em dinheiro.
 
 ## 4. Devolução e arrependimento (7 dias)
-O cliente pode pedir **cancelamento** ou **devolução** pelo site, **com ou sem conta** (é lei). Os pedidos caem em **Pós-venda**. Nada é
+O cliente pode pedir **cancelamento** ou **devolução** pelo site, **com ou sem conta** (é lei). Os pedidos caem em **Pedidos → Cancelamentos e devoluções**. Nada é
 cancelado, estornado ou devolvido sozinho: **uma pessoa analisa** e cada efeito é uma ação sua.
 
 **Arrependimento (CDC art. 49):** o cliente pode desistir em até **7 dias** do recebimento. O painel marca esses pedidos com um selo.
@@ -193,7 +198,7 @@ Passo a passo de uma devolução:
    pedido pago pelo Checkout Pro **não tem botão de estorno** no site): estorne o valor **integral, inclusive o frete pago na compra**, e não só
    o valor dos itens. A Infinity atualiza sozinha; se demorar, toque em **"Verificar no Mercado Pago"** no pedido. **Antes de estornar de novo,
    veja os estornos no próprio Mercado Pago.** O risco aqui é **esquecer o frete** (R-107): confira o valor antes de confirmar. O site **não manda
-   e-mail** desse estorno: avise o cliente pelo Atendimento.
+   e-mail** desse estorno: avise o cliente por **Mensagens → Conversas**.
 
 ## 5. Orçamentos
 O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
@@ -207,7 +212,7 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
 - Orçamento vencido: marque como **expirado**; recusado: **recusar**.
 
 ## 6. Atendimento e "Falar com o cliente"
-- **Atendimento** lista as conversas. **Responder ao cliente** manda um aviso por e-mail (**sem o texto da resposta**: o cliente lê na conta;
+- **Mensagens → Conversas** lista as conversas com os clientes. **Responder ao cliente** manda um aviso por e-mail (**sem o texto da resposta**: o cliente lê na conta;
   se ele ainda não abriu a conversa desde o aviso anterior, o sistema não manda outro e-mail).
   **Marcar atendimento como resolvido** fecha; se o cliente responder, **reabre**. Não existe prazo de resposta prometido no site.
 - **Falar com o cliente:** aqui **você** começa a conversa. O botão **Falar com o cliente** fica dentro de um **pedido**, de um **orçamento**
@@ -225,8 +230,8 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
   - **Nem toda mensagem manda e-mail.** Sai e-mail na primeira mensagem, quando o cliente respondeu desde o último aviso, e quando ele
     não viu nem respondeu e já passaram **12 horas** do último aviso. Mensagens em sequência, ou escritas depois de o cliente já ter
     aberto a conversa ou a página do pedido ou do orçamento, só aparecem na conversa. A tela mostra "Último aviso por e-mail: …" e, se o aviso falhar, diz o que aconteceu
-    (o sistema tenta de novo sozinho; se não der, "reenvie pelo Atendimento").
-  - **Onde acompanhar:** em **Atendimento**, na aba **Iniciados pela loja** (dá para filtrar por pedidos, orçamentos ou pós-venda). Quando o
+    (o sistema tenta de novo sozinho; se não der, "reenvie pelo Atendimento" — a tela agora se chama **Conversas**).
+  - **Onde acompanhar:** em **Conversas**, na aba **Iniciados pela loja** (dá para filtrar por pedidos, orçamentos ou pós-venda). Quando o
     cliente responde, a conversa volta para **Precisa responder**.
   - **Limites por dia (24 horas), contra uso indevido:** 30 conversas novas por pessoa, 100 conversas novas da loja e 20 mensagens da
     equipe em cada conversa. Passou do limite, a tela recusa e explica.
@@ -314,7 +319,7 @@ decisão tiver mudado.
   telas: o painel leva direto à ativação (8.1).
 
 ### 8.3 Usuários, senha e contatos da empresa
-- **Usuários e acessos** (grupo **Equipe e segurança**): criar usuário do painel, **Gerar nova senha** (provisória), alterar o papel (cada papel —
+- **Usuários e acessos** (em **Configurações**): criar usuário do painel, **Gerar nova senha** (provisória), alterar o papel (cada papel —
   administrador, financeiro, estoque, atendimento — pode só o que lhe cabe; por exemplo, o atendimento **não** mexe em dinheiro),
   **desativar** e reativar. Dê a cada pessoa **só o papel de que ela precisa**. A lista mostra quem já tem a verificação em duas etapas
   ("2 etapas ativa"). Trocar a senha, gerar senha provisória e desativar uma pessoa encerram as sessões abertas dela. **Tirar um papel não
@@ -327,7 +332,7 @@ decisão tiver mudado.
   | **Administrador** | tudo, inclusive usuários e dados da empresa | — |
   | **Financeiro** | ver faturamento, lucro e pedidos; ver e **mudar custos**; acompanhar o Centro de atenção; estornar, quando o estorno for pelo site | mexer em produtos, preços, estoque, andamento dos pedidos ou usuários |
   | **Estoque e catálogo** | produtos, preços, promoções, fotos e movimentação de estoque; ver custos | mexer em dinheiro, andamento dos pedidos, orçamentos ou usuários |
-  | **Atendimento** | clientes, andamento dos pedidos (preparar, enviar, entregar e cancelar pedido não pago), orçamentos, conversas e as decisões do Pós-venda — inclusive "Marcar cancelamento como concluído", que **libera a expedição** (capítulo 3) | mexer em dinheiro (estornos), produtos, preços, estoque (exceto "Alocar estoque agora" num pedido pago sem estoque) ou usuários |
+  | **Atendimento** | clientes, andamento dos pedidos (preparar, enviar, entregar e cancelar pedido não pago), orçamentos, conversas e as decisões de Cancelamentos e devoluções — inclusive "Marcar cancelamento como concluído", que **libera a expedição** (capítulo 3) | mexer em dinheiro (estornos), produtos, preços, estoque (exceto "Alocar estoque agora" num pedido pago sem estoque) ou usuários |
 - **Trocar a própria senha:** use uma senha que você não usa em nenhum outro lugar. A tela **Trocar senha** não tem item no menu: o endereço
   é `/admin/trocar-senha`, no mesmo site do painel.
 - **Dados da empresa:** o **WhatsApp e o e-mail de contato** que você cadastra aparecem na loja, na nota fiscal sob pedido e no **rodapé dos
@@ -466,7 +471,7 @@ códigos de recuperação e derruba todos os logins. Se o servidor foi tomado, e
 | Pagamento chegou **depois** de os itens voltarem à venda e **falta estoque** | O pedido vira exceção ("Pagamento recebido — em análise"): **fale com o cliente** antes de enviar. Use **"Alocar estoque agora"** só se houver mercadoria. Esse caso aparece em **Pedidos** (aviso vermelho "pagamento(s) recebido(s) que exigem ação", com o filtro "Abrir pedidos que exigem ação"), no topo do pedido e no **Status da loja** (item "Pagamentos recebidos que exigem ação") — **não** no Centro de atenção. |
 | O cliente diz que **recebeu o lembrete de pagamento mas já pagou** | O e-mail já diz "se você já pagou, não pague de novo", mas o lembrete pode chegar **depois** do pagamento (risco conhecido, R-119). Confira o pedido: se estiver pago, não há nada a fazer. |
 | Cliente digitou o **e-mail errado** | O aviso de orçamento mostra para qual e-mail foi (mascarado). Confirme com o cliente pelo WhatsApp se o endereço está certo antes de contar com o e-mail. |
-| O cliente **perdeu o código** de acesso | Ele pede outro na própria página. Se ele errou muitas vezes e ficou bloqueado, use **"Liberar códigos de um e-mail"** (no Atendimento). |
+| O cliente **perdeu o código** de acesso | Ele pede outro na própria página. Se ele errou muitas vezes e ficou bloqueado, use **"Liberar códigos de um e-mail"** (em **Conversas**). |
 | Errei o **rastreio** | No pedido, **Salvar expedição** de novo com os dados certos; o histórico guarda o anterior. |
 | Errei um **movimento de estoque** | Use **"Estornar movimento de estoque"**: o movimento errado não se apaga, o estorno fica ao lado dele no histórico. |
 | Chegou um **alerta de segurança** por e-mail que você não reconhece (aparelho novo, código errado, estorno, mudança de usuário ou dos dados da empresa) | Não clique no botão do e-mail. Abra o painel digitando você mesmo o endereço e confira **Usuários e acessos**, **Segurança** (sessões abertas) e **Dados da empresa**. Na dúvida, siga a [Emergência](#86-emergência-suspeita-de-invasão). |
@@ -574,7 +579,7 @@ que **não** vão na cópia, de propósito: ficam no cofre de senhas do provedor
 para apagar os dados dele depois da data da cópia, refaça esse pedido (a cópia ainda tinha os dados).
 
 ## 11. Faturamento e lucro
-Fica em **Financeiro → Relatórios** (a tela se chama **Financeiro**) e em **Financeiro → Custos**. Só vê quem tem o papel administrador ou
+Fica em **Relatórios → Faturamento e lucro** e em **Produtos → Custos**. Só vê quem tem o papel administrador ou
 financeiro (os custos também aparecem para o estoque). Aqui o painel **só conta** o que já aconteceu: nenhuma ação desta tela mexe em dinheiro.
 
 **Como usar.** Escolha o período (os atalhos ou **De** e **Até**), o **Canal** (todos, loja própria ou Mercado Livre) e se quer ver **por dia ou

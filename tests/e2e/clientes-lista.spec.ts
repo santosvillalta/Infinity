@@ -20,7 +20,7 @@ async function open(browser: Browser, who: { email: string; password: string }, 
 test.describe("R-223 — tela Clientes", () => {
   test("Atendimento: sem item no menu e sem a lista (a rota exige a permissão da Administração)", async ({ browser }) => {
     const { ctx, page } = await open(browser, E2E_STAFF.atendimento);
-    await expect(page.getByRole("link", { name: "Lista de clientes" })).toHaveCount(0);
+    await expect(page.locator('a[href="/admin/clientes"]')).toHaveCount(0);
     await page.goto("/admin/clientes");
     await expect(page.getByRole("table", { name: "Clientes" })).toHaveCount(0);
     await expect(page.getByText("Estados que mais compram")).toHaveCount(0);
@@ -29,7 +29,7 @@ test.describe("R-223 — tela Clientes", () => {
 
   test("Administração: números, gráficos, lista, filtro e ordem; conta excluída fora", async ({ browser }) => {
     const { ctx, page } = await open(browser, E2E_STAFF.admin);
-    await page.getByRole("link", { name: "Lista de clientes" }).first().click();
+    await page.getByRole("navigation", { name: "Seções do painel" }).locator('a[href="/admin/clientes"]').click();   // entrada "Clientes"
     await expect(page.getByRole("heading", { level: 1, name: "Clientes" })).toBeVisible();
     await expect(page.getByText("Contas novas por mês")).toBeVisible();
     const tabela = page.getByRole("table", { name: "Clientes" });

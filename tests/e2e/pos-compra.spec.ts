@@ -170,7 +170,7 @@ test.describe("pós-compra — painel", () => {
     test.setTimeout(180_000);
     await staffLogin(page, E2E_STAFF.admin);                    // B1: senha + código do aplicativo (admin de teste com 2FA)
     await page.goto("/admin/pos-venda");
-    await expect(page.getByRole("heading", { name: "Pós-venda" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cancelamentos e devoluções" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Em análise" }).first()).toBeVisible();   // cenário G da prévia
     // decide sobre uma solicitação criada pelo PRÓPRIO E2E (motivo "Desisti da compra"), sem tocar nos cenários fixos
     const row = page.getByRole("row").filter({ hasText: "Desisti da compra" }).filter({ hasText: "Solicitação recebida" }).last();

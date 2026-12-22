@@ -102,7 +102,7 @@ Ensaio exigido: banco `_test` novo → `migrate deploy` → cadastra 1 trabalho 
 
 - **Quem:** `portfolio.write` — ler e escrever na tela Trabalhos. Padrão: **só Administrador** (decisão D-1). Checada **no
   service** (`assertPermission`), não só escondida no menu; middleware do `/admin` continua exigindo sessão.
-- **Menu:** grupo "Loja e empresa", item "Trabalhos" (`/admin/trabalhos`, "Serviços feitos: fotos e vídeos de antes e depois"),
+- **Menu (hoje, [`PAINEL_MENU.md`](PAINEL_MENU.md)):** linha "Páginas do site", aba "Projetos" (na época: grupo "Loja e empresa", item "Trabalhos") (`/admin/trabalhos`, "Serviços feitos: fotos e vídeos de antes e depois"),
   `config/admin-menu.ts` + ícone em `src/components/admin/shell.tsx` (o #123 mexe nesse arquivo: incorporo a `main` antes).
 - **Auditoria** (`audit()` do `src/modules/audit`), uma linha por ação, com `before`/`after` só de texto e contagens (nunca bytes,
   nunca caminho do servidor): `portfolio.case.create`, `.update`, `.publish`, `.unpublish`, `.reorder`, `.delete`,
@@ -479,7 +479,7 @@ hoje, em `next dev`, sem número de WhatsApp configurado) e DEPOIS (com trabalho
 
 ## 11. Pacotes de manutenção editáveis no painel (pedido do dono, 24/10)
 
-"Deixa essa parte dos pacotes de manutenção de uma forma que dê para mim mudar os itens e o que vai ter." Tela **Loja e empresa ›
+"Deixa essa parte dos pacotes de manutenção de uma forma que dê para mim mudar os itens e o que vai ter." Tela **Páginas do site ›
 Pacotes de manutenção** (`/admin/pacotes`).
 
 - **O que o dono muda:** cada pacote (nome, para quem é, frequência da revisão, itens a mais — acrescentar, tirar, reordenar —, selo

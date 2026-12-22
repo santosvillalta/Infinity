@@ -129,7 +129,7 @@ test.describe("Etapa 25 — painel", () => {
     const fresh = fixture("--fresh");
     await admin(page);
     await page.goto("/admin/pos-venda?status=acao");
-    await expect(page.getByRole("heading", { name: "Pós-venda" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cancelamentos e devoluções" })).toBeVisible();
     await expect(page.getByText("Precisa de ação").first()).toBeVisible();
     await shot(page, "admin-fila-acao-1440");
     await page.goto(`/admin/pedidos/${fresh.cancelOrderId}`);

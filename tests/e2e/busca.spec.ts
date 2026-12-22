@@ -143,7 +143,7 @@ test.describe("busca — painel", () => {
     page.on("console", (m) => { if (m.type() === "error" && /cannot contain a nested|cannot be a child|Hydration/.test(m.text())) pageErrors.push(m.text().slice(0, 200)); });
     await staffLogin(page, ADMIN);                              // B1: senha + código do aplicativo (admin de teste com 2FA)
     await page.goto("/admin/busca", { timeout: 120_000 });
-    await expect(page.getByRole("heading", { name: "Busca inteligente" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Buscas na loja" })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Possível alias: “cartao rx”/ })).toBeVisible();                           // J
     await expect(page.getByRole("heading", { name: /“controladora” leva a/ })).toBeVisible();                                 // hipótese, não sinônimo
     await expect(page.getByRole("heading", { name: /Possível oportunidade: “processadora vx600”/ })).toBeVisible();           // K

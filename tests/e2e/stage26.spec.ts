@@ -188,7 +188,7 @@ test.describe("Etapa 26 — segurança", () => {
     const { ctx, page } = await adminLogin(browser, E2E_STAFF.estoque.email, E2E_STAFF.estoque.password);
     await page.goto("/admin/atendimento");
     await expect(page).toHaveURL(/sem-permissao=1/);
-    await expect(page.getByRole("link", { name: "Atendimento" })).toHaveCount(0);
+    await expect(page.locator('a[href="/admin/atendimento"]')).toHaveCount(0);   // nem menu, nem aba, nem atalho
     await ctx.close();
   });
 });
@@ -197,8 +197,8 @@ test.describe("Etapa 26 — painel", () => {
   test("fila → caso → contexto → responde → nota interna → atribui → resolve; nota não aparece para o cliente", async ({ browser }) => {
     const fresh = run("scripts/e2e/prepare-stage26.ts", "--fresh");
     const { ctx, page } = await adminLogin(browser);
-    await page.getByRole("link", { name: /^Atendimento/ }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Atendimento" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Seções do painel" }).locator('a[href="/admin/atendimento"]').click();   // entrada "Mensagens"
+    await expect(page.getByRole("heading", { level: 1, name: "Conversas" })).toBeVisible();
     await shots(page, "admin-fila");
     // 26A.2: a fila é ordenada pela prioridade (normal + espera curta pode cair na pág. 2) — filtra pelo pedido do caso novo
     await page.goto(`/admin/atendimento?status=waiting_staff&pedido=${fresh.orderNumber}`);
