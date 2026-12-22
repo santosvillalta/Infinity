@@ -102,7 +102,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           </div>
           <p className="text-xs text-ad-muted">A loja também lê sozinha (vendas a cada 10 minutos, anúncios a cada 5) quando o serviço de leitura do Mercado Livre está ligado no servidor.</p>
           {mlLegacyReadEnabled() && <details className="rounded-lg border border-ad-line p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para a Importação (prévia para confirmar)</summary>
+            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para Importar vendas do ML (prévia para confirmar)</summary>
             <form action={readOrdersAction} className="mt-3 flex flex-wrap items-end gap-2">
               <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
               <button className={btnGhost}>Buscar pedidos</button></form>
@@ -122,7 +122,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       </div>)}
 
       <ul className="mt-4 grid gap-1 text-xs text-ad-muted">
-        <li>Os pedidos lidos aqui entram como <b>prévia</b> em Importação: você confere e confirma antes de qualquer gravação. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre.</li>
+        <li>Os pedidos lidos aqui entram como <b>prévia</b> em Importar vendas do ML: você confere e confirma antes de qualquer gravação. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre.</li>
         <li>Estoque único com o Mercado Livre (Etapa 2): <b>desligado</b> · Preço pelo painel (Etapa 3): <b>desligado</b>. A quantidade anunciada no Mercado Livre não altera o estoque da loja.</li>
       </ul>
     </Section>

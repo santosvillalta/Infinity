@@ -10,7 +10,7 @@ import { listKinds } from "@/modules/portfolio/portfolio-kinds.service";
 import { moveCaseAction, unpublishCaseAction } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Trabalhos" };
+export const metadata = { title: "Projetos" };
 
 /** "23 MB", "1 GB", "1,4 GB" */
 const size = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`
@@ -24,9 +24,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 export default async function PortfolioListPage({ searchParams }: { searchParams: Promise<{ ver?: string; tipo?: string; msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
-  const header = (actions?: React.ReactNode) => <PageHeader title="Trabalhos" breadcrumbs={[{ label: "Loja e empresa" }, { label: "Trabalhos" }]} actions={actions}
+  const header = (actions?: React.ReactNode) => <PageHeader title="Projetos" breadcrumbs={[{ label: "Páginas do site" }, { label: "Projetos" }]} actions={actions}
     description="Serviços feitos, com fotos e vídeos de antes e depois. Os publicados aparecem na página de Manutenção e no início da loja." />;
-  if (!hasPermission(user, "portfolio.write")) return (<div>{header()}<EmptyState title="Sem permissão" description="A tela Trabalhos é só da Administração." /></div>);
+  if (!hasPermission(user, "portfolio.write")) return (<div>{header()}<EmptyState title="Sem permissão" description="A tela Projetos é só da Administração." /></div>);
   const sp = await searchParams;
   const filter = sp.ver === "publicados" ? "published" : sp.ver === "rascunhos" ? "draft" : "all";
   const [all, usage] = await Promise.all([listCasesForAdmin(user, "all"), portfolioUsage(user)]);

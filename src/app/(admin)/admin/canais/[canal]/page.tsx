@@ -26,7 +26,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
   };
   const m = d.money, p = d.moneyPrevious;
   return (<div>
-    <PageHeader title={d.label} breadcrumbs={[{ label: "Desempenho por canal", href: `/admin/canais${qs({ periodo: f.periodo, de: f.de, ate: f.ate })}` }, { label: d.label }]} description={d.range.label} />
+    <PageHeader title={d.label} breadcrumbs={[{ label: "Por canal", href: `/admin/canais${qs({ periodo: f.periodo, de: f.de, ate: f.ate })}` }, { label: d.label }]} description={d.range.label} />
     {erro && <Feedback kind="error">{erro}</Feedback>}
     <PeriodFilter base={`/admin/canais/${canal}`} f={f} />
     <section aria-label="Resultado do canal" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

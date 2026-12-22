@@ -139,10 +139,10 @@ export function productDoubtNoticeEmail(v: ProductDoubtView, brand?: EmailBrand)
   return renderEmail({
     subject: `Nova dúvida sobre um produto — atendimento nº ${v.caseNumber}`, title: "Nova dúvida sobre um produto", brand,
     blocks: [
-      para("Um cliente perguntou sobre um produto pela página da loja. A conversa já está no Atendimento, ligada ao produto."),
+      para("Um cliente perguntou sobre um produto pela página da loja. A conversa já está em Mensagens › Conversas, ligada ao produto."),
       { kind: "facts", rows: [{ label: "Produto", value: v.productName }, { label: "Código", value: v.sku }, { label: "Atendimento", value: `nº ${v.caseNumber}` }] },
       para(bold("O que fazer agora:"), " abra a conversa no painel (botão abaixo), leia a dúvida e responda por lá. O cliente recebe o aviso da resposta por e-mail."),
-      para(bold("Chegaram outras?"), " Mandamos no máximo um aviso por hora. Se outras dúvidas chegarem nesse tempo, elas aparecem no Atendimento do painel (assunto \"Produto\"), sem novo e-mail."),
+      para(bold("Chegaram outras?"), " Mandamos no máximo um aviso por hora. Se outras dúvidas chegarem nesse tempo, elas aparecem em Mensagens › Conversas, no painel (assunto \"Produto\"), sem novo e-mail."),
       para(bold("Por que a dúvida não aparece aqui?"), " Por segurança, o texto do cliente e os dados dele ficam só no painel."),
     ],
     cta: { label: "Responder no painel", href: v.adminUrl },

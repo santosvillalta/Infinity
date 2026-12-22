@@ -22,14 +22,14 @@ const MAINT = "É manutenção: aparece também na página de Manutenção e os 
  */
 export default async function PortfolioKindsPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
-  const header = <PageHeader title="Tipos de serviço" breadcrumbs={[{ label: "Trabalhos", href: "/admin/trabalhos" }, { label: "Tipos de serviço" }]}
+  const header = <PageHeader title="Tipos de serviço" breadcrumbs={[{ label: "Projetos", href: "/admin/trabalhos" }, { label: "Tipos de serviço" }]}
     description="Os tipos aparecem no cadastro de cada trabalho, no selo do card e nos filtros da página Trabalhos da loja. Mudar o nome não muda o endereço: links antigos continuam funcionando." />;
-  if (!hasPermission(user, "portfolio.write")) return (<div>{header}<EmptyState title="Sem permissão" description="A tela Trabalhos é só da Administração." /></div>);
+  if (!hasPermission(user, "portfolio.write")) return (<div>{header}<EmptyState title="Sem permissão" description="A tela Projetos é só da Administração." /></div>);
   const [sp, kinds] = await Promise.all([searchParams, listKindsForAdmin(user)]);
   const activeCount = kinds.filter((k) => k.active).length;
 
   return (<div className="max-w-3xl">
-    <BackLink href="/admin/trabalhos">Voltar para Trabalhos</BackLink>
+    <BackLink href="/admin/trabalhos">Voltar para Projetos</BackLink>
     {header}
     <PageFeedback sp={sp} />
 

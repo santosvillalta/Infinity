@@ -28,7 +28,7 @@ export default async function OrderItemPage({ params }: { params: Promise<{ id: 
         <Row k="Subtotal" v={money(o.subtotalCents)} /><Row k="Desconto" v={o.discountCents ? `${money(o.discountCents)}${o.couponCode ? ` · cupom ${o.couponCode}` : ""}` : "—"} />
         <Row k="Frete cobrado" v={money(o.shippingChargedCents)} /><Row k="Total pago" v={<b>{money(o.totalCents)}</b>} />
       </dl></Section>
-      {f && <Section title="Resultado deste item" className="mt-0" description="Taxas e frete real rateados pelo valor do item, como no Financeiro.">
+      {f && <Section title="Resultado deste item" className="mt-0" description="Taxas e frete real rateados pelo valor do item, como em Faturamento e lucro.">
         <dl>
           <Row k="Taxas" v={money(f.feesCents)} /><Row k="Frete pago pela loja (parte do item)" v={money(f.shippingRealShareCents)} /><Row k="Imposto" v={money(f.taxCents)} />
           {f.canSeeCost ? <><Row k="Custo do produto" v={f.costKnown ? money(f.costCents) : "sem custo cadastrado"} />
