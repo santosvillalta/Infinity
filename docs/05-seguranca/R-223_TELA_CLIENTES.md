@@ -18,7 +18,7 @@
 | Item | Fonte |
 |---|---|
 | Quem aparece | `customers` com `deleted_at IS NULL`; conta (`is_guest = false`) sempre; visitante (`is_guest = true`) só se fez pedido (ex.: quem só recebeu orçamento não entra). |
-| Dinheiro (total pago, gasto médio, estados) | **só** a view `v_sale_lines_profit` do Financeiro, canal `site`, `order_ref = orders.id`: pedido pago/preparando/enviado/entregue, itens − desconto + frete − estorno confirmado. Nenhuma conta nova. Teste: a soma por cliente = o faturamento do canal site no Financeiro. |
+| Dinheiro (total pago, gasto médio, estados) | **só** a view `v_sale_lines_profit` do Financeiro, canal `site`, `order_ref = orders.id`: pedido pago/preparando/enviado/entregue, itens − desconto + frete − estorno confirmado. Nenhuma conta nova. Teste: a soma por cliente + a dos excluídos = o faturamento do canal site no Financeiro. |
 | Pedidos pagos | `COUNT(DISTINCT order_ref)` na mesma view. Cancelado, estornado e não pago não contam. |
 | Já entrou / último acesso | `customer_sessions` (existe linha = entrou; maior `last_seen_at`). Limite conhecido no PLANO: se um dia houver limpeza de sessões, conta a menos. |
 | Falta confirmar | conta (`is_guest = false`) com `email_verified_at IS NULL`. Quem comprou sem conta e começou o cadastro sem confirmar segue "Sem conta" (o cadastro só vale confirmado — R-99/R-104). |
@@ -68,7 +68,9 @@ curinga na busca, filtro e ordenação forjados.
 - "Já entrou" depende de `customer_sessions` (ver §2).
 - "Contas novas" usa `created_at` (ver §2).
 - Cada abertura (inclusive troca de página) gera um registro no histórico.
-- **Autorrevisão (Arq 53): o texto buscado vai no endereço da página** (formulário GET, `?q=`). O histórico do painel não o grava, mas ele aparece no histórico do navegador de quem buscou e pode aparecer no log de acesso do servidor e do Cloudflare. Trocar por POST tira o "voltar" e o link da busca; fica para a revisão de segurança decidir (pedir a troca ou aceitar, já que o painel é só da Administração e os logs não são públicos).
+- **Clientes ativos × Financeiro (r256, B-1):** o total da tela é o dos clientes ativos. A venda paga de quem pediu exclusão continua no Financeiro e fica fora daqui; a tela diz isso e o teste prova a diferença exata.
+- **Compra sem login com o e-mail de uma conta entra nessa conta (r256, B-2; `upsertCustomer`, R-104, já existia):** a pessoa pode aparecer como "Comprou" ou "Recorrente" sem ter comprado. "Comprou" é **indício, não prova** de quem comprou. **Regra para o PR B:** nenhuma ação por cliente (contato, cupom, perfil) trata esse pedido como prova; a ficha marca os pedidos com `placed_without_account`.
+- **Texto buscado no endereço (`?q=`, formulário GET; r256, B-3): ACEITO com condição.** O histórico do painel não o grava e o `Referrer-Policy` impede que vá a outro site; sobram o histórico do navegador e o log de acesso. POST tiraria o "voltar" e o link da busca. **Condição, ainda ABERTA (operação, Arq 35):** confirmar e anotar por quanto tempo o log de acesso do Nginx fica na VPS e que ele não vai a terceiros, e conferir o Cloudflare; se o log for longo, mascarar `q=` no `log_format`.
 - **Visitante (comprou sem conta):** nome e telefone mostrados são os que QUEM COMPROU digitou com aquele e-mail (R-104), que pode não ser o dono do e-mail; a etiqueta "Sem conta" avisa. É o mesmo dado que o pedido já mostra à Administração.
 
 ## 8. Provas (`docs/evidence/r223-clientes/`)

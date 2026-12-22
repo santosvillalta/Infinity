@@ -83,6 +83,17 @@ describe("3. estornado, cancelado e não pago não somam", () => {
     expect(r.overview.paidCents).toBe(soma);
     expect(r.overview.paidOrders).toBe(2);
   });
+  it("cliente excluído com pedido PAGO: o Financeiro conta a venda, a tela não (r256, B-1: 'clientes ativos')", async () => {
+    const [ex] = await db.$queryRaw<{ s: bigint; n: bigint }[]>`SELECT COALESCE(SUM(l.revenue_cents),0)::bigint AS s, COUNT(DISTINCT l.order_ref)::bigint AS n
+      FROM v_sale_lines_profit l JOIN orders o ON o.id = l.order_ref WHERE l.channel_code = 'site' AND o.customer_id = ${ids.excluido}::uuid`;
+    expect(Number(ex!.n)).toBe(1);
+    expect(Number(ex!.s)).toBeGreaterThan(0);                       // a venda existe e é paga
+    const fin = await getKpis(admin, { channel: "site" });
+    const { overview } = await openCustomersPanel(admin, {});
+    expect(overview.paidCents).toBe(Number(fin.revenueCents) - Number(ex!.s));
+    expect(overview.paidOrders).toBe(Number(fin.ordersCount) - 1);
+    expect(overview.topStates.reduce((t, s) => t + s.paidCents, 0)).toBe(overview.paidCents); // nem no gráfico de estados
+  });
 });
 
 describe("4. ordenação estável entre páginas", () => {

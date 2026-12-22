@@ -70,7 +70,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <StatCard label="Compraram" value={o.buyers} hint="com ou sem conta" href={only({ compra: "sim" })} />
       <StatCard label="Compraram de novo" value={o.repeatBuyers} hint="2 pedidos ou mais" href={only({ compra: "recorrente" })} />
       <StatCard label="Pedidos pagos" value={o.paidOrders} hint="de todos os clientes" />
-      <StatCard label="Total pago" value={brl0(o.paidCents)} hint="sem estornos" />
+      <StatCard label="Total pago" value={brl0(o.paidCents)} hint="clientes ativos, sem estornos" />
       <StatCard label="Gasto médio" value={o.avgOrderCents === null ? "—" : brl0(o.avgOrderCents)} hint="por pedido" />
     </section>
 
@@ -154,6 +154,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         </span>
       </nav>)}
     </div>
-    <p className="mt-4 rounded-lg bg-ad-neutral-bg p-3 text-xs text-ad-muted">Dados pessoais: só a Administração abre esta tela. Abrir a lista fica registrado no histórico do painel (sem o texto buscado). Total pago = pedidos pagos, sem cancelados e sem estornos confirmados — a mesma conta do Financeiro.</p>
+    <p className="mt-4 rounded-lg bg-ad-neutral-bg p-3 text-xs text-ad-muted">Dados pessoais: só a Administração abre esta tela. Abrir a lista fica registrado no histórico do painel (sem o texto buscado). Total pago = pedidos pagos de clientes ativos (sem os que pediram exclusão), sem cancelados nem estornos confirmados.</p>
   </div>);
 }
