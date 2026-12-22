@@ -1,37 +1,77 @@
 /**
- * Casca do painel — o menu em grupos (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §2): lê o código (como os outros testes de tela).
- * Cada grupo é uma LISTA NOMEADA (leitor de tela anuncia "Vendas, lista, 4 itens"), o nome do grupo existe também no menu
- * recolhido (só para leitor de tela), os ids não se repetem entre a lateral e a gaveta, e nada essencial depende de hover.
+ * Casca do painel — menu de 11 entradas e abas (PAINEL_MENU.md): desenha o componente de verdade em cada endereço e papel.
+ * Uma linha por entrada (abre a primeira aba permitida), abas só na tela principal, nada essencial depende de hover.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { visibleNav } from "../../../../config/admin-menu";
+import { roles } from "../../../../config/roles";
 
-const shell = readFileSync("src/components/admin/shell.tsx", "utf8");
+const rota = { atual: "/admin" };
+vi.mock("next/navigation", () => ({ usePathname: () => rota.atual, useRouter: () => ({ push: () => {} }) }));
+const { AdminShell } = await import("../shell");
+const fonte = readFileSync("src/components/admin/shell.tsx", "utf8");
 
-describe("menu do painel — grupos como listas nomeadas", () => {
-  it("cada grupo é uma <ul> ligada ao nome do grupo por aria-labelledby", () => {
-    expect(shell).toMatch(/<ul aria-labelledby=\{[^}]+\}/);
-    expect(shell).toMatch(/<p id=\{[^}]+\}/);   // o nome do grupo, com id
+function desenhar(pathname: string, papel: keyof typeof roles = "admin", badges = {}) {
+  rota.atual = pathname;
+  const p: readonly string[] = roles[papel];
+  const props = { nav: visibleNav((x) => p.includes(x)), user: { name: "Pessoa de exemplo", roles: [papel] }, storeName: "Loja", signOut: null, badges };
+  return renderToStaticMarkup(createElement(AdminShell, props as never, "conteudo" as ReactNode));
+}
+const bloco = (html: string, rotulo: string) => new RegExp(`<nav aria-label="${rotulo}"[\\s\\S]*?</nav>`).exec(html)?.[0] ?? "";
+const enderecos = (trecho: string) => [...trecho.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+const ligacao = (trecho: string, href: string) => new RegExp(`<a [^>]*href="${href}"[^>]*>`).exec(trecho)?.[0] ?? "";
+
+describe("menu do painel — entradas", () => {
+  it("o administrador tem 11 linhas, cada uma abrindo a primeira aba, e a busca de telas", () => {
+    const html = desenhar("/admin");
+    expect(enderecos(bloco(html, "Seções do painel"))).toEqual(["/admin", "/admin/pedidos", "/admin/orcamentos", "/admin/atendimento", "/admin/produtos", "/admin/estoque", "/admin/promocoes", "/admin/clientes", "/admin/financeiro", "/admin/trabalhos", "/admin/empresa"]);
+    expect(html).toContain('aria-label="Ir para uma tela"');
   });
-  it("o nome do grupo continua no DOM com o menu recolhido (só para leitor de tela), e o divisor visual separa os grupos", () => {
-    expect(shell).toMatch(/compact \? "sr-only"/);
-    // o divisor do menu recolhido era um <div first:hidden> que é SEMPRE o primeiro filho do seu grupo (nunca aparecia): agora a borda é do grupo
-    expect(shell).not.toMatch(/first:hidden/);
-    expect(shell).toMatch(/compact && "border-t border-ad-line pt-3 first:border-t-0 first:pt-0"/);
+  it("quem não pode ver a primeira aba entra pela primeira que pode", () => {
+    expect(enderecos(bloco(desenhar("/admin", "financeiro"), "Seções do painel"))).toEqual(["/admin", "/admin/pedidos", "/admin/custos", "/admin/financeiro"]);
   });
-  it("a lateral e a gaveta não repetem ids: o prefixo vem de quem desenha (lateral / gaveta)", () => {
-    expect(shell).toMatch(/navList\(collapsed, "lateral"\)/);
-    expect(shell).toMatch(/navList\(false, "gaveta"\)/);
-    expect(shell).toMatch(/const navList = \(compact: boolean, place: string\)/);
+  it("na primeira aba a entrada é a página atual; em outra aba dela continua marcada; só uma marcada", () => {
+    expect(ligacao(bloco(desenhar("/admin/pedidos"), "Seções do painel"), "/admin/pedidos")).toContain('aria-current="page"');
+    const menu = bloco(desenhar("/admin/pos-venda"), "Seções do painel");
+    expect(ligacao(menu, "/admin/pedidos")).toContain('aria-current="true"');
+    expect((menu.match(/aria-current=/g) ?? []).length).toBe(1);
   });
-  it("o item ativo mantém aria-current, o nome do item existe recolhido e a descrição é só informação extra (title)", () => {
-    expect(shell).toMatch(/aria-current=\{active \? "page" : undefined\}/);
-    expect(shell).toMatch(/compact && "sr-only"/);
-    expect(shell).toMatch(/title=\{tip \|\| undefined\}/);
+  it("o contador da entrada soma as abas, com o texto para leitor de tela", () => {
+    const menu = bloco(desenhar("/admin", "admin", { "/admin/pos-venda": { count: 8, severity: "atencao", hint: "solicitações" }, "/admin/pedidos": { count: 2, severity: "acao", hint: "pedidos a separar" } }), "Seções do painel");
+    expect(menu).toContain(">10<");
+    expect(menu).toContain("2 pedidos a separar");
+    expect(menu).toContain("8 solicitações");
   });
-  it("os atalhos do celular (início, pedidos, conversas, produtos, estoque) e a gaveta continuam como estavam", () => {
-    for (const href of ["/admin", "/admin/pedidos", "/admin/atendimento", "/admin/produtos", "/admin/estoque"]) expect(shell).toContain(`href: "${href}"`);
-    expect(shell).toMatch(/aria-label="Seções do painel"/);
-    expect(shell).toMatch(/aria-label="Atalhos do painel"/);
+  it("recolhido, o nome continua para leitor de tela; os atalhos do celular são os mesmos", () => {
+    expect(fonte).toMatch(/compact && "sr-only"/);
+    for (const href of ["/admin", "/admin/pedidos", "/admin/atendimento", "/admin/produtos", "/admin/estoque"]) expect(fonte).toContain(`href: "${href}"`);
+    expect(desenhar("/admin")).toContain('aria-label="Atalhos do painel"');
+  });
+});
+
+describe("menu do painel — abas no alto", () => {
+  it("na tela principal de uma aba aparecem as abas permitidas, com a atual marcada", () => {
+    const abas = bloco(desenhar("/admin/operacao"), "Telas de Pedidos");
+    expect(enderecos(abas)).toEqual(["/admin/pedidos", "/admin/operacao", "/admin/pos-venda"]);
+    expect(ligacao(abas, "/admin/operacao")).toContain('aria-current="page"');
+  });
+  it("dentro de um item (um pedido, um produto) não há abas; entrada de uma tela só também não", () => {
+    expect(desenhar("/admin/pedidos/123")).not.toContain('aria-label="Telas de');
+    expect(desenhar("/admin/produtos/abc")).not.toContain('aria-label="Telas de');
+    expect(desenhar("/admin/estoque")).not.toContain('aria-label="Telas de');
+  });
+  it("aba que o papel não pode abrir não existe (nem no menu, nem nas abas)", () => {
+    const html = desenhar("/admin/produtos", "estoque");
+    expect(enderecos(bloco(html, "Telas de Produtos"))).toEqual(["/admin/produtos", "/admin/categorias", "/admin/precos", "/admin/custos"]);
+    for (const proibida of ["/admin/cupons", "/admin/parceiros", "/admin/financeiro", "/admin/clientes"]) expect(html, proibida).not.toContain(`href="${proibida}"`);
+    expect(desenhar("/admin/promocoes", "estoque")).not.toContain('aria-label="Telas de');
+  });
+  it("as abas têm alvo de 44 px no celular e quebram a linha", () => {
+    const abas = bloco(desenhar("/admin/financeiro"), "Telas de Relatórios");
+    expect(abas).toContain("min-h-11");
+    expect(abas).toContain("flex-wrap");
   });
 });

@@ -1,6 +1,6 @@
 /**
  * PACOTES DA MANUTENÇÃO PREVENTIVA — valores PADRÃO (os da prévia aprovada pelo dono, 24/10) e limites. O dono edita no painel
- * (Loja e empresa › Pacotes de manutenção); o que ele salvar fica na configuração `maintenance.plans` e passa a valer. Enquanto ele
+ * (Páginas do site › Pacotes de manutenção); o que ele salvar fica na configuração `maintenance.plans` e passa a valer. Enquanto ele
  * não salvar, a loja usa estes valores — nada é gravado no banco de produção por seed. Preço: sempre "sob consulta" (sem campo de preço).
  * Desenho: docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §11.
  */

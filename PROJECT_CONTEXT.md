@@ -77,6 +77,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | Adicionar gateway de pagamento | criar `integrations/payments/<nome>/` implementando `PaymentGateway`; registrar em `config/payments.ts`; ligar em `settings` |
 | Adicionar transportadora | `integrations/shipping/<nome>/` implementando `ShippingProvider`; registrar em `config/shipping.ts` |
 | Adicionar canal de venda | `integrations/marketplace/<nome>/` implementando `SalesChannel`; linha em `sales_channels` |
+| Rolagem do painel depois de salvar (a página fica onde estava; erro continua indo ao topo) | `src/components/admin/keep-scroll.tsx`, montado no `AdminShell` (`docs/03-funcionalidades/PAINEL_ROLAGEM.md`) |
 | Alterar regra de preço | `modules/pricing/pricing.service.ts` (`resolveUnitPrice`) + `config/pricing.ts` (precedência/estratégia) + testes |
 | Alterar status de pedido permitidos | `config/order-status.ts` (máquina de estados) |
 | Importar dados | `/admin/importacao` (`src/modules/imports`) → grava em `imports`/`import_rows` → aplicar só após validação |

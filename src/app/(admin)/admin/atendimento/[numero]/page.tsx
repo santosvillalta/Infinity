@@ -19,7 +19,7 @@ import { ProductThumb } from "@/components/admin/product-thumb";
 import { assignAction, changeSupportStatusAction, escalateAction, internalNoteAction, removeEscalationAction, resendEmailAction, staffReplyAction } from "../actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Atendimento — conversa" };
+export const metadata = { title: "Conversas — atendimento" };
 
 const fmt = (d: Date | null | undefined) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -76,7 +76,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
   const hidden = <><input type="hidden" name="caseId" value={c.id} /><input type="hidden" name="number" value={c.number} /></>;
 
   return (<div>
-    <BackLink href="/admin/atendimento">Atendimento</BackLink>
+    <BackLink href="/admin/atendimento">Conversas</BackLink>
     <PageHeader title={`#${c.number} · ${c.subject}`}
       description={c.origin === "staff" ? `Iniciada pela loja em ${fmt(c.createdAt)} · cliente: ${c.customer.name || "cliente"}`
         : `Aberta em ${fmt(c.createdAt)} por ${c.customer.name || "cliente"} · assunto: ${c.categoryLabel}`}

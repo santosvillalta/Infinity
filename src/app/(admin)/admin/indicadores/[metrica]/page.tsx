@@ -26,8 +26,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   return (<div>
     <PageHeader title={drill.label} breadcrumbs={[{ label: "Visão geral", href: `/admin${qs(f)}` }, { label: drill.label }]}
-      description={`${drill.range.label}. Pedidos pagos da loja própria e vendas importadas do Mercado Livre — a mesma base do Financeiro.`}
-      actions={<ButtonLink href={`/admin/financeiro`} variant="secondary" size="sm">Abrir Financeiro</ButtonLink>} />
+      description={`${drill.range.label}. Pedidos pagos da loja própria e vendas importadas do Mercado Livre — a mesma base de Faturamento e lucro.`}
+      actions={<ButtonLink href={`/admin/financeiro`} variant="secondary" size="sm">Abrir Faturamento e lucro</ButtonLink>} />
     {erro && <Feedback kind="error">{erro} Mostrando os últimos 30 dias.</Feedback>}
     <PeriodFilter base={`/admin/indicadores/${m}`} f={f} />
     {f.produto && <Feedback kind="info">Filtrado por um produto. <Link className="ui-link" href={`/admin/indicadores/${m}${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}

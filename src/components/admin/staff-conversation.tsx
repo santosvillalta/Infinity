@@ -16,7 +16,7 @@ const NOT_RETRIED: Record<string, string> = { no_recipient: "sem destinatário",
 function failedText(n: { lastError: string | null; attempts: number }) {
   if (n.lastError && RETRIED.has(n.lastError) && n.attempts < supportConfig.emailRetry.maxAttempts)
     return `O último aviso por e-mail falhou — o sistema tenta de novo (tentativa ${n.attempts} de ${supportConfig.emailRetry.maxAttempts}).`;
-  return `O último aviso por e-mail falhou e não será reenviado sozinho (${NOT_RETRIED[n.lastError ?? ""] ?? "tentativas esgotadas"}). Reenvie pelo Atendimento.`;
+  return `O último aviso por e-mail falhou e não será reenviado sozinho (${NOT_RETRIED[n.lastError ?? ""] ?? "tentativas esgotadas"}). Reenvie em Conversas.`;
 }
 
 /**
@@ -37,7 +37,7 @@ export async function StaffConversationPanel({ user, entity }: { user: SessionUs
   </div>);
   return (
     <Section title="Conversa com o cliente" anchorId="conversa" description={entity.kind === "after_sales" ? "Só a conversa desta solicitação. Nada aqui muda a solicitação, a devolução, o estorno ou o estoque." : `Só a conversa deste ${where}. Nada aqui muda o ${where}, o pagamento ou o estoque.`}
-      actions={v.case && <Link href={`/admin/atendimento/${v.case.number}`} className="ui-link inline-flex min-h-11 items-center text-sm sm:min-h-8">Abrir no Atendimento #{v.case.number}</Link>}>
+      actions={v.case && <Link href={`/admin/atendimento/${v.case.number}`} className="ui-link inline-flex min-h-11 items-center text-sm sm:min-h-8">Abrir em Conversas #{v.case.number}</Link>}>
       <div className="grid gap-3" data-testid="conversa-cliente">
         {v.case && <p className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info">Iniciada pela loja</Badge><Badge tone={SUPPORT_STATUS_ADMIN[v.case.status].tone}>{SUPPORT_STATUS_ADMIN[v.case.status].label}</Badge>
           {v.notice && <span className={v.notice.status === "failed" ? "text-ad-danger" : "text-ad-muted"}>

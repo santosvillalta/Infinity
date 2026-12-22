@@ -29,7 +29,7 @@ export default async function SearchTermPage({ searchParams }: { searchParams: P
   const q = normalizeQuery(sp.q ?? "").normalized;
   const f = insightsInput.parse({ periodo: sp.periodo });
   const r = resolveRange(f);
-  if (!q) return (<div><BackLink href="/admin/busca">Busca inteligente</BackLink><p className="mt-4 text-sm">Informe um termo.</p></div>);
+  if (!q) return (<div><BackLink href="/admin/busca">Buscas na loja</BackLink><p className="mt-4 text-sm">Informe um termo.</p></div>);
   const [d, ins] = await Promise.all([termDetail(user, q, r), getInsights(user, { periodo: f.periodo })]);
   const mine = ins.insights.filter((i) => i.subject === q);
   const [stored, tracked] = await Promise.all([getStoredInterpretations(user, mine),
@@ -47,7 +47,7 @@ export default async function SearchTermPage({ searchParams }: { searchParams: P
   const suggestedKind: AliasKind | undefined = candidate?.search?.termIsOtherCategory ? "related_term" : candidate ? "synonym" : undefined;
 
   return (<div>
-    <BackLink href={`/admin/busca${f.periodo !== "30d" ? `?periodo=${f.periodo}` : ""}`}>Busca inteligente</BackLink>
+    <BackLink href={`/admin/busca${f.periodo !== "30d" ? `?periodo=${f.periodo}` : ""}`}>Buscas na loja</BackLink>
     <PageHeader title={`Busca: “${q}”`} description={`${r.label}. Tudo o que aconteceu com esta consulta — sessões distintas, sem robôs nem sessões suspeitas.`} />
     <PageFeedback sp={sp} />
 

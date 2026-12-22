@@ -19,7 +19,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const thumbs = await orderProductThumbs(user, rows.map((r) => r.orderId));   // foto atual do produto (só leitura)
   const link = (filtro: string) => `/admin/operacao?filtro=${filtro}${f.uf ? `&uf=${f.uf}` : ""}`;
   return (<div>
-    <PageHeader title="Operação de hoje" description="O que vendeu, para onde vai e o que falta fazer em cada pedido." />
+    <PageHeader title="Despachar hoje" description="O que vendeu, para onde vai e o que falta fazer em cada pedido." />
     <FilterTabs current={f.filtro} items={[
       { label: "A enviar", href: link("a_enviar"), value: "a_enviar" }, { label: "Despacho atrasado", href: link("atrasados"), value: "atrasados" },
       { label: "Enviados hoje", href: link("enviados_hoje"), value: "enviados_hoje" }, { label: "Todos em andamento", href: link("todos"), value: "todos" }]} />
