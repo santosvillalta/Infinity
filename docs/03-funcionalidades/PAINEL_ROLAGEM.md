@@ -18,7 +18,7 @@ Medido num app mínimo com o mesmo Next, em 390 e 1366:
 ## Correção (uma só, na casca do painel)
 `src/components/admin/keep-scroll.tsx`, montado em `AdminShell`: ao enviar um formulário, guarda a posição; se a tela for a **mesma** e a rolagem for jogada para o topo, devolve a posição assim que o conteúdo volta.
 
-Não devolve (continua indo ao topo): endereço com `erro` ou `aviso` (a mensagem está no topo), formulário `method="get"`, outra tela (vai ao topo, de propósito) e quando a própria pessoa rolou ou tocou na tela depois de enviar e foi ao topo.
+Não devolve (continua indo ao topo): endereço com `erro` ou `aviso` (a mensagem está no topo), formulário `method="get"`, outra tela (vai ao topo, de propósito) quando a própria pessoa rolou ou tocou na tela depois de enviar e foi ao topo, e quando ela clica num link (aba, outra tela) ou usa o "voltar": aí a posição guardada é descartada (achado na autorrevisão; há teste).
 
 ## Impacto
 Só a rolagem das telas do painel. Nenhuma action, service, permissão, preço, estoque, pedido, dado ou migration muda. Loja sem mudança. Sem JavaScript, nada muda.

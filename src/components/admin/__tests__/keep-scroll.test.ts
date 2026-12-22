@@ -78,6 +78,13 @@ describe("painel: ficar onde estava", () => {
     vi.advanceTimersByTime(1100); t.win.scrollY = 0; t.keeper.scroll(); t.run(); expect(t.win.scrollY).toBe(0);
   });
 
+  it("a pessoa clicou num link (aba, outra tela) ou em voltar: não puxa para a posição antiga", () => {
+    const t = fakeWindow(); t.keeper.submit(post); vi.advanceTimersByTime(900); t.keeper.navigate();
+    vi.advanceTimersByTime(900); jump(t, "?aba=precos"); back(t);        // a tela nova demora mais que um gesto
+    t.win.location.pathname = "/admin/estoque"; t.keeper.path("/admin/estoque");
+    expect(t.win.scrollY).toBe(0); expect(t.win.scrollTo).not.toHaveBeenCalled();
+  });
+
   it("sem resposta em 60 s, desiste", () => {
     const t = fakeWindow(); t.keeper.submit(post); vi.advanceTimersByTime(61_000); jump(t); back(t);
     expect(t.win.scrollY).toBe(0);

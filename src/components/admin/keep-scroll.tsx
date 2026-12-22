@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
  * com `redirect(...)`, o Next esvazia a página por um instante e a rolagem vai a 0. Aqui: ao enviar um formulário, guarda a
  * posição; se ela for jogada ao topo na mesma tela, devolve assim que o conteúdo volta. Só rolagem: nada de dado ou servidor.
  *
- * Continua no topo: endereço com `erro`/`aviso` (a mensagem está lá), formulário GET, outra tela e a pessoa que rolou até o topo.
+ * Continua no topo: endereço com `erro`/`aviso` (a mensagem está lá), formulário GET, outra tela, clique num link ou "voltar" e a pessoa que rolou até o topo.
  */
 const WAIT = 60_000;        // resposta demorada: depois disso, desiste
 const GESTURE = 500;        // um gesto da pessoa logo antes de chegar ao topo = foi ela
@@ -55,6 +55,7 @@ export function createScrollKeeper(win: Window) {
       if (/[?&](erro|aviso)=/.test(win.location.search)) return release();
       restore();
     },
+    navigate: release,                                          // a pessoa foi a outro lugar (link, voltar)
     path(pathname: string) { if (hold && pathname !== hold.path) leave(); },
     stop: release,
   };
@@ -66,13 +67,18 @@ export function KeepScroll() {
   useEffect(() => {
     const k = (keeper.current = createScrollKeeper(window));
     const onSubmit = (e: Event) => { if (e.target instanceof HTMLFormElement) k.submit(e.target); };
+    const onClick = (e: Event) => { if (e.target instanceof Element && e.target.closest("a[href]")) k.navigate(); };
     const gestures = ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"] as const;
     document.addEventListener("submit", onSubmit, true);
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", k.navigate);
     window.addEventListener("scroll", k.scroll, { passive: true });
     gestures.forEach((g) => window.addEventListener(g, k.gesture, { passive: true }));
     return () => {
       k.stop();
       document.removeEventListener("submit", onSubmit, true);
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", k.navigate);
       window.removeEventListener("scroll", k.scroll);
       gestures.forEach((g) => window.removeEventListener(g, k.gesture));
     };
