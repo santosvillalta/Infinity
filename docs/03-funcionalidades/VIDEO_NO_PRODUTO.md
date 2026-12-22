@@ -23,7 +23,7 @@
 | Pergunta | Resposta |
 |---|---|
 | **FK `product_id`** | `ON DELETE RESTRICT`. O app **nunca apaga produto** (só arquiva: `status`/`deletedAt`); um `DELETE` manual com vídeo **falha alto** em vez de largar arquivo para trás (testado). Arquivar tira o vídeo da loja **na hora** (a leitura exige `publicWhere`). |
-| **Arquivos órfãos** | Gravar: arquivo primeiro, linha depois, sob trava; se o banco recusar, o arquivo sai (testado). Remover: linha + vídeo **na mesma transação** (disco recusa → volta tudo; testado); capa com 3 tentativas e, se ficar, auditoria `product.video.file_pending` com a chave para limpeza manual + aviso no painel. |
+| **Arquivos órfãos** | Gravar: arquivo primeiro, linha depois, sob trava; se o banco recusar, o arquivo sai (testado). Remover: **primeiro o banco** (linha + auditoria `product.video.remove` com as chaves, na mesma transação; falhou = nada muda, testado); **só depois do commit** os arquivos saem do disco (3 tentativas cada). O que sobrar vira auditoria `product.video.file_pending` com a chave para limpeza manual + aviso no painel (testado). (r257 V-2) |
 | **Limites** | **3 vídeos por produto** (serviço) e **1 GB** no total de vídeos de produto (serviço); 20 MB/60 s/capa 2 MB também **no banco** (CHECK, 2ª barreira, testado). Chave fora do molde, `alt` vazio e duração 0 são recusados pelo banco. |
 | **Concorrência** | Trava `FOR UPDATE` na linha do produto + fila (`pg_advisory_xact_lock`) para o teto de espaço; dois envios juntos não passam do teto. |
 | **Permissão** | `products.write` no serviço, na rota de envio e na rota de prévia do painel; a rota pública não usa sessão. |
@@ -40,14 +40,14 @@
 Igual ao dos Projetos: [GUIA_VIDEO_AO_ROLAR.md](GUIA_VIDEO_AO_ROLAR.md) (MP4/H.264, 540 px, ~1 Mbps, 6–15 s, sem som, faststart). O servidor **não converte** (sem ffmpeg na VPS).
 
 ## 4. Testes
-- `tests/db/product-videos.test.ts` (14): serviço (enviar, permissão, teto por produto e total, nada órfão, descrição/ordem, remover com falha de disco, FK RESTRICT, CHECKs), leitura pública (ativo/rascunho/arquivado, slug estranho), rota pública (206, cache, cabeçalhos), rota de envio (defesas e recusas) e a **prova de identidade**.
+- `tests/db/product-videos.test.ts` (16): serviço (enviar, permissão, teto por produto e total, nada órfão, descrição/ordem, remover com falha de disco e de banco, FK RESTRICT, CHECKs), leitura pública (ativo/rascunho/arquivado, slug estranho), rota pública (206, cache, cabeçalhos), rota de envio (defesas e recusas) e a **prova de identidade**.
 - `src/components/store/product/__tests__/product-gallery-video.test.ts` (4): ordem fotos → vídeos, 1ª foto continua principal, sem foto não há vídeo, garantias do código.
 - `src/modules/product-videos/__tests__/isolation.test.ts` (4).
 - **Não testado:** iPhone real (Baixa energia), rede lenta real, vídeo real convertido no HandBrake, E2E do Playwright em CI (o que rodei localmente está no corpo do PR).
 
 ## 5. Rollback
 1. **Esconder tudo agora, sem tocar no banco:** remover os vídeos no painel (cada um) ou reverter o PR (o app antigo ignora a tabela).
-2. **Voltar o código a um commit anterior à migration:** `docs/rollback/20261222120000_product_videos.down.sql` (`DROP TABLE product_videos`; só cria/apaga a tabela, nenhum dado antigo muda). Os **arquivos** (`product-videos/...` no disco privado) **não** são apagados por esse arquivo: ficam sem uso; apague à mão depois de conferir. Passo a passo no cabeçalho do `.down.sql`.
+2. **Voltar o código a um commit anterior à migration:** `docs/rollback/20261222120000_product_videos.down.sql` (`DROP TABLE product_videos` + apaga a linha em `_prisma_migrations`; só mexe na tabela nova, nenhum dado antigo muda; ida, volta e ida ensaiadas em `docs/evidence/arq52-video-produto/rollback.txt`, r257 V-1). Os **arquivos** (`product-videos/...` no disco privado) **não** são apagados por esse arquivo: ficam sem uso; apague à mão depois de conferir. Passo a passo no cabeçalho do `.down.sql`.
 3. Nenhum preço, estoque, pedido ou foto é tocado em nenhum dos dois caminhos.
 
 ## 6. O que fica de fora (de propósito)

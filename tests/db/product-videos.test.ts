@@ -119,18 +119,41 @@ describe("serviço (product-videos.service)", () => {
     expect((await listVideosForAdmin(admin, pix)).map((v) => v.id)).toEqual([b.id, a.id]);
     await expect(removeVideo(admin, a.id, { productId: draft })).rejects.toBeInstanceOf(NotFoundError);
   });
-  it("remover apaga a linha, o vídeo e a capa; se o disco recusar o vídeo, NADA muda; se a capa ficar, vai para a auditoria", async () => {
+  it("remover apaga a linha e SÓ DEPOIS do commit o vídeo e a capa; as chaves ficam na auditoria", async () => {
     const { id } = await addVideo(admin, pix, { file: video() });
     const { storageKey, posterKey } = await db.productVideo.findUniqueOrThrow({ where: { id } });
-    const bad = mem({ failRemove: true }); bad.files.set(storageKey, Buffer.from("x")); bad.files.set(posterKey, Buffer.from("y")); setPrivateFileStorageForTests(bad.s);
-    await expect(removeVideo(admin, id)).rejects.toThrow(/EPERM/);
-    expect(await db.productVideo.count({ where: { id } })).toBe(1);                          // a transação voltou
-    setPrivateFileStorageForTests(store.s);
+    const rowsWhenRemoving: number[] = []; const remove = store.s.remove.bind(store.s);
+    store.s.remove = async (k) => { rowsWhenRemoving.push(await db.productVideo.count({ where: { id } })); return remove(k); };   // outra conexão: só vê o que já foi confirmado
     await removeVideo(admin, id);
-    expect(await db.productVideo.count({ where: { id } })).toBe(0);
+    expect(rowsWhenRemoving).toEqual([0, 0]);
     expect(store.files.has(storageKey) || store.files.has(posterKey)).toBe(false);
-    expect(await db.auditLog.count({ where: { action: "product.video.remove", entityId: pix } })).toBe(1);
+    const log = await db.auditLog.findFirstOrThrow({ where: { action: "product.video.remove", entityId: pix }, orderBy: { createdAt: "desc" } });
+    expect(log.before).toEqual({ videoId: id, storageKey, posterKey });
     await expect(removeVideo(admin, id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it("se o banco falhar (auditoria), NADA muda: a linha fica e os arquivos continuam no disco", async () => {
+    const { id } = await addVideo(admin, pix, { file: video() });
+    const { storageKey, posterKey } = await db.productVideo.findUniqueOrThrow({ where: { id } });
+    await db.$executeRawUnsafe("CREATE OR REPLACE FUNCTION arq52_falha() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'auditoria fora (teste)'; END $$");
+    await db.$executeRawUnsafe("CREATE TRIGGER arq52_falha BEFORE INSERT ON audit_logs FOR EACH ROW WHEN (NEW.action = 'product.video.remove') EXECUTE FUNCTION arq52_falha()");
+    try {
+      await expect(removeVideo(admin, id)).rejects.toThrow();
+    } finally {
+      await db.$executeRawUnsafe("DROP TRIGGER arq52_falha ON audit_logs");
+      await db.$executeRawUnsafe("DROP FUNCTION arq52_falha()");
+    }
+    expect(await db.productVideo.count({ where: { id } })).toBe(1);
+    expect(store.files.has(storageKey) && store.files.has(posterKey)).toBe(true);
+    expect(store.log.removed).toEqual([]);
+  });
+  it("se o disco recusar apagar, a linha sai e cada arquivo que sobrou fica anotado (file_pending) e o painel avisa", async () => {
+    const { id } = await addVideo(admin, pix, { file: video() });
+    const { storageKey, posterKey } = await db.productVideo.findUniqueOrThrow({ where: { id } });
+    const bad = mem({ failRemove: true }); setPrivateFileStorageForTests(bad.s);
+    await expect(removeVideo(admin, id)).rejects.toThrow(/não pôde ser apagado/);
+    expect(await db.productVideo.count({ where: { id } })).toBe(0);
+    const pending = await db.auditLog.findMany({ where: { action: "product.video.file_pending", entityId: pix } });
+    expect(pending.map((p) => (p.after as { key: string }).key)).toEqual(expect.arrayContaining([storageKey, posterKey]));
   });
   it("FK RESTRICT: apagar o produto à mão com vídeo falha (nunca larga arquivo para trás)", async () => {
     await addVideo(admin, draft, { file: video() });

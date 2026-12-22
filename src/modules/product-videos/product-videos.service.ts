@@ -87,27 +87,31 @@ async function lockVideo(tx: Tx, videoId: string) {
 }
 
 /**
- * Remove o vídeo (e a capa). Irreversível. Na MESMA transação: a linha sai, depois o arquivo PRINCIPAL — se ele falhar, a transação volta e
- * nada mudou. Depois, a capa: até 3 tentativas; se mesmo assim falhar, a linha sai de vez (nunca uma linha apontando para um arquivo apagado)
- * e a chave que ficou no disco vai para a auditoria (`product.video.file_pending`) para a limpeza manual, e o painel avisa.
+ * Remove o vídeo (e a capa). Irreversível. PRIMEIRO o banco: a linha sai e a auditoria (com as chaves dos arquivos) é gravada na mesma
+ * transação; falhou = nada mudou e os arquivos continuam lá. SÓ DEPOIS do commit os arquivos saem do disco (até 3 tentativas cada): assim
+ * nunca há linha apontando para arquivo apagado. O que o disco recusar vai para a auditoria (`product.video.file_pending`, com a chave) e o
+ * painel avisa; se o processo cair no meio, as chaves já estão na auditoria `product.video.remove`.
  */
 export async function removeVideo(user: SessionUser, videoId: string, opts: { productId?: string } = {}) {
   requirePermission(user, PERM);
   const vid = id(videoId, "Vídeo");
   const storage = getPrivateFileStorage();
-  let pending: string | null = null;
-  await db.$transaction(async (tx) => {
+  const gone = await db.$transaction(async (tx) => {
     const v = await lockVideo(tx, vid);
     if (opts.productId && v.productId !== opts.productId.toLowerCase()) throw new NotFoundError("Vídeo");
     await tx.productVideo.delete({ where: { id: vid } });
-    await storage.remove(v.storageKey);                                          // falhou aqui = volta tudo
-    let ok = false;
-    for (let i = 0; i < 3 && !ok; i++) ok = await storage.remove(v.posterKey).then(() => true, () => false);
-    if (!ok) pending = v.posterKey;
-    await audit({ actorType: "user", actorId: user.id, action: "product.video.remove", entityType: "product", entityId: v.productId, before: { videoId: vid } }, tx);
-    if (pending) await audit({ actorType: "user", actorId: user.id, action: "product.video.file_pending", entityType: "product", entityId: v.productId, after: { key: pending } }, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "product.video.remove", entityType: "product", entityId: v.productId, before: { videoId: vid, storageKey: v.storageKey, posterKey: v.posterKey } }, tx);
+    return v;
   });
-  if (pending) throw new ValidationError("O vídeo foi removido, mas a capa não pôde ser apagada do servidor agora. Ela ficou anotada para limpeza; avise o suporte.", "media");
+  let pending = false;
+  for (const key of [gone.storageKey, gone.posterKey]) {
+    let ok = false;
+    for (let i = 0; i < 3 && !ok; i++) ok = await storage.remove(key).then(() => true, () => false);
+    if (ok) continue;
+    pending = true;
+    await audit({ actorType: "user", actorId: user.id, action: "product.video.file_pending", entityType: "product", entityId: gone.productId, after: { key } });
+  }
+  if (pending) throw new ValidationError("O vídeo foi removido, mas um arquivo dele não pôde ser apagado do servidor agora. Ele ficou anotado para limpeza; avise o suporte.", "media");
 }
 
 export async function updateVideoAlt(user: SessionUser, videoId: string, input: unknown, opts: { productId?: string } = {}) {
