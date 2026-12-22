@@ -1,0 +1,19 @@
+# R-223 — tempo da tela Clientes numa base de teste grande (Arq 53, 2026-12-22T16:55:30Z): 50.000 clientes fictícios + as fixtures do E2E, Postgres 16, PC do dono
+## ANTES (JIT ligado, padrão do Postgres): padrão 5,2–5,7 s · página 500 4,5–5,0 s · busca 2,0–3,1 s · ordem por total 3,3–4,1 s
+## EXPLAIN da base (contagem): 1.578 ms com JIT (1.255 ms antes da 1ª linha = compilação) → 247 ms com SET jit = off
+## DEPOIS (transação só leitura com SET LOCAL jit = off):
+padrão (cadastro ↓, página 1): 42879 clientes
+  tempo (3 vezes, ms): 1049 / 1123 / 1211
+página 500: 42879 clientes
+  tempo (3 vezes, ms): 1441 / 1431 / 1472
+busca por nome: 14 clientes
+  tempo (3 vezes, ms): 951 / 853 / 873
+busca por telefone: 4 clientes
+  tempo (3 vezes, ms): 1550 / 1494 / 1151
+compraram: 15 clientes
+  tempo (3 vezes, ms): 773 / 861 / 861
+ordem por total pago: 42879 clientes
+  tempo (3 vezes, ms): 1331 / 1434 / 1448
+estado SP + nunca entrou: 1763 clientes
+  tempo (3 vezes, ms): 997 / 898 / 875
+## Conclusão: nenhum índice novo — o EXPLAIN não mostra varredura por falta de índice (pedidos, sessões e endereços já têm índice por cliente); o custo era a compilação JIT. ~1 s com 43 mil clientes; a loja tem hoje poucas dezenas.

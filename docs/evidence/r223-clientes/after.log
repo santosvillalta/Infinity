@@ -1,0 +1,13 @@
+# R-223 — testes de banco (tests/db/r223-clientes-lista.test.ts), banco _test descartável do Arq 53, 2026-12-22T16:38:51Z, commit fa02c84f + correção do estorno (refundOrder real)
+ ✓ tests/db/r223-clientes-lista.test.ts > 1. só a Administração (tela e servidor) > Atendimento, Estoque e Financeiro recebem ForbiddenError e nada é gravado no histórico
+ ✓ tests/db/r223-clientes-lista.test.ts > 1. só a Administração (tela e servidor) > a rota exige a permissão própria, que só o papel admin tem (no código e no banco)
+ ✓ tests/db/r223-clientes-lista.test.ts > 2. conta excluída não aparece > nem na lista, nem na busca, nem nos números
+ ✓ tests/db/r223-clientes-lista.test.ts > 3. estornado, cancelado e não pago não somam > o total pago por cliente vem da view do Financeiro e bate com o faturamento do canal site
+ ✓ tests/db/r223-clientes-lista.test.ts > 4. ordenação estável entre páginas > com o mesmo cadastro, páginas de 3 não repetem nem perdem ninguém, nos dois sentidos 512ms
+ ✓ tests/db/r223-clientes-lista.test.ts > 4. ordenação estável entre páginas > ordenação, filtro e página forjados viram o padrão (lista fechada)
+ ✓ tests/db/r223-clientes-lista.test.ts > 5. documento sempre mascarado; sem IP nem cartão > o CPF nunca sai inteiro do serviço
+ ✓ tests/db/r223-clientes-lista.test.ts > 6. histórico > abrir a lista grava o registro SEM o texto buscado
+ ✓ tests/db/r223-clientes-lista.test.ts > 6. histórico > se o registro falhar, a lista NÃO é devolvida
+ ✓ tests/db/r223-clientes-lista.test.ts > 6. histórico > busca com curinga é texto: '_' não casa outra letra
+ Test Files  1 passed (1)
+      Tests  10 passed (10)

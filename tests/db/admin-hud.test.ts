@@ -49,7 +49,8 @@ describe("Etapa 23A — navegação", () => {
     const itens = nav.flatMap((g) => g.items);
     expect(itens.every((i) => i.implemented !== false)).toBe(true);
     expect(itens.map((i) => i.href)).toContain("/admin/status");
-    expect(itens.map((i) => i.href)).not.toContain("/admin/clientes");   // ainda não construída
+    expect(itens.map((i) => i.href)).toContain("/admin/clientes");       // R-223: Lista de clientes, só da Administração
+    expect(visibleNav(has(roles.atendimento)).flatMap((g) => g.items).map((i) => i.href)).not.toContain("/admin/clientes"); // Atendimento não vê
     expect(itens.map((i) => i.href)).toEqual(expect.arrayContaining(["/admin/usuarios", "/admin/empresa", "/admin/politicas"])); // 23B
     expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]); // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
   });
@@ -73,17 +74,19 @@ describe("Etapa 23A — navegação", () => {
   it("toda página do painel tem permissão declarada — esconder do menu não é autorização", () => {
     const dir = "src/app/(admin)/admin";
     const rotas = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => `/admin/${d.name}`);
+    const ISENTAS = ["/admin/login", "/admin/trocar-senha", "/admin/seguranca"];
     for (const rota of rotas) {
       // login é público; trocar-senha exige só identidade (o usuário provisório não tem nenhuma permissão por definição);
       // seguranca (B1 — R-02) também: quem ainda não ativou o 2FA obrigatório fica SEM permissões e precisa chegar à ativação
-      if (rota === "/admin/login" || rota === "/admin/trocar-senha" || rota === "/admin/seguranca") continue;
+      if (ISENTAS.includes(rota)) continue;
       expect(permissionForAdminPath(rota), `${rota} sem permissão no mapa de rotas`).toBeTruthy();
       expect(permissionForAdminPath(`${rota}/algum-id`), `${rota}/:id sem permissão`).toBeTruthy();
     }
     // /admin/marcas saiu do menu (fica dentro de Categorias) mas continua protegida
     expect(adminMenu.map((i) => i.href)).not.toContain("/admin/marcas");
     expect(permissionForAdminPath("/admin/marcas")).toBe("products.read");
-    expect(routePermissions.length).toBeGreaterThanOrEqual(rotas.length - 2);
+    // toda pasta não isenta tem a sua linha no mapa (o mapa pode ter mais: /admin/marcas e /admin/indicadores ficam fora do menu)
+    expect(routePermissions.length).toBeGreaterThanOrEqual(rotas.filter((r) => !ISENTAS.includes(r)).length);
   });
 
   it("rota casa com o item mais específico e a raiz do painel é livre para quem tem sessão", () => {

@@ -1,0 +1,29 @@
+# Ensaio do rollback 20261222130000_customers_overview_permission num banco _test descartável (Arq 53, 2026-12-22T16:42:19Z)
+# Banco = reset do E2E (migrations + seed + TODAS as fixtures, inclusive prepare-customers): papéis reais e clientes de exemplo.
+## antes — papéis com a permissão:
+admin
+## antes — migration registrada:
+1
+## antes — clientes (impressão digital):
+22 clientes, 21 ativos, soma 250552908aa8d638fc6b05f284a36ec6
+## rodando docs/rollback/20261222130000_customers_overview_permission.down.sql
+BEGIN
+DELETE 1
+DELETE 1
+DELETE 1
+COMMIT
+## depois — permissão / ligações / migration:
+0
+
+0
+## depois — clientes (tem de ser IGUAL ao antes):
+22 clientes, 21 ativos, soma 250552908aa8d638fc6b05f284a36ec6
+## reaplicando com prisma migrate deploy:
+Applying migration `20261222130000_customers_overview_permission`
+All migrations have been successfully applied.
+## papéis com a permissão de novo:
+admin
+## migration rodada 2x é inofensiva (ON CONFLICT DO NOTHING):
+INSERT 0 0
+INSERT 0 0
+admin

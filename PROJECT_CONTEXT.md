@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — Infinity LED (Infinity Technology Store)
 
-> **Leia este arquivo antes de qualquer alteração.** Ele responde: o que o sistema faz, como está organizado, onde alterar cada coisa e quais regras não podem ser quebradas. **É uma FOTO DE HOJE (19/12/2026), curta de propósito** — não é diário.
+> **Leia este arquivo antes de qualquer alteração.** Ele responde: o que o sistema faz, como está organizado, onde alterar cada coisa e quais regras não podem ser quebradas. **É uma FOTO DE HOJE (22/12/2026), curta de propósito** — não é diário.
 >
 > **Regra de manutenção (dono, 08/12/2026):** PR novo **atualiza a foto** — troca o texto que mudou, não acrescenta linha de "o que este PR fez". O **histórico** (o que cada PR/etapa entregou, números, SHAs de época, decisões datadas) vai para o diário em [`docs/08-historico/DIARIO_PROJECT_CONTEXT.md`](docs/08-historico/DIARIO_PROJECT_CONTEXT.md) e [`docs/08-historico/DIARIO_CURRENT_STATE.md`](docs/08-historico/DIARIO_CURRENT_STATE.md). O estado de hoje (produção, abertos, decisões vigentes) está em [`docs/00-comece-aqui/CURRENT_STATE.md`](docs/00-comece-aqui/CURRENT_STATE.md).
 
@@ -8,7 +8,7 @@
 
 E-commerce próprio da **Infinity LED** (nome da loja decidido pelo dono em 10/11/2026; a empresa e o logo seguem "Infinity Technology"; `storeDefaults.name` e `NOME_DA_LOJA_E_TERMOS.md`) — manutenção, peças e componentes para painéis de LED: pixels, PCBs/módulos, receiving cards Novastar/DH, CIs, kits. A empresa também vende no Mercado Livre; o site é o segundo canal, com catálogo, estoque, custos e pedidos **centralizados** e integrados ao ML (hoje só leitura de anúncios e vendas, mais aviso de venda; sincronizar preço/estoque exige confirmação do administrador).
 
-**Estado em 21/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **`main` = produção = `cde5f618`** (#251 + #252, preço da parceria no site inteiro; no ar desde 21/12/2026, 10h45 BRT; rollback: `infinity-atualizar fa17f73e`, sem banco). 65 migrations (a última da `main`: `20261220100000_partners`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
+**Estado em 22/12/2026:** a loja está **no ar** em `infinityled.com.br` (Hostinger VPS atrás do Cloudflare "Full (strict)"), com **pagamento online em modo produção** (Mercado Pago, só pelo Checkout Pro). **`main` = produção = `8e217b88`** (#253 + #254 + #255: prévia do parceiro, correção dos formulários do R-222 e Projetos com vídeo ao rolar; rollback: `infinity-atualizar cde5f618`, sem banco). 65 migrations (a última da `main`: `20261220100000_partners`). O CI roda no GitHub (`CI_RUNNER=ubuntu-24.04`).
 
 O que ainda está aberto, a ordem do que vem e as decisões vigentes do dono ficam em `CURRENT_STATE.md`, `NEXT_STEPS.md` e `docs/06-riscos-e-bugs/RISK_REGISTER.md` (o veredito de lançamento escrito em `LAUNCH_READINESS.md` é de 24/10 e está desatualizado — quem o atualiza é a coordenação).
 

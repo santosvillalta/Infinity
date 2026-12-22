@@ -31,7 +31,8 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Perguntas", href: "/admin/perguntas", permission: "product_feedback.moderate", description: "Perguntas públicas dos produtos: responder, publicar ou recusar", stage: 29 },
     // PR 3: avaliações de quem comprou e recebeu — responder e ocultar SÓ o texto com motivo (nunca apagar nem mudar a nota)
     { label: "Avaliações", href: "/admin/avaliacoes", permission: "product_feedback.moderate", description: "Avaliações com estrelas: responder e ocultar texto com motivo", stage: 29 },
-    { label: "Cadastro de clientes", href: "/admin/clientes", permission: "customers.read", stage: 15, implemented: false },
+    // R-223 (docs/05-seguranca/R-223_TELA_CLIENTES.md): visão geral e lista — só o Administrador (permissão própria)
+    { label: "Lista de clientes", href: "/admin/clientes", permission: "customers.overview", description: "Quem tem conta e quem comprou sem conta: números, filtros e lista", stage: 31 },
     // LGPD, PR-L4 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3): registro dos pedidos do titular — só o Administrador (D-8)
     { label: "Pedidos de privacidade", href: "/admin/privacidade", permission: "privacy.manage", description: "Pedidos de dados e de exclusão (LGPD): prazo de 15 dias e situação", stage: 27 },
   ] },
@@ -118,7 +119,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/status", permission: "settings.write" },
   { href: "/admin/importacao", permission: "integrations.write" },
   { href: "/admin/integracoes", permission: "integrations.write" },
-  { href: "/admin/clientes", permission: "customers.read" },
+  { href: "/admin/clientes", permission: "customers.overview" },
   { href: "/admin/empresa", permission: "settings.write" },
   { href: "/admin/politicas", permission: "settings.write" },
   { href: "/admin/trabalhos", permission: "portfolio.write" },
