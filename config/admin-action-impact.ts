@@ -169,7 +169,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "integracoes/saleNoticesAction": ["ml.sale_notices"],
   "integracoes/saveAdsTrackingAction": ["ads.google_tag"],
   "integracoes/disableAdsTrackingAction": ["ads.google_tag_off"],
-  "integracoes/readNowAction": { fora: "Só LÊ anúncios e vendas do Mercado Livre e atualiza o espelho (dado externo): nada muda no ML, no estoque, no preço nem no Financeiro." },
+  "integracoes/readNowAction": { fora: "Só LÊ anúncios e vendas do Mercado Livre e atualiza o espelho (dado externo): nada muda no ML, no estoque, no preço nem em Faturamento e lucro." },
   "integracoes/readOrdersAction": PREVIA,
   "busca/addAliasAction": ["search.alias"],
   "busca/deactivateAliasAction": ["search.alias"],
