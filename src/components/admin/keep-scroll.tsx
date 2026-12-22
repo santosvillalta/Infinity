@@ -13,6 +13,7 @@ const WAIT = 60_000;        // resposta demorada: depois disso, desiste
 const GESTURE = 500;        // um gesto da pessoa logo antes de chegar ao topo = foi ela
 const RETURN = 3_000;       // quanto espera o conteúdo voltar até a altura de antes
 const SETTLE = 1_000;       // depois de devolver, ainda vigia um segundo salto
+const STABLE = 8;           // quadros com a mesma altura: o conteúdo já voltou e ficou mais curto
 
 export function createScrollKeeper(win: Window) {
   let hold: { path: string; y: number } | null = null;
@@ -25,12 +26,18 @@ export function createScrollKeeper(win: Window) {
   function restore() {
     if (!hold || frame) return;
     const deadline = Date.now() + RETURN;
+    let last = -1, still = 0;
     const tick = () => {
       frame = 0;
       if (!hold) return;
       if (win.location.pathname !== hold.path) return leave();
-      const back = height() - win.innerHeight >= hold.y;
-      if (!back && Date.now() < deadline) { frame = win.requestAnimationFrame(tick); return; }
+      const h = height();
+      still = h === last ? still + 1 : 0; last = h;
+      const back = h - win.innerHeight >= hold.y;
+      const shorter = h > win.innerHeight + 100 && still >= STABLE;      // página vazia não conta
+      if (!back && !shorter && Date.now() < deadline) { frame = win.requestAnimationFrame(tick); return; }
+      // só aqui, com o conteúdo de volta, o endereço é com certeza o novo: erro e aviso ficam à vista, no topo
+      if (/[?&](erro|aviso)=/.test(win.location.search)) return release();
       win.scrollTo({ top: hold.y, behavior: "instant" });      // conteúdo menor que antes: o navegador para no fim
       win.clearTimeout(timer); timer = win.setTimeout(release, SETTLE);
     };
@@ -46,13 +53,12 @@ export function createScrollKeeper(win: Window) {
       submittedAt = Date.now(); gestureAt = 0;
       timer = win.setTimeout(release, WAIT);
     },
-    gesture() { gestureAt = Date.now(); },
+    gesture() { gestureAt = Date.now(); if (frame) release(); },   // mexeu enquanto o conteúdo não voltava: não puxa
     scroll() {
       if (!hold || win.location.pathname !== hold.path) return;  // troca de tela: quem cuida é `path`
       const emptied = height() <= win.innerHeight + 100;         // a página sumiu por um instante
       if (win.scrollY > 1 && !(emptied && win.scrollY < hold.y)) { if (!emptied && !frame) hold.y = win.scrollY; return; }
       if (gestureAt >= submittedAt && Date.now() - gestureAt < GESTURE) return release();
-      if (/[?&](erro|aviso)=/.test(win.location.search)) return release();
       restore();
     },
     navigate: release,                                          // a pessoa foi a outro lugar (link, voltar)

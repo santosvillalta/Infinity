@@ -18,7 +18,18 @@ Medido num app mínimo com o mesmo Next, em 390 e 1366:
 ## Correção (uma só, na casca do painel)
 `src/components/admin/keep-scroll.tsx`, montado em `AdminShell`: ao enviar um formulário, guarda a posição; se a tela for a **mesma** e a rolagem for jogada para o topo, devolve a posição assim que o conteúdo volta.
 
-Não devolve (continua indo ao topo): endereço com `erro` ou `aviso` (a mensagem está no topo), formulário `method="get"`, outra tela (vai ao topo, de propósito) quando a própria pessoa rolou ou tocou na tela depois de enviar e foi ao topo, e quando ela clica num link (aba, outra tela) ou usa o "voltar": aí a posição guardada é descartada (achado na autorrevisão; há teste).
+Continua indo ao topo (não devolve):
+- endereço com `erro` ou `aviso`, para a mensagem ficar à vista. A conferência é feita na hora de devolver, com o conteúdo já de volta;
+- formulário `method="get"`;
+- outra tela;
+- a pessoa rolou ou tocou na tela e foi ao topo, ou fez um gesto enquanto o conteúdo ainda não tinha voltado;
+- clique num link (aba, outra tela) ou "voltar": a posição guardada é descartada.
+
+**Conteúdo mais curto** (ex.: algo foi removido perto do fim): assim que a altura para de mudar por alguns quadros, a tela vai para o novo fim, sem esperar os 3 s.
+
+**Confirmação de sucesso:** como a tela não sobe mais, o "deu certo" não pode ficar só no alto. Pedido, preço por oferta, orçamento, custos, importação, planilha e integrações passaram a usar o aviso flutuante (`SuccessToast`), como as outras telas. Erro e aviso continuam no alto.
+
+**Limite conhecido:** a posição fica guardada por até 60 s também quando a ação não fez a tela pular (envio de foto, `useActionState`, envio cancelado). Um código que levasse a mesma tela ao topo nesse prazo seria desfeito; hoje não há nenhum.
 
 ## Impacto
 Só a rolagem das telas do painel. Nenhuma action, service, permissão, preço, estoque, pedido, dado ou migration muda. Loja sem mudança. Sem JavaScript, nada muda.
@@ -29,4 +40,4 @@ Só a rolagem das telas do painel. Nenhuma action, service, permissão, preço, 
 Reverter o PR (ou tirar `<KeepScroll />` de `shell.tsx`). Nada a desfazer no banco.
 
 ## Não coberto
-Safari/iPhone não foi testado (sem WebKit neste PC). Nele não há "ancoragem de rolagem": quando uma foto nova cria uma linha acima do botão de envio, o conteúdo pode parecer andar uma linha.
+Safari/iPhone não foi testado (sem WebKit neste PC), nem o teclado aberto no celular. Nele não há "ancoragem de rolagem": quando uma foto nova cria uma linha acima do botão de envio, o conteúdo pode parecer andar uma linha.
