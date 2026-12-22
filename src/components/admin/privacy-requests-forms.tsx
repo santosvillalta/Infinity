@@ -4,14 +4,16 @@ import { Button, Feedback, FieldLabel, Input, Select } from "./ui";
 import type { PrivacyRequestState } from "@/app/(admin)/admin/privacidade/actions";
 import type { StepUpView } from "@/modules/auth/step-up";
 import { StepUpField } from "./step-up-field";
+import { useKeepForm } from "../use-keep-form";
 
 type Action = (s: PrivacyRequestState, fd: FormData) => Promise<PrivacyRequestState>;
 
 /** LGPD, PR-L4 — "Registrar pedido": o e-mail vai só no POST; o resultado fica na tela (nunca na URL). */
 export function RegisterPrivacyRequestForm({ action, kinds, stepUp, today }: { action: Action; kinds: { value: string; label: string }[]; stepUp: StepUpView; today: string }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(!!state.error);
   return (
-    <form action={formAction} key={state.ok ? state.at : "form"} className="grid gap-4">
+    <form ref={form} action={formAction} key={state.ok ? state.at : "form"} className="grid gap-4">
       {state.error && <Feedback kind="error">{state.error}</Feedback>}
       {state.ok && state.message && <Feedback kind="success">{state.message}</Feedback>}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -37,8 +39,9 @@ export function RegisterPrivacyRequestForm({ action, kinds, stepUp, today }: { a
 /** Mudar a situação de UM pedido (fechado não reabre: o servidor recusa). */
 export function PrivacyRequestStatusForm({ action, id, number, options, stepUp }: { action: Action; id: string; number: number; options: { value: string; label: string }[]; stepUp: StepUpView }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(!!state.error);
   return (
-    <form action={formAction} className="grid gap-2">
+    <form ref={form} action={formAction} className="grid gap-2">
       {state.error && <Feedback kind="error">{state.error}</Feedback>}
       {state.ok && state.message && <Feedback kind="success">{state.message}</Feedback>}
       <input type="hidden" name="id" value={id} />

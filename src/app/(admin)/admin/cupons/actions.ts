@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { runAdminAction, type ActionState } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import { requireStepUp } from "@/modules/auth/step-up";
+import { couponSummary } from "@/modules/coupons/coupon-rules";
 import { createCoupon, setCouponActive, updateCoupon } from "@/modules/coupons/coupons-admin.service";
 
 /*
@@ -15,25 +16,26 @@ const form = (fd: FormData) => Object.fromEntries(FIELDS.map((k) => [k, String(f
 const idOf = (fd: FormData) => String(fd.get("id") ?? "").replace(/[^0-9a-f-]/gi, "").slice(0, 36);
 
 export async function createCouponAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  let id = "";
+  let id = ""; let what = "";
   const r = await runAdminAction(async (u) => {
     await requireStepUp(u, fd, "coupon.save");
-    id = (await createCoupon(u, { ...form(fd), isActive: fd.get("isActive") === "on" })).id;
+    const c = await createCoupon(u, { ...form(fd), isActive: fd.get("isActive") === "on" });
+    id = c.id; what = couponSummary(c);
   });
   if (r.error) return r;
   revalidatePath("/admin/cupons");
-  redirect(`/admin/cupons/${id}?msg=${encodeURIComponent("Cupom criado. Teste no carrinho com uma conta de cliente.")}`);
+  redirect(`/admin/cupons/${id}?msg=${encodeURIComponent(`Cupom criado: ${what}. Teste no carrinho com uma conta de cliente.`)}`);
 }
 
 export async function updateCouponAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  const id = idOf(fd);
+  const id = idOf(fd); let what = "";
   const r = await runAdminAction(async (u) => {
     await requireStepUp(u, fd, "coupon.save");
-    await updateCoupon(u, id, form(fd), String(fd.get("fingerprint") ?? ""));
+    what = couponSummary(await updateCoupon(u, id, form(fd), String(fd.get("fingerprint") ?? "")));
   });
   if (r.error) return r;
   revalidatePath("/admin/cupons");
-  redirect(`/admin/cupons/${id}?msg=${encodeURIComponent("Cupom salvo.")}`);
+  redirect(`/admin/cupons/${id}?msg=${encodeURIComponent(`Cupom salvo: ${what}.`)}`);
 }
 
 export async function pauseCouponAction(fd: FormData) {

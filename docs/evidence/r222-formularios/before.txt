@@ -1,0 +1,47 @@
+# ANTES (código em produção, cde5f618, nas telas testadas): tests/e2e/formularios-recusa.spec.ts, 21/12/2026
+  x  1 tests/e2e/formularios-recusa.spec.ts:16:7 › R-222 — formulário depois da resposta do servidor › cupom: R$ 20 pausado, recusado e reenviado, continua R$ 20 pausado; a mensagem diz o que nasceu (16.5s)
+  ok 2 tests/e2e/formularios-recusa.spec.ts:36:7 › R-222 — formulário depois da resposta do servidor › “Entendi” vale para UMA ação: depois da resposta, o botão trava de novo (5.7s)
+  ok 3 tests/e2e/formularios-recusa.spec.ts:45:7 › R-222 — formulário depois da resposta do servidor › produto: lista mostra o valor SALVO, e salvar de novo não desfaz (7.5s)
+  x  4 tests/e2e/formularios-recusa.spec.ts:59:7 › R-222 — formulário depois da resposta do servidor › produto novo: recusado, o que foi preenchido continua lá (9.4s)
+  x  5 tests/e2e/formularios-recusa.spec.ts:69:7 › R-222 — formulário depois da resposta do servidor › liberar códigos: a finalidade escolhida não volta para “Todas” (11.1s)
+  x  6 tests/e2e/formularios-recusa.spec.ts:78:7 › R-222 — formulário depois da resposta do servidor › usuário novo: recusado, nome, e-mail e papéis marcados continuam (28.2s)
+    Error: Timed out 5000ms waiting for expect(locator).toBeChecked()
+    Expected: checked
+    Received: unchecked
+      - expect.soft.toBeChecked with timeout 5000ms
+      - waiting for locator('#coupon-new').locator('input[name="type"][value="fixed"]')
+          - unexpected value "unchecked"
+    Error: Timed out 5000ms waiting for expect(locator).not.toBeChecked()
+    Expected: not checked
+    Received: checked
+      - expect.soft.not.toBeChecked with timeout 5000ms
+      - waiting for locator('#coupon-new').locator('input[name="isActive"]')
+          - unexpected value "checked"
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 4
+    +   "isActive": Array [
+    +     "on",
+    +   ],
+    -     "fixed",
+    +     "percent",
+    Error: Timed out 5000ms waiting for expect(locator).toHaveValue(expected)
+    Expected string: "Produto R-222"
+    Received string: ""
+      - expect.toHaveValue with timeout 5000ms
+      - waiting for locator('input[name="name"]')
+          - unexpected value ""
+    Error: Timed out 5000ms waiting for expect(locator).toHaveValue(expected)
+    Expected string: "order_lookup"
+    Received string: "all"
+      - expect.toHaveValue with timeout 5000ms
+      - waiting for locator('select[name="purpose"]')
+          - unexpected value "all"
+    Error: Timed out 5000ms waiting for expect(locator).toHaveValue(expected)
+    Expected string: "Pessoa R-222"
+    Received string: ""
+      - expect.toHaveValue with timeout 5000ms
+      - waiting for locator('form').filter({ has: getByRole('button', { name: 'Criar usuário' }) }).locator('input[name="name"]')
+          - unexpected value ""
+  4 failed
+  2 passed (1.5m)

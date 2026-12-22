@@ -6,6 +6,7 @@ import { couponsConfig as C } from "@config/coupons";
 import { Button, Feedback, Field, Input } from "./ui";
 import { cn } from "./ui/cn";
 import { StepUpField } from "./step-up-field";
+import { useKeepForm } from "../use-keep-form";
 
 export type CouponFormValues = { code: string; type: "percent" | "fixed" | "free_shipping"; value: string; minSubtotal: string;
   maxUses: string; maxUsesPerCustomer: string; startsAt: string; endsAt: string };
@@ -26,12 +27,13 @@ export function CouponForm({ action, stepUp, initial, id, fingerprint, typeLocke
   id?: string; fingerprint?: string; typeLocked?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const form = useKeepForm(!!state.error);
   const [v, setV] = useState<CouponFormValues>(initial ?? { code: "", type: "percent", value: "", minSubtotal: "", maxUses: "", maxUsesPerCustomer: "", startsAt: "", endsAt: "" });
   const set = (k: keyof CouponFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
   const err = (f: string) => (state.field === f ? state.error : undefined);
   const editing = !!id;
   const p = editing ? "cpe" : "cpn";
-  return (<form action={formAction} className="grid gap-5" id={editing ? "coupon-edit" : "coupon-new"} noValidate>
+  return (<form ref={form} action={formAction} className="grid gap-5" id={editing ? "coupon-edit" : "coupon-new"} noValidate>
     {id && <input type="hidden" name="id" value={id} />}
     {fingerprint && <input type="hidden" name="fingerprint" value={fingerprint} />}
     {state.error && (!state.field || !["code", "type", "value", "minSubtotal", "maxUses", "maxUsesPerCustomer", "startsAt", "endsAt"].includes(state.field)) && <Feedback kind="error">{state.error}</Feedback>}

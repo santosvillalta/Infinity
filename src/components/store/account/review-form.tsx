@@ -2,6 +2,7 @@
 import { useActionState, useId, useState } from "react";
 import { AlertTriangle, CheckCircle2, Eye, Loader2, Star } from "lucide-react";
 import { saveReviewAction, type ReviewFormState } from "@/app/(storefront)/minha-conta/avaliacoes/actions";
+import { useKeepForm } from "../../use-keep-form";
 
 /** UUID v4 com getRandomValues (existe também fora de HTTPS). Só chave de idempotência — não é segredo. */
 function newKey() {
@@ -20,11 +21,12 @@ export function ReviewForm({ productSlug, number, version, initial, labels, name
   token?: string; action?: (state: ReviewFormState, fd: FormData) => Promise<ReviewFormState> }) {
   const id = useId();
   const [state, action, pending] = useActionState<ReviewFormState, FormData>(submit ?? saveReviewAction, {});
+  const form = useKeepForm(!!state.error);
   const [rating, setRating] = useState(initial?.rating ?? 0); const [text, setText] = useState(initial?.body ?? ""); const [key] = useState(newKey);
   if (state.done) return (<div role="status" className="grid gap-3 rounded-xl bg-st-soft p-4 text-[0.95rem]"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden />Avaliação publicada. Obrigado!</p>
     <p className="text-st-muted">Ela já aparece na página do produto.</p>
     <div><a href={`/p/${productSlug}#avaliacoes`} className="st-btn st-btn-secondary min-h-12">Ver o produto</a></div></div>);
-  return (<form action={action} className="grid gap-5">
+  return (<form ref={form} action={action} className="grid gap-5">
     {token && <input type="hidden" name="token" value={token} />}
     <input type="hidden" name="productSlug" value={productSlug} /><input type="hidden" name="createKey" value={key} />
     {number && <><input type="hidden" name="number" value={number} /><input type="hidden" name="version" value={version} /></>}
