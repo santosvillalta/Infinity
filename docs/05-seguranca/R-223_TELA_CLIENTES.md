@@ -5,7 +5,7 @@
 > Escrito **antes** do código (CLAUDE.md, item 3). Ficha do cliente = PR B; etiquetas, anotações e planilha = PR C.
 
 ## 1. O que muda
-- **Permissão nova `customers.overview`**, só do papel `admin`. Migration de DADOS `20261222100000_customers_overview_permission`
+- **Permissão nova `customers.overview`**, só do papel `admin`. Migration de DADOS `20261222130000_customers_overview_permission`
   (nenhuma tabela ou coluna), no molde da `20261108140000_coupons_permission`. A antiga `customers.read` continua como está (o
   Atendimento segue lendo o nome e o e-mail do cliente dentro do pedido e da conversa); ela **deixa** de abrir `/admin/clientes`.
 - **Rota `/admin/clientes`** passa a exigir `customers.overview` no middleware (`config/admin-menu.ts`) e no serviço
@@ -53,7 +53,7 @@
 ## 5. Plano de rollback
 1. **Volte o código** (`git revert` do merge + `infinity-atualizar <SHA anterior>`). O código antigo não conhece `customers.overview` e
    a tela antiga não existia (o item do menu estava escondido).
-2. Rode `docs/rollback/20261222100000_customers_overview_permission.down.sql` (apaga a permissão, as ligações e a linha da migration).
+2. Rode `docs/rollback/20261222130000_customers_overview_permission.down.sql` (apaga a permissão, as ligações e a linha da migration).
    Ensaiado num banco `_test` descartável (log em `docs/evidence/r223-clientes/`).
 3. Nenhum dado de cliente muda em nenhum dos dois sentidos; os registros `customers.list.viewed` do histórico **ficam** (trilha).
 
