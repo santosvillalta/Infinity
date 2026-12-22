@@ -231,7 +231,7 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
     não viu nem respondeu e já passaram **12 horas** do último aviso. Mensagens em sequência, ou escritas depois de o cliente já ter
     aberto a conversa ou a página do pedido ou do orçamento, só aparecem na conversa. A tela mostra "Último aviso por e-mail: …" e, se o aviso falhar, diz o que aconteceu
     (o sistema tenta de novo sozinho; se não der, "reenvie pelo Atendimento" — a tela agora se chama **Conversas**).
-  - **Onde acompanhar:** em **Conversas**, na aba **Iniciados pela loja** (dá para filtrar por pedidos, orçamentos ou pós-venda). Quando o
+  - **Onde acompanhar:** em **Conversas**, na aba **Iniciados pela loja** (dá para filtrar por pedidos, orçamentos ou cancelamentos e devoluções). Quando o
     cliente responde, a conversa volta para **Precisa responder**.
   - **Limites por dia (24 horas), contra uso indevido:** 30 conversas novas por pessoa, 100 conversas novas da loja e 20 mensagens da
     equipe em cada conversa. Passou do limite, a tela recusa e explica.
