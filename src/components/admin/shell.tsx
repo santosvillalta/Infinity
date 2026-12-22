@@ -8,6 +8,7 @@ import {
   Upload, Plug, Activity, Building2, ScrollText, UserCog, ShieldCheck, Images, ClipboardList, Circle, TicketPercent, type LucideIcon,
 } from "lucide-react";
 import { cn } from "./ui/cn";
+import { KeepScroll } from "./keep-scroll";
 import { BrandLogo } from "@/components/store/brand";
 import type { AdminMenuGroup } from "@config/admin-menu";
 
@@ -122,6 +123,7 @@ export function AdminShell({ nav, user, storeName, signOut, signOutCompact, chil
 
   return (
     <div className="adm min-h-screen bg-ad-base text-ad-ink">
+      <KeepScroll />{/* a página não sobe sozinha depois de salvar (PAINEL_ROLAGEM.md) */}
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-ad-raised focus:px-3 focus:py-2 focus:text-sm focus:shadow">Ir para o conteúdo</a>
 
       {/* barra superior no celular */}

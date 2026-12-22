@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { StaffConversationPanel } from "@/components/admin/staff-conversation";
@@ -96,7 +97,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {openExceptions.length > 0 && <span className="mt-1 block text-xs font-semibold text-ad-danger">Exige ação — ver abaixo</span>}</Card>
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && !erro && <SuccessToast text="Atualizado." />}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <SuccessToast text={msg} />}
     {pickup && <div id="retirada" tabIndex={-1} className={anchor}><PickupHandoffPanel orderId={o.id} panel={pickup} canWrite={canWrite} stepUp={su} customerWhatsapp={customerWhatsapp} actions={{ collect: collectPickupAction, reset: resetPickupCodeAction, ready: markPickupReadyAction }} /></div>}
 
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}

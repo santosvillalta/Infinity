@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { notFound } from "next/navigation";
 import { Check, MessageCircle } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
@@ -67,7 +68,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
     <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: "Orçamentos", href: "/admin/orcamentos" }, { label: `#${q.number}` }]}
       meta={<><StatusBadge value={q.status} dict={quoteStatusLabels} />{q.kind === "maintenance" ? <Badge tone="info">manutenção</Badge> : <Badge>produtos</Badge>}
         {q.convertedOrder && <Link href={`/admin/pedidos/${q.convertedOrder.id}`} className="text-sm underline">Pedido #{q.convertedOrder.number}</Link>}</>} />
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <SuccessToast text="Atualizado." />}
     {q.totals.pendingItems > 0 && <Alert kind="warn">{q.totals.pendingItems} item(ns) sem preço — defina antes de enviar ao cliente.</Alert>}
 
     {/* etapas: concluída = verde com ✓, atual = cor cheia, futura = cinza; recusado/expirado = faixa própria */}

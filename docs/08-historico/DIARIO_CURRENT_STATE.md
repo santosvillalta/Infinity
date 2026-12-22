@@ -318,3 +318,8 @@ Pendentes (posição de 24/10/2026):
   e E2E locais e rodam só os testes das áreas que mudaram.
 - A demonstração local (`RODAR_LOCAL.md`) fica desligada até o dono pedir.
 - Por sessão de trabalho: banco Postgres de teste próprio (porta e contêiner dedicados), servidores só em `127.0.0.1`.
+
+## 22/12/2026 — Painel: a página não sobe sozinha depois de salvar (Arq 54, #259)
+Pedido do dono: "toda vez que eu adiciono uma foto e etc a pgina sobe automatico para cima , preciso que ela fique onde esta, nao so nesse momento mas nos demais". Causa: a resposta de uma Server Action com `redirect` para a própria tela deixa o documento vazio por um instante e o navegador leva a rolagem a 0. Correção única no `AdminShell` (`keep-scroll.tsx`), com testes de unidade e E2E em 390 e 1366. Sem migration; nada muda no que cada ação grava.
+
+- 22/12, Arq 54, PR #259, ajustes da revisão r259: sucesso como aviso flutuante nas 7 telas que só o mostravam no alto; posição devolvida assim que o conteúdo mais curto para de crescer (sem esperar 3 s) e largada se a pessoa mexer; erro e aviso conferidos na hora de devolver. Testes de unidade (falharam antes) e E2E novo de recusa e remoção em 390 e 1366.

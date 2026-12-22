@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
@@ -39,7 +40,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
       meta={<>{price ? (price.onSale ? <Badge tone="success">em promoção</Badge> : <Badge tone="info">à venda no site</Badge>) : <Badge tone="warning">{zeroedText ? `${zeroedText} — fora da venda` : "sem preço — não vendável"}</Badge>}
         {cp?.isActive === false && <Badge tone="danger">preço desativado</Badge>}</>}
       actions={<ButtonLink href={`/admin/produtos/${offer.product.id}`} variant="secondary" size="sm">Ver produto</ButtonLink>} />
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Preço salvo.</Alert>}{aviso && <Alert kind="warn">{aviso}</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <SuccessToast text="Preço salvo." />}{aviso && <Alert kind="warn">{aviso}</Alert>}
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard accent="var(--ad-c-revenue)" label="Preço atual no site" value={price ? formatBRL(price.unitPriceCents) : "—"}

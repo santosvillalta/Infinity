@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
@@ -39,8 +40,8 @@ export default async function CatalogSheetReportPage({ params, searchParams }: {
       meta={<Badge tone={rel.status === "applied" ? "success" : rel.status === "rolled_back" ? "warning" : rel.expired ? "danger" : "info"}>{statusText}</Badge>}
       description={`Enviada em ${when(rel.createdAt)}.`} />
     {erro && <Alert kind="error">{erro}</Alert>}
-    {ok === "aplicada" && <Alert kind="ok">Planilha aplicada. Os produtos novos estão como rascunho: publique cada um na tela do produto.</Alert>}
-    {ok === "desfeita" && <Alert kind="ok">Planilha desfeita. Veja abaixo o que voltou e o que ficou como está.</Alert>}
+    {ok === "aplicada" && <SuccessToast text="Planilha aplicada. Os produtos novos estão como rascunho: publique cada um na tela do produto." />}
+    {ok === "desfeita" && <SuccessToast text="Planilha desfeita. Veja abaixo o que voltou e o que ficou como está." />}
 
     {c && <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <StatCard label="Produtos novos" value={c.newProducts} hint="entram como rascunho" />
