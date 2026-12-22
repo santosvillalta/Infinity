@@ -6,6 +6,8 @@
 --      tabela), rode este arquivo, depois `infinity-atualizar <commit antigo>`.
 -- Os ARQUIVOS (`product-videos/...` no armazenamento privado) NÃO são apagados por este arquivo: ficam no disco, sem uso (apague à mão depois
 -- de conferir, ou deixe para quando a migration voltar). Os vídeos do produto são do dono (arquivos dele): exporte antes se quiser guardá-los.
+-- Ensaiado (ida, volta e ida) num banco _test descartável: docs/evidence/arq52-video-produto/rollback.txt.
 BEGIN;
 DROP TABLE IF EXISTS "product_videos";
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261222120000_product_videos';
 COMMIT;

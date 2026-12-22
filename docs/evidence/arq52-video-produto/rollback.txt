@@ -1,0 +1,30 @@
+NOTICE:  database "arq52_rollback_test" does not exist, skipping
+# Ensaio do rollback 20261222120000_product_videos — banco arq52_rollback_test (descartável, postgres:16-alpine), 2026-12-22 14:26
+
+== 1) IDA: prisma migrate deploy
+Applying migration `20261222120000_product_videos`
+  └─ 20261222120000_product_videos/
+All migrations have been successfully applied.
+  tabela product_videos: product_videos
+  linha em _prisma_migrations: 1
+  total de migrations: 66
+
+== 2) VOLTA: psql < docs/rollback/20261222120000_product_videos.down.sql
+BEGIN
+DROP TABLE
+DELETE 1
+COMMIT
+  tabela product_videos: NAO EXISTE
+  linha em _prisma_migrations: 0
+  total de migrations: 65
+
+== 3) IDA DE NOVO: prisma migrate deploy
+Applying migration `20261222120000_product_videos`
+  └─ 20261222120000_product_videos/
+All migrations have been successfully applied.
+  tabela product_videos: product_videos
+  linha em _prisma_migrations: 1
+  total de migrations: 66
+  constraints/índices recriados: 10 constraints, 4 índices
+
+banco arq52_rollback_test apagado ao fim.
