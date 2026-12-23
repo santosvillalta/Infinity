@@ -52,7 +52,7 @@ describe("Etapa 23A — navegação", () => {
     expect(itens.map((i) => i.href)).toContain("/admin/clientes");       // R-223: Lista de clientes, só da Administração
     expect(visibleNav(has(roles.atendimento)).flatMap((g) => g.items).map((i) => i.href)).not.toContain("/admin/clientes"); // Atendimento não vê
     expect(itens.map((i) => i.href)).toEqual(expect.arrayContaining(["/admin/usuarios", "/admin/empresa", "/admin/politicas"])); // 23B
-    expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]); // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
+    expect(nav.map((g) => g.group)).toEqual(["Início", "Pedidos", "Orçamentos", "Mensagens", "Produtos", "Estoque", "Promoções", "Clientes", "Relatórios", "Páginas do site", "Configurações"]); // o menu em 11 entradas com abas (PAINEL_MENU.md)
   });
 
   it("cada papel vê só o que pode: estoque não enxerga financeiro nem canais", () => {
