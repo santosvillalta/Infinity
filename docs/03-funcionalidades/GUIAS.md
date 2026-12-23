@@ -102,9 +102,10 @@ políticas não mudam.
 | Migration repetida ou rascunho já editado | `ON CONFLICT DO NOTHING`: nada é sobrescrito |
 | Pedido de publicar com item sem conferir | A regra de publicação recusa (a ação fica no PR B) |
 
-**Volta.** Reverter o código basta: as tabelas ficam sem uso. O `docs/rollback/20261222140000_guides.down.sql` apaga as duas tabelas e a linha
-em `_prisma_migrations`; **apaga os textos dos guias**, então exportar `guides` antes. Ensaio ida, volta e ida: `tests/db/guides.test.ts`
-(dentro de uma transação desfeita, no banco `_test` do CI).
+**Volta.** As tabelas novas não atrapalham o código antigo, mas o `infinity-atualizar <commit anterior>` recusa voltar enquanto o banco tiver
+migration que aquele commit não conhece: antes, cópia do banco e `docs/rollback/20261222140000_guides.down.sql`, que apaga as duas tabelas e a
+linha em `_prisma_migrations`. **Ele apaga os textos dos guias**: exportar `guides` antes. Ensaio ida, volta e ida: `tests/db/guides.test.ts`
+(num banco descartável terminado em `_test`, no CI).
 
 ## Textos propostos
 
