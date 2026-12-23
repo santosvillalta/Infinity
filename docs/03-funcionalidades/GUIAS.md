@@ -80,6 +80,32 @@ Cada um com revisão independente (B também com a revisão de segurança), docu
 ### Uma mudança no desenho aprovado (pede um "sim" próprio)
 Guia 2, bloco "Não achou o código?": ganhou o botão **"Mandar a foto pelo WhatsApp"** (número da configuração da loja). Fotos: `imagens/guia-qual-ci-botao-*.png`. No editor é um bloco "Chamada com botão"; o dono pode trocar para Manutenção.
 
+## PR A: base e páginas (escrito antes do código, 22/12/2026)
+
+**O que muda.** Duas tabelas novas (`guides`, `guide_old_slugs`) pela migration `20261222140000_guides`, que insere os 3 guias como
+**rascunho**; validação; leitura pública; `/guias` e `/guias/[slug]`; redirecionamento de endereço antigo; links no rodapé, na Manutenção e
+nas categorias; sitemap. Sem tela de painel, sem ação de escrita e sem permissão nova (vêm no PR B).
+
+**Impacto.** Enquanto nada estiver publicado a loja fica igual: `/guias` responde 404, sem link e fora do sitemap. Somam-se leituras pequenas
+em toda página da loja (rodapé), na Manutenção, nas categorias e no sitemap. Feed, JSON-LD de produto, preço, estoque, título de produto e
+políticas não mudam.
+
+**Cenários de falha.**
+| Cenário | Resultado esperado |
+|---|---|
+| Tabela fora do ar ou leitura com erro | A página abre sem o link; o sitemap sai sem os guias; `/guias` = 404 |
+| JSON estragado ou fora dos limites em `published` | Aquele guia some (404, sem link, fora do sitemap); o resto continua |
+| Rascunho ou arquivado | Nunca aparece: toda leitura pública exige situação "publicado" |
+| Produto, categoria ou guia de destino fora do ar | O link some; o texto continua |
+| Endereço trocado | O antigo redireciona de forma permanente só se o guia estiver no ar; senão 404 |
+| Texto com marcação HTML | A validação recusa; a tela desenha tudo como texto |
+| Migration repetida ou rascunho já editado | `ON CONFLICT DO NOTHING`: nada é sobrescrito |
+| Pedido de publicar com item sem conferir | A regra de publicação recusa (a ação fica no PR B) |
+
+**Volta.** Reverter o código basta: as tabelas ficam sem uso. O `docs/rollback/20261222140000_guides.down.sql` apaga as duas tabelas e a linha
+em `_prisma_migrations`; **apaga os textos dos guias**, então exportar `guides` antes. Ensaio ida, volta e ida: `tests/db/guides.test.ts`
+(dentro de uma transação desfeita, no banco `_test` do CI).
+
 ## Textos propostos
 
 **Nada daqui está no ar.** O código só começa com o seu "sim" aos textos e ao desenho.
