@@ -19,7 +19,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
   const produto = f.produto ? await db.product.findUnique({ where: { id: f.produto }, select: { name: true } }) : null;
   return (<div>
     <PageHeader title="Funil de compra" description={`Site Infinity · ${r.range.label}${produto ? ` · ${produto.name}` : ""}`}
-      actions={<><ButtonLink href={`/admin/analytics/produtos${qs(f)}`} variant="secondary" size="sm">Comparar produtos</ButtonLink><ButtonLink href="/admin/canais" variant="secondary" size="sm">Desempenho por canal</ButtonLink></>} />
+      actions={<><ButtonLink href={`/admin/analytics/produtos${qs(f)}`} variant="secondary" size="sm">Comparar produtos</ButtonLink><ButtonLink href="/admin/canais" variant="secondary" size="sm">Por canal</ButtonLink></>} />
     {erro && <Feedback kind="error">{erro} Mostrando os últimos 30 dias.</Feedback>}
     <PeriodFilter base="/admin/analytics" f={f} />
     <AnalyticsExtraFilters base="/admin/analytics" f={f} categories={categories} keep={{ periodo: f.periodo, de: f.de, ate: f.ate, produto: f.produto }} />

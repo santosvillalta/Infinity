@@ -75,7 +75,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const totalCanais = canais.reduce((s, c) => s + c.revenueCents, 0);
 
   return (<div>
-    <PageHeader title="Financeiro" description="Faturamento, custos, taxas, lucro e margem — loja própria e Mercado Livre na mesma visão."
+    <PageHeader title="Faturamento e lucro" description="Faturamento, custos, taxas, lucro e margem — loja própria e Mercado Livre na mesma visão."
       meta={<span className="text-xs text-ad-muted">{fmtDay(from)} a {fmtDay(to)}{channel !== "all" ? ` · ${CHANNEL[channel]}` : ""}</span>} />
 
     {/* período: atalhos (dias de Brasília) + intervalo livre, canal e agrupamento — GET, funciona sem JavaScript */}

@@ -32,7 +32,7 @@ import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, ch
 import { RefundEntry } from "@/components/admin/refund-entry";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pós-venda — solicitação" };
+export const metadata = { title: "Cancelamentos e devoluções — solicitação" };
 const ACTION_LABEL: Record<AfterSalesStatus, string> = { open: "Reabrir", under_review: "Marcar em análise", approved: "Aprovar solicitação", rejected: "Não aprovar", completed: "Marcar como concluída" };
 /** Painel de impacto de cada decisão (A1: aprovar, recusar e concluir não voltam atrás — AFTER_SALES_TRANSITIONS). */
 const DECIDE_IMPACT = { under_review: "after_sales.decide.under_review", approved: "after_sales.decide.approved", rejected: "after_sales.decide.rejected", completed: "after_sales.decide.completed" } as const satisfies Record<Exclude<AfterSalesStatus, "open">, AdminActionKey>;
@@ -101,7 +101,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
   const RS = rc ? RETURN_STATUS_ADMIN[rc.status as ReturnStatus] : null;
 
   return (<div>
-    <BackLink href="/admin/pos-venda">Pós-venda</BackLink>
+    <BackLink href="/admin/pos-venda">Cancelamentos e devoluções</BackLink>
     <PageHeader title={`${TYPE_LABEL[r.type as AfterSalesType]} · pedido #${o.number}`} description={`Recebida em ${fmt(r.createdAt)} · motivo: ${reasonLabel(r.type, r.reason)}`} />
     <PageFeedback sp={sp} />
     {holdActive && <Feedback kind="warning" className="mb-4">Expedição BLOQUEADA enquanto este cancelamento estiver em andamento — o pedido não muda de situação por isso.</Feedback>}

@@ -32,7 +32,7 @@ const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
 export default async function PortfolioCasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
   if (!hasPermission(user, "portfolio.write"))
-    return (<div><PageHeader title="Trabalho" /><EmptyState title="Sem permissão" description="A tela Trabalhos é só da Administração." /></div>);
+    return (<div><PageHeader title="Trabalho" /><EmptyState title="Sem permissão" description="A tela Projetos é só da Administração." /></div>);
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   let c: Awaited<ReturnType<typeof getCaseForAdmin>>;
   try { c = await getCaseForAdmin(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
@@ -50,8 +50,8 @@ export default async function PortfolioCasePage({ params, searchParams }: { para
     ...(published ? {} : { href: null }) };
 
   return (<div>
-    <BackLink href="/admin/trabalhos">Voltar para Trabalhos</BackLink>
-    <PageHeader title={c.panelType} breadcrumbs={[{ label: "Trabalhos", href: "/admin/trabalhos" }, { label: "Editar" }]}
+    <BackLink href="/admin/trabalhos">Voltar para Projetos</BackLink>
+    <PageHeader title={c.panelType} breadcrumbs={[{ label: "Projetos", href: "/admin/trabalhos" }, { label: "Editar" }]}
       meta={published ? <Badge tone="success">Publicado</Badge> : <Badge>Rascunho</Badge>}
       description={published ? "Este trabalho está na loja. O que você mudar aqui aparece lá na hora." : "Rascunho: nada aparece na loja até você publicar."} />
     <PageFeedback sp={sp} />

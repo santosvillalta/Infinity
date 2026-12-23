@@ -1,73 +1,79 @@
 import type { Permission } from "./roles";
 
 /**
- * Navegação do painel (Etapa 23A): itens agrupados por assunto, em linguagem comercial. Desde a reorganização em 8 grupos
- * (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md) são: Início, Vendas, Clientes, Catálogo, Entregas, Financeiro, Loja e empresa e
- * Equipe e segurança (último: um item novo, como "Segurança" do 2FA, entra no FIM do grupo). Só a organização mudou: rotas e permissões são as de antes.
+ * Navegação do painel (docs/03-funcionalidades/PAINEL_MENU.md): 11 entradas; cada GRUPO é uma linha do menu e os ITENS dele são as
+ * abas no alto da tela, nesta ordem (a entrada abre a primeira aba que a pessoa pode ver). Só a organização e os nomes mudaram:
+ * rotas e permissões são as de antes. `keywords` alimenta a busca "Ir para uma tela" (nomes antigos e palavras comuns).
  * `implemented: false` = tela ainda não construída — não aparece no menu (evita link 404).
- * Esconder item NÃO substitui autorização: o middleware usa este mapa e cada serviço revalida.
+ * Esconder item NÃO substitui autorização: o middleware usa o mapa de rotas e cada serviço revalida.
  */
-export type AdminMenuItem = { label: string; href: string; permission: Permission | null; description?: string; stage: number; implemented?: boolean };
+export type AdminMenuItem = { label: string; href: string; permission: Permission | null; description?: string; keywords?: string; stage: number; implemented?: boolean };
 export type AdminMenuGroup = { group: string; items: AdminMenuItem[] };
 
 export const adminNav: AdminMenuGroup[] = [
   { group: "Início", items: [
-    { label: "Visão geral", href: "/admin", permission: null, description: "Resumo do dia, do mês e o que precisa de atenção", stage: 6 },
-    { label: "Centro de atenção", href: "/admin/atencao", permission: "finance.read", description: "O que olhar primeiro, com prioridade explicada", stage: 23 },
-    { label: "Insights", href: "/admin/insights", permission: "finance.read", description: "Leituras automáticas dos números, com evidência e confiança", stage: 23 },
+    { label: "Visão geral", href: "/admin", permission: null, description: "Resumo do dia, do mês e o que precisa de atenção", keywords: "inicio resumo painel", stage: 6 },
+    { label: "Centro de atenção", href: "/admin/atencao", permission: "finance.read", description: "O que olhar primeiro, com prioridade explicada", keywords: "alertas pendencias prioridade", stage: 23 },
   ] },
-  { group: "Vendas", items: [
-    { label: "Pedidos", href: "/admin/pedidos", permission: "orders.read", description: "Acompanhar, preparar e enviar", stage: 15 },
-    { label: "Orçamentos", href: "/admin/orcamentos", permission: "quotes.write", description: "Pedidos de orçamento e conversão em venda", stage: 16 },
-    { label: "Funil de compra", href: "/admin/analytics", permission: "finance.read", description: "Visualização → carrinho → checkout → compra, no site", stage: 23 },
-    { label: "Importação", href: "/admin/importacao", permission: "integrations.write", description: "Vendas do Mercado Livre por arquivo", stage: 18 },
+  { group: "Pedidos", items: [
+    { label: "Todos os pedidos", href: "/admin/pedidos", permission: "orders.read", description: "Acompanhar, preparar e enviar", keywords: "vendas compras", stage: 15 },
+    { label: "Despachar hoje", href: "/admin/operacao", permission: "orders.read", description: "O que despachar e a próxima ação de cada pedido", keywords: "operacao de hoje entregas envio separar", stage: 23 },
+    { label: "Cancelamentos e devoluções", href: "/admin/pos-venda", permission: "orders.read", description: "Solicitações de cancelamento e devolução dos clientes", keywords: "pos venda devolucao cancelamento arrependimento estorno troca", stage: 24 },
+  ] },
+  { group: "Orçamentos", items: [
+    { label: "Orçamentos", href: "/admin/orcamentos", permission: "quotes.write", description: "Pedidos de orçamento e conversão em venda", keywords: "orcamento proposta", stage: 16 },
+  ] },
+  { group: "Mensagens", items: [
+    { label: "Conversas", href: "/admin/atendimento", permission: "support.read", description: "Conversas com clientes: fila, respostas e notas internas", keywords: "atendimento suporte chat", stage: 26 },
+    // PR 2 (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2): perguntas públicas da página do produto, antes de irem à loja
+    { label: "Perguntas", href: "/admin/perguntas", permission: "product_feedback.moderate", description: "Perguntas públicas dos produtos: responder, publicar ou recusar", keywords: "duvidas dos produtos", stage: 29 },
+    // PR 3: avaliações de quem comprou e recebeu — responder e ocultar SÓ o texto com motivo (nunca apagar nem mudar a nota)
+    { label: "Avaliações", href: "/admin/avaliacoes", permission: "product_feedback.moderate", description: "Avaliações com estrelas: responder e ocultar texto com motivo", keywords: "estrelas opiniao", stage: 29 },
+  ] },
+  { group: "Produtos", items: [
+    { label: "Produtos", href: "/admin/produtos", permission: "products.read", description: "Cadastro, fotos, ofertas e publicação", keywords: "catalogo fotos videos cadastro", stage: 7 },
+    { label: "Categorias e marcas", href: "/admin/categorias", permission: "products.read", description: "Organização da loja", keywords: "categoria marca marcas", stage: 7 },
+    { label: "Preços", href: "/admin/precos", permission: "products.write", description: "Preço de venda, promoções por oferta e faixas", keywords: "preco valor", stage: 9 },
+    { label: "Custos", href: "/admin/custos", permission: "costs.read", description: "Custo por produto, com histórico", keywords: "custo", stage: 9 },
+  ] },
+  { group: "Estoque", items: [
+    { label: "Estoque", href: "/admin/estoque", permission: "inventory.write", description: "Entradas, saídas, inventário e alertas", keywords: "entrada saida inventario quantidade", stage: 8 },
+  ] },
+  { group: "Promoções", items: [
+    { label: "Campanhas", href: "/admin/promocoes", permission: "products.write", description: "Central de promoções: campanhas, calendário comercial e sugestões", keywords: "promocao oferta desconto", stage: 9 },
+    // Arq 34 (08/11, docs/03-funcionalidades/CUPONS_PAINEL.md): item novo no FIM do grupo: cupons de desconto do carrinho (ex.: VOLTEI10 dos cartões das encomendas)
+    { label: "Cupons", href: "/admin/cupons", permission: "coupons.write", description: "Cupons de desconto: criar, pausar e ver os usos", keywords: "cupom desconto codigo", stage: 30 },
     // Arq 51 (20/12, docs/03-funcionalidades/LINK_PARCEIRO.md): links de parceiro com desconto automático (ex.: /parceiro/rgbtech) e as vendas que vieram deles
-    { label: "Parceiros", href: "/admin/parceiros", permission: "coupons.write", description: "Links de parceiro com desconto automático: criar, pausar e ver as vendas", stage: 30 },
+    { label: "Parceiros", href: "/admin/parceiros", permission: "coupons.write", description: "Links de parceiro com desconto automático: criar, pausar e ver as vendas", keywords: "parceiro link desconto", stage: 30 },
   ] },
   { group: "Clientes", items: [
-    { label: "Atendimento", href: "/admin/atendimento", permission: "support.read", description: "Conversas com clientes: fila, respostas e notas internas", stage: 26 },
-    { label: "Pós-venda", href: "/admin/pos-venda", permission: "orders.read", description: "Solicitações de cancelamento e devolução dos clientes", stage: 24 },
-    // PR 2 (docs/03-funcionalidades/PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2): perguntas públicas da página do produto, antes de irem à loja
-    { label: "Perguntas", href: "/admin/perguntas", permission: "product_feedback.moderate", description: "Perguntas públicas dos produtos: responder, publicar ou recusar", stage: 29 },
-    // PR 3: avaliações de quem comprou e recebeu — responder e ocultar SÓ o texto com motivo (nunca apagar nem mudar a nota)
-    { label: "Avaliações", href: "/admin/avaliacoes", permission: "product_feedback.moderate", description: "Avaliações com estrelas: responder e ocultar texto com motivo", stage: 29 },
     // R-223 (docs/05-seguranca/R-223_TELA_CLIENTES.md): visão geral e lista — só o Administrador (permissão própria)
-    { label: "Lista de clientes", href: "/admin/clientes", permission: "customers.overview", description: "Quem tem conta e quem comprou sem conta: números, filtros e lista", stage: 31 },
+    { label: "Lista de clientes", href: "/admin/clientes", permission: "customers.overview", description: "Quem tem conta e quem comprou sem conta: números, filtros e lista", keywords: "cliente contas compradores", stage: 31 },
     // LGPD, PR-L4 (docs/05-seguranca/R-08_L4_GUARDA_E_REGISTRO.md §3): registro dos pedidos do titular — só o Administrador (D-8)
-    { label: "Pedidos de privacidade", href: "/admin/privacidade", permission: "privacy.manage", description: "Pedidos de dados e de exclusão (LGPD): prazo de 15 dias e situação", stage: 27 },
+    { label: "Privacidade (LGPD)", href: "/admin/privacidade", permission: "privacy.manage", description: "Pedidos de dados e de exclusão (LGPD): prazo de 15 dias e situação", keywords: "pedidos de privacidade dados pessoais exclusao", stage: 27 },
   ] },
-  { group: "Catálogo", items: [
-    { label: "Produtos", href: "/admin/produtos", permission: "products.read", description: "Cadastro, fotos, ofertas e publicação", stage: 7 },
-    { label: "Categorias e marcas", href: "/admin/categorias", permission: "products.read", description: "Organização da loja", stage: 7 },
-    { label: "Preços", href: "/admin/precos", permission: "products.write", description: "Preço de venda, promoções por oferta e faixas", stage: 9 },
-    { label: "Promoções", href: "/admin/promocoes", permission: "products.write", description: "Central de promoções: campanhas, calendário comercial e sugestões", stage: 9 },
-    { label: "Estoque", href: "/admin/estoque", permission: "inventory.write", description: "Entradas, saídas, inventário e alertas", stage: 8 },
-    { label: "Comparar produtos", href: "/admin/analytics/produtos", permission: "finance.read", description: "Interesse, conversão, vendas e estoque lado a lado", stage: 23 },
-    { label: "Busca inteligente", href: "/admin/busca", permission: "finance.read", description: "O que procuram, onde não encontram e termos sugeridos", stage: 24 },
-    // Arq 34 (08/11, docs/03-funcionalidades/CUPONS_PAINEL.md): item novo no FIM do grupo: cupons de desconto do carrinho (ex.: VOLTEI10 dos cartões das encomendas)
-    { label: "Cupons", href: "/admin/cupons", permission: "coupons.write", description: "Cupons de desconto: criar, pausar e ver os usos", stage: 30 },
+  { group: "Relatórios", items: [
+    { label: "Faturamento e lucro", href: "/admin/financeiro", permission: "finance.read", description: "Faturamento, lucro, margem e canais", keywords: "financeiro relatorios margem dinheiro", stage: 17 },
+    { label: "Por canal", href: "/admin/canais", permission: "finance.read", description: "Site Infinity e Mercado Livre, com total consolidado", keywords: "desempenho por canal mercado livre site", stage: 23 },
+    { label: "Funil de compra", href: "/admin/analytics", permission: "finance.read", description: "Visualização → carrinho → checkout → compra, no site", keywords: "funil visitas carrinho checkout", stage: 23 },
+    { label: "Comparar produtos", href: "/admin/analytics/produtos", permission: "finance.read", description: "Interesse, conversão, vendas e estoque lado a lado", keywords: "interesse conversao", stage: 23 },
+    { label: "Buscas na loja", href: "/admin/busca", permission: "finance.read", description: "O que procuram, onde não encontram e termos sugeridos", keywords: "busca inteligente termos procuram", stage: 24 },
+    { label: "Insights", href: "/admin/insights", permission: "finance.read", description: "Leituras automáticas dos números, com evidência e confiança", keywords: "leituras analises", stage: 23 },
   ] },
-  { group: "Entregas", items: [
-    { label: "Operação de hoje", href: "/admin/operacao", permission: "orders.read", description: "O que despachar e a próxima ação de cada pedido", stage: 23 },
-    { label: "Frete", href: "/admin/frete", permission: "settings.write", description: "Origem, retirada e tabela própria", stage: 13 },
-  ] },
-  { group: "Financeiro", items: [
-    { label: "Relatórios", href: "/admin/financeiro", permission: "finance.read", description: "Faturamento, lucro, margem e canais", stage: 17 },
-    { label: "Custos", href: "/admin/custos", permission: "costs.read", description: "Custo por produto, com histórico", stage: 9 },
-    { label: "Desempenho por canal", href: "/admin/canais", permission: "finance.read", description: "Site Infinity e Mercado Livre, com total consolidado", stage: 23 },
-  ] },
-  { group: "Loja e empresa", items: [
-    { label: "Status da loja", href: "/admin/status", permission: "settings.write", description: "O que falta para vender de verdade", stage: 23 },
-    { label: "Dados da empresa", href: "/admin/empresa", permission: "settings.write", description: "Razão social, CNPJ, endereço e contatos", stage: 23 },
-    { label: "Políticas", href: "/admin/politicas", permission: "settings.write", description: "Privacidade, trocas, envio e garantia", stage: 23 },
-    { label: "Integrações", href: "/admin/integracoes", permission: "integrations.write", description: "Situação das conexões externas", stage: 20 },
+  { group: "Páginas do site", items: [
     // Trabalhos (portfólio): docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md — só o Administrador (D-1)
-    { label: "Trabalhos", href: "/admin/trabalhos", permission: "portfolio.write", description: "Serviços feitos: fotos e vídeos de antes e depois", stage: 28 },
+    { label: "Projetos", href: "/admin/trabalhos", permission: "portfolio.write", description: "Serviços feitos: fotos e vídeos de antes e depois", keywords: "trabalhos portfolio antes e depois", stage: 28 },
     // pedido do dono (24/10): mudar os pacotes da preventiva e o que cada um inclui (TRABALHOS_E_MANUTENCAO.md §11)
-    { label: "Pacotes de manutenção", href: "/admin/pacotes", permission: "settings.write", description: "Pacotes da preventiva: nomes, itens e textos da página", stage: 28 },
+    { label: "Pacotes de manutenção", href: "/admin/pacotes", permission: "settings.write", description: "Pacotes da preventiva: nomes, itens e textos da página", keywords: "manutencao preventiva", stage: 28 },
+    { label: "Políticas", href: "/admin/politicas", permission: "settings.write", description: "Privacidade, trocas, envio e garantia", keywords: "privacidade trocas envio garantia textos", stage: 23 },
   ] },
-  { group: "Equipe e segurança", items: [
-    { label: "Usuários e acessos", href: "/admin/usuarios", permission: "users.write", description: "Quem entra no painel e o que pode fazer", stage: 23 },
+  { group: "Configurações", items: [
+    { label: "Dados da empresa", href: "/admin/empresa", permission: "settings.write", description: "Razão social, CNPJ, endereço e contatos", keywords: "cnpj razao social endereco contato avisos", stage: 23 },
+    { label: "Frete", href: "/admin/frete", permission: "settings.write", description: "Origem, retirada e tabela própria", keywords: "entrega retirada transportadora cep", stage: 13 },
+    { label: "Usuários e acessos", href: "/admin/usuarios", permission: "users.write", description: "Quem entra no painel e o que pode fazer", keywords: "equipe senha acesso papel", stage: 23 },
+    { label: "Integrações", href: "/admin/integracoes", permission: "integrations.write", description: "Situação das conexões externas", keywords: "conexoes mercado pago melhor envio google", stage: 20 },
+    { label: "Importar vendas do ML", href: "/admin/importacao", permission: "integrations.write", description: "Vendas do Mercado Livre por arquivo", keywords: "importacao mercado livre planilha de vendas", stage: 18 },
+    { label: "Status da loja", href: "/admin/status", permission: "settings.write", description: "O que falta para vender de verdade", keywords: "o que falta para vender", stage: 23 },
   ] },
 ];
 

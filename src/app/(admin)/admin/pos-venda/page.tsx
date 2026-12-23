@@ -8,7 +8,7 @@ import { PageHeader, FilterTabs, EmptyState, DataTable, THead, TH, TBody, TR, TD
 import { PageFeedback } from "@/components/admin/page-feedback";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pós-venda" };
+export const metadata = { title: "Cancelamentos e devoluções" };
 
 const TONE: Record<AfterSalesStatus, "warning" | "info" | "success" | "neutral"> = { open: "warning", under_review: "info", approved: "success", rejected: "neutral", completed: "neutral" };
 
@@ -21,7 +21,7 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
     { v: "approved", l: "Aprovadas" }, { v: "rejected", l: "Não aprovadas" }, { v: "completed", l: "Concluídas" }];
   const q = (extra: string) => `/admin/pos-venda?status=${r.filter.status}${r.filter.tipo ? `&tipo=${r.filter.tipo}` : ""}${extra}`;
   return (<div>
-    <PageHeader title="Pós-venda" description="Solicitações de cancelamento e devolução dos clientes e o andamento operacional (devolução, recebimento, inspeção, reembolso). Cada efeito é uma ação separada e confirmada no detalhe." />
+    <PageHeader title="Cancelamentos e devoluções" description="Solicitações de cancelamento e devolução dos clientes e o andamento operacional (devolução, recebimento, inspeção, reembolso). Cada efeito é uma ação separada e confirmada no detalhe." />
     <PageFeedback sp={sp} />
     <div className="mb-2"><FilterTabs current={r.filter.status} items={tabs.map((t) => ({ label: t.l, value: t.v, href: `/admin/pos-venda?status=${t.v}`,
       count: t.v === "ativas" ? (r.counts.open ?? 0) + (r.counts.under_review ?? 0) + (r.counts.approved ?? 0) : r.counts[t.v as AfterSalesStatus | "acao" | "devolucao"] }))} /></div>

@@ -62,7 +62,7 @@ as telas de marca e de público seguem o padrão do Google. Se alguma estiver co
 ## Parte 2 — No servidor (o técnico faz)
 **Antes de tudo: confirme que a correção de segurança do e-mail que não é Gmail (aviso no topo) já está na versão que está no ar.** Sem isso, não ligue.
 
-**1º passo (o dono):** publique o **parágrafo do Google na política de privacidade** (Painel → Políticas; o texto está em
+**1º passo (o dono):** publique o **parágrafo do Google na política de privacidade** (Painel → Páginas do site → Políticas; o texto está em
 [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois") e troque a data da versão. **Só depois** o técnico faz o que vem abaixo e reinicia o app com
 `on`: o botão fica público assim que a chave liga, e a política tem de já dizer que o Google recebe o e-mail e o nome.
 

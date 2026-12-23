@@ -27,6 +27,8 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **22/12/2026 — produção `dbb926e2`** (15h58 BRT; leva o #257 e o #256, com as migrations `20261222120000_product_videos` e `20261222130000_customers_overview_permission`; cópia do banco antes; rollback `8e217b88` com os dois `.down.sql`, o `130000` primeiro). Instalada pelo Arquiteto 35 com a autorização escrita do dono. Conferido de fora: feed idêntico byte a byte, preço no JSON-LD igual nos 20 produtos, `/admin/clientes` pede login, nenhum pedido criado. Ocorrência: na 1ª leitura, menos de 1 minuto depois do reinício, 3 páginas vieram sem preço no JSON-LD; 15 releituras certas; causa **não provada** (o código HTTP não foi guardado; gravar no próximo deploy).
+- **22/12/2026 — produção `8e217b88`** (11h36 BRT; leva o #254, o #253 e o #255; sem migration; rollback `cde5f618`). Instalada pelo Arquiteto 35 com a autorização escrita do dono. No ar: correção dos formulários (R-222), prévia do parceiro no editor e Projetos com vídeo ao rolar.
 - **21/12/2026 — prévia ao vivo no editor do parceiro (Arquiteto 49; pedido do dono: "eu gostaria de ter um preview de como ficaria cada cor assim que eu altero ela a mesma coisa para nome, logo e etc"):** branch `claude/arq49-previa-parceiro`, a partir de `cde5f618`. Sem migration e sem tocar no desconto. A prévia usa os componentes e a conta da loja, num quadro próprio com os estilos da página (celular e computador, claro e escuro), e mostra a logo escolhida antes do envio. A CSP não mudou. Detalhe em `LINK_PARCEIRO.md` §19.
 - **21/12/2026 — produção `cde5f618`** (10h45 BRT; leva o #251 e o #252; sem migration; rollback `fa17f73e`). Instalada pelo Arquiteto 35 com a autorização escrita do dono. Conferido de fora: sem o link, feed idêntico e JSON-LD igual em 20 produtos; com o link, R$ 280,69 → R$ 252,62 no início, no produto e no carrinho; a logo da RGBTech carrega. Nenhum pedido criado no teste.
 - **21/12/2026 — R-222, formulário que voltava ao valor inicial (Arquiteto 49; achado do Revisor Geral 2 na r253):** branch `claude/arq49-hotfix-formularios`, a partir de `cde5f618`. Depois de uma recusa, o reenvio do cupom mandava tipo e situação antigos (R$ 20 pausado → 20% ativo). `useKeepForm` aplicado em 10 componentes; a mensagem do cupom diz o que foi gravado; trava em teste e na skill `infinity-secure-change`. Sem migration.
@@ -316,3 +318,14 @@ Pendentes (posição de 24/10/2026):
   e E2E locais e rodam só os testes das áreas que mudaram.
 - A demonstração local (`RODAR_LOCAL.md`) fica desligada até o dono pedir.
 - Por sessão de trabalho: banco Postgres de teste próprio (porta e contêiner dedicados), servidores só em `127.0.0.1`.
+
+## 22/12/2026 — Painel: a página não sobe sozinha depois de salvar (Arq 54, #259)
+Pedido do dono: "toda vez que eu adiciono uma foto e etc a pgina sobe automatico para cima , preciso que ela fique onde esta, nao so nesse momento mas nos demais". Causa: a resposta de uma Server Action com `redirect` para a própria tela deixa o documento vazio por um instante e o navegador leva a rolagem a 0. Correção única no `AdminShell` (`keep-scroll.tsx`), com testes de unidade e E2E em 390 e 1366. Sem migration; nada muda no que cada ação grava.
+
+- 22/12, Arq 54, PR #259, ajustes da revisão r259: sucesso como aviso flutuante nas 7 telas que só o mostravam no alto; posição devolvida assim que o conteúdo mais curto para de crescer (sem esperar 3 s) e largada se a pessoa mexer; erro e aviso conferidos na hora de devolver. Testes de unidade (falharam antes) e E2E novo de recusa e remoção em 390 e 1366.
+
+## 22/12/2026 — Painel: menu em 11 linhas com abas e busca (Arq 54 e 55, #260)
+Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e se pode ser condensado de alguma forma, porque eu ja estou me perdendo no painel". Aprovação do desenho: "sim, aprovo o menu novo e a tela Guias". 34 itens em 8 grupos viraram 11 linhas; as outras telas de cada assunto são abas no alto, e há a busca "Ir para uma tela". Só a organização e os nomes mudaram (`PAINEL_MENU.md`); testes congelam as telas por papel, as permissões e o mapa de rotas de antes.
+
+- 22/12, Arq 55, #260, dois acertos da revisão r259-b do #259: “Desconectar” do Mercado Livre confirma por aviso flutuante (B-3) e o E2E da data recusada passa a exigir a tela no topo (N-3).
+- 22/12: o #259 entrou na `main` (`a3412337`); o #260 trouxe a `main` e passou a ter a `main` como base.

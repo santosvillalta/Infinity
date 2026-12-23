@@ -17,6 +17,7 @@ const alignAnalyticsClock = () => JSON.parse(execFileSync(process.execPath, [pat
 /** Os dados abaixo existem só no banco de E2E (scripts/e2e/prepare-db.ts). */
 const ADMIN = E2E_STAFF.admin;
 const ESTOQUE = E2E_STAFF.estoque;
+const ENTRADAS_DO_MENU = ["Início", "Pedidos", "Orçamentos", "Mensagens", "Produtos", "Estoque", "Promoções", "Clientes", "Relatórios", "Páginas do site", "Configurações"];
 const PRODUTO = "/p/pixel-led-p3-9-outdoor";
 const INTERNOS = ["unitCost", "costCents", "marginRatio", "profitCents", "stockOnHand", "stockReserved", "marketplaceFee", "gatewayFee", "needsReview", "notesInternal", "idempotencyKey", "externalPriceCents"];
 
@@ -200,18 +201,18 @@ test.describe.serial("painel administrativo", () => {
     await page.goto("/admin/estoque");
     await expect(page.getByRole("heading", { level: 1, name: "Estoque" })).toBeVisible();
     const menu = page.getByRole("navigation", { name: "Seções do painel" });
-    await expect(menu.getByRole("link", { name: "Relatórios" })).toHaveCount(0);   // item nem aparece no menu
-    await expect(menu.getByRole("link", { name: "Importação" })).toHaveCount(0);
+    for (const rota of ["/admin/financeiro", "/admin/importacao"]) await expect(page.locator(`a[href="${rota}"]`), rota).toHaveCount(0);   // nem no menu, nem em aba
+    await expect(menu.getByText("Relatórios", { exact: true })).toHaveCount(0);
     await expect(menu.getByRole("link", { name: "Estoque" })).toBeVisible();
   });
 
   test("HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece", async ({ page }) => {
     await login(page, ADMIN);
     const menu = page.getByRole("navigation", { name: "Seções do painel" });
-    for (const grupo of ["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]) {   // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
-      await expect(menu.getByText(grupo, { exact: true })).toBeVisible();
+    for (const entrada of ENTRADAS_DO_MENU) {   // o menu em 11 entradas (PAINEL_MENU.md)
+      await expect(menu.getByText(entrada, { exact: true })).toBeVisible();
     }
-    // pelo ENDEREÇO do item: o nome acessível leva o contador ("Pedidos 3 pendente(s)") e o grupo Clientes tem "Pedidos de privacidade" (PR-L4)
+    // pelo ENDEREÇO da entrada: o nome acessível leva o contador ("Pedidos 3 pendente(s)")
     const pedidos = menu.locator('a[href="/admin/pedidos"]');
     await expect(pedidos).toHaveCount(1);
     await expect(pedidos).toContainText("Pedidos");
@@ -239,6 +240,51 @@ test.describe.serial("painel administrativo", () => {
     const larguraPagina = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(larguraPagina).toBeLessThanOrEqual(390 + 1);                 // nada estourando na horizontal
     await ctx.close();
+  });
+
+  for (const width of [390, 1366]) {
+    test(`menu do painel a ${width}px: abas da entrada e busca "Ir para uma tela"`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+      const page = await ctx.newPage();
+      await login(page, ADMIN);
+      // abas: a tela escolhida é marcada e o endereço é o de sempre
+      await page.goto("/admin/pedidos");
+      const abas = page.getByRole("navigation", { name: "Telas de Pedidos" });
+      await expect(abas.locator("a")).toHaveCount(3);
+      await abas.locator('a[href="/admin/operacao"]').click();
+      await expect(page.getByRole("heading", { level: 1, name: "Despachar hoje" })).toBeVisible();
+      await expect(abas.locator('a[href="/admin/operacao"]')).toHaveAttribute("aria-current", "page");
+      if (width < 640) expect((await abas.locator('a[href="/admin/pedidos"]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // a entrada com mais abas quebra a linha em vez de estourar a tela
+      await page.goto("/admin/financeiro");
+      await expect(page.getByRole("navigation", { name: "Telas de Relatórios" }).locator("a")).toHaveCount(6);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      // busca: sem acento, pelo nome antigo, e Enter abre o primeiro resultado
+      if (width < 768) await page.getByRole("button", { name: "Abrir menu" }).click();
+      const busca = page.getByRole("searchbox", { name: "Ir para uma tela" });
+      await busca.fill("pos venda");
+      await expect(page.getByRole("list", { name: "Telas encontradas" }).locator('a[href="/admin/pos-venda"]')).toBeVisible();
+      await busca.press("Enter");
+      await expect(page).toHaveURL(/\/admin\/pos-venda$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Cancelamentos e devoluções" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Menu do painel" })).toHaveCount(0);   // no celular a gaveta fecha ao mudar de tela
+      await ctx.close();
+    });
+  }
+
+  test("abas e busca só mostram o que a pessoa pode abrir (Estoque)", async ({ page }) => {
+    await login(page, ESTOQUE);
+    await page.goto("/admin/produtos");
+    const abas = page.getByRole("navigation", { name: "Telas de Produtos" });
+    await expect(abas.locator('a[href="/admin/custos"]')).toBeVisible();
+    await page.goto("/admin/promocoes");                                   // das 3 abas de Promoções ele só tem 1: não há faixa
+    await expect(page.getByRole("navigation", { name: "Telas de Promoções" })).toHaveCount(0);
+    for (const rota of ["/admin/cupons", "/admin/parceiros"]) await expect(page.locator(`a[href="${rota}"]`), rota).toHaveCount(0);
+    const busca = page.getByRole("searchbox", { name: "Ir para uma tela" });
+    for (const [palavra, rota] of [["cupom", "/admin/cupons"], ["lucro", "/admin/financeiro"], ["frete", "/admin/frete"]]) {
+      await busca.fill(palavra!);
+      await expect(page.locator(`a[href="${rota}"]`), palavra).toHaveCount(0);
+    }
   });
 
   test("sem sessão, qualquer rota do painel manda para o login", async ({ page }) => {
@@ -534,7 +580,7 @@ test.describe.serial("23C.1 — visão geral e drill-down", () => {
   test("operação de hoje: pedido e item clicáveis; contexto do item sem endereço completo", async ({ page }) => {
     await login(page, ADMIN);
     await page.goto("/admin/operacao?filtro=todos");
-    await expect(page.getByRole("heading", { level: 1, name: "Operação de hoje" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Despachar hoje" })).toBeVisible();
     await expect(page.getByText("Próxima ação").first()).toBeVisible();
     await page.locator("main table a").first().click();
     await expect(page).toHaveURL(/\/admin\/pedidos\/[0-9a-f-]{36}\/itens\/[0-9a-f-]{36}/);

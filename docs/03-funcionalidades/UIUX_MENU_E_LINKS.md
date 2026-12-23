@@ -2,6 +2,9 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
+> **Atenção:** o menu em 8 grupos descrito aqui foi **substituído** pelo menu de 11 linhas com abas e busca: [`PAINEL_MENU.md`](PAINEL_MENU.md).
+> Continua valendo a parte do estilo único de link.
+
 > Pedido do dono (16/10/2026, noite): o menu do painel em 8 grupos, com nomes simples, e um estilo de link único no painel e na
 > loja, com foco visível e contraste AA. Branch `claude/uiux-menu-links`, base `main` `708181d`. Escrito ANTES do código.
 > Precisa do "sim" do dono (os **nomes dos grupos** e as telas, claro e escuro, computador e celular) e de revisão independente

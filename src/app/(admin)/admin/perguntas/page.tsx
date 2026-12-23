@@ -112,7 +112,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
           </>}
 
           {it.reasonLabel && (it.status === "rejected" || it.status === "unpublished") && <p className="text-sm text-ad-muted">Motivo: {it.reasonLabel}</p>}
-          {it.caseNumber && <p className="text-sm"><Link className="ui-link" href={`/admin/atendimento/${it.caseNumber}`}>Abrir a conversa nº {it.caseNumber} no Atendimento</Link></p>}
+          {it.caseNumber && <p className="text-sm"><Link className="ui-link" href={`/admin/atendimento/${it.caseNumber}`}>Abrir a conversa nº {it.caseNumber} em Conversas</Link></p>}
         </Card></li>); })}</ol>}
     {q.pages > 1 && <nav aria-label="Páginas" className="mt-4 flex flex-wrap gap-2">
       {Array.from({ length: q.pages }, (_, i) => i + 1).map((p) => (

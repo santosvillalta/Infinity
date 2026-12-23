@@ -19,7 +19,7 @@ import { AliasForm, SearchKpis, StateBadge, TermLink } from "@/components/admin/
 import { addAliasAction, deactivateAliasAction } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Busca inteligente" };
+export const metadata = { title: "Buscas na loja" };
 
 const GROUPS: { type: InsightType; title: string; description: string; id?: string }[] = [
   { type: "anomalia_busca", id: "anomalias", title: "Precisa de atenção", description: "Mudanças fortes em relação às semanas anteriores. São possíveis problemas — confirme testando antes de concluir." },
@@ -52,7 +52,7 @@ export default async function SearchIntelligencePage({ searchParams }: { searchP
   const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 
   return (<div>
-    <PageHeader title="Busca inteligente" description={`${r.label}. O que as pessoas procuram na loja, onde não encontram e o que dá para melhorar — com evidência. Nada muda sozinho.`} />
+    <PageHeader title="Buscas na loja" description={`${r.label}. O que as pessoas procuram na loja, onde não encontram e o que dá para melhorar — com evidência. Nada muda sozinho.`} />
     {erro && <Feedback kind="error">{erro}</Feedback>}
     <PageFeedback sp={sp} />
     <PeriodFilter base="/admin/busca" f={f} />

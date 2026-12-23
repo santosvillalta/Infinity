@@ -1,5 +1,5 @@
 /**
- * PACOTES DA MANUTENÇÃO — painel (Loja e empresa › Pacotes de manutenção). Pedido do dono (24/10): "deixa essa parte dos pacotes de
+ * PACOTES DA MANUTENÇÃO — painel (Páginas do site › Pacotes de manutenção). Pedido do dono (24/10): "deixa essa parte dos pacotes de
  * manutenção de uma forma que dê para mim mudar os itens e o que vai ter". Desenho: docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §11.
  *  - um documento só na configuração `maintenance.plans` (sem migration, sem seed): enquanto o dono não salva, valem os padrões;
  *  - `settings.write` (só o Administrador) checada AQUI; a ação pede o código do aplicativo (texto que vira compromisso na loja, como a

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SuccessToast } from "@/components/admin/toast";
 import { requireCurrentUser } from "@/lib/auth";
 import { stepUpView } from "@/modules/auth/step-up";
 import { getIntegrationStatus, getIntegrationsOverview, mlLegacyReadEnabled } from "@/modules/marketplace/marketplace.service";
@@ -61,8 +62,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   return (<div>
     <PageHeader title="Integrações" description="Situação das conexões externas. O Mercado Livre é usado apenas para leitura: nada é publicado, alterado ou pausado por aqui." />
     {erro && <Alert kind="error">{erro}</Alert>}
-    {volta && <Alert kind={volta.kind}>{volta.text}</Alert>}
-    {ok && !volta && <Alert kind="ok">{vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."}</Alert>}
+    {volta && (volta.kind === "ok" ? <SuccessToast text={volta.text} /> : <Alert kind={volta.kind}>{volta.text}</Alert>)}
+    {ok && !volta && <SuccessToast text={vazio ? "Nenhum pedido novo encontrado no período." : lido ? "Leitura do Mercado Livre feita. Veja os anúncios e as vendas." : avisosVenda ? "Aviso de venda por e-mail atualizado." : anuncios === "0" ? "Anúncios do Google: medição desligada." : anuncios ? "Anúncios do Google: configuração salva." : "Concluído."} />}
 
     <Section title="Mercado Livre">
       {status.fixture && <p className="mb-3 rounded-lg border border-ad-line-strong px-3 py-2 text-xs text-ad-muted">Modo de TESTE: conta e anúncios fictícios (nunca usado na loja no ar).</p>}
@@ -102,7 +103,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           </div>
           <p className="text-xs text-ad-muted">A loja também lê sozinha (vendas a cada 10 minutos, anúncios a cada 5) quando o serviço de leitura do Mercado Livre está ligado no servidor.</p>
           {mlLegacyReadEnabled() && <details className="rounded-lg border border-ad-line p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para a Importação (prévia para confirmar)</summary>
+            <summary className="cursor-pointer font-medium">Reserva: trazer vendas para a tela Importar vendas do ML (prévia para confirmar)</summary>
             <form action={readOrdersAction} className="mt-3 flex flex-wrap items-end gap-2">
               <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
               <button className={btnGhost}>Buscar pedidos</button></form>
@@ -122,7 +123,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       </div>)}
 
       <ul className="mt-4 grid gap-1 text-xs text-ad-muted">
-        <li>Os pedidos lidos aqui entram como <b>prévia</b> em Importação: você confere e confirma antes de qualquer gravação. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre.</li>
+        <li>Os pedidos lidos aqui entram como <b>prévia</b> em Importar vendas do ML: você confere e confirma antes de qualquer gravação. O dinheiro das vendas do Mercado Livre continua todo no Mercado Livre.</li>
         <li>Estoque único com o Mercado Livre (Etapa 2): <b>desligado</b> · Preço pelo painel (Etapa 3): <b>desligado</b>. A quantidade anunciada no Mercado Livre não altera o estoque da loja.</li>
       </ul>
     </Section>

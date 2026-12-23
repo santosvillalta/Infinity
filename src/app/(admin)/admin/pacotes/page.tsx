@@ -16,7 +16,7 @@ export const metadata = { title: "Pacotes de manutenção" };
  */
 export default async function MaintenancePlansPage() {
   const user = await requireCurrentUser();
-  const header = <PageHeader title="Pacotes de manutenção" breadcrumbs={[{ label: "Loja e empresa" }, { label: "Pacotes de manutenção" }]}
+  const header = <PageHeader title="Pacotes de manutenção" breadcrumbs={[{ label: "Páginas do site" }, { label: "Pacotes de manutenção" }]}
     description="Os pacotes da manutenção preventiva que aparecem na página de Manutenção: nome, para quem é, frequência, o que cada um tem, selo e ordem. O preço fica sempre sob consulta." />;
   if (!hasPermission(user, "settings.write")) return (<div>{header}<EmptyState title="Sem permissão" description="Os pacotes de manutenção são só da Administração." /></div>);
   const { doc, isDefault, version } = await getMaintenancePlansForAdmin(user);

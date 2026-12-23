@@ -19,7 +19,7 @@ const TOO_BIG = "Arquivo grande demais. Vídeo até 20 MB e foto até 8 MB.";
 
 export async function handlePortfolioUpload(req: Request, user: SessionUser, caseId: string): Promise<Response> {
   const recusa = guardPanelUpload(req, user, { permission: "portfolio.write", requestMaxBytes: L.requestMaxBytes, tooBig: TOO_BIG,
-    forbidden: "Sem permissão para a tela Trabalhos.", limiter, rateKey: "trabalhos" });
+    forbidden: "Sem permissão para a tela Projetos.", limiter, rateKey: "trabalhos" });
   if (recusa) return recusa;
 
   let form: FormData;
@@ -52,7 +52,7 @@ const POSTER_REQUEST_MAX = L.posterMaxBytes + 256 * 1024;
  */
 export async function handlePortfolioPosterUpload(req: Request, user: SessionUser, caseId: string, mediaId: string): Promise<Response> {
   const recusa = guardPanelUpload(req, user, { permission: "portfolio.write", requestMaxBytes: POSTER_REQUEST_MAX, tooBig: "A capa do vídeo pode ter até 2 MB.",
-    forbidden: "Sem permissão para a tela Trabalhos.", limiter, rateKey: "trabalhos" });
+    forbidden: "Sem permissão para a tela Projetos.", limiter, rateKey: "trabalhos" });
   if (recusa) return recusa;
 
   let form: FormData;
