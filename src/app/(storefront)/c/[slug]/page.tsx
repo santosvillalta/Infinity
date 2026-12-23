@@ -6,6 +6,7 @@ import { currentPricePartner } from "@/components/store/partner/current-partner"
 import { CatalogView } from "@/components/store/catalog/catalog-view";
 import { categoryMetadata, breadcrumbJsonLd, filteredListingMetadata, categoryPath } from "@/modules/seo/seo.service";
 import { storeContact } from "@/modules/settings/store-contact";
+import { categoryGuideLines } from "@/modules/guides/guides.public-repo";
 import { hasQuery, loadCatalog } from "../load-catalog";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
@@ -31,9 +32,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (to) { const qs = queryString(await searchParams); permanentRedirect(`/c/${to}${qs ? `?${qs}` : ""}`); }
     notFound();
   }
-  const [{ state, result }, { whatsappUrl }, partner] = await Promise.all([loadCatalog(await searchParams, slug), storeContact(), currentPricePartner("cartoes")]);
+  const [{ state, result }, { whatsappUrl }, partner, guideLines] = await Promise.all([loadCatalog(await searchParams, slug), storeContact(), currentPricePartner("cartoes"), categoryGuideLines({ slug })]);
   return (<>
     <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, { name: category.name, path: `/c/${slug}` }])} />
-    <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} whatsappUrl={whatsappUrl} partner={partner} />
+    <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} whatsappUrl={whatsappUrl} partner={partner} guideLines={guideLines} />
   </>);
 }

@@ -2604,6 +2604,36 @@ model ProductReviewInviteUse {
 /// PERMANENTE para o endereço atual em vez de 404 (Google, WhatsApp, ML e o convite de avaliação não quebram). Exatamente UM dos dois ids; a linha
 /// some com o produto/categoria (CASCADE). Regras no SQL da migration 20261031120000_slug_redirects: UNIQUE PARCIAL POR TIPO (o mesmo texto pode ser antigo de um
 /// produto E de uma categoria — NÃO adicione @unique em oldSlug) e CHECKs (exatamente um alvo; formato do slug) que o Prisma não enxerga.
+/// Guias para o Google (docs/03-funcionalidades/GUIAS.md). Na loja só `status = 'published'`, e o que se lê é `published`.
+model Guide {
+  id          String         @id @default(uuid()) @db.Uuid
+  slug        String         @unique
+  status      String         @default("draft")
+  sortOrder   Int            @default(0) @map("sort_order")
+  draft       Json
+  published   Json?
+  version     Int            @default(1)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  publishedAt DateTime?      @map("published_at") @db.Timestamptz
+  updatedBy   String?        @map("updated_by") @db.Uuid
+  publishedBy String?        @map("published_by") @db.Uuid
+  oldSlugs    GuideOldSlug[]
+
+  @@index([status, sortOrder])
+  @@map("guides")
+}
+
+model GuideOldSlug {
+  oldSlug   String   @id @map("old_slug")
+  guideId   String   @map("guide_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  guide     Guide    @relation(fields: [guideId], references: [id], onDelete: Cascade)
+
+  @@index([guideId])
+  @@map("guide_old_slugs")
+}
+
 model SlugRedirect {
   id         String    @id @default(uuid()) @db.Uuid
   oldSlug    String    @map("old_slug")

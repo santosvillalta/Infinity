@@ -1,15 +1,15 @@
-# Guias para o Google, editáveis no painel: plano e textos (planejado, sem código)
+# Guias para o Google, editáveis no painel: plano e textos
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-**Situação em 22/12/2026:** nada no ar e nenhum código escrito. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
+**Situação em 22/12/2026:** nada no ar. O **PR A** (base e páginas) está em rascunho; o PR B (painel) não começou. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
 WhatsApp do guia 2 ("sim, aprovo o menu novo e a tela Guias", resposta à coordenação). Com o menu novo do painel, a tela fica em
 *Páginas do site › Guias* (onde o plano abaixo diz *Loja e empresa › Guias*). As imagens citadas ficam no portfólio da coordenação, fora do repositório.
 As perguntas 1 a 7 do fim continuam sem resposta: viram a conferência "Confira antes de publicar".
 
 ## Plano
 
-**Nenhum código da loja foi escrito.** Pedido do dono: "tudo tem que ser editavel por mim na pagina de adm".
+Plano aprovado, como foi escrito antes do código. Pedido do dono: "tudo tem que ser editavel por mim na pagina de adm".
 O desenho das páginas públicas continua o aprovado (`imagens/`). O desenho da tela do painel está em `imagens-painel/`.
 
 ### O que o dono ganha
@@ -93,7 +93,7 @@ políticas não mudam.
 **Cenários de falha.**
 | Cenário | Resultado esperado |
 |---|---|
-| Tabela fora do ar ou leitura com erro | A página abre sem o link; o sitemap sai sem os guias; `/guias` = 404 |
+| Tabela fora do ar ou leitura com erro | Rodapé, Manutenção e categoria abrem sem o link; o sitemap sai sem os guias; a página do próprio guia dá erro temporário (nunca um 404 falso para o Google) |
 | JSON estragado ou fora dos limites em `published` | Aquele guia some (404, sem link, fora do sitemap); o resto continua |
 | Rascunho ou arquivado | Nunca aparece: toda leitura pública exige situação "publicado" |
 | Produto, categoria ou guia de destino fora do ar | O link some; o texto continua |

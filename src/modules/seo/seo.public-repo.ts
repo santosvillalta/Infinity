@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { publicWhere as publicProduct } from "@/modules/products/products.public-repo";
 /** Trabalhos publicados (mesma regra da página do trabalho — fonte única no módulo de portfólio). */
 export { publishedCasesForSitemap as sitemapPortfolio } from "@/modules/portfolio/portfolio.public-repo";
+/** Guias publicados (fonte única no módulo dos guias). */
+export { guidesForSitemap as sitemapGuides } from "@/modules/guides/guides.public-repo";
 
 /**
  * Leituras PÚBLICAS do sitemap. Mesma regra de publicação da página (`status: active`, não excluído): o que está aqui
