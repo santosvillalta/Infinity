@@ -16,7 +16,7 @@ export const metadata = { title: "Liberar códigos de um e-mail" };
  */
 export default async function UnlockCodesPage() {
   const user = await requireCurrentUser();
-  const header = <PageHeader title="Liberar códigos de um e-mail" breadcrumbs={[{ label: "Atendimento", href: "/admin/atendimento" }, { label: "Liberar códigos" }]}
+  const header = <PageHeader title="Liberar códigos de um e-mail" breadcrumbs={[{ label: "Conversas", href: "/admin/atendimento" }, { label: "Liberar códigos" }]}
     description="Quando o cliente erra o código muitas vezes, os códigos daquele e-mail ficam travados por 24 horas. Se ele pedir ajuda, libere aqui." />;
   if (!hasPermission(user, "customers.write"))
     return (<div>{header}<EmptyState title="Sem permissão" description="Liberar códigos é do Atendimento ou da Administração." /></div>);

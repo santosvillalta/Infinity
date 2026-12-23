@@ -9,7 +9,7 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { AutoRefresh } from "@/components/auto-refresh";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Atendimento" };
+export const metadata = { title: "Conversas" };
 
 const fmt = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -36,9 +36,9 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
   // "Falar com o cliente": conversas abertas pelos clientes × iniciadas pela loja — nunca misturadas (pedido do dono, 12/10)
   const origins = [{ v: "clientes", l: "Abertos pelos clientes", d: "conversas que os clientes começaram" }, { v: "loja", l: "Iniciados pela loja", d: "“Falar com o cliente” em pedidos, orçamentos e pós-venda" }] as const;
   // parte 2: a pós-venda (a conversa da solicitação cobre também a devolução dela)
-  const links = [{ v: undefined, l: "Todos os vínculos" }, { v: "pedidos", l: "Pedidos" }, { v: "orcamentos", l: "Orçamentos" }, { v: "pos-venda", l: "Pós-venda" }] as const;
+  const links = [{ v: undefined, l: "Todos os vínculos" }, { v: "pedidos", l: "Pedidos" }, { v: "orcamentos", l: "Orçamentos" }, { v: "pos-venda", l: "Cancelamentos e devoluções" }] as const;
   return (<div>
-    <PageHeader title="Atendimento" description="Conversas com clientes. Responder aqui não altera pedido, pagamento ou devolução — para isso, use as telas próprias (links em cada conversa)."
+    <PageHeader title="Conversas" description="Conversas com clientes. Responder aqui não altera pedido, pagamento ou devolução — para isso, use as telas próprias (links em cada conversa)."
       actions={hasPermission(user, "customers.write") && <ButtonLink href="/admin/atendimento/codigos" variant="secondary" size="sm">Liberar códigos de um e-mail</ButtonLink>}
       meta={<AutoRefresh stopWhenIdle marker={`${sum.waiting}:${r.items.reduce((m, i) => Math.max(m, i.lastMessageAt.getTime()), 0)}`} message="Fila atualizada — há mensagem nova" className="text-ad-info" />} />
     <PageFeedback sp={sp} />

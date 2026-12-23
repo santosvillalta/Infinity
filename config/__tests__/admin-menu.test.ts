@@ -1,87 +1,87 @@
 /**
- * Menu do painel em 8 grupos (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md). Só a ORGANIZAÇÃO muda: as rotas, os itens e as
- * permissões são exatamente os de antes (o dono pediu 8 grupos com nomes simples; os nomes são uma proposta que ele aprova).
- * Os PRs que acrescentam um item (ex.: #69 "Segurança") podem acrescentar ao FIM de um grupo sem quebrar este teste.
+ * Menu do painel em 11 entradas com abas (docs/03-funcionalidades/PAINEL_MENU.md). Pedido do dono (22/12): o painel tinha itens demais
+ * e ele se perdia. Só a ORGANIZAÇÃO e os NOMES mudam: os endereços, as permissões e o que cada papel vê são exatamente os de antes.
+ * Cada grupo é uma linha do menu; os itens do grupo são as abas, na ordem.
  */
 import { describe, expect, it } from "vitest";
 import { adminNav, adminMenu, permissionForAdminPath, routePermissions, visibleNav } from "../admin-menu";
 import { roles } from "../roles";
 
-/** Os grupos, na ordem, e os itens de cada um (só os implementados) — a organização aprovada. */
-const GRUPOS: [string, string[]][] = [
-  ["Início", ["/admin", "/admin/atencao", "/admin/insights"]],
-  ["Vendas", ["/admin/pedidos", "/admin/orcamentos", "/admin/analytics", "/admin/importacao"]],
-  ["Clientes", ["/admin/atendimento", "/admin/pos-venda"]],
-  ["Catálogo", ["/admin/produtos", "/admin/categorias", "/admin/precos", "/admin/promocoes", "/admin/estoque", "/admin/analytics/produtos", "/admin/busca"]],
-  ["Entregas", ["/admin/operacao", "/admin/frete"]],
-  ["Financeiro", ["/admin/financeiro", "/admin/custos", "/admin/canais"]],
-  ["Loja e empresa", ["/admin/status", "/admin/empresa", "/admin/politicas", "/admin/integracoes", "/admin/trabalhos", "/admin/pacotes"]],
-  ["Equipe e segurança", ["/admin/usuarios"]],
+/** As entradas, na ordem, e as abas de cada uma (endereço → nome na aba) — o desenho aprovado. */
+const ENTRADAS: [string, [string, string][]][] = [
+  ["Início", [["/admin", "Visão geral"], ["/admin/atencao", "Centro de atenção"]]],
+  ["Pedidos", [["/admin/pedidos", "Todos os pedidos"], ["/admin/operacao", "Despachar hoje"], ["/admin/pos-venda", "Cancelamentos e devoluções"]]],
+  ["Orçamentos", [["/admin/orcamentos", "Orçamentos"]]],
+  ["Mensagens", [["/admin/atendimento", "Conversas"], ["/admin/perguntas", "Perguntas"], ["/admin/avaliacoes", "Avaliações"]]],
+  ["Produtos", [["/admin/produtos", "Produtos"], ["/admin/categorias", "Categorias e marcas"], ["/admin/precos", "Preços"], ["/admin/custos", "Custos"]]],
+  ["Estoque", [["/admin/estoque", "Estoque"]]],
+  ["Promoções", [["/admin/promocoes", "Campanhas"], ["/admin/cupons", "Cupons"], ["/admin/parceiros", "Parceiros"]]],
+  ["Clientes", [["/admin/clientes", "Lista de clientes"], ["/admin/privacidade", "Privacidade (LGPD)"]]],
+  ["Relatórios", [["/admin/financeiro", "Faturamento e lucro"], ["/admin/canais", "Por canal"], ["/admin/analytics", "Funil de compra"], ["/admin/analytics/produtos", "Comparar produtos"], ["/admin/busca", "Buscas na loja"], ["/admin/insights", "Insights"]]],
+  ["Páginas do site", [["/admin/trabalhos", "Projetos"], ["/admin/pacotes", "Pacotes de manutenção"], ["/admin/politicas", "Políticas"]]],
+  ["Configurações", [["/admin/empresa", "Dados da empresa"], ["/admin/frete", "Frete"], ["/admin/usuarios", "Usuários e acessos"], ["/admin/integracoes", "Integrações"], ["/admin/importacao", "Importar vendas do ML"], ["/admin/status", "Status da loja"]]],
 ];
 
-/** A permissão de CADA item, como era antes da reorganização (congelada: reorganizar não pode mudar quem vê o quê). */
+/** A permissão de CADA tela, como era antes (congelada: reorganizar não pode mudar quem vê o quê). */
 const PERMISSAO_ANTES: Record<string, string | null> = {
   "/admin": null, "/admin/atencao": "finance.read", "/admin/operacao": "orders.read", "/admin/pedidos": "orders.read", "/admin/pos-venda": "orders.read",
-  "/admin/atendimento": "support.read", "/admin/orcamentos": "quotes.write", "/admin/clientes": "customers.overview" /* R-223: era customers.read (escondida); hoje só Administração */, "/admin/produtos": "products.read",
+  "/admin/atendimento": "support.read", "/admin/orcamentos": "quotes.write", "/admin/clientes": "customers.overview", "/admin/produtos": "products.read",
   "/admin/categorias": "products.read", "/admin/precos": "products.write", "/admin/promocoes": "products.write", "/admin/estoque": "inventory.write",
   "/admin/frete": "settings.write", "/admin/financeiro": "finance.read", "/admin/custos": "costs.read", "/admin/insights": "finance.read", "/admin/busca": "finance.read",
   "/admin/analytics": "finance.read", "/admin/analytics/produtos": "finance.read", "/admin/canais": "finance.read", "/admin/importacao": "integrations.write",
   "/admin/integracoes": "integrations.write", "/admin/status": "settings.write", "/admin/empresa": "settings.write", "/admin/politicas": "settings.write",
-  "/admin/usuarios": "users.write",
-  // item NOVO depois da reorganização (Trabalhos — só o Administrador, D-1)
-  "/admin/trabalhos": "portfolio.write",
-  "/admin/perguntas": "product_feedback.moderate",
-  "/admin/avaliacoes": "product_feedback.moderate",
-  "/admin/pacotes": "settings.write",
+  "/admin/usuarios": "users.write", "/admin/trabalhos": "portfolio.write", "/admin/perguntas": "product_feedback.moderate",
+  "/admin/avaliacoes": "product_feedback.moderate", "/admin/pacotes": "settings.write", "/admin/cupons": "coupons.write",
+  "/admin/parceiros": "coupons.write", "/admin/privacidade": "privacy.manage",
 };
 
-describe("menu do painel — 8 grupos", () => {
-  it("são 8 grupos, nesta ordem, e 'Equipe e segurança' fica por último", () => {
-    expect(adminNav.map((g) => g.group)).toEqual(GRUPOS.map(([nome]) => nome));
-    expect(adminNav).toHaveLength(8);
-    expect(adminNav.at(-1)?.group).toBe("Equipe e segurança");
+/** As telas que cada papel via no menu ANTES (anotadas com o código da `main` antes da mudança). */
+const TELAS_POR_PAPEL_ANTES: Record<string, string[]> = {
+  admin: ["/admin", "/admin/analytics", "/admin/analytics/produtos", "/admin/atencao", "/admin/atendimento", "/admin/avaliacoes", "/admin/busca", "/admin/canais", "/admin/categorias", "/admin/clientes", "/admin/cupons", "/admin/custos", "/admin/empresa", "/admin/estoque", "/admin/financeiro", "/admin/frete", "/admin/importacao", "/admin/insights", "/admin/integracoes", "/admin/operacao", "/admin/orcamentos", "/admin/pacotes", "/admin/parceiros", "/admin/pedidos", "/admin/perguntas", "/admin/politicas", "/admin/pos-venda", "/admin/precos", "/admin/privacidade", "/admin/produtos", "/admin/promocoes", "/admin/status", "/admin/trabalhos", "/admin/usuarios"],
+  financeiro: ["/admin", "/admin/analytics", "/admin/analytics/produtos", "/admin/atencao", "/admin/busca", "/admin/canais", "/admin/custos", "/admin/financeiro", "/admin/insights", "/admin/operacao", "/admin/pedidos", "/admin/pos-venda"],
+  estoque: ["/admin", "/admin/categorias", "/admin/custos", "/admin/estoque", "/admin/precos", "/admin/produtos", "/admin/promocoes"],
+  atendimento: ["/admin", "/admin/atendimento", "/admin/avaliacoes", "/admin/operacao", "/admin/orcamentos", "/admin/pedidos", "/admin/perguntas", "/admin/pos-venda"],
+};
+
+/** O mapa de rotas (middleware) como estava: reorganizar o menu não toca nele. */
+const ROTAS_ANTES = "/admin/produtos:products.read /admin/categorias:products.read /admin/marcas:products.read /admin/precos:products.write /admin/promocoes:products.write /admin/cupons:coupons.write /admin/parceiros:coupons.write /admin/estoque:inventory.write /admin/custos:costs.read /admin/pedidos:orders.read /admin/operacao:orders.read /admin/pos-venda:orders.read /admin/atendimento:support.read /admin/perguntas:product_feedback.moderate /admin/avaliacoes:product_feedback.moderate /admin/privacidade:privacy.manage /admin/indicadores:finance.read /admin/analytics:finance.read /admin/insights:finance.read /admin/busca:finance.read /admin/atencao:finance.read /admin/canais:finance.read /admin/orcamentos:quotes.write /admin/financeiro:finance.read /admin/frete:settings.write /admin/status:settings.write /admin/importacao:integrations.write /admin/integracoes:integrations.write /admin/clientes:customers.overview /admin/empresa:settings.write /admin/politicas:settings.write /admin/trabalhos:portfolio.write /admin/pacotes:settings.write /admin/usuarios:users.write";
+
+const telas = (has: (p: string) => boolean) => visibleNav(has).flatMap((g) => g.items.map((i) => i.href));
+
+describe("menu do painel — 11 entradas com abas", () => {
+  it("são 11 entradas, nesta ordem, com os nomes aprovados", () => {
+    expect(adminNav.map((g) => g.group)).toEqual(ENTRADAS.map(([nome]) => nome));
   });
-  it.each(GRUPOS)("grupo %s: os itens previstos, na ordem (um item novo entra DEPOIS deles)", (nome, hrefs) => {
-    const grupo = adminNav.find((g) => g.group === nome)!;
-    const itens = grupo.items.filter((i) => i.implemented !== false).map((i) => i.href);
-    expect(itens.slice(0, hrefs.length)).toEqual(hrefs);
+  it.each(ENTRADAS)("%s: as abas previstas, na ordem e com os nomes (uma tela nova entra DEPOIS delas)", (nome, abas) => {
+    const itens = adminNav.find((g) => g.group === nome)!.items.filter((i) => i.implemented !== false);
+    expect(itens.slice(0, abas.length).map((i) => [i.href, i.label])).toEqual(abas);
   });
-  it("nenhum item se perdeu nem se repetiu: cada destino de antes aparece UMA vez", () => {
+  it("nenhuma tela se perdeu nem se repetiu", () => {
     const todos = adminNav.flatMap((g) => g.items.map((i) => i.href));
     for (const href of Object.keys(PERMISSAO_ANTES)) expect(todos.filter((h) => h === href), href).toHaveLength(1);
-    expect(new Set(todos).size).toBe(todos.length);   // nenhum destino em dois grupos
-    expect(adminNav.flatMap((g) => g.items).filter((i) => i.implemented !== false).length).toBeGreaterThanOrEqual(26);
+    expect(new Set(todos).size).toBe(todos.length);
   });
-  it("a permissão de cada item é a MESMA de antes (reorganizar não muda quem vê o quê)", () => {
+  it("os quatro papéis veem EXATAMENTE as mesmas telas de antes", () => {
+    for (const [papel, antes] of Object.entries(TELAS_POR_PAPEL_ANTES)) {
+      const permissoes: readonly string[] = roles[papel as keyof typeof roles];
+      expect(telas((p) => permissoes.includes(p)).sort(), papel).toEqual(antes);
+    }
+  });
+  it("a permissão de cada tela é a MESMA de antes", () => {
     for (const i of adminMenu) if (i.href in PERMISSAO_ANTES) expect(i.permission, i.href).toBe(PERMISSAO_ANTES[i.href]);
   });
-  it("o mapa de rotas (a 2ª barreira, do middleware) continua com TODAS as permissões de antes", () => {
-    // a permissão EFETIVA da rota (a do prefixo mais longo, como o middleware): /admin/analytics/produtos herda a de /admin/analytics
+  it("o mapa de rotas (a 2ª barreira, do middleware) não mudou em nada", () => {
+    expect(routePermissions.map((r) => `${r.href}:${r.permission}`).join(" ")).toBe(ROTAS_ANTES);
     for (const [href, permissao] of Object.entries(PERMISSAO_ANTES)) if (permissao) { expect(permissionForAdminPath(href), href).toBe(permissao); expect(permissionForAdminPath(`${href}/algum-id`), `${href}/:id`).toBe(permissao); }
-    const rotas = new Set(routePermissions.map((r) => r.href));
-    for (const extra of ["/admin/marcas", "/admin/indicadores"]) expect(rotas.has(extra), `${extra} (fora do menu, mas protegida)`).toBe(true);
   });
-  it("'Lista de clientes' (R-223) é só da Administração; sem nenhuma permissão sobra só a visão geral, sem grupo vazio", () => {
-    const item = adminNav.flatMap((g) => g.items).find((i) => i.href === "/admin/clientes");
-    expect(item?.implemented).not.toBe(false);
-    expect(item?.permission).toBe("customers.overview");
-    for (const papel of ["atendimento", "financeiro", "estoque"] as const) expect(roles[papel]).not.toContain("customers.overview");
-    expect(visibleNav(() => false).flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin"]);
+  it("sem nenhuma permissão sobra só a visão geral; nunca há entrada vazia", () => {
+    expect(telas(() => false)).toEqual(["/admin"]);
     expect(visibleNav(() => false).map((g) => g.group)).toEqual(["Início"]);
     expect(visibleNav(() => true).every((g) => g.items.length > 0)).toBe(true);
+    for (const papel of ["atendimento", "financeiro", "estoque"] as const) expect(roles[papel]).not.toContain("customers.overview");
   });
-  it("nome de grupo nunca é igual a nome de item (o mesmo menu não repete a palavra duas vezes)", () => {
-    const itens = new Set(adminNav.flatMap((g) => g.items.map((i) => i.label.toLowerCase())));
-    for (const g of adminNav) expect(itens.has(g.group.toLowerCase()), `grupo "${g.group}" repete um item`).toBe(false);
+  it("entradas com nomes únicos; nenhuma com mais de 6 abas (cabe na tela do celular)", () => {
     expect(new Set(adminNav.map((g) => g.group.toLowerCase())).size).toBe(adminNav.length);
-  });
-  it("nenhum grupo tem mais de 8 itens (lista curta, fácil de ler)", () => {
-    for (const g of adminNav) expect(g.items.length, g.group).toBeLessThanOrEqual(8);
-  });
-  it("papéis com poucas permissões enxergam só os grupos que cabem a eles (o estoque não vê Financeiro nem Entregas de frete)", () => {
-    const estoque = new Set(["products.read", "inventory.write"]);
-    const grupos = visibleNav((p) => estoque.has(p)).map((g) => g.group);
-    expect(grupos).toEqual(["Início", "Catálogo"]);
-    expect(visibleNav((p) => estoque.has(p)).flatMap((g) => g.items.map((i) => i.href))).toEqual(["/admin", "/admin/produtos", "/admin/categorias", "/admin/estoque"]);
+    for (const g of adminNav) expect(g.items.length, g.group).toBeLessThanOrEqual(6);
   });
 });

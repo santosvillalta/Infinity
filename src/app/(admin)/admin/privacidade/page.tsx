@@ -10,7 +10,7 @@ import { REQUEST_CHANNEL_LABEL, REQUEST_KINDS, REQUEST_KIND_LABEL, REQUEST_NEXT,
 import { changeRequestStatusAction, registerRequestAction } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pedidos de privacidade" };
+export const metadata = { title: "Privacidade (LGPD)" };
 
 const TONE: Record<RequestStatus, "neutral" | "info" | "success" | "warning" | "danger"> = { open: "warning", in_progress: "info", done: "success", refused: "neutral", cancelled: "neutral" };
 const day = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -24,7 +24,7 @@ const todayIso = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(
  */
 export default async function PrivacyRequestsPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const user = await requireCurrentUser();
-  const header = <PageHeader title="Pedidos de privacidade" breadcrumbs={[{ label: "Clientes" }, { label: "Pedidos de privacidade" }]}
+  const header = <PageHeader title="Privacidade (LGPD)" breadcrumbs={[{ label: "Clientes" }, { label: "Privacidade (LGPD)" }]}
     description="Quando alguém pede para ver, corrigir, receber uma cópia ou excluir os próprios dados (LGPD), registre aqui. A loja tem 15 dias para responder." />;
   if (!hasPermission(user, "privacy.manage"))
     return (<div>{header}<EmptyState title="Sem permissão" description="O registro dos pedidos de privacidade é só da Administração." /></div>);

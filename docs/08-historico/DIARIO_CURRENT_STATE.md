@@ -323,3 +323,9 @@ Pendentes (posição de 24/10/2026):
 Pedido do dono: "toda vez que eu adiciono uma foto e etc a pgina sobe automatico para cima , preciso que ela fique onde esta, nao so nesse momento mas nos demais". Causa: a resposta de uma Server Action com `redirect` para a própria tela deixa o documento vazio por um instante e o navegador leva a rolagem a 0. Correção única no `AdminShell` (`keep-scroll.tsx`), com testes de unidade e E2E em 390 e 1366. Sem migration; nada muda no que cada ação grava.
 
 - 22/12, Arq 54, PR #259, ajustes da revisão r259: sucesso como aviso flutuante nas 7 telas que só o mostravam no alto; posição devolvida assim que o conteúdo mais curto para de crescer (sem esperar 3 s) e largada se a pessoa mexer; erro e aviso conferidos na hora de devolver. Testes de unidade (falharam antes) e E2E novo de recusa e remoção em 390 e 1366.
+
+## 22/12/2026 — Painel: menu em 11 linhas com abas e busca (Arq 54 e 55, #260)
+Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e se pode ser condensado de alguma forma, porque eu ja estou me perdendo no painel". Aprovação do desenho: "sim, aprovo o menu novo e a tela Guias". 34 itens em 8 grupos viraram 11 linhas; as outras telas de cada assunto são abas no alto, e há a busca "Ir para uma tela". Só a organização e os nomes mudaram (`PAINEL_MENU.md`); testes congelam as telas por papel, as permissões e o mapa de rotas de antes.
+
+- 22/12, Arq 55, #260, dois acertos da revisão r259-b do #259: “Desconectar” do Mercado Livre confirma por aviso flutuante (B-3) e o E2E da data recusada passa a exigir a tela no topo (N-3).
+- 22/12: o #259 entrou na `main` (`a3412337`); o #260 trouxe a `main` e passou a ter a `main` como base.

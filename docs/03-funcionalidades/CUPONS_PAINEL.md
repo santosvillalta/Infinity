@@ -84,7 +84,7 @@ O R-180 (visitante sem conta segura só parte da prateleira) continua limitando 
 
 ## 6. Como o dono cria o VOLTEI10 (depois do merge e da instalação)
 
-1. Painel → **Catálogo › Cupons** → **Novo cupom**.
+1. Painel → **Promoções** → aba **Cupons** → **Novo cupom**.
 2. Código `VOLTEI10` · Tipo **Porcentagem** · Valor `10` · Compra mínima **vazia** · Usos por cliente `1` · Limite total
    **vazio** · Começa **vazio** · Termina **28/02/2027 23:59** · Ativo **ligado**.
 3. Digite o código do Authenticator → **Criar cupom**.
@@ -131,5 +131,5 @@ Lida com `infinity-reviewer`, `infinity-financial-review` e `infinity-security-r
 | B-6 `ForbiddenError` cru em novo/detalhe | "Sem permissão" amigável, igual à lista | (o middleware já barra; ver B-4) |
 
 > **Arq 51 (20/12/2026, R-221):** os cupons de **parceiro** (link com desconto automático, código interno `PARCEIRO-…`) não aparecem nesta
-> tela e não são editáveis aqui (`lockById` recusa); o %, o pausar e as datas deles ficam em Vendas › Parceiros ([`LINK_PARCEIRO.md`](LINK_PARCEIRO.md)).
+> tela e não são editáveis aqui (`lockById` recusa); o %, o pausar e as datas deles ficam em Promoções › Parceiros ([`LINK_PARCEIRO.md`](LINK_PARCEIRO.md)).
 > O escritor continua um só (`coupons-admin.service.ts`).

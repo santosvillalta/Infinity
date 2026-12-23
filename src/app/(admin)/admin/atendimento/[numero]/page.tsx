@@ -19,7 +19,7 @@ import { ProductThumb } from "@/components/admin/product-thumb";
 import { assignAction, changeSupportStatusAction, escalateAction, internalNoteAction, removeEscalationAction, resendEmailAction, staffReplyAction } from "../actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Atendimento — conversa" };
+export const metadata = { title: "Conversas — atendimento" };
 
 const fmt = (d: Date | null | undefined) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -76,7 +76,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
   const hidden = <><input type="hidden" name="caseId" value={c.id} /><input type="hidden" name="number" value={c.number} /></>;
 
   return (<div>
-    <BackLink href="/admin/atendimento">Atendimento</BackLink>
+    <BackLink href="/admin/atendimento">Conversas</BackLink>
     <PageHeader title={`#${c.number} · ${c.subject}`}
       description={c.origin === "staff" ? `Iniciada pela loja em ${fmt(c.createdAt)} · cliente: ${c.customer.name || "cliente"}`
         : `Aberta em ${fmt(c.createdAt)} por ${c.customer.name || "cliente"} · assunto: ${c.categoryLabel}`}
@@ -182,7 +182,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
             {c.order && "id" in c.order && <Link className="inline-flex min-h-10 items-center rounded-lg border border-ad-line-strong px-3 text-sm font-medium hover:bg-ad-subtle sm:min-h-8" href={`/admin/pedidos/${c.order.id}`}>Ver pedido</Link>}
             {c.afterSales && <Link className="inline-flex min-h-10 items-center rounded-lg border border-ad-line-strong px-3 text-sm font-medium hover:bg-ad-subtle sm:min-h-8" href={`/admin/pos-venda/${c.afterSales.id}`}>Ver pós-venda</Link>}
           </div>
-          {(c.category === "cancel" || c.category === "return" || c.category === "refund" || c.category === "payment") && <Feedback kind="info" className="mb-0 mt-3">Cancelar, estornar, autorizar ou receber devolução é feito na tela própria (Pedido / Pós-venda), com confirmação e auditoria. Mensagens aqui não executam nada.</Feedback>}
+          {(c.category === "cancel" || c.category === "return" || c.category === "refund" || c.category === "payment") && <Feedback kind="info" className="mb-0 mt-3">Cancelar, estornar, autorizar ou receber devolução é feito na tela própria (Pedido / Cancelamentos e devoluções), com confirmação e auditoria. Mensagens aqui não executam nada.</Feedback>}
         </Card>
 
         {canManage && moves.length > 0 && <Card className="p-4 text-sm">

@@ -31,7 +31,7 @@ describe("Custos — a tela não lê o banco; o formulário de custo não mudou"
   });
   it("destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca", () => {
     expect(costs).toMatch(/label="Sem custo"[^>]*tone=\{counts\.semCusto \? "warning" : undefined\}/);
-    expect(costs).toMatch(/as vendas deles ficam com margem desconhecida no Financeiro/);
+    expect(costs).toMatch(/as vendas deles ficam com margem desconhecida em Faturamento e lucro/);
     expect(costs).toContain("<FilterTabs");
     expect(costs).toMatch(/role="search"/);
     expect(costs).toMatch(/requirePermission\(user, "costs\.read"\)/);

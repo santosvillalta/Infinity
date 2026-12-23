@@ -90,7 +90,10 @@ test.describe("Painel › Cupons", () => {
       await page.goto(rota);
       await expect(page).toHaveURL(/\/admin\?sem-permissao=1$/);
     }
-    await expect(page.getByRole("link", { name: "Cupons" })).toHaveCount(0);
+    await expect(page.locator('a[href="/admin/cupons"]')).toHaveCount(0);
+    await page.goto("/admin/promocoes");                                     // a tela de Promoções que ele abre não leva a Cupons
+    await expect(page.getByRole("heading", { level: 1, name: "Central de promoções" })).toBeVisible();
+    await expect(page.locator('a[href="/admin/cupons"]')).toHaveCount(0);
     await expect(page.getByText(/Novo cupom/)).toHaveCount(0);
   });
 });

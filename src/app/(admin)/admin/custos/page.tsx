@@ -57,7 +57,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
     <section aria-label="Resumo dos custos" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
       <StatCard label="Produtos" value={counts.total} hint={`${counts.comCusto} com custo`} />
       <StatCard label="Sem custo" value={counts.semCusto} tone={counts.semCusto ? "warning" : undefined} href={href(q, "sem-custo")}
-        hint={counts.semCusto ? "as vendas deles ficam com margem desconhecida no Financeiro" : "todos têm custo"} />
+        hint={counts.semCusto ? "as vendas deles ficam com margem desconhecida em Faturamento e lucro" : "todos têm custo"} />
       <StatCard label="Prejuízo" value={counts.prejuizo} tone={counts.prejuizo ? "danger" : undefined} href={href(q, "prejuizo")} hint="preço abaixo do custo + encargos" />
       <StatCard label="Abaixo do mínimo" value={counts.abaixoMinimo} tone={counts.abaixoMinimo ? "warning" : undefined} href={href(q, "abaixo-do-minimo")} hint="margem abaixo da configurada" />
       <StatCard label="Sem preço no site" value={counts.semPreco} href={href(q, "sem-preco")} hint="a margem não é estimada" />
