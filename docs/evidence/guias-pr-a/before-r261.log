@@ -1,0 +1,72 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/guides/__tests__/guides.category-page.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/modules/guides/__tests__/guides.category-page.test.ts (2 tests | 2 failed) 4675ms
+   × guias: linha na página da categoria > categoria escolhida por identificador continua ligada mesmo com o endereço trocado 4651ms
+     → expected [] to deeply equal [ { lead: 'Dúvida?', …(2) } ]
+   × guias: linha na página da categoria > banco falhando: a página abre sem a linha e a falha vai para o log, sem a mensagem do erro 19ms
+     → expected "error" to be called with arguments: [ Array(1) ]
+
+Received: 
+
+
+
+Number of calls: 0
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/guides/__tests__/guides.category-page.test.ts > guias: linha na página da categoria > categoria escolhida por identificador continua ligada mesmo com o endereço trocado
+AssertionError: expected [] to deeply equal [ { lead: 'Dúvida?', …(2) } ]
+
+- Expected
++ Received
+
+- Array [
+-   Object {
+-     "href": "/guias/qual-ci",
+-     "lead": "Dúvida?",
+-     "link": "Veja o guia",
+-   },
+- ]
++ Array []
+
+ ❯ src/modules/guides/__tests__/guides.category-page.test.ts:48:28
+     46| describe("guias: linha na página da categoria", () => {
+     47|   it("categoria escolhida por identificador continua ligada mesmo com …
+     48|     expect(await render()).toEqual([{ lead: "Dúvida?", link: "Veja o g…
+       |                            ^
+     49|   });
+     50|   it("banco falhando: a página abre sem a linha e a falha vai para o l…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/guides/__tests__/guides.category-page.test.ts > guias: linha na página da categoria > banco falhando: a página abre sem a linha e a falha vai para o log, sem a mensagem do erro
+AssertionError: expected "error" to be called with arguments: [ Array(1) ]
+
+Received: 
+
+
+
+Number of calls: 0
+
+ ❯ src/modules/guides/__tests__/guides.category-page.test.ts:54:17
+     52|     state.broken = true;
+     53|     expect(await render()).toEqual([]);
+     54|     expect(log).toHaveBeenCalledWith("[guides] leitura falhou (categor…
+       |                 ^
+     55|     expect(JSON.stringify(log.mock.calls)).not.toContain("cliente@exem…
+     56|     log.mockRestore();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  10:48:47
+   Duration  7.22s (transform 1.86s, setup 179ms, collect 341ms, tests 4.68s, environment 1ms, prepare 752ms)
+

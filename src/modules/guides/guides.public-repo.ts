@@ -84,24 +84,29 @@ export async function resolveOldGuideSlug(slug: string): Promise<string | null> 
   return g && g.status === "published" && g.slug !== slug && parseGuide(g.published) ? g.slug : null;
 }
 
-const safe = async <T>(read: () => Promise<T>, fallback: T): Promise<T> => read().catch(() => fallback);
+/** A loja abre sem o link, mas a falha fica no log: só o tipo do erro (a mensagem pode trazer dado de consulta). */
+const safe = async <T>(where: string, read: () => Promise<T>, fallback: T): Promise<T> => read().catch((e: unknown) => {
+  const err = e as { name?: string; code?: string } | null;
+  console.error(`[guides] leitura falhou (${where}): ${[err?.name, err?.code].filter(Boolean).join(" ")}`);
+  return fallback;
+});
 
 /** Rótulo do link no rodapé; null = não há guia no ar. */
-export const footerGuideLabel = () => safe(async () => ((await listPublishedGuides()).length ? (await getGuideTexts()).footerLabel : null), null);
+export const footerGuideLabel = () => safe("rodapé", async () => ((await listPublishedGuides()).length ? (await getGuideTexts()).footerLabel : null), null);
 
-export const maintenanceGuides = () => safe(async () => {
+export const maintenanceGuides = () => safe("manutenção", async () => {
   const guides = await listPublishedGuides();
   if (!guides.length) return null;
   const t = await getGuideTexts();
   return { title: t.maintenanceTitle, readLabel: t.readLabel, guides };
 }, null);
 
-export const categoryGuideLines = (category: { id?: string; slug: string }) => safe(async () => {
+export const categoryGuideLines = (category: { id: string; slug: string }) => safe("categoria", async () => {
   const t = await getGuideTexts();
-  const mine = t.categoryLines.filter((l) => l.categories.includes(category.slug) || (!!category.id && l.categories.includes(category.id)));
+  const mine = t.categoryLines.filter((l) => l.categories.includes(category.slug) || l.categories.includes(category.id));
   if (!mine.length) return [];
   const guides = new Map((await listPublishedGuides()).map((g) => [g.id, g.slug]));
   return mine.flatMap((l) => (guides.has(l.guideId) ? [{ lead: l.lead, link: l.link, href: `/guias/${guides.get(l.guideId)}` }] : []));
 }, [] as { lead: string; link: string; href: string }[]);
 
-export const guidesForSitemap = () => safe(async () => (await listPublishedGuides()).map((g) => ({ slug: g.slug, updatedAt: g.updatedAt })), [] as { slug: string; updatedAt: Date }[]);
+export const guidesForSitemap = () => safe("sitemap", async () => (await listPublishedGuides()).map((g) => ({ slug: g.slug, updatedAt: g.updatedAt })), [] as { slug: string; updatedAt: Date }[]);

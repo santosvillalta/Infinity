@@ -1,5 +1,5 @@
 -- Guias para o Google, PR A (Arq 54 — docs/03-funcionalidades/GUIAS.md). ADITIVA: só cria as tabelas `guides` e `guide_old_slugs` e grava
--- os 3 guias aprovados como RASCUNHO (nada aparece na loja). Nada existente é alterado nem apagado; `products` e `categories` são só LIDAS,
+-- os 3 guias do desenho aprovado como RASCUNHO, com o conteúdo técnico ainda por conferir (P1 a P7). Nada aparece na loja. Nada existente é alterado nem apagado; `products` e `categories` são só LIDAS,
 -- para o link de cada peça apontar por identificador (peça que não existe = sem link). ON CONFLICT DO NOTHING: nunca grava por cima.
 -- Rollback: docs/rollback/20261222140000_guides.down.sql.
 
@@ -35,7 +35,7 @@ CREATE TABLE "guide_old_slugs" (
 CREATE INDEX "guide_old_slugs_guide_id_idx" ON "guide_old_slugs"("guide_id");
 ALTER TABLE "guide_old_slugs" ADD CONSTRAINT "guide_old_slugs_guide_id_fkey" FOREIGN KEY ("guide_id") REFERENCES "guides"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Os 3 rascunhos aprovados. As frases de P1 e P6 ficam só na conferência ("Acrescentar a frase"), fora do texto.
+-- 3 guias do desenho aprovado; conteúdo técnico ainda por conferir (P1 a P7). As frases de P1 e P6 ficam só na conferência ("Acrescentar a frase"), fora do texto.
 INSERT INTO "guides" ("id", "slug", "status", "sort_order", "draft", "updated_at")
 SELECT '00000000-0000-4000-8000-0000000000a1', 'faixa-apagada-painel-de-led', 'draft', 1, (replace(replace(replace(replace($guide${
  "kind": "defeito",

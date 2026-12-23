@@ -32,7 +32,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     if (to) { const qs = queryString(await searchParams); permanentRedirect(`/c/${to}${qs ? `?${qs}` : ""}`); }
     notFound();
   }
-  const [{ state, result }, { whatsappUrl }, partner, guideLines] = await Promise.all([loadCatalog(await searchParams, slug), storeContact(), currentPricePartner("cartoes"), categoryGuideLines({ slug })]);
+  const [{ state, result }, { whatsappUrl }, partner, guideLines] = await Promise.all([loadCatalog(await searchParams, slug), storeContact(), currentPricePartner("cartoes"), categoryGuideLines({ id: category.id, slug })]);
   return (<>
     <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, { name: category.name, path: `/c/${slug}` }])} />
     <CatalogView mode="category" basePath={`/c/${slug}`} state={state} result={result} category={category} demo={{ enabled: false, items: [] }} whatsappUrl={whatsappUrl} partner={partner} guideLines={guideLines} />

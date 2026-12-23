@@ -63,7 +63,7 @@ Cada um com revisão independente (B também com a revisão de segurança), docu
 - **Muda:** duas tabelas novas; uma leitura a mais em Manutenção, categorias, rodapé e sitemap. Se essa leitura falhar, a página abre sem o link.
 - **Não muda:** feed, JSON-LD de produto, preço, título de produto, políticas. Na página de produto, só o rodapé ganha "Guias" (quando houver guia publicado).
 - **R-224:** conta invadida publicar texto falso (ex.: chave Pix) → só Administrador com 2FA, código ao publicar, sem link livre, auditoria. Texto técnico errado → conferência do dono. Edição perdida → `version`.
-- **Volta:** reverter o código basta (as tabelas ficam sem uso). O `.down.sql` apaga as tabelas e a linha em `_prisma_migrations`, **e apaga os textos do dono**: exportar `guides` antes. Ensaio ida, volta e ida em banco `_test`.
+- **Volta:** reverter só o código não basta (ver "Volta" no PR A, abaixo). O `.down.sql` apaga as tabelas e a linha em `_prisma_migrations`, **e apaga os textos do dono**: exportar `guides` antes. Ensaio ida, volta e ida em banco `_test`.
 
 ### Testes (antes do código)
 - Atendimento, estoque e financeiro são recusados; rascunho não aparece na loja nem no sitemap.
@@ -102,10 +102,16 @@ políticas não mudam.
 | Migration repetida ou rascunho já editado | `ON CONFLICT DO NOTHING`: nada é sobrescrito |
 | Pedido de publicar com item sem conferir | A regra de publicação recusa (a ação fica no PR B) |
 
-**Volta.** As tabelas novas não atrapalham o código antigo, mas o `infinity-atualizar <commit anterior>` recusa voltar enquanto o banco tiver
-migration que aquele commit não conhece: antes, cópia do banco e `docs/rollback/20261222140000_guides.down.sql`, que apaga as duas tabelas e a
-linha em `_prisma_migrations`. **Ele apaga os textos dos guias**: exportar `guides` antes. Ensaio ida, volta e ida: `tests/db/guides.test.ts`
-(num banco descartável terminado em `_test`, no CI).
+**Volta.** Voltar só o código **não** basta: o `infinity-atualizar <commit anterior>` recusa enquanto o banco tiver migration que aquele commit
+não conhece. Ordem: cópia do banco, exportar os guias, parar `app`, `worker` e `backup`, rodar
+`docs/rollback/20261222140000_guides.down.sql` (**apaga os textos dos guias**) e então `infinity-atualizar`. Exportar:
+
+```sh
+infinity-compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --column-inserts -t guides -t guide_old_slugs' > guias-antes-da-volta.sql
+```
+
+Restaurar depois de instalar de novo exige **atualizar** as linhas, não inserir: a migration recria os 3 guias com os mesmos identificadores.
+Ensaio ida, volta e ida: `tests/db/guides.test.ts` (num banco descartável terminado em `_test`, no CI).
 
 ## Textos propostos
 

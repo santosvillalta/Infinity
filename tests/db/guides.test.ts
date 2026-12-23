@@ -64,7 +64,7 @@ describe("rollback: ida, volta e ida", () => {
 });
 
 describe("o que a loja enxerga", () => {
-  let product = ""; let category = "";
+  let product = ""; let category = ""; let supplies = { id: "", slug: "" };
   const doc = (slug: string) => ({
     kind: "peca", crumb: "Qual CI", title: "Qual CI o módulo usa", cardTitle: "Qual CI o módulo usa", cardSummary: "resumo", seoTitle: "Qual CI", seoDescription: "desc", slug,
     answer: "a", checks: [{ id: "P7", question: "Pode?", done: true }],
@@ -80,6 +80,7 @@ describe("o que a loja enxerga", () => {
     product = p.id;
     await db.product.update({ where: { id: p.id }, data: { status: "active" } });
     category = (await db.category.findUniqueOrThrow({ where: { slug: "fontes" } })).id;
+    supplies = await db.category.findUniqueOrThrow({ where: { slug: "insumos-manutencao" }, select: { id: true, slug: true } });
     await db.guide.create({ data: { id: GUIDE_IDS.ci, slug: "qual-ci", draft: doc("qual-ci") } });
   }, 240_000);
   afterAll(async () => { await truncateAll(); });
@@ -95,7 +96,7 @@ describe("o que a loja enxerga", () => {
       expect(await listPublishedGuides()).toEqual([]);
       expect(await getPublishedGuide("qual-ci")).toBeNull();
       expect(await footerGuideLabel()).toBeNull();
-      expect(await categoryGuideLines({ slug: "insumos-manutencao" })).toEqual([]);
+      expect(await categoryGuideLines(supplies)).toEqual([]);
       expect((await urls()).filter((u) => u.startsWith("/guias"))).toEqual([]);
     }
   });
@@ -104,7 +105,7 @@ describe("o que a loja enxerga", () => {
     await db.guide.update({ where: { id: GUIDE_IDS.ci }, data: { status: "published" } });
     expect(await footerGuideLabel()).toBe("Guias");
     expect(await links()).toEqual(["/p/pixel-led-p3-9-outdoor", "/c/fontes"]);
-    expect(await categoryGuideLines({ slug: "insumos-manutencao" })).toEqual([{ lead: "Em dúvida sobre qual CI comprar?", link: "Veja o guia: qual CI o módulo usa", href: "/guias/qual-ci" }]);
+    expect(await categoryGuideLines(supplies)).toEqual([{ lead: "Em dúvida sobre qual CI comprar?", link: "Veja o guia: qual CI o módulo usa", href: "/guias/qual-ci" }]);
     expect((await urls()).filter((u) => u.startsWith("/guias"))).toEqual(["/guias", "/guias/qual-ci"]);
     await db.product.update({ where: { id: product }, data: { status: "inactive" } });
     expect(await links()).toEqual(["/c/fontes"]);
