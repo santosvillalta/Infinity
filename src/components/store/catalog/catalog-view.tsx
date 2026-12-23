@@ -29,10 +29,12 @@ type Props = {
   whatsappUrl?: string | null;
   /** Arq 49: parceiro do link (preço cortado nos cartões); null = preço cheio */
   partner?: ProductPartner | null;
+  /** Linha "Veja o guia" abaixo dos produtos da categoria (só com o guia no ar) */
+  guideLines?: { lead: string; link: string; href: string }[];
 };
 
 /** Visão única do catálogo — `/c`, `/c/<categoria>` e `/buscar` usam esta mesma base (grade, filtros, ordem, vazio). */
-export function CatalogView({ mode, basePath, state, result, category, demo, search, whatsappUrl = null, partner = null }: Props) {
+export function CatalogView({ mode, basePath, state, result, category, demo, search, whatsappUrl = null, partner = null, guideLines = [] }: Props) {
   const { facets, total, items, page, pageSize } = result;
   const filters = activeFilterCount(state);
   const chips = activeChips(basePath, state, facets, mode);
@@ -108,6 +110,8 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
       {!empty && <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} className="mt-4" />}
       {service && <p className="mt-6 max-w-2xl text-sm leading-relaxed text-st-muted">{service.note}{" "}
         <Link href="/manutencao" className="ui-link inline-flex min-h-11 items-center font-semibold">{MAINTENANCE_LINK_LABEL}: como funciona</Link></p>}
+      {guideLines.map((g) => <p key={g.href} className="mt-6 rounded-[1.25rem] border border-st-line bg-st-surface px-5 py-4">{g.lead}{" "}
+        <Link href={g.href} className="ui-link inline-flex min-h-11 items-center font-semibold">{g.link} →</Link></p>)}
     </FiltersShell>
   </div>);
 }

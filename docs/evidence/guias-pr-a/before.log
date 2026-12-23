@@ -1,0 +1,82 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/guides/__tests__/guides.public-repo.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/modules/guides/__tests__/guides.public-repo.test.ts (0 test)
+stdout | src/modules/guides/__tests__/guides.model.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/modules/guides/__tests__/guides.model.test.ts (0 test)
+stdout | src/modules/guides/__tests__/guides.pages.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ src/modules/guides/__tests__/guides.pages.test.ts (0 test)
+stdout | src/modules/guides/__tests__/guides.migration.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ src/modules/guides/__tests__/guides.migration.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/guides/__tests__/guides.migration.test.ts [ src/modules/guides/__tests__/guides.migration.test.ts ]
+Error: Cannot find module '@config/guides' imported from '<repo>/src/modules/guides/__tests__/guides.migration.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ src/modules/guides/__tests__/guides.migration.test.ts:3:31
+      1| /** Os 3 rascunhos que a migration grava, lidos do próprio SQL (sem ba…
+      2| import { readFileSync } from "node:fs";
+      3| import { describe, expect, it } from "vitest";
+       |                               ^
+      4| import { GUIDE_TEXT_DEFAULTS } from "@config/guides";
+      5| import { parseGuide, publishProblems } from "../guides.model";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/modules/guides/__tests__/guides.model.test.ts [ src/modules/guides/__tests__/guides.model.test.ts ]
+Error: Cannot find module '@config/guides' imported from '<repo>/src/modules/guides/__tests__/guides.model.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ src/modules/guides/__tests__/guides.model.test.ts:2:31
+      1| import { describe, expect, it } from "vitest";
+      2| import { GUIDE_TEXT_DEFAULTS } from "@config/guides";
+       |                               ^
+      3| import { inlineParts, parseGuide, publishProblems, resolveGuideTexts, …
+      4| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/modules/guides/__tests__/guides.pages.test.ts [ src/modules/guides/__tests__/guides.pages.test.ts ]
+Error: Cannot find module '@/components/store/guides/guide-blocks' imported from '<repo>/src/modules/guides/__tests__/guides.pages.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ src/modules/guides/__tests__/guides.pages.test.ts:6:31
+      4| import { renderToStaticMarkup } from "react-dom/server";
+      5| import { describe, expect, it } from "vitest";
+      6| import { composeSitemap } from "@/modules/seo/seo.service";
+       |                               ^
+      7| import { GuideBlocks } from "@/components/store/guides/guide-blocks";
+      8| import type { ResolvedBlock } from "../guides.public-repo";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/modules/guides/__tests__/guides.public-repo.test.ts [ src/modules/guides/__tests__/guides.public-repo.test.ts ]
+Error: Failed to load url ../guides.public-repo (resolved id: ../guides.public-repo) in <repo>/src/modules/guides/__tests__/guides.public-repo.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  4 failed (4)
+      Tests  no tests
+   Start at  23:17:02
+   Duration  7.02s (transform 456ms, setup 84ms, collect 0ms, tests 0ms, environment 1ms, prepare 1.34s)
+
