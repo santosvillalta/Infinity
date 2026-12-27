@@ -22,7 +22,7 @@ AssertionError: expected '' to match /\| R-228 \| LOW /
 AssertionError: expected 'import Link from "next/link";\nimport…' to match /…/trabalhos", label: "Ver todos os projetos" \}\}
 AssertionError: expected '| carimbo 20261222140000 | reservado …' not to match /ainda fora da `?main`?/
 AssertionError: expected 5 to be greater than or equal to 6
-Error: Failed to load url ../collapse (resolved id: ../collapse) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/manutencao-celular.test.ts. Does the file exist?
-Error: Failed to load url ../load-more (resolved id: ../load-more) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/ver-mais-foco.test.ts. Does the file exist?
-Error: Failed to load url ../nav-match (resolved id: ../nav-match) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/nav-trilha-reparo.test.ts. Does the file exist?
+Error: Failed to load url ../collapse (resolved id: ../collapse) in <projeto>/src/components/store/__tests__/manutencao-celular.test.ts. Does the file exist?
+Error: Failed to load url ../load-more (resolved id: ../load-more) in <projeto>/src/components/store/__tests__/ver-mais-foco.test.ts. Does the file exist?
+Error: Failed to load url ../nav-match (resolved id: ../nav-match) in <projeto>/src/components/store/__tests__/nav-trilha-reparo.test.ts. Does the file exist?
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
