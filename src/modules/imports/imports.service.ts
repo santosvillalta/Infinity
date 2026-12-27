@@ -82,30 +82,30 @@ async function resolveCodes(codes: string[], client: Client): Promise<Map<string
   }));
 }
 
-type Line = { rowNumber: number; payload: SalesRow; orderKey: string; row?: ParsedRow; code: string; reason: CodeReason; alias?: Resolved; cost: number | null; field?: string; problem?: string };
+type Line = { rowNumber: number; payload: SalesRow; orderKey: string; row?: ParsedRow; code: string; reason: CodeReason; alias?: Resolved; cost: number | null; todayCost: number | null; field?: string; problem?: string };
 export type OrderState = "ready" | "link" | "invalid" | "duplicated";
 type EvaluatedOrder = { externalOrderId: string; date: string; lines: Line[]; grossCents: number; state: OrderState };
 
 /**
  * A ÚNICA conta da prévia e da aplicação: lê as linhas como vieram e o banco como está AGORA. Não grava nada.
  */
-async function evaluate(rawRows: unknown[], channelId: string, client: Client) {
+async function evaluate(rawRows: unknown[], channelId: string, client: Client, now = new Date()) {
   const lines: Line[] = rawRows.map((raw, i) => {
     const payload = raw as SalesRow;
     const parsed = salesRowSchema.safeParse(raw);
     const orderKey = baseOrderId(String(payload?.line ?? ""));
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return { rowNumber: i + 1, payload, orderKey, code: "", reason: null, cost: null, field: String(issue.path[0] ?? ""), problem: issue.message };
+      return { rowNumber: i + 1, payload, orderKey, code: "", reason: null, cost: null, todayCost: null, field: String(issue.path[0] ?? ""), problem: issue.message };
     }
-    return { rowNumber: i + 1, payload: parsed.data as SalesRow, orderKey, row: parsed.data, cost: null, ...identifyCode(parsed.data.sku, parsed.data.title) };
+    return { rowNumber: i + 1, payload: parsed.data as SalesRow, orderKey, row: parsed.data, cost: null, todayCost: null, ...identifyCode(parsed.data.sku, parsed.data.title) };
   });
   const resolved = await resolveCodes([...new Set(lines.filter((l) => l.row).map((l) => l.code))], client);
 
   const costs = new Map<string, number | null>();                     // uma consulta por produto e data
-  const costOf = async (productId: string, kind: "simple" | "bundle", date: string) => {
-    const k = `${productId}|${date}`;
-    if (!costs.has(k)) costs.set(k, await saleUnitCostAt({ id: productId, kind }, new Date(`${date}T12:00:00-03:00`), client));
+  const costOf = async (productId: string, kind: "simple" | "bundle", date: string | null) => {   // null = hoje
+    const k = `${productId}|${date ?? "hoje"}`;
+    if (!costs.has(k)) costs.set(k, await saleUnitCostAt({ id: productId, kind }, date ? new Date(`${date}T12:00:00-03:00`) : now, client));
     return costs.get(k)!;
   };
   for (const l of lines) {
@@ -113,6 +113,7 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client) {
     l.alias = resolved.get(l.code)!;
     if (l.alias.state !== "resolved") continue;
     l.cost = await costOf(l.alias.productId!, l.alias.productKind!, l.row.date);
+    if (l.cost === null) l.todayCost = await costOf(l.alias.productId!, l.alias.productKind!, null);
   }
 
   const groups = new Map<string, Line[]>();
@@ -126,7 +127,7 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client) {
 
   const fingerprint = createHash("sha256").update(JSON.stringify(orders.filter((o) => o.state === "ready")
     .sort((a, b) => a.externalOrderId.localeCompare(b.externalOrderId))
-    .map((o) => [o.externalOrderId, o.lines.map((l) => [l.row!.date, l.code, l.alias!.productId, l.alias!.offerId, l.alias!.packQty, l.row!.qty, l.row!.unitPrice, l.row!.fee, l.row!.shipping, l.row!.tax, l.cost])]))).digest("hex");
+    .map((o) => [o.externalOrderId, o.lines.map((l) => [l.row!.date, l.code, l.alias!.productId, l.alias!.offerId, l.alias!.packQty, l.row!.qty, l.row!.unitPrice, l.row!.fee, l.row!.shipping, l.row!.tax, l.cost, l.todayCost])]))).digest("hex");
 
   const issues: RowIssue[] = lines.map((l): RowIssue => {
     const base = { rowNumber: l.rowNumber, payload: l.payload };
@@ -142,7 +143,11 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client) {
   const counts: PreviewResult["counts"] = { rows: rawRows.length, ok: issues.filter((i) => i.status === "ok").length, warnings: issues.filter((i) => i.status === "warning").length,
     errors: issues.filter((i) => i.status === "error").length, ordersNew: orders.filter((o) => o.state === "ready").length,
     ordersDuplicated: orders.filter((o) => o.state === "duplicated").length, itemsWithoutCost: issues.filter((i) => i.status === "warning").length };
-  return { lines, orders, issues, counts, fingerprint,
+  // custo das vendas antigas: itens que entrariam sem custo na data mas têm custo hoje; e produtos sem custo nenhum (a prévia diz quais)
+  const readyLines = orders.filter((o) => o.state === "ready").flatMap((o) => o.lines);
+  const oldCostItems = readyLines.filter((l) => l.cost === null && l.todayCost !== null).length;
+  const noCostProducts = [...new Set(lines.filter((l) => l.alias?.state === "resolved" && l.cost === null && l.todayCost === null).map((l) => l.alias!.productName!))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { lines, orders, issues, counts, fingerprint, oldCostItems, noCostProducts,
     summaryOrders: orders.map((o) => ({ externalOrderId: o.externalOrderId, lines: o.lines.length, grossCents: o.grossCents, duplicated: o.state === "duplicated" })) };
 }
 
@@ -206,7 +211,8 @@ export async function getSalesPreview(user: SessionUser, importId: string) {
   const of = (s: OrderState) => ev.orders.filter((o) => o.state === s).length;
   return {
     fingerprint: ev.fingerprint,
-    counts: { ready: of("ready"), needsLink: of("link"), invalid: of("invalid"), duplicated: of("duplicated"), excluded: excluded.length },
+    counts: { ready: of("ready"), needsLink: of("link"), invalid: of("invalid"), duplicated: of("duplicated"), excluded: excluded.length, oldCostItems: ev.oldCostItems },
+    noCostProducts: ev.noCostProducts,
     groups: [...groups.values()].map(({ keys, ...g }) => ({ ...g, orders: keys.size }))
       .sort((a, b) => Number(a.state === "resolved") - Number(b.state === "resolved") || b.orders - a.orders),
     invalid: ev.issues.filter((i) => i.status === "error" && i.field !== "sku"),
@@ -258,15 +264,17 @@ export type ApplyResult = { importId: string; created: { channelOrders: string[]
 /**
  * APLICAÇÃO: só depois da prévia. Cria `channel_orders` + `channel_order_items` em UMA transação, recalculando TUDO do banco.
  * `seen` = a impressão digital da prévia que o dono viu (sem ela, vale a da geração da prévia): mudou → nada é gravado.
+ * `oldCost: "today"` (escolha do dono na prévia): item sem custo na data da venda usa o custo de HOJE, marcado como estimado; sem a
+ * escolha, fica NULL (desconhecido). Nenhuma vigência de custo é criada ou alterada.
  * Pedido já existente é pulado (idempotência); pedido com qualquer linha sem vínculo ou inválida é pulado inteiro
  * (nunca meio pedido). Nada de produto, custo, estoque ou anúncio é criado aqui.
  */
-export async function applyMercadoLivreSales(user: SessionUser, importId: string, opts: { seen?: string } = {}): Promise<ApplyResult> {
+export async function applyMercadoLivreSales(user: SessionUser, importId: string, opts: { seen?: string; oldCost?: "today" | "none" } = {}): Promise<ApplyResult> {
   requirePermission(user, "integrations.write");
   await openImport(importId);
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
   const created: string[] = []; const duplicated: string[] = []; const withErrors: string[] = []; let itemsCreated = 0;
-  let counts!: PreviewResult["counts"];
+  let counts!: PreviewResult["counts"]; let estimatedItems = 0;
 
   await db.$transaction(async (tx) => {
     // uma aplicação de vendas por vez (duas prévias do mesmo arquivo; números diferentes da mesma venda não têm índice único)
@@ -291,8 +299,10 @@ export async function applyMercadoLivreSales(user: SessionUser, importId: string
         unitPriceCents: fromDecimal(l.row!.unitPrice), marketplaceFeeCents: fromDecimal(l.row!.fee ?? 0),
         shippingCostCents: fromDecimal(l.row!.shipping ?? 0),   // pode ser negativo
         taxCents: fromDecimal(l.row!.tax ?? 0),
-        unitCostSnapshotCents: l.cost,                          // NULL quando não há custo: nunca zero
+        unitCostSnapshotCents: l.cost ?? (opts.oldCost === "today" ? l.todayCost : null),   // NULL quando não há custo: nunca zero
+        costEstimated: l.cost === null && opts.oldCost === "today" && l.todayCost !== null,
       }));
+      estimatedItems += items.filter((i) => i.costEstimated).length;
       await tx.channelOrder.create({ data: {
         channelId: channel.id, externalOrderId: o.externalOrderId, orderedAt: new Date(`${o.date}T12:00:00-03:00`), importedFrom: "spreadsheet", importId,
         grossCents: items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0),
@@ -307,7 +317,7 @@ export async function applyMercadoLivreSales(user: SessionUser, importId: string
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 60_000 });
 
   await audit({ actorType: "user", actorId: user.id, action: "import.applied", entityType: "import", entityId: importId,
-    after: { kind: "ml_sales", created: created.length, items: itemsCreated, duplicated: duplicated.length, withErrors: withErrors.length } });
+    after: { kind: "ml_sales", created: created.length, items: itemsCreated, duplicated: duplicated.length, withErrors: withErrors.length, estimatedCostItems: estimatedItems } });
   return { importId, created: { channelOrders: created, items: itemsCreated }, skipped: { duplicated, withErrors }, counts };
 }
 

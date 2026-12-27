@@ -88,7 +88,9 @@ export const METRICS = ["faturamento", "pedidos", "itens", "ticket", "lucro", "m
 export type Metric = (typeof METRICS)[number];
 export const METRIC_LABEL: Record<Metric, string> = { faturamento: "Faturamento", pedidos: "Pedidos", itens: "Itens vendidos", ticket: "Ticket médio", lucro: "Lucro", margem: "Margem" };
 
-type Totals = { revenueCents: number; costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; marginRatio: number | null; orders: number; items: number; ticketCents: number | null; missingCostLines: number };
+type Totals = { revenueCents: number; costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; marginRatio: number | null; orders: number; items: number; ticketCents: number | null; missingCostLines: number;
+  /** R-229: linhas de venda importada com o custo de hoje — o lucro é estimado. */
+  estimatedCostLines: number };
 
 /** Totais do período (fonte única: v_sale_lines_profit). Exportado para a Visão Geral 26A.3 (mesma conta dos cards). */
 export async function periodTotals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> { return totals(r, canal, produto, categoria); }
@@ -103,14 +105,15 @@ async function totals(r: Range, canal: string, produto?: string, categoria?: str
   const [row] = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(quantity),0) AS items, COALESCE(SUM(${c.revenue}),0) AS revenue,
            SUM(cost_cents) AS cost, COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fees, COALESCE(SUM(${c.shipping}),0) AS shipping,
-           COALESCE(SUM(tax_cents),0) AS tax, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing
+           COALESCE(SUM(tax_cents),0) AS tax, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+           COUNT(*) FILTER (WHERE order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated_cost
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(canal)} AND ${productSql(produto, categoria)}`;
   const revenue = n(row?.revenue); const missing = n(row?.missing); const orders = n(row?.orders);
   const cost = missing > 0 ? null : n(row?.cost);
   const fees = Math.round(n(row?.fees)); const shipping = Math.round(n(row?.shipping)); const tax = Math.round(n(row?.tax));
   const profit = cost === null ? null : Math.round(revenue - cost - fees - shipping - tax);
   return { revenueCents: revenue, costCents: cost, feesCents: fees, shippingCostCents: shipping, taxCents: tax, profitCents: profit,
-    marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, orders, items: n(row?.items), ticketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing };
+    marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, orders, items: n(row?.items), ticketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing, estimatedCostLines: n(row?.estimated_cost) };
 }
 
 export function metricValue(t: Totals, m: Metric): number | null {

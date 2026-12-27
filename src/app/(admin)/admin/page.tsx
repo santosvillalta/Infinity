@@ -130,7 +130,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <KpiLink accent="var(--ad-c-revenue)" href={d("faturamento")} label="Faturamento" value={money(k.current.revenueCents)} hint={plural(k.current.items, "item vendido", "itens vendidos")}><Delta cur={k.current.revenueCents} prev={k.previous.revenueCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-orders)" href={d("pedidos")} label="Pedidos" value={String(k.current.orders)} hint="Pedidos distintos (todos os canais do filtro)"><Delta cur={k.current.orders} prev={k.previous.orders} /></KpiLink>
         <KpiLink accent="var(--ad-c-ticket)" href={d("ticket")} label="Ticket médio" value={money(k.current.ticketCents)} hint="Faturamento ÷ pedidos"><Delta cur={k.current.ticketCents} prev={k.previous.ticketCents} /></KpiLink>
-        <KpiLink accent="var(--ad-c-profit)" href={d("lucro")} label="Lucro" value={money(k.current.profitCents)}
+        <KpiLink accent="var(--ad-c-profit)" href={d("lucro")} label={k.current.estimatedCostLines > 0 ? "Lucro (estimado)" : "Lucro"} value={money(k.current.profitCents)}
           hint={k.current.profitCents === null ? `Indisponível: ${plural(k.current.missingCostLines, "venda", "vendas")} sem custo cadastrado` : `Margem ${pct(k.current.marginRatio)}`}>
           <Delta cur={k.current.profitCents} prev={k.previous.profitCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-conv)" href={`/admin/analytics${qs(f)}`} label="Conversão do site" value={convCur == null ? "—" : pct(convCur)} hint={c?.funnel ? `${plural(c.funnel.steps[0].sessions, "sessão", "sessões")} com visita${c.funnel.lowSample ? " · amostra pequena" : ""}` : "Só loja própria"} />

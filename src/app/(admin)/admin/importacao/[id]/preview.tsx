@@ -61,6 +61,15 @@ export function SalesPreview({ importId, preview, products }: { importId: string
     <Section title="Confirmar importação">
       <form action={applyAction} className="grid gap-3">
         <input type="hidden" name="importId" value={importId} /><input type="hidden" name="seen" value={preview.fingerprint} />
+        {counts.oldCostItems > 0 && <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-semibold">Custo das vendas antigas</legend>
+          <p className="text-sm text-ad-muted">{counts.oldCostItems} {counts.oldCostItems === 1 ? "item foi vendido" : "itens foram vendidos"} antes de você cadastrar o custo.</p>
+          {[["hoje", "Usar o custo de hoje", "O lucro aparece com a marca \"estimado\"."], ["nenhum", "Deixar sem custo", "O lucro dessas vendas fica como \"desconhecido\"."]].map(([v, t, d]) =>
+            <label key={v} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-ad-line-strong p-3 text-sm has-[:checked]:border-ad-ink">
+              <input type="radio" name="custoAntigo" value={v} defaultChecked={v === "hoje"} className="mt-1 h-4 w-4" />
+              <span>{t}<span className="block text-ad-muted">{d}</span></span></label>)}
+        </fieldset>}
+        {preview.noCostProducts.length > 0 && <Alert kind="warn">Sem custo cadastrado: {preview.noCostProducts.join(", ")}. O lucro dessas vendas fica como &quot;desconhecido&quot; até você cadastrar o custo em Custos (antes de importar).</Alert>}
         {counts.needsLink > 0 && <Alert kind="warn">{sales(counts.needsLink)} {counts.needsLink === 1 ? "fica" : "ficam"} de fora enquanto o código não for ligado. Ligue antes de importar, ou envie o mesmo arquivo depois: o que já entrou não duplica.</Alert>}
         <ImpactPanel action="import.apply" />
         <button className={`${btn} min-h-11 w-full justify-self-start md:w-auto`} disabled={counts.ready === 0}>Importar {sales(counts.ready)}</button>
