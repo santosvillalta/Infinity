@@ -11,7 +11,9 @@ import { DomainError, ValidationError } from "@/lib/errors";
 import type { ExcludedSale, SalesRow } from "./imports.service";
 import { collapseSpaces } from "./ml-sales-rules";
 
-const LIMITS = { uncompressedBytes: 30 * 1024 * 1024, entries: 500, rows: 5000, packItems: 26 };
+const LIMITS = { uncompressedBytes: 30 * 1024 * 1024, entries: 500, rows: 5000, packItems: 26, cell: 1000, letters: 3_000_000 };
+/** Só estas colunas são decodificadas (venda, data, situação, valores, SKU, título, variação e preço). */
+const USED = new Set([0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 23, 24, 25]);
 const COLUMNS = 27;
 const notReport = () => new ValidationError("Este arquivo não é o relatório de vendas do Mercado Livre (Excel). Baixe o relatório de vendas e envie sem editar.", "file");
 const tooBig = () => new ValidationError("Arquivo grande demais depois de aberto. Exporte um período menor.", "file");
@@ -71,9 +73,16 @@ const decode = (s: string) => s.replace(/&(lt|gt|quot|apos|amp|#\d{1,7}|#x[0-9a-
   return code <= 0x10ffff ? String.fromCodePoint(code) : m;
 });
 const textOf = (xml: string) => decode([...elements(xml, "t")].map((t) => t.body).join(""));
+/** r263 M-1: muitas linhas podem apontar para o MESMO texto gigante; o teto vale antes de qualquer trabalho sobre ele. */
+const capped = (xml: string, read: (x: string) => string) => {
+  if (xml.length > LIMITS.cell * 12) throw tooBig();                               // 12× cobre a marcação e as entidades
+  const text = read(xml);
+  if (text.length > LIMITS.cell) throw tooBig();
+  return text;
+};
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
 
-/** A primeira aba como texto, só as colunas 0..26. */
+/** A primeira aba como texto: colunas 0..26, decodificadas só as usadas. */
 function readRows(buf: Buffer): string[][] {
   const parts = unzip(buf, ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]);
   const sheet = parts.get("xl/worksheets/sheet1.xml");
@@ -86,17 +95,22 @@ function readRows(buf: Buffer): string[][] {
     for (const c of elements(row.body, "c")) {
       const letters = /^[A-Z]{1,3}/.exec(attr(c.attrs, "r") ?? "")?.[0];
       position = letters ? [...letters].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1 : position + 1;
-      if (position >= COLUMNS) continue;                                              // comprador e endereço: nem são lidos
+      if (!USED.has(position)) continue;                                              // comprador e endereço: nem são lidos
       const type = attr(c.attrs, "t");
       const value = [...elements(c.body, "v")][0]?.body ?? "";
       if (type === "s") { if (value) { const shared = Number(value); needed.add(shared); cells[position] = { shared }; } }
-      else cells[position] = type === "inlineStr" ? textOf(c.body) : decode(value);
+      else cells[position] = type === "inlineStr" ? capped(c.body, textOf) : capped(value, decode);
     }
     rows.push(cells);
   }
   const strings = new Map<number, string>(); let index = 0;
-  for (const si of elements(parts.get("xl/sharedStrings.xml") ?? "", "si")) { if (needed.has(index)) strings.set(index, textOf(si.body)); index++; }
-  return rows.map((r) => r.map((v) => (typeof v === "string" ? v : strings.get(v.shared) ?? "").trim()));
+  for (const si of elements(parts.get("xl/sharedStrings.xml") ?? "", "si")) { if (needed.has(index)) strings.set(index, capped(si.body, textOf)); index++; }
+  let letters = 0;                                                                   // cada CITAÇÃO conta: é o que o resto do código percorre
+  return rows.map((r) => r.map((v) => {
+    const text = typeof v === "string" ? v : strings.get(v.shared) ?? "";
+    if ((letters += text.length) > LIMITS.letters) throw tooBig();
+    return text.trim();
+  }));
 }
 
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];

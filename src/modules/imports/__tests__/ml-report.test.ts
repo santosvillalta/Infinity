@@ -100,8 +100,22 @@ describe("arquivo ruim ou malicioso", () => {
     for (const ruim of [indiceFora, contagemMaior]) expect(() => parseMlReport(ruim)).toThrow(/não é o relatório/);
   });
   it("texto de situação enorme não vai inteiro para o banco", () => {
-    const r = parseMlReport(relatorio([...vendas, { numero: "2000000000000999", estado: "Cancelada ".repeat(400), titulo: "Peça A" }]));
+    const r = parseMlReport(relatorio([...vendas, { numero: "2000000000000999", estado: "Cancelada ".repeat(90), titulo: "Peça A" }]));
     expect(r.excluded.find((x) => x.sale === "2000000000000999")!.reason.length).toBeLessThanOrEqual(200);
+  });
+  it("título gigante repetido em muitas linhas (21 KB que travavam a loja): recusa rápido", () => {
+    // UM texto compartilhado de 8 MB, referenciado por 40 linhas (o gerador comum repetiria o texto)
+    const rows = Array.from({ length: 40 }, (_, i) => `<row r="${i + 7}"><c r="A${i + 7}"><v>${2000000000200000 + i}</v></c><c r="B${i + 7}" t="s"><v>1</v></c><c r="C${i + 7}" t="s"><v>2</v></c><c r="G${i + 7}"><v>1</v></c><c r="H${i + 7}"><v>10</v></c><c r="R${i + 7}"><v>10</v></c><c r="X${i + 7}" t="s"><v>0</v></c><c r="Z${i + 7}"><v>10</v></c></row>`).join("");
+    const arquivo = zip({ "xl/worksheets/sheet1.xml": `<worksheet><sheetData>${rows}</sheetData></worksheet>`,
+      "xl/sharedStrings.xml": `<sst><si><t>${"P ".repeat(4_000_000)}</t></si><si><t>10 de outubro de 2026 10:00 hs.</t></si><si><t>Entregue</t></si></sst>` });
+    expect(arquivo.length).toBeLessThan(100_000);
+    const antes = Date.now();
+    expect(() => parseMlReport(arquivo)).toThrow(/grande demais/);
+    expect(Date.now() - antes).toBeLessThan(3_000);
+  });
+  it("texto demais somando todas as células: recusa", () => {
+    const linhas = Array.from({ length: 3000 }, (_, i) => ({ numero: String(2000000000300000 + i), estado: "x".repeat(990), titulo: "y".repeat(990) }));
+    expect(() => parseMlReport(relatorio(linhas))).toThrow(/grande demais/);
   });
   it("linhas demais", () => {
     expect(() => parseMlReport(relatorio(Array.from({ length: 5001 }, (_, i) => ({ numero: String(2000000000100000 + i), estado: "x" }))))).toThrow(/linhas/);

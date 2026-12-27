@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { ValidationError } from "@/lib/errors";
+import { requirePermission } from "@/modules/auth/rbac";
 import { revalidateStore } from "@/lib/store-revalidate";
 import { CSV_LIMITS } from "@/lib/csv";
 import { previewMercadoLivreSales, applyMercadoLivreSales, rollbackImport, parseSalesCsv, linkSalesCode } from "@/modules/imports/imports.service";
@@ -12,6 +13,7 @@ import { parseMlReport } from "@/modules/imports/ml-report";
 export async function previewAction(fd: FormData) {
   let importId = "";
   const r = await runAdminAction(async (u) => {
+    requirePermission(u, "integrations.write");                        // r263 M-1: antes de abrir o arquivo
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new ValidationError("Selecione o relatório de vendas (Excel) ou um arquivo CSV.", "file");
     // R-144 (2): o Next recusa corpo acima de 1 MB antes desta action (limite padrão das server actions) — a mensagem diz o limite real
