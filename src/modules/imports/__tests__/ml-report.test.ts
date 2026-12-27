@@ -10,12 +10,12 @@ describe("identificador da linha", () => {
     expect(identifyCode("", "Pixel  P3.9   Indoor")).toEqual({ code: "Pixel P3.9 Indoor", reason: "sem-codigo" });
   });
   it.each([
-    ["P3.9", "PCB P2.9 para manutenção"], ["P3,9", "Módulo P10"], ["P3.9 INDOOR PIXEL", "Pixel P3.9 Outdoor"],
+    ["P3.9", "PCB P2.9 para manutenção"], ["P3,9", "Módulo P10"], ["P3.9 INDOOR PIXEL", "Pixel P3.9 Outdoor"], ["PIX-P39-IN", "Pixel P2.9 Indoor"], ["P10", "Módulo P1.0"],
   ])("SKU %s contradiz o título %s: vale o título", (sku, titulo) => {
     expect(identifyCode(sku, titulo)).toEqual({ code: titulo, reason: "nao-combina" });
   });
   it.each([
-    ["P3.9", "PCB P3,9"], ["P3.9", "Placa sem passo no nome"], ["MRV412", "Placa P2.9"], ["P3.9 INDOOR", "Pixel P3.9 Indoor/Outdoor"], ["HUB75-P5", "Cabo P5 e P10"],
+    ["P3.9", "PCB P3,9"], ["P3.9", "Placa sem passo no nome"], ["MRV412", "Placa P2.9"], ["P3.9 INDOOR", "Pixel P3.9 Indoor/Outdoor"], ["HUB75-P5", "Cabo P5 e P10"], ["PIX-P39-IN", "100 Pixels Led P3.9 Indoor"], ["PIX-P39-OUT", "Pixel LED P3,9 Outdoor"], ["P39", "Pixel P3.91"], ["MOD-P29", "Módulo P2.97"], ["P2.0", "Módulo P2"],
   ])("SKU %s não contradiz %s", (sku, titulo) => expect(identifyCode(sku, titulo).reason).toBeNull());
 });
 

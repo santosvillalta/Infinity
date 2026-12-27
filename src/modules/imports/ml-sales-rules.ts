@@ -5,7 +5,9 @@
  */
 export const collapseSpaces = (s: string) => s.replace(/\s+/g, " ").trim();
 
-const pitches = (s: string) => new Set([...s.toUpperCase().matchAll(/\bP ?(\d{1,2}(?:[.,]\d{1,2})?)(?!\d)/g)].map((m) => Number(m[1].replace(",", "."))));
+/** Passo do painel em dígitos: "P3.9", "P3,91" e o "P39" dos códigos são "39"; "P2" e "P2.0" são "2"; "P10" é "10". */
+const pitches = (s: string) => new Set([...s.toUpperCase().matchAll(/\bP ?(\d{1,2})(?:[.,](\d{1,2}))?(?!\d)/g)]
+  .map((m) => m[1] + (m[2] && Number(m[2]) > 0 ? m[2][0] : "")));
 /** "indoor", "outdoor" ou null (nenhum dos dois, ou os dois: "Indoor/outdoor" não contradiz nada). */
 const place = (s: string) => {
   const i = /\b(indoor|interno)\b/i.test(s), o = /\b(outdoor|externo)\b/i.test(s);
