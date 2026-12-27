@@ -710,5 +710,6 @@ Pendente naquele momento (fechado depois — ver 11w): demais itens da especific
 
 - 17/09/2026 (tarde) — Reconciliação final (R1: 10 produtos sem custo, não 9; R2: índices parciais em `channel_prices`; R3: enums só no Prisma; R4: regressão financeira por fixture; R5: reserva com `FOR UPDATE`; R6–R8). Etapas 1–2 implementadas.
 - 17/09/2026 — v1 dos docs (análise das planilhas, arquitetura, banco). Substituída pela v2 após o briefing oficial e a tabela do catálogo ML: produto/oferta/anúncio, bundles, papéis, estoque com reserva, ticket por pedido, SKUs revistos (`RCV-DH` → `RCV-DH7508`; `PIX-P39-100/1000` → ofertas de `PIX-P39-OUT`).
+- 27/12, Arq 56: R-227, entrega A — a lista de produtos do painel deixa de mostrar arquivados (aba própria, `?status=archived`); `restoreArchivedProduct` devolve só como rascunho.
 - 27/12, Arq 56: R-224 PR B, tela "Guias" do painel (`/admin/guias`, editor por blocos, prévia, textos, publicar com o código do aplicativo); sem migration; em rascunho, sem merge. O #264 (R-228) já estava na `main` (`faf59139`).
 - 27/12, coordenação: instalado `faf59139` (#261 a #264, 2 migrations) às 07h41, com o "sim" do dono; produção anterior `603da42a`.

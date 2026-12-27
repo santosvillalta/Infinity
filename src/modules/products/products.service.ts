@@ -219,6 +219,21 @@ export async function archiveProduct(user: Actor, id: string) {
   return setProductStatus(user, id, ProductStatus.archived);
 }
 
+/**
+ * R-227: "Voltar para a lista". Só sai de ARQUIVADO e sempre para RASCUNHO (nunca publica). A condição está no próprio UPDATE:
+ * clique repetido ou tela velha não mexe em produto que já saiu do arquivo (não despublica o que alguém publicou depois).
+ */
+export async function restoreArchivedProduct(user: Actor, id: string) {
+  requirePermission(user, "products.write");
+  return db.$transaction(async (tx) => {
+    const r = await tx.product.updateMany({ where: { id, deletedAt: null, status: ProductStatus.archived }, data: { status: ProductStatus.draft } });
+    if (r.count === 0) return false;
+    await audit({ ...actorCtx(user), action: "product.status.changed", entityType: "product", entityId: id,
+      before: { status: ProductStatus.archived }, after: { status: ProductStatus.draft } }, tx);
+    return true;
+  });
+}
+
 export async function addOffer(user: Actor, productId: string, raw: unknown) {
   requirePermission(user, "products.write");
   const input: OfferInput = offerInputSchema.parse(raw);

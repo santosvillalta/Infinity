@@ -335,6 +335,9 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 27/12, Arq 56: R-229, importação de vendas do ML pelo Excel (migration `20261227120000_ml_import_cost_estimated`); PR em rascunho, sem merge; o PR também corrige o R-163 (vale quando for mesclado).
 - 27/12, Arq 56: correções da revisão r263 no #263 — ligação por tamanho de pacote, teto no leitor do Excel, aviso de devolvidas, marca "estimado" nas demais telas, volta ensaiada.
 - 27/12, Arq 43: R-228, página Manutenção mais curta no celular (ordem nova, blocos recolhidos só no celular, "Antes e depois" com o cartão pequeno), mais B-1/B-2/B-3/N-1/N-3/N-5 da r262; em rascunho, sem migration, sem merge.
+- 27/12, Arq 56: #263 na `main` (`bf66f389`). R-227, entrega A: aba "Arquivados (N)" em Produtos com "Voltar para a lista" (sem migration, PR em rascunho); excluir produto só em análise.
+- 27/12, Arq 56: #265 — r265 (abas de Arquivados nas cores do painel; a mensagem segue quando a página muda) e o CI `52087948515` (link-style); `main` `faf59139` trazida.
 - 27/12, Arq 56: PR B da R-224 (tela "Guias" do painel) em rascunho, partindo de `bf66f389` e com a `main` `faf59139` (#264) trazida antes do push; sem migration.
 - 27/12: produção `603da42a` → `faf59139` (07h41; 69 migrations, 0 pendentes; 3 guias em rascunho; dump antes feito).
 - 27/12, Arq 56: r266 (#266) não aprovou `aa108e62` por 1 média (texto perdido quando a internet cai); corrigidas M-1 e B-1 a B-4, e as linhas de R-225, R-226, R-228 e R-229 (no ar em `faf59139`).
+- 27/12, Arq 56: dono aprovou as fotos (Arquivados e Guias); #265 na `main` (`e31de5e9`); r266b do #266 acertada (B-5, B-6, N-6) e a `main` trazida.
