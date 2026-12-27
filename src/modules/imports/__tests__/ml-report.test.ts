@@ -1,0 +1,83 @@
+/** R-229 — regras puras da planilha do Mercado Livre e leitura do `.xlsx` (arquivo inventado, nunca o do dono). */
+import { describe, expect, it } from "vitest";
+import { identifyCode } from "../ml-sales-rules";
+import { parseMlReport } from "../ml-report";
+import { COMPRADOR, relatorio, xlsx, zip, type Venda } from "./xlsx-inventado";
+
+describe("identificador da linha", () => {
+  it("usa o SKU; sem SKU, o título com os espaços arrumados", () => {
+    expect(identifyCode(" 8806096037775 ", "Kit 100 pixel P3.9")).toEqual({ code: "8806096037775", reason: null });
+    expect(identifyCode("", "Pixel  P3.9   Indoor")).toEqual({ code: "Pixel P3.9 Indoor", reason: "sem-codigo" });
+  });
+  it.each([
+    ["P3.9", "PCB P2.9 para manutenção"], ["P3,9", "Módulo P10"], ["P3.9 INDOOR PIXEL", "Pixel P3.9 Outdoor"],
+  ])("SKU %s contradiz o título %s: vale o título", (sku, titulo) => {
+    expect(identifyCode(sku, titulo)).toEqual({ code: titulo, reason: "nao-combina" });
+  });
+  it.each([
+    ["P3.9", "PCB P3,9"], ["P3.9", "Placa sem passo no nome"], ["MRV412", "Placa P2.9"], ["P3.9 INDOOR", "Pixel P3.9 Indoor/Outdoor"], ["HUB75-P5", "Cabo P5 e P10"],
+  ])("SKU %s não contradiz %s", (sku, titulo) => expect(identifyCode(sku, titulo).reason).toBeNull());
+});
+
+const vendas: Venda[] = [
+  { numero: "2000000000000101", unidades: 1, receita: 100, tarifa: 16, envioPago: 20, total: 64, sku: "AAA", titulo: "Peça A", preco: 100 },
+  // pacote de 2: a linha-mãe tem os totais; frete recebido do comprador (10) abate o frete pago (30)
+  { numero: "2000000000000200", estado: "Pacote de 2 produtos", receita: 300, tarifa: 45, envioRecebido: 10, envioPago: 30, total: 235 },
+  { numero: "2000000000000201", unidades: 2, sku: "AAA", titulo: "Peça A", preco: 50 },
+  { numero: "2000000000000202", unidades: 1, sku: "", titulo: "Pixel  sem   código P3.9", preco: 200 },
+  // bônus reduz a tarifa
+  { numero: "2000000000000102", unidades: 1, receita: 100, tarifa: 16, bonus: 5, total: 89, sku: "P3.9", titulo: "PCB P2.9", preco: 100 },
+  { numero: "2000000000000103", estado: "Cancelada pelo comprador", unidades: 1, receita: 100, sku: "AAA", titulo: "Peça A", preco: 100 },
+  { numero: "2000000000000104", estado: "Devolução finalizada com reembolso para o comprador", unidades: 1, sku: "AAA", titulo: "Peça A", preco: 10 },
+  { numero: "2000000000000105", estado: "Mediação em andamento", unidades: 1, sku: "AAA", titulo: "Peça A", preco: 10 },
+  { numero: "2000000000000106", estado: "A caminho", unidades: 1, sku: "AAA", titulo: "Peça A", preco: 10 },
+  { numero: "2000000000000107", unidades: 1, receita: 10, reembolso: -10, total: 0, sku: "AAA", titulo: "Peça A", preco: 10 },
+  { numero: "2000000000000108", unidades: 1, receita: 100, tarifa: 16, total: 99, sku: "AAA", titulo: "Peça A", preco: 100 },
+];
+
+describe("leitura do relatório .xlsx", () => {
+  const r = parseMlReport(relatorio(vendas));
+  it("pacote vira -A/-B com o número do pedido, rateio pelo preço e resto na última linha", () => {
+    const pacote = r.rows.filter((x) => x.line.startsWith("2000000000000200"));
+    expect(pacote.map((x) => x.line)).toEqual(["2000000000000200-A", "2000000000000200-B"]);
+    expect(pacote.map((x) => x.ref)).toEqual(["2000000000000201", "2000000000000202"]);
+    expect(pacote.map((x) => x.fee)).toEqual([15, 30]);
+    expect(pacote.map((x) => x.shipping)).toEqual([6.67, 13.33]);
+    expect(pacote[1]).toMatchObject({ sku: "", title: "Pixel sem código P3.9", date: "2026-10-10", qty: 1, unitPrice: 200 });
+  });
+  it("a soma do que entra é igual ao Total do relatório", () => {
+    const soma = r.rows.reduce((s, x) => s + Math.round(Number(x.unitPrice) * 100) * Number(x.qty) - Math.round(Number(x.fee) * 100) - Math.round(Number(x.shipping) * 100), 0);
+    expect(soma).toBe(6400 + 23500 + 8900);
+  });
+  it("fica de fora, com motivo: cancelada, devolvida, mediação, por entregar, reembolso e conta que não fecha", () => {
+    expect(r.excluded.map((x) => [x.sale, x.group])).toEqual([
+      ["2000000000000103", "cancelada"], ["2000000000000104", "cancelada"], ["2000000000000105", "mediacao"],
+      ["2000000000000106", "pendente"], ["2000000000000107", "cancelada"], ["2000000000000108", "conta"],
+    ]);
+    expect(r.excluded[5].reason).toMatch(/não fecha/);
+    expect(r.sales).toBe(9);
+  });
+  it("nunca devolve dado do comprador (colunas 27 em diante)", () => {
+    expect(JSON.stringify(r)).not.toContain(COMPRADOR);
+  });
+});
+
+describe("arquivo ruim ou malicioso", () => {
+  it("não é Excel", () => expect(() => parseMlReport(Buffer.from("date;line;sku"))).toThrow(/Excel/));
+  it("bomba de compressão: recusa sem descompactar além do teto", () => {
+    const bomba = zip({ "xl/worksheets/sheet1.xml": Buffer.alloc(40 * 1024 * 1024, 65), "xl/sharedStrings.xml": "<sst/>" });
+    expect(bomba.length).toBeLessThan(1024 * 1024);
+    expect(() => parseMlReport(bomba)).toThrow(/grande demais/);
+  });
+  it("XML com DOCTYPE é recusado", () => {
+    const x = zip({ "xl/worksheets/sheet1.xml": `<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet/>`, "xl/sharedStrings.xml": "<sst/>" });
+    expect(() => parseMlReport(x)).toThrow(/não é o relatório/);
+  });
+  it("planilha de outro formato (sem nenhuma venda) e formato trocado (a conta não fecha) são recusados", () => {
+    expect(() => parseMlReport(xlsx([["nome", "preco"], ["a", 1]]))).toThrow(/não é o relatório/);
+    expect(() => parseMlReport(relatorio([{ numero: "2000000000000109", unidades: 1, receita: 100, total: 1, sku: "A", preco: 100 }]))).toThrow(/não é o relatório/);
+  });
+  it("linhas demais", () => {
+    expect(() => parseMlReport(relatorio(Array.from({ length: 5001 }, (_, i) => ({ numero: String(2000000000100000 + i), estado: "x" }))))).toThrow(/linhas/);
+  });
+});

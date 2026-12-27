@@ -1,0 +1,50 @@
+# Importar vendas do Mercado Livre sem trabalho manual (R-229)
+
+Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Manutenção"; "sim, aprovo as fotos e o desenho da importação"). **Alto risco: dinheiro nos relatórios.** Este documento foi escrito **antes do código**.
+
+## 1. Problemas
+1. A tela só aceita um CSV próprio; o relatório do Mercado Livre é `.xlsx`.
+2. Um identificador "a confirmar" não tem botão de confirmar, e o vínculo criado pela tela não escolhe a **opção de venda**: o pacote fica com 1 unidade. Em produto com custo por pixel, um kit de 1.000 fica com custo de 1 pixel → **lucro falso**.
+3. Venda anterior ao primeiro custo cadastrado fica sem custo para sempre.
+4. A planilha identifica a venda pelo número do **pacote**; a API, pelo número do **pedido** → a mesma venda pode entrar duas vezes (R-163).
+5. Achado no código: ao aplicar, o produto vinha da prévia gravada e a opção de venda vinha do vínculo **atual** — mudar o vínculo entre as duas telas gravava produto de um e pacote de outro.
+
+## 2. O que muda
+| Parte | Mudança |
+|---|---|
+| Prévia | Recalculada no servidor a cada abertura e **de novo ao aplicar**. Se o resultado mudou desde o que o dono viu (vínculo, custo, venda já registrada), a importação é recusada e a tela mostra a prévia nova |
+| Identificador | SKU; sem SKU, o título do anúncio. **SKU que contradiz o título** (passo `P2.9`×`P3.9`, ou indoor×outdoor) vale como o título: o vínculo do SKU não é usado nem alterado |
+| Ligar ao produto | Na própria prévia: produto **e opção de venda**, botão "Confirmar". Só por escolha humana; nunca por título parecido. Mexe só no identificador (`product_aliases`): nunca em custo, preço ou estoque |
+| Custo antigo | Escolha explícita: "usar o custo de hoje" (marca **estimado** no item) ou "deixar sem custo". Nenhuma vigência de custo é criada ou alterada. Produto sem custo nenhum continua desconhecido, com o nome na prévia |
+| Duplicidade | Uma venda é "já importada" se o número dela **ou o outro número conhecido** (pacote ↔ pedido: pela planilha, pela leitura antiga da API ou pelo espelho `marketplace_orders`) já está no Financeiro. Aplicações são serializadas no banco |
+| Excel | O `.xlsx` do relatório é lido direto, só as 27 primeiras colunas (nada de comprador, documento ou endereço); o arquivo não é guardado |
+| Relatórios | Financeiro mostra "estimado" quando há custo de hoje no período |
+
+**Banco:** uma coluna nova, `channel_order_items.cost_estimated boolean NOT NULL DEFAULT false` (migration aditiva com `.down.sql`). Nenhuma view é recriada.
+
+## 3. Impacto
+- Só o Administrador (`integrations.write`); ligar produto exige também `products.write`.
+- Não mexe em estoque, preço, custo cadastrado, anúncio, feed nem no Mercado Livre.
+- Faturamento, custo, tarifa e lucro passam a incluir o que for importado (como hoje). Vendas já importadas antes não mudam.
+- Painéis que somam custo sem mostrar a marca "estimado" (análise de promoção, Insights, IA) continuam somando o valor gravado. Fica anotado como limitação.
+
+## 4. Cenários de falha
+| Cenário | Comportamento |
+|---|---|
+| Dois cliques em "Importar" | A segunda espera a primeira e vê "já aplicada" |
+| Duas prévias do mesmo arquivo aplicadas juntas | Serializadas; a segunda vê as vendas já registradas e é recusada por prévia desatualizada |
+| Arquivo reenviado | Vendas já importadas são puladas |
+| Vínculo ou custo mudou depois da prévia | Recusa com aviso; nada é gravado |
+| Falha no meio da gravação | Uma transação só: entra tudo ou nada |
+| Venda com linha sem vínculo | A venda inteira fica de fora (nunca meia venda) |
+| Cancelada, devolvida, reembolsada, em mediação, não entregue | Fora, com o motivo na prévia |
+| Conta da venda não fecha com o "Total" do relatório | Fora, com o motivo. Se a maioria não fecha, o arquivo é recusado (formato desconhecido) |
+| Arquivo malicioso (bomba de compressão, XML com DOCTYPE, linhas demais) | Recusado por limite, sem descompactar além do teto |
+| Arquivo acima de 1 MB | Recusado |
+
+## 5. Volta (rollback)
+1. **Uma importação:** botão "Desfazer esta importação" (remove as vendas e itens dela; a marca "estimado" vai junto). Os vínculos confirmados ficam: são cadastro, e se desfazem na aba Busca do produto.
+2. **O código:** reverter o PR e publicar. A coluna nova pode ficar (o código antigo a ignora e ela tem padrão). Para removê-la: `docs/rollback/20261227120000_ml_import_cost_estimated.down.sql` — perde a marca "estimado" das vendas já importadas (os valores ficam).
+
+## 6. O que fica fora
+Registro automático pela API (E1-c), leitura de anúncios, estoque. A importação por planilha continua sendo o único caminho ativo que grava venda do Mercado Livre (a leitura antiga da API está desligada).

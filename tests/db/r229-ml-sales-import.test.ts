@@ -1,0 +1,196 @@
+/** R-229 — importar vendas do Mercado Livre: opção de venda no vínculo, SKU contraditório, prévia recalculada, custo estimado, R-163. Dados inventados. */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { roles } from "@config/roles";
+import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
+import { setProductCost } from "@/modules/costs/costs.service";
+import * as Imp from "@/modules/imports/imports.service";
+import * as Fin from "@/modules/finance/finance.service";
+
+const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000c", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+const semProdutos: SessionUser = { ...admin, permissions: ["integrations.write"] };
+
+let pixel: { id: string }; let un: string; let kit1000: string;
+let placa: { id: string }; let placaUn: string;
+let semCusto: { id: string }; let semCustoUn: string;
+let canal: string;
+
+async function produto(sku: string, name: string, offers: [string, number][]) {
+  const p = await db.product.create({ data: { sku, name, slug: sku.toLowerCase() } });
+  const ids: string[] = [];
+  for (const [label, packQty] of offers) ids.push((await db.productOffer.create({ data: { productId: p.id, label, packQty } })).id);
+  return { p, ids };
+}
+const linha = (o: Partial<Imp.SalesRow> & { line: string }): Imp.SalesRow => ({ date: "2026-10-10", sku: "PIX-KIT", title: "Kit 1000 pixel P3.9 outdoor", qty: 1, unitPrice: 300, fee: 45, shipping: 20, ...o });
+const periodo = { from: new Date("2026-09-01T00:00:00-03:00"), to: new Date("2026-10-31T23:59:59-03:00"), channel: "mercado_livre" };
+
+beforeAll(async () => {
+  process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  await truncateAll(); await runSeed();
+  canal = (await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } })).id;
+  const a = await produto("R229-PIX", "Pixel de teste P3.9", [["Unidade", 1], ["Kit com 1.000", 1000]]); pixel = a.p; [un, kit1000] = a.ids;
+  const b = await produto("R229-PLACA", "Placa de teste", [["Unidade", 1]]); placa = b.p; [placaUn] = b.ids;
+  const c = await produto("R229-SEMCUSTO", "Peça sem custo de teste", [["Unidade", 1]]); semCusto = c.p; [semCustoUn] = c.ids;
+  await setProductCost(admin, { productId: pixel.id, unitCostCents: 10, validFrom: new Date("2026-10-01T00:00:00-03:00") });
+  await setProductCost(admin, { productId: placa.id, unitCostCents: 5000, validFrom: new Date("2026-10-01T00:00:00-03:00") });
+});
+beforeEach(async () => {
+  await db.marketplaceOrder.deleteMany({});
+  await db.channelOrderItem.deleteMany({}); await db.channelOrder.deleteMany({});
+  await db.importRow.deleteMany({}); await db.import.deleteMany({});
+  await db.productAlias.deleteMany({});
+});
+afterAll(async () => { await db.marketplaceOrder.deleteMany({}); await truncateAll(); await db.$disconnect(); });
+
+const previa = async (rows: Imp.SalesRow[]) => (await Imp.previewMercadoLivreSales(admin, "vendas.csv", rows)).importId;
+const ligar = (importId: string, code: string, productId: string, offerId: string | null) => Imp.linkSalesCode(admin, importId, { code, productId, offerId });
+
+describe("R-229 — ligar o identificador com a opção de venda", () => {
+  it("kit de 1.000 ligado na prévia grava 1.000 unidades e o custo das 1.000 (não de 1)", async () => {
+    const id = await previa([linha({ line: "2000000000000001" })]);
+    expect((await Imp.getSalesPreview(admin, id)).counts).toMatchObject({ ready: 0, needsLink: 1 });
+    await ligar(id, "PIX-KIT", pixel.id, kit1000);
+    expect((await Imp.getSalesPreview(admin, id)).counts).toMatchObject({ ready: 1, needsLink: 0 });
+    await Imp.applyMercadoLivreSales(admin, id);
+    const item = await db.channelOrderItem.findFirstOrThrow();
+    expect(item).toMatchObject({ offerId: kit1000, baseUnits: 1000, unitCostSnapshotCents: 10, costEstimated: false });
+    expect((await Fin.getKpis(admin, periodo)).costCents).toBe(10_000);
+  });
+
+  it("vínculo antigo SEM opção, em produto vendido em pacote, pede a opção em vez de assumir 1 unidade", async () => {
+    await db.productAlias.create({ data: { alias: "PIX-KIT", productId: pixel.id, source: "manual", status: "resolved" } });
+    const id = await previa([linha({ line: "2000000000000002" })]);
+    const v = await Imp.getSalesPreview(admin, id);
+    expect(v.counts).toMatchObject({ ready: 0, needsLink: 1 });
+    expect(v.groups[0]).toMatchObject({ code: "PIX-KIT", state: "needs-offer", productId: pixel.id });
+    await ligar(id, "PIX-KIT", pixel.id, kit1000);
+    expect((await Imp.getSalesPreview(admin, id)).counts.ready).toBe(1);
+  });
+
+  it("SKU que contradiz o título não usa nem muda o vínculo do SKU; o vínculo fica no título", async () => {
+    await db.productAlias.create({ data: { alias: "P3.9", productId: placa.id, offerId: placaUn, source: "manual", status: "resolved" } });
+    const id = await previa([linha({ line: "2000000000000003", sku: "P3.9", title: "PCB de teste P2.9" }), linha({ line: "2000000000000004", sku: "P3.9", title: "PCB de teste P3.9" })]);
+    const v = await Imp.getSalesPreview(admin, id);
+    expect(v.counts).toMatchObject({ ready: 1, needsLink: 1 });
+    expect(v.groups.find((g) => g.reason === "nao-combina")).toMatchObject({ code: "PCB de teste P2.9", sku: "P3.9" });
+    await ligar(id, "PCB de teste P2.9", semCusto.id, semCustoUn);
+    expect((await db.productAlias.findUniqueOrThrow({ where: { alias: "P3.9" } })).productId).toBe(placa.id);
+    expect((await Imp.getSalesPreview(admin, id)).counts.ready).toBe(2);
+  });
+
+  it("permissão no servidor: ligar exige products.write; só código desta prévia; opção tem de ser do produto", async () => {
+    const id = await previa([linha({ line: "2000000000000005" })]);
+    await expect(Imp.linkSalesCode(semProdutos, id, { code: "PIX-KIT", productId: pixel.id, offerId: kit1000 })).rejects.toThrow(ForbiddenError);
+    await expect(ligar(id, "OUTRO-CODIGO", pixel.id, kit1000)).rejects.toThrow(/desta prévia/);
+    await expect(ligar(id, "PIX-KIT", pixel.id, placaUn)).rejects.toThrow(/opção de venda/i);
+    await expect(ligar(id, "PIX-KIT", pixel.id, null)).rejects.toThrow(/opção de venda/i);
+    expect(await db.productAlias.count()).toBe(0);
+  });
+
+  it("ligar não muda preço, custo nem estoque", async () => {
+    const antes = [await db.productCost.count(), await db.inventoryMovement.count(), await db.priceHistory.count()];
+    const id = await previa([linha({ line: "2000000000000006" })]);
+    await ligar(id, "PIX-KIT", pixel.id, kit1000);
+    await Imp.applyMercadoLivreSales(admin, id);
+    expect([await db.productCost.count(), await db.inventoryMovement.count(), await db.priceHistory.count()]).toEqual(antes);
+  });
+});
+
+describe("R-229 — a prévia é recalculada no servidor", () => {
+  it("vínculo trocado depois que o dono viu a prévia: recusa e nada é gravado", async () => {
+    const id = await previa([linha({ line: "2000000000000007" })]);
+    await ligar(id, "PIX-KIT", pixel.id, kit1000);
+    const vista = (await Imp.getSalesPreview(admin, id)).fingerprint;
+    await db.productAlias.update({ where: { alias: "PIX-KIT" }, data: { offerId: un } });
+    await expect(Imp.applyMercadoLivreSales(admin, id, { seen: vista })).rejects.toThrow(/mudou/);
+    expect(await db.channelOrder.count()).toBe(0);
+    await Imp.applyMercadoLivreSales(admin, id, { seen: (await Imp.getSalesPreview(admin, id)).fingerprint });
+    expect(await db.channelOrderItem.findFirstOrThrow()).toMatchObject({ offerId: un, baseUnits: 1 });
+  });
+
+  it("duas prévias do mesmo arquivo aplicadas juntas: uma entra, a outra é recusada; nada em dobro", async () => {
+    await db.productAlias.create({ data: { alias: "PIX-KIT", productId: pixel.id, offerId: kit1000, source: "manual", status: "resolved" } });
+    const rows = [linha({ line: "2000000000000008" })];
+    const [x, y] = [await previa(rows), await previa(rows)];
+    const r = await Promise.allSettled([Imp.applyMercadoLivreSales(admin, x), Imp.applyMercadoLivreSales(admin, y)]);
+    expect(r.filter((i) => i.status === "fulfilled")).toHaveLength(1);
+    expect((r.find((i) => i.status === "rejected") as PromiseRejectedResult).reason.message).toMatch(/mudou/);
+    expect(await db.channelOrder.count()).toBe(1);
+    expect(await db.channelOrderItem.count()).toBe(1);
+  });
+
+  it("arquivo reenviado não duplica", async () => {
+    await db.productAlias.create({ data: { alias: "PIX-KIT", productId: pixel.id, offerId: kit1000, source: "manual", status: "resolved" } });
+    const rows = [linha({ line: "2000000000000009" })];
+    await Imp.applyMercadoLivreSales(admin, await previa(rows));
+    const de_novo = await previa(rows);
+    expect((await Imp.getSalesPreview(admin, de_novo)).counts).toMatchObject({ ready: 0, duplicated: 1 });
+    await Imp.applyMercadoLivreSales(admin, de_novo);
+    expect(await db.channelOrder.count()).toBe(1);
+  });
+});
+
+describe("R-229 — custo de vendas anteriores ao primeiro custo", () => {
+  const antigas = () => [linha({ line: "2000000000000010", date: "2026-09-10" })];
+  beforeEach(async () => { await db.productAlias.create({ data: { alias: "PIX-KIT", productId: pixel.id, offerId: kit1000, source: "manual", status: "resolved" } }); });
+
+  it("'usar o custo de hoje' grava marcado como estimado, sem criar vigência; o Financeiro diz 'estimado'; desfazer remove tudo", async () => {
+    const vigencias = await db.productCost.count();
+    const id = await previa(antigas());
+    expect((await Imp.getSalesPreview(admin, id)).counts.oldCostItems).toBe(1);
+    await Imp.applyMercadoLivreSales(admin, id, { oldCost: "today" });
+    expect(await db.channelOrderItem.findFirstOrThrow()).toMatchObject({ unitCostSnapshotCents: 10, costEstimated: true });
+    expect(await db.productCost.count()).toBe(vigencias);
+    const k = await Fin.getKpis(admin, periodo);
+    expect(k).toMatchObject({ costCents: 10_000, profitEstimated: true, ordersWithEstimatedCost: 1 });
+    expect((await Fin.getSeries(admin, periodo))[0].estimatedOrders).toBe(1);
+    expect((await Fin.getProductPerformance(admin, periodo)).topByRevenue[0].costEstimated).toBe(true);
+    await Imp.rollbackImport(admin, id);
+    expect(await db.channelOrderItem.count()).toBe(0);
+    expect((await Fin.getKpis(admin, periodo)).ordersWithEstimatedCost).toBe(0);
+  });
+
+  it("'deixar sem custo' (e o padrão do serviço) grava NULL, sem marca", async () => {
+    await Imp.applyMercadoLivreSales(admin, await previa(antigas()));
+    expect(await db.channelOrderItem.findFirstOrThrow()).toMatchObject({ unitCostSnapshotCents: null, costEstimated: false });
+    expect((await Fin.getKpis(admin, periodo)).costCents).toBeNull();
+  });
+
+  it("produto sem custo nenhum continua desconhecido e a prévia diz qual é", async () => {
+    await db.productAlias.create({ data: { alias: "SEM", productId: semCusto.id, offerId: semCustoUn, source: "manual", status: "resolved" } });
+    const id = await previa([linha({ line: "2000000000000011", sku: "SEM", title: "Peça" })]);
+    const v = await Imp.getSalesPreview(admin, id);
+    expect(v.noCostProducts).toEqual(["Peça sem custo de teste"]);
+    expect(v.counts.oldCostItems).toBe(0);
+    await Imp.applyMercadoLivreSales(admin, id, { oldCost: "today" });
+    expect(await db.channelOrderItem.findFirstOrThrow()).toMatchObject({ unitCostSnapshotCents: null, costEstimated: false });
+  });
+});
+
+describe("R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163)", () => {
+  const PACOTE = "2000000000009000"; const PEDIDO = "2000000000009001";
+  const jaNoFinanceiro = (externalOrderId: string) => db.channelOrder.create({ data: { channelId: canal, externalOrderId, orderedAt: new Date("2026-10-10T12:00:00-03:00"), grossCents: 30_000, importedFrom: "spreadsheet" } });
+  const espelho = () => db.marketplaceOrder.create({ data: { channelId: canal, externalOrderId: PEDIDO, packId: PACOTE, status: "paid", orderedAt: new Date(), externalUpdatedAt: new Date(), lastFetchedAt: new Date() } });
+  beforeEach(async () => { await db.productAlias.create({ data: { alias: "PIX-KIT", productId: pixel.id, offerId: kit1000, source: "manual", status: "resolved" } }); });
+  const contagem = async (rows: Imp.SalesRow[]) => (await Imp.getSalesPreview(admin, await previa(rows))).counts;
+
+  it("planilha do pacote traz o número do pedido: reconhece o pedido já registrado", async () => {
+    await jaNoFinanceiro(PEDIDO);
+    expect(await contagem([linha({ line: `${PACOTE}-A`, ref: PEDIDO })])).toMatchObject({ ready: 0, duplicated: 1 });
+  });
+  it("pelo espelho da API, nos dois sentidos", async () => {
+    await espelho(); await jaNoFinanceiro(PEDIDO);
+    expect(await contagem([linha({ line: PACOTE })])).toMatchObject({ ready: 0, duplicated: 1 });
+    await db.channelOrder.deleteMany({}); await jaNoFinanceiro(PACOTE);
+    expect(await contagem([linha({ line: PEDIDO })])).toMatchObject({ ready: 0, duplicated: 1 });
+  });
+  it("leitura da API que informa o pacote: reconhece o que veio da planilha", async () => {
+    await jaNoFinanceiro(PACOTE);
+    expect(await contagem([linha({ line: PEDIDO, ref: PACOTE })])).toMatchObject({ ready: 0, duplicated: 1 });
+  });
+  it("sem ligação conhecida entre os números, entra normalmente", async () => {
+    await jaNoFinanceiro(PEDIDO);
+    expect(await contagem([linha({ line: "2000000000009555" })])).toMatchObject({ ready: 1, duplicated: 0 });
+  });
+});
