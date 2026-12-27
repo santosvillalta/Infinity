@@ -13,7 +13,7 @@ import { getPrivateFileStorage, setPrivateFileStorageForTests } from "@/modules/
 import type { PrivateFileStorage } from "@/modules/storage/ports/private-file-storage";
 import { validatePortfolioFile, validatePortfolioPoster } from "@/modules/portfolio/media-validate";
 import { addMedia, createCase, getCaseForAdmin, publishCase, readMediaForAdmin, replacePoster, updateCase } from "@/modules/portfolio/portfolio.service";
-import { getPublishedCase, listPublishedCases, publishedCaseCount, publishedKindFilters } from "@/modules/portfolio/portfolio.public-repo";
+import { getPublishedCase, listPublishedCases, publishedCaseCount, publishedCasesForSitemap, publishedKindFilters } from "@/modules/portfolio/portfolio.public-repo";
 import { createKind, deleteKind, listKinds, listKindsForAdmin, moveKind, setKindActive, updateKind } from "@/modules/portfolio/portfolio-kinds.service";
 import { handlePortfolioPosterUpload } from "@/lib/portfolio-upload-route";
 import { GPS, jpeg, jpegWithTail, phoneVideo } from "../../src/modules/portfolio/__tests__/mp4-fixture";
@@ -119,12 +119,12 @@ describe("tipos de serviço editáveis (portfolio-kinds.service)", () => {
     await fresh();
     const inst = await publishedWithVideo("installation", "Painel instalado");
     const rep = await publishedWithVideo("repair", "Painel consertado");
-    expect((await publishedKindFilters()).map((k) => [k.code, k.count])).toEqual([["repair", 1], ["installation", 1]]);
+    expect((await publishedKindFilters()).map((k) => [k.code, k.count])).toEqual([["installation", 1]]);   // reparo não é projeto (R-225)
     await setKindActive(admin, "installation", false);
     await expect(createCase(admin, text("installation"))).rejects.toThrow(/escolha um dos tipos/);
     await updateCase(admin, inst.id, { ...text("installation"), version: (await getCaseForAdmin(admin, inst.id)).version, confirmPrivacy: true });
-    expect((await publishedKindFilters()).map((k) => k.code)).toEqual(["repair"]);
-    expect(await publishedCaseCount()).toBe(2);
+    expect(await publishedKindFilters()).toEqual([]);
+    expect(await publishedCaseCount()).toBe(1);                                                          // a instalação continua em Projetos
     expect((await listPublishedCases()).map((c) => c.id).sort()).toEqual([inst.id, rep.id].sort());   // o trabalho continua na loja
     expect(await setKindActive(admin, "installation", false)).toEqual({ changed: false });
     for (const c of ["preventive", "other"]) await setKindActive(admin, c, false);
@@ -155,6 +155,11 @@ describe("tipos de serviço editáveis (portfolio-kinds.service)", () => {
     const inst = await publishedWithVideo("installation", "Painel instalado");
     const rep = await publishedWithVideo("repair", "Painel consertado");
     expect((await listPublishedCases(undefined, { maintenance: true })).map((c) => c.id)).toEqual([rep.id]);
+    // R-225: a página Projetos pede só o que não é manutenção; o sitemap sabe separar
+    expect((await listPublishedCases(undefined, { maintenance: false })).map((c) => c.id)).toEqual([inst.id]);
+    expect(await listPublishedCases(undefined, { kind: "repair", maintenance: false })).toEqual([]);
+    expect(await publishedCaseCount()).toBe(1);
+    expect((await publishedCasesForSitemap()).map((c) => c.maintenance).sort()).toEqual([false, true]);
     expect((await listPublishedCases(undefined, { kind: "installation" })).map((c) => c.id)).toEqual([inst.id]);
     expect(await listPublishedCases(undefined, { kind: "bogus" })).toEqual([]);
     expect(await listPublishedCases(undefined, { kind: "x' OR 1=1 --" })).toEqual([]);

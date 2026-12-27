@@ -62,11 +62,13 @@ for (const [name, device] of [["computador", DESKTOP], ["celular", PHONE]] as co
 test("loja: /trabalhos mostra a instalação com o filtro por tipo; a página de Manutenção não; a página do trabalho usa os nomes da instalação", async ({ page }) => {
   await page.goto("/trabalhos");
   await expect(page.getByRole("heading", { level: 1, name: "Projetos da Infinity" })).toBeVisible();
-  await expect(page).toHaveTitle("Projetos: instalação e manutenção de painéis de LED");
+  await expect(page).toHaveTitle("Projetos de instalação de painéis de LED");
   const card = page.getByRole("article").filter({ hasText: /Fachada E2E \(computador\)/ });
   await expect(card).toBeVisible();
   await expect(card.getByText("Instalação", { exact: true })).toBeVisible();
-  await expect(card.getByText("Necessidade:")).toBeVisible();
+  await expect(card.getByRole("link")).toHaveCount(1);                                       // R-226: cartão compacto, um link só
+  await expect(card.locator("video")).toHaveCount(0);                                        // na lista o vídeo é só a capa
+  await expect(card.getByText("Necessidade:")).toHaveCount(0);                               // os textos ficam na página do projeto
   await page.goto("/trabalhos?tipo=instalacao");
   await expect(page.getByRole("link", { name: /Fachada E2E \(celular\)/ })).toBeVisible();
   await page.goto("/manutencao");

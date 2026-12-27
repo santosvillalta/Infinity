@@ -27,13 +27,13 @@ export type PublicKind = { code: string; name: string; maintenance: boolean };
 
 export type PublicCaseCard = Awaited<ReturnType<typeof listPublishedCases>>[number];
 /**
- * Cards da loja, na ordem do painel. `limit` = quantos (sem limite = todos). Filtro opcional: `maintenance` = só tipos marcados "É manutenção"
- * (a página de Manutenção); `kind` = só um tipo (o filtro de `/trabalhos`; código inválido ou inexistente = nenhum card, nunca "todos").
+ * Cards da loja, na ordem do painel. `limit` = quantos (sem limite = todos). Filtro opcional: `maintenance: true` = só tipos marcados
+ * "É manutenção" (a página de Manutenção), `false` = só os outros (a página Projetos, R-225), sem informar = todos; `kind` = só um tipo (o filtro de `/trabalhos`; código inválido ou inexistente = nenhum card, nunca "todos").
  */
 export async function listPublishedCases(limit?: number, filter: { maintenance?: boolean; kind?: string } = {}) {
   if (limit === 0) return [];
   if (filter.kind !== undefined && !PORTFOLIO_KIND_CODE_RE.test(filter.kind)) return [];
-  const where = { ...PUBLISHED, ...(filter.kind !== undefined ? { kind: filter.kind } : {}), ...(filter.maintenance ? { kindRef: { maintenance: true } } : {}) };
+  const where = { ...PUBLISHED, ...(filter.kind !== undefined ? { kind: filter.kind } : {}), ...(filter.maintenance !== undefined ? { kindRef: { maintenance: filter.maintenance } } : {}) };
   const rows = await db.portfolioCase.findMany({ where, orderBy: ORDER, ...(limit ? { take: limit } : {}),
     select: { id: true, slug: true, panelType: true, kindRef: KIND, problem: true, solution: true, updatedAt: true, media: MEDIA } });
   return rows.map(({ media, kindRef, ...c }) => {
@@ -55,21 +55,25 @@ export async function getPublishedCase(slug: string) {
   return { ...rest, kind: kindRef as PublicKind, media };
 }
 
-/** Filtros de `/trabalhos`: só tipos ATIVOS com pelo menos um trabalho publicado, na ordem do painel, com a contagem. */
+/** Reparo não é projeto (R-225, dono 27/12/2026): a página Projetos não conta nem mostra tipo marcado "É manutenção". */
+const PROJECTS = { ...PUBLISHED, kindRef: { maintenance: false } } as const;
+
+/** Filtros de `/trabalhos`: só tipos ATIVOS, que não são manutenção, com pelo menos um trabalho publicado, na ordem do painel, com a contagem. */
 export async function publishedKindFilters(): Promise<(PublicKind & { count: number })[]> {
   const [kinds, g] = await Promise.all([
-    db.portfolioKind.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: KIND.select }),
-    db.portfolioCase.groupBy({ by: ["kind"], where: PUBLISHED, _count: { _all: true } }),
+    db.portfolioKind.findMany({ where: { active: true, maintenance: false }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: KIND.select }),
+    db.portfolioCase.groupBy({ by: ["kind"], where: PROJECTS, _count: { _all: true } }),
   ]);
   const n = new Map(g.map((x) => [x.kind, x._count._all]));
   return kinds.filter((k) => (n.get(k.code) ?? 0) > 0).map((k) => ({ ...k, count: n.get(k.code)! }));
 }
-/** Total de trabalhos publicados (o "Todos" do filtro). */
-export const publishedCaseCount = () => db.portfolioCase.count({ where: PUBLISHED });
+/** Total de PROJETOS publicados (o "Todos" do filtro e a chave de indexação de `/trabalhos`). */
+export const publishedCaseCount = () => db.portfolioCase.count({ where: PROJECTS });
 
-/** Sitemap: só slug e data, só publicados. */
+/** Sitemap: só slug, data e se é manutenção (decide se `/trabalhos` entra); só publicados. */
 export async function publishedCasesForSitemap() {
-  return db.portfolioCase.findMany({ where: PUBLISHED, orderBy: ORDER, select: { slug: true, updatedAt: true } });
+  const rows = await db.portfolioCase.findMany({ where: PUBLISHED, orderBy: ORDER, select: { slug: true, updatedAt: true, kindRef: { select: { maintenance: true } } } });
+  return rows.map(({ kindRef, ...c }) => ({ ...c, maintenance: kindRef.maintenance }));
 }
 
 /** Arquivo para a rota PÚBLICA: só de trabalho publicado; foto não tem capa. Qualquer outro caso = null (404). */
