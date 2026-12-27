@@ -175,20 +175,35 @@ test.describe.serial("painel administrativo", () => {
       `${dia},9100000000002-A,DH,1,197.5,35.55,-0.99`,
       `${dia},9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0`,
       `${dia},9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1`].join("\n");
-    await page.goto("/admin/importacao");
-    await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await page.getByRole("button", { name: "Gerar prévia" }).click();
-    await expect(page.getByText(/Prévia pronta — nada foi gravado ainda/)).toBeVisible();
+    const enviar = async () => {
+      await page.goto("/admin/importacao");
+      await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+      await page.getByRole("button", { name: "Gerar prévia" }).click();
+      await expect(page.getByText("Prévia do relatório de vendas. Nada foi gravado ainda.")).toBeVisible();
+    };
+    const cartao = (rotulo: string) => page.getByText(rotulo, { exact: true }).locator("..");   // os 4 números do topo da prévia
+    await enviar();
+    await expect(cartao("Prontas para entrar")).toContainText("2 vendas");
+    await expect(cartao("Falta ligar o produto")).toContainText("1 venda");
+    // código desconhecido aparece SEM ligação: nada é adivinhado, a pessoa é quem escolhe
+    const desconhecido = page.getByRole("listitem").filter({ hasText: "SKU-QUE-NAO-EXISTE" });
+    await expect(desconhecido.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    await expect(desconhecido.getByText("✓")).toHaveCount(0);
+    // a prévia não grava: recalculada do banco, continua sem nenhuma venda "já importada"
+    await page.reload();
+    await expect(cartao("Prontas para entrar")).toContainText("2 vendas");
+    await expect(cartao("Já importadas")).toContainText("0 vendas");
+    await page.getByRole("button", { name: "Importar 2 vendas" }).click();
+    // o pacote -A/-B entra UMA vez só, com os dois itens
+    await expect(page.getByText("9100000000001", { exact: true })).toBeVisible();
+    await expect(page.getByText("9100000000002", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: "9100000000002" }).first()).toContainText("2 itens");
     await expect(page.getByText(/Nenhum alias cadastrado para este identificador/).first()).toBeVisible();   // L3: a tela mostra a frase, sem o código (NEEDS_REVIEW)
-    await page.getByRole("button", { name: /Importar 2 pedido/ }).click();
-    await expect(page.getByText("9100000000001")).toBeVisible();
-    await expect(page.getByText("9100000000002")).toBeVisible();
 
-    await page.goto("/admin/importacao");
-    await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await page.getByRole("button", { name: "Gerar prévia" }).click();
-    await page.getByRole("button", { name: /Importar 0 pedido/ }).click();
-    await expect(page.getByText(/Nenhum pedido novo/)).toBeVisible();
+    await enviar();                                                                  // reenviar: não há o que criar, e a tela diz isso
+    await expect(cartao("Prontas para entrar")).toContainText("0 vendas");
+    await expect(cartao("Já importadas")).toContainText("2 vendas");
+    await expect(page.getByRole("button", { name: "Importar 0 vendas" })).toBeDisabled();
   });
 
   test("RBAC: operador de estoque não abre financeiro, importação nem integrações por URL direta", async ({ page }) => {
