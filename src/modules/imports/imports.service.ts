@@ -157,14 +157,15 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client, n
 /**
  * Quais vendas já estão no Financeiro. R-163: a planilha numera pelo PACOTE e a API pelo PEDIDO; a mesma venda é reconhecida pelo
  * número dela, pelo outro número que a origem informou (`ref`) ou pelo que o espelho da API (`marketplace_orders`) sabe.
- * Na dúvida (parte do pacote já registrada) conta como já importada: nunca soma duas vezes.
+ * Venda numerada pelo PACOTE com parte dele já registrada conta como já importada (nunca soma duas vezes). Já dois PEDIDOS do mesmo
+ * pacote são vendas diferentes: o pacote citado só como `ref` não traz os pedidos irmãos.
  */
 async function registeredOrders(orders: Map<string, string[]>, channelId: string, client: Client): Promise<Set<string>> {
   const numbers = [...new Set([...orders.keys(), ...[...orders.values()].flat()])];
   const mirror = await client.marketplaceOrder.findMany({ where: { channelId, OR: [{ externalOrderId: { in: numbers } }, { packId: { in: numbers } }] }, select: { externalOrderId: true, packId: true, channelOrderId: true } });
   const aliasesOf = new Map([...orders].map(([key, refs]) => {
     const own = [key, ...refs];
-    const linked = mirror.filter((m) => own.includes(m.externalOrderId) || (m.packId !== null && own.includes(m.packId)));
+    const linked = mirror.filter((m) => own.includes(m.externalOrderId) || m.packId === key);
     return [key, { numbers: [...own, ...linked.flatMap((m) => (m.packId ? [m.externalOrderId, m.packId] : [m.externalOrderId]))], linked: linked.some((m) => m.channelOrderId !== null) }];
   }));
   const found = await client.channelOrder.findMany({ where: { channelId, externalOrderId: { in: [...aliasesOf.values()].flatMap((a) => a.numbers) } }, select: { externalOrderId: true } });

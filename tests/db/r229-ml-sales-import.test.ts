@@ -189,6 +189,11 @@ describe("R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163
     await jaNoFinanceiro(PACOTE);
     expect(await contagem([linha({ line: PEDIDO, ref: PACOTE })])).toMatchObject({ ready: 0, duplicated: 1 });
   });
+  it("dois pedidos no mesmo pacote, lidos pela API: o segundo não some por causa do primeiro", async () => {
+    await espelho(); await db.marketplaceOrder.create({ data: { channelId: canal, externalOrderId: "2000000000009777", packId: PACOTE, status: "paid", orderedAt: new Date(), externalUpdatedAt: new Date(), lastFetchedAt: new Date() } });
+    await jaNoFinanceiro(PEDIDO);
+    expect(await contagem([linha({ line: "2000000000009777", ref: PACOTE })])).toMatchObject({ ready: 1, duplicated: 0 });
+  });
   it("sem ligação conhecida entre os números, entra normalmente", async () => {
     await jaNoFinanceiro(PEDIDO);
     expect(await contagem([linha({ line: "2000000000009555" })])).toMatchObject({ ready: 1, duplicated: 0 });
