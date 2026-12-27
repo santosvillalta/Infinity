@@ -6,6 +6,7 @@ import { storeContact } from "@/modules/catalog/catalog.service";
 import { breadcrumbJsonLd, pageMetadata, portfolioCaseSeo } from "@/modules/seo/seo.service";
 import { getPublishedCase, listPublishedCases, type PublicMedia } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
+import { NavSectionHint } from "@/components/store/nav-section-hint";
 import { PortfolioCard } from "@/components/store/portfolio-card";
 import { ScrollVideo } from "@/components/store/scroll-video";
 import { SafeImg } from "@/components/store/safe-img";
@@ -51,6 +52,7 @@ export default async function PortfolioCasePage({ params }: Props) {
   const kt = kindText(c.kind);
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
     <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: section.name, path: section.path }, { name: c.panelType, path }])} />
+    <NavSectionHint section={c.kind.maintenance ? "manutencao" : "projetos"} />
     <nav aria-label="Trilha de navegação" className="pt-6 text-sm text-st-muted">
       <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden>›</li>
         <li><Link href={section.path} className="ui-link">{section.name}</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">{c.kind.maintenance ? "Trabalho" : "Projeto"}</li></ol>

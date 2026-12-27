@@ -635,4 +635,4 @@ O endereço de cada trabalho continua `/manutencao/trabalhos/<slug>` (já indexa
 Reverter o PR e publicar de novo. Sem migration e sem dado gravado: nada a desfazer no banco. Endereços com `?pagina=` passam a mostrar a lista inteira (o parâmetro é ignorado).
 
 ### 14.5 Pendência anotada (fora deste PR)
-A seção de projetos do início ainda tem "Ver todos os trabalhos" para `/trabalhos`, que não lista mais manutenção. A coordenação trata essa seção com o dono.
+O link da seção de projetos do início dizia "Ver todos os trabalhos" e leva a `/trabalhos`, que não lista mais manutenção: desde o R-228 o texto é "Ver todos os projetos" (visual e destino iguais). A ordem nova e o celular de `/manutencao` estão em [`MANUTENCAO_CELULAR.md`](MANUTENCAO_CELULAR.md).
