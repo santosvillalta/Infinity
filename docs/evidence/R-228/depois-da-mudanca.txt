@@ -1,0 +1,9 @@
+# R-228 — testes DEPOIS da mudança (todos passam)
+# pnpm vitest run src/components/store/__tests__/{manutencao-celular,nav-trilha-reparo,ver-mais-foco,registros-r228}.test.ts
+ ✓ src/components/store/__tests__/manutencao-celular.test.ts (28 tests) 339ms
+ ✓ src/components/store/__tests__/nav-trilha-reparo.test.ts (9 tests) 5ms
+ ✓ src/components/store/__tests__/registros-r228.test.ts (8 tests) 6ms
+ ✓ src/components/store/__tests__/ver-mais-foco.test.ts (4 tests) 2ms
+ Test Files  4 passed (4)
+      Tests  49 passed (49)
+# E2E (banco de teste próprio): manutencao-celular 7 passed; manutencao 11 passed; trabalhos + trabalhos-sem-h264 6 passed

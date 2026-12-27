@@ -413,3 +413,21 @@ body { background: var(--background); color: var(--foreground); }
   .store { color-scheme: dark; }
   .adm { --color-slate-500: #9b9da4; --color-slate-600: #a9abb1; --color-amber-700: #f0b45a; }
 }
+
+/* R-228 — Collapse (src/components/store/collapse.tsx): no celular é <details> fechado; a partir de 768 px (e impresso, r264) o conteúdo aparece mesmo com
+   ele fechado e o resumo vira título comum (sem marcador). O resumo só deixa de aceitar clique onde o navegador sabe mostrar o conteúdo sozinho (@supports).
+   O CollapseController abre tudo no computador (leitor de tela) e, sem ::details-content, antes de imprimir. */
+.store .st-collapse > summary { list-style: none; }
+.store .st-collapse > summary::-webkit-details-marker { display: none; }
+@media (min-width: 768px) {
+  .store .st-collapse::details-content { content-visibility: visible; display: block; height: auto; }
+}
+@supports selector(::details-content) {
+  @media (min-width: 768px) {
+    .store .st-collapse > summary { pointer-events: none; }
+  }
+}
+@media print {
+  .store .st-collapse::details-content { content-visibility: visible; display: block; height: auto; }
+  .store .st-collapse > summary svg { display: none; }
+}

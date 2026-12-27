@@ -188,7 +188,7 @@ export default async function HomePage() {
       <SectionHead id="portfolio-titulo" eyebrow="Portfólio" {...(published.every((c) => c.kind.maintenance)
         ? { title: "Trabalhos de manutenção", text: "Antes e depois de painéis consertados pela Infinity." }
         : { title: "Trabalhos da Infinity", text: "Antes e depois de painéis instalados e consertados pela Infinity." })}
-        action={cases.demo ? undefined : { href: "/trabalhos", label: "Ver todos os trabalhos" }} />
+        action={cases.demo ? undefined : { href: "/trabalhos", label: "Ver todos os projetos" }} />
       {cases.demo && <DemoNotice>Estrutura de exemplo — ilustrações, não são trabalhos reais; só em desenvolvimento</DemoNotice>}
       {/* celular: trilho com rolagem lateral (sem depender de hover); desktop: grade de 3 */}
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
