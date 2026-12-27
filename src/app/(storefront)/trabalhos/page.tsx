@@ -64,7 +64,7 @@ export default async function PortfolioPage({ searchParams }: Props) {
     <section aria-label={kind ? `Projetos: ${kind.name}` : "Todos os projetos"} className="mt-7">
       {cases.length > 0
         ? <><ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-[1.125rem]">
-            {cases.map((c, i) => <li key={c.key} id={`projeto-${i + 1}`} className="scroll-mt-40"><ProjectCard item={c} /></li>)}
+            {cases.map((c, i) => <li key={c.key} id={`projeto-${i + 1}`} className="scroll-mt-40"><ProjectCard item={c} position={i} /></li>)}
           </ul>
           {matching > shown && <div className="mt-5 flex justify-center">
             <Link href={moreHref} scroll={false} className="st-btn st-btn-secondary">Ver mais projetos</Link></div>}</>

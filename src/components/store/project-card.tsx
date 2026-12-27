@@ -11,13 +11,13 @@ export const projectCover = (item: Pick<PortfolioCase, "before" | "after">): Por
  * Cartão compacto da página Projetos (desenho aprovado em 27/12/2026, R-226): capa vertical 4:5, tipo e nome; o cartão inteiro é UM link.
  * Vídeo aparece só como CAPA com ▶: nada é baixado nem toca na lista (ele toca na página do projeto, onde também ficam antes/depois e textos).
  */
-export function ProjectCard({ item }: { item: PortfolioCase }) {
+export function ProjectCard({ item, position }: { item: PortfolioCase; /** lugar na lista (0 = primeiro): decide quais capas carregam já */ position: number }) {
   const cover = projectCover(item);
   const src = cover ? (cover.video ? cover.poster : cover.src) : null;
   const art = <LedPanelArt id={`${item.key}-capa`} compact diagnostic={false} label={false} className="st-zoom h-full w-full" />;
   const body = (<>
     <div className="relative aspect-[4/5] overflow-hidden bg-st-soft dark:bg-[#2c2f36]">
-      {src ? <SafeImg src={src} alt={cover!.alt} width={cover!.width} height={cover!.height} loading="lazy" decoding="async" className="st-zoom h-full w-full object-cover" fallback={art} /> : art}
+      {src ? <SafeImg src={src} alt={cover!.alt} width={cover!.width} height={cover!.height} loading={position < 4 ? "eager" : "lazy"} fetchPriority={position < 2 ? "high" : "auto"} decoding="async" className="st-zoom h-full w-full object-cover" fallback={art} /> : art}
       {cover?.video && <span aria-hidden className="absolute inset-0 m-auto grid h-10 w-10 place-items-center rounded-full bg-white/90 text-[#111]"><Play className="ml-0.5 h-4 w-4 fill-current" /></span>}
     </div>
     <div className="px-3 pb-3 pt-2.5">

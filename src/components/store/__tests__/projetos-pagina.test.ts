@@ -126,6 +126,12 @@ describe("cartão compacto", () => {
     h.cases = [project(1, { after: null, before: null })];
     expect(/<article[\s\S]*?<\/article>/.exec(await render())![0]).not.toContain("<img");
   });
+  it("capas da 1ª tela carregam já (4; as 2 primeiras com prioridade); as outras esperam a rolagem", async () => {
+    h.cases = many(8);
+    const imgs = (await render()).match(/<img [^>]*>/g)!;
+    expect(imgs.map((t) => /loading="(\w+)"/.exec(t)![1])).toEqual(["eager", "eager", "eager", "eager", "lazy", "lazy", "lazy", "lazy"]);
+    expect(imgs.map((t) => t.includes('fetchPriority="high"'))).toEqual([true, true, false, false, false, false, false, false]);
+  });
   it("2 colunas no celular, 3 no tablet, 4 no computador", () => {
     expect(readFileSync("src/app/(storefront)/trabalhos/page.tsx", "utf8")).toContain("grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4");
   });
