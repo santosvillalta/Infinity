@@ -35,7 +35,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const archived = sp.status === "archived";
   const { items, total, page, pageSize, archivedTotal, archivedMatches } = await listProducts(user, { q: sp.q, status: sp.status, needsReview: sp.review === "1" ? true : undefined, page: sp.page });
   // o último da última página saiu (ex.: "Voltar para a lista"): vai para a página que ainda existe, em vez de uma lista vazia
-  if (items.length === 0 && total > 0 && page > 1) redirect(`/admin/produtos${pageHref(sp, Math.ceil(total / pageSize))}`);
+  if (items.length === 0 && total > 0 && page > 1) {
+    const to = new URLSearchParams(pageHref(sp, Math.ceil(total / pageSize)));
+    for (const k of ["msg", "erro", "aviso", "ok"]) if (sp[k]) to.set(k, sp[k]!);   // a mensagem da ação segue junto (r265 B-1)
+    redirect(`/admin/produtos?${to.toString()}`);
+  }
   const overview = await productListOverview(user, items.map((p) => p.id));      // preço na loja e estoque disponível (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
@@ -46,7 +50,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <nav aria-label="Listas de produtos" className="mb-3 flex gap-1 border-b border-ad-line">
         {[{ label: "Produtos", on: !archived, href: tabHref(sp, false) }, { label: `Arquivados (${archivedTotal})`, on: archived, href: tabHref(sp, true) }].map((t) => (
           <Link key={t.href} href={t.href} aria-current={t.on ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm ${t.on ? "border-sky-600 font-medium text-sky-900 dark:text-sky-100" : "border-transparent text-slate-600 dark:text-slate-400"}`}>{t.label}</Link>))}
+            className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm ${t.on ? "border-ad-ink font-medium text-ad-ink" : "border-transparent text-slate-600 dark:text-slate-400"}`}>{t.label}</Link>))}
       </nav>
       <form><Toolbar>
         <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Nome, código ou identificador antigo" /></FieldLabel>

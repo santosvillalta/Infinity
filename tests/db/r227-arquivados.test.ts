@@ -1,12 +1,15 @@
 /**
  * R-227 (PR A): arquivados fora da lista de produtos, contagem da aba "Arquivados" e "Voltar para a lista" (sempre como rascunho).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import * as P from "@/modules/products/products.service";
+import ProductsPage from "@/app/(admin)/admin/produtos/page";
+
+vi.mock("@/lib/auth", () => ({ requireCurrentUser: async () => admin, currentUser: async () => admin }));
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000000d2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const soLe: SessionUser = { ...admin, roles: ["x"], permissions: ["products.read"] };
@@ -77,5 +80,21 @@ describe("R-227: arquivados separados", () => {
   it("sem permissão de editar produto não volta", async () => {
     await expect(P.restoreArchivedProduct(soLe, id["R227-ARQ"])).rejects.toThrow();
     expect(await status(id["R227-ARQ"])).toBe("archived");
+  });
+});
+
+/** r265 B-1: devolver o último item da última página muda de página sem perder a mensagem da ação. Fica por último: cria 26 arquivados. */
+describe("r265 B-1: mensagem na troca de página", () => {
+  it("26 arquivados, um volta: a página 2 vai para a 1 levando msg, erro, aviso e ok", async () => {
+    for (let i = 1; i <= 25; i++) await P.createProduct(admin, { sku: `R227-P${i}`, name: `Arquivado ${i}` });
+    await db.product.updateMany({ where: { sku: { startsWith: "R227-P" } }, data: { status: "archived" } });
+    await db.product.update({ where: { id: id["R227-PUBL"] }, data: { status: "archived" } });
+    expect((await listar({ status: "archived" })).total).toBe(27);
+    await db.product.updateMany({ where: { sku: { in: ["R227-ARQ", "R227-PUBL"] } }, data: { status: "draft" } });   // sobram 25: a página 2 some
+    for (const key of ["msg", "erro", "aviso", "ok"]) {
+      const e = await ProductsPage({ searchParams: Promise.resolve({ status: "archived", page: "2", [key]: "Voltou para a lista & pronto" }) }).then(() => null, (x: { digest?: string }) => x);
+      const url = new URL(String(e?.digest).split(";")[2]!, "http://loja.test");
+      expect([url.searchParams.get("status"), url.searchParams.get("page"), url.searchParams.get(key)]).toEqual(["archived", "1", "Voltou para a lista & pronto"]);
+    }
   });
 });
