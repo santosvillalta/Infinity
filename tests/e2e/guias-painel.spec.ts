@@ -17,10 +17,15 @@ async function shot(page: Page, name: string, fullPage = true) {
   if (!SHOTS) return;
   await page.waitForTimeout(600);                                          // o painel devolve a rolagem depois de salvar
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));                        // a barra lateral e a prévia são fixas
+  // no celular, a tela fica alta durante a foto: assim as barras fixas saem no lugar, e não no meio da imagem
+  const size = page.viewportSize()!;
+  const tall = fullPage && size.width < 1024;
+  if (tall) await page.setViewportSize({ width: size.width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: `${SHOTS}/${name}-${scheme === "light" ? "claro" : "escuro"}.png`, fullPage, animations: "disabled" });
   }
+  if (tall) await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: "light" });
 }
 const status = async (page: Page, path: string) => (await page.request.get(path, { maxRedirects: 0 })).status();
@@ -53,6 +58,19 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
     await expect(page.getByTestId("situacao")).toContainText("não salvas");
     if (v.mobile) await page.getByRole("button", { name: "Prévia", exact: true }).click();
     await expect(page.frameLocator('iframe[title="Prévia do guia"]').getByRole("heading", { level: 1 })).toHaveText(`${v.title} — prévia`);
+    const preview = page.getByRole("region", { name: "Prévia ao vivo" });
+    const frame = page.frameLocator('iframe[title="Prévia do guia"]');
+    await preview.getByRole("button", { name: "Cartão na lista" }).click();
+    await expect(frame.getByText("Ler o guia")).toBeVisible();
+    await preview.getByRole("button", { name: "Página", exact: true }).click();
+    await preview.getByRole("button", { name: "Escuro" }).click();
+    await expect(preview.getByRole("button", { name: "Escuro" })).toHaveAttribute("aria-pressed", "true");
+    if (!v.mobile) { await preview.getByRole("button", { name: "Computador" }).click(); await expect(frame.getByRole("heading", { level: 1 })).toBeVisible(); await noSideScroll(page); }
+    await preview.getByRole("button", { name: "Ampliar" }).click();
+    await expect(preview.getByRole("button", { name: "Fechar" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(preview.getByRole("button", { name: "Ampliar" })).toBeVisible();
+    await expect(page.getByLabel("Título da página")).toHaveValue(`${v.title} — prévia`);
     if (v.mobile) { await noSideScroll(page); await shot(page, `painel-previa-${v.name}`, false); await page.getByRole("button", { name: "Editar", exact: true }).click(); }
     await title.fill(v.title);
 
