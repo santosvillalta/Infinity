@@ -35,6 +35,8 @@ export const salesRowSchema = z.object({
   sku: z.string().trim().default(""),
   /** Título do anúncio (relatório .xlsx; coluna opcional no CSV). */
   title: z.string().trim().max(600).optional(),
+  /** R-163: o OUTRO número da mesma venda, quando a origem sabe (planilha: nº do pedido dentro do pacote; API: nº do pacote). */
+  ref: z.string().trim().max(40).optional(),
   qty: z.coerce.number().int().positive("Quantidade inválida"),
   unitPrice: z.coerce.number().nonnegative("Preço inválido"),
   fee: z.coerce.number().default(0),
@@ -118,7 +120,8 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client, n
 
   const groups = new Map<string, Line[]>();
   for (const l of lines) if (l.orderKey) groups.set(l.orderKey, [...(groups.get(l.orderKey) ?? []), l]);
-  const registered = await registeredOrders([...groups.keys()], channelId, client);
+  const refs = new Map([...groups].map(([key, ls]) => [key, [...new Set(ls.flatMap((l) => (l.row?.ref ? [l.row.ref] : [])))]]));
+  const registered = await registeredOrders(refs, channelId, client);
   const orders: EvaluatedOrder[] = [...groups].map(([externalOrderId, ls]) => ({
     externalOrderId, lines: ls, date: ls.find((l) => l.row)?.row!.date ?? "",
     grossCents: ls.reduce((s, l) => s + (l.row && l.alias?.state === "resolved" ? fromDecimal(l.row.unitPrice) * l.row.qty : 0), 0),
@@ -151,10 +154,22 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client, n
     summaryOrders: orders.map((o) => ({ externalOrderId: o.externalOrderId, lines: o.lines.length, grossCents: o.grossCents, duplicated: o.state === "duplicated" })) };
 }
 
-/** Quais dos números informados já estão no Financeiro. */
-async function registeredOrders(keys: string[], channelId: string, client: Client): Promise<Set<string>> {
-  const found = await client.channelOrder.findMany({ where: { channelId, externalOrderId: { in: keys } }, select: { externalOrderId: true } });
-  return new Set(found.map((o) => o.externalOrderId));
+/**
+ * Quais vendas já estão no Financeiro. R-163: a planilha numera pelo PACOTE e a API pelo PEDIDO; a mesma venda é reconhecida pelo
+ * número dela, pelo outro número que a origem informou (`ref`) ou pelo que o espelho da API (`marketplace_orders`) sabe.
+ * Na dúvida (parte do pacote já registrada) conta como já importada: nunca soma duas vezes.
+ */
+async function registeredOrders(orders: Map<string, string[]>, channelId: string, client: Client): Promise<Set<string>> {
+  const numbers = [...new Set([...orders.keys(), ...[...orders.values()].flat()])];
+  const mirror = await client.marketplaceOrder.findMany({ where: { channelId, OR: [{ externalOrderId: { in: numbers } }, { packId: { in: numbers } }] }, select: { externalOrderId: true, packId: true, channelOrderId: true } });
+  const aliasesOf = new Map([...orders].map(([key, refs]) => {
+    const own = [key, ...refs];
+    const linked = mirror.filter((m) => own.includes(m.externalOrderId) || (m.packId !== null && own.includes(m.packId)));
+    return [key, { numbers: [...own, ...linked.flatMap((m) => (m.packId ? [m.externalOrderId, m.packId] : [m.externalOrderId]))], linked: linked.some((m) => m.channelOrderId !== null) }];
+  }));
+  const found = await client.channelOrder.findMany({ where: { channelId, externalOrderId: { in: [...aliasesOf.values()].flatMap((a) => a.numbers) } }, select: { externalOrderId: true } });
+  const inBooks = new Set(found.map((o) => o.externalOrderId));
+  return new Set([...aliasesOf].filter(([, a]) => a.linked || a.numbers.some((n) => inBooks.has(n))).map(([key]) => key));
 }
 
 const rowData = (importId: string, issues: RowIssue[]) => issues.map((r) => ({ importId, rowNumber: r.rowNumber, status: r.status, field: r.field ?? null, problem: r.problem ?? null, suggestion: r.suggestion ?? null, resolvedProductId: r.resolvedProductId ?? null, aliasUsed: r.aliasUsed ?? null, payload: r.payload as never }));
@@ -382,6 +397,6 @@ export function parseSalesCsv(content: string): SalesRow[] {
     header.forEach((h, i) => { row[h] = cells[i] ?? ""; });
     return { date: row.date, line: row.line, sku: row.sku, qty: Number(row.qty), unitPrice: csvMoney(row.unitPrice),
       fee: csvMoney(row.fee || "0"), shipping: csvMoney(row.shipping || "0"),
-      tax: row.tax ? csvMoney(row.tax) : 0, title: row.title || undefined } as SalesRow;
+      tax: row.tax ? csvMoney(row.tax) : 0, title: row.title || undefined, ref: row.ref || undefined } as SalesRow;
   });
 }
