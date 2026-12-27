@@ -58,6 +58,15 @@ describe("achados pequenos da r263", () => {
     ["engoliria outro pacote", [pacote("2000000000000930", 2, 20), filho("2000000000000931"), pacote("2000000000000932", 1, 10), filho("2000000000000933")]],
   ])("B-3: pacote com menos linhas do que diz (%s): recusa o arquivo, nada some", (_, rows) =>
     expect(() => parseMlReport(relatorio(rows as Venda[]))).toThrow(/pacote/i));
+  it.each([
+    ["cancelada", { estado: "Cancelada pelo comprador" }], ["devolvida", { estado: "Devolução finalizada com reembolso", total: 0 }],
+  ])("r263b B-9: pacote curto seguido de venda %s não engole a venda", (_, extra) =>
+    expect(() => parseMlReport(relatorio([pacote("2000000000000960", 3, 20), filho("2000000000000961"), filho("2000000000000962"), venda("2000000000000963", extra)]))).toThrow(/pacote/i));
+  it("r263b B-9: pacote completo com um item cancelado continua de fora, sem recusar o arquivo", () => {
+    const r = parseMlReport(relatorio([venda("2000000000000970"), pacote("2000000000000971", 2, 10), filho("2000000000000972"), filho("2000000000000973", { estado: "Cancelada pelo comprador" })]));
+    expect(r.rows).toHaveLength(1);
+    expect(r.excluded.map((x) => [x.sale, x.group])).toEqual([["2000000000000971", "cancelada"]]);
+  });
   it("B-6: '.0' e notação científica só saem de célula numérica; SKU de texto fica como está", () => {
     const r = parseMlReport(relatorio([venda("2000000000000940", { sku: "P2.0" }), venda("2000000000000941", { sku: "1E10" }), venda("2000000000000942", { sku: 7890000000001 as unknown as string })]));
     expect(r.rows.map((x) => x.sku)).toEqual(["P2.0", "1E10", "7890000000001"]);

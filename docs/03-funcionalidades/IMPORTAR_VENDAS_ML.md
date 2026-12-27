@@ -16,7 +16,7 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 |---|---|
 | Prévia | Recalculada no servidor a cada abertura e **de novo ao aplicar**. Se o resultado mudou desde o que o dono viu (vínculo, custo, venda já registrada), a importação é recusada e a tela mostra a prévia nova |
 | Identificador | SKU; sem SKU, o título do anúncio. **SKU que contradiz o título** (passo `P2.9`×`P3.9`, ou indoor×outdoor) vale como o título: o vínculo do SKU não é usado nem alterado |
-| Tamanho do pacote | O tamanho declarado no título ou na variação (100, 500, 1.000, "Kit 100", "100 Un") vale uma **ligação própria** quando a ligação do código não é daquele tamanho ("código · 100 un"), no mesmo arquivo ou em outro. A composição "(Kit …: … + 100 Pixels …)" não conta. Sem dar para decidir, a prévia pede a escolha; ligação com tamanho diferente do anúncio é avisada. Todos os títulos do código aparecem |
+| Tamanho do pacote | O tamanho declarado no título ou na variação (100, 500, 1.000, "Kit 100", "100 Un") vale uma **ligação própria** quando a ligação do código não é daquele tamanho ("código · 100 un"), no mesmo arquivo ou em outro. A composição "(Kit …: … + 100 Pixels …)" não conta. Sem dar para decidir, a prévia pede a escolha; ligação com tamanho diferente do anúncio é avisada. Todos os títulos do código aparecem. A ligação confirmada para "tamanho não informado" vale também nos arquivos seguintes |
 | Devolvida depois de importada | A prévia lista as canceladas ou devolvidas que já estão no Financeiro. Nada é apagado sozinho |
 | Marca "estimado" | Financeiro, Visão Geral (cartão e gráfico de Lucro), Indicadores, Canais, página do canal, desempenho de produtos e página do produto |
 | Ligar ao produto | Na própria prévia: produto **e opção de venda**, botão "Confirmar". Só por escolha humana; nunca por título parecido. Mexe só no identificador (`product_aliases`): nunca em custo, preço ou estoque |
@@ -32,6 +32,7 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 - Não mexe em estoque, preço, custo cadastrado, anúncio, feed nem no Mercado Livre.
 - Faturamento, custo, tarifa e lucro passam a incluir o que for importado (como hoje). Vendas já importadas antes não mudam.
 - **Limitação:** a análise de promoção e o contexto enviado à IA somam o custo gravado sem dizer que parte é estimada.
+- **Limitação (r263b B-8):** o tamanho só é reconhecido com as unidades conhecidas (un, peças, pixels, lâmpadas, LEDs, itens, "Kit N") ou número terminado em 00. "5 Placas" e "10 Placas" com o mesmo código viram **uma** ligação, sem aviso de tamanho: confira em "ver os N títulos".
 
 ## 4. Cenários de falha
 | Cenário | Comportamento |

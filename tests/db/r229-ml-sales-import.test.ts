@@ -316,3 +316,22 @@ describe("r263 — ligar em outra aba e aviso de sem custo", () => {
     expect((await Imp.getSalesPreview(admin, entra)).noCostProducts).toEqual(["Peça sem custo de teste"]);
   });
 });
+
+describe("r263b M-5 — a ligação confirmada para 'tamanho não informado' vale no arquivo seguinte", () => {
+  let p: string; let um: string; let cem: string;
+  beforeAll(async () => { const x = await produto("R229-M5", "Pixel avulso ou kit de teste", [["Unidade", 1], ["Kit com 100", 100]]); p = x.p.id; [um, cem] = x.ids; });
+  const de = (n: string, title: string) => linha({ line: n, sku: "X1", title });
+  const semTamanho = "X1 · tamanho não informado";
+
+  it.each([["com X1 já ligado ao kit de 100", true], ["sem ligação do X1 puro", false]])("%s", async (_, ligado) => {
+    if (ligado) await db.productAlias.create({ data: { alias: "X1", productId: p, offerId: cem, source: "manual", status: "resolved" } });
+    const primeiro = await previa([de("2000000000009501", "Kit 100 pixel"), de("2000000000009502", "Pixel avulso")]);
+    await ligar(primeiro, semTamanho, p, um);
+    const segundo = await previa([de("2000000000009503", "Pixel avulso")]);
+    const v = await Imp.getSalesPreview(admin, segundo);
+    expect(v.counts).toMatchObject({ ready: 1, needsLink: 0 });
+    expect(v.groups[0]).toMatchObject({ code: semTamanho, packQty: 1 });
+    await Imp.applyMercadoLivreSales(admin, segundo);
+    expect(await db.channelOrderItem.findFirstOrThrow()).toMatchObject({ offerId: um, baseUnits: 1 });
+  });
+});

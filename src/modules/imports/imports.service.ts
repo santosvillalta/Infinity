@@ -104,7 +104,7 @@ async function assignSizedCodes(lines: Line[], client: Client): Promise<Map<stri
     const size = l.size!; const sized = sizedCode(l.code, size); const base = known.get(l.code)!;
     const mixed = sizes.get(l.code)!.size > 1;
     const split = size === "?" ? true
-      : size === null ? mixed
+      : size === null ? mixed || !!known.get(sized)!.aliasUsed                         // M-5: o que a pessoa confirmou vale em qualquer arquivo
       : known.get(sized)!.aliasUsed ? true                                            // este tamanho já tem ligação própria
       : base.state === "resolved" ? base.packQty !== size                             // a ligação do código é de outro tamanho
       : base.state === "needs-offer" ? false : mixed;

@@ -173,7 +173,11 @@ function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales
       i += items.length;
       // B-3: menos linhas do que o pacote diz = a venda seguinte sumiria dentro dele. Recusa o arquivo inteiro.
       const value = cents(head[7]); let sum = 0;
+      // B-9: os itens de um pacote são iguais entre si nas colunas de receita e total; um que as tem quando o 1º não tem é OUTRA venda,
+      // mesmo cancelada ou devolvida (aí a soma não serve, porque só confere venda entregue)
+      const ownMoney = (r: string[]) => r[7] !== "" || r[17] !== "";
       const short = items.length < Number(pack[1]) || items.some((r) => /^Pacote de \d+/.test(r[2]))
+        || (items.length > 0 && !ownMoney(items[0]) && items.some(ownMoney))
         || (items.every((r) => DELIVERED.test(r[2])) && value > 0 && items.slice(0, -1).some((r) => (sum += cents(r[25]) * Number(r[6])) === value)
           && items.reduce((s, r) => s + cents(r[25]) * Number(r[6]), 0) !== value);
       if (short) throw new ValidationError(`O pacote da venda ${head[0]} diz ${pack[1]} produtos, mas as linhas dele não batem. Baixe o relatório de novo e envie sem editar.`, "file");
