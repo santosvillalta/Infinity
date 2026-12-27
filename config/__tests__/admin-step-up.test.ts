@@ -40,6 +40,7 @@ describe("reautenticação nas ações críticas", () => {
       "bundle.change", "cancellation.refund",                                                // 2ª revisão do #69, N-3: kit e categoria
       "catalog_import.apply", "catalog_import.rollback",                                     // planilha de produtos: preço e custo em massa (D8)
       "category.change", "coupon.resume", "coupon.save", "customer.unlock_codes",              // cupom: desconto no carrinho (CUPONS_PAINEL.md)
+      "guide.publish",                                                                       // guia publicado = orientação em nome da loja (GUIAS.md)
       "ml.connect",                                                                          // Mercado Livre E1-a: autoriza uma conta externa (MERCADO_LIVRE_INTEGRACAO.md §5.6)
       "order.pickup_code_reset",
       "partner.resume", "partner.save",                                                     // R-221 (Arq 51): link de parceiro = desconto automático para quem clicar (LINK_PARCEIRO.md)                                                             // retirada expressa: código novo destrava a entrega da peça
@@ -50,7 +51,7 @@ describe("reautenticação nas ações críticas", () => {
       "quote.convert", "quote.edit_sent", "quote.send", "quote.send_offline",                // P-2; N-3: orçamento já enviado
       "refund.confirm_manual", "refund.execute", "refund.return",
       "shipping.dispatch_days", "shipping.free_above", "shipping.origin", "shipping.pickup_express", "shipping.table",                            // P-2 e P-11
-      "store.company", "store.maintenance_plans", "store.owner_notices", "store.policy", "store.security_alerts",   // pacotes da manutenção: compromisso na loja, como a política (TRABALHOS_E_MANUTENCAO.md §11)
+      "store.company", "store.guide_texts", "store.maintenance_plans", "store.owner_notices", "store.policy", "store.security_alerts",   // pacotes da manutenção: compromisso na loja, como a política (TRABALHOS_E_MANUTENCAO.md §11)
                      // P-11; N-1 do #64: o e-mail dos avisos de venda recebe cada venda paga; M-7 do #70: o destino dos alertas
     ]);
   });
@@ -59,6 +60,7 @@ describe("reautenticação nas ações críticas", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
       "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "cupons/createCouponAction", "cupons/resumeCouponAction", "cupons/updateCouponAction", "empresa/saveAlertsEmailAction", "empresa/saveCompanyAction", "empresa/saveOwnerNoticesAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveDispatchDaysAction", "frete/saveFreeShippingAction", "frete/saveOriginAction", "frete/savePickupExpressAction", "frete/saveTableOptionsAction",
+      "guias/publishGuideAction", "guias/saveGuideTextsAction",
       "integracoes/connectAction", "integracoes/saveAdsTrackingAction",
       "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pacotes/saveMaintenancePlansAction", "parceiros/createPartnerAction", "parceiros/resumePartnerAction", "parceiros/updatePartnerAction", "pedidos/refundAction", "pedidos/resetPickupCodeAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",

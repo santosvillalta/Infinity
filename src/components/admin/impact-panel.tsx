@@ -10,7 +10,7 @@ import { Badge } from "./ui";
 export const IMPACT_COLLAPSIBLE: ReadonlySet<AdminActionKey> = new Set<AdminActionKey>([
   // re-revisão do #124: sem support.status (efeito externo) nem calendar.event/promotion.unschedule (tela com OpsAction)
   "promotion.draft", "product.unpublish", "product.archive", "offer.add", "offer.toggle", "offer.order",
-  "brand.change", "quote.edit_accepted", "quote.start", "support.escalate", "support.deescalate", "search.alias",
+  "brand.change", "quote.edit_accepted", "quote.start", "support.escalate", "support.deescalate", "search.alias", "guide.draft",
 ]);
 /** Falha FECHADO: mesmo na lista, só recolhe se o catálogo AINDA disser reversível por completo, não financeira, sem risco, sem código
  *  do autenticador e "Nenhum" no financeiro. Se alguém mudar a ação no catálogo, o painel volta a abrir sozinho. */

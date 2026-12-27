@@ -2,7 +2,8 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-**Situação em 22/12/2026:** nada no ar. O **PR A** (base e páginas) está em rascunho; o PR B (painel) não começou. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
+**Situação em 27/12/2026:** nada publicado na loja. O **PR A** (base e páginas) está no ar (`faf59139`, #261); o **PR B** (tela "Guias" do painel) está em PR em rascunho,
+sem migration, esperando revisão independente e de segurança. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
 WhatsApp do guia 2 ("sim, aprovo o menu novo e a tela Guias", resposta à coordenação). Com o menu novo do painel, a tela fica em
 *Páginas do site › Guias* (onde o plano abaixo diz *Loja e empresa › Guias*). As imagens citadas ficam no portfólio da coordenação, fora do repositório.
 As perguntas 1 a 7 do fim continuam sem resposta: viram a conferência "Confira antes de publicar".
@@ -112,6 +113,72 @@ infinity-compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 Restaurar depois de instalar de novo exige **atualizar** as linhas, não inserir: a migration recria os 3 guias com os mesmos identificadores.
 Ensaio ida, volta e ida: `tests/db/guides.test.ts` (num banco descartável terminado em `_test`, no CI).
+
+## PR B: tela do painel (escrito antes do código, 27/12/2026)
+
+**O que muda.** `/admin/guias` (lista, arquivados, ordem), `/admin/guias/[id]` (editor por blocos com prévia) e `/admin/guias/textos`;
+`guides.service.ts` (única porta de escrita); ações do painel; item "Guias" no menu (grupo "Páginas do site"). **Sem migration, sem seed,
+sem permissão nova, sem dependência nova.** Campos novos, todos opcionais, dentro do JSON que já existe: em cada item da conferência a
+resposta (`answer` "sim" ou "nao", quem, quando e `seen`, a marca do texto respondido) e, no guia, `maintenance` (mostrar na página de Manutenção; ausente = sim). Um guia já
+gravado continua sendo lido.
+
+**Impacto na loja.** Nada muda até o dono tocar em "Publicar". A partir daí: o guia aparece em `/guias`, no sitemap, no rodapé e nos lugares
+escolhidos. A Manutenção passa a respeitar o "mostrar na Manutenção" de cada guia. A função que transforma o destino de um botão em endereço
+sai de `guides.public-repo.ts` para o modelo, para a prévia do painel usar a mesma regra. Feed, JSON-LD de produto, preço, estoque, título de
+produto e políticas não mudam.
+
+**Regras que o servidor cumpre (não a tela).**
+| Regra | Como |
+|---|---|
+| Quem pode | `settings.write` em toda leitura e escrita do service, em cada página e no menu |
+| Código do aplicativo | Publicar e salvar Textos (`requireStepUp` na ação, antes do service). Rascunho, resposta da conferência, ordem, tirar do ar e arquivar não pedem |
+| Conferência (P1 a P7) | A lista de perguntas é **sempre a gravada no banco**; o que o navegador mandar em `checks` é ignorado. Publica só com todas em "sim". "Não" ou sem resposta seguram. Fica gravado quem respondeu e quando |
+| Resposta e texto (r266) | Responder grava também o texto da tela no rascunho (a loja não muda). Item com frase opcional: a frase que entra ou sai **apaga a resposta**. Nos outros, a tela avisa "O texto mudou depois desta resposta", sem travar |
+| Duas abas | Toda escrita manda a `version` que a tela abriu; diferente = recusa, sem apagar o que está digitado. Textos usam a data da última gravação |
+| Rascunho | Pode ficar incompleto; publicar exige tudo preenchido e dentro dos limites. HTML e limites máximos valem sempre |
+| Endereço | Repetido, ou antigo de outro guia: recusa com o nome do guia. Só muda na loja ao publicar; o antigo passa a redirecionar |
+| Limite | 50 guias fora do arquivo |
+| Categoria nos Textos | Gravada por identificador, não por endereço |
+| Auditoria | Toda escrita, na mesma transação |
+
+**Cenários de falha.**
+| Cenário | Resultado esperado |
+|---|---|
+| Clique duplo em Publicar, ou resposta perdida e novo envio | A segunda é recusada por versão ("recarregue"); uma publicação só, um registro na auditoria |
+| Duas abas editando | A segunda não grava; o texto digitado continua na tela |
+| Envio adulterado (sem `checks`, ou com tudo marcado) | Recusado: valem as respostas do banco |
+| Atendimento, estoque ou financeiro chamando a ação | Recusado pela permissão, antes de pedir código |
+| Publicar sem o código, ou com código errado | Nada é gravado |
+| Falha no meio (banco cai) | A transação volta inteira: nem rascunho, nem publicado, nem auditoria |
+| Destino fora do ar ou link sem destino | A loja e a prévia escondem o link; o editor avisa |
+| Rascunho estragado no banco | A tela avisa e não deixa gravar por cima |
+| Painel atualizado, ou sessão vencida, com a tela aberta | Aparece o mesmo aviso "Não deu para enviar". Sessão vencida: entrar no painel em outra aba e tentar de novo (lido no código, não provado). Painel atualizado: só recarregar resolve, por isso o aviso manda copiar o texto antes |
+| Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel (editor e Textos) |
+| Internet cai ao salvar, responder ou publicar | A tela avisa "Não deu para enviar" e o que foi digitado continua. Erro ao responder um item aparece dentro do item. Se o servidor gravou e só a resposta se perdeu, o novo envio é recusado por versão |
+| Enter (ou "Ir" no celular) no campo do código | Publica; não cai no "Salvar rascunho" |
+
+**Riscos aceitos e limites.** Fora a frase opcional, a resposta da conferência continua valendo se o texto mudar depois (a tela avisa; quem muda o texto é o
+mesmo Administrador que respondeu, publicar pede o código e a auditoria guarda tudo). Apertar a validação no futuro pode tirar do ar um guia já
+publicado (o guia inválido some da loja): mudança de limite precisa conferir o que está publicado. O `.down.sql` do PR A **não apaga**
+`guides.texts` em `settings`.
+
+**Volta.** Só código: `infinity-atualizar <commit anterior>` (sem migration). A tela some; o que foi publicado **continua no ar** e é lido pelo
+código do PR A, que ignora os campos novos. Para tirar um guia do ar sem a tela, antes de voltar: usar "Tirar do ar". O "mostrar na
+Manutenção" desmarcado volta a valer como marcado.
+
+### Como a tela ficou (PR B, 27/12/2026)
+
+- Lista, editor, prévia e Textos como no desenho aprovado. Diferenças, todas de propósito:
+  - A conferência tem os botões **"Sim, está certo"** e **"Não, vou mudar o texto"** no lugar de uma caixa de marcar (exigência da revisão r261:
+    marcar não é dizer sim). Nos itens com frase opcional a tela explica que "Sim" vale para o texto como está. O cartão avisa que responder
+    também salva o rascunho (a loja não muda).
+  - Em "Textos que levam aos guias" cada categoria tem **Frase** e **Texto do link** (a loja desenha os dois separados desde o PR A).
+  - Publicar, tirar do ar, salvar textos e salvar rascunho mostram o quadro "como desfazer", regra da casa para toda ação do painel
+    (o do rascunho vem recolhido).
+  - Os contadores de caracteres aparecem em todos os campos de texto.
+- Regra para qualquer tela do painel (r266): um campo chamado `id` no formulário faz o React perder o `name`/`value` do botão que enviou; use
+  outro nome (`caseId`) ou um campo escondido para a escolha.
+- Telas provadas no 390 e no 1366 por `tests/e2e/guias-painel.spec.ts`; regras do servidor por `tests/db/r224-guias-painel.test.ts`.
 
 ## Textos propostos
 

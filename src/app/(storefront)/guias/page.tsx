@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GuideCard } from "@/components/store/guides/guide-card";
 import { JsonLd } from "@/components/store/json-ld";
 import { getGuideTexts, listPublishedGuides } from "@/modules/guides/guides.public-repo";
 import { breadcrumbJsonLd, pageMetadata } from "@/modules/seo/seo.service";
@@ -28,12 +29,7 @@ export default async function GuidesPage() {
       <p className="mt-3 text-st-muted">{t.listIntro}</p>
     </header>
     <ul className="grid gap-3">{guides.map((g) => (<li key={g.id}>
-      <Link href={`/guias/${g.slug}`} className="grid gap-1.5 rounded-[1.25rem] border border-st-line bg-st-surface p-5 hover:border-st-line-strong">
-        <span className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-st-muted">{g.kind === "defeito" ? "Defeito" : "Peça"}</span>
-        <span className="text-lg font-semibold">{g.cardTitle}</span>
-        <span className="text-sm text-st-muted">{g.cardSummary}</span>
-        <span className="ui-link justify-self-start text-sm">{t.readLabel} →</span>
-      </Link>
+      <GuideCard href={`/guias/${g.slug}`} kind={g.kind} title={g.cardTitle} summary={g.cardSummary} readLabel={t.readLabel} />
     </li>))}</ul>
     <aside className="mt-8 flex flex-col gap-4 rounded-[1.25rem] border border-st-line bg-st-soft p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div><p className="font-semibold">{t.ctaTitle}</p><p className="mt-1 text-sm text-st-muted">{t.ctaText}</p></div>
