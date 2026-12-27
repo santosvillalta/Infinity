@@ -1,0 +1,92 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/seo/__tests__/seo.service.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/seo.service.test.ts (79 tests) 937ms
+   ✓ só as páginas públicas previstas podem ser indexadas > nenhuma página/layout declara `robots: { index: true }` à mão (a porta SEARCH_INDEXING seria contornada) 376ms
+stdout | src/modules/seo/__tests__/merchant-feed.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > BAIXA-3: montagem falhou — serve o último arquivo bom por até 15 min; depois, erro (nunca preço velho por horas)
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+[merchant-feed] montagem falhou; servindo o último arquivo bom banco fora
+
+stderr | src/modules/seo/__tests__/merchant-feed.test.ts > arquivo servido > rota: XML, sem cache de navegador/CDN, fora do índice; erro = 503 em texto (o Merchant Center guarda o último arquivo bom)
+[merchant-feed] falha ao montar o arquivo banco fora
+
+ ✓ src/modules/seo/__tests__/merchant-feed.test.ts (43 tests) 167ms
+stdout | src/modules/seo/__tests__/busca-manutencao.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/seo/__tests__/busca-manutencao.test.ts (15 tests) 60ms
+stdout | config/__tests__/evidence-local-paths.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/evidence-local-paths.test.ts (9 tests) 4702ms
+   ✓ docs/evidence sem caminho local do PC > nenhum arquivo de texto em docs/evidence tem pasta do usuário, pasta AppData, pasta de trabalho do Claude ou o nome do usuário do PC 1462ms
+   ✓ o resto do repositório sem pasta do usuário nem o nome do usuário do PC > nenhum arquivo versionado (fora de docs/evidence) tem pasta do usuário, pasta AppData ou o nome do usuário do PC 3192ms
+stdout | src/modules/seo/__tests__/maintenance-jsonld.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/seo/__tests__/maintenance-jsonld.test.ts (7 tests) 51ms
+stdout | src/modules/guides/__tests__/guides.public-repo.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | src/modules/guides/__tests__/guides.public-repo.test.ts > guias: leitura pública > banco fora do ar: rodapé, Manutenção, categoria e sitemap abrem sem os guias; a página do guia dá erro (nunca 404 falso)
+[guides] leitura falhou (rodapé): Error
+[guides] leitura falhou (manutenção): Error
+[guides] leitura falhou (categoria): Error
+[guides] leitura falhou (sitemap): Error
+
+ ✓ src/modules/guides/__tests__/guides.public-repo.test.ts (8 tests) 56ms
+stdout | config/__tests__/risk-register.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/risk-register.test.ts (10 tests) 37ms
+stdout | src/modules/guides/__tests__/guides.model.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/guides/__tests__/guides.model.test.ts (6 tests) 77ms
+stdout | src/modules/guides/__tests__/guides.pages.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/guides/__tests__/guides.pages.test.ts (8 tests) 119ms
+stdout | src/modules/guides/__tests__/guides.category-page.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ src/modules/guides/__tests__/guides.category-page.test.ts (2 tests) 2807ms
+   ✓ guias: linha na página da categoria > categoria escolhida por identificador continua ligada mesmo com o endereço trocado 2791ms
+stdout | src/modules/guides/__tests__/guides.migration.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/guides/__tests__/guides.migration.test.ts (6 tests) 39ms
+stdout | src/modules/seo/__tests__/title-sources-cache.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/title-sources-cache.test.ts (4 tests) 25ms
+stdout | src/modules/seo/__tests__/manutencao-trabalhos-redirect.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/seo/__tests__/manutencao-trabalhos-redirect.test.ts (2 tests) 14ms
+
+ Test Files  13 passed (13)
+      Tests  199 passed (199)
+   Start at  10:55:41
+   Duration  39.21s (transform 3.46s, setup 527ms, collect 9.74s, tests 9.09s, environment 12ms, prepare 8.66s)
+

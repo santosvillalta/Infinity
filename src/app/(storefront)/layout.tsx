@@ -23,6 +23,7 @@ import { pickupExpressPublic } from "@/modules/pickup-express";
 import { PickupStrip } from "@/components/store/pickup-express/pickup-showcase";
 import { currentPartner } from "@/modules/partners/partner.session";
 import { PartnerWelcome } from "@/components/store/partner/partner-welcome";
+import { footerGuideLabel } from "@/modules/guides/guides.public-repo";
 
 /** Só rotas que existem. Os Trabalhos (portfólio) estão em Serviços › Projetos (`/trabalhos` — TRABALHOS_E_MANUTENCAO.md §12). */
 const FOOTER_GROUPS = [
@@ -38,6 +39,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const [customer, partner, cart] = await Promise.all([currentCustomer(), currentPartner(), currentCartView()]);
   const [organization, contact, categories] = await Promise.all([organizationJsonLd(), storeContact(), navCategories()]);
   const pickupOn = await pickupExpressPublic().catch(() => false);   // configuração fora do ar não derruba a loja: a faixa só não aparece
+  const guidesLabel = await footerGuideLabel();   // sem guia no ar (ou leitura com erro) o rodapé fica como sempre
   const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
   // LGPD parte 1 (R-08 §12, D-7): a faixa discreta de estatística só aparece na 1ª visita — sem escolha feita e sem Sec-GPC/DNT (que já recusam)
   // (lê pelo `cookies()`, não pelo cabeçalho: logo depois do envio SEM JavaScript, a resposta do próprio envio já enxerga a escolha nova)
@@ -48,7 +50,8 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const ads = adsCfg ? adsConsentState(jar.get(CONSENT_COOKIE)?.value, optedOutByBrowser(reqHeaders)) : null;
   const showConsentBanner = !!ads?.askUser;
   const showStatsNotice = !showConsentBanner && parseStatsChoice((await cookies()).get(STATS_COOKIE)?.value) === null && !optedOutByBrowser(await headers());
-  const footerGroups = adsCfg ? FOOTER_GROUPS.map((g) => g.title === "Políticas" ? { ...g, links: [...g.links, { href: "/institucional/privacidade#cookies", label: "Preferências de cookies" }] } : g) : FOOTER_GROUPS;
+  const baseGroups = adsCfg ? FOOTER_GROUPS.map((g) => g.title === "Políticas" ? { ...g, links: [...g.links, { href: "/institucional/privacidade#cookies", label: "Preferências de cookies" }] } : g) : FOOTER_GROUPS;
+  const footerGroups = guidesLabel ? baseGroups.map((g) => g.title === "Serviços" ? { ...g, links: [...g.links, { href: "/guias", label: guidesLabel }] } : g) : baseGroups;
   return (
     <div className="store flex min-h-screen flex-col">
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />

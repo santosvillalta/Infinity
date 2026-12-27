@@ -6,6 +6,7 @@ import { storeContact } from "@/modules/catalog/catalog.service";
 import { businessLocality, faqJsonLd, maintenanceServiceJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases } from "@/modules/portfolio/portfolio.public-repo";
 import { getPublicMaintenancePlans } from "@/modules/maintenance-plans/maintenance-plans.public-repo";
+import { maintenanceGuides } from "@/modules/guides/guides.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { LedPanelArt } from "@/components/store/led-panel-art";
 import { PortfolioCard, PortfolioSide } from "@/components/store/portfolio-card";
@@ -42,7 +43,7 @@ function Ext({ href, className, children }: { href: string; className: string; c
  * O fluxo de pedir avaliação continua o mesmo (`MaintenanceWizard`, `#solicitar`), assim como o WhatsApp e o "Acompanhar solicitação".
  */
 export default async function MaintenancePage() {
-  const [contact, published, pk, locality] = await Promise.all([storeContact(), listPublishedCases(undefined, { maintenance: true }), getPublicMaintenancePlans(), businessLocality()]);
+  const [contact, published, pk, locality, guides] = await Promise.all([storeContact(), listPublishedCases(undefined, { maintenance: true }), getPublicMaintenancePlans(), businessLocality(), maintenanceGuides()]);
   const faq = maintenanceFaq(pk);
   const freqs = [...new Set(pk.plans.map((p) => p.frequency))];
   const WAY_ICON = [Wrench, Truck, Check];
@@ -207,6 +208,19 @@ export default async function MaintenancePage() {
     <div id="solicitar" className={`${CONTAINER} scroll-mt-24 pb-12 md:pb-16`}>
       <MaintenanceWizard whatsappUrl={contact.whatsappUrl} />
     </div>
+
+    {/* Guias publicados (docs/03-funcionalidades/GUIAS.md): sem guia no ar o bloco não existe */}
+    {guides && <section aria-labelledby="guias-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>
+      <Head id="guias-titulo" title={guides.title} />
+      <ul className="grid gap-3.5 md:grid-cols-3">{guides.guides.map((g) => (<li key={g.id}>
+        <Link href={`/guias/${g.slug}`} className="flex h-full flex-col gap-1.5 rounded-[1.25rem] border border-st-line bg-st-surface p-5 hover:border-st-line-strong">
+          <span className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-st-muted">{g.kind === "defeito" ? "Defeito" : "Peça"}</span>
+          <span className="text-lg font-semibold">{g.cardTitle}</span>
+          <span className="text-sm text-st-muted">{g.cardSummary}</span>
+          <span className="ui-link mt-auto self-start pt-2 text-sm">{guides.readLabel} →</span>
+        </Link>
+      </li>))}</ul>
+    </section>}
 
     {/* ===== 9. Perguntas frequentes (a mesma lista vira o FAQPage) ===== */}
     <section aria-labelledby="faq-titulo" className={`${CONTAINER} pb-14 md:pb-20`}>

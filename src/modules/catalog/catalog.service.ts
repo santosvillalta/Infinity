@@ -290,7 +290,7 @@ export async function relatedProducts(slug: string, limit = 4): Promise<PublicCa
 
 /** Categoria ativa por slug (título/descrição da página). */
 export async function publicCategory(slug: string) {
-  return db.category.findFirst({ where: { slug, ...publicCategoryWhere }, select: { name: true, slug: true, description: true, seoTitle: true, seoDescription: true } });
+  return db.category.findFirst({ where: { slug, ...publicCategoryWhere }, select: { id: true, name: true, slug: true, description: true, seoTitle: true, seoDescription: true } });
 }
 
 export async function getPublicProductPage(slug: string) {

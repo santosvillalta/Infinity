@@ -18,7 +18,7 @@ import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
 import { SHARE_HEIGHT, SHARE_TYPE, SHARE_WIDTH, shareImageUrl } from "@/modules/photo-variants/share-image";
 import type { MaintenancePlan } from "@config/maintenance-plans";
-import { categoryBrandNames, publishedProductTitleSources, sitemapCategories, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
+import { categoryBrandNames, publishedProductTitleSources, sitemapCategories, sitemapGuides, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
@@ -525,12 +525,14 @@ type SitemapInput = {
   institutional: { slug: string; updatedAt?: Date }[];
   /** Trabalhos PUBLICADOS (página de cada um em /manutencao/trabalhos/<slug>) */
   portfolio?: { slug: string; updatedAt: Date }[];
+  /** Guias PUBLICADOS (/guias e /guias/<slug>); data = a última publicação */
+  guides?: { slug: string; updatedAt: Date }[];
 };
 
 const newest = (dates: Date[]) => (dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : undefined);
 
 /** Monta o sitemap: SÓ páginas públicas e indexáveis. Data de modificação só quando é conhecida (nunca "agora"). */
-export function composeSitemap({ products, categories, institutional, portfolio = [] }: SitemapInput): SitemapEntry[] {
+export function composeSitemap({ products, categories, institutional, portfolio = [], guides = [] }: SitemapInput): SitemapEntry[] {
   const catalogUpdated = newest(products.map((p) => p.updatedAt));
   return [
     { url: absoluteUrl("/"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 1 },
@@ -539,6 +541,9 @@ export function composeSitemap({ products, categories, institutional, portfolio 
     // Trabalhos (instalação, manutenção e outros — TRABALHOS_E_MANUTENCAO.md §12): só com trabalho publicado (r220 B-3: página vazia não vai
     // ao Google); data = o trabalho publicado mais recente
     ...(portfolio.length ? [{ url: absoluteUrl("/trabalhos"), lastModified: newest(portfolio.map((c) => c.updatedAt))!, changeFrequency: "weekly" as const, priority: 0.6 }] : []),
+    // Guias: só com guia publicado (sem ele /guias é 404)
+    ...(guides.length ? [{ url: absoluteUrl("/guias"), lastModified: newest(guides.map((g) => g.updatedAt))!, changeFrequency: "monthly" as const, priority: 0.6 }] : []),
+    ...guides.map((g) => ({ url: absoluteUrl(`/guias/${g.slug}`), lastModified: g.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
     ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products.map((p) => {
       const images = (p.images ?? []).map((i) => sitemapImageUrl(i.url)).filter((u): u is string => u !== null);
@@ -553,11 +558,11 @@ export function composeSitemap({ products, categories, institutional, portfolio 
 export async function buildSitemap(): Promise<SitemapEntry[]> {
   // loja fechada: o sitemap fica VAZIO (nada de catálogo nem URL provisória para quem já tem o endereço); a porta abre com a chave
   if (!searchIndexingOpen()) return [];
-  const [products, categories, portfolio] = await Promise.all([sitemapProducts(), sitemapCategories(), sitemapPortfolio()]);
+  const [products, categories, portfolio, guides] = await Promise.all([sitemapProducts(), sitemapCategories(), sitemapPortfolio(), sitemapGuides()]);
   const slugs = Object.keys(INSTITUTIONAL_PAGES);
   const indexable = (await Promise.all(slugs.map(async (s) => ((await institutionalIndexable(s)) ? s : null)))).filter((s): s is string => s !== null);
   const dates = await settingsUpdatedAt(indexable.flatMap((s) => INSTITUTIONAL_PAGES[s].settingKey ?? []));
-  return composeSitemap({ products, categories, portfolio, institutional: indexable.map((slug) => ({ slug, updatedAt: dates.get(INSTITUTIONAL_PAGES[slug].settingKey ?? "") })) });
+  return composeSitemap({ products, categories, portfolio, guides, institutional: indexable.map((slug) => ({ slug, updatedAt: dates.get(INSTITUTIONAL_PAGES[slug].settingKey ?? "") })) });
 }
 
 /** Regras do robots.txt. Loja fechada (domínio provisório OU SEARCH_INDEXING≠on): bloqueia tudo e não anuncia sitemap. */

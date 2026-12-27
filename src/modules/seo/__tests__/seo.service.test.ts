@@ -18,7 +18,7 @@ vi.mock("@config/seo-business", () => ({ seoBusiness: { publishStreetAddress: tr
 vi.mock("@/modules/settings/settings.service", () => ({ getSetting: async (k: string, fb: unknown) => (k in h.settings ? h.settings[k] : fb) }));
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => h.contact }));
 vi.mock("../seo.public-repo", () => ({
-  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, categoryBrandNames: async () => h.brands, publishedProductTitleSources: async () => h.others, sitemapPortfolio: async () => [],
+  sitemapProducts: async () => h.products, sitemapCategories: async () => h.categories, categoryBrandNames: async () => h.brands, publishedProductTitleSources: async () => h.others, sitemapPortfolio: async () => [], sitemapGuides: async () => [],
   settingsUpdatedAt: async (keys: string[]) => new Map(keys.filter((k) => k in h.settings).map((k) => [k, new Date("2026-10-01T00:00:00Z")])),
 }));
 
@@ -91,7 +91,7 @@ describe("só as páginas públicas previstas podem ser indexadas", () => {
   const BUILDERS = /(pageMetadata|productMetadata|categoryMetadata|institutionalMetadata|filteredListingMetadata|robotsMeta)/;
   it("exatamente estas páginas pedem indexação; qualquer outra herda o noindex do layout raiz", () => {
     const optIn = appFiles().filter((f) => /(^|[/])page[.]tsx$/.test(f) && BUILDERS.test(readFileSync(join("src/app", f), "utf8"))).sort();
-    expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx",
+    expect(optIn).toEqual(["(storefront)/c/[slug]/page.tsx", "(storefront)/c/page.tsx", "(storefront)/guias/[slug]/page.tsx", "(storefront)/guias/page.tsx" /* guias publicados (GUIAS.md) */, "(storefront)/institucional/[slug]/page.tsx", "(storefront)/manutencao/page.tsx",
       "(storefront)/manutencao/trabalhos/[slug]/page.tsx", /* página de cada Trabalho publicado (D-4, TRABALHOS_E_MANUTENCAO.md §5.4) */ "(storefront)/p/[slug]/page.tsx", "(storefront)/page.tsx",
       "(storefront)/trabalhos/page.tsx" /* todos os Trabalhos, com filtro por tipo (TRABALHOS_E_MANUTENCAO.md §12) */]);
   });
