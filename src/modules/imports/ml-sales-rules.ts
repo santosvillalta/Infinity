@@ -14,10 +14,16 @@ const place = (s: string) => {
   return i === o ? null : i ? "indoor" : "outdoor";
 };
 
+/** Só no CÓDIGO: "-IN" e "-OUT" também dizem o ambiente ("PIX-P39-IN"). No título não ("Plug-in"). */
+const codePlace = (sku: string) => {
+  const found = new Set([...sku.matchAll(/(?<=[-_ ])(IN|OUT)(?![A-Za-z0-9])/gi)].map((m) => (m[1].toUpperCase() === "IN" ? "indoor" : "outdoor")));
+  return found.size === 1 ? [...found][0] : null;
+};
+
 export function contradicts(sku: string, title: string): boolean {
   const a = pitches(sku), b = pitches(title);
   if (a.size && b.size && ![...a].some((p) => b.has(p))) return true;
-  const x = place(sku), y = place(title);
+  const x = place(sku) ?? codePlace(sku), y = place(title);
   return !!x && !!y && x !== y;
 }
 

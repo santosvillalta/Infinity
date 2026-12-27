@@ -287,3 +287,30 @@ describe("r263 M-3 — 'estimado' em toda tela que mostra esse lucro", () => {
     expect(graficos.current.filter((p) => p.costEstimated).map((p) => p.orders)).toEqual([1]);
   });
 });
+
+describe("r263 — ligar em outra aba e aviso de sem custo", () => {
+  it("B-4: ligar enquanto a importação está sendo aplicada não apaga o resultado dela", async () => {
+    const id = await previa([linha({ line: "2000000000009101" })]);
+    let ligacao!: Promise<unknown>;
+    await db.$transaction(async (tx) => {                                             // a outra aba: segura a linha, como a aplicação
+      await tx.$queryRaw`SELECT id FROM imports WHERE id = ${id}::uuid FOR UPDATE`;
+      ligacao = ligar(id, "PIX-KIT", pixel.id, kit1000).then(() => "ligou", (e: Error) => e.message);
+      await new Promise((ok) => setTimeout(ok, 700));
+      await tx.import.update({ where: { id }, data: { status: "applied", summary: { created: { channelOrders: ["x"], items: 1 } } } });
+    }, { timeout: 15_000 });
+    expect(await ligacao).toMatch(/já foi aplicada/);
+    expect((await db.import.findUniqueOrThrow({ where: { id } })).summary).toEqual({ created: { channelOrders: ["x"], items: 1 } });
+    expect(await db.productAlias.count()).toBe(0);
+  });
+
+  it("N-4: 'sem custo cadastrado' só conta o que vai entrar", async () => {
+    await db.productAlias.create({ data: { alias: "SEM", productId: semCusto.id, offerId: semCustoUn, source: "manual", status: "resolved" } });
+    await db.channelOrder.create({ data: { channelId: canal, externalOrderId: "2000000000009102", orderedAt: new Date(), importedFrom: "spreadsheet", grossCents: 100 } });
+    const sem = { sku: "SEM", title: "Peça" };
+    const id = await previa([linha({ line: "2000000000009102", ...sem }),            // já importada
+      linha({ line: "2000000000009103-A", ...sem }), linha({ line: "2000000000009103-B", sku: "NOVO", title: "Outra" })]);   // falta ligar
+    expect((await Imp.getSalesPreview(admin, id)).noCostProducts).toEqual([]);
+    const entra = await previa([linha({ line: "2000000000009104", ...sem })]);
+    expect((await Imp.getSalesPreview(admin, entra)).noCostProducts).toEqual(["Peça sem custo de teste"]);
+  });
+});

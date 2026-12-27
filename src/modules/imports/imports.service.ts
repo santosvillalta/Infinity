@@ -174,7 +174,7 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client, n
   // custo das vendas antigas: itens que entrariam sem custo na data mas têm custo hoje; e produtos sem custo nenhum (a prévia diz quais)
   const readyLines = orders.filter((o) => o.state === "ready").flatMap((o) => o.lines);
   const oldCostItems = readyLines.filter((l) => l.cost === null && l.todayCost !== null).length;
-  const noCostProducts = [...new Set(lines.filter((l) => l.alias?.state === "resolved" && l.cost === null && l.todayCost === null).map((l) => l.alias!.productName!))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const noCostProducts = [...new Set(readyLines.filter((l) => l.alias?.state === "resolved" && l.cost === null && l.todayCost === null).map((l) => l.alias!.productName!))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { lines, orders, issues, counts, fingerprint, oldCostItems, noCostProducts,
     summaryOrders: orders.map((o) => ({ externalOrderId: o.externalOrderId, lines: o.lines.length, grossCents: o.grossCents, duplicated: o.state === "duplicated" })) };
 }
@@ -303,6 +303,10 @@ export async function linkSalesCode(user: SessionUser, importId: string, raw: un
   const codes = typeof size === "number" && size !== chosen && lines.every((l) => l.size === size) && !code.endsWith(` · ${size} un`) ? [code, sizedCode(code, size)] : [code];
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`alias:${code}`}))::text AS locked`;   // clique duplo: o 2º espera e regrava o mesmo
+    // B-4: a linha da importação fica presa e é RELIDA: aplicar em outra aba não tem o resultado apagado por esta ligação
+    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
+    const current = await tx.import.findUniqueOrThrow({ where: { id: importId }, select: { status: true, summary: true } });
+    if (current.status !== "validated") throw new ConflictError("Esta importação já foi aplicada.", "status");
     const before = await tx.productAlias.findUnique({ where: { alias: code } });
     const data = { productId, offerId, status: "resolved" as const, candidateProductIds: [] };
     for (const alias of codes) await tx.productAlias.upsert({ where: { alias }, update: data, create: { alias, source: "mercado_livre", ...data } });
@@ -310,7 +314,7 @@ export async function linkSalesCode(user: SessionUser, importId: string, raw: un
       before: before ?? undefined, after: { alias: code, aliases: codes, offerId, importId } }, tx);
     // a foto guardada da prévia acompanha a escolha (contagens da lista de execuções e a comparação de quem aplica sem a tela)
     const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, tx);
-    await tx.import.update({ where: { id: importId }, data: { summary: { ...((imp.summary ?? {}) as StoredSummary), counts: ev.counts, orders: ev.summaryOrders, fingerprint: ev.fingerprint } as never } });
+    await tx.import.update({ where: { id: importId }, data: { summary: { ...((current.summary ?? {}) as StoredSummary), counts: ev.counts, orders: ev.summaryOrders, fingerprint: ev.fingerprint } as never } });
   }, { timeout: 30_000 });
 }
 

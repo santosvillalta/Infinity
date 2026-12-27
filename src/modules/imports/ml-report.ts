@@ -82,6 +82,9 @@ const capped = (xml: string, read: (x: string) => string) => {
 };
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
 
+/** Código numérico guardado como número no Excel (`8.806096037775E12`, `2.0`) volta a ser o texto. */
+const plain = (v: string) => (/^\d+(\.\d+)?E\+?\d+$/i.test(v) ? Number(v).toFixed(0) : v.replace(/\.0$/, ""));
+
 /** A primeira aba como texto: colunas 0..26, decodificadas só as usadas. */
 function readRows(buf: Buffer): string[][] {
   const parts = unzip(buf, ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]);
@@ -99,7 +102,9 @@ function readRows(buf: Buffer): string[][] {
       const type = attr(c.attrs, "t");
       const value = [...elements(c.body, "v")][0]?.body ?? "";
       if (type === "s") { if (value) { const shared = Number(value); needed.add(shared); cells[position] = { shared }; } }
-      else cells[position] = type === "inlineStr" ? capped(c.body, textOf) : capped(value, decode);
+      else if (type === "inlineStr") cells[position] = capped(c.body, textOf);
+      // B-6: só o SKU guardado como NÚMERO no Excel volta a ser o código; texto "P2.0" ou "1E10" fica como está
+      else cells[position] = position === 21 && (type ?? "n") === "n" && value ? plain(value) : capped(value, decode);
     }
     rows.push(cells);
   }
@@ -121,8 +126,6 @@ function isoDate(s: string): string {
   return `${m[3]}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
 }
 const cents = (v: string) => (v === "" ? 0 : Math.round(Number(v) * 100));
-/** Código numérico guardado como número no Excel (`8.806096037775E12`, `2.0`) volta a ser o texto. */
-const plain = (v: string) => (/^\d+(\.\d+)?E\+?\d+$/i.test(v) ? Number(v).toFixed(0) : v.replace(/\.0$/, ""));
 
 const DELIVERED = /^(Entregue|Venda entregue|Mediação finalizada\. Te demos o dinheiro\.)$/;
 const groupOf = (status: string): ExcludedSale["group"] => (/cancel|devol|reembols/i.test(status) ? "cancelada" : /media[çc]/i.test(status) ? "mediacao" : "pendente");
@@ -137,11 +140,24 @@ function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales
   const data = readRows(buf).filter((r) => /^\d{10,20}$/.test(r[0]));
   if (data.length === 0) throw notReport();
   const rows: SalesRow[] = []; const excluded: ExcludedSale[] = []; let sales = 0; let included = 0; let broken = 0;
+  const seen = new Set<string>();
   for (let i = 0; i < data.length; i++) {
     const head = data[i];
     const pack = /^Pacote de (\d+) (?:produtos|itens)/.exec(head[2]);
     const items = pack ? data.slice(i + 1, i + 1 + Number(pack[1])) : [head];
-    if (pack) i += items.length;
+    if (pack) {
+      i += items.length;
+      // B-3: menos linhas do que o pacote diz = a venda seguinte sumiria dentro dele. Recusa o arquivo inteiro.
+      const value = cents(head[7]); let sum = 0;
+      const short = items.length < Number(pack[1]) || items.some((r) => /^Pacote de \d+/.test(r[2]))
+        || (items.every((r) => DELIVERED.test(r[2])) && value > 0 && items.slice(0, -1).some((r) => (sum += cents(r[25]) * Number(r[6])) === value)
+          && items.reduce((s, r) => s + cents(r[25]) * Number(r[6]), 0) !== value);
+      if (short) throw new ValidationError(`O pacote da venda ${head[0]} diz ${pack[1]} produtos, mas as linhas dele não batem. Baixe o relatório de novo e envie sem editar.`, "file");
+    }
+    const numbers = [...new Set([head, ...items].map((r) => r[0]))];
+    const again = numbers.find((n) => seen.has(n));                                  // B-2: dois relatórios colados dobrariam os itens
+    if (again) throw new ValidationError(`A venda ${again} aparece duas vezes no arquivo. Envie o relatório sem editar (um de cada vez).`, "file");
+    numbers.forEach((n) => seen.add(n));
     sales++;
     const date = isoDate(head[1]);
     const refs = pack ? items.map((r) => r[0]).filter((n) => n !== head[0]) : [];
@@ -167,7 +183,7 @@ function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales
       const f = last ? feeLeft : Math.round(fee * share), s = last ? shippingLeft : Math.round(shipping * share);
       feeLeft -= f; shippingLeft -= s;
       rows.push({ date, line: pack ? `${head[0]}-${String.fromCharCode(65 + k)}` : head[0], ref: pack && r[0] !== head[0] ? r[0] : undefined,
-        sku: plain(r[21]), title: collapseSpaces(r[23]) || undefined, variation: collapseSpaces(r[24]) || undefined, qty: quantities[k], unitPrice: cents(r[25]) / 100, fee: f / 100, shipping: s / 100, tax: 0 });
+        sku: r[21], title: collapseSpaces(r[23]) || undefined, variation: collapseSpaces(r[24]) || undefined, qty: quantities[k], unitPrice: cents(r[25]) / 100, fee: f / 100, shipping: s / 100, tax: 0 });
     });
   }
   if (broken > included) throw notReport();                                            // colunas em outro lugar: não adivinha

@@ -39,6 +39,31 @@ describe("tamanho declarado no anúncio (r263 A-1)", () => {
   });
 });
 
+describe("achados pequenos da r263", () => {
+  const venda = (numero: string, extra: Partial<Venda> = {}): Venda => ({ numero, unidades: 1, receita: 10, total: 10, sku: "A", titulo: "Peça", preco: 10, ...extra });
+  const filho = (numero: string, extra: Partial<Venda> = {}): Venda => ({ numero, unidades: 1, sku: "A", titulo: "Peça", preco: 10, ...extra });
+  const pacote = (numero: string, n: number, total: number): Venda => ({ numero, estado: `Pacote de ${n} produtos`, receita: total, total });
+
+  it.each([["PIX-P39-IN", "Pixel P3.9 Outdoor"], ["PIX-P39-OUT", "Pixel P3.9 Indoor"], ["PIX_P39_IN", "Pixel P3.9 externo"]])("B-1: %s contradiz '%s'", (sku, titulo) =>
+    expect(identifyCode(sku, titulo).reason).toBe("nao-combina"));
+  it("B-1: '-IN' que combina, e 'Plug-in' no título, não contradizem nada", () => {
+    expect(identifyCode("PIX-P39-IN", "Pixel P3.9 Indoor").reason).toBeNull();
+    expect(identifyCode("PIX-P39", "Conector Plug-in outdoor").reason).toBeNull();
+  });
+  it("B-2: a mesma venda repetida no arquivo (dois relatórios colados) é recusada", () =>
+    expect(() => parseMlReport(relatorio([venda("2000000000000901"), venda("2000000000000902"), venda("2000000000000901")]))).toThrow(/duas vezes/));
+  it.each([
+    ["engoliria a venda seguinte", [pacote("2000000000000910", 3, 20), filho("2000000000000911"), filho("2000000000000912"), venda("2000000000000913")]],
+    ["o arquivo acaba antes", [pacote("2000000000000920", 3, 30), filho("2000000000000921"), filho("2000000000000922")]],
+    ["engoliria outro pacote", [pacote("2000000000000930", 2, 20), filho("2000000000000931"), pacote("2000000000000932", 1, 10), filho("2000000000000933")]],
+  ])("B-3: pacote com menos linhas do que diz (%s): recusa o arquivo, nada some", (_, rows) =>
+    expect(() => parseMlReport(relatorio(rows as Venda[]))).toThrow(/pacote/i));
+  it("B-6: '.0' e notação científica só saem de célula numérica; SKU de texto fica como está", () => {
+    const r = parseMlReport(relatorio([venda("2000000000000940", { sku: "P2.0" }), venda("2000000000000941", { sku: "1E10" }), venda("2000000000000942", { sku: 7890000000001 as unknown as string })]));
+    expect(r.rows.map((x) => x.sku)).toEqual(["P2.0", "1E10", "7890000000001"]);
+  });
+});
+
 const vendas: Venda[] = [
   { numero: "2000000000000101", unidades: 1, receita: 100, tarifa: 16, envioPago: 20, total: 64, sku: "AAA", titulo: "Peça A", preco: 100 },
   // pacote de 2: a linha-mãe tem os totais; frete recebido do comprador (10) abate o frete pago (30)
