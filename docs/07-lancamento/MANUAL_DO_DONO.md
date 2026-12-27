@@ -665,6 +665,9 @@ estoque, no preço nem em nada lá no Mercado Livre.
    marcado como **estimado**) ou **Deixar sem custo** (o lucro fica "desconhecido").
 5. Confira **O que fica de fora** (canceladas, devolvidas, em mediação, ainda por entregar) e toque em **Importar**.
 
+**Tamanhos diferentes com o mesmo código.** Se o mesmo código aparece em anúncios de 100 e de 1.000, a prévia pede **uma ligação para cada tamanho**
+("código · 100 un"). Confira os títulos em "ver os N títulos" antes de confirmar: a opção escolhida decide quantas unidades cada venda baixa do cálculo.
+
 **Venda devolvida depois de importada.** Se o relatório novo trouxer como cancelada ou devolvida uma venda que já está no Financeiro, a prévia
 avisa e mostra os números. O painel não apaga sozinho. Para corrigir: abra em **Importar vendas do ML** a importação que trouxe a venda, toque em
 **Desfazer** e envie um relatório que cubra **o mesmo período** daquela importação (a devolvida fica de fora; as outras voltam).

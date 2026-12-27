@@ -16,6 +16,9 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 |---|---|
 | Prévia | Recalculada no servidor a cada abertura e **de novo ao aplicar**. Se o resultado mudou desde o que o dono viu (vínculo, custo, venda já registrada), a importação é recusada e a tela mostra a prévia nova |
 | Identificador | SKU; sem SKU, o título do anúncio. **SKU que contradiz o título** (passo `P2.9`×`P3.9`, ou indoor×outdoor) vale como o título: o vínculo do SKU não é usado nem alterado |
+| Tamanho do pacote | O tamanho declarado no título ou na variação (100, 500, 1.000, "Kit 100", "100 Un") vale uma **ligação própria** quando a ligação do código não é daquele tamanho ("código · 100 un"), no mesmo arquivo ou em outro. A composição "(Kit …: … + 100 Pixels …)" não conta. Sem dar para decidir, a prévia pede a escolha; ligação com tamanho diferente do anúncio é avisada. Todos os títulos do código aparecem |
+| Devolvida depois de importada | A prévia lista as canceladas ou devolvidas que já estão no Financeiro. Nada é apagado sozinho |
+| Marca "estimado" | Financeiro, Visão Geral (cartão e gráfico de Lucro), Indicadores, Canais, página do canal, desempenho de produtos e página do produto |
 | Ligar ao produto | Na própria prévia: produto **e opção de venda**, botão "Confirmar". Só por escolha humana; nunca por título parecido. Mexe só no identificador (`product_aliases`): nunca em custo, preço ou estoque |
 | Custo antigo | Escolha explícita: "usar o custo de hoje" (marca **estimado** no item) ou "deixar sem custo". Nenhuma vigência de custo é criada ou alterada. Produto sem custo nenhum continua desconhecido, com o nome na prévia |
 | Duplicidade | Uma venda é "já importada" se o número dela **ou o outro número conhecido** (pacote ↔ pedido: pela planilha, pela leitura antiga da API ou pelo espelho `marketplace_orders`) já está no Financeiro. Aplicações são serializadas no banco |
@@ -28,7 +31,7 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 - Só o Administrador (`integrations.write`); ligar produto exige também `products.write`.
 - Não mexe em estoque, preço, custo cadastrado, anúncio, feed nem no Mercado Livre.
 - Faturamento, custo, tarifa e lucro passam a incluir o que for importado (como hoje). Vendas já importadas antes não mudam.
-- Painéis que somam custo sem mostrar a marca "estimado" (análise de promoção, Insights, IA) continuam somando o valor gravado. Fica anotado como limitação.
+- **Limitação:** a análise de promoção e o contexto enviado à IA somam o custo gravado sem dizer que parte é estimada.
 
 ## 4. Cenários de falha
 | Cenário | Comportamento |
@@ -44,12 +47,17 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 | Conta da venda não fecha com o "Total" do relatório | Fora, com o motivo. Se a maioria não fecha, o arquivo é recusado (formato desconhecido) |
 | Arquivo malicioso (bomba de compressão, XML com DOCTYPE, linhas demais) | Recusado por limite, sem descompactar além do teto |
 | Arquivo acima de 1 MB | Recusado |
+| Texto gigante repetido em muitas linhas | Recusado: até 1.000 letras por célula e 3 milhões no total. A permissão é conferida antes de abrir o arquivo |
+| Mesma venda duas vezes no arquivo (dois relatórios colados) | O arquivo é recusado |
+| Pacote com menos linhas do que diz | O arquivo é recusado: nenhuma venda some dentro do pacote |
+| "Ligar" numa aba enquanto outra importa | A ligação prende a importação, relê e é recusada; o resultado da importação não é apagado |
 | Arquivo cortado ou com o índice do zip estragado | Mesma recusa clara ("não é o relatório"), nunca erro interno |
 | Envio do "Importar" sem a impressão da prévia | Compara com a impressão guardada na importação |
 
 ## 5. Volta (rollback)
 1. **Uma importação:** botão "Desfazer esta importação" (remove as vendas e itens dela; a marca "estimado" vai junto). Os vínculos confirmados ficam: são cadastro, e se desfazem na aba Busca do produto.
-2. **O código:** reverter o PR e publicar. A coluna nova pode ficar (o código antigo a ignora e ela tem padrão). Para removê-la: `docs/rollback/20261227120000_ml_import_cost_estimated.down.sql` — perde a marca "estimado" das vendas já importadas (os valores ficam).
+2. **O sistema inteiro:** publicar um commit antigo **não basta** — o `infinity-atualizar` recusa um commit que não conhece uma migration que está no banco. Ordem: cópia do banco → desfazer (ou anotar) as importações que usaram o custo de hoje → parar app, worker e backup → `docs/rollback/20261227120000_ml_import_cost_estimated.down.sql` → `infinity-atualizar <commit antigo>`. A marca "estimado" se perde e o custo gravado passa a parecer de verdade. Ensaiado ida, volta e ida: `docs/evidence/R-229/volta.log`.
+3. **Sem tocar no banco:** reverter o código num commit **novo** que mantém a pasta da migration; a coluna fica e é ignorada.
 
 ## 6. Onde está no código e o que testa
 | O quê | Arquivo |
