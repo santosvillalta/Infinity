@@ -332,3 +332,4 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 22/12, 23h08: produção = `603da42a` (#258, #259, #260; sem banco; anterior e rollback `dbb926e2`).
 - 22/12, Arq 54: PR A dos guias para o Google (R-224, migration `20261222140000_guides` com os 3 rascunhos, `/guias`); em rascunho, sem merge.
 - 23/12, Arq 54: r261 aprovou o #261 com ressalvas (0/0/0/4/5); acertos B-1 a B-4, N-1, N-4 e N-5 antes do merge. O ensaio com banco (verify-db) passou em `118bd2dc`.
+- 27/12, Arq 56: R-229, importação de vendas do ML pelo Excel (migration `20261227120000_ml_import_cost_estimated`); PR em rascunho, sem merge; R-163 fechado no mesmo PR.

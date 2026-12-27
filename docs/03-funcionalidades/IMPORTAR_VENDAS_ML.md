@@ -2,6 +2,8 @@
 
 Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Manutenção"; "sim, aprovo as fotos e o desenho da importação"). **Alto risco: dinheiro nos relatórios.** Este documento foi escrito **antes do código**.
 
+**Situação (27/12/2026):** as quatro partes (ligar ao produto, custo antigo, pacote × pedido e leitura do `.xlsx`) estão no branch `claude/arq56-importar-ml`, com PR em rascunho. **Não está na `main` nem no ar**; falta CI e revisão independente. Nenhuma venda real foi importada.
+
 ## 1. Problemas
 1. A tela só aceita um CSV próprio; o relatório do Mercado Livre é `.xlsx`.
 2. Um identificador "a confirmar" não tem botão de confirmar, e o vínculo criado pela tela não escolhe a **opção de venda**: o pacote fica com 1 unidade. Em produto com custo por pixel, um kit de 1.000 fica com custo de 1 pixel → **lucro falso**.
@@ -41,10 +43,24 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 | Conta da venda não fecha com o "Total" do relatório | Fora, com o motivo. Se a maioria não fecha, o arquivo é recusado (formato desconhecido) |
 | Arquivo malicioso (bomba de compressão, XML com DOCTYPE, linhas demais) | Recusado por limite, sem descompactar além do teto |
 | Arquivo acima de 1 MB | Recusado |
+| Arquivo cortado ou com o índice do zip estragado | Mesma recusa clara ("não é o relatório"), nunca erro interno |
+| Envio do "Importar" sem a impressão da prévia | Compara com a impressão guardada na importação |
 
 ## 5. Volta (rollback)
 1. **Uma importação:** botão "Desfazer esta importação" (remove as vendas e itens dela; a marca "estimado" vai junto). Os vínculos confirmados ficam: são cadastro, e se desfazem na aba Busca do produto.
 2. **O código:** reverter o PR e publicar. A coluna nova pode ficar (o código antigo a ignora e ela tem padrão). Para removê-la: `docs/rollback/20261227120000_ml_import_cost_estimated.down.sql` — perde a marca "estimado" das vendas já importadas (os valores ficam).
 
-## 6. O que fica fora
+## 6. Onde está no código e o que testa
+| O quê | Arquivo |
+|---|---|
+| Leitor do `.xlsx` (limites, 27 colunas, rateio do pacote) | `src/modules/imports/ml-report.ts` |
+| Identificador (SKU × título) | `src/modules/imports/ml-sales-rules.ts` |
+| Prévia, vínculo, aplicar, dedupe | `src/modules/imports/imports.service.ts` |
+| Tela | `src/app/(admin)/admin/importacao/` (`[id]/preview.tsx`, `[id]/link-form.tsx`) |
+| "Estimado" nos relatórios | `finance.service.ts`, `insights.service.ts` (card de Lucro da Visão Geral), página do Financeiro |
+| Testes | `tests/db/r229-ml-sales-import.test.ts`, `src/modules/imports/__tests__/ml-report.test.ts` (planilha **inventada** em `xlsx-inventado.ts`) |
+
+Regras de conta do relatório: tarifa = −(colunas 8+9+10+15); frete = −(11+12); bruto = preço × unidades; só entra se bruto = receita (coluna 7) e bruto − tarifa − frete = Total (coluna 17). Colunas contadas a partir de 0.
+
+## 7. O que fica fora
 Registro automático pela API (E1-c), leitura de anúncios, estoque. A importação por planilha continua sendo o único caminho ativo que grava venda do Mercado Livre (a leitura antiga da API está desligada).
