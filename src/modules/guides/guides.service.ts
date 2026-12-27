@@ -14,7 +14,7 @@ import { publicWhere } from "@/modules/products/products.public-repo";
 import { storeContact } from "@/modules/settings/store-contact";
 import { GUIDE_TEXTS_SETTING as TEXTS_KEY, guideLimits as L, type GuideTexts } from "@config/guides";
 import {
-  describeIssue, guideDraftSchema, guideTextsSchema, isConfirmed, parseGuide, publishProblems, resolveGuideTexts, targetsOf,
+  describeIssue, guideDraftSchema, guideTextsSchema, isConfirmed, parseGuide, publishProblems, reconcileChecks, resolveGuideTexts, targetsOf, textMark,
   type GuideDoc,
 } from "./guides.model";
 
@@ -54,12 +54,12 @@ function draftOf(row: Row): GuideDoc {
 }
 const notArchived = (row: Row) => { if (row.status === "archived") throw new ConflictError("Este guia está arquivado. Recupere antes de mudar."); };
 
-/** O que veio da tela, com a conferência do BANCO no lugar da do navegador. */
+/** O que veio da tela, com a conferência do BANCO no lugar da do navegador (frase que entrou ou saiu apaga a resposta dela). */
 function fromScreen(input: unknown, stored: GuideDoc): GuideDoc {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new ValidationError(UNREADABLE);
   const r = guideDraftSchema.safeParse({ ...input, checks: stored.checks });
   if (!r.success) throw new ValidationError(describeIssue(r.error.issues[0]!, input));
-  return r.data;
+  return { ...r.data, checks: reconcileChecks(r.data.checks, stored, r.data) };
 }
 
 const titleOf = (draft: unknown) => String((draft as { title?: unknown } | null)?.title ?? "sem título");
@@ -160,18 +160,23 @@ export async function saveGuideDraft(user: SessionUser, id: string, input: unkno
   });
 }
 
-export async function answerGuideCheck(user: SessionUser, id: string, checkId: string, answer: "sim" | "nao", version: number) {
+/** `input` = o texto que está na tela quando a pessoa responde: vai junto para o rascunho, para o "Sim" valer sobre o que ela leu. */
+export async function answerGuideCheck(user: SessionUser, id: string, checkId: string, answer: "sim" | "nao", version: number, input: unknown = null) {
   requirePermission(user, PERMISSION);
   if (answer !== "sim" && answer !== "nao") throw new ValidationError("Responda “Sim, está certo” ou “Não, vou mudar o texto”.");
   return locked(async (tx) => {
     const row = await load(tx, id, version);
     notArchived(row);
-    const doc = draftOf(row);
+    const stored = draftOf(row);
+    const doc = input === null ? stored : fromScreen(input, stored);
     const before = doc.checks.find((c) => c.id === checkId);
     if (!before) throw new NotFoundError("Item da conferência");
-    const after = { ...before, answer, done: answer === "sim", answeredBy: user.id, answeredAt: new Date().toISOString() };
+    const after = { ...before, answer, done: answer === "sim", answeredBy: user.id, answeredAt: new Date().toISOString(), seen: textMark(doc) };
     const next = { ...doc, checks: doc.checks.map((c) => (c.id === checkId ? after : c)) };
-    const saved = await tx.guide.update({ where: { id }, data: { draft: next as object, updatedBy: user.id, version: { increment: 1 } }, select: { version: true } });
+    const textChanged = withoutChecks(doc) !== withoutChecks(stored);
+    if (textChanged) await assertSlugFree(tx, id, doc.slug);
+    const saved = await tx.guide.update({ where: { id }, data: { draft: next as object, updatedBy: user.id, version: { increment: 1 }, ...(row.publishedAt ? {} : { slug: doc.slug }) }, select: { version: true } });
+    if (textChanged) await log(tx, user, "guides.save", id, { draft: row.draft }, { draft: next });
     await log(tx, user, "guides.check", id, before, after);
     return { version: saved.version, check: after };
   });

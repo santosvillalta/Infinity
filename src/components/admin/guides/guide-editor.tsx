@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import type { ActionState } from "@/lib/admin-action";
 import { slugify } from "@/lib/slug";
 import type { StepUpView } from "@/modules/auth/step-up";
-import { isConfirmed, type GuideCheck, type GuideDoc, type ResolvedLink } from "@/modules/guides/guides.model";
+import { hasSentence, isConfirmed, reconcileChecks, textMark, type GuideCheck, type GuideDoc, type ResolvedLink } from "@/modules/guides/guides.model";
 import type { GuideTargets } from "@/modules/guides/guides.service";
 import { guideLimits as L, type GuideTexts } from "@config/guides";
 import { ImpactPanel } from "../impact-panel";
@@ -14,9 +13,8 @@ import { useKeepForm } from "../../use-keep-form";
 import { Badge, Button, Card, Feedback, Input, PageHeader, Select, Textarea } from "../ui";
 import { BlocksEditor, type EditorBlock } from "./blocks-editor";
 import { GuidePreview } from "./guide-preview";
-import { Field, Segmented, TextField, riskyWords, when } from "./shared";
+import { Field, Segmented, TextField, offline, riskyWords, useUnsavedGuard, when, type GuideAction as Action } from "./shared";
 
-type Action = (s: ActionState, fd: FormData) => Promise<ActionState>;
 export type EditorGuide = {
   id: string; status: "draft" | "published" | "archived"; slug: string; version: number; updatedAt: string; publishedAt: string | null;
   doc: GuideDoc; hasUnpublishedChanges: boolean;
@@ -29,7 +27,6 @@ const fieldsOf = (d: Omit<GuideDoc, "checks" | "blocks">) => ({
 });
 const contentOf = (d: Omit<GuideDoc, "checks">) => ({ ...fieldsOf(d), blocks: d.blocks });
 const typedSlug = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, L.slug);
-const UNSAVED = "Há mudanças que não foram salvas. Sair assim mesmo?";
 
 export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, saveAction, publishAction, checkAction }: {
   guide: EditorGuide; targets: GuideTargets; texts: GuideTexts; others: ResolvedLink[]; siteHost: string; stepUp: StepUpView;
@@ -43,49 +40,49 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const payload = JSON.stringify(contentOf(content));
   const [saved, setSaved] = useState(() => JSON.stringify(contentOf(guide.doc)));
   const dirty = payload !== saved;
+  const savedRef = useRef(saved);
+  const mark = textMark(content);
+  const shown = reconcileChecks(checks, JSON.parse(saved) as ReturnType<typeof contentOf>, content);   // a frase entrou ou saiu: pede nova resposta
   const follow = useRef(!guide.publishedAt && /^novo-guia(-\d+)?$/.test(guide.doc.slug));
   const sent = useRef(payload);
   const asked = useRef<{ id: string; answer: "sim" | "nao" } | null>(null);
   const [last, setLast] = useState<"save" | "publish" | "check">("save");
   const [tab, setTab] = useState<"editar" | "previa">("editar");
 
-  const [saveState, save, saving] = useActionState(saveAction, {});
-  const [publishState, publish, publishing] = useActionState(publishAction, {});
-  const [checkState, answerCheck, checking] = useActionState(checkAction, {});
+  const [saveState, save, saving] = useActionState(offline(saveAction), {});
+  const [publishState, publish, publishing] = useActionState(offline(publishAction), {});
+  const [checkState, answerCheck, checking] = useActionState(offline(checkAction), {});
   const form = useKeepForm(true);
   const pending = saving || publishing || checking;
   const state = last === "save" ? saveState : last === "publish" ? publishState : checkState;
   const archived = guide.status === "archived";
 
-  useEffect(() => { if (saveState.ok && saveState.id) { setVersion(Number(saveState.id)); setSaved(sent.current); } }, [saveState]);
-  useEffect(() => { if (publishState.ok && publishState.id) { setVersion(Number(publishState.id)); setSaved(sent.current); } }, [publishState]);
+  /** O servidor gravou o que foi enviado: passa a ser o "salvo" (e as respostas seguem a mesma conta do servidor). */
+  const accept = (newVersion: string) => {
+    const before = JSON.parse(savedRef.current) as ReturnType<typeof contentOf>; const after = JSON.parse(sent.current) as ReturnType<typeof contentOf>;
+    savedRef.current = sent.current; setSaved(sent.current); setVersion(Number(newVersion));
+    setChecks((list) => reconcileChecks(list, before, after));
+    return after;
+  };
+  useEffect(() => { if (saveState.ok && saveState.id) accept(saveState.id); }, [saveState]);
+  useEffect(() => { if (publishState.ok && publishState.id) accept(publishState.id); }, [publishState]);
   useEffect(() => {
     const a = asked.current;
     if (!checkState.ok || !checkState.id || !a) return;
-    setVersion(Number(checkState.id));
-    setChecks((list) => list.map((c) => (c.id === a.id ? { ...c, answer: a.answer, done: a.answer === "sim", answeredAt: new Date().toISOString() } : c)));
+    const after = accept(checkState.id);
+    setChecks((list) => list.map((c) => (c.id === a.id ? { ...c, answer: a.answer, done: a.answer === "sim", answeredAt: new Date().toISOString(), seen: textMark(after) } : c)));
   }, [checkState]);
   useEffect(() => { if (publishState.field === "stepUpCode") document.getElementById("su-guia")?.focus(); }, [publishState]);
-  // sair com mudança não salva: o navegador avisa; os links do painel perguntam
-  useEffect(() => {
-    if (!dirty) return;
-    const before = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    const click = (e: MouseEvent) => {
-      const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
-      if (a && a.getAttribute("target") !== "_blank" && !window.confirm(UNSAVED)) { e.preventDefault(); e.stopPropagation(); }
-    };
-    window.addEventListener("beforeunload", before); document.addEventListener("click", click, true);
-    return () => { window.removeEventListener("beforeunload", before); document.removeEventListener("click", click, true); };
-  }, [dirty]);
+  useUnsavedGuard(dirty);
 
   const set = <K extends keyof typeof fields>(k: K, v: (typeof fields)[K]) => setFields((f) => ({ ...f, [k]: v }));
   const setTitle = (title: string) => setFields((f) => ({ ...f, title, ...(follow.current ? { slug: slugify(title).slice(0, L.slug).replace(/-+$/, "") || guide.doc.slug } : {}) }));
   const remember = (what: "save" | "publish") => { sent.current = payload; setLast(what); };
   const answer = (id: string, value: "sim" | "nao") => {
     if (pending) return;
-    asked.current = { id, answer: value }; setLast("check");
+    asked.current = { id, answer: value }; sent.current = payload; setLast("check");
     const fd = new FormData();
-    fd.set("id", guide.id); fd.set("version", String(version)); fd.set("check", id); fd.set("answer", value);
+    fd.set("id", guide.id); fd.set("version", String(version)); fd.set("check", id); fd.set("answer", value); fd.set("payload", payload);
     startTransition(() => answerCheck(fd));
   };
   const addSentence = (sentence: string) => setBlocks((list) => {
@@ -94,16 +91,21 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
     return at < 0 ? [...list, item] : [...list.slice(0, at), item, ...list.slice(at)];
   });
 
-  const confirmed = checks.filter(isConfirmed).length;
-  const ready = confirmed === checks.length;
+  const confirmed = shown.filter(isConfirmed).length;
+  const ready = confirmed === shown.length;
   const risky = riskyWords(content);
   const publishDisabled = pending || archived || !ready;
   const goToPublish = () => { setTab("editar"); requestAnimationFrame(() => { const el = document.getElementById("su-guia"); el?.scrollIntoView({ block: "center" }); el?.focus(); }); };
+  // r266 B-2: Enter (ou "Ir" no celular) no campo do código publica, em vez de cair no primeiro botão do formulário
+  const enterPublishes = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || (e.target as HTMLElement).id !== "su-guia") return;
+    e.preventDefault(); document.getElementById("g-publicar")?.click();
+  };
   const buttons = (top: boolean) => (<>
     <Button type="submit" variant="secondary" formAction={save} onClick={() => remember("save")} disabled={pending || archived}>{saving ? "Salvando…" : "Salvar rascunho"}</Button>
     {top && stepUp.required
       ? <Button type="button" onClick={goToPublish} disabled={publishDisabled}>Publicar</Button>
-      : <Button type="submit" formAction={publish} onClick={() => remember("publish")} disabled={publishDisabled}>{publishing ? "Publicando…" : "Publicar"}</Button>}
+      : <Button type="submit" id={top ? undefined : "g-publicar"} formAction={publish} onClick={() => remember("publish")} disabled={publishDisabled}>{publishing ? "Publicando…" : "Publicar"}</Button>}
   </>);
   const status = guide.status === "published"
     ? `Publicado em ${when(guide.publishedAt!)}. ${dirty ? "Há mudanças não salvas." : guide.hasUnpublishedChanges ? "Há mudanças salvas que ainda não estão no ar." : "A loja mostra esta versão."}`
@@ -133,9 +135,9 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
 
         {checks.length > 0 && <Card as="section" className="grid grid-cols-1 gap-3 p-4 sm:p-5" aria-labelledby="g-confira">
           <div><h2 id="g-confira" className="text-base font-semibold">Confira antes de publicar</h2>
-            <p className="text-xs text-ad-muted">{confirmed} de {checks.length} conferidos. Se algo não estiver certo, mude o texto abaixo e depois responda “Sim”.</p></div>
-          <ol className="grid grid-cols-1 gap-3">{checks.map((c) => {
-            const inText = !!c.sentence && content.blocks.some((b) => b.type === "paragraph" && b.text.trim() === c.sentence);
+            <p className="text-xs text-ad-muted">{confirmed} de {checks.length} conferidos. Se algo não estiver certo, mude o texto abaixo e depois responda “Sim”. Responder também salva o rascunho; a loja não muda.</p></div>
+          <ol className="grid grid-cols-1 gap-3">{shown.map((c) => {
+            const inText = !!c.sentence && hasSentence(content, c.sentence);
             return (<li key={c.id} data-testid={`conferencia-${c.id}`} className={`grid grid-cols-1 gap-2 rounded-lg border p-3 ${c.answer === "nao" ? "border-ad-warning/40" : "border-ad-line"}`}>
               <p className="text-sm font-semibold">{c.question}</p>
               {c.sentence && <>
@@ -150,6 +152,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
                 <Button type="button" variant={c.answer === "nao" ? "primary" : "secondary"} aria-pressed={c.answer === "nao"} disabled={pending || archived} onClick={() => answer(c.id, "nao")}>Não, vou mudar o texto</Button>
               </div>
               {c.answer && <p className="text-xs text-ad-muted">Respondido “{c.answer === "sim" ? "Sim" : "Não"}”{c.answeredAt ? ` em ${when(c.answeredAt)}` : ""}.{c.answer === "nao" ? " Enquanto for “Não”, o guia não é publicado." : ""}</p>}
+              {c.answer && c.seen && c.seen !== mark && <p className="text-xs font-medium text-ad-warning">O texto mudou depois desta resposta: confira de novo.</p>}
             </li>);
           })}</ol>
         </Card>}
@@ -199,7 +202,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
 
         <div className="grid gap-3">
           <p className="text-xs text-ad-muted">{ready ? "“Publicar” põe na loja o que está na tela e pede o código do aplicativo." : `“Publicar” libera quando os ${checks.length} itens estiverem com “Sim” e pede o código do aplicativo.`}</p>
-          <StepUpField stepUp={stepUp} id="su-guia" />
+          <div onKeyDown={enterPublishes}><StepUpField stepUp={stepUp} id="su-guia" /></div>
           {error}
           <div className="flex flex-wrap gap-2">{buttons(false)}</div>
           <ImpactPanel action="guide.publish" compact />

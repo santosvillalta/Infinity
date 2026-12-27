@@ -337,3 +337,4 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 27/12, Arq 43: R-228, página Manutenção mais curta no celular (ordem nova, blocos recolhidos só no celular, "Antes e depois" com o cartão pequeno), mais B-1/B-2/B-3/N-1/N-3/N-5 da r262; em rascunho, sem migration, sem merge.
 - 27/12, Arq 56: PR B da R-224 (tela "Guias" do painel) em rascunho, partindo de `bf66f389` e com a `main` `faf59139` (#264) trazida antes do push; sem migration.
 - 27/12: produção `603da42a` → `faf59139` (07h41; 69 migrations, 0 pendentes; 3 guias em rascunho; dump antes feito).
+- 27/12, Arq 56: r266 (#266) não aprovou `aa108e62` por 1 média (texto perdido quando a internet cai); corrigidas M-1 e B-1 a B-4, e as linhas de R-225, R-226, R-228 e R-229 (no ar em `faf59139`).

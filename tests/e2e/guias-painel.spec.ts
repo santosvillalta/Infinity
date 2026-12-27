@@ -173,4 +173,90 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
     await page.getByRole("region", { name: title }).getByRole("button", { name: "Recuperar" }).click();
     await expect(page.getByText("Guia recuperado como rascunho.")).toBeVisible();
   });
+
+  // r266: internet que cai (M-1), "Ir"/Enter no campo do código (B-2), sair dos Textos sem salvar (B-3) e resposta × frase (B-1)
+  const OFFLINE = "Sem conexão. O que você digitou continua aqui: tente de novo.";
+  const cut = (page: Page) => page.route("**/admin/guias/**", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  const open = async (page: Page, name: RegExp) => {
+    await page.goto("/admin/guias");
+    await page.getByRole("region", { name }).getByRole("link", { name: /^(Editar|Abrir e conferir)$/ }).click();
+    await expect(page.getByLabel("Título da página")).toBeVisible();
+  };
+  const sayYes = async (page: Page) => {
+    const checks = page.locator('[data-testid^="conferencia-"]');
+    for (let i = 0; i < (await checks.count()); i++) {
+      await checks.nth(i).getByRole("button", { name: "Sim, está certo" }).click();
+      await expect(checks.nth(i).getByRole("button", { name: "Sim, está certo" })).toHaveAttribute("aria-pressed", "true");
+    }
+  };
+
+  test("sem internet o texto fica na tela, e Enter no código publica", async ({ page }) => {
+    test.setTimeout(150_000);
+    await staffLogin(page, E2E_STAFF.admin);
+    await open(page, /P2\.5/);
+    await sayYes(page);
+    const title = page.getByLabel("Título da página");
+    const original = await title.inputValue();
+    await title.fill("Texto que não pode sumir");
+    await cut(page);
+    await page.getByRole("button", { name: "Salvar rascunho" }).last().click();
+    await expect(page.getByText(OFFLINE).first()).toBeVisible();
+    await expect(title).toHaveValue("Texto que não pode sumir");
+    await page.locator('[data-testid^="conferencia-"]').first().getByRole("button", { name: "Não, vou mudar o texto" }).click();
+    await expect(page.getByText(OFFLINE).first()).toBeVisible();
+    await fillStepUp(page);
+    await page.getByRole("button", { name: "Publicar", exact: true }).last().click();
+    await expect(page.getByText(OFFLINE).first()).toBeVisible();
+    await expect(title).toHaveValue("Texto que não pode sumir");
+    await page.unroute("**/admin/guias/**");
+
+    await title.fill(original);
+    await fillStepUp(page);
+    await page.locator("#su-guia").press("Enter");
+    await expect(page.getByText("Publicado. O guia já está na loja.")).toBeVisible();
+    await expect(page.getByText("Rascunho salvo. A loja não mudou.")).toHaveCount(0);
+
+    await page.goto("/admin/guias");
+    const card = page.getByRole("region", { name: /P2\.5/ });
+    await card.getByText("Tirar do ar", { exact: true }).click();
+    await card.getByRole("button", { name: "Tirar do ar agora" }).click();
+    await expect(page.getByText("Guia fora do ar.")).toBeVisible();
+  });
+
+  test("a frase que entra pede nova resposta; os Textos avisam antes de sair", async ({ page }) => {
+    test.setTimeout(150_000);
+    await staffLogin(page, E2E_STAFF.admin);
+    await open(page, /Faixa apagada/);
+    await sayYes(page);
+    const item = page.locator('[data-testid^="conferencia-"]').filter({ hasText: "Acrescentar a frase" }).or(page.locator('[data-testid^="conferencia-"]').filter({ hasText: "A frase está no texto" }));
+    const add = item.getByRole("button", { name: "Acrescentar a frase" });
+    if (await add.count()) {                                          // a primeira largura acrescenta; a segunda já acha a frase
+      await add.click();
+      await expect(item.getByRole("button", { name: "Sim, está certo" })).toHaveAttribute("aria-pressed", "false");
+      await expect(page.getByRole("button", { name: "Publicar", exact: true }).last()).toBeDisabled();
+      await item.getByRole("button", { name: "Sim, está certo" }).click();
+      await expect(item.getByRole("button", { name: "Sim, está certo" })).toHaveAttribute("aria-pressed", "true");
+      await page.reload();
+      await expect(item).toContainText("A frase está no texto");
+      await expect(item.getByRole("button", { name: "Sim, está certo" })).toHaveAttribute("aria-pressed", "true");
+    }
+    await page.getByLabel("Título da página").fill("Outro título");
+    await expect(page.getByText("O texto mudou depois desta resposta").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publicar", exact: true }).last()).toBeEnabled();
+
+    page.once("dialog", (d) => void d.accept());                      // sai do editor sem salvar o título de teste
+    await page.goto("/admin/guias/textos");
+    const intro = page.getByRole("textbox", { name: /^Abertura/ });
+    await intro.fill("Abertura que não pode sumir.");
+    let asked = false;
+    page.once("dialog", (d) => { asked = true; void d.dismiss(); });
+    await page.getByRole("link", { name: "Guias", exact: true }).first().click();
+    await expect.poll(() => asked).toBe(true);
+    await expect(intro).toHaveValue("Abertura que não pode sumir.");
+    await cut(page);
+    await fillStepUp(page);
+    await page.getByRole("button", { name: "Salvar na loja" }).last().click();
+    await expect(page.getByText(OFFLINE).first()).toBeVisible();
+    await expect(intro).toHaveValue("Abertura que não pode sumir.");
+  });
 });

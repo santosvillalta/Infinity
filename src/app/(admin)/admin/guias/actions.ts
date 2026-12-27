@@ -40,7 +40,7 @@ export async function saveGuideDraftAction(_prev: ActionState, fd: FormData): Pr
 }
 
 export async function answerGuideCheckAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  return done(await runAdminAction(async (u) => ({ ok: true, id: String((await Guides.answerGuideCheck(u, guideId(fd), String(fd.get("check") ?? ""), String(fd.get("answer") ?? "") as "sim" | "nao", version(fd))).version) })), refreshList);
+  return done(await runAdminAction(async (u) => ({ ok: true, id: String((await Guides.answerGuideCheck(u, guideId(fd), String(fd.get("check") ?? ""), String(fd.get("answer") ?? "") as "sim" | "nao", version(fd), fd.has("payload") ? payload(fd) : null)).version) })), refreshList);
 }
 
 export async function publishGuideAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

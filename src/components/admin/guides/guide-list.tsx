@@ -42,7 +42,7 @@ export function GuideList({ guides, archivedView, counts, createAction, moveActi
     <ul className="grid gap-3">{guides.map((g, i) => (<li key={g.id}>
       <Card as="section" className="grid gap-2 p-4 sm:p-5" aria-label={g.title}>
         {!archivedView && <div className="flex items-center gap-2">
-          {/* um formulário por seta, com a direção em campo escondido: o valor do botão não chega à ação */}
+          {/* um formulário por seta: com um campo chamado "id" no formulário, o React perde o nome e o valor do botão enviado (r266) */}
           {([["up", "Subir", ArrowUp, i === 0], ["down", "Descer", ArrowDown, i === guides.length - 1]] as const).map(([dir, verb, Icon, end]) => (
             <form key={dir} action={move} onSubmit={() => setLast("move")}>
               <input type="hidden" name="id" value={g.id} /><input type="hidden" name="dir" value={dir} />

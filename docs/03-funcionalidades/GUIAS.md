@@ -119,7 +119,7 @@ Ensaio ida, volta e ida: `tests/db/guides.test.ts` (num banco descartável termi
 **O que muda.** `/admin/guias` (lista, arquivados, ordem), `/admin/guias/[id]` (editor por blocos com prévia) e `/admin/guias/textos`;
 `guides.service.ts` (única porta de escrita); ações do painel; item "Guias" no menu (grupo "Páginas do site"). **Sem migration, sem seed,
 sem permissão nova, sem dependência nova.** Campos novos, todos opcionais, dentro do JSON que já existe: em cada item da conferência a
-resposta (`answer` "sim" ou "nao", quem e quando) e, no guia, `maintenance` (mostrar na página de Manutenção; ausente = sim). Um guia já
+resposta (`answer` "sim" ou "nao", quem, quando e `seen`, a marca do texto respondido) e, no guia, `maintenance` (mostrar na página de Manutenção; ausente = sim). Um guia já
 gravado continua sendo lido.
 
 **Impacto na loja.** Nada muda até o dono tocar em "Publicar". A partir daí: o guia aparece em `/guias`, no sitemap, no rodapé e nos lugares
@@ -133,6 +133,7 @@ produto e políticas não mudam.
 | Quem pode | `settings.write` em toda leitura e escrita do service, em cada página e no menu |
 | Código do aplicativo | Publicar e salvar Textos (`requireStepUp` na ação, antes do service). Rascunho, resposta da conferência, ordem, tirar do ar e arquivar não pedem |
 | Conferência (P1 a P7) | A lista de perguntas é **sempre a gravada no banco**; o que o navegador mandar em `checks` é ignorado. Publica só com todas em "sim". "Não" ou sem resposta seguram. Fica gravado quem respondeu e quando |
+| Resposta e texto (r266) | Responder grava também o texto da tela no rascunho (a loja não muda). Item com frase opcional: a frase que entra ou sai **apaga a resposta**. Nos outros, a tela avisa "O texto mudou depois desta resposta", sem travar |
 | Duas abas | Toda escrita manda a `version` que a tela abriu; diferente = recusa, sem apagar o que está digitado. Textos usam a data da última gravação |
 | Rascunho | Pode ficar incompleto; publicar exige tudo preenchido e dentro dos limites. HTML e limites máximos valem sempre |
 | Endereço | Repetido, ou antigo de outro guia: recusa com o nome do guia. Só muda na loja ao publicar; o antigo passa a redirecionar |
@@ -151,11 +152,15 @@ produto e políticas não mudam.
 | Falha no meio (banco cai) | A transação volta inteira: nem rascunho, nem publicado, nem auditoria |
 | Destino fora do ar ou link sem destino | A loja e a prévia escondem o link; o editor avisa |
 | Rascunho estragado no banco | A tela avisa e não deixa gravar por cima |
-| Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel |
+| Painel atualizado com a tela aberta | Aparece o mesmo aviso de "Sem conexão"; só recarregar resolve, e o que não foi salvo se perde |
+| Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel (editor e Textos) |
+| Internet cai ao salvar, responder ou publicar | A tela avisa "Sem conexão" e o que foi digitado continua. Se o servidor gravou e só a resposta se perdeu, o novo envio é recusado por versão |
+| Enter (ou "Ir" no celular) no campo do código | Publica; não cai no "Salvar rascunho" |
 
-**Riscos aceitos e limites.** A resposta da conferência **não zera** quando o texto muda depois: quem pode mudar o texto é o mesmo Administrador que respondeu, e a auditoria guarda as duas coisas. Apertar a validação no futuro pode tirar do ar um guia já publicado (o guia inválido some da loja): mudança de
-limite precisa conferir o que está publicado. O `.down.sql` do PR A **não apaga** `guides.texts` em `settings`. A resposta "sim" continua
-valendo se o dono mudar o texto depois; a tela mostra quando foi respondida.
+**Riscos aceitos e limites.** Fora a frase opcional, a resposta da conferência continua valendo se o texto mudar depois (a tela avisa; quem muda o texto é o
+mesmo Administrador que respondeu, publicar pede o código e a auditoria guarda tudo). Apertar a validação no futuro pode tirar do ar um guia já
+publicado (o guia inválido some da loja): mudança de limite precisa conferir o que está publicado. O `.down.sql` do PR A **não apaga**
+`guides.texts` em `settings`.
 
 **Volta.** Só código: `infinity-atualizar <commit anterior>` (sem migration). A tela some; o que foi publicado **continua no ar** e é lido pelo
 código do PR A, que ignora os campos novos. Para tirar um guia do ar sem a tela, antes de voltar: usar "Tirar do ar". O "mostrar na
@@ -165,11 +170,14 @@ Manutenção" desmarcado volta a valer como marcado.
 
 - Lista, editor, prévia e Textos como no desenho aprovado. Diferenças, todas de propósito:
   - A conferência tem os botões **"Sim, está certo"** e **"Não, vou mudar o texto"** no lugar de uma caixa de marcar (exigência da revisão r261:
-    marcar não é dizer sim). Nos itens com frase opcional a tela explica que "Sim" vale para o texto como está.
+    marcar não é dizer sim). Nos itens com frase opcional a tela explica que "Sim" vale para o texto como está. O cartão avisa que responder
+    também salva o rascunho (a loja não muda).
   - Em "Textos que levam aos guias" cada categoria tem **Frase** e **Texto do link** (a loja desenha os dois separados desde o PR A).
   - Publicar, tirar do ar, salvar textos e salvar rascunho mostram o quadro "como desfazer", regra da casa para toda ação do painel
     (o do rascunho vem recolhido).
   - Os contadores de caracteres aparecem em todos os campos de texto.
+- Regra para qualquer tela do painel (r266): um campo chamado `id` no formulário faz o React perder o `name`/`value` do botão que enviou; use
+  outro nome (`caseId`) ou um campo escondido para a escolha.
 - Telas provadas no 390 e no 1366 por `tests/e2e/guias-painel.spec.ts`; regras do servidor por `tests/db/r224-guias-painel.test.ts`.
 
 ## Textos propostos

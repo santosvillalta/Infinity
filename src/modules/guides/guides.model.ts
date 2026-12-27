@@ -27,9 +27,41 @@ export type GuideTarget = z.infer<typeof target>;
 const check = z.object({
   id: z.string().max(10), question: text(300), done: z.boolean(), sentence: text(500).optional(),
   answer: z.enum(["sim", "nao"]).optional(), answeredBy: z.string().max(40).optional(), answeredAt: z.string().max(40).optional(),
+  seen: z.string().max(16).optional(),                                       // marca do texto que foi respondido (textMark)
 });
 export type GuideCheck = z.infer<typeof check>;
 export const isConfirmed = (c: GuideCheck) => c.done && c.answer === "sim";
+
+// r266 B-1: a resposta é sobre um texto. A tela e o servidor usam as MESMAS contas abaixo.
+type Written = { title: string; answer: string; blocks: unknown[] };
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+const canon = (v: unknown): string => typeof v === "string" ? flat(v)
+  : Array.isArray(v) ? `[${v.map(canon).join("\u0001")}]`
+    : v && typeof v === "object" ? `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}:${canon(x)}`).join("\u0001")}}`
+      : String(v);
+
+/** Marca curta do título, da resposta curta e dos blocos (não é segurança: só diz se o texto mudou). */
+export function textMark(d: Written): string {
+  let h = 0x811c9dc5;
+  for (const ch of canon([d.title, d.answer, d.blocks])) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+/** A frase opcional está no texto da página (resposta curta ou algum bloco)? */
+export function hasSentence(d: Written, sentence: string): boolean {
+  const wanted = flat(sentence);
+  const walk = (v: unknown): boolean => typeof v === "string" ? flat(v).includes(wanted)
+    : Array.isArray(v) ? v.some(walk) : !!v && typeof v === "object" && Object.values(v).some(walk);
+  return walk([d.answer, d.blocks]);
+}
+
+/** Frase que entrou ou saiu do texto apaga a resposta daquele item: o "Sim" era sobre o outro texto. Os outros itens não mudam. */
+export function reconcileChecks(checks: GuideCheck[], before: Written, after: Written): GuideCheck[] {
+  return checks.map((c) => {
+    if (!c.sentence || hasSentence(before, c.sentence) === hasSentence(after, c.sentence)) return c;
+    return { id: c.id, question: c.question, sentence: c.sentence, done: false };
+  });
+}
 
 /** `min` = 1 para publicar (e para a loja ler); 0 no rascunho, que pode ficar incompleto. HTML e limites máximos valem sempre. */
 function docSchema(min: 0 | 1) {

@@ -18,6 +18,7 @@ vi.mock("@/lib/auth", () => ({ currentUser: async () => who }));
 
 const { db, truncateAll } = await import("./setup");
 const G = await import("@/modules/guides/guides.service");
+const M = await import("@/modules/guides/guides.model");
 const Store = await import("@/modules/guides/guides.public-repo");
 const A = await import("@/app/(admin)/admin/guias/actions");
 
@@ -294,6 +295,62 @@ describe("ações do painel: permissão antes, código em Publicar e Textos", ()
     for (const payload of ["", "não é json", "[]", "null"])
       expect((await A.saveGuideDraftAction({}, form({ id: g.id, version: "1", payload }))).error).toBeDefined();
     expect((await A.saveGuideDraftAction({}, form({ id: "nada", version: "x", payload: JSON.stringify(doc()) }))).error).toBeDefined();
+    expect((await row(g.id)).version).toBe(1);
+  });
+});
+
+/** r266 B-1: o "Sim" era sobre o texto de antes. Frase opcional que entra ou sai apaga a resposta daquele item; o resto só é avisado. */
+describe("r266 B-1: resposta e texto", () => {
+  const COM_FRASE = doc({ blocks: [{ type: "paragraph", text: "Texto do guia." }, { type: "paragraph", text: "Frase opcional." }] });
+  const item = async (id: string, check: string) => (await G.getGuideForAdmin(admin, id)).doc.checks.find((c) => c.id === check)!;
+  const sim = async (id: string, check: string, input?: unknown) => G.answerGuideCheck(admin, id, check, "sim", await version(id), input);
+
+  it("a frase entra depois do Sim: a resposta daquele item é apagada e a publicação trava; o outro continua", async () => {
+    const g = await seed({ checks: CHECKS });
+    await sim(g.id, "P1"); await sim(g.id, "P2");
+    await G.saveGuideDraft(admin, g.id, COM_FRASE, await version(g.id));
+    expect(await item(g.id, "P1")).toMatchObject({ done: false });
+    expect((await item(g.id, "P1")).answer).toBeUndefined();
+    expect((await item(g.id, "P2")).answer).toBe("sim");
+    await expect(G.publishGuide(admin, g.id, null, await version(g.id))).rejects.toThrow(/Confira antes de publicar: Podemos ensinar/);
+    expect(await Store.listPublishedGuides()).toEqual([]);
+  });
+
+  it("a frase sai depois do Sim, ou entra junto com o Publicar: também apaga", async () => {
+    const g = await seed({ checks: CHECKS, blocks: COM_FRASE.blocks });
+    await sim(g.id, "P1"); await sim(g.id, "P2");
+    await G.saveGuideDraft(admin, g.id, doc(), await version(g.id));
+    expect((await item(g.id, "P1")).answer).toBeUndefined();
+    await sim(g.id, "P1");
+    await expect(G.publishGuide(admin, g.id, COM_FRASE, await version(g.id))).rejects.toThrow(/Confira antes de publicar/);
+    expect((await row(g.id)).status).toBe("draft");
+  });
+
+  it("outra mudança de texto não apaga nenhuma resposta, e a resposta guarda a marca do texto respondido", async () => {
+    const g = await seed({ checks: CHECKS });
+    await sim(g.id, "P1"); await sim(g.id, "P2");
+    const marca = (await item(g.id, "P2")).seen;
+    expect(marca).toBe(M.textMark((await G.getGuideForAdmin(admin, g.id)).doc));
+    await G.saveGuideDraft(admin, g.id, doc({ answer: "Outra resposta curta." }), await version(g.id));
+    expect([(await item(g.id, "P1")).answer, (await item(g.id, "P2")).answer]).toEqual(["sim", "sim"]);
+    expect(M.textMark((await G.getGuideForAdmin(admin, g.id)).doc)).not.toBe(marca);
+  });
+
+  it("responder com o texto da tela grava o texto e a resposta juntos (rascunho; a loja não muda)", async () => {
+    const g = await seed({ checks: CHECKS });
+    await sim(g.id, "P2");
+    await sim(g.id, "P1", COM_FRASE);
+    const d = (await G.getGuideForAdmin(admin, g.id)).doc;
+    expect(M.hasSentence(d, "Frase opcional.")).toBe(true);
+    expect(d.checks.map((c) => c.answer)).toEqual(["sim", "sim"]);
+    expect(await Store.listPublishedGuides()).toEqual([]);
+    await G.publishGuide(admin, g.id, COM_FRASE, await version(g.id));
+    expect((await row(g.id)).status).toBe("published");
+  });
+
+  it("resposta com texto recusado (HTML) não grava nada", async () => {
+    const g = await seed({ checks: CHECKS });
+    await expect(sim(g.id, "P1", doc({ answer: "<b>x</b>" }))).rejects.toThrow(/HTML/);
     expect((await row(g.id)).version).toBe(1);
   });
 });

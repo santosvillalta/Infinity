@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "@/lib/admin-action";
 import type { StepUpView } from "@/modules/auth/step-up";
 import type { GuideTexts } from "@config/guides";
@@ -7,7 +7,7 @@ import { StepUpField } from "../step-up-field";
 import { SuccessToast } from "../toast";
 import { useKeepForm } from "../../use-keep-form";
 import { Button, Card, Feedback, PageHeader, Select } from "../ui";
-import { Field, TextField, riskyWords } from "./shared";
+import { Field, TextField, offline, riskyWords, useUnsavedGuard } from "./shared";
 
 type TextKey = Exclude<keyof GuideTexts, "categoryLines">;
 type Spec = { key: TextKey; label: string; max: number; rows?: number };
@@ -26,11 +26,14 @@ export function GuideTextsForm({ action, initial, version, stepUp, breadcrumbs, 
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; initial: GuideTexts; version: string; stepUp: StepUpView;
   breadcrumbs: { label: string; href?: string }[]; guides: { id: string; name: string; live: boolean }[]; categories: { id: string; slug: string; name: string }[]; impact: React.ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [state, formAction, pending] = useActionState(offline(action), {});
   const form = useKeepForm(true);
   const [texts, setTexts] = useState<GuideTexts>(initial);
   const [current, setCurrent] = useState(version);
-  useEffect(() => { if (state.ok && state.id) setCurrent(state.id); }, [state]);
+  const [saved, setSaved] = useState(() => JSON.stringify(initial));
+  const sent = useRef(saved);
+  useEffect(() => { if (state.ok && state.id) { setCurrent(state.id); setSaved(sent.current); } }, [state]);
+  useUnsavedGuard(JSON.stringify(texts) !== saved);
   useEffect(() => { if (state.field === "stepUpCode") document.getElementById("su-textos")?.focus(); }, [state]);
   const set = (k: TextKey, v: string) => setTexts((t) => ({ ...t, [k]: v }));
   const setLine = (i: number, p: Partial<GuideTexts["categoryLines"][number]>) => setTexts((t) => ({ ...t, categoryLines: t.categoryLines.map((l, k) => (k === i ? { ...l, ...p } : l)) }));
@@ -42,7 +45,7 @@ export function GuideTextsForm({ action, initial, version, stepUp, breadcrumbs, 
     {s.fields.map((f) => <TextField key={f.key} label={f.label} value={texts[f.key]} max={f.max} rows={f.rows} onChange={(v) => set(f.key, v)} />)}
   </Card>);
 
-  return (<form ref={form} action={formAction} className="grid gap-5" noValidate>
+  return (<form ref={form} action={formAction} onSubmit={() => { sent.current = JSON.stringify(texts); }} className="grid gap-5" noValidate>
     <input type="hidden" name="payload" value={JSON.stringify(texts)} />
     <input type="hidden" name="version" value={current} />
     {state.ok && <SuccessToast key={state.id} text="Textos salvos na loja." />}

@@ -1,4 +1,7 @@
 "use client";
+import { unstable_rethrow } from "next/navigation";
+import { useEffect } from "react";
+import type { ActionState } from "@/lib/admin-action";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { STORE_TIMEZONE } from "@/lib/dates";
 import type { GuideTarget } from "@/modules/guides/guides.model";
@@ -14,6 +17,29 @@ export const move = <T,>(a: T[], i: number, d: -1 | 1) => {
 };
 
 /** "22/12 às 15:40", no fuso da loja (igual no servidor e no navegador). */
+export type GuideAction = (s: ActionState, fd: FormData) => Promise<ActionState>;
+
+/** r266 M-1: internet que cai não pode virar tela de erro e levar o que foi digitado. Redirecionamento e "não achado" do Next passam. */
+export const offline = (action: GuideAction): GuideAction => async (s, fd) => {
+  try { return await action(s, fd); }
+  catch (e) { unstable_rethrow(e); return { error: "Sem conexão. O que você digitou continua aqui: tente de novo." }; }
+};
+
+const UNSAVED = "Há mudanças que não foram salvas. Sair assim mesmo?";
+/** Sair com mudança não salva: o navegador avisa; os links do painel perguntam. */
+export function useUnsavedGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const before = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const click = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      if (a && a.getAttribute("target") !== "_blank" && !window.confirm(UNSAVED)) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", before); document.addEventListener("click", click, true);
+    return () => { window.removeEventListener("beforeunload", before); document.removeEventListener("click", click, true); };
+  }, [dirty]);
+}
+
 export function when(value: Date | string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", { timeZone: STORE_TIMEZONE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     .formatToParts(new Date(value)).map((x) => [x.type, x.value]));
