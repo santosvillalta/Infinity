@@ -1,0 +1,7 @@
+# R-228 — rodada r264 (30 testes de tela e de código)
+# ANTES (controlador antigo, E2E contra banco de teste): r264 B-1 '#%' deixa a página sem título/formulário -> FALHOU
+  x  1 tests\e2e\manutencao-celular.spec.ts:73:7 › manutenção R-228 — celular › r264 B-1: endereço com % solto depois do # não derruba a página (formulário e título continuam) (10.1s)
+    Expected: visible
+    Received: <element(s) not found>
+# ANTES (unitário): manutencao-celular.test.ts não carregava: ../collapse-hash inexistente
+# DEPOIS: manutencao-celular.spec + manutencao.spec = 20 passed; manutencao-celular + trabalhos + trabalhos-sem-h264 = 15 passed

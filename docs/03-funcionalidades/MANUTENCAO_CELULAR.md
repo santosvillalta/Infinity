@@ -26,7 +26,9 @@ No celular a página `/manutencao` tinha mais de 9 mil pixels de altura (em 390 
 
 **Âncoras:** `#solicitar`, `#pacotes` e `#trabalhos` continuam; abrir `/manutencao#pacotes` (ou tocar em "Ver os pacotes") **abre os pacotes** antes de rolar, para mostrar o que o link promete.
 
-**Não muda:** textos (`config/maintenance-page.ts`), pacotes e garantia (painel), formulário (`MaintenanceWizard`: comportamento, rascunho, envio), JSON-LD de serviço e de perguntas, SEO, feed, preço, produto. Sem migration.
+**Muda no texto (só isto):** o cartão pequeno do "Antes e depois" mostra capa, tipo e nome; o **problema e a solução de cada conserto ficam só na página do trabalho** (decisão do cartão aprovado no R-226), e a frase de abertura da seção foi trocada.
+
+**Não muda:** os demais textos (`config/maintenance-page.ts`), pacotes e garantia (painel), formulário (`MaintenanceWizard`: comportamento, rascunho, envio), JSON-LD de serviço e de perguntas, SEO, feed, preço, produto. Sem migration.
 
 ## 3. Somar da revisão r262 (Arq 56, #262)
 
@@ -53,9 +55,12 @@ No celular a página `/manutencao` tinha mais de 9 mil pixels de altura (em 390 
 
 | Cenário | Comportamento |
 |---|---|
-| JavaScript não carrega | Celular: `<details>` nativos abrem ao tocar. Computador: conteúdo visível por CSS. "Ver mais consertos" sem JavaScript: os cartões extras ficam visíveis (`<noscript>`), sem botão. |
+| JavaScript não carrega | Celular: `<details>` nativos abrem ao tocar. Computador: conteúdo visível por CSS (nos navegadores que têm `::details-content`). "Ver mais consertos" sem JavaScript: os cartões extras ficam visíveis (`<noscript>`), sem botão. |
 | Hidratação lenta e toque em `#pacotes` | O navegador já rola até o título; os pacotes abrem quando o JavaScript chega (um pulo só, no celular, e só nesse caso). |
-| Navegador sem `::details-content` (mais antigo) no computador | O `CollapseController` abre todos ao montar: nada fica fechado. |
+| Navegador sem `::details-content` (mais antigo) no computador | O `CollapseController` abre todos ao montar: nada fica fechado. Sem JavaScript nesse navegador o resumo aceita clique (só o `@supports` o trava), então dá para abrir. |
+| Endereço com `#` malformado (`#%`, `#100%`) | `hashTargetId` devolve nenhum destino: a página abre normal, sem abrir nada (r264 B-1). |
+| Imprimir | Todos os blocos saem com o conteúdo (`@media print` e, sem `::details-content`, o controlador abre antes de imprimir e devolve o estado depois) (r264 B-2). |
+| Leitor de tela no computador | O controlador abre os blocos em todo navegador, então nenhum bloco aberto é anunciado como "recolhido" (r264 B-3). |
 | 0 consertos | Sem seção "Antes e depois"; a abertura mostra a ilustração do painel. |
 | 1 conserto | Ele é a capa da abertura; sem a seção. |
 | 2 consertos | Seção com 2 cartões, sem botão. |
@@ -87,7 +92,7 @@ Reverter o PR e publicar de novo. Sem migration e sem dado gravado: nada a desfa
 
 ## 9. Decisões pequenas (o dono dormia; escolhido o caminho mais seguro, para a revisão conferir)
 
-- **Nenhum texto sai do HTML.** O que o desenho escondia no celular continua no HTML: a descrição de cada sintoma (`hidden sm:block`), a lista de frequências do cartão "Manutenção preventiva" (`max-md:hidden`; as mesmas frequências estão dentro de cada pacote) e o texto longo do link "É isso? Descrever o problema" (só `sr-only` no celular, então o leitor de tela lê inteiro).
+- **Os textos que o desenho escondia no celular continuam no HTML** (exceção: problema e solução de cada conserto, que saíram da `/manutencao` e ficam na página do trabalho, por causa do cartão pequeno). O que o desenho escondia no celular continua no HTML: a descrição de cada sintoma (`hidden sm:block`), a lista de frequências do cartão "Manutenção preventiva" (`max-md:hidden`; as mesmas frequências estão dentro de cada pacote) e o texto longo do link "É isso? Descrever o problema" (só `sr-only` no celular, então o leitor de tela lê inteiro).
 - **"Formas de atendimento"** ganhou uma linha própria recolhida no celular (o desenho a omitia; o pedido manda deixá-la dentro do que abre). No computador o título fica só para leitor de tela e a lista aparece como antes, em cima.
 - **"Reparo avulso" vem antes da "Manutenção preventiva" também no celular** (o `max-lg:order-2` saiu: a ordem visual agora é a do HTML, como no desenho).
 - **O 1º conserto repete** no "Antes e depois" (já é a capa da abertura): o desenho aprovado mostra assim. Com 1 conserto sem antes/depois (sem capa na abertura) a seção aparece para ele não sumir (`showBeforeAfter(…, heroShown)`).

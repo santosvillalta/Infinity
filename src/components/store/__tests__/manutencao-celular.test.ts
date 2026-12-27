@@ -15,6 +15,7 @@ vi.mock("next/link", () => ({ default: (p: { href: string; children: unknown; cl
 import { Collapse } from "../collapse";
 import { CASES_DESKTOP, CASES_PHONE, CASES_STEP, showBeforeAfter } from "../maintenance-cases-rules";
 import { MaintenanceCases } from "../maintenance-cases";
+import { hashTargetId } from "../collapse-hash";
 import type { PortfolioCase } from "../home-content";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -96,7 +97,7 @@ describe("3) <details> no celular, tudo aberto no computador", () => {
     expect(css).toMatch(/\.store \.st-collapse > summary \{[^}]*list-style: none/);
     expect(css).toMatch(/\.store \.st-collapse > summary::-webkit-details-marker \{ display: none; \}/);
   });
-  it("CollapseController: abre tudo no computador, tira o resumo do Tab, abre os pacotes ao chegar por #pacotes e não age no celular além disso", () => {
+  it("CollapseController: abre tudo no computador em TODO navegador (leitor de tela não anuncia 'recolhido' em bloco aberto), tira o resumo do Tab, abre os pacotes pela âncora e não age no celular além disso", () => {
     const c = read("src/components/store/collapse-controller.tsx");
     expect(c).toMatch(/^"use client";/);
     expect(c).toContain("(min-width: 768px)");
@@ -105,6 +106,26 @@ describe("3) <details> no celular, tudo aberto no computador", () => {
     expect(c).toContain("hashchange");
     expect(c).toMatch(/closest\("details/);
     expect(c).toContain("preventDefault");                                                  // no computador o resumo não fecha nada
+    expect(c).not.toContain("cssWorks");                                                    // B-3 (r264): abre no computador mesmo quando o CSS já mostra o conteúdo
+    expect(c).toContain("openedByUs");                                                      // e só fecha, ao voltar ao celular, o que ele mesmo abriu
+    expect(c).toContain("beforeprint");                                                     // B-2 (r264): impressão sai com tudo aberto também sem ::details-content
+  });
+  it("B-1 (r264): endereço malformado depois do # nunca derruba a página (decodeURIComponent estourava com '#%')", () => {
+    for (const h of ["#%", "#100%", "#%E0%A4%A", "#%zz", "#", ""]) expect(hashTargetId(h), JSON.stringify(h)).toBeNull();
+    expect(hashTargetId("#pacotes")).toBe("pacotes");
+    expect(hashTargetId("#a%20b")).toBe("a b");
+    const c = read("src/components/store/collapse-controller.tsx");
+    expect(c).toContain("hashTargetId(");
+    expect(c).not.toMatch(/decodeURIComponent/);                                            // a única decodificação passa pelo ajudante com try/catch
+    expect(read("src/components/store/collapse-hash.ts")).toMatch(/try \{[\s\S]*decodeURIComponent[\s\S]*\} catch/);
+  });
+  it("B-2 (r264): impresso, todo bloco sai com o conteúdo (a folha A4 tem menos de 768 px), sem os sinais +/–", () => {
+    expect(css).toMatch(/@media print \{[^}]*\.store \.st-collapse::details-content \{[^}]*content-visibility: visible/);
+    expect(css).toMatch(/@media print \{[\s\S]*\.store \.st-collapse > summary svg \{ display: none; \}/);
+  });
+  it("N-3 (r264): o resumo só deixa de aceitar clique onde o navegador SABE mostrar o conteúdo sozinho (@supports), senão ficaria preso fechado", () => {
+    expect(css).toMatch(/@supports selector\(::details-content\) \{\s*@media \(min-width: 768px\) \{\s*\.store \.st-collapse > summary \{ pointer-events: none; \}/);
+    expect(css).not.toMatch(/@media \(min-width: 768px\) \{[^}]*\.st-collapse::details-content \{[^}]*\}[^}]*pointer-events/);
   });
 });
 

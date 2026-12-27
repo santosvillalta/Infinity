@@ -69,6 +69,29 @@ test.describe("manutenção R-228 — celular", () => {
     expect(await page.locator("section[aria-labelledby=faq-titulo] details[open]").count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(10000);
   });
+
+  test("r264 B-1: endereço com % solto depois do # não derruba a página (formulário e título continuam)", async ({ page }) => {
+    const erros: string[] = [];
+    page.on("pageerror", (e) => erros.push(e.message));
+    for (const h of ["#%", "#100%", "#%E0%A4%A"]) {
+      await page.goto("/manutencao" + h);
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator("#solicitar")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Cores erradas/ }).first()).toBeVisible();
+    }
+    expect(erros.filter((m) => /URI malformed/.test(m))).toEqual([]);
+  });
+
+  test("r264 B-2: impresso, todos os blocos saem com o conteúdo, mesmo na largura da folha A4", async ({ page }) => {
+    await page.goto("/manutencao");
+    await page.waitForLoadState("networkidle");
+    await page.emulateMedia({ media: "print" });
+    const escondidos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("details.st-collapse")].filter((d) => {
+      const corpo = d.lastElementChild as HTMLElement; const r = corpo.getBoundingClientRect(); return r.width === 0 || r.height === 0; }).length);
+    expect(escondidos).toBe(0);
+    expect(await page.locator("details.st-collapse").count()).toBeGreaterThanOrEqual(11);
+  });
 });
 
 test.describe("manutenção R-228 — computador", () => {
@@ -81,12 +104,12 @@ test.describe("manutenção R-228 — computador", () => {
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     // conteúdo visível sem tocar em nada (::details-content, ou o controlador nos navegadores antigos)
     await expect(page.getByText("Você conta e manda fotos").first()).toBeVisible();
-    await expect(page.getByText("Cor estranha").first()).toBeVisible().catch(() => undefined);
     const closedHidden = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("details.st-collapse")].filter((d) => {
       const body = d.lastElementChild as HTMLElement; const r = body.getBoundingClientRect(); return r.width === 0 || r.height === 0; }).length);
     expect(closedHidden).toBe(0);
     // o resumo não é botão: clicar não fecha e sai do Tab
     const sum = page.locator("details.st-collapse > summary").first();
+    await expect.poll(() => page.locator("details.st-collapse:not([open])").count(), { timeout: 20_000 }).toBe(0);   // r264 B-3: nenhum bloco aberto é anunciado como recolhido
     expect(await sum.getAttribute("tabindex")).toBe("-1");
     await sum.click({ force: true });
     await expect(page.getByText("Você conta e manda fotos").first()).toBeVisible();

@@ -249,7 +249,7 @@ Uma coluna no celular; no computador, formulário à esquerda e **prévia do car
 
 - Metade **Antes** | metade **Depois**, com a 1ª mídia de cada lado (foto, ou capa do vídeo com ▶); selo "Reparo" ou "Preventiva";
   tipo de painel, problema, solução; "+3 fotos · 1 vídeo" quando houver mais; o card inteiro leva à página do trabalho.
-- Início: até 3 publicados (pela ordem) + "Ver todos os trabalhos" → `/manutencao#trabalhos`. `/manutencao`: todos, 3 por linha no
+- Início: até 3 publicados (pela ordem) + "Ver todos os projetos" → `/trabalhos` (R-228; antes "Ver todos os trabalhos" → `/manutencao#trabalhos`). `/manutencao`: todos, 3 por linha no
   computador; no celular, uma faixa que desliza (como hoje), com "Ver todos" virando lista.
 - Sem trabalho publicado: a seção some (em `next dev` continuam os exemplos marcados "Ilustração · exemplo").
 
