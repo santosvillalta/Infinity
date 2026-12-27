@@ -1,0 +1,49 @@
+# Testes novos rodados em cf625029 (antes da mudança), 27/12/2026
+   × quantidade na tela > com 20 projetos aparecem 8 cartões 77ms
+   × quantidade na tela > "Ver mais" é um link que soma 8 e leva ao primeiro cartão novo; a última página não tem o link 44ms
+   × reparo fora de Projetos (R-225) > o reparo não aparece, nem pelo filtro do tipo dele 16ms
+   × reparo fora de Projetos (R-225) > só com reparo publicado: aviso de vazio e sem ir ao Google 17ms
+   × reparo fora de Projetos (R-225) > com um projeto, a página vai ao Google e os textos não falam em conserto 15ms
+   × filtros > "Ver mais" mantém o filtro escolhido 27ms
+   × cartão compacto > UMA mídia (o depois), tipo e nome, o cartão inteiro é um link; vídeo vira só a capa (nada baixa sozinho) 7ms
+   × cartão compacto > 2 colunas no celular, 3 no tablet, 4 no computador 10ms
+   × leitura pública da página Projetos > o total ("Todos" e a indexação) conta só o que não é manutenção 38ms
+   × leitura pública da página Projetos > os filtros não trazem tipo de manutenção 9ms
+   × leitura pública da página Projetos > a lista pode pedir só manutenção, só projetos ou tudo 5ms
+   × sitemap > só com reparo publicado, /trabalhos fica fora (a página estaria vazia e sem indexar) 20ms
+   × sitemap > a data de /trabalhos é a do projeto mais recente, não a do reparo 10ms
+   × manutenção fácil de achar no celular > os dois botões existem só abaixo de md, depois da frase de abertura e antes das categorias 16ms
+   × manutenção fácil de achar no celular > a ficha de manutenção vem logo depois de "Todos os produtos", antes das categorias, e uma vez só 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/store/__tests__/inicio-manutencao-celular.test.ts > manutenção fácil de achar no celular > os dois botões existem só abaixo de md, depois da frase de abertura e antes das categorias
+AssertionError: bloco dos botões do celular: expected null not to be null
+ FAIL  src/components/store/__tests__/inicio-manutencao-celular.test.ts > manutenção fácil de achar no celular > a ficha de manutenção vem logo depois de "Todos os produtos", antes das categorias, e uma vez só
+AssertionError: marcador ausente: Manutenção de painéis</Link></li>
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > quantidade na tela > com 20 projetos aparecem 8 cartões
+AssertionError: expected 20 to be 8 // Object.is equality
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > quantidade na tela > "Ver mais" é um link que soma 8 e leva ao primeiro cartão novo; a última página não tem o link
+AssertionError: expected null to be '/trabalhos?pagina=2#projeto-9' // Object.is equality
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > reparo fora de Projetos (R-225) > o reparo não aparece, nem pelo filtro do tipo dele
+AssertionError: expected '<div data-layout="full" class="mx-aut…' not to contain 'Painel consertado'
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > reparo fora de Projetos (R-225) > só com reparo publicado: aviso de vazio e sem ir ao Google
+AssertionError: expected '<div data-layout="full" class="mx-aut…' to contain 'Nenhum projeto publicado ainda.'
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > reparo fora de Projetos (R-225) > com um projeto, a página vai ao Google e os textos não falam em conserto
+AssertionError: expected '<div data-layout="full" class="mx-aut…' to contain 'Projetos de LED feitos pela Infinity:…'
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > filtros > "Ver mais" mantém o filtro escolhido
+AssertionError: expected null to be '/trabalhos?tipo=installation&amp;pagi…' // Object.is equality
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > cartão compacto > UMA mídia (o depois), tipo e nome, o cartão inteiro é um link; vídeo vira só a capa (nada baixa sozinho)
+AssertionError: expected '<article class="flex h-full flex-col …' not to match /<video|<button/
+ FAIL  src/components/store/__tests__/projetos-pagina.test.ts > cartão compacto > 2 colunas no celular, 3 no tablet, 4 no computador
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to contain 'grid-cols-2 gap-3 md:grid-cols-3 lg:g…'
+ FAIL  src/modules/portfolio/__tests__/projetos-sem-reparo.test.ts > leitura pública da página Projetos > o total ("Todos" e a indexação) conta só o que não é manutenção
+AssertionError: expected { status: 'published' } to deeply equal { status: 'published', …(1) }
+ FAIL  src/modules/portfolio/__tests__/projetos-sem-reparo.test.ts > leitura pública da página Projetos > os filtros não trazem tipo de manutenção
+AssertionError: expected [ [ 'repair', 3 ], …(1) ] to deeply equal [ [ 'installation', 2 ] ]
+ FAIL  src/modules/portfolio/__tests__/projetos-sem-reparo.test.ts > leitura pública da página Projetos > a lista pode pedir só manutenção, só projetos ou tudo
+AssertionError: expected [ { status: 'published' }, …(2) ] to deeply equal [ { status: 'published', …(1) }, …(2) ]
+ FAIL  src/modules/portfolio/__tests__/projetos-sem-reparo.test.ts > sitemap > só com reparo publicado, /trabalhos fica fora (a página estaria vazia e sem indexar)
+AssertionError: expected [ '/', '/c', '/manutencao', …(2) ] to not include '/trabalhos'
+ FAIL  src/modules/portfolio/__tests__/projetos-sem-reparo.test.ts > sitemap > a data de /trabalhos é a do projeto mais recente, não a do reparo
+AssertionError: expected [ [ '/', undefined ], …(5) ] to deep equally contain [ '/trabalhos', '2026-12-01' ]
+ Test Files  3 failed (3)
+      Tests  15 failed | 14 passed (29)
