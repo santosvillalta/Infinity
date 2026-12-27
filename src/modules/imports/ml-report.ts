@@ -135,9 +135,33 @@ export function parseMlReport(buf: Buffer): { rows: SalesRow[]; excluded: Exclud
   catch (e) { throw e instanceof DomainError ? e : notReport(); }                          // arquivo estragado nunca vira erro interno
 }
 
+/**
+ * r263 N-3: as colunas são lidas pela POSIÇÃO; o nome de cada uma é conferido antes, para uma coluna que mudou de lugar não virar dinheiro
+ * errado. Só nomes de coluna do relatório (a data já veio escrita das duas formas).
+ */
+const HEADERS: [number, ...string[]][] = [
+  [0, "N.º de venda"], [1, "Data da venda", "Data de venda"], [2, "Estado"], [6, "Unidades"], [7, "Receita por produtos (BRL)"],
+  [8, "Receita por acréscimo no preço (pago pelo comprador)"], [9, "Taxa de parcelamento equivalente ao acréscimo"], [10, "Tarifa de venda e impostos (BRL)"],
+  [11, "Receita por envio (BRL)"], [12, "Tarifas de envio (BRL)"], [15, "Descontos e bônus"], [16, "Cancelamentos e reembolsos (BRL)"], [17, "Total (BRL)"],
+  [21, "SKU"], [23, "Título do anúncio"], [24, "Variação"], [25, "Preço unitário de venda do anúncio (BRL)"],
+];
+/** Sem acento, maiúscula, pontuação nem espaço repetido. */
+const plainName = (s: string) => s.replace(/[º°]/g, "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function checkHeader(rows: string[][]): void {
+  const header = rows.find((r) => plainName(r[0]) === plainName(HEADERS[0][1]));
+  if (!header) throw notReport();
+  for (const [column, ...names] of HEADERS) {
+    if (names.some((n) => plainName(n) === plainName(header[column]))) continue;
+    const letter = String.fromCharCode(65 + column);
+    throw new ValidationError(`O relatório do Mercado Livre mudou: a coluna ${letter} deveria ser "${names[0]}" e veio "${header[column].slice(0, 80) || "(vazia)"}". Nada foi lido; envie o relatório sem editar ou avise o suporte.`, "file");
+  }
+}
+
 function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales: number } {
   // linhas de venda = as que começam pelo número dela; título e cabeçalho ficam de fora sozinhos
-  const data = readRows(buf).filter((r) => /^\d{10,20}$/.test(r[0]));
+  const all = readRows(buf);
+  checkHeader(all);
+  const data = all.filter((r) => /^\d{10,20}$/.test(r[0]));
   if (data.length === 0) throw notReport();
   const rows: SalesRow[] = []; const excluded: ExcludedSale[] = []; let sales = 0; let included = 0; let broken = 0;
   const seen = new Set<string>();

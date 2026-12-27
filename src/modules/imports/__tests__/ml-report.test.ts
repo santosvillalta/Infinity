@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { declaredSize, identifyCode } from "../ml-sales-rules";
 import { parseMlReport } from "../ml-report";
-import { COMPRADOR, relatorio, xlsx, zip, type Venda } from "./xlsx-inventado";
+import { COMPRADOR, relatorio, xlsx, zip, type Venda, cabecalho, NOMES, linhaDaVenda } from "./xlsx-inventado";
 
 describe("identificador da linha", () => {
   it("usa o SKU; sem SKU, o título com os espaços arrumados", () => {
@@ -61,6 +61,25 @@ describe("achados pequenos da r263", () => {
   it("B-6: '.0' e notação científica só saem de célula numérica; SKU de texto fica como está", () => {
     const r = parseMlReport(relatorio([venda("2000000000000940", { sku: "P2.0" }), venda("2000000000000941", { sku: "1E10" }), venda("2000000000000942", { sku: 7890000000001 as unknown as string })]));
     expect(r.rows.map((x) => x.sku)).toEqual(["P2.0", "1E10", "7890000000001"]);
+  });
+});
+
+describe("nomes das colunas do relatório (r263 N-3)", () => {
+  const uma = { numero: "2000000000000950", unidades: 1, receita: 10, total: 10, sku: "A", titulo: "Peça", preco: 10 };
+  const com = (nomes: Record<number, string>) => xlsx([...cabecalho(nomes), linhaDaVenda(uma)]);
+
+  it.each(["Data da venda", "Data de venda"])("aceita '%s' (o Mercado Livre usa as duas)", (data) => expect(parseMlReport(com({ ...NOMES, 1: data })).rows).toHaveLength(1));
+  it("tolera acento, maiúscula, pontuação e espaço repetido", () => {
+    const soltos = Object.fromEntries(Object.entries(NOMES).map(([k, v]) => [k, "  " + v.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[().]/g, "").replace(/ /g, "  ")]));
+    expect(parseMlReport(com(soltos)).rows).toHaveLength(1);
+  });
+  it.each([2, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 23, 24, 25])("coluna %i com outro nome: recusa e diz qual", (i) =>
+    expect(() => parseMlReport(com({ ...NOMES, [i]: "Outra coisa" }))).toThrow(new RegExp(`coluna ${String.fromCharCode(65 + i)} .*Outra coisa`)));
+  it("duas colunas de dinheiro trocadas de lugar: recusa (a conta sozinha não veria)", () =>
+    expect(() => parseMlReport(com({ ...NOMES, 10: NOMES[12], 12: NOMES[10] }))).toThrow(/coluna K .*Tarifa de venda/));
+  it("data renomeada ou sem a linha de nomes: recusa", () => {
+    expect(() => parseMlReport(com({ ...NOMES, 1: "Data do envio" }))).toThrow(/coluna B/);
+    expect(() => parseMlReport(xlsx([linhaDaVenda(uma)]))).toThrow(/não é o relatório/);
   });
 });
 

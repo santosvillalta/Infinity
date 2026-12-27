@@ -47,6 +47,7 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 | Conta da venda não fecha com o "Total" do relatório | Fora, com o motivo. Se a maioria não fecha, o arquivo é recusado (formato desconhecido) |
 | Arquivo malicioso (bomba de compressão, XML com DOCTYPE, linhas demais) | Recusado por limite, sem descompactar além do teto |
 | Arquivo acima de 1 MB | Recusado |
+| Coluna com outro nome ou fora do lugar (linha de nomes) | O arquivo é recusado dizendo qual coluna mudou. A comparação ignora acento, maiúscula, pontuação e espaço; a data vale como "Data da venda" ou "Data de venda" |
 | Texto gigante repetido em muitas linhas | Recusado: até 1.000 letras por célula e 3 milhões no total. A permissão é conferida antes de abrir o arquivo |
 | Mesma venda duas vezes no arquivo (dois relatórios colados) | O arquivo é recusado |
 | Pacote com menos linhas do que diz | O arquivo é recusado: nenhuma venda some dentro do pacote |

@@ -44,5 +44,13 @@ export function linhaDaVenda(v: Venda): Cell[] {
   for (let c = 27; c < 40; c++) r[c] = `${COMPRADOR}-${c}`;
   return r;
 }
-export const CABECALHO: Cell[][] = [["Vendas (arquivo inventado)"], [], [], [], [], ["N.º de venda", "Data da venda", "Estado"]];
+/** Nomes das colunas como o relatório do Mercado Livre escreve (só nomes, sem dado). As que o leitor não usa ficam vazias. */
+export const NOMES: Record<number, string> = {
+  0: "N.º de venda", 1: "Data da venda", 2: "Estado", 6: "Unidades", 7: "Receita por produtos (BRL)", 8: "Receita por acréscimo no preço (pago pelo comprador)",
+  9: "Taxa de parcelamento equivalente ao acréscimo", 10: "Tarifa de venda e impostos (BRL)", 11: "Receita por envio (BRL)", 12: "Tarifas de envio (BRL)",
+  15: "Descontos e bônus", 16: "Cancelamentos e reembolsos (BRL)", 17: "Total (BRL)", 21: "SKU", 23: "Título do anúncio", 24: "Variação",
+  25: "Preço unitário de venda do anúncio (BRL)",
+};
+export const cabecalho = (nomes: Record<number, string> = NOMES): Cell[][] => [["Vendas (arquivo inventado)"], [], [], [], [], Array.from({ length: 26 }, (_, i) => nomes[i])];
+export const CABECALHO: Cell[][] = cabecalho();
 export const relatorio = (vendas: Venda[], extra?: Record<string, string>) => xlsx([...CABECALHO, ...vendas.map(linhaDaVenda)], extra);
