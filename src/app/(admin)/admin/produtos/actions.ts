@@ -79,13 +79,14 @@ export async function quickProductAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
     if (op === "publish") await P.setProductStatus(u, id, "active");
     else if (op === "unpublish") await P.setProductStatus(u, id, "inactive");
+    else if (op === "restore") { if (!(await P.restoreArchivedProduct(u, id))) return { error: "Este produto não está mais em Arquivados. Recarregue a página." }; }
     else if (op === "feature") await P.updateProduct(u, id, { isFeatured: fd.get("value") === "true" });
     else return { error: "Ação desconhecida." };                           // B-5 da revisão do #166: nada a fazer não é sucesso
   });
   revalidatePath("/admin/produtos");
   if (!r.error) revalidateStore();                                       // publicar, tirar da loja ou destacar muda a vitrine
   const nome = (await db.product.findUnique({ where: { id }, select: { name: true } }))?.name ?? "Produto";
-  backWith(`/admin/produtos${String(fd.get("$qs") ?? "")}`, r, op === "publish" ? `“${nome}” publicado.` : op === "unpublish" ? `“${nome}” saiu da loja.` : `Destaque de “${nome}” atualizado.`);
+  backWith(`/admin/produtos${String(fd.get("$qs") ?? "")}`, r, op === "restore" ? `“${nome}” voltou para a lista como rascunho.` : op === "publish" ? `“${nome}” publicado.` : op === "unpublish" ? `“${nome}” saiu da loja.` : `Destaque de “${nome}” atualizado.`);
 }
 
 export async function addOfferAction(fd: FormData) {

@@ -25,20 +25,24 @@ export async function findAdminProductById(id: string) {
 }
 
 export async function listAdminProducts(f: ProductListFilter) {
-  const where: Prisma.ProductWhereInput = {
+  // R-227: arquivado só aparece quando pedido (aba "Arquivados", `status=archived`)
+  const filtros: Prisma.ProductWhereInput = {
     deletedAt: null,
-    ...(f.status ? { status: f.status } : {}),
     ...(f.categoryId ? { categoryId: f.categoryId } : {}),
     // "Só os que precisam de revisão" inclui produto com texto provisório visível (ex.: publicado antes da regra)
     ...(f.needsReview === true ? { AND: [{ OR: [{ needsReview: true }, ...hasVisiblePlaceholder] }] } : f.needsReview === false ? { needsReview: false } : {}),
     ...(f.q ? { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { sku: { contains: f.q.toUpperCase() } }, { aliases: { some: { alias: { contains: f.q, mode: "insensitive" } } } }] } : {}),
   };
-  const [items, total] = await Promise.all([
+  const where: Prisma.ProductWhereInput = { ...filtros, status: f.status ?? { not: "archived" } };
+  const [items, total, archivedTotal] = await Promise.all([
     db.product.findMany({ where, orderBy: [{ updatedAt: "desc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize,
       include: { category: { select: { name: true } }, brand: { select: { name: true } }, images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 }, offers: { select: { id: true, label: true, packQty: true } } } }),
     db.product.count({ where }),
+    db.product.count({ where: { deletedAt: null, status: "archived" } }),
   ]);
-  return { items, total, page: f.page, pageSize: f.pageSize };
+  // busca sem nada na lista: diz quantos arquivados ela acharia, para a pessoa não achar que o produto sumiu
+  const archivedMatches = f.q && total === 0 && f.status !== "archived" ? await db.product.count({ where: { ...filtros, status: "archived" } }) : 0;
+  return { items, total, page: f.page, pageSize: f.pageSize, archivedTotal, archivedMatches };
 }
 
 export async function skuExists(sku: string) { return !!(await db.product.findUnique({ where: { sku }, select: { id: true } })); }

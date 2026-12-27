@@ -76,7 +76,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "produtos/createProductAction": { fora: "Produto novo nasce como rascunho: não aparece na loja até ser publicado (com painel)." },
   "produtos/updateProductAction": ["product.edit_live", "product.category"],
   "produtos/setStatusAction": ["product.publish", "product.unpublish", "product.archive"],
-  "produtos/quickProductAction": ["product.publish", "product.unpublish"],
+  "produtos/quickProductAction": ["product.publish", "product.unpublish", "product.restore"],
   "produtos/addOfferAction": ["offer.add"],
   "produtos/toggleOfferAction": ["offer.toggle"],
   "produtos/moveOfferAction": ["offer.order"],
