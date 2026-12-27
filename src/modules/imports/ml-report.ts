@@ -7,7 +7,7 @@
  * Arquivo hostil: teto de tamanho descompactado (bomba), sem DOCTYPE/entidades, leitura linear, teto de linhas. Nada é gravado aqui.
  */
 import { inflateRawSync } from "node:zlib";
-import { ValidationError } from "@/lib/errors";
+import { DomainError, ValidationError } from "@/lib/errors";
 import type { ExcludedSale, SalesRow } from "./imports.service";
 import { collapseSpaces } from "./ml-sales-rules";
 
@@ -114,6 +114,11 @@ const DELIVERED = /^(Entregue|Venda entregue|Mediação finalizada\. Te demos o 
 const groupOf = (status: string): ExcludedSale["group"] => (/cancel|devol|reembols/i.test(status) ? "cancelada" : /media[çc]/i.test(status) ? "mediacao" : "pendente");
 
 export function parseMlReport(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales: number } {
+  try { return parse(buf); }
+  catch (e) { throw e instanceof DomainError ? e : notReport(); }                          // arquivo estragado nunca vira erro interno
+}
+
+function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales: number } {
   // linhas de venda = as que começam pelo número dela; título e cabeçalho ficam de fora sozinhos
   const data = readRows(buf).filter((r) => /^\d{10,20}$/.test(r[0]));
   if (data.length === 0) throw notReport();
@@ -125,7 +130,7 @@ export function parseMlReport(buf: Buffer): { rows: SalesRow[]; excluded: Exclud
     if (pack) i += items.length;
     sales++;
     const date = isoDate(head[1]);
-    const leaveOut = (reason: string, group: ExcludedSale["group"]) => excluded.push({ sale: head[0], date, reason, group, title: items.map((r) => collapseSpaces(r[23])).join(" + ").slice(0, 200) });
+    const leaveOut = (reason: string, group: ExcludedSale["group"]) => excluded.push({ sale: head[0], date, reason: reason.slice(0, 200), group, title: items.map((r) => collapseSpaces(r[23])).join(" + ").slice(0, 200) });
 
     const status = items.map((r) => r[2]).find((s) => !DELIVERED.test(s));
     if (status !== undefined) { leaveOut(status || "Sem situação no relatório", groupOf(status)); continue; }

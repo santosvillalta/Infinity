@@ -77,6 +77,17 @@ describe("arquivo ruim ou malicioso", () => {
     expect(() => parseMlReport(xlsx([["nome", "preco"], ["a", 1]]))).toThrow(/não é o relatório/);
     expect(() => parseMlReport(relatorio([{ numero: "2000000000000109", unidades: 1, receita: 100, total: 1, sku: "A", preco: 100 }]))).toThrow(/não é o relatório/);
   });
+  it("arquivo cortado ou com o índice do zip estragado: a mesma recusa clara, nunca um erro interno", () => {
+    const bom = relatorio(vendas);
+    const fim = bom.length - 22;
+    const indiceFora = Buffer.from(bom); indiceFora.writeUInt32LE(0x7fffffff, fim + 16);
+    const contagemMaior = Buffer.from(bom); contagemMaior.writeUInt16LE(400, fim + 10);
+    for (const ruim of [indiceFora, contagemMaior]) expect(() => parseMlReport(ruim)).toThrow(/não é o relatório/);
+  });
+  it("texto de situação enorme não vai inteiro para o banco", () => {
+    const r = parseMlReport(relatorio([...vendas, { numero: "2000000000000999", estado: "Cancelada ".repeat(400), titulo: "Peça A" }]));
+    expect(r.excluded.find((x) => x.sale === "2000000000000999")!.reason.length).toBeLessThanOrEqual(200);
+  });
   it("linhas demais", () => {
     expect(() => parseMlReport(relatorio(Array.from({ length: 5001 }, (_, i) => ({ numero: String(2000000000100000 + i), estado: "x" }))))).toThrow(/linhas/);
   });

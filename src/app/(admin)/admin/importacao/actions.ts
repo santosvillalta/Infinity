@@ -38,9 +38,9 @@ export async function applyAction(fd: FormData) {
   const id = String(fd.get("importId"));
   const seen = String(fd.get("seen") ?? "");
   const oldCost = fd.get("custoAntigo") === "hoje" ? "today" as const : "none" as const;
-  const r = await runAdminAction(async (u) => { await applyMercadoLivreSales(u, id, { seen, oldCost }); });
+  const r = await runAdminAction(async (u) => { await applyMercadoLivreSales(u, id, { seen: seen || undefined, oldCost }); });
   revalidatePath(`/admin/importacao/${id}`);
-  if (!r.error) revalidateStore();                     // venda importada baixa estoque (Arq. 29, M-3 do #159): renova a loja SÓ se deu certo
+  if (!r.error) revalidateStore();                     // Arq. 29 (M-3 do #159): renova a loja SÓ se deu certo (a importação em si não movimenta estoque)
   redirect(`/admin/importacao/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`);
 }
 
