@@ -651,9 +651,32 @@ orçamento no painel. O que a equipe cria pelo painel não gera aviso.
 O botão **"Entrar com o Google"** já existe no site, mas está **desligado**. Ligar não custa nada. Você cria, **uma vez**, uma credencial na sua conta do Google (Google Cloud) e o técnico põe **no servidor** o ID e a chave secreta e liga a chave `CUSTOMER_GOOGLE_SIGNIN`. **Não ligue a chave ainda:** a auditoria de 23/10/2026 pediu uma correção de segurança no código (e-mail que não é Gmail), que só vale depois de entrar na versão que está no ar; a coordenação avisa. O passo a passo, com o endereço exato de retorno, o teste e como desligar, está no
 [**Guia: ligar o "Entrar com o Google"**](GUIA_ENTRAR_COM_O_GOOGLE.md). Três regras: **nunca** mande o ID, a chave secreta ou prints dessa tela por chat, e-mail ou WhatsApp; **publique na política de privacidade o parágrafo do Google ANTES** de o técnico reiniciar o app com a chave ligada (ele está em [`PRIVACIDADE_TEXTO_PARA_PUBLICAR.md`](PRIVACIDADE_TEXTO_PARA_PUBLICAR.md), "Para acrescentar depois"); e nada disso foi testado com o Google de verdade ainda: o primeiro teste real é a homologação do guia.
 
+## 14. Importar as vendas do Mercado Livre
+**Para que serve.** Levar as vendas feitas no Mercado Livre para o seu **Financeiro** (faturamento, tarifa, custo e lucro). Não mexe no
+estoque, no preço nem em nada lá no Mercado Livre.
+
+1. No Mercado Livre, baixe o **relatório de vendas** em Excel. Não precisa abrir nem arrumar o arquivo (limite de 1 MB; se passar, baixe um
+   período menor).
+2. No painel, abra **Configurações → Importar vendas do ML**, escolha o arquivo e toque em **Gerar prévia**. Nada é gravado ainda.
+3. **Ligue os códigos aos produtos.** Para cada código que o painel não conhece, escolha o produto e a **opção de venda** (o tamanho do
+   pacote) e toque em **Confirmar**. A opção é importante: um kit de 1.000 ligado como 1 unidade faz o lucro parecer muito maior do que é.
+   Você faz isso uma vez só. Quando o código do anúncio não combina com o título (ex.: código P3.9 num anúncio de P2.9), o painel pergunta.
+4. **Custo das vendas antigas.** Se a venda aconteceu antes de você cadastrar o custo, escolha **Usar o custo de hoje** (o lucro aparece
+   marcado como **estimado**) ou **Deixar sem custo** (o lucro fica "desconhecido").
+5. Confira **O que fica de fora** (canceladas, devolvidas, em mediação, ainda por entregar) e toque em **Importar**.
+
+**Tamanhos diferentes com o mesmo código.** Se o mesmo código aparece em anúncios de 100 e de 1.000, a prévia pede **uma ligação para cada tamanho**
+("código · 100 un"). Confira os títulos em "ver os N títulos" antes de confirmar: a opção escolhida decide quantas unidades cada venda baixa do cálculo.
+
+**Venda devolvida depois de importada.** Se o relatório novo trouxer como cancelada ou devolvida uma venda que já está no Financeiro, a prévia
+avisa e mostra os números. O painel não apaga sozinho. Para corrigir: abra em **Importar vendas do ML** a importação que trouxe a venda, toque em
+**Desfazer** e envie um relatório que cubra **o mesmo período** daquela importação (a devolvida fica de fora; as outras voltam).
+
+Enviar o mesmo arquivo de novo não duplica nada. Importou errado? Abra a importação e toque em **Desfazer**. O nome, o documento e o
+endereço dos compradores não são lidos.
+
 ## O que ainda não está neste manual
 - Cadastro de produtos, preços, promoções, estoque e frete (cada tela tem a sua explicação; entram na próxima versão).
-- Importação de vendas do Mercado Livre.
 - Como **configurar o e-mail real** (domínio, hospedagem, Resend): ver [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md), "Dever de casa do dono". (O "Entrar com o Google" está no capítulo 13.)
 
 *Este manual é um rascunho e será atualizado a cada etapa. Fontes: os textos do painel de impacto (`config/admin-actions.ts`), `docs/04-pagamentos/CHECKOUT_PRO.md`,

@@ -36,7 +36,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
       <K label="Ticket médio" value={m.avgTicketCents == null ? "—" : formatBRL(m.avgTicketCents)} href={`/admin/indicadores/ticket${qs(base)}`} />
       <K label={canal === "site" ? "Taxas do meio de pagamento" : "Tarifas do Mercado Livre"} value={formatBRL(m.feesCents)} />
       <K label="Frete (custo)" value={formatBRL(m.shippingCostCents)} />
-      {d.showCost && <K label="Lucro" value={m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)} href={`/admin/indicadores/lucro${qs(base)}`} />}
+      {d.showCost && <K label={m.costEstimated && m.profitCents != null ? "Lucro (estimado)" : "Lucro"} value={m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)} href={`/admin/indicadores/lucro${qs(base)}`} />}
       {d.showCost && <K label="Margem" value={pct1(m.marginRatio)} href={`/admin/indicadores/margem${qs(base)}`} />}
     </section>
 
@@ -71,7 +71,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
     <Section title="Produtos que mais faturaram no canal">
       {d.topProducts.length ? <ul className="text-sm">{d.topProducts.map((t) => (<li key={t.productId} className="flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1 dark:border-slate-800">
         <Link className="ui-link" href={`/admin/produtos/${t.productId}?aba=desempenho`}>{t.name}</Link>
-        <span className="tabular-nums">{t.units} un. · {formatBRL(t.revenueCents)}{d.showCost && ` · lucro ${t.profitCents == null ? "indisponível" : formatBRL(t.profitCents)}`}</span></li>))}</ul>
+        <span className="tabular-nums">{t.units} un. · {formatBRL(t.revenueCents)}{d.showCost && ` · lucro ${t.profitCents == null ? "indisponível" : formatBRL(t.profitCents)}${t.costEstimated && t.profitCents != null ? " (estimado)" : ""}`}</span></li>))}</ul>
         : <EmptyState title="Sem vendas no período" />}
     </Section>
   </div>);

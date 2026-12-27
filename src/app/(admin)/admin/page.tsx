@@ -130,7 +130,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <KpiLink accent="var(--ad-c-revenue)" href={d("faturamento")} label="Faturamento" value={money(k.current.revenueCents)} hint={plural(k.current.items, "item vendido", "itens vendidos")}><Delta cur={k.current.revenueCents} prev={k.previous.revenueCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-orders)" href={d("pedidos")} label="Pedidos" value={String(k.current.orders)} hint="Pedidos distintos (todos os canais do filtro)"><Delta cur={k.current.orders} prev={k.previous.orders} /></KpiLink>
         <KpiLink accent="var(--ad-c-ticket)" href={d("ticket")} label="Ticket médio" value={money(k.current.ticketCents)} hint="Faturamento ÷ pedidos"><Delta cur={k.current.ticketCents} prev={k.previous.ticketCents} /></KpiLink>
-        <KpiLink accent="var(--ad-c-profit)" href={d("lucro")} label="Lucro" value={money(k.current.profitCents)}
+        <KpiLink accent="var(--ad-c-profit)" href={d("lucro")} label={k.current.estimatedCostLines > 0 && k.current.profitCents !== null ? "Lucro (estimado)" : "Lucro"} value={money(k.current.profitCents)}
           hint={k.current.profitCents === null ? `Indisponível: ${plural(k.current.missingCostLines, "venda", "vendas")} sem custo cadastrado` : `Margem ${pct(k.current.marginRatio)}`}>
           <Delta cur={k.current.profitCents} prev={k.previous.profitCents} /></KpiLink>
         <KpiLink accent="var(--ad-c-conv)" href={`/admin/analytics${qs(f)}`} label="Conversão do site" value={convCur == null ? "—" : pct(convCur)} hint={c?.funnel ? `${plural(c.funnel.steps[0].sessions, "sessão", "sessões")} com visita${c.funnel.lowSample ? " · amostra pequena" : ""}` : "Só loja própria"} />
@@ -163,9 +163,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Section landmark title="Pedidos" description={bucketLabel} className="mt-0">
           <BarChart title="Pedidos" format={(v) => String(Math.round(v))} points={c.current.map((p) => ({ key: p.key, label: p.label, value: p.orders, href: dayHref(p.from, p.to, "pedidos") }))} />
         </Section>
-        {bo.visibility.canCost ? <Section landmark title="Lucro" description={`${bucketLabel} · sem custo cadastrado o ponto fica em branco (nunca zero inventado)`} className="mt-0">
+        {bo.visibility.canCost ? <Section landmark title={c.current.some((p) => p.costEstimated) ? "Lucro (estimado)" : "Lucro"} description={`${bucketLabel} · sem custo cadastrado o ponto fica em branco (nunca zero inventado)${c.current.some((p) => p.costEstimated) ? " · há vendas importadas com o custo de hoje" : ""}`} className="mt-0">
           <TrendChart title="Lucro" color="var(--ad-c-profit)" format={(v) => money(Math.round(v))} emptyText="Sem lucro calculável no período (vendas sem custo cadastrado)."
-            points={c.current.map((p, i) => ({ key: p.key, label: p.label, value: p.profitCents, prev: c.previous[i]?.profitCents ?? null, href: dayHref(p.from, p.to, "lucro"), hint: p.marginRatio != null ? `margem ${pct(p.marginRatio)}` : undefined }))} />
+            points={c.current.map((p, i) => ({ key: p.key, label: p.label, value: p.profitCents, prev: c.previous[i]?.profitCents ?? null, href: dayHref(p.from, p.to, "lucro"), hint: [p.marginRatio != null ? `margem ${pct(p.marginRatio)}` : "", p.costEstimated ? "custo estimado" : ""].filter(Boolean).join(" · ") || undefined }))} />
         </Section> : <Section landmark title="Lucro" className="mt-0"><p className="text-sm text-ad-muted">Lucro e margem por período exigem acesso a custos.</p></Section>}
         <Section landmark title="Mais vendidos" description="Por faturamento dos itens no período (sem o frete)" className="mt-0">
           <RankBars format={(v) => money(v)} empty="Nenhuma venda no período." items={c.top.map((t) => ({ key: t.id, label: t.name, value: t.revenueCents, href: `/admin/produtos/${t.id}?aba=desempenho`,

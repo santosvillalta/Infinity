@@ -10,7 +10,7 @@ export type ExternalListing = {
   availableQuantity: number | null; status: string | null; permalink: string | null; raw?: unknown;
 };
 export type ExternalOrderItem = { externalItemId: string; sku: string | null; title: string; quantity: number; unitPriceCents: number; feeCents: number; shippingCents: number };
-export type ExternalOrder = { externalOrderId: string; orderedAt: Date; status: string | null; items: ExternalOrderItem[]; raw?: unknown };
+export type ExternalOrder = { externalOrderId: string; /** nº do pacote, quando o pedido faz parte de um (R-163) */ packId?: string | null; orderedAt: Date; status: string | null; items: ExternalOrderItem[]; raw?: unknown };
 export type Page<T> = { items: T[]; total: number | null; nextOffset: number | null };
 
 export interface SalesChannelReader {

@@ -1,0 +1,20 @@
+R-229: testes novos ANTES do código, sobre origin/main cf625029 (27/12/2026).
+O arquivo de regras da planilha (ml-report.test.ts) nem carrega: o módulo não existe.
+
+   × R-229 — ligar o identificador com a opção de venda > kit de 1.000 ligado na prévia grava 1.000 unidades e o custo das 1.000 (não de 1) 43ms
+   × R-229 — ligar o identificador com a opção de venda > vínculo antigo SEM opção, em produto vendido em pacote, pede a opção em vez de assumir 1 unidade 42ms
+   × R-229 — ligar o identificador com a opção de venda > SKU que contradiz o título não usa nem muda o vínculo do SKU; o vínculo fica no título 49ms
+   × R-229 — ligar o identificador com a opção de venda > permissão no servidor: ligar exige products.write; só código desta prévia; opção tem de ser do produto 30ms
+   × R-229 — ligar o identificador com a opção de venda > ligar não muda preço, custo nem estoque 34ms
+   × R-229 — a prévia é recalculada no servidor > vínculo trocado depois que o dono viu a prévia: recusa e nada é gravado 31ms
+   × R-229 — a prévia é recalculada no servidor > duas prévias do mesmo arquivo aplicadas juntas: uma entra, a outra é recusada; nada em dobro 168ms
+   × R-229 — a prévia é recalculada no servidor > arquivo reenviado não duplica 111ms
+   × R-229 — custo de vendas anteriores ao primeiro custo > 'usar o custo de hoje' grava marcado como estimado, sem criar vigência; o Financeiro diz 'estimado'; desfazer remove tudo 33ms
+   × R-229 — custo de vendas anteriores ao primeiro custo > 'deixar sem custo' (e o padrão do serviço) grava NULL, sem marca 62ms
+   × R-229 — custo de vendas anteriores ao primeiro custo > produto sem custo nenhum continua desconhecido e a prévia diz qual é 49ms
+   × R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163) > planilha do pacote traz o número do pedido: reconhece o pedido já registrado 31ms
+   × R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163) > pelo espelho da API, nos dois sentidos 39ms
+   × R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163) > leitura da API que informa o pacote: reconhece o que veio da planilha 35ms
+   × R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163) > sem ligação conhecida entre os números, entra normalmente 33ms
+ Test Files  2 failed (2)
+      Tests  15 failed (15)

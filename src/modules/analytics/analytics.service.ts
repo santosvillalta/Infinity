@@ -136,18 +136,19 @@ export async function getStepBreakdown(user: SessionUser, stepRaw: string, raw: 
  * resultado do pedido e do canal (Financeiro, Visão Geral, `moneyByChannel`).
  */
 export async function moneyByProduct(r: Range, productIds?: string[] | null, canal?: string) {
-  const rows = await db.$queryRaw<{ product_id: string; units: bigint; base_units: bigint; orders: bigint; revenue: bigint; cost: bigint | null; missing: bigint; fees: bigint; tax: bigint }[]>`
+  const rows = await db.$queryRaw<{ product_id: string; units: bigint; base_units: bigint; orders: bigint; revenue: bigint; cost: bigint | null; missing: bigint; fees: bigint; tax: bigint; estimated: boolean }[]>`
     SELECT product_id, SUM(quantity) AS units, SUM(base_units) AS base_units, COUNT(DISTINCT order_ref) AS orders,
            SUM(${productRevenueSql()}) AS revenue, SUM(cost_cents) AS cost,
-           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing, SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(tax_cents) AS tax
-    FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
+           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing, SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(tax_cents) AS tax,
+           BOOL_OR(EXISTS (SELECT 1 FROM channel_order_items x WHERE x.channel_order_id = l.order_ref AND x.product_id = l.product_id AND x.cost_estimated)) AS estimated
+    FROM v_sale_lines_profit l WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
       ${canal && canal !== "all" ? Prisma.sql`AND channel_code = ${canal}` : Prisma.empty}
       ${productIds ? Prisma.sql`AND product_id = ANY(${productIds}::uuid[])` : Prisma.empty}
     GROUP BY product_id`;
   return new Map(rows.map((x) => {
     const revenue = num(x.revenue); const cost = num(x.missing) > 0 || x.cost === null ? null : num(x.cost);
     const profit = cost === null ? null : revenue - cost - num(x.fees) - num(x.tax);
-    return [x.product_id, { units: num(x.units), baseUnits: num(x.base_units), orders: num(x.orders), revenueCents: revenue, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue }];
+    return [x.product_id, { units: num(x.units), baseUnits: num(x.base_units), orders: num(x.orders), revenueCents: revenue, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, costEstimated: !!x.estimated }];
   }));
 }
 
@@ -164,9 +165,9 @@ export async function getProductAnalytics(user: SessionUser, productId: string, 
   const [cur, prev, mCur, mPrev] = await Promise.all([funnelFor(f, r), funnelFor(f, pr), moneyByProduct(r, [id]), moneyByProduct(pr, [id])]);
   const money = (m: Map<string, Awaited<ReturnType<typeof moneyByProduct>> extends Map<string, infer V> ? V : never>) => {
     const v = m.get(id);
-    if (!v) return { units: 0, orders: 0, revenueCents: canFin ? 0 : null, costCents: null, profitCents: null, marginRatio: null };
+    if (!v) return { units: 0, orders: 0, revenueCents: canFin ? 0 : null, costCents: null, profitCents: null, marginRatio: null, costEstimated: false };
     return { units: v.units, orders: v.orders, revenueCents: canFin ? v.revenueCents : null,
-      costCents: canCost ? v.costCents : null, profitCents: canCost ? v.profitCents : null, marginRatio: canCost ? v.marginRatio : null };
+      costCents: canCost ? v.costCents : null, profitCents: canCost ? v.profitCents : null, marginRatio: canCost ? v.marginRatio : null, costEstimated: canCost && v.costEstimated };
   };
   return { product: { id: p.id, name: p.name, sku: p.sku }, filters: f, range: r,
     stock: { onHand: p.stockOnHandCached, reserved: p.stockReservedCached, available: p.stockOnHandCached - p.stockReservedCached },
@@ -202,7 +203,7 @@ export async function productStats(f: AnalyticsInput, r: Range, canCost: boolean
       cartRate: rate(sCart, sView), conversion: rate(sPurchase, sView), abandonment: sCart > 0 ? 1 - (rate(sPurchase, sCart) ?? 0) : null,
       lowSample: sView < MIN_SAMPLE,
       unitsSold: m?.units ?? 0, orders: m?.orders ?? 0, revenueCents: m?.revenueCents ?? 0,
-      profitCents: canCost ? m?.profitCents ?? null : null, marginRatio: canCost ? m?.marginRatio ?? null : null,
+      profitCents: canCost ? m?.profitCents ?? null : null, marginRatio: canCost ? m?.marginRatio ?? null : null, costEstimated: canCost && !!m?.costEstimated,
       available, daysOfCover: unitsPerDay ? Math.floor(available / unitsPerDay) : null };
   });
   return rows;
@@ -235,13 +236,14 @@ export const CHANNELS = ["site", "mercado_livre"] as const;
 export type ChannelCode = (typeof CHANNELS)[number];
 export const CHANNEL_LABEL: Record<ChannelCode, string> = { site: "Site Infinity", mercado_livre: "Mercado Livre" };
 
-type Money = { revenueCents: number; orders: number; units: number; avgTicketCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null };
+type Money = { revenueCents: number; orders: number; units: number; avgTicketCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null; /** há venda com custo estimado nesta soma (r263 M-3) */ costEstimated: boolean };
 async function moneyByChannel(r: Range): Promise<Record<ChannelCode, Money>> {
-  const rows = await db.$queryRaw<{ channel_code: string; revenue: bigint; orders: bigint; units: bigint; fees: bigint; ship: bigint; tax: bigint; cost: bigint | null; missing: bigint }[]>`
+  const rows = await db.$queryRaw<{ channel_code: string; revenue: bigint; orders: bigint; units: bigint; fees: bigint; ship: bigint; tax: bigint; cost: bigint | null; missing: bigint; estimated: boolean }[]>`
     SELECT channel_code, SUM(revenue_cents) AS revenue, COUNT(DISTINCT order_ref) AS orders, SUM(quantity) AS units, SUM(channel_fee_cents + gateway_fee_cents) AS fees,
-           SUM(shipping_cost_cents) AS ship, SUM(tax_cents) AS tax, SUM(cost_cents) AS cost, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing
+           SUM(shipping_cost_cents) AS ship, SUM(tax_cents) AS tax, SUM(cost_cents) AS cost, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+           BOOL_OR(order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated
     FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} GROUP BY channel_code`;
-  const empty = (): Money => ({ revenueCents: 0, orders: 0, units: 0, avgTicketCents: null, feesCents: 0, shippingCostCents: 0, taxCents: 0, costCents: 0, profitCents: 0, marginRatio: null });
+  const empty = (): Money => ({ revenueCents: 0, orders: 0, units: 0, avgTicketCents: null, feesCents: 0, shippingCostCents: 0, taxCents: 0, costCents: 0, profitCents: 0, marginRatio: null, costEstimated: false });
   const out: Record<ChannelCode, Money> = { site: empty(), mercado_livre: empty() };
   for (const x of rows) {
     if (!CHANNELS.includes(x.channel_code as ChannelCode)) continue;
@@ -249,7 +251,7 @@ async function moneyByChannel(r: Range): Promise<Record<ChannelCode, Money>> {
     const cost = num(x.missing) > 0 || x.cost === null ? null : num(x.cost);
     const profit = cost === null ? null : revenue - cost - num(x.fees) - num(x.ship) - num(x.tax);
     out[x.channel_code as ChannelCode] = { revenueCents: revenue, orders, units: num(x.units), avgTicketCents: orders ? Math.round(revenue / orders) : null,
-      feesCents: num(x.fees), shippingCostCents: num(x.ship), taxCents: num(x.tax), costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue };
+      feesCents: num(x.fees), shippingCostCents: num(x.ship), taxCents: num(x.tax), costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, costEstimated: !!x.estimated };
   }
   return out;
 }
@@ -258,9 +260,9 @@ function sumMoney(a: Money, b: Money): Money {
   const cost = a.costCents === null || b.costCents === null ? null : a.costCents + b.costCents;
   const profit = a.profitCents === null || b.profitCents === null ? null : a.profitCents + b.profitCents;
   return { revenueCents: revenue, orders, units: a.units + b.units, avgTicketCents: orders ? Math.round(revenue / orders) : null, feesCents: a.feesCents + b.feesCents,
-    shippingCostCents: a.shippingCostCents + b.shippingCostCents, taxCents: a.taxCents + b.taxCents, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue };
+    shippingCostCents: a.shippingCostCents + b.shippingCostCents, taxCents: a.taxCents + b.taxCents, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, costEstimated: a.costEstimated || b.costEstimated };
 }
-const hideCost = (m: Money): Money => ({ ...m, costCents: null, profitCents: null, marginRatio: null });
+const hideCost = (m: Money): Money => ({ ...m, costCents: null, profitCents: null, marginRatio: null, costEstimated: false });
 
 /** Consolidado × canais. TOTAL = soma exata dos canais (mesma consulta). */
 export async function getChannelsOverview(user: SessionUser, raw: unknown) {
@@ -291,7 +293,7 @@ export async function getChannelDetail(user: SessionUser, channelRaw: string, ra
   const moneyPrev = canCost ? prev[channel] : hideCost(prev[channel]);
   const top = [...(await moneyByProduct(r, null, channel)).entries()].sort((a, b) => b[1].revenueCents - a[1].revenueCents).slice(0, 10);
   const names = new Map((await db.product.findMany({ where: { id: { in: top.map(([id]) => id) } }, select: { id: true, name: true, sku: true } })).map((p) => [p.id, p]));
-  const topProducts = top.map(([id, m]) => ({ productId: id, name: names.get(id)?.name ?? "—", sku: names.get(id)?.sku ?? "", units: m.units, revenueCents: m.revenueCents, profitCents: canCost ? m.profitCents : null }));
+  const topProducts = top.map(([id, m]) => ({ productId: id, name: names.get(id)?.name ?? "—", sku: names.get(id)?.sku ?? "", units: m.units, revenueCents: m.revenueCents, profitCents: canCost ? m.profitCents : null, costEstimated: canCost && m.costEstimated }));
 
   if (channel === "site") {
     const funnel = await funnelFor(f, r);

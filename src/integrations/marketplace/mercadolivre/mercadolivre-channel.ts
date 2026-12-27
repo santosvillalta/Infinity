@@ -26,7 +26,7 @@ export type MlTokens = ChannelTokens;
 export type TokenStore = ChannelTokenStore;
 
 type ItemsSearch = { results?: string[]; paging?: { total?: number; offset?: number; limit?: number } };
-type MlOrder = { id?: number | string; date_created?: string; status?: string;
+type MlOrder = { id?: number | string; pack_id?: number | string | null; date_created?: string; status?: string;
   order_items?: { item?: { id?: string; title?: string; seller_sku?: string | null; seller_custom_field?: string | null }; quantity?: number; unit_price?: number; sale_fee?: number }[];
   payments?: { shipping_cost?: number }[]; shipping?: { cost?: number } };
 
@@ -184,7 +184,7 @@ export class MercadoLivreChannel implements SalesChannelReader, ListingMirrorRea
       const shippingCents = cents(o.shipping?.cost ?? o.payments?.[0]?.shipping_cost ?? 0);
       const linhas = Array.isArray(o.order_items) ? o.order_items : [];
       return {
-        externalOrderId: String(o.id), orderedAt: new Date(o.date_created!), status: o.status ?? null,
+        externalOrderId: String(o.id), packId: o.pack_id == null ? null : String(o.pack_id), orderedAt: new Date(o.date_created!), status: o.status ?? null,
         items: linhas.filter((l) => l?.item?.id).map((l, idx) => ({
           externalItemId: String(l.item!.id), title: l.item!.title ?? "",
           sku: l.item!.seller_sku ?? l.item!.seller_custom_field ?? null,

@@ -24,12 +24,12 @@ const fmtDay = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/S
 const PART_COLOR: Record<BreakdownKey, string> = { cost: "var(--ad-c-ticket)", channelFee: "var(--ad-c-orders)", gatewayFee: "var(--ad-c-conv)", shipping: "var(--ad-c-revenue)", tax: "var(--ad-muted)", profit: "var(--ad-c-profit)" };
 const PERF_LIMIT = 10;   // o mesmo limite padrão de getProductPerformance
 /** Lista de produtos por margem: barra para margem positiva; negativa em vermelho, com texto "prejuízo". */
-function MarginList({ items }: { items: { productId: string; sku: string; name: string; marginRatio: number | null }[] }) {
+function MarginList({ items }: { items: { productId: string; sku: string; name: string; marginRatio: number | null; costEstimated?: boolean }[] }) {
   return (<ol className="grid gap-2.5 text-sm">{items.map((p) => { const loss = (p.marginRatio ?? 0) < 0; return (<li key={p.productId} className="min-w-0">
     <div className="flex items-baseline justify-between gap-2"><Link href={`/admin/produtos/${p.productId}`} className="min-w-0 truncate hover:underline">{p.name}</Link>
       <span className={cn("shrink-0 tabular-nums", loss ? "font-semibold text-ad-danger" : "font-medium")}>{pct(p.marginRatio)}{loss && <span className="ml-1 text-xs">(prejuízo)</span>}</span></div>
     {!loss && <div className="mt-1 h-2 rounded-full bg-ad-subtle"><div className="h-2 rounded-full" style={{ width: `${Math.max(2, Math.min(100, (p.marginRatio ?? 0) * 100))}%`, background: "var(--ad-c-profit)" }} /></div>}
-    <p className="mt-0.5 text-xs text-ad-muted">{p.sku}</p></li>); })}</ol>);
+    <p className="mt-0.5 text-xs text-ad-muted">{p.sku}{p.costEstimated && <span className="text-ad-warning"> · custo estimado</span>}</p></li>); })}</ol>);
 }
 const CHANNEL = { site: "Loja própria", mercado_livre: "Mercado Livre" } as Record<string, string>;
 
@@ -68,7 +68,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const pendencia = freteCobrado ? shippingPendingText(freteCobrado.ordersWithoutShippingCost, freteCobrado.ordersCount) : null;
   // pacote financeiro (R-131): lucro, margem e divisão contam o custo de frete ausente como R$ 0 e não abatem estorno sem resultado
   // confirmado — por isso o lucro sai ESTIMADO, com as contagens (a de frete vem da MESMA leitura do bloco de frete)
-  const pendenciaLucro = estimatedProfitNote(freteCobrado?.ordersWithoutShippingCost ?? 0, freteCobrado?.ordersCount ?? 0, kpis.ordersWithRefundPending);
+  const pendenciaLucro = estimatedProfitNote(freteCobrado?.ordersWithoutShippingCost ?? 0, freteCobrado?.ordersCount ?? 0, kpis.ordersWithRefundPending, kpis.ordersWithEstimatedCost);
   const partes = revenueParts(kpis);   // de onde vem o faturamento (R-130)
   const pendenciaFrete = freteCobrado ? shippingPendingNote(freteCobrado.ordersWithoutShippingCost, freteCobrado.ordersCount, "frete") : null;
   const omitidos = seriesBucketCount(from, to, granularity) - pontos.length;   // B-2: período longo — o gráfico traz os últimos; a tabela é completa

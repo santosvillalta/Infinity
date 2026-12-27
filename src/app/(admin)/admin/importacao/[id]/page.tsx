@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import { SuccessToast } from "@/components/admin/toast";
 import { requireCurrentUser } from "@/lib/auth";
-import { getImportReport } from "@/modules/imports/imports.service";
+import { getImportReport, getSalesPreview, listLinkableProducts } from "@/modules/imports/imports.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
-import { Section, Alert, btn, buttonVariants, DataTable, THead, TH, TBody, TR, TD, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { Section, Alert, buttonVariants, DataTable, THead, TH, TBody, TR, TD, StatusBadge, EmptyState } from "@/components/admin/ui";
 import { importProblemText, importRowStatusLabels, importStatusLabels, labelFor } from "@config/labels";
-import { applyAction, rollbackAction } from "../actions";
+import { rollbackAction } from "../actions";
+import { SalesPreview } from "./preview";
 import { PageHeader } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 
@@ -19,12 +20,14 @@ export default async function ImportDetailPage({ params, searchParams }: { param
   const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok } = await searchParams;
   let rel; try { rel = await getImportReport(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
-  const c = rel.counts;
-  const problemas = rel.rows.filter((r) => r.status !== "ok");
+  // R-229: a prévia é calculada agora (vínculos, custos e vendas já registradas), não a foto de quando o arquivo foi enviado
+  const [preview, products] = rel.status === "validated" ? await Promise.all([getSalesPreview(user, id), listLinkableProducts(user)]) : [null, []];
+  const c = preview ? null : rel.counts;
+  const problemas = preview ? [] : rel.rows.filter((r) => r.status !== "ok");
 
   return (<div>
     <PageHeader title={rel.fileName} breadcrumbs={[{ label: "Importar vendas do ML", href: "/admin/importacao" }, { label: rel.fileName }]} />
-    <p className="mb-3 text-sm opacity-70">{rel.status === "validated" ? "Prévia pronta — nada foi gravado ainda." : rel.status === "applied" ? `Aplicada em ${rel.appliedAt?.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : rel.status === "rolled_back" ? "Revertida" : labelFor(importStatusLabels, rel.status).label}</p>
+    <p className="mb-3 text-sm opacity-70">{rel.status === "validated" ? "Prévia do relatório de vendas. Nada foi gravado ainda." : rel.status === "applied" ? `Aplicada em ${rel.appliedAt?.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : rel.status === "rolled_back" ? "Revertida" : labelFor(importStatusLabels, rel.status).label}</p>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <SuccessToast text="Concluído." />}
 
     {c && <Section title="Resumo">
@@ -37,12 +40,7 @@ export default async function ImportDetailPage({ params, searchParams }: { param
       {c.errors > 0 && <Alert kind="warn">Pedidos com linha inválida não serão importados — corrija a origem ou cadastre o alias e reenvie o arquivo.</Alert>}
     </Section>}
 
-    {rel.status === "validated" && <Section title="Confirmar importação">
-      <form action={applyAction} className="grid gap-2"><input type="hidden" name="importId" value={rel.id} />
-        <ImpactPanel action="import.apply" />
-        <button className={btn}>Importar {plural(c?.ordersNew ?? 0, "pedido", "pedidos")}</button></form>
-      <p className="mt-2 text-xs opacity-60">Pedidos já existentes são ignorados. Nada é alterado no Mercado Livre.</p>
-    </Section>}
+    {preview && <SalesPreview importId={rel.id} preview={preview} products={products} />}
 
     {/* L3: tabelas do painel (colunas espaçadas; cartão no celular) */}
     {rel.status === "applied" && <Section title="Pedidos importados">
