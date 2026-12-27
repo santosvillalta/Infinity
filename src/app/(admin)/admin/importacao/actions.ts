@@ -5,7 +5,7 @@ import { runAdminAction } from "@/lib/admin-action";
 import { ValidationError } from "@/lib/errors";
 import { revalidateStore } from "@/lib/store-revalidate";
 import { CSV_LIMITS } from "@/lib/csv";
-import { previewMercadoLivreSales, applyMercadoLivreSales, rollbackImport, parseSalesCsv } from "@/modules/imports/imports.service";
+import { previewMercadoLivreSales, applyMercadoLivreSales, rollbackImport, parseSalesCsv, linkSalesCode } from "@/modules/imports/imports.service";
 
 /** Passo 1: lê o arquivo e gera a PRÉVIA. Nada é gravado no domínio aqui. */
 export async function previewAction(fd: FormData) {
@@ -23,10 +23,19 @@ export async function previewAction(fd: FormData) {
   redirect(`/admin/importacao/${importId}`);
 }
 
+/** "Confirmar" da prévia: liga o identificador ao produto e à opção de venda (só o cadastro do identificador). */
+export async function linkAction(fd: FormData) {
+  const id = String(fd.get("importId"));
+  const r = await runAdminAction(async (u) => { await linkSalesCode(u, id, { code: String(fd.get("code") ?? ""), productId: String(fd.get("productId") ?? ""), offerId: String(fd.get("offerId") ?? "") || null }); });
+  revalidatePath(`/admin/importacao/${id}`);
+  redirect(`/admin/importacao/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}#codigos`);
+}
+
 /** Passo 2: confirmação explícita do administrador. */
 export async function applyAction(fd: FormData) {
   const id = String(fd.get("importId"));
-  const r = await runAdminAction(async (u) => { await applyMercadoLivreSales(u, id); });
+  const seen = String(fd.get("seen") ?? "");
+  const r = await runAdminAction(async (u) => { await applyMercadoLivreSales(u, id, { seen }); });
   revalidatePath(`/admin/importacao/${id}`);
   if (!r.error) revalidateStore();                     // venda importada baixa estoque (Arq. 29, M-3 do #159): renova a loja SÓ se deu certo
   redirect(`/admin/importacao/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`);
