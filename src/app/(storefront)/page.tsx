@@ -82,7 +82,12 @@ export default async function HomePage() {
           <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-snug text-st-muted md:mt-5 md:line-clamp-none md:text-lg md:leading-relaxed">
             Pixels, módulos, receiver cards, controladoras e itens de reparo — com orientação técnica para encontrar a peça certa e manutenção quando o painel precisa.
           </p>
-          {/* celular (< 768 px): sem botões nem atalhos de busca aqui — a vitrine está logo abaixo, a busca está no topo e "Manutenção" é a última ficha das categorias */}
+          {/* celular (< 768 px): dois botões curtos, para quem compra e para quem precisa de conserto (R-226, dono 27/12); sem atalhos de busca
+              aqui — a vitrine está logo abaixo e a busca está no topo */}
+          <div data-testid="hero-celular" className="mt-3 grid grid-cols-2 gap-2.5 md:hidden">
+            <Link href="/c" className="st-btn st-btn-primary st-btn-duo">Comprar peças</Link>
+            <Link href="/manutencao" className="st-btn st-btn-duo border border-st-ink text-st-ink"><Wrench className="h-4 w-4 shrink-0" aria-hidden />Consertar painel</Link>
+          </div>
           <div className="mt-8 hidden gap-3 md:flex md:flex-row md:items-center">
             <Link href="/c" className="st-btn st-btn-primary w-full sm:w-auto">Ver produtos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
             <Link href="#manutencao" className="st-btn w-full text-st-ink hover:bg-st-soft sm:w-auto"><Wrench className="h-4 w-4" aria-hidden />Manutenção de painéis</Link>
@@ -106,6 +111,7 @@ export default async function HomePage() {
       {categories.preview && <DemoNotice>Categorias reais, ainda sem produto publicado — aviso visível só em desenvolvimento</DemoNotice>}
       <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
         <li className="shrink-0 md:hidden"><Link href="/c" className="st-tile st-chip">Todos os produtos</Link></li>
+        <li className="shrink-0 md:hidden"><Link href={MAINTENANCE_HREF} className="st-tile st-chip border-dashed"><Wrench className="mr-1.5 h-4 w-4" aria-hidden />Manutenção de painéis</Link></li>
         {categories.items.map((c) => { const Icon = CATEGORY_ICON[c.slug] ?? Package;
           // md+: ícone e nome em cartão (de md a lg, ícone ao lado do nome); celular: ficha só de texto (st-chip, ver globals.css)
           return (<li key={c.slug} className="max-md:shrink-0"><Link href={c.href} className="st-tile st-chip h-full">
@@ -113,7 +119,6 @@ export default async function HomePage() {
             <span className="min-w-0 flex-1 whitespace-nowrap text-[0.93rem] font-medium leading-snug md:whitespace-normal">{c.name}</span>
             <ArrowRight className="st-shift hidden h-4 w-4 shrink-0 text-st-muted md:block" aria-hidden />
           </Link></li>); })}
-        <li className="shrink-0 md:hidden"><Link href={MAINTENANCE_HREF} className="st-tile st-chip border-dashed"><Wrench className="mr-1.5 h-4 w-4" aria-hidden />Manutenção de painéis</Link></li>
       </ul>
     </section>}
 

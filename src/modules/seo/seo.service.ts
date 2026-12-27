@@ -523,8 +523,8 @@ type SitemapInput = {
   categories: { slug: string; updatedAt: Date }[];
   /** páginas institucionais com texto real + a data da última edição do texto (quando conhecida) */
   institutional: { slug: string; updatedAt?: Date }[];
-  /** Trabalhos PUBLICADOS (página de cada um em /manutencao/trabalhos/<slug>) */
-  portfolio?: { slug: string; updatedAt: Date }[];
+  /** Trabalhos PUBLICADOS (página de cada um em /manutencao/trabalhos/<slug>); `maintenance` = fica fora da lista /trabalhos (R-225) */
+  portfolio?: { slug: string; updatedAt: Date; maintenance?: boolean }[];
   /** Guias PUBLICADOS (/guias e /guias/<slug>); data = a última publicação */
   guides?: { slug: string; updatedAt: Date }[];
 };
@@ -534,13 +534,14 @@ const newest = (dates: Date[]) => (dates.length ? new Date(Math.max(...dates.map
 /** Monta o sitemap: SÓ páginas públicas e indexáveis. Data de modificação só quando é conhecida (nunca "agora"). */
 export function composeSitemap({ products, categories, institutional, portfolio = [], guides = [] }: SitemapInput): SitemapEntry[] {
   const catalogUpdated = newest(products.map((p) => p.updatedAt));
+  const projects = portfolio.filter((c) => !c.maintenance);
   return [
     { url: absoluteUrl("/"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/c"), ...(catalogUpdated ? { lastModified: catalogUpdated } : {}), changeFrequency: "daily", priority: 0.8 },
     { url: absoluteUrl("/manutencao"), changeFrequency: "monthly", priority: 0.7 },   // 24A.4 — página pública de manutenção
-    // Trabalhos (instalação, manutenção e outros — TRABALHOS_E_MANUTENCAO.md §12): só com trabalho publicado (r220 B-3: página vazia não vai
-    // ao Google); data = o trabalho publicado mais recente
-    ...(portfolio.length ? [{ url: absoluteUrl("/trabalhos"), lastModified: newest(portfolio.map((c) => c.updatedAt))!, changeFrequency: "weekly" as const, priority: 0.6 }] : []),
+    // Projetos (instalação e outros, sem manutenção — TRABALHOS_E_MANUTENCAO.md §12 e §14): só com projeto publicado (r220 B-3: página vazia não
+    // vai ao Google); data = o projeto publicado mais recente. A página de cada trabalho, reparo incluído, segue mais abaixo
+    ...(projects.length ? [{ url: absoluteUrl("/trabalhos"), lastModified: newest(projects.map((c) => c.updatedAt))!, changeFrequency: "weekly" as const, priority: 0.6 }] : []),
     // Guias: só com guia publicado (sem ele /guias é 404)
     ...(guides.length ? [{ url: absoluteUrl("/guias"), lastModified: newest(guides.map((g) => g.updatedAt))!, changeFrequency: "monthly" as const, priority: 0.6 }] : []),
     ...guides.map((g) => ({ url: absoluteUrl(`/guias/${g.slug}`), lastModified: g.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),

@@ -2,6 +2,8 @@
 
 **Para quem é:** a Coordenação e o dono, antes de enviar um vídeo pelo painel (Trabalhos/Projetos). **O servidor NÃO converte vídeo** (sem ffmpeg na VPS, decisão do dono e da coordenação, 21/12/2026): a conversão é feita **por nós, no computador, antes do envio**. Pesquisa e números: `coordenacao/marketing/videos-verticais/PESQUISA_VIDEOS_VERTICAIS.md` §11.
 
+**Onde toca (27/12/2026, R-226):** na página de cada projeto e na página do produto. Na **lista** de Projetos aparece só a capa com ▶ (o vídeo não baixa nem toca ali), então a capa precisa ser boa.
+
 ## O que o site faz com o vídeo (componente `ScrollVideo`)
 - Toca **sozinho e sem som** quando 60% dele aparece na tela; para ao sair da tela, com a aba escondida ou depois de **3 repetições** (fica a capa com ▶).
 - No máximo **1 tocando por vez no celular** (3 no computador). Cada vídeo tem **um botão** de tocar/pausar de 44 px.

@@ -36,7 +36,21 @@ for (const width of [360, 390]) {
       await noOverflow(page);
     });
 
-    test("categorias viram fichas de 44 px que rolam de lado; botões do topo e atalhos de busca saem do celular", async ({ page }) => {
+    test("R-226: \"Comprar peças\" e \"Consertar painel\" sob a frase; ficha de manutenção em 2º; 2 primeiros produtos na 1ª tela", async ({ page }) => {
+      await page.goto("/");
+      const botoes = page.getByTestId("hero-celular").getByRole("link");
+      await expect(botoes).toHaveText(["Comprar peças", "Consertar painel"]);
+      for (const b of await botoes.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(botoes.nth(0)).toHaveAttribute("href", "/c");
+      await expect(botoes.nth(1)).toHaveAttribute("href", "/manutencao");
+      const fichas = page.locator("#categorias").getByRole("link");
+      await expect(fichas.nth(1)).toHaveText("Manutenção de painéis");
+      const dois = await page.locator("a.st-product").evaluateAll((els) => els.slice(0, 2).map((e) => e.querySelector('[data-testid="tile-cta"]')!.getBoundingClientRect().bottom));
+      for (const baixo of dois) expect(baixo, "preço e botão dos 2 primeiros produtos dentro da 1ª tela").toBeLessThanOrEqual(844);
+      await noOverflow(page);
+    });
+
+    test("categorias viram fichas de 44 px que rolam de lado; botões grandes e atalhos de busca saem do celular", async ({ page }) => {
       await page.goto("/");
       const chips = page.locator("#categorias");
       const all = chips.getByRole("link", { name: "Todos os produtos", exact: true });
@@ -77,6 +91,8 @@ test.describe("home no computador (1440 px) — continua como era", () => {
     await expect(hero.getByRole("link", { name: "Ver produtos" })).toBeVisible();
     await expect(hero.getByRole("link", { name: "Pixel P3.9" })).toBeVisible();
     await expect(page.locator("#categorias").getByRole("link", { name: "Todos os produtos", exact: true })).toBeHidden();
+    await expect(page.getByTestId("hero-celular")).toBeHidden();                              // R-226: botões só no celular
+    await expect(page.locator("#categorias").getByRole("link", { name: "Manutenção de painéis" })).toBeHidden();
     expect(await visibleTiles(page)).toBeLessThanOrEqual(8);
     await expect(page.getByTestId("tile-cta").first()).toBeHidden();
     expectOrder(await sectionTops(page));

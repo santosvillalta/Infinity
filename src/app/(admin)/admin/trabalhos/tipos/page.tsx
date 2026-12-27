@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Tipos de serviço" };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const MAINT_SHORT = "É manutenção (aparece também na página de Manutenção, com “Problema” e “Solução”)";
-const MAINT = "É manutenção: aparece também na página de Manutenção e os textos ficam “Problema encontrado” e “Solução aplicada”. Sem marcar: “O que o cliente precisava” e “O que foi feito”.";
+const MAINT_SHORT = "É manutenção (aparece em Manutenção e não em Projetos, com “Problema” e “Solução”)";
+const MAINT = "É manutenção: aparece na página Manutenção e não na página Projetos, e os textos ficam “Problema encontrado” e “Solução aplicada”. Sem marcar: aparece em Projetos, com “O que o cliente precisava” e “O que foi feito”.";
 
 /**
  * TIPOS DE SERVIÇO dos Trabalhos (TRABALHOS_E_MANUTENCAO.md §12; pedido do dono: "deixa eu poder escrever novos tipos ou modificar os
@@ -23,7 +23,7 @@ const MAINT = "É manutenção: aparece também na página de Manutenção e os 
 export default async function PortfolioKindsPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
   const header = <PageHeader title="Tipos de serviço" breadcrumbs={[{ label: "Projetos", href: "/admin/trabalhos" }, { label: "Tipos de serviço" }]}
-    description="Os tipos aparecem no cadastro de cada trabalho, no selo do card e nos filtros da página Trabalhos da loja. Mudar o nome não muda o endereço: links antigos continuam funcionando." />;
+    description="Os tipos aparecem no cadastro de cada trabalho, no selo do card e, se não forem manutenção, nos filtros da página Projetos da loja. Mudar o nome não muda o endereço: links antigos continuam funcionando." />;
   if (!hasPermission(user, "portfolio.write")) return (<div>{header}<EmptyState title="Sem permissão" description="A tela Projetos é só da Administração." /></div>);
   const [sp, kinds] = await Promise.all([searchParams, listKindsForAdmin(user)]);
   const activeCount = kinds.filter((k) => k.active).length;
@@ -70,7 +70,7 @@ export default async function PortfolioKindsPage({ searchParams }: { searchParam
           {k.published > 0 && <p id={`k-aviso-${k.code}`} className="rounded-lg bg-ad-warning-bg px-3 py-2 text-xs text-ad-warning">
             Atenção: {plural(k.published, "trabalho publicado usa", "trabalhos publicados usam")} este tipo. Mudar “É manutenção” muda na hora, na loja,
             os textos dos cards ({k.maintenance ? "de “Problema / Solução” para “Necessidade / O que foi feito”" : "de “Necessidade / O que foi feito” para “Problema / Solução”"})
-            e {k.maintenance ? "tira esses trabalhos da" : "coloca esses trabalhos na"} página de Manutenção.</p>}
+            e {k.maintenance ? "leva esses trabalhos da página Manutenção para a página Projetos" : "leva esses trabalhos da página Projetos para a página Manutenção"}.</p>}
         </form>
         <div className="flex flex-wrap items-center gap-2 border-t border-ad-line pt-3">
           {(["up", "down"] as const).map((d) => (

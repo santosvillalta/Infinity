@@ -4,30 +4,38 @@ import { breadcrumbJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases, publishedCaseCount, publishedKindFilters } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { ProjectCard } from "@/components/store/project-card";
-import { pickSection, portfolioCaseView } from "@/components/store/home-content";
-import { DEMO_CASES, DEMO_ENABLED } from "@/components/store/home-demo";
+import { portfolioCaseView } from "@/components/store/home-content";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { PORTFOLIO_PAGE } from "@config/portfolio";
 
 /**
- * PROJETOS (antes "Trabalhos"; mesmo cadastro, mesmo painel, mesmos endereços — decisão 21/12: coordenacao/portfolio/2026-12-21-projetos-pr1/processo/decisao-projetos-x-trabalhos.md) — página pública com TODOS os tipos de serviço (os do painel — tabela editável; TRABALHOS_E_MANUTENCAO.md §12).
+ * PROJETOS (antes "Trabalhos"; mesmo cadastro, mesmo painel, mesmos endereços — decisão 21/12: coordenacao/portfolio/2026-12-21-projetos-pr1/processo/decisao-projetos-x-trabalhos.md) — página pública com os tipos de serviço que NÃO são manutenção (os do painel — tabela editável; TRABALHOS_E_MANUTENCAO.md §12 e §14, R-225: reparo não é projeto).
+ * Cartões compactos, `pageSize` por vez; "Ver mais" é um link `?pagina=N` (cumulativo, funciona sem JavaScript; com JavaScript a rolagem não muda, R-226).
  * Filtro por tipo com LINKS (`?tipo=<código estável do tipo>`), sem JavaScript e sem depender de passar o mouse; só aparece tipo ATIVO
  * com trabalho publicado, na ordem do painel e com o nome que o dono deu. O endereço com filtro aponta o canonical para `/trabalhos` (uma página só para o Google). Leitura só pelo `public-repo`
  * (só publicado). A página de cada projeto continua em `/manutencao/trabalhos/<slug>`.
  */
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
-type Props = { searchParams: Promise<{ tipo?: string }> };
+type Props = { searchParams: Promise<{ tipo?: string; pagina?: string }> };
 
-/** Indexável só com trabalho publicado (revisão r220 B-3): sem nenhum, a página existe (link do rodapé) mas não vai ao Google. */
+/** `?pagina=` vem do navegador: só inteiro de 1 em diante, nunca além da última página que existe. */
+const pageNumber = (raw: string | undefined, total: number) =>
+  Math.min(/^[1-9]\d{0,4}$/.test(raw ?? "") ? Number(raw) : 1, Math.max(1, Math.ceil(total / PORTFOLIO_PAGE.pageSize)));
+
+/** Indexável só com projeto publicado (revisão r220 B-3 e R-225): sem nenhum, a página existe (link do rodapé) mas não vai ao Google. */
 export const generateMetadata = async () => pageMetadata({ title: PORTFOLIO_PAGE.title, absoluteTitle: PORTFOLIO_PAGE.absoluteTitle,
   description: PORTFOLIO_PAGE.description, path: "/trabalhos", index: (await publishedCaseCount()) > 0 });
 
 export default async function PortfolioPage({ searchParams }: Props) {
-  const { tipo } = await searchParams;
+  const { tipo, pagina } = await searchParams;
   const [kinds, total] = await Promise.all([publishedKindFilters(), publishedCaseCount()]);
   const kind = kinds.find((k) => k.code === tipo) ?? null;                            // tipo inventado/desativado = "Todos"
-  const published = await listPublishedCases(undefined, kind ? { kind: kind.code } : {});
-  const cases = pickSection(published.map(portfolioCaseView), kind ? [] : DEMO_CASES, DEMO_ENABLED);
+  const matching = kind ? kind.count : total;
+  const page = pageNumber(pagina, matching);
+  const shown = page * PORTFOLIO_PAGE.pageSize;
+  const published = await listPublishedCases(shown, { maintenance: false, ...(kind ? { kind: kind.code } : {}) });
+  const cases = published.map(portfolioCaseView);
+  const moreHref = `/trabalhos?${kind ? `tipo=${encodeURIComponent(kind.code)}&` : ""}pagina=${page + 1}#projeto-${shown + 1}`;
   const chip = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium";
 
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
@@ -54,11 +62,12 @@ export default async function PortfolioPage({ searchParams }: Props) {
     </nav>}
 
     <section aria-label={kind ? `Projetos: ${kind.name}` : "Todos os projetos"} className="mt-7">
-      {cases
-        ? <>{cases.demo && <p className="mb-5 inline-flex rounded-full border border-dashed border-st-line-strong px-3 py-1 text-xs text-st-muted">Estrutura de exemplo — ilustrações, não são trabalhos reais; só em desenvolvimento</p>}
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {cases.items.map((c) => <li key={c.key}><ProjectCard item={c} /></li>)}
-          </ul></>
+      {cases.length > 0
+        ? <><ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-[1.125rem]">
+            {cases.map((c, i) => <li key={c.key} id={`projeto-${i + 1}`} className="scroll-mt-40"><ProjectCard item={c} /></li>)}
+          </ul>
+          {matching > shown && <div className="mt-5 flex justify-center">
+            <Link href={moreHref} scroll={false} className="st-btn st-btn-secondary">Ver mais projetos</Link></div>}</>
         : <p className="rounded-2xl border border-st-line bg-st-surface p-6 text-st-muted">{kind ? "Nenhum projeto deste tipo publicado ainda." : "Nenhum projeto publicado ainda."}{kind && <>{" "}<Link href="/trabalhos" className="ui-link">Ver todos os projetos</Link></>}</p>}
     </section>
 
