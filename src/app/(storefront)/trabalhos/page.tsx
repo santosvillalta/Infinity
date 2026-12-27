@@ -4,6 +4,7 @@ import { breadcrumbJsonLd, pageMetadata } from "@/modules/seo/seo.service";
 import { listPublishedCases, publishedCaseCount, publishedKindFilters } from "@/modules/portfolio/portfolio.public-repo";
 import { JsonLd } from "@/components/store/json-ld";
 import { ProjectCard } from "@/components/store/project-card";
+import { FocusAfterLoadMore, LoadMoreLink } from "@/components/store/load-more";
 import { portfolioCaseView } from "@/components/store/home-content";
 import { MAINTENANCE_LINK_LABEL } from "@config/maintenance-page";
 import { PORTFOLIO_PAGE } from "@config/portfolio";
@@ -67,7 +68,8 @@ export default async function PortfolioPage({ searchParams }: Props) {
             {cases.map((c, i) => <li key={c.key} id={`projeto-${i + 1}`} className="scroll-mt-40"><ProjectCard item={c} position={i} /></li>)}
           </ul>
           {matching > shown && <div className="mt-5 flex justify-center">
-            <Link href={moreHref} scroll={false} className="st-btn st-btn-secondary">Ver mais projetos</Link></div>}</>
+            <LoadMoreLink href={moreHref} targetId={`projeto-${shown + 1}`} className="st-btn st-btn-secondary">Ver mais projetos</LoadMoreLink></div>}
+          <FocusAfterLoadMore shown={shown} /></>
         : <p className="rounded-2xl border border-st-line bg-st-surface p-6 text-st-muted">{kind ? "Nenhum projeto deste tipo publicado ainda." : "Nenhum projeto publicado ainda."}{kind && <>{" "}<Link href="/trabalhos" className="ui-link">Ver todos os projetos</Link></>}</p>}
     </section>
 
