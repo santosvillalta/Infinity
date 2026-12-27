@@ -38,21 +38,22 @@ function Media({ m }: { m: PublicMedia }) {
 
 /**
  * Página de um trabalho (docs/03-funcionalidades/TRABALHOS_E_MANUTENCAO.md §5.4 e §12): os dois textos com os nomes do TIPO (problema/solução
- * ou necessidade/o que foi feito), antes e depois, chamada e outros trabalhos. O endereço continua em /manutencao/trabalhos/ (já indexado);
- * a trilha passa por "Projetos" (/trabalhos), que reúne todos os tipos.
+ * ou necessidade/o que foi feito), antes e depois, chamada e outros trabalhos. O endereço continua em /manutencao/trabalhos/ (já indexado).
+ * Reparo não é projeto (R-225): a trilha e os "outros" seguem o tipo — manutenção passa por /manutencao, o resto por "Projetos" (/trabalhos).
  */
 export default async function PortfolioCasePage({ params }: Props) {
   const c = await getPublishedCase((await params).slug);
   if (!c) notFound();
-  const [contact, others] = await Promise.all([storeContact(), listPublishedCases(4)]);   // 3 outros + este, no máximo
+  const section = c.kind.maintenance ? { name: "Manutenção", path: "/manutencao", others: "Outros trabalhos de manutenção" } : { name: "Projetos", path: "/trabalhos", others: "Outros projetos" };
+  const [contact, others] = await Promise.all([storeContact(), listPublishedCases(4, { maintenance: c.kind.maintenance })]);   // 3 outros + este, no máximo
   const more = others.filter((o) => o.id !== c.id).slice(0, 3).map(portfolioCaseView);
   const path = `/manutencao/trabalhos/${c.slug}`;
   const kt = kindText(c.kind);
   return (<div data-layout="full" className={`${CONTAINER} pb-16`}>
-    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Projetos", path: "/trabalhos" }, { name: c.panelType, path }])} />
+    <JsonLd data={breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: section.name, path: section.path }, { name: c.panelType, path }])} />
     <nav aria-label="Trilha de navegação" className="pt-6 text-sm text-st-muted">
       <ol className="flex flex-wrap items-center gap-1.5"><li><Link href="/" className="ui-link">Início</Link></li><li aria-hidden>›</li>
-        <li><Link href="/trabalhos" className="ui-link">Projetos</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">Projeto</li></ol>
+        <li><Link href={section.path} className="ui-link">{section.name}</Link></li><li aria-hidden>›</li><li aria-current="page" className="text-st-ink">{c.kind.maintenance ? "Trabalho" : "Projeto"}</li></ol>
     </nav>
     <header className="max-w-3xl pt-5">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{c.kind.name}</p>
@@ -80,7 +81,7 @@ export default async function PortfolioCasePage({ params }: Props) {
       </div>
     </section>
     {more.length > 0 && <section aria-labelledby="outros-titulo" className="mt-12">
-      <h2 id="outros-titulo" className="mb-5 text-xl font-semibold tracking-tight">Outros projetos</h2>
+      <h2 id="outros-titulo" className="mb-5 text-xl font-semibold tracking-tight">{section.others}</h2>
       <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0">
         {more.map((o) => <li key={o.key} className="w-[84%] shrink-0 snap-start sm:w-[60%] md:w-auto"><PortfolioCard item={o} /></li>)}
       </ul>

@@ -208,6 +208,8 @@ body { background: var(--background); color: var(--foreground); }
   transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--st-ease);
 }
 .store .st-btn-secondary { background: var(--st-surface); color: var(--st-ink); border: 1px solid var(--st-line-strong); }
+/* Par de botões lado a lado no celular (início, R-226): cabe em 320 px. */
+.store .st-btn.st-btn-duo { min-height: 2.875rem; padding: 0 0.5rem; gap: 0.4rem; font-size: 0.875rem; }
 /* Secundário com a MARCA ("Tire sua dúvida sobre este produto"): contorno no degradê da Infinity, texto na cor do texto (contraste igual ao
    secundário) e ícone no azul da marca. Fundo claro: nunca compete com o "Adicionar ao carrinho" (escuro). Nada depende de hover. */
 .store .st-btn-brand {

@@ -604,3 +604,35 @@ O endereço de cada trabalho continua `/manutencao/trabalhos/<slug>` (já indexa
 - **Cache:** o arquivo de **vídeo** da rota de mídia passa a `public, max-age=86400` (o id muda a cada envio); foto e capa seguem em 3600. Tirar do ar some da origem na hora e do navegador de quem já viu em até 1 dia.
 - **Fora deste PR:** vídeo na galeria do produto (PR 2, risco alto), faixa na página inicial (PR 3), "Pausar todos", dados estruturados de vídeo (`VideoObject`), Cloudflare/R2/Stream (nada mudou).
 - **Rollback:** reverter o PR (sem migration e sem dado novo). Nenhum endereço indexado mudou.
+
+## 14. Reparo fora de Projetos (R-225) e celular (R-226) — Arquiteto 56, 27/12/2026, sem migration
+
+**Pedido do dono (27/12):** "eu so queria tirar esse repero da pagina de projetos, por que isso justamente nao é um projeto"; e que o cliente role menos para ver os projetos e ache a manutenção no celular. Desenho aprovado: "sim, aprovo a opção B e os cartões de Projetos" (`coordenacao/portfolio/2026-12-27-celular-manutencao/processo/`).
+
+### 14.1 O que muda
+- **R-225:** `/trabalhos` (lista, filtros, total do "Todos", indexação e entrada no sitemap) conta só tipos com "É manutenção" **desmarcado**. `?tipo=` de um tipo de manutenção age como tipo inexistente (mostra "Todos"). O reparo continua na página inicial, em `/manutencao` e na própria página (`/manutencao/trabalhos/<slug>`, que segue no sitemap). Na página de um trabalho de manutenção a trilha passa por Manutenção (antes: Projetos) e a lista de outros trabalhos mostra só manutenção; na página de um projeto, só projetos. Em `/manutencao` o link deixa de prometer "todos os trabalhos".
+- **R-226, início (só abaixo de 768 px):** botões "Comprar peças" (`/c`) e "Consertar painel" (`/manutencao`) sob a frase de abertura; a ficha "Manutenção de painéis" passa a 2ª da fileira. Computador sem mudança.
+- **R-226, Projetos:** cartão compacto 4:5 com **uma** mídia (o "depois"; sem ele, o "antes"), tipo e nome; o cartão inteiro é um link. 2 colunas no celular, 3 no tablet, 4 no computador. 8 primeiros e "Ver mais projetos" (`?pagina=N`, cumulativo; funciona sem JavaScript; com JavaScript a rolagem não muda; sem ele, o navegador vai ao 1º cartão novo). **Na lista o vídeo não toca nem baixa:** só a capa e o ▶; ele toca na página do projeto (muda o que o §13 dizia sobre a lista).
+- **Intocados:** feed, preço, estoque, títulos e JSON-LD de produto (Merchant Center em análise); a seção de projetos do início e o restante de `/manutencao`.
+
+### 14.2 Impacto
+- Sem migration, sem dado novo, sem permissão nova. Só leitura do que já era público; nenhuma mídia passa a ser acessível ou deixa de ser.
+- Google: `/trabalhos` passa a ter título e descrição sem falar em conserto; só com manutenção publicada ela fica `noindex` e fora do sitemap (antes: indexável). Endereços não mudam.
+- O cartão da lista não mostra mais os dois textos nem "+N fotos · M vídeos"; eles continuam na página do projeto (textos e todas as mídias).
+
+### 14.3 Cenários de falha
+| Cenário | Comportamento |
+|---|---|
+| Nenhum projeto (só manutenção publicada) | Aviso "Nenhum projeto publicado ainda.", `noindex`, fora do sitemap |
+| `?tipo=` de manutenção, inventado ou desativado | Mostra "Todos"; sem erro |
+| `?pagina=` 0, negativa, texto, gigante ou repetida | Vira 1 (ou a última página que existe); nunca erro nem lista vazia |
+| Mídia do cartão não carrega, ou vídeo sem capa | Ilustração neutra no mesmo quadro 4:5 (sem mudar o layout) |
+| Dono marca "É manutenção" num tipo em uso | Os trabalhos saem de Projetos e entram em Manutenção na hora (o painel avisa) |
+| Sem JavaScript | Filtros, "Ver mais" e cartões são links |
+| Tela de 320 px | Os dois botões continuam lado a lado, sem rolagem horizontal |
+
+### 14.4 Volta (rollback)
+Reverter o PR e publicar de novo. Sem migration e sem dado gravado: nada a desfazer no banco. Endereços com `?pagina=` passam a mostrar a lista inteira (o parâmetro é ignorado).
+
+### 14.5 Pendência anotada (fora deste PR)
+A seção de projetos do início ainda tem "Ver todos os trabalhos" para `/trabalhos`, que não lista mais manutenção. A coordenação trata essa seção com o dono.

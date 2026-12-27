@@ -57,11 +57,13 @@ export const kindText = (k: { maintenance: boolean } | null | undefined): Portfo
 
 /** Página pública `/trabalhos`, que o público vê como "Projetos" (SEO pelo `pageMetadata`; título ABSOLUTO para não passar de 60 com o nome da loja). */
 export const PORTFOLIO_PAGE = {
-  title: "Projetos: instalação e manutenção de painéis de LED",
+  title: "Projetos de instalação de painéis de LED",
   absoluteTitle: true as boolean,
-  description: "Projetos de painéis de LED instalados, consertados e revisados pela Infinity, de São Paulo, com fotos, vídeos e o antes e depois de cada serviço.",
+  description: "Projetos de painéis de LED feitos pela Infinity, de São Paulo, com fotos e vídeos: o que o cliente precisava e o que foi entregue.",
   heading: "Projetos da Infinity",
-  lead: "Painéis de LED instalados, consertados e revisados pela Infinity: veja o antes, o depois e o que foi feito em cada projeto.",
+  lead: "Projetos de LED feitos pela Infinity: veja o que o cliente precisava e o que foi entregue.",
+  /** cartões por vez na lista; "Ver mais projetos" soma outro tanto (R-226) */
+  pageSize: 8,
 } as const;
 export const PORTFOLIO_PHASES = ["before", "after"] as const;
 export type PortfolioPhaseCode = (typeof PORTFOLIO_PHASES)[number];
