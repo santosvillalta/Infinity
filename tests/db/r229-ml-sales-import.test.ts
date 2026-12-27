@@ -8,7 +8,7 @@ import { setProductCost } from "@/modules/costs/costs.service";
 import * as Imp from "@/modules/imports/imports.service";
 import * as Fin from "@/modules/finance/finance.service";
 import * as An from "@/modules/analytics/analytics.service";
-import { getMetricDrill } from "@/modules/insights/insights.service";
+import { getMetricDrill, getProductSummary } from "@/modules/insights/insights.service";
 import { getBusinessOverview } from "@/modules/insights/business-overview.service";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000c", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
@@ -280,6 +280,8 @@ describe("r263 M-3 — 'estimado' em toda tela que mostra esse lucro", () => {
     expect((await An.compareProducts(admin, filtro)).rows.find((p) => p.productId === pixel.id)!.costEstimated).toBe(true);
     expect((await An.compareProducts(admin, filtro)).rows.find((p) => p.productId === placa.id)?.costEstimated ?? false).toBe(false);
     expect((await An.getProductAnalytics(admin, pixel.id, filtro)).current.sales.costEstimated).toBe(true);
+    expect((await getProductSummary(admin, pixel.id))!.sales!.costEstimated).toBe(true);
+    expect((await getProductSummary(admin, placa.id))!.sales!.costEstimated).toBe(false);
     const lucro = await getMetricDrill(admin, "lucro", filtro);
     expect(lucro.current.estimatedCostLines).toBe(1);
     expect(lucro.rows[0].costEstimated).toBe(true);

@@ -332,17 +332,18 @@ export async function getProductSummary(user: SessionUser, productId: string) {
   const site = await db.salesChannel.findUnique({ where: { code: "site" } });
   const price = await db.channelPrice.findFirst({ where: { productId: id, channelId: site?.id, isActive: true }, orderBy: { regularPriceCents: "asc" }, include: { offer: { select: { label: true } } } });
   const canFin = hasPermission(user, "finance.read"); const canCost = hasPermission(user, "costs.read");
-  let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null } | null = null;
+  let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null; costEstimated: boolean } | null = null;
   if (canFin) {
     const [row] = await db.$queryRaw<Record<string, unknown>[]>`
       -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e sem o frete pago — o frete é do pedido
       SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(${productRevenueSql()}),0) AS revenue,
              CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other
+             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other,
+             EXISTS (SELECT 1 FROM channel_order_items WHERE product_id = ${id}::uuid AND cost_estimated) AS estimated
         FROM v_sale_lines_profit WHERE product_id = ${id}::uuid`;
     const revenue = n(row?.revenue); const cost = row?.cost == null ? null : n(row.cost);
     const profit = canCost && cost !== null && revenue > 0 ? Math.round(revenue - cost - n(row?.other)) : null;
-    sales = { units: n(row?.units), revenueCents: revenue, costCents: canCost ? cost : null, profitCents: profit, marginRatio: profit === null ? null : profit / revenue };
+    sales = { units: n(row?.units), revenueCents: revenue, costCents: canCost ? cost : null, profitCents: profit, marginRatio: profit === null ? null : profit / revenue, costEstimated: canCost && !!row?.estimated };
   }
   const currentCost = canCost ? await db.productCost.findFirst({ where: { productId: id, validFrom: { lte: new Date() } }, orderBy: { validFrom: "desc" }, select: { unitCostCents: true } }) : null;
   const recent = hasPermission(user, "orders.read")
