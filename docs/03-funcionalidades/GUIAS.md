@@ -152,9 +152,9 @@ produto e políticas não mudam.
 | Falha no meio (banco cai) | A transação volta inteira: nem rascunho, nem publicado, nem auditoria |
 | Destino fora do ar ou link sem destino | A loja e a prévia escondem o link; o editor avisa |
 | Rascunho estragado no banco | A tela avisa e não deixa gravar por cima |
-| Painel atualizado com a tela aberta | Aparece o mesmo aviso de "Sem conexão"; só recarregar resolve, e o que não foi salvo se perde |
+| Painel atualizado, ou sessão vencida, com a tela aberta | Aparece o mesmo aviso "Não deu para enviar". Sessão vencida: entrar no painel em outra aba e tentar de novo (lido no código, não provado). Painel atualizado: só recarregar resolve, por isso o aviso manda copiar o texto antes |
 | Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel (editor e Textos) |
-| Internet cai ao salvar, responder ou publicar | A tela avisa "Sem conexão" e o que foi digitado continua. Se o servidor gravou e só a resposta se perdeu, o novo envio é recusado por versão |
+| Internet cai ao salvar, responder ou publicar | A tela avisa "Não deu para enviar" e o que foi digitado continua. Erro ao responder um item aparece dentro do item. Se o servidor gravou e só a resposta se perdeu, o novo envio é recusado por versão |
 | Enter (ou "Ir" no celular) no campo do código | Publica; não cai no "Salvar rascunho" |
 
 **Riscos aceitos e limites.** Fora a frase opcional, a resposta da conferência continua valendo se o texto mudar depois (a tela avisa; quem muda o texto é o

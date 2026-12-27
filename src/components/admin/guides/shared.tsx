@@ -16,13 +16,12 @@ export const move = <T,>(a: T[], i: number, d: -1 | 1) => {
   return b;
 };
 
-/** "22/12 às 15:40", no fuso da loja (igual no servidor e no navegador). */
 export type GuideAction = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
-/** r266 M-1: internet que cai não pode virar tela de erro e levar o que foi digitado. Redirecionamento e "não achado" do Next passam. */
+/** r266 M-1: envio que falha (internet, sessão vencida, painel atualizado) não pode virar tela de erro e levar o que foi digitado. Redirecionamento e "não achado" do Next passam. */
 export const offline = (action: GuideAction): GuideAction => async (s, fd) => {
   try { return await action(s, fd); }
-  catch (e) { unstable_rethrow(e); return { error: "Sem conexão. O que você digitou continua aqui: tente de novo." }; }
+  catch (e) { unstable_rethrow(e); return { error: "Não deu para enviar. O que você digitou continua aqui. Confira a internet e tente de novo. Se continuar, entre no painel em outra aba e tente outra vez; se ainda falhar, copie o seu texto e recarregue esta página." }; }
 };
 
 const UNSAVED = "Há mudanças que não foram salvas. Sair assim mesmo?";
@@ -40,6 +39,7 @@ export function useUnsavedGuard(dirty: boolean) {
   }, [dirty]);
 }
 
+/** "22/12 às 15:40", no fuso da loja (igual no servidor e no navegador). */
 export function when(value: Date | string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", { timeZone: STORE_TIMEZONE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     .formatToParts(new Date(value)).map((x) => [x.type, x.value]));

@@ -175,7 +175,7 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
   });
 
   // r266: internet que cai (M-1), "Ir"/Enter no campo do código (B-2), sair dos Textos sem salvar (B-3) e resposta × frase (B-1)
-  const OFFLINE = "Sem conexão. O que você digitou continua aqui: tente de novo.";
+  const OFFLINE = "Não deu para enviar. O que você digitou continua aqui. Confira a internet e tente de novo. Se continuar, entre no painel em outra aba e tente outra vez; se ainda falhar, copie o seu texto e recarregue esta página.";
   const cut = (page: Page) => page.route("**/admin/guias/**", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
   const open = async (page: Page, name: RegExp) => {
     await page.goto("/admin/guias");
@@ -221,6 +221,22 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
     await card.getByText("Tirar do ar", { exact: true }).click();
     await card.getByRole("button", { name: "Tirar do ar agora" }).click();
     await expect(page.getByText("Guia fora do ar.")).toBeVisible();
+  });
+
+  // r266b B-5: no celular o aviso do topo fica fora da tela; o erro da resposta aparece no próprio item, anunciado uma vez só
+  test("o erro ao responder um item aparece dentro dele", async ({ page }) => {
+    await staffLogin(page, E2E_STAFF.admin);
+    await open(page, /P2\.5/);
+    await cut(page);
+    const item = page.locator('[data-testid^="conferencia-"]').last();
+    await item.getByRole("button", { name: "Não, vou mudar o texto" }).click();
+    const announced = page.getByRole("alert").filter({ hasText: "O que você digitou continua aqui" });
+    await expect(item.getByRole("alert")).toContainText("O que você digitou continua aqui");
+    await expect(item.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(announced).toHaveCount(1);
+    await page.getByRole("button", { name: "Salvar rascunho" }).last().click();   // salvar: o aviso sai do item e segue um só
+    await expect(item.getByRole("alert")).toHaveCount(0);
+    await expect(announced).toHaveCount(1);
   });
 
   test("a frase que entra pede nova resposta; os Textos avisam antes de sair", async ({ page }) => {

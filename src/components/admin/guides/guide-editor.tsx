@@ -113,7 +113,9 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
       : `${dirty ? "Há mudanças não salvas." : `Salvo em ${when(guide.updatedAt)}.`} A loja ainda não mostra este guia.`;
   const mine = texts.categoryLines.filter((l) => l.guideId === guide.id).flatMap((l) => l.categories)
     .flatMap((c) => targets.categories.filter((x) => x.id === c || x.slug === c).map((x) => x.name));
-  const error = state.error && <Feedback kind="error">{state.error}</Feedback>;
+  // r266b B-5: erro de resposta é anunciado dentro do item (no celular o topo fica fora da tela); só uma cópia é anunciada
+  const failedItem = last === "check" && !checking ? asked.current?.id : undefined;
+  const errorCopy = (quiet: boolean) => state.error && <Feedback kind="error" quiet={quiet}>{state.error}</Feedback>;
 
   return (<form ref={form} action={save} onSubmit={() => { sent.current = payload; }} noValidate>
     <input type="hidden" name="id" value={guide.id} />
@@ -126,7 +128,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
       meta={<><Badge tone={guide.status === "published" ? "success" : "neutral"}>{guide.status === "published" ? "Publicado" : archived ? "Arquivado" : "Rascunho"}</Badge>
         <span className="text-sm text-ad-muted" data-testid="situacao">{status}</span></>}
       actions={buttons(true)} />
-    {error}
+    {errorCopy(last === "check")}
     <Segmented label="Editar ou ver a prévia" value={tab} onChange={setTab} options={[["editar", "Editar"], ["previa", "Prévia"]]} className="mb-4 lg:hidden" />
 
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -147,6 +149,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
                   <span className="text-xs text-ad-muted">“Sim” quer dizer que o texto está certo como está agora, {inText ? "com" : "sem"} a frase.</span>
                 </div>
               </>}
+              {failedItem === c.id && state.error && <Feedback kind="error" className="mb-0">{state.error}</Feedback>}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant={isConfirmed(c) ? "primary" : "secondary"} aria-pressed={isConfirmed(c)} disabled={pending || archived} onClick={() => answer(c.id, "sim")}>Sim, está certo</Button>
                 <Button type="button" variant={c.answer === "nao" ? "primary" : "secondary"} aria-pressed={c.answer === "nao"} disabled={pending || archived} onClick={() => answer(c.id, "nao")}>Não, vou mudar o texto</Button>
@@ -203,7 +206,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
         <div className="grid gap-3">
           <p className="text-xs text-ad-muted">{ready ? "“Publicar” põe na loja o que está na tela e pede o código do aplicativo." : `“Publicar” libera quando os ${checks.length} itens estiverem com “Sim” e pede o código do aplicativo.`}</p>
           <div onKeyDown={enterPublishes}><StepUpField stepUp={stepUp} id="su-guia" /></div>
-          {error}
+          {errorCopy(true)}
           <div className="flex flex-wrap gap-2">{buttons(false)}</div>
           <ImpactPanel action="guide.publish" compact />
           <ImpactPanel action="guide.draft" compact />
