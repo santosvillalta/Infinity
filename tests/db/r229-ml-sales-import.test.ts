@@ -99,7 +99,7 @@ describe("R-229 — ligar o identificador com a opção de venda", () => {
 
 describe("R-229 — a prévia é recalculada no servidor", () => {
   it("vínculo trocado depois que o dono viu a prévia: recusa e nada é gravado", async () => {
-    const id = await previa([linha({ line: "2000000000000007" })]);
+    const id = await previa([linha({ line: "2000000000000007", title: "Pixel P3.9 outdoor" })]);   // sem tamanho no anúncio: a troca não muda o identificador
     await ligar(id, "PIX-KIT", pixel.id, kit1000);
     const vista = (await Imp.getSalesPreview(admin, id)).fingerprint;
     await db.productAlias.update({ where: { alias: "PIX-KIT" }, data: { offerId: un } });
@@ -197,5 +197,48 @@ describe("R-229 — a mesma venda pelo número do pacote e pelo do pedido (R-163
   it("sem ligação conhecida entre os números, entra normalmente", async () => {
     await jaNoFinanceiro(PEDIDO);
     expect(await contagem([linha({ line: "2000000000009555" })])).toMatchObject({ ready: 1, duplicated: 0 });
+  });
+});
+
+describe("r263 A-1 — o mesmo código em anúncios de tamanhos diferentes", () => {
+  const de = (n: string, title: string, extra: Partial<Imp.SalesRow> = {}) => linha({ line: n, sku: "7890000000001", title, ...extra });
+  const c100 = "7890000000001 · 100 un", c1000 = "7890000000001 · 1000 un";
+
+  it("uma ligação por tamanho; cada venda entra com as suas unidades", async () => {
+    const id = await previa([de("2000000000007001", "Kit 100 pixel P3.9"), de("2000000000007002", "Kit 1000 pixel P3.9")]);
+    const v = await Imp.getSalesPreview(admin, id);
+    expect(v.counts).toMatchObject({ ready: 0, needsLink: 2 });
+    expect(v.groups.map((g) => g.code).sort()).toEqual([c100, c1000]);
+    await ligar(id, c100, pixel.id, un);
+    await ligar(id, c1000, pixel.id, kit1000);
+    await Imp.applyMercadoLivreSales(admin, id);
+    expect((await db.channelOrderItem.findMany({ orderBy: { baseUnits: "asc" } })).map((i) => i.baseUnits)).toEqual([1, 1000]);
+  });
+
+  it("vínculo do código feito para um tamanho não vale para outro, mesmo em outro arquivo", async () => {
+    await ligar(await previa([de("2000000000007003", "Kit 1000 pixel P3.9")]), "7890000000001", pixel.id, kit1000);
+    const outra = await previa([de("2000000000007004", "Kit 100 pixel P3.9")]);
+    const v = await Imp.getSalesPreview(admin, outra);
+    expect(v.counts).toMatchObject({ ready: 0, needsLink: 1 });
+    expect(v.groups[0].code).toBe(c100);
+    // e o tamanho já ligado continua reconhecido
+    expect((await Imp.getSalesPreview(admin, await previa([de("2000000000007005", "Kit 1000 pixel P3.9")]))).counts.ready).toBe(1);
+  });
+
+  it("os títulos diferentes do mesmo código aparecem todos; sufixo de composição de kit não vira tamanho", async () => {
+    const id = await previa([de("2000000000007006", "Pcb P3.9 Indoor"), de("2000000000007007", "Pcb  P3.9 Indoor (Kit Pcb P3.9: 1 Pcb + 100 Pixels)"), de("2000000000007008", "Pcb P3.9 Indoor 5v", { variation: "Voltagem : 5V" })]);
+    const v = await Imp.getSalesPreview(admin, id);
+    expect(v.groups).toHaveLength(1);
+    expect(v.groups[0]).toMatchObject({ code: "7890000000001", orders: 3, sizeWarning: null });
+    expect(v.groups[0].titles).toHaveLength(3);
+  });
+
+  it("tamanho que não dá para decidir exige a escolha; ligação com outro tamanho é avisada", async () => {
+    await db.productAlias.create({ data: { alias: "7890000000001", productId: pixel.id, offerId: kit1000, source: "manual", status: "resolved" } });
+    const id = await previa([de("2000000000007009", "Kit 100 ou 1000 pixel")]);
+    expect((await Imp.getSalesPreview(admin, id)).counts).toMatchObject({ ready: 0, needsLink: 1 });
+    const outro = await previa([de("2000000000007010", "Kit 100 pixel")]);
+    await ligar(outro, c100, pixel.id, kit1000);
+    expect((await Imp.getSalesPreview(admin, outro)).groups[0].sizeWarning).toMatch(/100.*1\.000/);
   });
 });

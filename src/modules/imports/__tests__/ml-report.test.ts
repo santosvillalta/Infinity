@@ -1,6 +1,6 @@
 /** R-229 — regras puras da planilha do Mercado Livre e leitura do `.xlsx` (arquivo inventado, nunca o do dono). */
 import { describe, expect, it } from "vitest";
-import { identifyCode } from "../ml-sales-rules";
+import { declaredSize, identifyCode } from "../ml-sales-rules";
 import { parseMlReport } from "../ml-report";
 import { COMPRADOR, relatorio, xlsx, zip, type Venda } from "./xlsx-inventado";
 
@@ -17,6 +17,21 @@ describe("identificador da linha", () => {
   it.each([
     ["P3.9", "PCB P3,9"], ["P3.9", "Placa sem passo no nome"], ["MRV412", "Placa P2.9"], ["P3.9 INDOOR", "Pixel P3.9 Indoor/Outdoor"], ["HUB75-P5", "Cabo P5 e P10"], ["PIX-P39-IN", "100 Pixels Led P3.9 Indoor"], ["PIX-P39-OUT", "Pixel LED P3,9 Outdoor"], ["P39", "Pixel P3.91"], ["MOD-P29", "Módulo P2.97"], ["P2.0", "Módulo P2"],
   ])("SKU %s não contradiz %s", (sku, titulo) => expect(identifyCode(sku, titulo).reason).toBeNull());
+});
+
+describe("tamanho declarado no anúncio (r263 A-1)", () => {
+  it.each([
+    ["Kit 100 pixel P3.9", "", 100], ["Kit com 1.000 Pixel", "", 1000], ["Kit 1.000 Un-pixel P3.9 Outdoor #1921-manutencao 5v", "", 1000], ["500 Un pixel", "", 500],
+    ["Pixel LED P3.9 1000", "", 1000], ["100 Pixels Led P3.9 Indoor", "Voltagem : 5V", 100], ["Pixel P3.9", "Quantidade : 1000", 1000], ["Pixel P3.9", "500", 500],
+  ])("%s / %s = %s", (titulo, variacao, n) => expect(declaredSize(variacao, titulo)).toBe(n));
+  it.each([
+    "Módulo P10 320x160 1/16 SMD2020 3840Hz", "Fonte 5V 40A 200W", "Cabo flat 16 vias 30 cm", "Receiving card MRV208", "Pcb P3.9 Indoor (Kit Pcb P3.9: 1 Pcb + 100 Pixels Led)",
+  ])("não é tamanho: %s", (titulo) => expect(declaredSize("", titulo)).toBeNull());
+  it("dois tamanhos no mesmo texto: não dá para decidir", () => expect(declaredSize("", "Kit 100 ou 1000 pixel")).toBe("?"));
+  it("o Excel traz a variação do anúncio (coluna 24)", () => {
+    const r = parseMlReport(relatorio([{ numero: "2000000000000777", unidades: 1, receita: 30, total: 30, sku: "A", titulo: "Pixel", variacao: "Quantidade : 100", preco: 30 }]));
+    expect(r.rows[0]).toMatchObject({ variation: "Quantidade : 100" });
+  });
 });
 
 const vendas: Venda[] = [

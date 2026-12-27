@@ -35,12 +35,12 @@ export function xlsx(rows: Cell[][], extra: Record<string, string> = {}): Buffer
 
 /** Dados de comprador INVENTADOS nas colunas 27 em diante: nunca podem sair do leitor. */
 export const COMPRADOR = "COMPRADOR-INVENTADO";
-export type Venda = { numero: string; data?: string; estado?: string; unidades?: number; receita?: number; tarifa?: number; bonus?: number; envioRecebido?: number; envioPago?: number; reembolso?: number; total?: number; sku?: string; titulo?: string; preco?: number };
+export type Venda = { numero: string; data?: string; estado?: string; unidades?: number; receita?: number; tarifa?: number; bonus?: number; envioRecebido?: number; envioPago?: number; reembolso?: number; total?: number; sku?: string; titulo?: string; variacao?: string; preco?: number };
 export function linhaDaVenda(v: Venda): Cell[] {
   const r: Cell[] = Array.from({ length: 40 }, () => undefined);
   r[0] = v.numero; r[1] = v.data ?? "10 de outubro de 2026 10:00 hs."; r[2] = v.estado ?? "Entregue"; r[6] = v.unidades; r[7] = v.receita;
   r[8] = v.tarifa === undefined ? undefined : -v.tarifa; r[10] = v.bonus; r[11] = v.envioRecebido; r[12] = v.envioPago === undefined ? undefined : -v.envioPago;
-  r[16] = v.reembolso; r[17] = v.total; r[21] = v.sku; r[22] = v.titulo ? "MLB0000000000" : undefined; r[23] = v.titulo; r[25] = v.preco;
+  r[16] = v.reembolso; r[17] = v.total; r[21] = v.sku; r[22] = v.titulo ? "MLB0000000000" : undefined; r[23] = v.titulo; r[24] = v.variacao; r[25] = v.preco;
   for (let c = 27; c < 40; c++) r[c] = `${COMPRADOR}-${c}`;
   return r;
 }

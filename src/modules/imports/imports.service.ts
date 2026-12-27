@@ -23,7 +23,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { fromDecimal, toDecimal } from "@/lib/money";
 import { parseCsv } from "@/lib/csv";
-import { CODE_MAX, identifyCode, type CodeReason } from "./ml-sales-rules";
+import { CODE_MAX, declaredSize, identifyCode, sizedCode, type CodeReason, type Size } from "./ml-sales-rules";
 
 export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
 
@@ -35,6 +35,8 @@ export const salesRowSchema = z.object({
   sku: z.string().trim().default(""),
   /** Título do anúncio (relatório .xlsx; coluna opcional no CSV). */
   title: z.string().trim().max(600).optional(),
+  /** Variação do anúncio (relatório .xlsx; coluna opcional no CSV): pode dizer o tamanho do pacote. */
+  variation: z.string().trim().max(600).optional(),
   /** R-163: o OUTRO número da mesma venda, quando a origem sabe (planilha: nº do pedido dentro do pacote; API: nº do pacote). */
   ref: z.string().trim().max(40).optional(),
   qty: z.coerce.number().int().positive("Quantidade inválida"),
@@ -84,9 +86,32 @@ async function resolveCodes(codes: string[], client: Client): Promise<Map<string
   }));
 }
 
-type Line = { rowNumber: number; payload: SalesRow; orderKey: string; row?: ParsedRow; code: string; reason: CodeReason; alias?: Resolved; cost: number | null; todayCost: number | null; field?: string; problem?: string };
+type Line = { rowNumber: number; payload: SalesRow; orderKey: string; row?: ParsedRow; code: string; reason: CodeReason; size?: Size; alias?: Resolved; cost: number | null; todayCost: number | null; field?: string; problem?: string };
 export type OrderState = "ready" | "link" | "invalid" | "duplicated";
 type EvaluatedOrder = { externalOrderId: string; date: string; lines: Line[]; grossCents: number; state: OrderState };
+
+/**
+ * r263 A-1: o mesmo SKU (ou título) aparece em anúncios de tamanhos diferentes; uma ligação só gravaria 1.000 unidades como 100. O tamanho
+ * declarado entra no identificador sempre que o vínculo do código não for daquele tamanho — no mesmo arquivo ou em outro. Troca
+ * `l.code` nas linhas e devolve os vínculos dos códigos finais.
+ */
+async function assignSizedCodes(lines: Line[], client: Client): Promise<Map<string, Resolved>> {
+  const valid = lines.filter((l) => l.row);
+  const sizes = new Map<string, Set<Size>>();
+  for (const l of valid) { l.size = declaredSize(l.row!.variation, l.row!.title); sizes.set(l.code, (sizes.get(l.code) ?? new Set()).add(l.size)); }
+  const known = await resolveCodes([...new Set(valid.flatMap((l) => [l.code, sizedCode(l.code, l.size!)]))], client);
+  for (const l of valid) {
+    const size = l.size!; const sized = sizedCode(l.code, size); const base = known.get(l.code)!;
+    const mixed = sizes.get(l.code)!.size > 1;
+    const split = size === "?" ? true
+      : size === null ? mixed
+      : known.get(sized)!.aliasUsed ? true                                            // este tamanho já tem ligação própria
+      : base.state === "resolved" ? base.packQty !== size                             // a ligação do código é de outro tamanho
+      : base.state === "needs-offer" ? false : mixed;
+    if (split) l.code = sized;
+  }
+  return known;
+}
 
 /**
  * A ÚNICA conta da prévia e da aplicação: lê as linhas como vieram e o banco como está AGORA. Não grava nada.
@@ -102,7 +127,7 @@ async function evaluate(rawRows: unknown[], channelId: string, client: Client, n
     }
     return { rowNumber: i + 1, payload: parsed.data as SalesRow, orderKey, row: parsed.data, cost: null, todayCost: null, ...identifyCode(parsed.data.sku, parsed.data.title) };
   });
-  const resolved = await resolveCodes([...new Set(lines.filter((l) => l.row).map((l) => l.code))], client);
+  const resolved = await assignSizedCodes(lines, client);
 
   const costs = new Map<string, number | null>();                     // uma consulta por produto e data
   const costOf = async (productId: string, kind: "simple" | "bundle", date: string | null) => {   // null = hoje
@@ -204,7 +229,7 @@ async function openImport(importId: string) {
   return imp;
 }
 
-export type CodeGroup = { code: string; reason: CodeReason; sku: string; title: string; state: CodeState; productId: string | null; productName: string | null; offerId: string | null; offerLabel: string | null; packQty: number; orders: number };
+export type CodeGroup = { code: string; reason: CodeReason; sku: string; title: string; /** todos os anúncios (título e variação) deste código */ titles: string[]; size: Size; sizeWarning: string | null; state: CodeState; productId: string | null; productName: string | null; offerId: string | null; offerLabel: string | null; packQty: number; orders: number };
 
 /** A tela da prévia, calculada AGORA (vínculos, custos e vendas já registradas como estão). */
 export async function getSalesPreview(user: SessionUser, importId: string) {
@@ -219,8 +244,14 @@ export async function getSalesPreview(user: SessionUser, importId: string) {
     for (const l of o.lines) {
       if (!l.row) continue;
       const a = l.alias!;
-      const g = groups.get(l.code) ?? { code: l.code, reason: l.reason, sku: l.row.sku, title: l.row.title ?? "", state: a.state, productId: a.productId,
+      const size = l.size ?? null;
+      const n = (v: number) => v.toLocaleString("pt-BR");
+      const sizeWarning = a.state === "resolved" && typeof size === "number" && size !== a.packQty ? `O anúncio fala em ${n(size)} e a ligação é de ${n(a.packQty)}: confira.`
+        : size === "?" ? "O anúncio fala em mais de um tamanho: escolha a opção certa." : null;
+      const g = groups.get(l.code) ?? { code: l.code, reason: l.reason, sku: l.row.sku, title: l.row.title ?? "", titles: [], size, sizeWarning, state: a.state, productId: a.productId,
         productName: a.productName ?? null, offerId: a.offerId, offerLabel: a.offerLabel ?? null, packQty: a.packQty, orders: 0, keys: new Set<string>() };
+      const ad = [l.row.title, l.row.variation].filter(Boolean).join(" — ");
+      if (ad && !g.titles.includes(ad)) g.titles.push(ad);
       g.keys.add(o.externalOrderId); groups.set(l.code, g);
     }
   }
@@ -256,19 +287,23 @@ export async function linkSalesCode(user: SessionUser, importId: string, raw: un
   if (!input.success) throw new ValidationError(input.error.issues[0].message, String(input.error.issues[0].path[0] ?? ""));
   const { code, productId, offerId } = input.data;
   const imp = await openImport(importId);
-  const inPreview = imp.rows.some((r) => { const p = salesRowSchema.safeParse(r.payload); return p.success && identifyCode(p.data.sku, p.data.title).code === code; });
-  if (!inPreview) throw new ValidationError("Esse código não é desta prévia.", "code");
-  const product = await db.product.findFirst({ where: { id: productId, deletedAt: null }, select: { id: true, offers: { select: { id: true } } } });
+  const product = await db.product.findFirst({ where: { id: productId, deletedAt: null }, select: { id: true, offers: { select: { id: true, packQty: true } } } });
   if (!product) throw new NotFoundError("Produto");
   if (product.offers.length ? !product.offers.some((o) => o.id === offerId) : offerId !== null) throw new ValidationError("Escolha a opção de venda deste produto.", "offerId");
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
+  const chosen = product.offers.find((o) => o.id === offerId)?.packQty ?? 1;
+  const lines = (await evaluate(imp.rows.map((r) => r.payload), channel.id, db)).lines.filter((l) => l.code === code);
+  if (!lines.length) throw new ValidationError("Esse código não é desta prévia.", "code");
+  // a pessoa confirmou um tamanho diferente do anúncio: guarda também "código · N un", senão a próxima importação perguntaria de novo
+  const size = lines[0].size;
+  const codes = typeof size === "number" && size !== chosen && lines.every((l) => l.size === size) && !code.endsWith(` · ${size} un`) ? [code, sizedCode(code, size)] : [code];
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`alias:${code}`}))::text AS locked`;   // clique duplo: o 2º espera e regrava o mesmo
     const before = await tx.productAlias.findUnique({ where: { alias: code } });
     const data = { productId, offerId, status: "resolved" as const, candidateProductIds: [] };
-    await tx.productAlias.upsert({ where: { alias: code }, update: data, create: { alias: code, source: "mercado_livre", ...data } });
+    for (const alias of codes) await tx.productAlias.upsert({ where: { alias }, update: data, create: { alias, source: "mercado_livre", ...data } });
     await audit({ actorType: "user", actorId: user.id, action: before ? "product.alias.confirmed" : "product.alias.added", entityType: "product", entityId: productId,
-      before: before ?? undefined, after: { alias: code, offerId, importId } }, tx);
+      before: before ?? undefined, after: { alias: code, aliases: codes, offerId, importId } }, tx);
     // a foto guardada da prévia acompanha a escolha (contagens da lista de execuções e a comparação de quem aplica sem a tela)
     const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, tx);
     await tx.import.update({ where: { id: importId }, data: { summary: { ...((imp.summary ?? {}) as StoredSummary), counts: ev.counts, orders: ev.summaryOrders, fingerprint: ev.fingerprint } as never } });
@@ -398,6 +433,6 @@ export function parseSalesCsv(content: string): SalesRow[] {
     header.forEach((h, i) => { row[h] = cells[i] ?? ""; });
     return { date: row.date, line: row.line, sku: row.sku, qty: Number(row.qty), unitPrice: csvMoney(row.unitPrice),
       fee: csvMoney(row.fee || "0"), shipping: csvMoney(row.shipping || "0"),
-      tax: row.tax ? csvMoney(row.tax) : 0, title: row.title || undefined, ref: row.ref || undefined } as SalesRow;
+      tax: row.tax ? csvMoney(row.tax) : 0, title: row.title || undefined, variation: row.variation || undefined, ref: row.ref || undefined } as SalesRow;
   });
 }

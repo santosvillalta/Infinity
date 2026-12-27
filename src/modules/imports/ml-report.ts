@@ -152,7 +152,7 @@ function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales
       const f = last ? feeLeft : Math.round(fee * share), s = last ? shippingLeft : Math.round(shipping * share);
       feeLeft -= f; shippingLeft -= s;
       rows.push({ date, line: pack ? `${head[0]}-${String.fromCharCode(65 + k)}` : head[0], ref: pack && r[0] !== head[0] ? r[0] : undefined,
-        sku: plain(r[21]), title: collapseSpaces(r[23]) || undefined, qty: quantities[k], unitPrice: cents(r[25]) / 100, fee: f / 100, shipping: s / 100, tax: 0 });
+        sku: plain(r[21]), title: collapseSpaces(r[23]) || undefined, variation: collapseSpaces(r[24]) || undefined, qty: quantities[k], unitPrice: cents(r[25]) / 100, fee: f / 100, shipping: s / 100, tax: 0 });
     });
   }
   if (broken > included) throw notReport();                                            // colunas em outro lugar: não adivinha

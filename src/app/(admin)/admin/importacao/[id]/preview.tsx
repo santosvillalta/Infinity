@@ -29,12 +29,17 @@ export function SalesPreview({ importId, preview, products }: { importId: string
       <ImpactPanel action="import.link" />
       <ul className="divide-y divide-ad-line">{groups.map((g) => {
         const done = g.state === "resolved";
+        const tail = / · (\d+ un|tamanho [^·]+)$/.exec(g.code)?.[0] ?? "";          // uma ligação por tamanho (r263 A-1)
         const form = <LinkForm importId={importId} code={g.code} products={products} productId={g.productId} offerId={g.offerId} strong={!done && g.reason !== "nao-combina"} />;
         return (<li key={g.code} className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-center">
           <div className="min-w-0 text-sm">
-            <p className="break-words font-semibold">{g.reason === "sem-codigo" ? "Sem código no anúncio" : g.reason === "nao-combina" ? g.sku : g.code}
+            <p className="break-words font-semibold">{g.reason === "sem-codigo" ? `Sem código no anúncio${tail}` : g.reason === "nao-combina" ? `${g.sku}${tail}` : g.code}
               {g.reason === "nao-combina" && <span className="text-ad-warning"> · código não combina</span>}</p>
             <p className="break-words text-ad-muted">{g.reason === "nao-combina" ? `O anúncio diz ${g.title}` : g.title || "Sem título no arquivo"} · {sales(g.orders)}</p>
+            {g.titles.length > 1 && <details><summary className="inline-flex min-h-11 cursor-pointer items-center underline">ver os {g.titles.length} títulos</summary>
+              <ul className="list-disc pl-5 text-ad-muted">{g.titles.map((x) => <li key={x} className="break-words">{x}</li>)}</ul></details>}
+            {tail && <p className="text-ad-muted">Esta ligação vale só para este tamanho.</p>}
+            {g.sizeWarning && <p className="text-ad-warning">{g.sizeWarning}</p>}
             {g.state === "needs-offer" && <p className="text-ad-warning">Falta dizer a opção de venda (tamanho do pacote).</p>}
             {g.state === "pending" && <p className="text-ad-warning">Aguardando a sua confirmação.</p>}
           </div>
