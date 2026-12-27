@@ -41,12 +41,15 @@ export function GuideList({ guides, archivedView, counts, createAction, moveActi
     {!guides.length && <EmptyState title={archivedView ? "Nada arquivado" : "Nenhum guia"} description={archivedView ? "Os guias que você arquivar ficam aqui." : "Toque em “Novo guia” para começar."} />}
     <ul className="grid gap-3">{guides.map((g, i) => (<li key={g.id}>
       <Card as="section" className="grid gap-2 p-4 sm:p-5" aria-label={g.title}>
-        {!archivedView && <form action={move} onSubmit={() => setLast("move")} className="flex items-center gap-2">
-          <input type="hidden" name="id" value={g.id} />
-          <Button type="submit" name="dir" value="up" variant="secondary" className="w-11 p-0" disabled={pending || i === 0} aria-label={`Subir: ${g.title}`}><ArrowUp className="h-4 w-4" aria-hidden /></Button>
-          <Button type="submit" name="dir" value="down" variant="secondary" className="w-11 p-0" disabled={pending || i === guides.length - 1} aria-label={`Descer: ${g.title}`}><ArrowDown className="h-4 w-4" aria-hidden /></Button>
+        {!archivedView && <div className="flex items-center gap-2">
+          {/* um formulário por seta, com a direção em campo escondido: o valor do botão não chega à ação */}
+          {([["up", "Subir", ArrowUp, i === 0], ["down", "Descer", ArrowDown, i === guides.length - 1]] as const).map(([dir, verb, Icon, end]) => (
+            <form key={dir} action={move} onSubmit={() => setLast("move")}>
+              <input type="hidden" name="id" value={g.id} /><input type="hidden" name="dir" value={dir} />
+              <Button type="submit" variant="secondary" className="w-11 p-0" disabled={pending || end} aria-label={`${verb}: ${g.title}`}><Icon className="h-4 w-4" aria-hidden /></Button>
+            </form>))}
           <span className="text-sm text-ad-muted">posição {i + 1}</span>
-        </form>}
+        </div>}
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={g.status === "published" ? "success" : "neutral"}>{g.status === "published" ? "Publicado" : g.status === "archived" ? "Arquivado" : "Rascunho"}</Badge>
           <span className="text-xs font-medium uppercase tracking-wider text-ad-muted">{g.kind === "defeito" ? "Defeito" : "Peça"}</span>
@@ -56,7 +59,7 @@ export function GuideList({ guides, archivedView, counts, createAction, moveActi
         <p className="text-sm text-ad-muted">{g.broken ? "O rascunho está com defeito: peça ajuda técnica."
           : g.status === "published" ? `Publicado em ${when(g.publishedAt!)}.${g.hasUnpublishedChanges ? " Há mudanças salvas que ainda não estão no ar." : ""}`
             : g.refused ? `Você respondeu “Não” em ${g.refused === 1 ? "1 item" : `${g.refused} itens`}: mude o texto e responda de novo.`
-              : g.pending ? `Falta conferir ${g.pending === 1 ? "1 item" : `${g.pending} itens`} antes de publicar.` : "Fora do ar."}</p>
+              : g.pending ? `Falta conferir ${g.pending === 1 ? "1 item" : `${g.pending} itens`} antes de publicar.` : g.publishedAt ? "Fora do ar." : "Ainda não foi publicado."}</p>
         <div className="mt-1 flex flex-wrap items-start gap-2">
           {g.status === "archived" ? (<form action={restore} onSubmit={() => setLast("restore")}>{hidden(g)}<Button type="submit" variant="secondary" disabled={pending}>Recuperar</Button></form>) : (<>
             {g.status === "published" && <ButtonLink href={`/guias/${g.slug}`} variant="secondary">Ver na loja</ButtonLink>}

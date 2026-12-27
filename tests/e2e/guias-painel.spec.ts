@@ -141,9 +141,12 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
     await page.goto("/admin/guias");
     const titles = page.locator("main li h2");
     await expect(titles.last()).toHaveText(title);
+    await expect(page.getByRole("region", { name: title })).toContainText("Ainda não foi publicado.");
     await page.getByRole("button", { name: `Subir: ${title}` }).click();
     await expect(page.getByText("Ordem salva.")).toBeVisible();
     await expect(titles.last()).not.toHaveText(title);
+    await page.getByRole("button", { name: `Descer: ${title}` }).click();
+    await expect(titles.last()).toHaveText(title);
 
     await page.getByRole("region", { name: title }).getByRole("button", { name: "Arquivar" }).click();
     await expect(page.getByText("Guia arquivado.")).toBeVisible();
