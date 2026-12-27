@@ -21,7 +21,7 @@ const DAY = 86_400_000;
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
 export type Bucket = "day" | "week" | "month";
-export type SeriesPoint = { key: string; label: string; from: string; to: string; revenueCents: number; orders: number; profitCents: number | null; marginRatio: number | null; site: number; ml: number };
+export type SeriesPoint = { key: string; label: string; from: string; to: string; revenueCents: number; orders: number; profitCents: number | null; marginRatio: number | null; site: number; ml: number; costEstimated: boolean };
 
 function bucketOf(days: number): Bucket { return days <= 62 ? "day" : days <= 200 ? "week" : "month"; }
 
@@ -34,6 +34,7 @@ async function series(r: Range, f: AnalyticsInput, bucket: Bucket, withProfit: b
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT date_trunc(${trunc}, ordered_at AT TIME ZONE 'America/Sao_Paulo')::date AS b, COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(${c.revenue}),0) AS revenue,
            SUM(${c.profit}) AS profit, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+           BOOL_OR(order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated,
            COALESCE(SUM(${c.revenue}) FILTER (WHERE channel_code = 'site'),0) AS site, COALESCE(SUM(${c.revenue}) FILTER (WHERE channel_code <> 'site'),0) AS ml
     FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
       ${f.canal !== "all" ? Prisma.sql`AND channel_code = ${f.canal}` : Prisma.empty}
@@ -55,7 +56,7 @@ async function series(r: Range, f: AnalyticsInput, bucket: Bucket, withProfit: b
     const profit = withProfit && x && missing === 0 && x.profit != null ? Math.round(n(x.profit)) : withProfit && !x ? 0 : null;
     const label = bucket === "month" ? cur.toLocaleDateString("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }) : `${key.slice(8, 10)}/${key.slice(5, 7)}`;
     out.push({ key, label, from: key, to: new Date(next.getTime() - DAY).toISOString().slice(0, 10), revenueCents: revenue, orders: n(x?.orders),
-      profitCents: profit, marginRatio: profit != null && revenue > 0 ? profit / revenue : null, site: n(x?.site), ml: n(x?.ml) });
+      profitCents: profit, marginRatio: profit != null && revenue > 0 ? profit / revenue : null, site: n(x?.site), ml: n(x?.ml), costEstimated: withProfit && !!x?.estimated });
     cur.setTime(next.getTime());
   }
   return out;

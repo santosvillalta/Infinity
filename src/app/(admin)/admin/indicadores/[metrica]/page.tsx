@@ -20,7 +20,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   let drill; let erro: string | null = null;
   try { drill = await getMetricDrill(user, m, sp); }
   catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; drill = await getMetricDrill(user, m, {}); }
-  const f = drill.filters; const c = drill.current;
+  const f = drill.filters; const c = drill.current; const estimado = c.estimatedCostLines > 0 && (m === "lucro" || m === "margem") && drill.value !== null;
   const somaPagina = drill.rows.reduce((acc, r) => ({ items: acc.items + r.items, revenue: acc.revenue + r.revenueCents }), { items: 0, revenue: 0 });
   const unicaPagina = drill.page === 1 && !drill.hasMore;
 
@@ -33,12 +33,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     {f.produto && <Feedback kind="info">Filtrado por um produto. <Link className="ui-link" href={`/admin/indicadores/${m}${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}
 
     <div className="grid gap-3 sm:grid-cols-3">
-      <Card className="p-4"><p className="text-xs text-slate-500">{drill.label} no período</p><p className="mt-1 text-2xl font-semibold tabular-nums">{fmt(m, drill.value)}</p>
+      <Card className="p-4"><p className="text-xs text-slate-500">{drill.label} no período{estimado && " (estimado)"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{fmt(m, drill.value)}</p>
         <Delta cur={drill.value} prev={drill.previousValue} kind={m === "margem" ? "ratio" : "number"} /></Card>
       <Card className="p-4"><p className="text-xs text-slate-500">Período anterior</p><p className="mt-1 text-2xl font-semibold tabular-nums">{fmt(m, drill.previousValue)}</p></Card>
       <Card className="p-4 text-sm"><p className="text-xs text-slate-500">Composição</p>
         <p>Faturamento {money(c.revenueCents)}</p><p>Custo dos produtos {c.costCents === null ? "indisponível" : money(c.costCents)}</p>
         <p>Taxas {money(c.feesCents)} · Frete pago {money(c.shippingCostCents)} · Imposto {money(c.taxCents)}</p>
+        {estimado && <p className="mt-1 text-ad-muted">Estimado: há vendas importadas com o custo de hoje (anterior ao primeiro custo cadastrado).</p>}
         {c.missingCostLines > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">! {plural(c.missingCostLines, "linha", "linhas")} sem custo: lucro e margem ficam indisponíveis. <Link href="/admin/custos" className="ui-link">Cadastrar custos</Link></p>}
       </Card>
     </div>
@@ -54,7 +55,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <TD label="Canal">{r.channel}</TD><TD label="Itens">{r.items}</TD><TD label="Faturamento">{money(r.revenueCents)}</TD>
               <TD label="Taxas">{money(r.feesCents)}</TD><TD label="Frete pago">{money(r.shippingCostCents)}</TD>
               {drill.canSeeCost && <><TD label="Custo">{r.costCents === null ? <span title="Sem custo cadastrado">indisponível</span> : money(r.costCents)}</TD>
-                <TD label="Lucro">{r.profitCents === null ? "indisponível" : money(r.profitCents)}</TD></>}
+                <TD label="Lucro">{r.profitCents === null ? "indisponível" : money(r.profitCents)}{r.costEstimated && r.profitCents !== null && <span className="ml-1 text-xs text-ad-muted">estimado</span>}</TD></>}
             </TR>))}
             {unicaPagina && <TR className="font-semibold"><TD label="Total">Total ({drill.rows.length} pedidos)</TD><TD /><TD /><TD label="Itens">{somaPagina.items}</TD><TD label="Faturamento">{money(somaPagina.revenue)}</TD><TD /><TD />{drill.canSeeCost && <><TD /><TD /></>}</TR>}
           </TBody>

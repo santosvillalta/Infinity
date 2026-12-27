@@ -7,6 +7,9 @@ import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 import { setProductCost } from "@/modules/costs/costs.service";
 import * as Imp from "@/modules/imports/imports.service";
 import * as Fin from "@/modules/finance/finance.service";
+import * as An from "@/modules/analytics/analytics.service";
+import { getMetricDrill } from "@/modules/insights/insights.service";
+import { getBusinessOverview } from "@/modules/insights/business-overview.service";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000c", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const semProdutos: SessionUser = { ...admin, permissions: ["integrations.write"] };
@@ -254,5 +257,33 @@ describe("r263 M-2 — devolvida depois de importada", () => {
       fora("2000000000008003"), fora("2000000000008001x", { group: "pendente" })] })).importId;
     expect((await Imp.getSalesPreview(admin, id)).returnedInBooks).toEqual(["2000000000008001", "2000000000008009"]);
     expect(await db.channelOrder.count()).toBe(2);
+  });
+});
+
+describe("r263 M-3 — 'estimado' em toda tela que mostra esse lucro", () => {
+  const filtro = { periodo: "personalizado", de: "2026-09-01", ate: "2026-10-31", canal: "all" };
+
+  it("canais, canal, desempenho de produtos, produto, indicadores e gráfico levam a marca; custo de verdade não", async () => {
+    const real = await previa([linha({ line: "2000000000009001", sku: "R229-PIX", title: "Peça 1 un" })]);
+    await ligar(real, "R229-PIX", pixel.id, un);
+    await Imp.applyMercadoLivreSales(admin, real);
+    const vazio = await An.getChannelsOverview(admin, filtro);
+    expect(vazio.current.total.orders).toBe(1);
+    expect([vazio.current.total.costEstimated, vazio.current.mercado_livre.costEstimated]).toEqual([false, false]);
+
+    await db.channelOrderItem.updateMany({ data: { costEstimated: true } });
+    const canais = await An.getChannelsOverview(admin, filtro);
+    expect([canais.current.total.costEstimated, canais.current.mercado_livre.costEstimated, canais.current.site.costEstimated]).toEqual([true, true, false]);
+    const um = await An.getChannelDetail(admin, "mercado_livre", filtro);
+    expect(um.money.costEstimated).toBe(true);
+    expect(um.topProducts[0].costEstimated).toBe(true);
+    expect((await An.compareProducts(admin, filtro)).rows.find((p) => p.productId === pixel.id)!.costEstimated).toBe(true);
+    expect((await An.compareProducts(admin, filtro)).rows.find((p) => p.productId === placa.id)?.costEstimated ?? false).toBe(false);
+    expect((await An.getProductAnalytics(admin, pixel.id, filtro)).current.sales.costEstimated).toBe(true);
+    const lucro = await getMetricDrill(admin, "lucro", filtro);
+    expect(lucro.current.estimatedCostLines).toBe(1);
+    expect(lucro.rows[0].costEstimated).toBe(true);
+    const graficos = (await getBusinessOverview(admin, filtro)).charts!;
+    expect(graficos.current.filter((p) => p.costEstimated).map((p) => p.orders)).toEqual([1]);
   });
 });

@@ -122,7 +122,7 @@ export function metricValue(t: Totals, m: Metric): number | null {
 
 /** Linha do detalhe: um pedido (site ou Mercado Livre) com os valores que compõem o card. */
 export type DrillRow = { orderRef: string; channel: string; orderedAt: Date; label: string; href: string | null; items: number; revenueCents: number;
-  costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null };
+  costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; costEstimated: boolean };
 
 export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: unknown) {
   requirePermission(user, "finance.read");
@@ -135,7 +135,8 @@ export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: 
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT order_ref, channel_code, MIN(ordered_at) AS ordered_at, SUM(quantity) AS items, SUM(${c.revenue}) AS revenue,
            CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(${c.shipping}) AS shipping, SUM(tax_cents) AS tax
+           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(${c.shipping}) AS shipping, SUM(tax_cents) AS tax,
+           BOOL_OR(order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(i.canal)} AND ${productSql(i.produto, i.categoria)}
      GROUP BY order_ref, channel_code ORDER BY MIN(ordered_at) DESC, order_ref LIMIT ${PAGE_SIZE_MAX} OFFSET ${offset}`;
   const siteIds = rows.filter((x) => x.channel_code === "site").map((x) => String(x.order_ref));
@@ -155,7 +156,7 @@ export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: 
       href: site ? `/admin/pedidos/${ref}` : null,
       // custo por pedido só para quem vê custos; o lucro agregado continua visível a finance.read (regra da Etapa 17)
       costCents: canCost ? cost : null, feesCents: fees, shippingCostCents: shipping, taxCents: tax,
-      profitCents: canCost && cost !== null ? Math.round(revenue - cost - fees - shipping - tax) : null,
+      profitCents: canCost && cost !== null ? Math.round(revenue - cost - fees - shipping - tax) : null, costEstimated: canCost && !!x.estimated,
     };
   });
   return { metric, label: METRIC_LABEL[metric], range: r, filters: i, current: cur, previous: prev,

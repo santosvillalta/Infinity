@@ -34,7 +34,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           <TD label="Ticket médio"><Link className="ui-link" href={ind("ticket", k)}>{m.avgTicketCents == null ? "—" : formatBRL(m.avgTicketCents)}</Link></TD>
           <TD label="Tarifas e taxas">{formatBRL(m.feesCents)}</TD>
           <TD label="Frete (custo)">{formatBRL(m.shippingCostCents)}</TD>
-          {o.showCost && <TD label="Lucro"><Link className="ui-link" href={ind("lucro", k)}>{m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)}</Link></TD>}
+          {o.showCost && <TD label="Lucro"><Link className="ui-link" href={ind("lucro", k)}>{m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)}</Link>{m.costEstimated && m.profitCents != null && <span className="ml-1 text-xs text-ad-muted">estimado</span>}</TD>}
           {o.showCost && <TD label="Margem">{pct1(m.marginRatio)}</TD>}
         </TR>))}</TBody>
       </DataTable>
