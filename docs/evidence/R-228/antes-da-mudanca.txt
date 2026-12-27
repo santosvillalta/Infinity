@@ -1,0 +1,28 @@
+# R-228 — testes ANTES da mudança (todos falham: os módulos e as regras novas ainda não existem)
+# comando: pnpm vitest run src/components/store/__tests__/{manutencao-celular,nav-trilha-reparo,ver-mais-foco,registros-r228}.test.ts
+# base: origin/main 74ad93dd
+      Tests  8 failed (8)
+ FAIL  src/components/store/__tests__/manutencao-celular.test.ts [ src/components/store/__tests__/manutencao-celular.test.ts ]
+ FAIL  src/components/store/__tests__/nav-trilha-reparo.test.ts [ src/components/store/__tests__/nav-trilha-reparo.test.ts ]
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > B-3: RISK_REGISTER — R-225, R-226 e R-228 com as 6 colunas (ID, Sev., Risco, Evidência, Mitigação, Próxima ação) > R-225 existe e tem 6 colunas
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > B-3: RISK_REGISTER — R-225, R-226 e R-228 com as 6 colunas (ID, Sev., Risco, Evidência, Mitigação, Próxima ação) > R-226 existe e tem 6 colunas
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > B-3: RISK_REGISTER — R-225, R-226 e R-228 com as 6 colunas (ID, Sev., Risco, Evidência, Mitigação, Próxima ação) > R-228 existe e tem 6 colunas
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > B-3: RISK_REGISTER — R-225, R-226 e R-228 com as 6 colunas (ID, Sev., Risco, Evidência, Mitigação, Próxima ação) > R-228: severidade LOW, sem migration, com evidência (testes) e próxima ação (revisão independente, CI, merge)
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > B-3: RISK_REGISTER — R-225, R-226 e R-228 com as 6 colunas (ID, Sev., Risco, Evidência, Mitigação, Próxima ação) > as linhas vizinhas do mesmo bloco (R-224) seguem com as 6 colunas
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > N-1: o início diz 'Ver todos os projetos' (o link já ia para /trabalhos) > texto novo, mesmo destino e mesmo visual
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > N-5: RESERVAS.md diz a verdade sobre a migration dos guias e registra o R-228 > R-228 reservado pela Coordenação 15 ao Arq 43, usado, sem migration
+ FAIL  src/components/store/__tests__/registros-r228.test.ts > N-5: RESERVAS.md diz a verdade sobre a migration dos guias e registra o R-228 > o carimbo 20261222140000 não está mais 'fora da main' (entrou com o #261, cf625029)
+ FAIL  src/components/store/__tests__/ver-mais-foco.test.ts [ src/components/store/__tests__/ver-mais-foco.test.ts ]
+ Test Files  4 failed (4)
+AssertionError: R-225: expected 5 to be 6 // Object.is equality
+AssertionError: R-226: expected 5 to be 6 // Object.is equality
+AssertionError: R-228: expected '' not to be '' // Object.is equality
+AssertionError: expected '' to contain 'Coordenação 15'
+AssertionError: expected '' to match /\| R-228 \| LOW /
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /…/trabalhos", label: "Ver todos os projetos" \}\}
+AssertionError: expected '| carimbo 20261222140000 | reservado …' not to match /ainda fora da `?main`?/
+AssertionError: expected 5 to be greater than or equal to 6
+Error: Failed to load url ../collapse (resolved id: ../collapse) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/manutencao-celular.test.ts. Does the file exist?
+Error: Failed to load url ../load-more (resolved id: ../load-more) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/ver-mais-foco.test.ts. Does the file exist?
+Error: Failed to load url ../nav-match (resolved id: ../nav-match) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665/src/components/store/__tests__/nav-trilha-reparo.test.ts. Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
