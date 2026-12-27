@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRight, ChevronDown, Lock, LogOut, Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { BrandLogo } from "./brand";
 import { SearchCombobox } from "./search-combobox";
+import { navItemActive, NAV_ITEMS } from "./nav-match";
+import { getNavSectionHint, subscribeNavSection } from "./nav-section";
 import { logoutAction } from "@/app/(storefront)/entrar/actions";
 
 type Props = { name: string; cartCount: number; whatsappUrl: string | null; categories: { name: string; slug: string }[]; account: { firstName: string } | null };
@@ -39,16 +41,12 @@ function AccountMenu({ firstName, active }: { firstName: string; active: boolean
   </div>);
 }
 
-/** Destinos da navegação principal. "Manutenção" leva ao caminho de manutenção da Home (a página própria vem depois). */
-const NAV = [
-  { href: "/c", label: "Produtos", match: (p: string) => p === "/c" || p.startsWith("/c/") || p.startsWith("/p/") || p.startsWith("/buscar") },
-  { href: "/manutencao", label: "Manutenção", match: (p: string) => p.startsWith("/manutencao") && !p.startsWith("/manutencao/trabalhos") },
-  { href: "/trabalhos", label: "Projetos", match: (p: string) => p.startsWith("/trabalhos") || p.startsWith("/projetos") || p.startsWith("/manutencao/trabalhos") },
-  { href: "/orcamento", label: "Orçamento", match: (p: string) => p.startsWith("/orcamento") },
-];
+/** Destinos da navegação principal (`nav-match.ts`: a regra de qual está ativo; a página de um trabalho manda a dica da seção, r262 B-1). */
+const NAV = NAV_ITEMS;
 
 export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }: Props) {
   const pathname = usePathname() ?? "/";
+  const navHint = useSyncExternalStore(subscribeNavSection, getNavSectionHint, () => null);
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const cartLabel = cartCount > 0 ? `Carrinho, ${cartCount} ${cartCount === 1 ? "item" : "itens"}` : "Carrinho, vazio";
@@ -93,7 +91,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
       </Link>
 
       <nav aria-label="Navegação principal" className="ml-4 hidden items-center gap-7 lg:flex">
-        {NAV.map((n) => (<Link key={n.href} href={n.href} aria-current={n.match(pathname) ? "page" : undefined}
+        {NAV.map((n) => (<Link key={n.href} href={n.href} aria-current={navItemActive(n.href, pathname, navHint) ? "page" : undefined}
           className="st-link py-1.5 text-[0.95rem] font-medium text-st-muted hover:text-st-ink aria-[current=page]:text-st-ink">{n.label}</Link>))}
       </nav>
 
