@@ -45,7 +45,10 @@ describe("guias: validação", () => {
   it("publicar: recusa com item de conferência sem marcar e com guia inválido; libera quando tudo conferido", () => {
     const check = { id: "P2", question: "A tabela bate?", done: false };
     expect(publishProblems(with_({ checks: [check] }))).toEqual(["Confira antes de publicar: A tabela bate?"]);
-    expect(publishProblems(with_({ checks: [{ ...check, done: true }] }))).toEqual([]);
+    // marcar não é responder "sim" (r261): `done` sozinho segura; "não" segura com recado próprio
+    expect(publishProblems(with_({ checks: [{ ...check, done: true }] }))).toEqual(["Confira antes de publicar: A tabela bate?"]);
+    expect(publishProblems(with_({ checks: [{ ...check, answer: "nao" }] }))[0]).toMatch(/Você marcou “Não”/);
+    expect(publishProblems(with_({ checks: [{ ...check, done: true, answer: "sim" }] }))).toEqual([]);
     expect(publishProblems(with_({ title: "" })).length).toBeGreaterThan(0);
   });
 

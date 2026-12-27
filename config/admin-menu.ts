@@ -66,6 +66,8 @@ export const adminNav: AdminMenuGroup[] = [
     // pedido do dono (24/10): mudar os pacotes da preventiva e o que cada um inclui (TRABALHOS_E_MANUTENCAO.md §11)
     { label: "Pacotes de manutenção", href: "/admin/pacotes", permission: "settings.write", description: "Pacotes da preventiva: nomes, itens e textos da página", keywords: "manutencao preventiva", stage: 28 },
     { label: "Políticas", href: "/admin/politicas", permission: "settings.write", description: "Privacidade, trocas, envio e garantia", keywords: "privacidade trocas envio garantia textos", stage: 23 },
+    // Guias para o Google (docs/03-funcionalidades/GUIAS.md): textos de ajuda que aparecem na loja
+    { label: "Guias", href: "/admin/guias", permission: "settings.write", description: "Textos de ajuda da loja e do Google", keywords: "guia google ajuda artigo faixa apagada", stage: 28 },
   ] },
   { group: "Configurações", items: [
     { label: "Dados da empresa", href: "/admin/empresa", permission: "settings.write", description: "Razão social, CNPJ, endereço e contatos", keywords: "cnpj razao social endereco contato avisos", stage: 23 },
@@ -128,6 +130,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/clientes", permission: "customers.overview" },
   { href: "/admin/empresa", permission: "settings.write" },
   { href: "/admin/politicas", permission: "settings.write" },
+  { href: "/admin/guias", permission: "settings.write" },
   { href: "/admin/trabalhos", permission: "portfolio.write" },
   { href: "/admin/pacotes", permission: "settings.write" },
   { href: "/admin/usuarios", permission: "users.write" },

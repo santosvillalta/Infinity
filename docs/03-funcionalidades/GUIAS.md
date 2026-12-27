@@ -113,6 +113,53 @@ infinity-compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 Restaurar depois de instalar de novo exige **atualizar** as linhas, não inserir: a migration recria os 3 guias com os mesmos identificadores.
 Ensaio ida, volta e ida: `tests/db/guides.test.ts` (num banco descartável terminado em `_test`, no CI).
 
+## PR B: tela do painel (escrito antes do código, 27/12/2026)
+
+**O que muda.** `/admin/guias` (lista, arquivados, ordem), `/admin/guias/[id]` (editor por blocos com prévia) e `/admin/guias/textos`;
+`guides.service.ts` (única porta de escrita); ações do painel; item "Guias" no menu (grupo "Páginas do site"). **Sem migration, sem seed,
+sem permissão nova, sem dependência nova.** Campos novos, todos opcionais, dentro do JSON que já existe: em cada item da conferência a
+resposta (`answer` "sim" ou "nao", quem e quando) e, no guia, `maintenance` (mostrar na página de Manutenção; ausente = sim). Um guia já
+gravado continua sendo lido.
+
+**Impacto na loja.** Nada muda até o dono tocar em "Publicar". A partir daí: o guia aparece em `/guias`, no sitemap, no rodapé e nos lugares
+escolhidos. A Manutenção passa a respeitar o "mostrar na Manutenção" de cada guia. A função que transforma o destino de um botão em endereço
+sai de `guides.public-repo.ts` para o modelo, para a prévia do painel usar a mesma regra. Feed, JSON-LD de produto, preço, estoque, título de
+produto e políticas não mudam.
+
+**Regras que o servidor cumpre (não a tela).**
+| Regra | Como |
+|---|---|
+| Quem pode | `settings.write` em toda leitura e escrita do service, em cada página e no menu |
+| Código do aplicativo | Publicar e salvar Textos (`requireStepUp` na ação, antes do service). Rascunho, resposta da conferência, ordem, tirar do ar e arquivar não pedem |
+| Conferência (P1 a P7) | A lista de perguntas é **sempre a gravada no banco**; o que o navegador mandar em `checks` é ignorado. Publica só com todas em "sim". "Não" ou sem resposta seguram. Fica gravado quem respondeu e quando |
+| Duas abas | Toda escrita manda a `version` que a tela abriu; diferente = recusa, sem apagar o que está digitado. Textos usam a data da última gravação |
+| Rascunho | Pode ficar incompleto; publicar exige tudo preenchido e dentro dos limites. HTML e limites máximos valem sempre |
+| Endereço | Repetido, ou antigo de outro guia: recusa com o nome do guia. Só muda na loja ao publicar; o antigo passa a redirecionar |
+| Limite | 50 guias fora do arquivo |
+| Categoria nos Textos | Gravada por identificador, não por endereço |
+| Auditoria | Toda escrita, na mesma transação |
+
+**Cenários de falha.**
+| Cenário | Resultado esperado |
+|---|---|
+| Clique duplo em Publicar, ou resposta perdida e novo envio | A segunda é recusada por versão ("recarregue"); uma publicação só, um registro na auditoria |
+| Duas abas editando | A segunda não grava; o texto digitado continua na tela |
+| Envio adulterado (sem `checks`, ou com tudo marcado) | Recusado: valem as respostas do banco |
+| Atendimento, estoque ou financeiro chamando a ação | Recusado pela permissão, antes de pedir código |
+| Publicar sem o código, ou com código errado | Nada é gravado |
+| Falha no meio (banco cai) | A transação volta inteira: nem rascunho, nem publicado, nem auditoria |
+| Destino fora do ar ou link sem destino | A loja e a prévia escondem o link; o editor avisa |
+| Rascunho estragado no banco | A tela avisa e não deixa gravar por cima |
+| Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel |
+
+**Riscos aceitos e limites.** Apertar a validação no futuro pode tirar do ar um guia já publicado (o guia inválido some da loja): mudança de
+limite precisa conferir o que está publicado. O `.down.sql` do PR A **não apaga** `guides.texts` em `settings`. A resposta "sim" continua
+valendo se o dono mudar o texto depois; a tela mostra quando foi respondida.
+
+**Volta.** Só código: `infinity-atualizar <commit anterior>` (sem migration). A tela some; o que foi publicado **continua no ar** e é lido pelo
+código do PR A, que ignora os campos novos. Para tirar um guia do ar sem a tela, antes de voltar: usar "Tirar do ar". O "mostrar na
+Manutenção" desmarcado volta a valer como marcado.
+
 ## Textos propostos
 
 **Nada daqui está no ar.** O código só começa com o seu "sim" aos textos e ao desenho.
