@@ -4,7 +4,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { getImportReport, getSalesPreview, listLinkableProducts } from "@/modules/imports/imports.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
-import { Section, Alert, btn, buttonVariants, DataTable, THead, TH, TBody, TR, TD, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { Section, Alert, buttonVariants, DataTable, THead, TH, TBody, TR, TD, StatusBadge, EmptyState } from "@/components/admin/ui";
 import { importProblemText, importRowStatusLabels, importStatusLabels, labelFor } from "@config/labels";
 import { rollbackAction } from "../actions";
 import { SalesPreview } from "./preview";
