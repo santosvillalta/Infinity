@@ -1,0 +1,155 @@
+/**
+ * R-229 — lê o relatório de vendas do Mercado Livre (`.xlsx`) direto, sem dependência nova. Regras conferidas com o relatório real:
+ * tarifa = −(col 8+9+10+15); frete = −(col 11+12); pacote = nº do PACOTE + -A/-B, rateio pelo preço, resto na última linha; só entra
+ * venda entregue, sem reembolso e cuja conta fecha com o "Total" do próprio relatório.
+ *
+ * LGPD: só as 27 primeiras colunas são lidas (comprador, documento e endereço ficam da 27 em diante e NUNCA são decodificados).
+ * Arquivo hostil: teto de tamanho descompactado (bomba), sem DOCTYPE/entidades, leitura linear, teto de linhas. Nada é gravado aqui.
+ */
+import { inflateRawSync } from "node:zlib";
+import { ValidationError } from "@/lib/errors";
+import type { ExcludedSale, SalesRow } from "./imports.service";
+import { collapseSpaces } from "./ml-sales-rules";
+
+const LIMITS = { uncompressedBytes: 30 * 1024 * 1024, entries: 500, rows: 5000, packItems: 26 };
+const COLUMNS = 27;
+const notReport = () => new ValidationError("Este arquivo não é o relatório de vendas do Mercado Livre (Excel). Baixe o relatório de vendas e envie sem editar.", "file");
+const tooBig = () => new ValidationError("Arquivo grande demais depois de aberto. Exporte um período menor.", "file");
+
+/** Só as duas partes necessárias do zip, cada uma com teto de descompactação. */
+function unzip(buf: Buffer, wanted: string[]): Map<string, string> {
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65_536); i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  if (end < 0) throw new ValidationError("Este arquivo não é uma planilha do Excel (.xlsx).", "file");
+  const count = buf.readUInt16LE(end + 10); let at = buf.readUInt32LE(end + 16);
+  if (count > LIMITS.entries) throw notReport();
+  const out = new Map<string, string>(); let total = 0;
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(at) !== 0x02014b50) throw notReport();
+    const method = buf.readUInt16LE(at + 10), size = buf.readUInt32LE(at + 20), real = buf.readUInt32LE(at + 24);
+    const nameLength = buf.readUInt16LE(at + 28), skip = buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32), local = buf.readUInt32LE(at + 42);
+    const name = buf.toString("utf8", at + 46, at + 46 + nameLength);
+    at += 46 + nameLength + skip;
+    if (!wanted.includes(name) || out.has(name)) continue;
+    if (real > LIMITS.uncompressedBytes - total) throw tooBig();
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const data = buf.subarray(start, start + size);
+    let content: Buffer;
+    if (method === 0) content = data;
+    else if (method === 8) {
+      try { content = inflateRawSync(data, { maxOutputLength: LIMITS.uncompressedBytes - total }); }
+      catch (e) { throw (e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE" ? tooBig() : notReport(); }
+    } else throw notReport();
+    total += content.length;
+    const xml = content.toString("utf8");
+    if (xml.includes("<!DOCTYPE") || xml.includes("<!ENTITY")) throw notReport();
+    out.set(name, xml);
+  }
+  return out;
+}
+
+/** Elementos `<tag …>…</tag>` (ou `<tag …/>`), em uma passada só: nunca volta atrás (nada de regex sobre o documento). */
+function* elements(xml: string, tag: string): Generator<{ attrs: string; body: string }> {
+  const open = `<${tag}`, close = `</${tag}>`;
+  let at = 0;
+  while ((at = xml.indexOf(open, at)) >= 0) {
+    const next = xml[at + open.length];
+    if (next !== " " && next !== ">" && next !== "/") { at += open.length; continue; }
+    const gt = xml.indexOf(">", at);
+    if (gt < 0) throw notReport();
+    if (xml[gt - 1] === "/") { yield { attrs: xml.slice(at + open.length, gt - 1), body: "" }; at = gt + 1; continue; }
+    const end = xml.indexOf(close, gt);
+    if (end < 0) throw notReport();
+    yield { attrs: xml.slice(at + open.length, gt), body: xml.slice(gt + 1, end) };
+    at = end + close.length;
+  }
+}
+const ENTITY: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+const decode = (s: string) => s.replace(/&(lt|gt|quot|apos|amp|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g, (m, e: string) => {
+  if (e[0] !== "#") return ENTITY[e];
+  const code = e[1] === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+  return code <= 0x10ffff ? String.fromCodePoint(code) : m;
+});
+const textOf = (xml: string) => decode([...elements(xml, "t")].map((t) => t.body).join(""));
+const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
+
+/** A primeira aba como texto, só as colunas 0..26. */
+function readRows(buf: Buffer): string[][] {
+  const parts = unzip(buf, ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"]);
+  const sheet = parts.get("xl/worksheets/sheet1.xml");
+  if (!sheet) throw notReport();
+  const needed = new Set<number>(); const rows: (string | { shared: number })[][] = [];
+  for (const row of elements(sheet, "row")) {
+    if (rows.length > LIMITS.rows) throw new ValidationError(`O relatório tem linhas demais (máximo ${LIMITS.rows}). Exporte um período menor.`, "file");
+    const cells: (string | { shared: number })[] = Array.from({ length: COLUMNS }, () => "");
+    let position = -1;
+    for (const c of elements(row.body, "c")) {
+      const letters = /^[A-Z]{1,3}/.exec(attr(c.attrs, "r") ?? "")?.[0];
+      position = letters ? [...letters].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1 : position + 1;
+      if (position >= COLUMNS) continue;                                              // comprador e endereço: nem são lidos
+      const type = attr(c.attrs, "t");
+      const value = [...elements(c.body, "v")][0]?.body ?? "";
+      if (type === "s") { if (value) { const shared = Number(value); needed.add(shared); cells[position] = { shared }; } }
+      else cells[position] = type === "inlineStr" ? textOf(c.body) : decode(value);
+    }
+    rows.push(cells);
+  }
+  const strings = new Map<number, string>(); let index = 0;
+  for (const si of elements(parts.get("xl/sharedStrings.xml") ?? "", "si")) { if (needed.has(index)) strings.set(index, textOf(si.body)); index++; }
+  return rows.map((r) => r.map((v) => (typeof v === "string" ? v : strings.get(v.shared) ?? "").trim()));
+}
+
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function isoDate(s: string): string {
+  const m = /^(\d{1,2}) de (\p{L}+) de (\d{4})/u.exec(s);
+  const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
+  if (!m || month < 0) throw notReport();
+  return `${m[3]}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+const cents = (v: string) => (v === "" ? 0 : Math.round(Number(v) * 100));
+/** Código numérico guardado como número no Excel (`8.806096037775E12`, `2.0`) volta a ser o texto. */
+const plain = (v: string) => (/^\d+(\.\d+)?E\+?\d+$/i.test(v) ? Number(v).toFixed(0) : v.replace(/\.0$/, ""));
+
+const DELIVERED = /^(Entregue|Venda entregue|Mediação finalizada\. Te demos o dinheiro\.)$/;
+const groupOf = (status: string): ExcludedSale["group"] => (/cancel|devol|reembols/i.test(status) ? "cancelada" : /media[çc]/i.test(status) ? "mediacao" : "pendente");
+
+export function parseMlReport(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales: number } {
+  // linhas de venda = as que começam pelo número dela; título e cabeçalho ficam de fora sozinhos
+  const data = readRows(buf).filter((r) => /^\d{10,20}$/.test(r[0]));
+  if (data.length === 0) throw notReport();
+  const rows: SalesRow[] = []; const excluded: ExcludedSale[] = []; let sales = 0; let included = 0; let broken = 0;
+  for (let i = 0; i < data.length; i++) {
+    const head = data[i];
+    const pack = /^Pacote de (\d+) (?:produtos|itens)/.exec(head[2]);
+    const items = pack ? data.slice(i + 1, i + 1 + Number(pack[1])) : [head];
+    if (pack) i += items.length;
+    sales++;
+    const date = isoDate(head[1]);
+    const leaveOut = (reason: string, group: ExcludedSale["group"]) => excluded.push({ sale: head[0], date, reason, group, title: items.map((r) => collapseSpaces(r[23])).join(" + ").slice(0, 200) });
+
+    const status = items.map((r) => r[2]).find((s) => !DELIVERED.test(s));
+    if (status !== undefined) { leaveOut(status || "Sem situação no relatório", groupOf(status)); continue; }
+    if (cents(head[16]) !== 0) { leaveOut("Teve reembolso", "cancelada"); continue; }
+
+    const quantities = items.map((r) => Number(r[6]));
+    const gross = items.reduce((s, r, k) => s + cents(r[25]) * quantities[k], 0);
+    const fee = 0 - (cents(head[8]) + cents(head[9]) + cents(head[10]) + cents(head[15]));
+    const shipping = 0 - (cents(head[11]) + cents(head[12]));
+    const complete = items.length > 0 && items.length <= LIMITS.packItems && (!pack || items.length === Number(pack[1]));
+    if (!complete || !quantities.every((q) => Number.isInteger(q) && q > 0) || !(gross > 0) || gross !== cents(head[7]) || gross - fee - shipping !== cents(head[17])) {
+      broken++; leaveOut("A conta desta venda não fecha com o Total do relatório: confira no Mercado Livre", "conta"); continue;
+    }
+    included++;
+    let feeLeft = fee, shippingLeft = shipping;
+    items.forEach((r, k) => {
+      const last = k === items.length - 1;
+      const share = (cents(r[25]) * quantities[k]) / gross;
+      const f = last ? feeLeft : Math.round(fee * share), s = last ? shippingLeft : Math.round(shipping * share);
+      feeLeft -= f; shippingLeft -= s;
+      rows.push({ date, line: pack ? `${head[0]}-${String.fromCharCode(65 + k)}` : head[0], ref: pack && r[0] !== head[0] ? r[0] : undefined,
+        sku: plain(r[21]), title: collapseSpaces(r[23]) || undefined, qty: quantities[k], unitPrice: cents(r[25]) / 100, fee: f / 100, shipping: s / 100, tax: 0 });
+    });
+  }
+  if (broken > included) throw notReport();                                            // colunas em outro lugar: não adivinha
+  return { rows, excluded, sales };
+}

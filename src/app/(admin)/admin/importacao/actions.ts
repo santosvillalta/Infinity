@@ -6,17 +6,19 @@ import { ValidationError } from "@/lib/errors";
 import { revalidateStore } from "@/lib/store-revalidate";
 import { CSV_LIMITS } from "@/lib/csv";
 import { previewMercadoLivreSales, applyMercadoLivreSales, rollbackImport, parseSalesCsv, linkSalesCode } from "@/modules/imports/imports.service";
+import { parseMlReport } from "@/modules/imports/ml-report";
 
 /** Passo 1: lê o arquivo e gera a PRÉVIA. Nada é gravado no domínio aqui. */
 export async function previewAction(fd: FormData) {
   let importId = "";
   const r = await runAdminAction(async (u) => {
     const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new ValidationError("Selecione um arquivo CSV.", "file");
+    if (!(file instanceof File) || file.size === 0) throw new ValidationError("Selecione o relatório de vendas (Excel) ou um arquivo CSV.", "file");
     // R-144 (2): o Next recusa corpo acima de 1 MB antes desta action (limite padrão das server actions) — a mensagem diz o limite real
     if (file.size > CSV_LIMITS.maxBytes) throw new ValidationError("Arquivo acima de 1 MB.", "file");
-    const rows = parseSalesCsv(await file.text());
-    importId = (await previewMercadoLivreSales(u, file.name, rows)).importId;
+    // R-229: o relatório do Mercado Livre entra direto; o arquivo não é guardado
+    const { rows, excluded } = /\.xlsx$/i.test(file.name) ? parseMlReport(Buffer.from(await file.arrayBuffer())) : { rows: parseSalesCsv(await file.text()), excluded: [] };
+    importId = (await previewMercadoLivreSales(u, file.name, rows, { excluded })).importId;
   });
   revalidatePath("/admin/importacao");
   if (r.error) redirect(`/admin/importacao?erro=${encodeURIComponent(r.error)}`);

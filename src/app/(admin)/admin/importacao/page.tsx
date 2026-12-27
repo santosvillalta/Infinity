@@ -13,15 +13,16 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const { erro } = await searchParams;
   const imports = await listImports(user);
   return (<div>
-    <PageHeader title="Importar vendas do Mercado Livre" description="Envie o arquivo, confira a prévia e só então confirme. Nada é gravado antes da sua confirmação." />
+    <PageHeader title="Importar vendas do Mercado Livre" description="Envie o relatório de vendas do Mercado Livre, confira a prévia e só então confirme. Nada é gravado antes da sua confirmação." />
     {erro && <Alert kind="error">{erro}</Alert>}
 
     <Section title="Novo arquivo">
       <form action={previewAction} className="flex flex-wrap items-end gap-3">
-        <input type="file" name="file" accept=".csv,text/csv" required className="text-sm" />
+        <input type="file" name="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required aria-label="Relatório de vendas (Excel ou CSV)" className="min-h-11 max-w-full text-sm" />
         <button className={btn}>Gerar prévia</button>
       </form>
-      <p className="mt-2 text-xs opacity-60">CSV com as colunas: <code>date, line, sku, qty, unitPrice, fee, shipping</code> (opcional: <code>tax</code>). Datas em AAAA-MM-DD; frete pode ser negativo.</p>
+      <p className="mt-2 text-xs text-ad-muted">O Excel do relatório de vendas, como o Mercado Livre entrega (até 1 MB). O nome, o documento e o endereço do comprador não são lidos, e o arquivo não fica guardado.</p>
+      <p className="mt-1 text-xs text-ad-muted">Também aceita CSV com as colunas <code>date, line, sku, qty, unitPrice, fee, shipping</code> (opcionais: <code>tax, title, ref</code>).</p>
     </Section>
 
     {/* L3: tabela do painel (vira cartão no celular), situação em selo e âmbar do tema */}
