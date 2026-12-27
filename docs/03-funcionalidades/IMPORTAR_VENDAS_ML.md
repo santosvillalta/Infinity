@@ -36,6 +36,7 @@ Aprovado pelo dono em 27/12/2026 ("sim, pode colocar a importação antes da Man
 | Dois cliques em "Importar" | A segunda espera a primeira e vê "já aplicada" |
 | Duas prévias do mesmo arquivo aplicadas juntas | Serializadas; a segunda vê as vendas já registradas e é recusada por prévia desatualizada |
 | Arquivo reenviado | Vendas já importadas são puladas |
+| Dois pedidos diferentes no mesmo pacote (leitura da API) | O segundo entra: o pacote só puxa os irmãos quando a venda é numerada pelo próprio pacote |
 | Vínculo ou custo mudou depois da prévia | Recusa com aviso; nada é gravado |
 | Falha no meio da gravação | Uma transação só: entra tudo ou nada |
 | Venda com linha sem vínculo | A venda inteira fica de fora (nunca meia venda) |
