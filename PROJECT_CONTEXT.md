@@ -33,6 +33,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | `src/app/api` | webhooks, cotação, busca, sitemap | endpoints HTTP |
 | `src/jobs/` | tarefas assíncronas (fila em Postgres) | webhooks, e-mails, expiração de reservas |
 | `src/modules/imports/` | importação de vendas do Mercado Livre (`imports.service`; `ml-report` lê o Excel do ML, ou CSV; telas em `/admin/importacao`) e de produtos (`catalog-import`) | migração de dados |
+| `src/modules/products/` | cadastro de produtos; a lista do painel separa os arquivados numa aba (`PRODUTOS_ARQUIVADOS.md`, R-227); **não existe excluir produto** | mudar produto, opção, foto ou a lista do painel (`products.service`) |
 | `scripts/` | `ci/` e `ci-runner/` (CI), `deploy/` (servidor de produção), `dev/`, `e2e/` (fixtures do E2E, só `_test`), `local/` (demonstração), `ops/` (prontidão, backup, privacidade, auditoria) | operação e desenvolvimento |
 | `docs/` | `00-comece-aqui` · `01-negocio-e-dados` · `02-arquitetura` · `03-funcionalidades` · `04-pagamentos` · `05-seguranca` · `06-riscos-e-bugs` · `07-lancamento` · `08-historico` · `rollback` · `evidence` (índice: `docs/README.md`) | sempre que uma decisão mudar |
 

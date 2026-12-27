@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Star } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { listProducts, productListOverview, visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
@@ -19,30 +20,47 @@ function pageHref(sp: Record<string, string | undefined>, n: number) {
   return `?${u.toString()}`;
 }
 
+/** R-227: abas "Produtos" e "Arquivados" (a segunda é o link antigo `?status=archived`); trocar de aba mantém a busca. */
+function tabHref(sp: Record<string, string | undefined>, archived: boolean) {
+  const u = new URLSearchParams(archived ? { status: "archived" } : {});
+  for (const k of ["q", "review"]) if (sp[k]?.trim()) u.set(k, sp[k]!.trim());
+  const t = u.toString(); return t ? `/admin/produtos?${t}` : "/admin/produtos";
+}
+
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
   const canWrite = user.permissions.includes("products.write");
   const qs = (() => { const u = new URLSearchParams(); for (const k of ["q", "status", "review", "page"]) if (sp[k]) u.set(k, sp[k]!); const t = u.toString(); return t ? `?${t}` : ""; })();
-  const { items, total, page, pageSize } = await listProducts(user, { q: sp.q, status: sp.status, needsReview: sp.review === "1" ? true : undefined, page: sp.page });
+  const archived = sp.status === "archived";
+  const { items, total, page, pageSize, archivedTotal, archivedMatches } = await listProducts(user, { q: sp.q, status: sp.status, needsReview: sp.review === "1" ? true : undefined, page: sp.page });
+  // o último da última página saiu (ex.: "Voltar para a lista"): vai para a página que ainda existe, em vez de uma lista vazia
+  if (items.length === 0 && total > 0 && page > 1) redirect(`/admin/produtos${pageHref(sp, Math.ceil(total / pageSize))}`);
   const overview = await productListOverview(user, items.map((p) => p.id));      // preço na loja e estoque disponível (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <div>
-      <PageHeader title="Produtos" description={`${total} produto(s) no catálogo. Publique um produto para que ele apareça na loja.`}
+      <PageHeader title="Produtos" description={archived ? `${total} produto(s) arquivado(s). Ficam fora da loja e da lista de produtos.` : `${total} produto(s) no catálogo. Publique um produto para que ele apareça na loja.`}
         actions={<>{canWrite && <ButtonLink href="/admin/produtos/planilha" variant="secondary">Planilha (baixar e enviar)</ButtonLink>}<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink></>} />
       <PageFeedback sp={sp} />
+      <nav aria-label="Listas de produtos" className="mb-3 flex gap-1 border-b border-ad-line">
+        {[{ label: "Produtos", on: !archived, href: tabHref(sp, false) }, { label: `Arquivados (${archivedTotal})`, on: archived, href: tabHref(sp, true) }].map((t) => (
+          <Link key={t.href} href={t.href} aria-current={t.on ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm ${t.on ? "border-sky-600 font-medium text-sky-900 dark:text-sky-100" : "border-transparent text-slate-600 dark:text-slate-400"}`}>{t.label}</Link>))}
+      </nav>
       <form><Toolbar>
         <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Nome, código ou identificador antigo" /></FieldLabel>
-        <FieldLabel label="Situação" className="w-44"><Select name="status" defaultValue={sp.status ?? ""}>
+        {archived ? <input type="hidden" name="status" value="archived" /> : <FieldLabel label="Situação" className="w-44"><Select name="status" defaultValue={sp.status ?? ""}>
           <option value="">Todas</option>
-          {Object.entries(productStatusLabels).map(([v, l]) => <option key={v} value={v}>{l.label}</option>)}
-        </Select></FieldLabel>
+          {Object.entries(productStatusLabels).filter(([v]) => v !== "archived").map(([v, l]) => <option key={v} value={v}>{l.label}</option>)}
+        </Select></FieldLabel>}
         <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" name="review" value="1" defaultChecked={sp.review === "1"} className="h-4 w-4" /> Só os que precisam de revisão</label>
         <Button type="submit" variant="secondary">Filtrar</Button>
       </Toolbar></form>
       {/* painel de impacto das ações rápidas das linhas (uma vez, não por linha) — config/admin-actions.ts */}
-      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2" role="group" aria-label="O que as ações rápidas fazem">
+      {!archived && archivedMatches > 0 && <p className="mb-3 text-sm"><Link href={tabHref(sp, true)} className="ui-link">{archivedMatches === 1 ? "1 resultado em Arquivados" : `${archivedMatches} resultados em Arquivados`}</Link></p>}
+      {canWrite && archived && items.length > 0 && <div className="mb-3 md:max-w-xl"><p className="mb-1 text-xs font-medium">Voltar para a lista</p><ImpactPanel action="product.restore" compact /></div>}
+      {canWrite && !archived && items.length > 0 && <div className="mb-3 grid gap-2 md:grid-cols-2" role="group" aria-label="O que as ações rápidas fazem">
         <div><p className="mb-1 text-xs font-medium">Publicar</p><ImpactPanel action="product.publish" compact /></div>
         <div><p className="mb-1 text-xs font-medium">Tirar da loja</p><ImpactPanel action="product.unpublish" compact /></div>
       </div>}
@@ -73,19 +91,23 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <TD label="Preço" className="md:max-xl:hidden"><span className={o?.price ? "tabular-nums" : "text-xs text-ad-muted"}>{price}</span>{o?.price?.onSale && <Badge tone="info">promoção</Badge>}</TD>
               <TD label="Disponível" className="md:max-xl:hidden"><span className="tabular-nums">{stock}</span></TD>
               <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
-              <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 min-[900px]:flex-nowrap min-[900px]:whitespace-nowrap">
+              <TD label="Ações">{canWrite && p.status === "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="restore" /><Button size="sm" variant="secondary" type="submit" aria-label={`Voltar “${p.name}” para a lista`}>Voltar para a lista</Button></form>}
+                {canWrite && p.status !== "archived" && <div className="flex flex-wrap items-center gap-1 min-[900px]:flex-nowrap min-[900px]:whitespace-nowrap">
                 {/* prévia UI/UX: ordem fixa em todas as linhas (consultas → destaque → publicação) e destaque com texto, não só ☆ */}
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=venda`}>Preço</ButtonLink>
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=estoque`}>Estoque</ButtonLink>
                 <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="feature" /><input type="hidden" name="value" value={String(!p.isFeatured)} /><Button size="sm" variant="ghost" type="submit" aria-label={p.isFeatured ? `Remover destaque de ${p.name}` : `Destacar ${p.name}`} title={p.isFeatured ? "Em destaque na Home — clique para remover" : "Mostrar na Home em destaque"}><Star aria-hidden="true" className={p.isFeatured ? "h-3.5 w-3.5 fill-current" : "h-3.5 w-3.5"} />{p.isFeatured ? "Destaque" : "Destacar"}</Button></form>
-                {p.status !== "active" && p.status !== "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="publish" /><Button size="sm" variant="secondary" type="submit">Publicar</Button></form>}
+                {p.status !== "active" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="publish" /><Button size="sm" variant="secondary" type="submit">Publicar</Button></form>}
                 {p.status === "active" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="unpublish" /><ConfirmButton variant="secondary" message={`Tirar “${p.name}” da loja?`}>Tirar da loja</ConfirmButton></form>}
               </div>}</TD>
             </TR>); })}</TBody>
         </DataTable>
-        {items.length === 0 && <EmptyState title="Nenhum produto encontrado"
-          description={sp.q || sp.status ? "Tente outro termo ou remova os filtros." : "Cadastre seu primeiro produto para começar a montar o catálogo."}
-          action={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>} />}
+        {items.length === 0 && (archived
+          ? <EmptyState title={sp.q || sp.review ? "Nenhum arquivado encontrado" : "Nenhum produto arquivado"}
+              description={sp.q || sp.review ? "Tente outro termo ou remova os filtros." : "Produto arquivado aparece aqui, fora da lista de produtos."} />
+          : <EmptyState title="Nenhum produto encontrado"
+              description={sp.q || sp.status ? "Tente outro termo ou remova os filtros." : archivedTotal ? "Os produtos cadastrados estão em Arquivados." : "Cadastre seu primeiro produto para começar a montar o catálogo."}
+              action={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>} />)}
       </Card>
       {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={pageHref(sp, n)} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}
     </div>

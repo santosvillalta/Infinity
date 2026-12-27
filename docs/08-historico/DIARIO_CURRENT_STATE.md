@@ -334,3 +334,4 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 23/12, Arq 54: r261 aprovou o #261 com ressalvas (0/0/0/4/5); acertos B-1 a B-4, N-1, N-4 e N-5 antes do merge. O ensaio com banco (verify-db) passou em `118bd2dc`.
 - 27/12, Arq 56: R-229, importação de vendas do ML pelo Excel (migration `20261227120000_ml_import_cost_estimated`); PR em rascunho, sem merge; o PR também corrige o R-163 (vale quando for mesclado).
 - 27/12, Arq 56: correções da revisão r263 no #263 — ligação por tamanho de pacote, teto no leitor do Excel, aviso de devolvidas, marca "estimado" nas demais telas, volta ensaiada.
+- 27/12, Arq 56: #263 na `main` (`bf66f389`). R-227, entrega A: aba "Arquivados (N)" em Produtos com "Voltar para a lista" (sem migration, PR em rascunho); excluir produto só em análise.

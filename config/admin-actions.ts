@@ -93,6 +93,8 @@ export const ADMIN_ACTIONS = {
     customer: "O produto some da loja e da busca; carrinhos com ele avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
   "product.archive": { label: "Arquivar produto", cls: "sensitive", reversibility: "reversible", undo: "Publique de novo, se o cadastro ainda estiver completo.",
     customer: "O produto some da loja e da busca.", operation: "Sai de linha, mantido pelo histórico; pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  "product.restore": { label: "Voltar produto arquivado para a lista", cls: "safe_reversible", reversibility: "reversible", undo: "Arquive de novo na página do produto.",
+    customer: "Nada: o produto volta como rascunho e não aparece na loja até ser publicado.", operation: "Volta para a lista de produtos.", money: "Nenhum.", permission: "products.write" },
   "product.edit_live": { label: "Salvar produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o valor anterior.",
     customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos. Garantia vazia mostra a garantia padrão da loja.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda. Mudar (ou esvaziar) o prazo de despacho muda o \"Despachar até\" e os avisos de atraso dos pedidos pagos ainda não enviados deste produto.",
     money: "Nenhum direto.", permission: "products.write" },
