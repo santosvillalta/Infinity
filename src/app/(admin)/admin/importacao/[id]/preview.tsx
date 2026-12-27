@@ -25,6 +25,10 @@ export function SalesPreview({ importId, preview, products }: { importId: string
       <StatCard label="Já importadas" value={sales(counts.duplicated)} />
     </div>
 
+    {preview.returnedInBooks.length > 0 && <Alert kind="warn">
+      {sales(preview.returnedInBooks.length)} {preview.returnedInBooks.length === 1 ? "cancelada ou devolvida já está" : "canceladas ou devolvidas já estão"} no seu Financeiro: <span className="break-all font-mono text-xs">{preview.returnedInBooks.join(", ")}</span>. Nada foi apagado. Para tirar, desfaça a importação que trouxe a venda e envie um relatório que cubra o mesmo período.
+    </Alert>}
+
     {groups.length > 0 && <Section title="1. Ligue os códigos aos produtos" anchorId="codigos" description="Você faz uma vez só. Nas próximas importações, o painel já reconhece.">
       <ImpactPanel action="import.link" />
       <ul className="divide-y divide-ad-line">{groups.map((g) => {

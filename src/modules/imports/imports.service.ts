@@ -201,7 +201,7 @@ async function registeredOrders(orders: Map<string, string[]>, channelId: string
 const rowData = (importId: string, issues: RowIssue[]) => issues.map((r) => ({ importId, rowNumber: r.rowNumber, status: r.status, field: r.field ?? null, problem: r.problem ?? null, suggestion: r.suggestion ?? null, resolvedProductId: r.resolvedProductId ?? null, aliasUsed: r.aliasUsed ?? null, payload: r.payload as never }));
 
 /** Venda que o leitor do relatório deixou de fora (cancelada, devolvida…): só para mostrar na prévia. Nenhum dado do comprador. */
-export type ExcludedSale = { sale: string; date: string; reason: string; group: "cancelada" | "mediacao" | "pendente" | "conta"; title: string };
+export type ExcludedSale = { sale: string; date: string; reason: string; group: "cancelada" | "mediacao" | "pendente" | "conta"; title: string; /** pacote: os números dos pedidos */ refs?: string[] };
 type StoredSummary = { counts?: PreviewResult["counts"]; orders?: unknown; fingerprint?: string; excluded?: ExcludedSale[]; created?: unknown; skipped?: unknown };
 
 /**
@@ -255,11 +255,15 @@ export async function getSalesPreview(user: SessionUser, importId: string) {
       g.keys.add(o.externalOrderId); groups.set(l.code, g);
     }
   }
+  // r263 M-2: venda importada e depois devolvida continua no lucro. Só AVISA: nada é apagado sozinho.
+  const returned = new Map(excluded.filter((x) => x.group === "cancelada").map((x) => [x.sale, x.refs ?? []]));
+  const returnedInBooks = returned.size ? [...await registeredOrders(returned, channel.id, db)].sort() : [];
   const of = (s: OrderState) => ev.orders.filter((o) => o.state === s).length;
   return {
     fingerprint: ev.fingerprint,
     counts: { ready: of("ready"), needsLink: of("link"), invalid: of("invalid"), duplicated: of("duplicated"), excluded: excluded.length, oldCostItems: ev.oldCostItems },
     noCostProducts: ev.noCostProducts,
+    returnedInBooks,
     groups: [...groups.values()].map(({ keys, ...g }) => ({ ...g, orders: keys.size }))
       .sort((a, b) => Number(a.state === "resolved") - Number(b.state === "resolved") || b.orders - a.orders),
     invalid: ev.issues.filter((i) => i.status === "error" && i.field !== "sku"),

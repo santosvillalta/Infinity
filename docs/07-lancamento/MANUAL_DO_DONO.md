@@ -665,6 +665,10 @@ estoque, no preço nem em nada lá no Mercado Livre.
    marcado como **estimado**) ou **Deixar sem custo** (o lucro fica "desconhecido").
 5. Confira **O que fica de fora** (canceladas, devolvidas, em mediação, ainda por entregar) e toque em **Importar**.
 
+**Venda devolvida depois de importada.** Se o relatório novo trouxer como cancelada ou devolvida uma venda que já está no Financeiro, a prévia
+avisa e mostra os números. O painel não apaga sozinho. Para corrigir: abra em **Importar vendas do ML** a importação que trouxe a venda, toque em
+**Desfazer** e envie um relatório que cubra **o mesmo período** daquela importação (a devolvida fica de fora; as outras voltam).
+
 Enviar o mesmo arquivo de novo não duplica nada. Importou errado? Abra a importação e toque em **Desfazer**. O nome, o documento e o
 endereço dos compradores não são lidos.
 

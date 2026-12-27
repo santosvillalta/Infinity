@@ -144,7 +144,8 @@ function parse(buf: Buffer): { rows: SalesRow[]; excluded: ExcludedSale[]; sales
     if (pack) i += items.length;
     sales++;
     const date = isoDate(head[1]);
-    const leaveOut = (reason: string, group: ExcludedSale["group"]) => excluded.push({ sale: head[0], date, reason: reason.slice(0, 200), group, title: items.map((r) => collapseSpaces(r[23])).join(" + ").slice(0, 200) });
+    const refs = pack ? items.map((r) => r[0]).filter((n) => n !== head[0]) : [];
+    const leaveOut = (reason: string, group: ExcludedSale["group"]) => excluded.push({ sale: head[0], date, reason: reason.slice(0, 200), group, title: items.map((r) => collapseSpaces(r[23])).join(" + ").slice(0, 200), ...(refs.length ? { refs } : {}) });
 
     const status = items.map((r) => r[2]).find((s) => !DELIVERED.test(s));
     if (status !== undefined) { leaveOut(status || "Sem situação no relatório", groupOf(status)); continue; }

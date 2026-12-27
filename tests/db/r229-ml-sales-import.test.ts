@@ -242,3 +242,17 @@ describe("r263 A-1 — o mesmo código em anúncios de tamanhos diferentes", () 
     expect((await Imp.getSalesPreview(admin, outro)).groups[0].sizeWarning).toMatch(/100.*1\.000/);
   });
 });
+
+describe("r263 M-2 — devolvida depois de importada", () => {
+  const fora = (sale: string, extra: Partial<Imp.ExcludedSale> = {}): Imp.ExcludedSale => ({ sale, date: "2026-10-10", reason: "Devolução", group: "cancelada", title: "Peça", ...extra });
+
+  it("a prévia diz quais canceladas ou devolvidas já estão no Financeiro, e não apaga nada", async () => {
+    await db.channelOrder.create({ data: { channelId: canal, externalOrderId: "2000000000008001", orderedAt: new Date(), importedFrom: "spreadsheet", grossCents: 100 } });
+    await db.channelOrder.create({ data: { channelId: canal, externalOrderId: "2000000000008002", orderedAt: new Date(), importedFrom: "spreadsheet", grossCents: 100 } });
+    const id = (await Imp.previewMercadoLivreSales(admin, "relatorio.xlsx", [], { excluded: [
+      fora("2000000000008001"), fora("2000000000008009", { refs: ["2000000000008002"] }),   // pacote: registrado pelo nº do pedido
+      fora("2000000000008003"), fora("2000000000008001x", { group: "pendente" })] })).importId;
+    expect((await Imp.getSalesPreview(admin, id)).returnedInBooks).toEqual(["2000000000008001", "2000000000008009"]);
+    expect(await db.channelOrder.count()).toBe(2);
+  });
+});

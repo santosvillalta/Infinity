@@ -28,6 +28,11 @@ describe("tamanho declarado no anúncio (r263 A-1)", () => {
     "Módulo P10 320x160 1/16 SMD2020 3840Hz", "Fonte 5V 40A 200W", "Cabo flat 16 vias 30 cm", "Receiving card MRV208", "Pcb P3.9 Indoor (Kit Pcb P3.9: 1 Pcb + 100 Pixels Led)",
   ])("não é tamanho: %s", (titulo) => expect(declaredSize("", titulo)).toBeNull());
   it("dois tamanhos no mesmo texto: não dá para decidir", () => expect(declaredSize("", "Kit 100 ou 1000 pixel")).toBe("?"));
+  it("pacote deixado de fora leva os números dos pedidos (para achar no Financeiro)", () => {
+    const r = parseMlReport(relatorio([...vendas, { numero: "2000000000000880", estado: "Pacote de 2 produtos", receita: 20, total: 20 },
+      { numero: "2000000000000881", estado: "Cancelada pelo comprador", unidades: 1, sku: "A", preco: 10 }, { numero: "2000000000000882", unidades: 1, sku: "B", preco: 10 }]));
+    expect(r.excluded.find((x) => x.sale === "2000000000000880")!.refs).toEqual(["2000000000000881", "2000000000000882"]);
+  });
   it("o Excel traz a variação do anúncio (coluna 24)", () => {
     const r = parseMlReport(relatorio([{ numero: "2000000000000777", unidades: 1, receita: 30, total: 30, sku: "A", titulo: "Pixel", variacao: "Quantidade : 100", preco: 30 }]));
     expect(r.rows[0]).toMatchObject({ variation: "Quantidade : 100" });
