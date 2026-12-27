@@ -1,0 +1,30 @@
+# Ensaio da volta do R-229 (banco de TESTE, dados inventados). Commit antigo: 74ad93dd (main sem o #263).
+## 0. banco com o código novo
+      
+All migrations have been successfully applied.
+venda importada com custo estimado: 1
+## 1. cópia do banco
+cópia restaurada, itens nela: 1
+## trava do infinity-atualizar ANTES do .down.sql (esperado: recusa, falta a migration)
+faltam no commit antigo: 20261227120000_ml_import_cost_estimated
+## 2. vendas com custo estimado (guardar ou desfazer antes)
+2000000000000999
+## 3 e 4. (app, worker e backup parados) .down.sql
+BEGIN
+ALTER TABLE
+DELETE 1
+COMMIT
+## trava DEPOIS (esperado: nada falta)
+faltam no commit antigo: nada
+## 5. o que o código antigo vê
+
+Database schema is up to date!
+menções à coluna na diferença entre o banco e o schema antigo (0 = o banco é o que o código antigo espera):
+0
+venda continua, custo gravado: 1|100
+## ida de novo
+  └─ 20261227120000_ml_import_cost_estimated/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+coluna de volta, itens marcados (esperado 0: a marca se perdeu): 0

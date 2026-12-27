@@ -32,7 +32,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | `src/app/(admin)/admin` | painel | telas administrativas |
 | `src/app/api` | webhooks, cotação, busca, sitemap | endpoints HTTP |
 | `src/jobs/` | tarefas assíncronas (fila em Postgres) | webhooks, e-mails, expiração de reservas |
-| `src/modules/imports/` | importação de vendas do Mercado Livre e CSV (`imports.service`; telas em `/admin/importacao`) | migração de dados |
+| `src/modules/imports/` | importação de vendas do Mercado Livre (`imports.service`; `ml-report` lê o Excel do ML, ou CSV; telas em `/admin/importacao`) e de produtos (`catalog-import`) | migração de dados |
 | `scripts/` | `ci/` e `ci-runner/` (CI), `deploy/` (servidor de produção), `dev/`, `e2e/` (fixtures do E2E, só `_test`), `local/` (demonstração), `ops/` (prontidão, backup, privacidade, auditoria) | operação e desenvolvimento |
 | `docs/` | `00-comece-aqui` · `01-negocio-e-dados` · `02-arquitetura` · `03-funcionalidades` · `04-pagamentos` · `05-seguranca` · `06-riscos-e-bugs` · `07-lancamento` · `08-historico` · `rollback` · `evidence` (índice: `docs/README.md`) | sempre que uma decisão mudar |
 
@@ -59,7 +59,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 6. **Estoque é derivado** de `inventory_movements` + `stock_reservations`; nunca editar caches à mão. `inventory_movements` é **imutável** (correção = novo movimento). Baixa definitiva só em `paid` (`consume`); reserva em `awaiting_payment` com expiração; todas as operações são idempotentes e sob `FOR UPDATE` (ver `docs/03-funcionalidades/admin-estoque.md`).
 7. **Frete de canal pode ser negativo** (subsídio ML). Não criar validação `>= 0` em `channel_order_items.shipping_cost_cents`.
 8. **Semana começa na segunda-feira**, sempre via `lib/dates.ts: weekStart()`.
-9. **Pedidos ML com sufixo `-A/-B`** são itens do mesmo pedido: importar como 1 `channel_order` + N itens; detectar duplicados.
+9. **Pedidos ML com sufixo `-A/-B`** são itens do mesmo pedido: importar como 1 `channel_order` + N itens; detectar duplicados pelos DOIS números da venda (pacote e pedido — R-163). Vínculo de identificador a produto só por escolha humana, sempre com a opção de venda.
 10. **Imposto é configuração** (`settings.finance.tax_rate`, hoje 0 % por MEI). Nunca hard-code.
 11. **Sem valores soltos no código**: constantes em `config/`, editáveis em `settings`, segredos só em `.env`.
 12. **Integrações só via `ports/` + `integrations/`**; nenhum componente React chama API externa ou Prisma.

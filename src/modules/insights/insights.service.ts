@@ -88,7 +88,9 @@ export const METRICS = ["faturamento", "pedidos", "itens", "ticket", "lucro", "m
 export type Metric = (typeof METRICS)[number];
 export const METRIC_LABEL: Record<Metric, string> = { faturamento: "Faturamento", pedidos: "Pedidos", itens: "Itens vendidos", ticket: "Ticket médio", lucro: "Lucro", margem: "Margem" };
 
-type Totals = { revenueCents: number; costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; marginRatio: number | null; orders: number; items: number; ticketCents: number | null; missingCostLines: number };
+type Totals = { revenueCents: number; costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; marginRatio: number | null; orders: number; items: number; ticketCents: number | null; missingCostLines: number;
+  /** R-229: linhas de venda importada com o custo de hoje — o lucro é estimado. */
+  estimatedCostLines: number };
 
 /** Totais do período (fonte única: v_sale_lines_profit). Exportado para a Visão Geral 26A.3 (mesma conta dos cards). */
 export async function periodTotals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> { return totals(r, canal, produto, categoria); }
@@ -103,14 +105,15 @@ async function totals(r: Range, canal: string, produto?: string, categoria?: str
   const [row] = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(quantity),0) AS items, COALESCE(SUM(${c.revenue}),0) AS revenue,
            SUM(cost_cents) AS cost, COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fees, COALESCE(SUM(${c.shipping}),0) AS shipping,
-           COALESCE(SUM(tax_cents),0) AS tax, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing
+           COALESCE(SUM(tax_cents),0) AS tax, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+           COUNT(*) FILTER (WHERE order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated_cost
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(canal)} AND ${productSql(produto, categoria)}`;
   const revenue = n(row?.revenue); const missing = n(row?.missing); const orders = n(row?.orders);
   const cost = missing > 0 ? null : n(row?.cost);
   const fees = Math.round(n(row?.fees)); const shipping = Math.round(n(row?.shipping)); const tax = Math.round(n(row?.tax));
   const profit = cost === null ? null : Math.round(revenue - cost - fees - shipping - tax);
   return { revenueCents: revenue, costCents: cost, feesCents: fees, shippingCostCents: shipping, taxCents: tax, profitCents: profit,
-    marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, orders, items: n(row?.items), ticketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing };
+    marginRatio: profit === null || revenue <= 0 ? null : profit / revenue, orders, items: n(row?.items), ticketCents: orders > 0 ? Math.round(revenue / orders) : null, missingCostLines: missing, estimatedCostLines: n(row?.estimated_cost) };
 }
 
 export function metricValue(t: Totals, m: Metric): number | null {
@@ -119,7 +122,7 @@ export function metricValue(t: Totals, m: Metric): number | null {
 
 /** Linha do detalhe: um pedido (site ou Mercado Livre) com os valores que compõem o card. */
 export type DrillRow = { orderRef: string; channel: string; orderedAt: Date; label: string; href: string | null; items: number; revenueCents: number;
-  costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null };
+  costCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; profitCents: number | null; costEstimated: boolean };
 
 export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: unknown) {
   requirePermission(user, "finance.read");
@@ -132,7 +135,8 @@ export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: 
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT order_ref, channel_code, MIN(ordered_at) AS ordered_at, SUM(quantity) AS items, SUM(${c.revenue}) AS revenue,
            CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(${c.shipping}) AS shipping, SUM(tax_cents) AS tax
+           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(${c.shipping}) AS shipping, SUM(tax_cents) AS tax,
+           BOOL_OR(order_ref IN (SELECT channel_order_id FROM channel_order_items WHERE cost_estimated)) AS estimated
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(i.canal)} AND ${productSql(i.produto, i.categoria)}
      GROUP BY order_ref, channel_code ORDER BY MIN(ordered_at) DESC, order_ref LIMIT ${PAGE_SIZE_MAX} OFFSET ${offset}`;
   const siteIds = rows.filter((x) => x.channel_code === "site").map((x) => String(x.order_ref));
@@ -152,7 +156,7 @@ export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: 
       href: site ? `/admin/pedidos/${ref}` : null,
       // custo por pedido só para quem vê custos; o lucro agregado continua visível a finance.read (regra da Etapa 17)
       costCents: canCost ? cost : null, feesCents: fees, shippingCostCents: shipping, taxCents: tax,
-      profitCents: canCost && cost !== null ? Math.round(revenue - cost - fees - shipping - tax) : null,
+      profitCents: canCost && cost !== null ? Math.round(revenue - cost - fees - shipping - tax) : null, costEstimated: canCost && !!x.estimated,
     };
   });
   return { metric, label: METRIC_LABEL[metric], range: r, filters: i, current: cur, previous: prev,
@@ -328,17 +332,18 @@ export async function getProductSummary(user: SessionUser, productId: string) {
   const site = await db.salesChannel.findUnique({ where: { code: "site" } });
   const price = await db.channelPrice.findFirst({ where: { productId: id, channelId: site?.id, isActive: true }, orderBy: { regularPriceCents: "asc" }, include: { offer: { select: { label: true } } } });
   const canFin = hasPermission(user, "finance.read"); const canCost = hasPermission(user, "costs.read");
-  let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null } | null = null;
+  let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null; costEstimated: boolean } | null = null;
   if (canFin) {
     const [row] = await db.$queryRaw<Record<string, unknown>[]>`
       -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e sem o frete pago — o frete é do pedido
       SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(${productRevenueSql()}),0) AS revenue,
              CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other
+             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other,
+             EXISTS (SELECT 1 FROM channel_order_items WHERE product_id = ${id}::uuid AND cost_estimated) AS estimated
         FROM v_sale_lines_profit WHERE product_id = ${id}::uuid`;
     const revenue = n(row?.revenue); const cost = row?.cost == null ? null : n(row.cost);
     const profit = canCost && cost !== null && revenue > 0 ? Math.round(revenue - cost - n(row?.other)) : null;
-    sales = { units: n(row?.units), revenueCents: revenue, costCents: canCost ? cost : null, profitCents: profit, marginRatio: profit === null ? null : profit / revenue };
+    sales = { units: n(row?.units), revenueCents: revenue, costCents: canCost ? cost : null, profitCents: profit, marginRatio: profit === null ? null : profit / revenue, costEstimated: canCost && !!row?.estimated };
   }
   const currentCost = canCost ? await db.productCost.findFirst({ where: { productId: id, validFrom: { lte: new Date() } }, orderBy: { validFrom: "desc" }, select: { unitCostCents: true } }) : null;
   const recent = hasPermission(user, "orders.read")

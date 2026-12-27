@@ -44,7 +44,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           <TD label="Abandono">{pct1(p.abandonment)}</TD>
           <TD label="Vendidos"><Link className="ui-link" href={`/admin/indicadores/itens${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{p.unitsSold}</Link></TD>
           <TD label="Receita"><Link className="ui-link" href={`/admin/indicadores/faturamento${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{formatBRL(p.revenueCents)}</Link></TD>
-          {canCost && <TD label="Lucro">{p.profitCents == null ? <span className="text-xs text-slate-500">indisponível</span> : formatBRL(p.profitCents)}</TD>}
+          {canCost && <TD label="Lucro">{p.profitCents == null ? <span className="text-xs text-slate-500">indisponível</span> : <>{formatBRL(p.profitCents)}{p.costEstimated && <span className="ml-1 text-xs text-ad-muted">estimado</span>}</>}</TD>}
           <TD label="Estoque">{num(p.available)}{p.daysOfCover != null && <span className="block text-xs text-slate-500">≈ {plural(p.daysOfCover, "dia", "dias")} no ritmo atual</span>}</TD>
         </TR>))}</TBody>
       </DataTable>

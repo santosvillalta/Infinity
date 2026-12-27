@@ -257,6 +257,6 @@ describe("23C.1 — nenhuma métrica fictícia", () => {
     const ov = await I.getOverview(admin, {});
     const texto = JSON.stringify(ov);
     for (const inexistente of ["nfe", "nota", "fiscal", "pergunta", "visualiza", "funil", "previs"]) expect(texto.toLowerCase()).not.toContain(inexistente);
-    expect(Object.keys(ov.kpis!.current).sort()).toEqual(["costCents", "feesCents", "items", "marginRatio", "missingCostLines", "orders", "profitCents", "revenueCents", "shippingCostCents", "taxCents", "ticketCents"].sort());
+    expect(Object.keys(ov.kpis!.current).sort()).toEqual(["costCents", "estimatedCostLines", "feesCents", "items", "marginRatio", "missingCostLines", "orders", "profitCents", "revenueCents", "shippingCostCents", "taxCents", "ticketCents"].sort());
   });
 });

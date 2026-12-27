@@ -115,7 +115,7 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
 describe("Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6)", () => {
   const entre = (a: string, b: string) => { const i = finance.indexOf(a); const j = finance.indexOf(b, i + 1); expect(i, `não achei: ${a}`).toBeGreaterThanOrEqual(0); expect(j, `não achei: ${b}`).toBeGreaterThan(i); return finance.slice(i, j); };
   it("P-4(b) → R-131: o lucro sai ESTIMADO com as contagens (frete sem custo, da MESMA leitura do bloco de frete, e estorno sem resultado) ao lado do lucro, da margem e, na divisão, do frete pago e do lucro", () => {
-    expect(finance).toMatch(/const pendenciaLucro = estimatedProfitNote\(freteCobrado\?\.ordersWithoutShippingCost \?\? 0, freteCobrado\?\.ordersCount \?\? 0, kpis\.ordersWithRefundPending\)/);
+    expect(finance).toMatch(/const pendenciaLucro = estimatedProfitNote\(freteCobrado\?\.ordersWithoutShippingCost \?\? 0, freteCobrado\?\.ordersCount \?\? 0, kpis\.ordersWithRefundPending, kpis\.ordersWithEstimatedCost\)/);
     expect(finance).toMatch(/label=\{kpis\.profitEstimated \? "Lucro líquido \(estimado\)" : "Lucro líquido"\}/);
     expect(finance).toMatch(/label=\{kpis\.profitEstimated \? "Margem \(estimada\)" : "Margem"\}/);
     expect(finance).toMatch(/s\.estimatedOrders > 0 && <span className="block text-xs text-ad-warning">estimado<\/span>/);

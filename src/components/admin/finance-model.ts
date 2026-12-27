@@ -69,12 +69,13 @@ export function shippingPendingText(pending: number, total: number): string | nu
 /**
  * Pacote financeiro (R-131; docs/03-funcionalidades/PACOTE_FINANCEIRO.md): o lucro calculado é ESTIMADO quando há pedido da loja
  * própria sem custo de frete registrado (conta R$ 0: o real pode ser menor) ou com estorno sem resultado confirmado (nada foi
- * abatido dele). A nota diz as duas contagens; sem nenhuma, null (o lucro é exato).
+ * abatido dele) ou venda importada com o custo de hoje (R-229). A nota diz as contagens; sem nenhuma, null (o lucro é exato).
  */
-export function estimatedProfitNote(withoutShippingCost: number, siteOrders: number, refundPending: number): string | null {
+export function estimatedProfitNote(withoutShippingCost: number, siteOrders: number, refundPending: number, estimatedCost = 0): string | null {
   const parts = [
     withoutShippingCost > 0 ? `${withoutShippingCost} de ${plural(siteOrders, "pedido", "pedidos")} da loja própria sem custo de frete registrado (o lucro pode ser menor)` : null,
     refundPending > 0 ? `${plural(refundPending, "pedido", "pedidos")} com estorno sem resultado confirmado (nada foi abatido deles)` : null,
+    estimatedCost > 0 ? `${plural(estimatedCost, "venda importada", "vendas importadas")} com o custo de hoje (anterior ao primeiro custo cadastrado)` : null,
   ].filter((x): x is string => !!x);
   return parts.length ? `estimado: ${parts.join(" · ")}` : null;
 }

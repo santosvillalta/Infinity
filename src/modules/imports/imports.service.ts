@@ -1,6 +1,8 @@
 /**
  * IMPORTAÇÃO — Etapa 18.
  * Fluxo: arquivo/linhas → validação (prévia, nada persistido no domínio) → confirmação → aplicação transacional → relatório.
+ * R-229 (docs/03-funcionalidades/IMPORTAR_VENDAS_ML.md): a prévia é RECALCULADA no servidor a cada abertura e de novo ao aplicar (uma
+ * só função, `evaluate`); se o resultado mudou desde o que o dono viu, nada é gravado.
  * Regras:
  *  - idempotente: `channel_orders (channel_id, external_order_id)` é único; reimportar não duplica;
  *  - SKU externo NUNCA vira SKU canônico: resolução só por `product_aliases` com status `resolved`;
@@ -12,6 +14,7 @@
  *  - nenhuma escrita no Mercado Livre: esta etapa só lê arquivo/fonte e grava no banco;
  *  - RBAC `integrations.write` + auditoria em prévia, aplicação e rollback.
  */
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -20,6 +23,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { fromDecimal, toDecimal } from "@/lib/money";
 import { parseCsv } from "@/lib/csv";
+import { CODE_MAX, declaredSize, identifyCode, sizedCode, type CodeReason, type Size } from "./ml-sales-rules";
 
 export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
 
@@ -27,15 +31,23 @@ export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
 export const salesRowSchema = z.object({
   date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Data deve estar em AAAA-MM-DD"),
   line: z.string().trim().min(3, "Número do pedido ausente"),
-  sku: z.string().trim().min(1, "Identificador do produto ausente"),
+  /** Pode vir vazio quando há título: aí o identificador é o título (ml-sales-rules). */
+  sku: z.string().trim().default(""),
+  /** Título do anúncio (relatório .xlsx; coluna opcional no CSV). */
+  title: z.string().trim().max(600).optional(),
+  /** Variação do anúncio (relatório .xlsx; coluna opcional no CSV): pode dizer o tamanho do pacote. */
+  variation: z.string().trim().max(600).optional(),
+  /** R-163: o OUTRO número da mesma venda, quando a origem sabe (planilha: nº do pedido dentro do pacote; API: nº do pacote). */
+  ref: z.string().trim().max(40).optional(),
   qty: z.coerce.number().int().positive("Quantidade inválida"),
   unitPrice: z.coerce.number().nonnegative("Preço inválido"),
   fee: z.coerce.number().default(0),
   /** Frete do ML pode ser NEGATIVO (subsídio) — sem validação >= 0. */
   shipping: z.coerce.number().default(0),
   tax: z.coerce.number().default(0).optional(),
-});
+}).refine((r) => !!identifyCode(r.sku, r.title).code, { message: "Identificador do produto ausente", path: ["sku"] });
 export type SalesRow = z.input<typeof salesRowSchema>;
+type ParsedRow = z.output<typeof salesRowSchema>;
 
 export type RowIssue = { rowNumber: number; status: "ok" | "warning" | "error"; field?: string; problem?: string; suggestion?: string; aliasUsed?: string | null; resolvedProductId?: string | null; payload: SalesRow };
 export type PreviewResult = {
@@ -48,158 +60,324 @@ export type PreviewResult = {
 /** Nº do pedido base: `2000014989927267-A` e `-B` pertencem ao mesmo pedido do Mercado Livre. */
 export function baseOrderId(line: string) { return line.trim().replace(/-[A-Za-z]$/, ""); }
 
-type Resolved = { productId: string | null; offerId: string | null; packQty: number; aliasUsed: string | null; status: "resolved" | "ambiguous" | "unknown"; note?: string };
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+type Client = typeof db | Tx;
 
-/** R-129: custo da venda importada pela MESMA regra da venda do site (kit = soma dos componentes; sem custo → NULL, nunca zero). */
-async function importedUnitCostAt(productId: string, at: Date, client: Parameters<typeof saleUnitCostAt>[2] = db): Promise<number | null> {
-  const p = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true } });
-  return p ? saleUnitCostAt(p, at, client) : null;
+/** `resolved` entra; os outros esperam uma escolha humana. `needs-offer`: vínculo sem opção de venda em produto vendido em pacote. */
+export type CodeState = "resolved" | "unknown" | "pending" | "needs-offer";
+type Resolved = { state: CodeState; note?: string; aliasUsed: string | null; productId: string | null; productName?: string; productKind?: "simple" | "bundle"; offerId: string | null; offerLabel?: string; packQty: number };
+
+/** Resolve os identificadores SOMENTE por alias resolvido. Nunca cria produto, nunca adivinha, nunca assume o tamanho do pacote. */
+async function resolveCodes(codes: string[], client: Client): Promise<Map<string, Resolved>> {
+  const aliases = await client.productAlias.findMany({ where: { alias: { in: codes } }, include: { offer: true,
+    product: { select: { id: true, name: true, kind: true, deletedAt: true, offers: { select: { packQty: true } } } } } });
+  const byAlias = new Map(aliases.map((a) => [a.alias, a]));
+  return new Map(codes.map((code): [string, Resolved] => {
+    const a = byAlias.get(code);
+    const none = { productId: null, offerId: null, packQty: 1 };
+    if (!a) return [code, { ...none, state: "unknown", aliasUsed: null, note: "Nenhum alias cadastrado para este identificador." }];
+    const p = a.product && !a.product.deletedAt ? a.product : null;
+    const known = { productId: p?.id ?? null, productName: p?.name, productKind: p?.kind, aliasUsed: a.alias };
+    if (a.status !== "resolved") return [code, { ...none, ...known, state: "pending", note: `Alias existe, mas está "${a.status}" — precisa de confirmação humana.` }];
+    if (!p) return [code, { ...none, ...known, state: "unknown", note: "Alias sem produto válido." }];
+    const offer = a.offer && a.offer.productId === p.id ? a.offer : null;
+    if (!offer && p.offers.some((o) => o.packQty > 1)) return [code, { ...none, ...known, state: "needs-offer", note: "Falta escolher a opção de venda: este produto é vendido em pacote." }];
+    return [code, { ...known, state: "resolved", offerId: offer?.id ?? null, offerLabel: offer?.label, packQty: offer?.packQty ?? 1 }];
+  }));
 }
 
-/** Resolve o identificador externo SOMENTE por alias resolvido. Nunca cria produto nem adivinha SKU. */
-export async function resolveExternalSku(externalSku: string): Promise<Resolved> {
-  const alias = await db.productAlias.findUnique({ where: { alias: externalSku.trim() }, include: { offer: true, product: { select: { id: true, deletedAt: true } } } });
-  if (!alias) return { productId: null, offerId: null, packQty: 1, aliasUsed: null, status: "unknown", note: "Nenhum alias cadastrado para este identificador." };
-  if (alias.status !== "resolved") return { productId: null, offerId: null, packQty: 1, aliasUsed: alias.alias, status: "ambiguous", note: `Alias existe, mas está "${alias.status}" — precisa de confirmação humana.` };
-  if (!alias.productId || alias.product?.deletedAt) return { productId: null, offerId: null, packQty: 1, aliasUsed: alias.alias, status: "unknown", note: "Alias sem produto válido." };
-  return { productId: alias.productId, offerId: alias.offerId ?? null, packQty: alias.offer?.packQty ?? 1, aliasUsed: alias.alias, status: "resolved" };
+type Line = { rowNumber: number; payload: SalesRow; orderKey: string; row?: ParsedRow; code: string; reason: CodeReason; size?: Size; alias?: Resolved; cost: number | null; todayCost: number | null; field?: string; problem?: string };
+export type OrderState = "ready" | "link" | "invalid" | "duplicated";
+type EvaluatedOrder = { externalOrderId: string; date: string; lines: Line[]; grossCents: number; state: OrderState };
+
+/**
+ * r263 A-1: o mesmo SKU (ou título) aparece em anúncios de tamanhos diferentes; uma ligação só gravaria 1.000 unidades como 100. O tamanho
+ * declarado entra no identificador sempre que o vínculo do código não for daquele tamanho — no mesmo arquivo ou em outro. Troca
+ * `l.code` nas linhas e devolve os vínculos dos códigos finais.
+ */
+async function assignSizedCodes(lines: Line[], client: Client): Promise<Map<string, Resolved>> {
+  const valid = lines.filter((l) => l.row);
+  const sizes = new Map<string, Set<Size>>();
+  for (const l of valid) { l.size = declaredSize(l.row!.variation, l.row!.title); sizes.set(l.code, (sizes.get(l.code) ?? new Set()).add(l.size)); }
+  const known = await resolveCodes([...new Set(valid.flatMap((l) => [l.code, sizedCode(l.code, l.size!)]))], client);
+  for (const l of valid) {
+    const size = l.size!; const sized = sizedCode(l.code, size); const base = known.get(l.code)!;
+    const mixed = sizes.get(l.code)!.size > 1;
+    const split = size === "?" ? true
+      : size === null ? mixed || !!known.get(sized)!.aliasUsed                         // M-5: o que a pessoa confirmou vale em qualquer arquivo
+      : known.get(sized)!.aliasUsed ? true                                            // este tamanho já tem ligação própria
+      : base.state === "resolved" ? base.packQty !== size                             // a ligação do código é de outro tamanho
+      : base.state === "needs-offer" ? false : mixed;
+    if (split) l.code = sized;
+  }
+  return known;
 }
+
+/**
+ * A ÚNICA conta da prévia e da aplicação: lê as linhas como vieram e o banco como está AGORA. Não grava nada.
+ */
+async function evaluate(rawRows: unknown[], channelId: string, client: Client, now = new Date()) {
+  const lines: Line[] = rawRows.map((raw, i) => {
+    const payload = raw as SalesRow;
+    const parsed = salesRowSchema.safeParse(raw);
+    const orderKey = baseOrderId(String(payload?.line ?? ""));
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return { rowNumber: i + 1, payload, orderKey, code: "", reason: null, cost: null, todayCost: null, field: String(issue.path[0] ?? ""), problem: issue.message };
+    }
+    return { rowNumber: i + 1, payload: parsed.data as SalesRow, orderKey, row: parsed.data, cost: null, todayCost: null, ...identifyCode(parsed.data.sku, parsed.data.title) };
+  });
+  const resolved = await assignSizedCodes(lines, client);
+
+  const costs = new Map<string, number | null>();                     // uma consulta por produto e data
+  const costOf = async (productId: string, kind: "simple" | "bundle", date: string | null) => {   // null = hoje
+    const k = `${productId}|${date ?? "hoje"}`;
+    if (!costs.has(k)) costs.set(k, await saleUnitCostAt({ id: productId, kind }, date ? new Date(`${date}T12:00:00-03:00`) : now, client));
+    return costs.get(k)!;
+  };
+  for (const l of lines) {
+    if (!l.row) continue;
+    l.alias = resolved.get(l.code)!;
+    if (l.alias.state !== "resolved") continue;
+    l.cost = await costOf(l.alias.productId!, l.alias.productKind!, l.row.date);
+    if (l.cost === null) l.todayCost = await costOf(l.alias.productId!, l.alias.productKind!, null);
+  }
+
+  const groups = new Map<string, Line[]>();
+  for (const l of lines) if (l.orderKey) groups.set(l.orderKey, [...(groups.get(l.orderKey) ?? []), l]);
+  const refs = new Map([...groups].map(([key, ls]) => [key, [...new Set(ls.flatMap((l) => (l.row?.ref ? [l.row.ref] : [])))]]));
+  const registered = await registeredOrders(refs, channelId, client);
+  const orders: EvaluatedOrder[] = [...groups].map(([externalOrderId, ls]) => ({
+    externalOrderId, lines: ls, date: ls.find((l) => l.row)?.row!.date ?? "",
+    grossCents: ls.reduce((s, l) => s + (l.row && l.alias?.state === "resolved" ? fromDecimal(l.row.unitPrice) * l.row.qty : 0), 0),
+    state: registered.has(externalOrderId) ? "duplicated" : ls.some((l) => !l.row) ? "invalid" : ls.some((l) => l.alias!.state !== "resolved") ? "link" : "ready",
+  }));
+
+  const fingerprint = createHash("sha256").update(JSON.stringify(orders.filter((o) => o.state === "ready")
+    .sort((a, b) => a.externalOrderId.localeCompare(b.externalOrderId))
+    .map((o) => [o.externalOrderId, o.lines.map((l) => [l.row!.date, l.code, l.alias!.productId, l.alias!.offerId, l.alias!.packQty, l.row!.qty, l.row!.unitPrice, l.row!.fee, l.row!.shipping, l.row!.tax, l.cost, l.todayCost])]))).digest("hex");
+
+  const issues: RowIssue[] = lines.map((l): RowIssue => {
+    const base = { rowNumber: l.rowNumber, payload: l.payload };
+    if (!l.row) return { ...base, status: "error", field: l.field, problem: l.problem, suggestion: "Corrija a linha na origem e reimporte." };
+    const a = l.alias!;
+    if (a.state !== "resolved") return { ...base, status: "error", field: "sku", problem: `${a.note} (${NEEDS_REVIEW})`, aliasUsed: a.aliasUsed,
+      suggestion: a.state === "unknown" ? "Cadastre o produto (se ainda não existe) e ligue este código a ele na prévia." : "Confirme o produto e a opção de venda na prévia." };
+    return { ...base, status: l.cost === null ? "warning" : "ok", field: l.cost === null ? "cost" : undefined,
+      problem: l.cost === null ? `Produto sem custo vigente em ${l.row.date} — lucro e margem ficarão indisponíveis (${NEEDS_REVIEW}).` : undefined,
+      suggestion: l.cost === null ? "Cadastre o custo em Custos; a importação segue sem inventar valor." : undefined,
+      aliasUsed: a.aliasUsed, resolvedProductId: a.productId };
+  });
+  const counts: PreviewResult["counts"] = { rows: rawRows.length, ok: issues.filter((i) => i.status === "ok").length, warnings: issues.filter((i) => i.status === "warning").length,
+    errors: issues.filter((i) => i.status === "error").length, ordersNew: orders.filter((o) => o.state === "ready").length,
+    ordersDuplicated: orders.filter((o) => o.state === "duplicated").length, itemsWithoutCost: issues.filter((i) => i.status === "warning").length };
+  // custo das vendas antigas: itens que entrariam sem custo na data mas têm custo hoje; e produtos sem custo nenhum (a prévia diz quais)
+  const readyLines = orders.filter((o) => o.state === "ready").flatMap((o) => o.lines);
+  const oldCostItems = readyLines.filter((l) => l.cost === null && l.todayCost !== null).length;
+  const noCostProducts = [...new Set(readyLines.filter((l) => l.alias?.state === "resolved" && l.cost === null && l.todayCost === null).map((l) => l.alias!.productName!))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { lines, orders, issues, counts, fingerprint, oldCostItems, noCostProducts,
+    summaryOrders: orders.map((o) => ({ externalOrderId: o.externalOrderId, lines: o.lines.length, grossCents: o.grossCents, duplicated: o.state === "duplicated" })) };
+}
+
+/**
+ * Quais vendas já estão no Financeiro. R-163: a planilha numera pelo PACOTE e a API pelo PEDIDO; a mesma venda é reconhecida pelo
+ * número dela, pelo outro número que a origem informou (`ref`) ou pelo que o espelho da API (`marketplace_orders`) sabe.
+ * Venda numerada pelo PACOTE com parte dele já registrada conta como já importada (nunca soma duas vezes). Já dois PEDIDOS do mesmo
+ * pacote são vendas diferentes: o pacote citado só como `ref` não traz os pedidos irmãos.
+ */
+async function registeredOrders(orders: Map<string, string[]>, channelId: string, client: Client): Promise<Set<string>> {
+  const numbers = [...new Set([...orders.keys(), ...[...orders.values()].flat()])];
+  const mirror = await client.marketplaceOrder.findMany({ where: { channelId, OR: [{ externalOrderId: { in: numbers } }, { packId: { in: numbers } }] }, select: { externalOrderId: true, packId: true, channelOrderId: true } });
+  const aliasesOf = new Map([...orders].map(([key, refs]) => {
+    const own = [key, ...refs];
+    const linked = mirror.filter((m) => own.includes(m.externalOrderId) || m.packId === key);
+    return [key, { numbers: [...own, ...linked.flatMap((m) => (m.packId ? [m.externalOrderId, m.packId] : [m.externalOrderId]))], linked: linked.some((m) => m.channelOrderId !== null) }];
+  }));
+  const found = await client.channelOrder.findMany({ where: { channelId, externalOrderId: { in: [...aliasesOf.values()].flatMap((a) => a.numbers) } }, select: { externalOrderId: true } });
+  const inBooks = new Set(found.map((o) => o.externalOrderId));
+  return new Set([...aliasesOf].filter(([, a]) => a.linked || a.numbers.some((n) => inBooks.has(n))).map(([key]) => key));
+}
+
+const rowData = (importId: string, issues: RowIssue[]) => issues.map((r) => ({ importId, rowNumber: r.rowNumber, status: r.status, field: r.field ?? null, problem: r.problem ?? null, suggestion: r.suggestion ?? null, resolvedProductId: r.resolvedProductId ?? null, aliasUsed: r.aliasUsed ?? null, payload: r.payload as never }));
+
+/** Venda que o leitor do relatório deixou de fora (cancelada, devolvida…): só para mostrar na prévia. Nenhum dado do comprador. */
+export type ExcludedSale = { sale: string; date: string; reason: string; group: "cancelada" | "mediacao" | "pendente" | "conta"; title: string; /** pacote: os números dos pedidos */ refs?: string[] };
+type StoredSummary = { counts?: PreviewResult["counts"]; orders?: unknown; fingerprint?: string; excluded?: ExcludedSale[]; created?: unknown; skipped?: unknown };
 
 /**
  * PRÉVIA: valida tudo e grava apenas `imports` + `import_rows` (registro da execução).
  * Nenhum pedido, item, produto, custo ou estoque é criado nesta fase.
  */
-export async function previewMercadoLivreSales(user: SessionUser, fileName: string, rawRows: unknown[]): Promise<PreviewResult> {
+export async function previewMercadoLivreSales(user: SessionUser, fileName: string, rawRows: unknown[], opts: { excluded?: ExcludedSale[] } = {}): Promise<PreviewResult> {
   requirePermission(user, "integrations.write");
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
   const imp = await db.import.create({ data: { kind: "ml_sales", fileName, status: "validating", createdById: user.id } });
+  const ev = await evaluate(rawRows, channel.id, db);
+  await db.importRow.createMany({ data: rowData(imp.id, ev.issues) });
+  const status: "validated" | "failed" = ev.counts.rows === 0 && !opts.excluded?.length ? "failed" : "validated";
+  await db.import.update({ where: { id: imp.id }, data: { status, summary: { counts: ev.counts, orders: ev.summaryOrders, fingerprint: ev.fingerprint, excluded: opts.excluded ?? [] } as never } });
+  await audit({ actorType: "user", actorId: user.id, action: "import.previewed", entityType: "import", entityId: imp.id, after: { kind: "ml_sales", fileName, counts: ev.counts } });
+  return { importId: imp.id, status, counts: ev.counts, orders: ev.summaryOrders, issues: ev.issues };
+}
 
-  const issues: RowIssue[] = [];
-  const grouped = new Map<string, { lines: number; grossCents: number; hasError: boolean }>();
-  let itemsWithoutCost = 0;
+async function openImport(importId: string) {
+  const imp = await db.import.findUnique({ where: { id: importId }, include: { rows: { orderBy: { rowNumber: "asc" } } } });
+  if (!imp) throw new NotFoundError("Importação");
+  if (imp.kind !== "ml_sales") throw new ValidationError("Importação de outro tipo.", "kind");
+  if (imp.status === "applied") throw new ConflictError("Esta importação já foi aplicada.", "status");
+  if (imp.status !== "validated") throw new ConflictError("Gere e valide a prévia antes de aplicar.", "status");
+  return imp;
+}
 
-  for (let i = 0; i < rawRows.length; i++) {
-    const rowNumber = i + 1;
-    const parsed = salesRowSchema.safeParse(rawRows[i]);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      issues.push({ rowNumber, status: "error", field: String(issue.path[0] ?? ""), problem: issue.message, suggestion: "Corrija a linha na origem e reimporte.", payload: rawRows[i] as SalesRow });
-      continue;
+export type CodeGroup = { code: string; reason: CodeReason; sku: string; title: string; /** todos os anúncios (título e variação) deste código */ titles: string[]; size: Size; sizeWarning: string | null; state: CodeState; productId: string | null; productName: string | null; offerId: string | null; offerLabel: string | null; packQty: number; orders: number };
+
+/** A tela da prévia, calculada AGORA (vínculos, custos e vendas já registradas como estão). */
+export async function getSalesPreview(user: SessionUser, importId: string) {
+  requirePermission(user, "integrations.write");
+  const imp = await openImport(importId);
+  const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
+  const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, db);
+  const excluded = (imp.summary as StoredSummary | null)?.excluded ?? [];
+  const groups = new Map<string, CodeGroup & { keys: Set<string> }>();
+  for (const o of ev.orders) {
+    if (o.state === "duplicated") continue;
+    for (const l of o.lines) {
+      if (!l.row) continue;
+      const a = l.alias!;
+      const size = l.size ?? null;
+      const n = (v: number) => v.toLocaleString("pt-BR");
+      const sizeWarning = a.state === "resolved" && typeof size === "number" && size !== a.packQty ? `O anúncio fala em ${n(size)} e a ligação é de ${n(a.packQty)}: confira.`
+        : size === "?" ? "O anúncio fala em mais de um tamanho: escolha a opção certa." : null;
+      const g = groups.get(l.code) ?? { code: l.code, reason: l.reason, sku: l.row.sku, title: l.row.title ?? "", titles: [], size, sizeWarning, state: a.state, productId: a.productId,
+        productName: a.productName ?? null, offerId: a.offerId, offerLabel: a.offerLabel ?? null, packQty: a.packQty, orders: 0, keys: new Set<string>() };
+      const ad = [l.row.title, l.row.variation].filter(Boolean).join(" — ");
+      if (ad && !g.titles.includes(ad)) g.titles.push(ad);
+      g.keys.add(o.externalOrderId); groups.set(l.code, g);
     }
-    const row = parsed.data;
-    const orderId = baseOrderId(row.line);
-    const resolved = await resolveExternalSku(row.sku);
-    const grossCents = fromDecimal(row.unitPrice) * row.qty;
-
-    if (resolved.status !== "resolved") {
-      issues.push({ rowNumber, status: "error", field: "sku", problem: `${resolved.note} (${NEEDS_REVIEW})`,
-        suggestion: resolved.status === "ambiguous" ? "Confirme o alias em Produtos → Aliases antes de importar." : "Cadastre o produto e um alias para este identificador.",
-        aliasUsed: resolved.aliasUsed, payload: row });
-      const g = grouped.get(orderId) ?? { lines: 0, grossCents: 0, hasError: false };
-      grouped.set(orderId, { lines: g.lines + 1, grossCents: g.grossCents, hasError: true });
-      continue;
-    }
-
-    const custo = await importedUnitCostAt(resolved.productId!, new Date(`${row.date}T12:00:00-03:00`));
-    if (custo === null) itemsWithoutCost += 1;
-    const g = grouped.get(orderId) ?? { lines: 0, grossCents: 0, hasError: false };
-    grouped.set(orderId, { lines: g.lines + 1, grossCents: g.grossCents + grossCents, hasError: g.hasError });
-    issues.push({ rowNumber, status: custo === null ? "warning" : "ok", field: custo === null ? "cost" : undefined,
-      problem: custo === null ? `Produto sem custo vigente em ${row.date} — lucro e margem ficarão indisponíveis (${NEEDS_REVIEW}).` : undefined,
-      suggestion: custo === null ? "Cadastre o custo em Custos; a importação segue sem inventar valor." : undefined,
-      aliasUsed: resolved.aliasUsed, resolvedProductId: resolved.productId, payload: row });
   }
+  // r263 M-2: venda importada e depois devolvida continua no lucro. Só AVISA: nada é apagado sozinho.
+  const returned = new Map(excluded.filter((x) => x.group === "cancelada").map((x) => [x.sale, x.refs ?? []]));
+  const returnedInBooks = returned.size ? [...await registeredOrders(returned, channel.id, db)].sort() : [];
+  const of = (s: OrderState) => ev.orders.filter((o) => o.state === s).length;
+  return {
+    fingerprint: ev.fingerprint,
+    counts: { ready: of("ready"), needsLink: of("link"), invalid: of("invalid"), duplicated: of("duplicated"), excluded: excluded.length, oldCostItems: ev.oldCostItems },
+    noCostProducts: ev.noCostProducts,
+    returnedInBooks,
+    groups: [...groups.values()].map(({ keys, ...g }) => ({ ...g, orders: keys.size }))
+      .sort((a, b) => Number(a.state === "resolved") - Number(b.state === "resolved") || b.orders - a.orders),
+    invalid: ev.issues.filter((i) => i.status === "error" && i.field !== "sku"),
+    excluded,
+  };
+}
 
-  const existentes = await db.channelOrder.findMany({ where: { channelId: channel.id, externalOrderId: { in: [...grouped.keys()] } }, select: { externalOrderId: true } });
-  const jaImportados = new Set(existentes.map((o) => o.externalOrderId));
-  const orders = [...grouped.entries()].map(([externalOrderId, g]) => ({ externalOrderId, lines: g.lines, grossCents: g.grossCents, duplicated: jaImportados.has(externalOrderId) }));
+/** Produtos e opções que o "Confirmar" da prévia oferece (a escolha é sempre humana: nada é sugerido por título parecido). */
+export async function listLinkableProducts(user: SessionUser) {
+  requirePermission(user, "integrations.write");
+  return db.product.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true,
+    offers: { select: { id: true, label: true, packQty: true, isActive: true }, orderBy: [{ sortOrder: "asc" }, { packQty: "asc" }] } } });
+}
 
-  await db.importRow.createMany({ data: issues.map((r) => ({ importId: imp.id, rowNumber: r.rowNumber, status: r.status, field: r.field ?? null, problem: r.problem ?? null, suggestion: r.suggestion ?? null, resolvedProductId: r.resolvedProductId ?? null, aliasUsed: r.aliasUsed ?? null, payload: r.payload as never })) });
+const linkSchema = z.object({ code: z.string().trim().min(1).max(CODE_MAX, "Código longo demais para ligar (máximo 200 letras)."), productId: z.string().uuid("Escolha o produto."), offerId: z.string().uuid().nullable() });
 
-  const counts = { rows: rawRows.length, ok: issues.filter((i) => i.status === "ok").length, warnings: issues.filter((i) => i.status === "warning").length,
-    errors: issues.filter((i) => i.status === "error").length, ordersNew: orders.filter((o) => !o.duplicated && !grouped.get(o.externalOrderId)!.hasError).length,
-    ordersDuplicated: orders.filter((o) => o.duplicated).length, itemsWithoutCost };
-  const status: "validated" | "failed" = counts.rows === 0 ? "failed" : "validated";
-  await db.import.update({ where: { id: imp.id }, data: { status, summary: { counts, orders } as never } });
-  await audit({ actorType: "user", actorId: user.id, action: "import.previewed", entityType: "import", entityId: imp.id, after: { kind: "ml_sales", fileName, counts } });
-  return { importId: imp.id, status, counts, orders, issues };
+/**
+ * "Confirmar" da prévia: liga o identificador ao produto E à opção de venda, por escolha humana. Só mexe em `product_aliases` —
+ * nunca em custo, preço ou estoque. Vendas já importadas não mudam.
+ */
+export async function linkSalesCode(user: SessionUser, importId: string, raw: unknown) {
+  requirePermission(user, "integrations.write");
+  requirePermission(user, "products.write");
+  const input = linkSchema.safeParse(raw);
+  if (!input.success) throw new ValidationError(input.error.issues[0].message, String(input.error.issues[0].path[0] ?? ""));
+  const { code, productId, offerId } = input.data;
+  const imp = await openImport(importId);
+  const product = await db.product.findFirst({ where: { id: productId, deletedAt: null }, select: { id: true, offers: { select: { id: true, packQty: true } } } });
+  if (!product) throw new NotFoundError("Produto");
+  if (product.offers.length ? !product.offers.some((o) => o.id === offerId) : offerId !== null) throw new ValidationError("Escolha a opção de venda deste produto.", "offerId");
+  const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
+  const chosen = product.offers.find((o) => o.id === offerId)?.packQty ?? 1;
+  const lines = (await evaluate(imp.rows.map((r) => r.payload), channel.id, db)).lines.filter((l) => l.code === code);
+  if (!lines.length) throw new ValidationError("Esse código não é desta prévia.", "code");
+  // a pessoa confirmou um tamanho diferente do anúncio: guarda também "código · N un", senão a próxima importação perguntaria de novo
+  const size = lines[0].size;
+  const codes = typeof size === "number" && size !== chosen && lines.every((l) => l.size === size) && !code.endsWith(` · ${size} un`) ? [code, sizedCode(code, size)] : [code];
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`alias:${code}`}))::text AS locked`;   // clique duplo: o 2º espera e regrava o mesmo
+    // B-4: a linha da importação fica presa e é RELIDA: aplicar em outra aba não tem o resultado apagado por esta ligação
+    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
+    const current = await tx.import.findUniqueOrThrow({ where: { id: importId }, select: { status: true, summary: true } });
+    if (current.status !== "validated") throw new ConflictError("Esta importação já foi aplicada.", "status");
+    const before = await tx.productAlias.findUnique({ where: { alias: code } });
+    const data = { productId, offerId, status: "resolved" as const, candidateProductIds: [] };
+    for (const alias of codes) await tx.productAlias.upsert({ where: { alias }, update: data, create: { alias, source: "mercado_livre", ...data } });
+    await audit({ actorType: "user", actorId: user.id, action: before ? "product.alias.confirmed" : "product.alias.added", entityType: "product", entityId: productId,
+      before: before ?? undefined, after: { alias: code, aliases: codes, offerId, importId } }, tx);
+    // a foto guardada da prévia acompanha a escolha (contagens da lista de execuções e a comparação de quem aplica sem a tela)
+    const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, tx);
+    await tx.import.update({ where: { id: importId }, data: { summary: { ...((current.summary ?? {}) as StoredSummary), counts: ev.counts, orders: ev.summaryOrders, fingerprint: ev.fingerprint } as never } });
+  }, { timeout: 30_000 });
 }
 
 export type ApplyResult = { importId: string; created: { channelOrders: string[]; items: number }; skipped: { duplicated: string[]; withErrors: string[] }; counts: PreviewResult["counts"] };
 
 /**
- * APLICAÇÃO: só depois da prévia. Cria `channel_orders` + `channel_order_items` em UMA transação.
- * Pedido já existente é pulado (idempotência); pedido com qualquer linha inválida é pulado inteiro
+ * APLICAÇÃO: só depois da prévia. Cria `channel_orders` + `channel_order_items` em UMA transação, recalculando TUDO do banco.
+ * `seen` = a impressão digital da prévia que o dono viu (sem ela, vale a da geração da prévia): mudou → nada é gravado.
+ * `oldCost: "today"` (escolha do dono na prévia): item sem custo na data da venda usa o custo de HOJE, marcado como estimado; sem a
+ * escolha, fica NULL (desconhecido). Nenhuma vigência de custo é criada ou alterada.
+ * Pedido já existente é pulado (idempotência); pedido com qualquer linha sem vínculo ou inválida é pulado inteiro
  * (nunca meio pedido). Nada de produto, custo, estoque ou anúncio é criado aqui.
  */
-export async function applyMercadoLivreSales(user: SessionUser, importId: string): Promise<ApplyResult> {
+export async function applyMercadoLivreSales(user: SessionUser, importId: string, opts: { seen?: string; oldCost?: "today" | "none" } = {}): Promise<ApplyResult> {
   requirePermission(user, "integrations.write");
-  const imp = await db.import.findUnique({ where: { id: importId }, include: { rows: true } });
-  if (!imp) throw new NotFoundError("Importação");
-  if (imp.kind !== "ml_sales") throw new ValidationError("Importação de outro tipo.", "kind");
-  if (imp.status === "applied") throw new ConflictError("Esta importação já foi aplicada.", "status");
-  if (imp.status !== "validated") throw new ConflictError("Gere e valide a prévia antes de aplicar.", "status");
-
+  await openImport(importId);
   const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
-  const summary = imp.summary as { counts: PreviewResult["counts"]; orders: { externalOrderId: string; duplicated: boolean }[] } | null;
-
-  // agrupa as linhas válidas por pedido base; pedido com linha de erro é descartado inteiro
-  const byOrder = new Map<string, { rows: { row: SalesRow; productId: string; aliasUsed: string | null }[]; blocked: boolean }>();
-  for (const r of imp.rows) {
-    const payload = r.payload as SalesRow;
-    const orderId = baseOrderId(String(payload.line ?? ""));
-    if (!orderId) continue;
-    const entry = byOrder.get(orderId) ?? { rows: [], blocked: false };
-    if (r.status === "error") entry.blocked = true;
-    else entry.rows.push({ row: payload, productId: r.resolvedProductId!, aliasUsed: r.aliasUsed });
-    byOrder.set(orderId, entry);
-  }
-
-  const existentes = new Set((await db.channelOrder.findMany({ where: { channelId: channel.id, externalOrderId: { in: [...byOrder.keys()] } }, select: { externalOrderId: true } })).map((o) => o.externalOrderId));
   const created: string[] = []; const duplicated: string[] = []; const withErrors: string[] = []; let itemsCreated = 0;
+  let counts!: PreviewResult["counts"]; let estimatedItems = 0;
 
   await db.$transaction(async (tx) => {
-    // R-144 (4): dois "Aplicar" ao mesmo tempo — o 2º espera aqui e vê "aplicada" (antes caía no índice único, com erro de banco)
-    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${imp.id}::uuid FOR UPDATE`;
-    const now = await tx.import.findUniqueOrThrow({ where: { id: imp.id }, select: { status: true } });
-    if (now.status === "applied") throw new ConflictError("Esta importação já foi aplicada.", "status");
-    if (now.status !== "validated") throw new ConflictError("Gere e valide a prévia antes de aplicar.", "status");
-    for (const [externalOrderId, entry] of byOrder) {
-      if (entry.blocked) { withErrors.push(externalOrderId); continue; }
-      if (existentes.has(externalOrderId)) { duplicated.push(externalOrderId); continue; }
-      if (entry.rows.length === 0) continue;
-      const orderedAt = new Date(`${entry.rows[0].row.date}T12:00:00-03:00`);
-      const items = [];
-      for (const { row, productId } of entry.rows) {
-        const alias = row.sku.trim();
-        const resolved = await resolveExternalSku(alias);
-        const packQty = resolved.packQty;
-        const unitPriceCents = fromDecimal(row.unitPrice);
-        items.push({
-          productId, offerId: resolved.offerId, externalSku: alias,
-          externalLineRef: String(row.line).match(/-[A-Za-z]$/)?.[0] ?? null,
-          quantity: Number(row.qty), baseUnits: Number(row.qty) * packQty,
-          unitPriceCents, marketplaceFeeCents: fromDecimal(row.fee ?? 0),
-          shippingCostCents: fromDecimal(row.shipping ?? 0),   // pode ser negativo
-          taxCents: fromDecimal(row.tax ?? 0),
-          unitCostSnapshotCents: await importedUnitCostAt(productId, orderedAt, tx), // NULL quando não há custo: nunca zero
-        });
-      }
-      const order = await tx.channelOrder.create({ data: {
-        channelId: channel.id, externalOrderId, orderedAt, importedFrom: "spreadsheet", importId: imp.id,
+    // uma aplicação de vendas por vez (duas prévias do mesmo arquivo; números diferentes da mesma venda não têm índice único)
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('ml-sales-import'))::text AS locked`;
+    // R-144 (4): dois "Aplicar" ao mesmo tempo — o 2º espera aqui e vê "aplicada"
+    await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
+    const imp = await tx.import.findUniqueOrThrow({ where: { id: importId }, include: { rows: { orderBy: { rowNumber: "asc" } } } });
+    if (imp.status === "applied") throw new ConflictError("Esta importação já foi aplicada.", "status");
+    if (imp.status !== "validated") throw new ConflictError("Gere e valide a prévia antes de aplicar.", "status");
+    const summary = (imp.summary ?? {}) as StoredSummary;
+    const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, tx);
+    const seen = opts.seen ?? summary.fingerprint;
+    if (seen && seen !== ev.fingerprint) throw new ConflictError("A prévia mudou desde que você a viu (produto ligado, custo ou venda já registrada). Confira de novo e importe.", "preview");
+    counts = ev.counts;
+    for (const o of ev.orders) {
+      if (o.state === "duplicated") { duplicated.push(o.externalOrderId); continue; }
+      if (o.state !== "ready") { withErrors.push(o.externalOrderId); continue; }
+      const items = o.lines.map((l) => ({
+        productId: l.alias!.productId, offerId: l.alias!.offerId, externalSku: l.code,
+        externalLineRef: String(l.row!.line).match(/-[A-Za-z]$/)?.[0] ?? null,
+        quantity: l.row!.qty, baseUnits: l.row!.qty * l.alias!.packQty,
+        unitPriceCents: fromDecimal(l.row!.unitPrice), marketplaceFeeCents: fromDecimal(l.row!.fee ?? 0),
+        shippingCostCents: fromDecimal(l.row!.shipping ?? 0),   // pode ser negativo
+        taxCents: fromDecimal(l.row!.tax ?? 0),
+        unitCostSnapshotCents: l.cost ?? (opts.oldCost === "today" ? l.todayCost : null),   // NULL quando não há custo: nunca zero
+        costEstimated: l.cost === null && opts.oldCost === "today" && l.todayCost !== null,
+      }));
+      estimatedItems += items.filter((i) => i.costEstimated).length;
+      await tx.channelOrder.create({ data: {
+        channelId: channel.id, externalOrderId: o.externalOrderId, orderedAt: new Date(`${o.date}T12:00:00-03:00`), importedFrom: "spreadsheet", importId,
         grossCents: items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0),
         items: { create: items },
       } });
-      created.push(order.externalOrderId); itemsCreated += items.length;
+      created.push(o.externalOrderId); itemsCreated += items.length;
     }
+    await tx.importRow.deleteMany({ where: { importId } });
+    await tx.importRow.createMany({ data: rowData(importId, ev.issues) });
+    await tx.import.update({ where: { id: importId }, data: { status: "applied", appliedAt: new Date(),
+      summary: { ...summary, counts: ev.counts, created: { channelOrders: created, items: itemsCreated }, skipped: { duplicated, withErrors } } as never } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 60_000 });
 
-    await tx.import.update({ where: { id: imp.id }, data: { status: "applied", appliedAt: new Date(),
-      summary: { ...(summary ?? {}), created: { channelOrders: created, items: itemsCreated }, skipped: { duplicated, withErrors } } as never } });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 30_000 });
-
-  await audit({ actorType: "user", actorId: user.id, action: "import.applied", entityType: "import", entityId: imp.id,
-    after: { kind: "ml_sales", created: created.length, items: itemsCreated, duplicated: duplicated.length, withErrors: withErrors.length } });
-  return { importId: imp.id, created: { channelOrders: created, items: itemsCreated }, skipped: { duplicated, withErrors }, counts: summary?.counts ?? { rows: 0, ok: 0, warnings: 0, errors: 0, ordersNew: 0, ordersDuplicated: 0, itemsWithoutCost: 0 } };
+  await audit({ actorType: "user", actorId: user.id, action: "import.applied", entityType: "import", entityId: importId,
+    after: { kind: "ml_sales", created: created.length, items: itemsCreated, duplicated: duplicated.length, withErrors: withErrors.length, estimatedCostItems: estimatedItems } });
+  return { importId, created: { channelOrders: created, items: itemsCreated }, skipped: { duplicated, withErrors }, counts };
 }
 
 /** Desfaz uma importação aplicada, desde que nada posterior dependa dos pedidos criados. */
@@ -263,6 +441,6 @@ export function parseSalesCsv(content: string): SalesRow[] {
     header.forEach((h, i) => { row[h] = cells[i] ?? ""; });
     return { date: row.date, line: row.line, sku: row.sku, qty: Number(row.qty), unitPrice: csvMoney(row.unitPrice),
       fee: csvMoney(row.fee || "0"), shipping: csvMoney(row.shipping || "0"),
-      tax: row.tax ? csvMoney(row.tax) : 0 } as SalesRow;
+      tax: row.tax ? csvMoney(row.tax) : 0, title: row.title || undefined, variation: row.variation || undefined, ref: row.ref || undefined } as SalesRow;
   });
 }

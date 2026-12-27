@@ -1586,6 +1586,8 @@ model ChannelOrderItem {
   shippingCostCents     Int           @default(0) @map("shipping_cost_cents")
   taxCents              Int           @default(0) @map("tax_cents")
   unitCostSnapshotCents Int?          @map("unit_cost_snapshot_cents")
+  /// R-229: custo de HOJE usado numa venda anterior ao primeiro custo (decisão do dono na importação): o relatório diz "estimado"
+  costEstimated         Boolean       @default(false) @map("cost_estimated")
   channelOrder          ChannelOrder  @relation(fields: [channelOrderId], references: [id], onDelete: Cascade)
   product               Product?      @relation(fields: [productId], references: [id], onDelete: Restrict)
   offer                 ProductOffer? @relation(fields: [offerId], references: [id], onDelete: Restrict)

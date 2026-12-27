@@ -158,6 +158,7 @@ export async function previewOrdersFromApi(user: SessionUser, since: Date, opts:
             // o sufixo -A/-B preserva a linha dentro do mesmo pedido, como no formato histórico
             line: o.items.length > 1 ? `${o.externalOrderId}-${String.fromCharCode(65 + idx)}` : o.externalOrderId,
             sku: item.sku ?? item.externalItemId,     // sem SKU do vendedor, usa o id do anúncio: resolução fica para o alias
+            ref: o.packId ?? undefined,               // R-163: a planilha numera esta venda pelo pacote
             qty: item.quantity, unitPrice: item.unitPriceCents / 100,
             fee: item.feeCents / 100, shipping: item.shippingCents / 100,  // pode ser negativo
           });

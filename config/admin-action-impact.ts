@@ -159,6 +159,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "atendimento/staffConversationAction": ["support.staff_message"],
   // ---------------------------------------------------------------- importação, integração, busca, atenção e IA
   "importacao/previewAction": PREVIA,
+  "importacao/linkAction": ["import.link"],
   "importacao/applyAction": ["import.apply"],
   "importacao/rollbackAction": ["import.rollback"],
   "produtos/planilha/previewCatalogAction": PREVIA,
