@@ -123,4 +123,33 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
     expect(await status(page, `/guias/${next}`)).toBe(404);
     expect(await status(page, `/guias/${v.guide}`)).toBe(404);
   });
+
+  test("criar, ordenar, arquivar e recuperar", async ({ page }) => {
+    await staffLogin(page, E2E_STAFF.admin);
+    await page.goto("/admin/guias");
+    await page.getByRole("button", { name: "Novo guia" }).click();
+    await expect(page).toHaveURL(/\/admin\/guias\/(?!textos)[^/]+$/);
+    const title = `Guia de teste ${v.name}`;
+    await page.getByLabel("Título da página").fill(title);
+    // sair com mudança não salva pergunta antes; recusar mantém o que foi digitado
+    page.once("dialog", (d) => void d.dismiss());
+    await page.getByRole("link", { name: "Guias", exact: true }).first().click();
+    await expect(page.getByLabel("Título da página")).toHaveValue(title);
+    await page.getByRole("button", { name: "Salvar rascunho" }).last().click();
+    await expect(page.getByText("Rascunho salvo. A loja não mudou.")).toBeVisible();
+
+    await page.goto("/admin/guias");
+    const titles = page.locator("main li h2");
+    await expect(titles.last()).toHaveText(title);
+    await page.getByRole("button", { name: `Subir: ${title}` }).click();
+    await expect(page.getByText("Ordem salva.")).toBeVisible();
+    await expect(titles.last()).not.toHaveText(title);
+
+    await page.getByRole("region", { name: title }).getByRole("button", { name: "Arquivar" }).click();
+    await expect(page.getByText("Guia arquivado.")).toBeVisible();
+    await expect(page.getByRole("region", { name: title })).toHaveCount(0);
+    await page.getByRole("link", { name: /^Arquivados/ }).click();
+    await page.getByRole("region", { name: title }).getByRole("button", { name: "Recuperar" }).click();
+    await expect(page.getByText("Guia recuperado como rascunho.")).toBeVisible();
+  });
 });

@@ -335,3 +335,4 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 27/12, Arq 56: R-229, importação de vendas do ML pelo Excel (migration `20261227120000_ml_import_cost_estimated`); PR em rascunho, sem merge; o PR também corrige o R-163 (vale quando for mesclado).
 - 27/12, Arq 56: correções da revisão r263 no #263 — ligação por tamanho de pacote, teto no leitor do Excel, aviso de devolvidas, marca "estimado" nas demais telas, volta ensaiada.
 - 27/12, Arq 43: R-228, página Manutenção mais curta no celular (ordem nova, blocos recolhidos só no celular, "Antes e depois" com o cartão pequeno), mais B-1/B-2/B-3/N-1/N-3/N-5 da r262; em rascunho, sem migration, sem merge.
+- 27/12, Arq 56: PR B da R-224 (tela "Guias" do painel) em rascunho, partindo de `bf66f389` e com a `main` `faf59139` (#264) trazida antes do push; sem migration.

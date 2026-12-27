@@ -25,7 +25,7 @@ Cada linha do menu abre a primeira tela que a pessoa pode ver; as outras telas d
 | Promoções | Campanhas · Cupons · Parceiros |
 | Clientes | Lista de clientes · Privacidade (LGPD) |
 | Relatórios | Faturamento e lucro · Por canal · Funil de compra · Comparar produtos · Buscas na loja · Insights |
-| Páginas do site | Projetos · Pacotes de manutenção · Políticas |
+| Páginas do site | Projetos · Pacotes de manutenção · Políticas · Guias *(27/12, R-224; só Administrador)* |
 | Configurações | Dados da empresa · Frete · Usuários e acessos · Integrações · Importar vendas do ML · Status da loja |
 
 Nomes que mudaram: Operação de hoje → **Despachar hoje**; Pós-venda → **Cancelamentos e devoluções**; Atendimento (tela do

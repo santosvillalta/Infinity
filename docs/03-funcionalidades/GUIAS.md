@@ -2,7 +2,8 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-**Situação em 22/12/2026:** nada no ar. O **PR A** (base e páginas) está em rascunho; o PR B (painel) não começou. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
+**Situação em 27/12/2026:** nada publicado na loja. O **PR A** (base e páginas) está na `main` (#261); o **PR B** (tela "Guias" do painel) está em PR em rascunho,
+sem migration, esperando revisão independente e de segurança. O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
 WhatsApp do guia 2 ("sim, aprovo o menu novo e a tela Guias", resposta à coordenação). Com o menu novo do painel, a tela fica em
 *Páginas do site › Guias* (onde o plano abaixo diz *Loja e empresa › Guias*). As imagens citadas ficam no portfólio da coordenação, fora do repositório.
 As perguntas 1 a 7 do fim continuam sem resposta: viram a conferência "Confira antes de publicar".
@@ -152,13 +153,24 @@ produto e políticas não mudam.
 | Rascunho estragado no banco | A tela avisa e não deixa gravar por cima |
 | Sair com mudança não salva | Aviso do navegador e confirmação nos links do painel |
 
-**Riscos aceitos e limites.** Apertar a validação no futuro pode tirar do ar um guia já publicado (o guia inválido some da loja): mudança de
+**Riscos aceitos e limites.** A resposta da conferência **não zera** quando o texto muda depois: quem pode mudar o texto é o mesmo Administrador que respondeu, e a auditoria guarda as duas coisas. Apertar a validação no futuro pode tirar do ar um guia já publicado (o guia inválido some da loja): mudança de
 limite precisa conferir o que está publicado. O `.down.sql` do PR A **não apaga** `guides.texts` em `settings`. A resposta "sim" continua
 valendo se o dono mudar o texto depois; a tela mostra quando foi respondida.
 
 **Volta.** Só código: `infinity-atualizar <commit anterior>` (sem migration). A tela some; o que foi publicado **continua no ar** e é lido pelo
 código do PR A, que ignora os campos novos. Para tirar um guia do ar sem a tela, antes de voltar: usar "Tirar do ar". O "mostrar na
 Manutenção" desmarcado volta a valer como marcado.
+
+### Como a tela ficou (PR B, 27/12/2026)
+
+- Lista, editor, prévia e Textos como no desenho aprovado. Diferenças, todas de propósito:
+  - A conferência tem os botões **"Sim, está certo"** e **"Não, vou mudar o texto"** no lugar de uma caixa de marcar (exigência da revisão r261:
+    marcar não é dizer sim). Nos itens com frase opcional a tela explica que "Sim" vale para o texto como está.
+  - Em "Textos que levam aos guias" cada categoria tem **Frase** e **Texto do link** (a loja desenha os dois separados desde o PR A).
+  - Publicar, tirar do ar, salvar textos e salvar rascunho mostram o quadro "como desfazer", regra da casa para toda ação do painel
+    (o do rascunho vem recolhido).
+  - Os contadores de caracteres aparecem em todos os campos de texto.
+- Telas provadas no 390 e no 1366 por `tests/e2e/guias-painel.spec.ts`; regras do servidor por `tests/db/r224-guias-painel.test.ts`.
 
 ## Textos propostos
 
