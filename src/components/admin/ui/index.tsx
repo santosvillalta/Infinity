@@ -151,10 +151,11 @@ const feedbackTone: Record<"success" | "error" | "warning" | "info", { cls: stri
   warning: { cls: "border-ad-warning/25 bg-ad-warning-bg text-ad-warning", prefix: "Atenção:" },
   info: { cls: "border-ad-line bg-ad-subtle text-ad-ink-2", prefix: "" },
 };
-export function Feedback({ kind, children, className }: { kind: "success" | "error" | "warning" | "info"; children: React.ReactNode; className?: string }) {
+/** `quiet`: cópia visível do mesmo aviso, sem ser anunciada de novo pelo leitor de tela. */
+export function Feedback({ kind, children, className, quiet }: { kind: "success" | "error" | "warning" | "info"; children: React.ReactNode; className?: string; quiet?: boolean }) {
   const t = feedbackTone[kind];
   return (
-    <div role={kind === "error" ? "alert" : "status"} className={cn("mb-4 flex flex-wrap gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5 text-sm", t.cls, className)}>
+    <div role={quiet ? undefined : kind === "error" ? "alert" : "status"} className={cn("mb-4 flex flex-wrap gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5 text-sm", t.cls, className)}>
       {t.prefix && <span className="font-medium">{t.prefix}</span>}
       <div>{children}</div>
     </div>

@@ -4,6 +4,13 @@
  */
 export const GUIDE_TEXTS_SETTING = "guides.texts";
 
+/** Limites do guia (uma fonte só: validação e editor). Apertar um limite tira do ar o guia publicado que passar dele. */
+export const guideLimits = {
+  guides: 50, slug: 80, crumb: 40, title: 90, cardSummary: 200, seoTitle: 60, seoDescription: 155, answer: 500, blocks: 40,
+  heading: 120, paragraph: 1200, item: 500, items: 20, tableHead: 60, tableCell: 300, columns: 6, rows: 15,
+  noticeText: 500, noticeItems: 10, buttonLabel: 60, links: 12, caption: 160, figureLabel: 20, checks: 10,
+} as const;
+
 export const GUIDE_IDS = {
   faixa: "00000000-0000-4000-8000-0000000000a1",
   ci: "00000000-0000-4000-8000-0000000000a2",

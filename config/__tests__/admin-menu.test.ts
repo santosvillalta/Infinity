@@ -18,7 +18,7 @@ const ENTRADAS: [string, [string, string][]][] = [
   ["Promoções", [["/admin/promocoes", "Campanhas"], ["/admin/cupons", "Cupons"], ["/admin/parceiros", "Parceiros"]]],
   ["Clientes", [["/admin/clientes", "Lista de clientes"], ["/admin/privacidade", "Privacidade (LGPD)"]]],
   ["Relatórios", [["/admin/financeiro", "Faturamento e lucro"], ["/admin/canais", "Por canal"], ["/admin/analytics", "Funil de compra"], ["/admin/analytics/produtos", "Comparar produtos"], ["/admin/busca", "Buscas na loja"], ["/admin/insights", "Insights"]]],
-  ["Páginas do site", [["/admin/trabalhos", "Projetos"], ["/admin/pacotes", "Pacotes de manutenção"], ["/admin/politicas", "Políticas"]]],
+  ["Páginas do site", [["/admin/trabalhos", "Projetos"], ["/admin/pacotes", "Pacotes de manutenção"], ["/admin/politicas", "Políticas"], ["/admin/guias", "Guias"]]],
   ["Configurações", [["/admin/empresa", "Dados da empresa"], ["/admin/frete", "Frete"], ["/admin/usuarios", "Usuários e acessos"], ["/admin/integracoes", "Integrações"], ["/admin/importacao", "Importar vendas do ML"], ["/admin/status", "Status da loja"]]],
 ];
 
@@ -29,7 +29,7 @@ const PERMISSAO_ANTES: Record<string, string | null> = {
   "/admin/categorias": "products.read", "/admin/precos": "products.write", "/admin/promocoes": "products.write", "/admin/estoque": "inventory.write",
   "/admin/frete": "settings.write", "/admin/financeiro": "finance.read", "/admin/custos": "costs.read", "/admin/insights": "finance.read", "/admin/busca": "finance.read",
   "/admin/analytics": "finance.read", "/admin/analytics/produtos": "finance.read", "/admin/canais": "finance.read", "/admin/importacao": "integrations.write",
-  "/admin/integracoes": "integrations.write", "/admin/status": "settings.write", "/admin/empresa": "settings.write", "/admin/politicas": "settings.write",
+  "/admin/integracoes": "integrations.write", "/admin/status": "settings.write", "/admin/empresa": "settings.write", "/admin/politicas": "settings.write", "/admin/guias": "settings.write",
   "/admin/usuarios": "users.write", "/admin/trabalhos": "portfolio.write", "/admin/perguntas": "product_feedback.moderate",
   "/admin/avaliacoes": "product_feedback.moderate", "/admin/pacotes": "settings.write", "/admin/cupons": "coupons.write",
   "/admin/parceiros": "coupons.write", "/admin/privacidade": "privacy.manage",
@@ -37,14 +37,14 @@ const PERMISSAO_ANTES: Record<string, string | null> = {
 
 /** As telas que cada papel via no menu ANTES (anotadas com o código da `main` antes da mudança). */
 const TELAS_POR_PAPEL_ANTES: Record<string, string[]> = {
-  admin: ["/admin", "/admin/analytics", "/admin/analytics/produtos", "/admin/atencao", "/admin/atendimento", "/admin/avaliacoes", "/admin/busca", "/admin/canais", "/admin/categorias", "/admin/clientes", "/admin/cupons", "/admin/custos", "/admin/empresa", "/admin/estoque", "/admin/financeiro", "/admin/frete", "/admin/importacao", "/admin/insights", "/admin/integracoes", "/admin/operacao", "/admin/orcamentos", "/admin/pacotes", "/admin/parceiros", "/admin/pedidos", "/admin/perguntas", "/admin/politicas", "/admin/pos-venda", "/admin/precos", "/admin/privacidade", "/admin/produtos", "/admin/promocoes", "/admin/status", "/admin/trabalhos", "/admin/usuarios"],
+  admin: ["/admin", "/admin/analytics", "/admin/analytics/produtos", "/admin/atencao", "/admin/atendimento", "/admin/avaliacoes", "/admin/busca", "/admin/canais", "/admin/categorias", "/admin/clientes", "/admin/cupons", "/admin/custos", "/admin/empresa", "/admin/estoque", "/admin/financeiro", "/admin/frete", "/admin/guias", "/admin/importacao", "/admin/insights", "/admin/integracoes", "/admin/operacao", "/admin/orcamentos", "/admin/pacotes", "/admin/parceiros", "/admin/pedidos", "/admin/perguntas", "/admin/politicas", "/admin/pos-venda", "/admin/precos", "/admin/privacidade", "/admin/produtos", "/admin/promocoes", "/admin/status", "/admin/trabalhos", "/admin/usuarios"],
   financeiro: ["/admin", "/admin/analytics", "/admin/analytics/produtos", "/admin/atencao", "/admin/busca", "/admin/canais", "/admin/custos", "/admin/financeiro", "/admin/insights", "/admin/operacao", "/admin/pedidos", "/admin/pos-venda"],
   estoque: ["/admin", "/admin/categorias", "/admin/custos", "/admin/estoque", "/admin/precos", "/admin/produtos", "/admin/promocoes"],
   atendimento: ["/admin", "/admin/atendimento", "/admin/avaliacoes", "/admin/operacao", "/admin/orcamentos", "/admin/pedidos", "/admin/perguntas", "/admin/pos-venda"],
 };
 
 /** O mapa de rotas (middleware) como estava: reorganizar o menu não toca nele. */
-const ROTAS_ANTES = "/admin/produtos:products.read /admin/categorias:products.read /admin/marcas:products.read /admin/precos:products.write /admin/promocoes:products.write /admin/cupons:coupons.write /admin/parceiros:coupons.write /admin/estoque:inventory.write /admin/custos:costs.read /admin/pedidos:orders.read /admin/operacao:orders.read /admin/pos-venda:orders.read /admin/atendimento:support.read /admin/perguntas:product_feedback.moderate /admin/avaliacoes:product_feedback.moderate /admin/privacidade:privacy.manage /admin/indicadores:finance.read /admin/analytics:finance.read /admin/insights:finance.read /admin/busca:finance.read /admin/atencao:finance.read /admin/canais:finance.read /admin/orcamentos:quotes.write /admin/financeiro:finance.read /admin/frete:settings.write /admin/status:settings.write /admin/importacao:integrations.write /admin/integracoes:integrations.write /admin/clientes:customers.overview /admin/empresa:settings.write /admin/politicas:settings.write /admin/trabalhos:portfolio.write /admin/pacotes:settings.write /admin/usuarios:users.write";
+const ROTAS_ANTES = "/admin/produtos:products.read /admin/categorias:products.read /admin/marcas:products.read /admin/precos:products.write /admin/promocoes:products.write /admin/cupons:coupons.write /admin/parceiros:coupons.write /admin/estoque:inventory.write /admin/custos:costs.read /admin/pedidos:orders.read /admin/operacao:orders.read /admin/pos-venda:orders.read /admin/atendimento:support.read /admin/perguntas:product_feedback.moderate /admin/avaliacoes:product_feedback.moderate /admin/privacidade:privacy.manage /admin/indicadores:finance.read /admin/analytics:finance.read /admin/insights:finance.read /admin/busca:finance.read /admin/atencao:finance.read /admin/canais:finance.read /admin/orcamentos:quotes.write /admin/financeiro:finance.read /admin/frete:settings.write /admin/status:settings.write /admin/importacao:integrations.write /admin/integracoes:integrations.write /admin/clientes:customers.overview /admin/empresa:settings.write /admin/politicas:settings.write /admin/guias:settings.write /admin/trabalhos:portfolio.write /admin/pacotes:settings.write /admin/usuarios:users.write";
 
 const telas = (has: (p: string) => boolean) => visibleNav(has).flatMap((g) => g.items.map((i) => i.href));
 
