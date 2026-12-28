@@ -17,7 +17,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canTransition } from "@config/order-status";
 import { paymentsConfig, UNCONFIRMED_CREATION } from "@config/payments";
 import { releaseOrder, cancelOrderStock, allocateOrderStock } from "@/modules/inventory/inventory.service";
-import { auditGuestHoldRefusal, guestReacquireExceeded } from "@/modules/checkout/guest-hold";
+import { auditGuestHoldRefusal, guestReacquireExceeded, type GuestHoldOver } from "@/modules/checkout/guest-hold";
 import { openPaymentException, resolveExceptionsForRefundedPayment } from "./payment-exceptions.service";
 import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadopago-gateway";
 import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-gateway";
@@ -457,6 +457,7 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
   if (!gateway.isConfigured()) throw new PaymentUnavailableError();
 
   const snap = order.customerSnapshot as { name?: string; email?: string; document?: string | null; phone?: string | null };
+  let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   const claimed = await db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT status::text AS status FROM orders WHERE id = ${order.id}::uuid FOR UPDATE`;
     // LGPD, PR-L2 (A-M2 da revisão do #99): sob a trava do pedido — titular removido nunca recebe cobrança nova
@@ -470,7 +471,7 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
     // R-180: a mesma regra da abertura do Checkout Pro — reserva vencida realocada de pedido sem conta respeita o teto do checkout
     const overHold = await guestReacquireExceeded(tx, order.id, stock.reacquired);
-    if (overHold.length) { await auditGuestHoldRefusal(overHold, "payment_start"); throw new StockUnavailableForPaymentError(); }
+    if (overHold.length) { recusadas = overHold; throw new StockUnavailableForPaymentError(); }
     if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
     const id = randomUUID();
     const payment = await tx.payment.create({ data: { id, orderId: order.id, gateway: gateway.id, method: input.method, status: "pending", amountCents: order.totalCents,
@@ -478,7 +479,7 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
     await audit({ actorType: "customer", action: "payment.create.requested", entityType: "payment", entityId: id,
       after: { orderId: order.id, method: input.method, amountCents: order.totalCents, gateway: gateway.id, externalReference: payment.externalReference } }, tx);
     return { existing: null, payment };
-  });
+  }).finally(async () => { if (recusadas.length) await auditGuestHoldRefusal(recusadas, "payment_start"); });
   if (claimed.existing) {
     const e = claimed.existing;
     // mesma tentativa lógica: NUNCA outra cobrança; com resultado desconhecido, aproveita para consultar o gateway

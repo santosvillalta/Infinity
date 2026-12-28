@@ -456,3 +456,9 @@ Teste de intrusão do Authenticator do painel (pedido do dono, 03/11/2026), em b
 | ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
 |---|---|---|---|---|---|
 | R-227 | MEDIUM — parte A na `main` (`e31de5e9`, #265), falta instalar; parte B (excluir) aprovada pelo dono (27/12), trava em andamento, sem botão | **Arquivados misturados na lista de produtos**; e o pedido de **excluir produto**, que se mal feito apaga histórico de preço, custo e estoque ou derruba pedido | `tests/db/r227-arquivados.test.ts`, `tests/e2e/produtos-arquivados.spec.ts` | Aba "Arquivados (N)" separada; "Voltar para a lista" só como rascunho e só se ainda estiver arquivado. Nada é apagado: não existe excluir | Aceite da análise de impacto antes de qualquer código de excluir; Estoque, Custos e escolhas de produto ainda mostram arquivados |
+
+## Adicionados em 28/12/2026 (conexões do banco no carrinho e na compra, Arq 56; número reservado pela Coordenação 15)
+
+| ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
+|---|---|---|---|---|---|
+| R-230 | HIGH — corrigido no código (PR em rascunho, branch `claude/arq56-carrinho-transacao`), aguarda CI, revisão independente, merge e instalação | **Conferências feitas dentro de uma gravação usavam uma conexão à parte do banco** (carrinho e criação do pedido; rastro da recusa de reserva sem conta no pedido e no pagamento) | `tests/db/r230-conexao-da-transacao.test.ts` (falha antes, passa depois); `config/__tests__/transaction-client.test.ts` | leituras pela própria transação; rastro gravado depois dela; regra estática impede caminho novo até o `db` global | revisão independente; limite de pedidos e tempos máximos do banco propostos à coordenação |

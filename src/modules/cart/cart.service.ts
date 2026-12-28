@@ -175,25 +175,28 @@ export async function getCart(token: string, customerId: string | null = null, p
   return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, partner: partnerView, problems: blocking, checkoutReady, minOrderCents, belowMinOrder };
 }
 
-/** Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje. */
-async function assertAddable(offerId: string, quantity: number) {
-  const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, id: true } } } });
+/**
+ * Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje.
+ * R-230: quem está numa transação passa a dela em `client`; TODA leitura daqui usa esse cliente (uma conexão por pedido).
+ */
+async function assertAddable(offerId: string, quantity: number, client: Tx | Db = db) {
+  const offer = await client.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, id: true } } } });
   if (!offer) throw new NotFoundError("Opção de compra");
   if (offer.product.deletedAt || offer.product.status !== "active") throw new ValidationError("Este produto não está disponível na loja.", "product");
   if (!offer.isActive) throw new ValidationError("Esta opção de embalagem não está disponível.", "offer");
   if (quantity < offer.minQty) throw new ValidationError(`A quantidade mínima é ${offer.minQty}.`, "quantity");
   if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError(`A quantidade deve variar de ${offer.qtyStep} em ${offer.qtyStep}.`, "quantity");
   let priced;
-  try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }); }
+  try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }, client); }
   catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
   const overLimit = lineLimitProblem({ unitPriceCents: priced.unitPriceCents, quantity, packQty: offer.packQty });
   if (overLimit) throw new ValidationError(overLimit, "quantity");
   // R-188: o mesmo teto do checkout (kit pelas peças → a regra da peça); `null` = encomenda, sem teto
-  const { ceiling } = await getSellableStock(offer.product.id);
+  const { ceiling } = await getSellableStock(offer.product.id, client);
   if (ceiling !== null) {
     const max = Math.floor(ceiling / offer.packQty);
     // acima do teto de exibição a recusa NÃO traz o número (o valor cadastrado pode ser fictício); até o teto continua com ele
-    if (quantity > max) throw new ValidationError(max >= offer.minQty ? (showStockNumber(ceiling, await getStockDisplayThreshold()) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
+    if (quantity > max) throw new ValidationError(max >= offer.minQty ? (showStockNumber(ceiling, await getStockDisplayThreshold(client)) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
   }
   return offer;
 }
@@ -212,7 +215,7 @@ async function writeLine(token: string, customerId: string | null, rawOfferId: u
     const existing = await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } });
     const previousQuantity = existing?.quantity ?? 0;
     const target = combine(previousQuantity, quantity);
-    const offer = await assertAddable(offerId, target);
+    const offer = await assertAddable(offerId, target, tx);
     if (await tx.cartItem.count({ where: { cartId: cart.id } }) >= checkoutConfig.maxItemsPerCart && !existing) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
     await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
     return { previousQuantity, quantity: target };
