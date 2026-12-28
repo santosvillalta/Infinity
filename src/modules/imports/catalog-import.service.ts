@@ -511,7 +511,9 @@ export async function rollbackCatalogImport(user: SessionUser, importId: string)
     for (const op of [...applied].reverse()) {
       // M1 da revisão do #115: tudo é conferido ANTES de mexer. Produto criado pela planilha que já saiu do rascunho (publicado,
       // arquivado…) não é tocado: tirar preço, estoque ou custo de um produto que o dono publicou passaria por cima do que ele fez
-      const prod = await tx.product.findUniqueOrThrow({ where: { id: op.productId }, select: { status: true } });
+      const prod = await tx.product.findUniqueOrThrow({ where: { id: op.productId }, select: { status: true, deletedAt: true } });
+      // R-227: produto excluído fica como está; o resto da planilha é desfeito
+      if (prod.deletedAt) { skipped.push(`${op.sku}: o produto foi excluído — nada foi desfeito nele.`); continue; }
       if (op.createdProduct && prod.status !== ProductStatus.draft) {
         skipped.push(`${op.sku}: o produto novo já foi publicado ou mudou de situação — nada foi desfeito nele (preço, custo e estoque ficam como estão); arquive na tela do produto, se quiser.`);
         continue;

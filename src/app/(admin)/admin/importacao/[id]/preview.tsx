@@ -44,6 +44,7 @@ export function SalesPreview({ importId, preview, products }: { importId: string
               <ul className="list-disc pl-5 text-ad-muted">{g.titles.map((x) => <li key={x} className="break-words">{x}</li>)}</ul></details>}
             {tail && <p className="text-ad-muted">Esta ligação vale só para este tamanho.</p>}
             {g.sizeWarning && <p className="text-ad-warning">{g.sizeWarning}</p>}
+            {g.warning && <p className="text-ad-warning">{g.warning}</p>}
             {g.state === "needs-offer" && <p className="text-ad-warning">Falta dizer a opção de venda (tamanho do pacote).</p>}
             {g.state === "pending" && <p className="text-ad-warning">Aguardando a sua confirmação.</p>}
           </div>

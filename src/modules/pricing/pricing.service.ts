@@ -18,6 +18,7 @@ import { percentOf } from "@/lib/money";
 import { costAt, bundleCostAt, saleUnitCostAtMany } from "@/modules/costs/costs.service";
 import { getMinMarginPercent, getTaxRatePercent } from "@/modules/settings/settings.service";
 import type { ChannelCode } from "@/generated/prisma/enums";
+import { assertProductsAlive } from "@/modules/products/live-product";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -241,6 +242,7 @@ export type ChannelPriceData = { regularPriceCents: number; promoPriceCents: num
 export async function writeChannelPriceTx(tx: Tx, user: SessionUser, args: { channel: { id: string; code: string }; offer: { id: string; productId: string };
   data: ChannelPriceData; reason: z.infer<typeof channelPriceInputSchema>["reason"]; importId?: string }) {
   const { channel, offer, data } = args;
+  await assertProductsAlive(tx, [offer.productId]);
   // autor/motivo para o trigger de price_history (local à transação)
   await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', ${args.reason}, true)`;
   const before = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId: offer.id } });
@@ -326,6 +328,7 @@ export async function setPriceTiers(user: SessionUser, channelPriceId: string, r
   }
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', 'manual', true)`;
+    await assertProductsAlive(tx, [cp.productId]);
     await tx.priceTier.deleteMany({ where: { channelPriceId } });
     if (tiers.length) await tx.priceTier.createMany({ data: tiers.map((t) => ({ channelPriceId, ...t })) });
     for (const t of tiers) await tx.priceHistory.create({ data: { productId: cp.productId, offerId: cp.offerId, channelId: cp.channelId, field: "tier", oldCents: cp.tiers.find((x) => x.minQty === t.minQty)?.unitPriceCents ?? null, newCents: t.unitPriceCents, changedById: user.id, reason: "manual" } });

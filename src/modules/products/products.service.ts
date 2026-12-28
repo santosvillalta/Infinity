@@ -13,6 +13,7 @@ import { publicOfferPriceMany } from "@/modules/pricing/pricing.service";
 import { offerForGoogle } from "@/modules/seo/google-offer";
 import { OFFER_ORDER } from "./offer-order";
 import { productHasShippingData } from "@/modules/shipping/offer-package";
+import { assertProductsAlive } from "./live-product";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -86,7 +87,10 @@ export async function getProduct(user: Actor, id: string) {
 export async function createProduct(user: Actor, raw: unknown) {
   requirePermission(user, "products.write");
   const input: ProductInput = productInputSchema.parse(raw);
-  if (await skuExists(input.sku)) throw new ConflictError(`SKU ${input.sku} já existe`, "sku");
+  if (await skuExists(input.sku)) {
+    const dono = await db.product.findUnique({ where: { sku: input.sku }, select: { deletedAt: true } });   // R-227: o código não é reusado
+    throw new ConflictError(dono?.deletedAt ? `O código ${input.sku} é de um produto excluído; use outro código.` : `SKU ${input.sku} já existe`, "sku");
+  }
   const slug = input.slug ?? slugify(input.name);
   if (await slugExists(slug)) throw new ConflictError(`Slug ${slug} já existe`, "slug");
   return db.$transaction((tx) => createProductTx(tx, user, input, slug));
@@ -130,6 +134,7 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
  * audita só o que mudou. Quem chama já validou o patch (zod), a permissão e a regra do texto provisório em produto na loja.
  */
 export async function updateProductTx(tx: Tx, user: Actor, id: string, patch: ProductUpdate, before: Record<string, unknown>, opts: { importId?: string } = {}) {
+  await assertProductsAlive(tx, [id], "write");
   const data: Prisma.ProductUpdateInput = { ...patch, category: undefined, brand: undefined } as Prisma.ProductUpdateInput;
   if ("categoryId" in patch) data.category = patch.categoryId ? { connect: { id: patch.categoryId } } : { disconnect: true };
   if ("brandId" in patch) data.brand = patch.brandId ? { connect: { id: patch.brandId } } : { disconnect: true };
@@ -208,6 +213,7 @@ export async function setProductStatus(user: Actor, id: string, status: ProductS
 
 /** Miolo de `setProductStatus` (o painel e o desfazer da planilha, que só ARQUIVA): quem chama já conferiu o checklist quando ativa. */
 export async function setProductStatusTx(tx: Tx, user: Actor, id: string, from: ProductStatus, status: ProductStatus, opts: { importId?: string } = {}) {
+  await assertProductsAlive(tx, [id], "write");
   const updated = await tx.product.update({ where: { id }, data: { status } });
   await audit({ ...actorCtx(user), action: "product.status.changed", entityType: "product", entityId: id, before: { status: from },
     after: { status, ...(opts.importId ? { importId: opts.importId } : {}) } }, tx);
@@ -245,6 +251,7 @@ export async function addOffer(user: Actor, productId: string, raw: unknown) {
 
 /** Miolo de `addOffer` (o painel e a planilha): quem chama já validou a oferta, a duplicidade do pack e o rótulo em produto na loja. */
 export async function addOfferTx(tx: Tx, user: Actor, productId: string, input: OfferInput, opts: { importId?: string } = {}) {
+  await assertProductsAlive(tx, [productId], "write");
   if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
   // r223 M-1: sem ordem informada (painel e planilha), a opção nova vai para o FIM — nunca empata com a de cima nem muda onde a página abre
   const data = { ...input, sortOrder: input.sortOrder ?? (await nextOfferSortOrder(tx, productId)) };
@@ -280,6 +287,7 @@ export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
 
 /** Miolo de `updateOffer` (o painel e o desfazer da planilha, que só DESATIVA a opção que criou). */
 export async function updateOfferTx(tx: Tx, user: Actor, before: { id: string; productId: string }, input: Partial<OfferInput>, opts: { importId?: string } = {}) {
+  await assertProductsAlive(tx, [before.productId], "write");
   if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
   // r223 M-1: REATIVAR leva a opção para o FIM da lista e a marca de padrão volta para a 1ª à venda — uma padrão antiga reativada não
   // passa a abrir a página no lugar da de cima. Quem informa a ordem (ou só desativa) não é afetado.
@@ -305,6 +313,7 @@ export async function moveOffer(user: Actor, productId: string, offerId: string,
   requirePermission(user, "products.write");
   if (direction !== "up" && direction !== "down") throw new ValidationError("Direção inválida.");
   return db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [productId], "write");
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
     const offers = await tx.productOffer.findMany({ where: { productId }, select: { id: true, label: true, sortOrder: true, isDefault: true, isActive: true }, orderBy: OFFER_ORDER });
     const i = offers.findIndex((x) => x.id === offerId); const j = offers.findIndex((x) => x.id === swapWith);
@@ -353,6 +362,7 @@ export async function setOfferPackage(user: Actor, productId: string, offerId: s
   }
   return db.$transaction(async (tx) => {
     // r224 B-5: o "antes" do histórico é lido SOB a trava da opção (duas abas gravando: cada histórico guarda o valor que ela de fato trocou)
+    await assertProductsAlive(tx, [productId], "write");
     await tx.$queryRaw`SELECT id FROM product_offers WHERE id = ${offerId}::uuid FOR UPDATE`;
     const offer = await tx.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true, label: true, packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } });
     if (!offer || offer.productId !== productId) throw new NotFoundError("Opção de venda");
@@ -385,6 +395,7 @@ export async function addAlias(user: Actor, productId: string, raw: unknown) {
     if (!off || off.productId !== productId) throw new ValidationError("Oferta não pertence ao produto", "offerId");
   }
   return db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [productId]);
     const a = await tx.productAlias.create({ data: { ...input, productId } });
     await audit({ ...actorCtx(user), action: "product.alias.added", entityType: "product", entityId: productId, after: input }, tx);
     return a;
@@ -396,6 +407,7 @@ export async function removeAlias(user: Actor, alias: string) {
   const a = await db.productAlias.findUnique({ where: { alias } });
   if (!a) throw new NotFoundError("Alias");
   await db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [a.productId]);
     await tx.productAlias.delete({ where: { alias } });
     await audit({ ...actorCtx(user), action: "product.alias.removed", entityType: "product", entityId: a.productId, before: a }, tx);
   });
@@ -414,6 +426,7 @@ export async function setBundleItems(user: Actor, bundleId: string, rawItems: un
   await db.$transaction(async (tx) => {
     // revisão do PR #78 (B-1n): trava o KIT antes de mexer na composição — assim TODA gravação (inclusive esvaziar, que não insere
     // nada e não esperava a trava) espera a compra/conversão que travou o kit, e a compra nunca vê a composição mudar no meio
+    await assertProductsAlive(tx, [bundleId, ...items.map((i) => i.componentProductId)], "write");
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${bundleId}::uuid FOR UPDATE`;
     const before = await tx.bundleItem.findMany({ where: { bundleProductId: bundleId } });
     await tx.bundleItem.deleteMany({ where: { bundleProductId: bundleId } });
@@ -425,6 +438,7 @@ export async function setBundleItems(user: Actor, bundleId: string, rawItems: un
 export async function addImage(user: Actor, productId: string, img: { url: string; alt?: string | null; isPrimary?: boolean }) {
   requirePermission(user, "products.write");
   return db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [productId], "write");
     const count = await tx.productImage.count({ where: { productId } });
     const isPrimary = img.isPrimary || count === 0;
     if (isPrimary) await tx.productImage.updateMany({ where: { productId }, data: { isPrimary: false } });
@@ -439,6 +453,7 @@ export async function removeImage(user: Actor, imageId: string) {
   const img = await db.productImage.findUnique({ where: { id: imageId } });
   if (!img) throw new NotFoundError("Imagem");
   await db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [img.productId], "write");
     await tx.productImage.delete({ where: { id: imageId } });
     if (img.isPrimary) {
       const next = await tx.productImage.findFirst({ where: { productId: img.productId }, orderBy: { sortOrder: "asc" } });
@@ -454,6 +469,7 @@ export async function setPrimaryImage(user: Actor, imageId: string) {
   const img = await db.productImage.findUnique({ where: { id: imageId } });
   if (!img) throw new NotFoundError("Foto");
   await db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [img.productId], "write");
     await tx.productImage.updateMany({ where: { productId: img.productId }, data: { isPrimary: false } });
     await tx.productImage.update({ where: { id: imageId }, data: { isPrimary: true } });
     await audit({ ...actorCtx(user), action: "product.image.primary", entityType: "product", entityId: img.productId, after: { url: img.url } }, tx);
@@ -466,6 +482,7 @@ export async function moveImage(user: Actor, imageId: string, direction: "up" | 
   const img = await db.productImage.findUnique({ where: { id: imageId } });
   if (!img) throw new NotFoundError("Foto");
   await db.$transaction(async (tx) => {
+    await assertProductsAlive(tx, [img.productId], "write");
     const all = await tx.productImage.findMany({ where: { productId: img.productId }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
     const i = all.findIndex((x) => x.id === imageId);
     const j = direction === "up" ? i - 1 : i + 1;

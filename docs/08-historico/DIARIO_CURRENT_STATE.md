@@ -337,3 +337,4 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 27/12, Arq 43: R-228, página Manutenção mais curta no celular (ordem nova, blocos recolhidos só no celular, "Antes e depois" com o cartão pequeno), mais B-1/B-2/B-3/N-1/N-3/N-5 da r262; em rascunho, sem migration, sem merge.
 - 27/12, Arq 56: #263 na `main` (`bf66f389`). R-227, entrega A: aba "Arquivados (N)" em Produtos com "Voltar para a lista" (sem migration, PR em rascunho); excluir produto só em análise.
 - 27/12, Arq 56: #265 — r265 (abas de Arquivados nas cores do painel; a mensagem segue quando a página muda) e o CI `52087948515` (link-style); `main` `faf59139` trazida.
+- 27/12, Arq 56: #265 na `main` (`e31de5e9`). R-227 B1, a trava do produto excluído (`live-product.ts`): 40 corridas testadas, sem botão, sem migration; PR em rascunho.

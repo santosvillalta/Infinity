@@ -15,6 +15,7 @@ import { checkoutConfig } from "@config/checkout";
 import { paymentsConfig, UNCONFIRMED_CREATION } from "@config/payments";
 import { MovementType, ReservationStatus } from "@/generated/prisma/enums";
 import { z } from "zod";
+import { assertProductsAlive } from "@/modules/products/live-product";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -434,6 +435,7 @@ export async function recordMovement(user: SessionUser, raw: unknown) {
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") throw new ValidationError("Kit com estoque derivado dos componentes: movimente os componentes", "productId");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+    await assertProductsAlive(tx, [input.productId], "write");
     await assertManualExitKeepsReserved(tx, input.productId, quantity);
     const before = await ownStock(tx, input.productId);
     const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
@@ -456,6 +458,7 @@ export async function recordInventoryCount(user: SessionUser, raw: { productId: 
 export async function recordInventoryCountTx(tx: Tx, user: SessionUser, input: { productId: string; counted: number; note?: string; importId?: string }) {
   const { productId, counted, note } = input;
   await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+  await assertProductsAlive(tx, [productId], "write");
   const before = await ownStock(tx, productId);
   const delta = counted - before.onHand;
   if (delta === 0) return { movementId: null, delta: 0 };
@@ -478,6 +481,7 @@ export async function reverseMovement(user: SessionUser, movementId: string, not
 /** Miolo de `reverseMovement` dentro da transação de quem chama (o painel e o desfazer da planilha de produtos). Idempotente por referência. */
 export async function reverseMovementTx(tx: Tx, user: SessionUser, orig: { id: string; productId: string; quantity: number }, note: string) {
   await tx.$queryRaw`SELECT id FROM products WHERE id = ${orig.productId}::uuid FOR UPDATE`;
+  await assertProductsAlive(tx, [orig.productId], "write");
   const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "movement_reversal", referenceId: orig.id } });
   if (already) return { movementId: already.id, reused: true };
   await assertManualExitKeepsReserved(tx, orig.productId, -orig.quantity);   // estornar uma ENTRADA é uma saída

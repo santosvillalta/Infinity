@@ -19,6 +19,7 @@ import { ChannelError, type SalesChannelReader } from "./ports/sales-channel";
 import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mercadolivre-channel";
 import { FixtureMercadoLivreReader } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
 import { previewMercadoLivreSales, type SalesRow } from "@/modules/imports/imports.service";
+import { deletedProductIds } from "@/modules/products/live-product";
 import { assertExpectedMercadoLivreAccount, disconnectMercadoLivreAccount, getMercadoLivreConnection, mercadoLivreRateGate, mercadoLivreTokenStore,
   mlFixtureMode, ML_PROVIDER, type MlConnectionState, type MlConnectionView } from "./ml-connection.service";
 
@@ -114,9 +115,17 @@ export async function syncListings(user: SessionUser, opts: { maxPages?: number;
           externalStock: l.availableQuantity, externalStatus: l.status, lastSyncedAt: new Date(), lastError: null,
           needsReview: productId === null, raw: { permalink: l.permalink } as never,
         };
+        let ligado = productId;
         if (existing) { await db.marketplaceListing.update({ where: { id: existing.id }, data }); updated += 1; }
-        else { await db.marketplaceListing.create({ data: { ...data, channelId: channel.id, externalId: l.externalId, productId, offerId } }); created += 1; }
-        if (productId === null) unlinked += 1;
+        else {
+          await db.$transaction(async (tx) => {
+            // R-227: anúncio novo não é ligado a produto excluído
+            if (productId && (await deletedProductIds(tx, [productId])).size) ligado = null;
+            await tx.marketplaceListing.create({ data: { ...data, channelId: channel.id, externalId: l.externalId, productId: ligado, offerId: ligado ? offerId : null, needsReview: ligado === null } });
+          });
+          created += 1;
+        }
+        if (ligado === null) unlinked += 1;
       }
       if (page.nextOffset == null) break;
       offset = page.nextOffset;

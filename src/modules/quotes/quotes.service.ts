@@ -34,6 +34,7 @@ import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service
 import { sendQuoteNoticeEmail } from "@/modules/notifications/notifications.service";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { lineLimitProblem } from "@/modules/pricing/line-limits";
+import { assertProductsAlive, deletedProductIds } from "@/modules/products/live-product";
 
 /** Transições permitidas do orçamento (espelha o padrão da máquina de estados dos pedidos). */
 export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
@@ -127,11 +128,15 @@ async function quoteRequestLines(input: QuoteRequest) {
 async function createRequestedQuote(input: QuoteRequest, lines: Prisma.QuoteItemCreateManyQuoteInput[], source: "site" | "whatsapp" | "manual") {
   const validDays = await getSetting<number>("quotes.default_validity_days", 7);
   const customer = await db.customer.findUnique({ where: { email: input.email }, select: { id: true } });
-  const quote = await db.quote.create({ data: {
-    customerId: customer?.id ?? null, name: input.name, email: input.email, phone: input.phone, company: input.company ?? null,
-    document: input.document, zip: input.zip || null, message: input.message ?? null, source, status: "new_",
-    validUntil: endOfStoreDayAfter(validDays), items: { createMany: { data: lines } },
-  } });
+  const quote = await db.$transaction(async (tx) => {
+    // R-227: os itens foram conferidos antes da transação; a trava confere de novo na hora de gravar
+    if ((await deletedProductIds(tx, lines.map((l) => l.productId))).size) throw new ValidationError("Um dos produtos não está mais disponível.", "items");
+    return tx.quote.create({ data: {
+      customerId: customer?.id ?? null, name: input.name, email: input.email, phone: input.phone, company: input.company ?? null,
+      document: input.document, zip: input.zip || null, message: input.message ?? null, source, status: "new_",
+      validUntil: endOfStoreDayAfter(validDays), items: { createMany: { data: lines } },
+    } });
+  });
   await recalcQuote(quote.id);
   await audit({ actorType: "customer", action: "quote.requested", entityType: "quote", entityId: quote.id,
     after: { number: String(quote.number), items: lines.length, source, idempotencyKey: input.idempotencyKey ?? null } });
@@ -373,6 +378,7 @@ export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unkn
   assertQuoteLineLimits(unitPriceCents, input.quantity, packQty);
   return db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, quoteId, opts));
+    await assertProductsAlive(tx, [productId]);
     const item = await tx.quoteItem.create({ data: { quoteId, productId, offerId: input.offerId ?? null, description, quantity: input.quantity, unitPriceCents, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, input.quantity) : null } });
     await recalcQuote(quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.added", entityType: "quote", entityId: quoteId, after: { description, quantity: input.quantity, unitPriceCents } }, tx);
@@ -390,6 +396,7 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
     assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
     if (!before) throw new NotFoundError("Item do orçamento");   // removido por outra tela enquanto esta esperava
+    await assertProductsAlive(tx, [before.productId]);
     const quantity = input.quantity ?? before.quantity;
     const unitPriceCents = input.unitPriceCents === undefined ? before.unitPriceCents : input.unitPriceCents;
     const packQty = before.offerId ? (await tx.productOffer.findUnique({ where: { id: before.offerId }, select: { packQty: true } }))?.packQty ?? 1 : 1;

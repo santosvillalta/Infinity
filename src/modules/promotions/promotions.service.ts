@@ -26,6 +26,7 @@ import { publicOfferPriceMany, promotionApplies } from "@/modules/pricing/pricin
 import { pricingConfig } from "@config/pricing";
 import { promotionLimits as L, PROMOTION_STATUS, type PromotionStatus } from "@config/promotions";
 import { discountRatio, promoUnitPrice, statusOf, validateWindow } from "./promotion-model";
+import { assertProductsAlive } from "@/modules/products/live-product";
 
 // =============================================================================================== LEGADO (compatível)
 export const promotionInputSchema = z.object({
@@ -52,6 +53,7 @@ export async function createPromotion(user: SessionUser, raw: unknown) {
   requirePermission(user, "products.write");
   const i = promotionInputSchema.parse(raw); validatePromotion(i);
   return db.$transaction(async (tx) => {
+    if (i.scope === "products") await assertProductsAlive(tx, i.productIds);
     const p = await tx.promotion.create({ data: { name: i.name, type: i.type, value: i.value, startsAt: i.startsAt, endsAt: i.endsAt ?? null, isActive: i.isActive, scope: i.scope, categoryId: i.scope === "category" ? i.categoryId : null,
       publishedAt: i.isActive ? new Date() : null,          // legado: autor só na auditoria (como antes)
       items: i.scope === "products" ? { create: i.productIds.map((productId) => ({ productId })) } : undefined } });
@@ -67,6 +69,7 @@ export async function updatePromotion(user: SessionUser, id: string, raw: unknow
   const merged = promotionInputSchema.parse({ ...before, productIds: before.items.map((x) => x.productId), ...(raw as object) });
   validatePromotion(merged);
   return db.$transaction(async (tx) => {
+    if (merged.scope === "products") await assertProductsAlive(tx, merged.productIds);
     await tx.promotionItem.deleteMany({ where: { promotionId: id } });
     const p = await tx.promotion.update({ where: { id }, data: { name: merged.name, type: merged.type, value: merged.value, startsAt: merged.startsAt, endsAt: merged.endsAt ?? null, isActive: merged.isActive, scope: merged.scope, categoryId: merged.scope === "category" ? merged.categoryId : null,
       publishedAt: before.publishedAt ?? (merged.isActive ? new Date() : null), version: { increment: 1 },
@@ -276,6 +279,7 @@ export async function savePromotion(user: SessionUser, raw: unknown, now = new D
   const data = { name: draft.name, description: draft.description ?? null, type: draft.type, value: draft.value, startsAt: draft.startsAt, endsAt: draft.endsAt ?? null, scope: draft.scope, categoryId: draft.categoryId ?? null };
   return db.$transaction(async (tx) => {
     let id = s.id;
+    if (draft.scope === "products") await assertProductsAlive(tx, draft.productIds);
     if (!before) {
       const p = await tx.promotion.create({ data: { ...data, origin: draft.origin, suggestionType: draft.suggestionType ?? null, createdById: user.id,
         isActive: publishing, publishedAt: publishing ? now : null, items: draft.scope === "products" ? { create: draft.productIds.map((productId) => ({ productId })) } : undefined } });

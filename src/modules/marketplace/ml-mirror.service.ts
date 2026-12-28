@@ -19,6 +19,7 @@ import { MercadoLivreChannel } from "@/integrations/marketplace/mercadolivre/mer
 import { FixtureMercadoLivreMirror } from "@/integrations/marketplace/mercadolivre/fixture/fixture-ml";
 import { afterMirrorOrderSaved } from "./ml-sale-notices.service";
 import { assertExpectedMercadoLivreAccount, getMercadoLivreConnection, mercadoLivreRateGate, mercadoLivreTokenStore, mlFixtureMode, ML_PROVIDER } from "./ml-connection.service";
+import { deletedProductIds } from "@/modules/products/live-product";
 
 const C = channelsConfig.mercadoLivre;
 /** estados em que o pedido ainda pode mudar: relidos por `GET /orders/{id}` (a busca esconde os cancelados — §4.4) */
@@ -80,6 +81,11 @@ async function linkBySku(sku: string | null): Promise<Link> {
   return alias?.status === "resolved" ? { productId: alias.productId, offerId: alias.offerId } : { productId: null, offerId: null };
 }
 
+/** R-227: ligação NOVA só com produto vivo, conferida sob a trava, na mesma transação da gravação. Ligação que já existe não muda. */
+async function liveLink(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], link: Link): Promise<Link> {
+  return link.productId && (await deletedProductIds(tx, [link.productId])).size ? { productId: null, offerId: null } : link;
+}
+
 /** Grava (idempotente) um anúncio e as variações. Vínculo existente nunca é trocado pela leitura. */
 export async function upsertMirrorListing(channelId: string, l: ExternalListingFull, now = new Date()) {
   const listingSku = l.sellerSku ?? l.sellerCustomField;
@@ -93,21 +99,28 @@ export async function upsertMirrorListing(channelId: string, l: ExternalListingF
     externalStock: l.availableQuantity, externalStatus: l.status, lastSyncedAt: now, lastError: null, skuMismatch: anyMismatch,
     logisticType: l.logisticType, listingType: l.listingType, userProductId: l.userProductId, familyId: l.familyId, hasVariations: l.variations.length > 0,
     raw: { permalink: l.permalink, subStatus: l.subStatus } as Prisma.InputJsonValue };
-  const listing = existing
-    ? await db.marketplaceListing.update({ where: { id: existing.id }, data: { ...data, ...(existing.productId ? {} : linkL), needsReview: !(existing.productId ?? linkL.productId) || anyMismatch } })
-    : await db.marketplaceListing.create({ data: { ...data, channelId, externalId: l.externalId, ...linkL, needsReview: !linkL.productId || anyMismatch } });
+  const listing = await db.$transaction(async (tx) => {
+    const link = existing?.productId ? linkL : await liveLink(tx, linkL);
+    return existing
+      ? tx.marketplaceListing.update({ where: { id: existing.id }, data: { ...data, ...(existing.productId ? {} : link), needsReview: !(existing.productId ?? link.productId) || anyMismatch } })
+      : tx.marketplaceListing.create({ data: { ...data, channelId, externalId: l.externalId, ...link, needsReview: !link.productId || anyMismatch } });
+  });
   let unlinked = 0;
   for (const v of variants) {
     const cur = await db.marketplaceListingVariant.findUnique({ where: { listingId_variationKey: { listingId: listing.id, variationKey: v.key } } });
     const mismatch = !!v.sku && !!v.cf && v.sku.trim().toLowerCase() !== v.cf.trim().toLowerCase();
-    const link = cur?.productId ? { productId: cur.productId, offerId: cur.offerId } : await linkBySku(v.sku ?? v.cf);
+    const found = cur?.productId ? { productId: cur.productId, offerId: cur.offerId } : await linkBySku(v.sku ?? v.cf);
+    const link = await db.$transaction(async (tx) => {
+      const ligar = cur?.productId ? found : await liveLink(tx, found);
+      const vd = { externalVariationId: v.id, userProductId: v.up, sellerSku: v.sku, sellerCustomField: v.cf, skuMismatch: mismatch, attributesLabel: v.label,
+        externalPriceCents: v.price, externalStock: v.qty, externalStockIsExact: null, logisticType: l.logisticType,
+        stockLocations: (l.isFulfillment ? { fulfillment: true } : Prisma.DbNull) as Prisma.InputJsonValue, ...ligar,
+        needsReview: !ligar.productId || mismatch, lastSyncedAt: now, rawMin: { status: l.status } as Prisma.InputJsonValue };
+      if (cur) await tx.marketplaceListingVariant.update({ where: { id: cur.id }, data: vd });
+      else await tx.marketplaceListingVariant.create({ data: { ...vd, listingId: listing.id, variationKey: v.key } });
+      return ligar;
+    });
     if (!link.productId) unlinked += 1;
-    const vd = { externalVariationId: v.id, userProductId: v.up, sellerSku: v.sku, sellerCustomField: v.cf, skuMismatch: mismatch, attributesLabel: v.label,
-      externalPriceCents: v.price, externalStock: v.qty, externalStockIsExact: null, logisticType: l.logisticType,
-      stockLocations: (l.isFulfillment ? { fulfillment: true } : Prisma.DbNull) as Prisma.InputJsonValue, ...link,
-      needsReview: !link.productId || mismatch, lastSyncedAt: now, rawMin: { status: l.status } as Prisma.InputJsonValue };
-    if (cur) await db.marketplaceListingVariant.update({ where: { id: cur.id }, data: vd });
-    else await db.marketplaceListingVariant.create({ data: { ...vd, listingId: listing.id, variationKey: v.key } });
   }
   // variação que sumiu do anúncio: sai do espelho (item de venda que apontava para ela guarda o próprio SKU/variação)
   await db.marketplaceListingVariant.deleteMany({ where: { listingId: listing.id, variationKey: { notIn: variants.map((v) => v.key) } } });
