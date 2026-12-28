@@ -1,15 +1,15 @@
-import { db, type Prisma } from "@/lib/db";
+import { db, type Db, type Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { NotFoundError } from "@/lib/errors";
 
-/** Leitura tipada de configuração comercial (tabela settings). Segredos nunca ficam aqui. */
-export async function getSetting<T = unknown>(key: string, fallback: T): Promise<T> {
-  const s = await db.setting.findUnique({ where: { key } });
+/** Leitura tipada de configuração comercial (tabela settings). Segredos nunca ficam aqui. `client`: quem está numa transação passa a dela (R-230). */
+export async function getSetting<T = unknown>(key: string, fallback: T, client: Db | Prisma.TransactionClient = db): Promise<T> {
+  const s = await client.setting.findUnique({ where: { key } });
   return s ? (s.value as T) : fallback;
 }
-export async function getNumberSetting(key: string, fallback: number) {
-  const v = await getSetting<unknown>(key, fallback);
+export async function getNumberSetting(key: string, fallback: number, client: Db | Prisma.TransactionClient = db) {
+  const v = await getSetting<unknown>(key, fallback, client);
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 /** Alíquota de imposto sobre faturamento (%). Configurável — MEI/0% é só o valor atual da planilha. */

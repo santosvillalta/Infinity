@@ -30,7 +30,7 @@ import { env } from "@config/env";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { dispatchDaysFor, dispatchDaysForCart } from "@/modules/shipping/dispatch-days";
-import { auditGuestHoldRefusal, guestHoldMessage, guestShelfHold } from "./guest-hold";
+import { auditGuestHoldRefusal, guestHoldMessage, guestShelfHold, type GuestHoldOver } from "./guest-hold";
 import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
@@ -298,6 +298,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
   if (pickupExpress && input.pickupTermsAccepted !== true) throw new ValidationError("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar.", "pickup_terms");
 
   let createdOrderId = "";
+  let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   try {
     const out = await db.$transaction(async (tx) => {
       const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
@@ -309,7 +310,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       const kp = await kitParts(tx, productIds);
       const semComposicao = cart.items.find((i) => kp.kitsWithoutParts.includes(i.offer.productId));
       if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer.product.name}: composição do kit não confirmada.`]);
-      await lockProductRows(tx, [...productIds, ...kp.partIds]);
+      const excluidos = await lockProductRows(tx, [...productIds, ...kp.partIds]);
       await assertKitPartsUnchanged(tx, productIds, kp);
 
       const items: Prisma.OrderItemCreateManyOrderInput[] = [];
@@ -317,7 +318,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       for (const item of cart.items) {
         const { offer } = item; const p = offer.product;
         const label = `${p.name} (${offer.label})`;
-        if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+        if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
         if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
         if (item.quantity < offer.minQty || (item.quantity - offer.minQty) % offer.qtyStep !== 0) throw new CheckoutBlockedError([`${label}: quantidade inválida para esta opção.`]);
 
@@ -429,7 +430,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // R-180: sem conta, os pedidos não pagos seguram juntos só parte da prateleira (os produtos já estão travados; a soma inclui esta reserva)
       if (!customerId) {
         const over = await guestShelfHold(tx, cart.items.map((c) => ({ productId: c.offer.productId, minQty: c.offer.minQty, packQty: c.offer.packQty })), { own: needByProduct });
-        if (over.length) { await auditGuestHoldRefusal(over, "checkout"); throw new CheckoutBlockedError(over.map(guestHoldMessage)); }
+        if (over.length) { recusadas = over; throw new CheckoutBlockedError(over.map(guestHoldMessage)); }
       }
 
       if (pickupExpress) await createPickupHandoff(tx, order.id, now);
@@ -457,6 +458,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
     }
     throw e;
+  } finally {
+    if (recusadas.length) await auditGuestHoldRefusal(recusadas, "checkout");
   }
 }
 
@@ -513,14 +516,14 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     const kp = await kitParts(tx, productIds);
     const semComposicao = quote.items.find((i) => kp.kitsWithoutParts.includes(i.offer!.productId));
     if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer!.product.name}: composição do kit não confirmada.`]);
-    await lockProductRows(tx, [...productIds, ...kp.partIds]);
+    const excluidos = await lockProductRows(tx, [...productIds, ...kp.partIds]);
     await assertKitPartsUnchanged(tx, productIds, kp);
 
     const items: Prisma.OrderItemCreateManyOrderInput[] = [];
     let subtotalCents = 0;
     for (const qi of quote.items) {
       const offer = qi.offer!; const p = offer.product; const label = `${p.name} (${offer.label})`;
-      if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+      if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
       // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)

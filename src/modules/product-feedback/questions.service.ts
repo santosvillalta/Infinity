@@ -74,7 +74,6 @@ export async function askProductQuestion(customerId: string, raw: unknown): Prom
     const number = await db.$transaction(async (tx) => {
       // B-2 da revisão do #171: contar e gravar sob trava POR CLIENTE — envios simultâneos da mesma pessoa esperam a vez e não passam do limite
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`product_question_ask|${customerId}`}, 0))`;
-      if ((await deletedProductIds(tx, [product.id])).size) throw new NotFoundError("Produto");   // R-227: excluído enquanto a pergunta era enviada
       const [day, sameProduct, storePending] = await Promise.all([
         tx.productQuestion.count({ where: { customerId, createdAt: { gte: new Date(now.getTime() - DAY) } } }),
         tx.productQuestion.count({ where: { customerId, productId: product.id, status: "pending" } }),
@@ -83,6 +82,7 @@ export async function askProductQuestion(customerId: string, raw: unknown): Prom
       if (day >= cfg.rate.perDayDb) throw new ValidationError("Você chegou ao limite de perguntas de hoje. Tente amanhã ou use \"Tire sua dúvida sobre este produto\".", "body");
       if (sameProduct >= cfg.rate.pendingPerProductDb) throw new ValidationError("Você já tem perguntas sobre este produto esperando resposta. Aguarde a Infinity responder.", "body");
       if (storePending >= cfg.maxPendingStore) throw new ValidationError("Muitas perguntas aguardando resposta agora. Tente mais tarde ou use \"Tire sua dúvida sobre este produto\".", "body");
+      if ((await deletedProductIds(tx, [product.id])).size) throw new NotFoundError("Produto");   // R-227: excluído enquanto a pergunta era enviada
       const q = await tx.productQuestion.create({ data: { id, productId: product.id, customerId, body, createKey: i.createKey, createdAt: now, updatedAt: now }, select: { number: true } });
       await audit({ actorType: "customer", actorId: customerId, action: "product_question.asked", entityType: "product_question", entityId: id, after: { productId: product.id } }, tx);
       if (ownerKey) await enqueue(tx, ownerKey, "owner_product_question", id, now);

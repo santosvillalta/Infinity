@@ -159,3 +159,21 @@ comando: vitest run tests/db/r227-trava-excluido.test.ts (Postgres 16 de teste, 
       Tests  1 failed | 39 skipped (40)
 
 35b (prévia de planilha antiga) já passava antes: o 'Aplicar' já recusava o excluído sob a trava.
+
+R-227 B1, ajuste pedido na revisão — ANTES (main 46c4e12b junta, trava do carrinho como estava no PR)
+comando: vitest run tests/db/r227-trava-excluido.test.ts
+caso 37 (carrinho conferindo deixa a linha do produto livre):
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 37 enquanto o carrinho confere, a linha do produto fica livre
+     → expected 'presa' to be 'livre' // Object.is equality
+(a outra falha dessa execução é o caso 38, mostrado abaixo já com a mensagem exigida)
+ Test Files  1 failed (1)
+      Tests  2 failed | 42 passed (44)
+
+casos 38 e 39 (mensagem ao cliente na compra e na conversão de orçamento que esperavam a exclusão):
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 38 compra que esperava a linha do produto recusa o excluído
+     → expected 'Preço indisponível: oferta inexistente' to match /: produto não está mais disponível\./
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 39 conversão de orçamento aceito que esperava a linha recusa o excluído
+     → expected 'Produto não encontrado(a)' to match /: produto não está mais disponível\./
+ Test Files  1 failed (1)
+      Tests  2 failed | 42 skipped (44)
+(o caso 40, item que sobra no carrinho, já passava: fica como prova para o B2)

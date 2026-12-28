@@ -2,7 +2,7 @@
 
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
-**Situação em 27/12/2026:** nada publicado na loja. O **PR A** (base e páginas) está no ar (`faf59139`, #261); o **PR B** (tela "Guias" do painel) está na `main` (`e4b91d2d`, #266), falta instalar;
+**Situação em 28/12/2026:** nada publicado na loja. O **PR A** (base e páginas) está no ar (`faf59139`, #261); o **PR B** (tela "Guias" do painel) está no ar (`46c4e12b`, #266);
 sem migration, revisão independente e de segurança feita (r266 e r266b). O dono aprovou o desenho das páginas, a tela "Guias" do painel e o botão do
 WhatsApp do guia 2 ("sim, aprovo o menu novo e a tela Guias", resposta à coordenação). Com o menu novo do painel, a tela fica em
 *Páginas do site › Guias* (onde o plano abaixo diz *Loja e empresa › Guias*). As imagens citadas ficam no portfólio da coordenação, fora do repositório.

@@ -18,6 +18,7 @@ import { askProductQuestion, moveQuestionToPrivate, setProductQuestionsEnabled }
 import { createReview, setProductReviewsEnabled } from "@/modules/product-feedback/reviews.service";
 import { createSupportCase } from "@/modules/support/support.service";
 import * as Cart from "@/modules/cart/cart.service";
+import { placeOrder } from "@/modules/checkout/checkout.service";
 import * as Imp from "@/modules/imports/imports.service";
 import * as C from "@/modules/imports/catalog-import.service";
 import { upsertMirrorListing } from "@/modules/marketplace/ml-mirror.service";
@@ -200,10 +201,8 @@ describe("R-227 B1: promoção, busca, orçamento, perguntas e carrinho", () => 
     const p = await produto(); const c = await customer(`duv${n}@x.com`);
     await recusa(p.id, () => createSupportCase(c, { intent: SUPPORT_INTENT_CODES[0], category: SUPPORT_CATEGORY_CODES[0], message: "Dúvida de teste sobre a peça.", createKey: randomUUID(), productSlug: p.slug }), INDISPONIVEL);
   });
-  it("31 carrinho: pôr e mudar quantidade", async () => {
+  it("31 carrinho: item novo não entra", async () => {
     const a = await produto(); await recusa(a.id, () => Cart.addItem(Cart.newCartToken(), null, a.o1, 1), INDISPONIVEL);
-    const b = await produto(); const t = Cart.newCartToken(); await Cart.addItem(t, null, b.o1, 1);
-    await recusa(b.id, () => Cart.setQuantity(t, b.o1, 3), INDISPONIVEL);
   });
   it("32 juntar o carrinho de visitante não copia o item excluído", async () => {
     const fica = await produto(); const sai = await produto(); const c = await customer(`cart${n}@x.com`);
@@ -212,6 +211,61 @@ describe("R-227 B1: promoção, busca, orçamento, perguntas e carrinho", () => 
     const r = await excluindo(sai.id, () => Cart.mergeGuestCart(visitante, c));
     expect(r.ok).toBe(true);
     expect((await db.cartItem.findMany({ where: { cart: { customerId: c } } })).map((i) => i.productId)).toEqual([fica.id]);
+  });
+});
+
+const pedido = { name: "Cliente Teste", email: "compra@exemplo.com", phone: "11999990000",
+  address: { zip: "04567-000", street: "Rua Teste", number: "1", district: "Centro", city: "São Paulo", state: "SP" }, shippingOptionId: "internal_table:table" };
+
+describe("R-227 B1: o carrinho não segura o produto e a compra confere de novo", () => {
+  /** Para a conferência do carrinho no meio (a leitura do preço espera) e pergunta se a linha do produto está livre para a compra. */
+  async function linhaDuranteAConferencia(productId: string, write: () => Promise<unknown>) {
+    let pending!: Promise<unknown>; let terminou = false; let linha = "";
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`LOCK TABLE channel_prices IN ACCESS EXCLUSIVE MODE`;
+      pending = write().finally(() => { terminou = true; });
+      await new Promise((r) => setTimeout(r, 400));
+      expect(terminou).toBe(false);
+      linha = await db.$transaction((outra) => outra.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE NOWAIT`).then(() => "livre", () => "presa");
+    }, { timeout: 30_000, maxWait: 10_000 });
+    await pending;
+    return linha;
+  }
+  it("37 enquanto o carrinho confere, a linha do produto fica livre", async () => {
+    const p = await produto(); const t = Cart.newCartToken();
+    expect(await linhaDuranteAConferencia(p.id, () => Cart.addItem(t, null, p.o1, 1))).toBe("livre");          // item novo
+    expect(await linhaDuranteAConferencia(p.id, () => Cart.setItemForBuyNow(t, null, p.o1, 4))).toBe("livre"); // item que já está
+    expect((await db.cartItem.findFirstOrThrow({ where: { productId: p.id } })).quantity).toBe(4);
+  });
+  it("38 compra que esperava a linha do produto recusa o excluído", async () => {
+    const p = await produto(); const t = Cart.newCartToken(); await Cart.addItem(t, null, p.o1, 1);
+    const c = await customer(`compra${n}@x.com`);
+    const r = await excluindo(p.id, () => placeOrder(t, c, pedido));
+    expect(r.ok ? "a compra passou" : r.e.message).toMatch(/: produto não está mais disponível\./);
+    expect(await db.orderItem.count({ where: { productId: p.id } })).toBe(0);
+    expect(await db.stockReservation.count({ where: { productId: p.id } })).toBe(0);
+  });
+  it("39 conversão de orçamento aceito que esperava a linha recusa o excluído", async () => {
+    const p = await produto(); const email = `conv${n}@exemplo.com`;
+    await db.product.update({ where: { id: p.id }, data: { allowBackorder: true } });   // sob encomenda: ninguém consulta o estoque no caminho
+    const r0 = await Q.requestQuote({ name: "Cliente Orc", email, phone: "11999994444", items: [{ offerId: p.o1, quantity: 2 }] });
+    await Q.changeQuoteStatus(admin, r0.quoteId, "in_progress");
+    await Q.updateQuoteTerms(admin, r0.quoteId, { discountCents: 0, shippingCents: 2000, validUntil: new Date(Date.now() + 5 * 86_400_000) });
+    await Q.changeQuoteStatus(admin, r0.quoteId, "sent");
+    await Q.respondToQuote({ quoteId: r0.quoteId, accept: true, seenValues: (await Q.quoteValuesFingerprintOf(r0.quoteId))! }, { customerEmail: email }, { ip: `r227-${n}` });
+    const r = await excluindo(p.id, () => Q.convertQuoteToOrder(admin, r0.quoteId, { name: "Cliente Orc", email, phone: "11999994444", address: pedido.address }));
+    expect(r.ok ? "a conversão passou" : r.e.message).toMatch(/: produto não está mais disponível\./);
+    expect(await db.orderItem.count({ where: { productId: p.id } })).toBe(0);
+  });
+  it("40 item de produto excluído que sobrar no carrinho: indisponível, não muda e não vira pedido", async () => {
+    const p = await produto(); const t = Cart.newCartToken(); await Cart.addItem(t, null, p.o1, 1);
+    await db.product.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
+    expect((await Cart.getCart(t)).lines[0]!.problems.map((x) => x.code)).toContain("product_inactive");
+    await expect(Cart.setQuantity(t, p.o1, 3)).rejects.toThrow(INDISPONIVEL);
+    await expect(Cart.addItem(t, null, p.o1, 1)).rejects.toThrow(INDISPONIVEL);
+    await expect(Cart.setItemForBuyNow(t, null, p.o1, 2)).rejects.toThrow(INDISPONIVEL);
+    await expect(placeOrder(t, await customer(`sobra${n}@x.com`), pedido)).rejects.toThrow(INDISPONIVEL);
+    expect((await db.cartItem.findFirstOrThrow({ where: { productId: p.id } })).quantity).toBe(1);
   });
 });
 

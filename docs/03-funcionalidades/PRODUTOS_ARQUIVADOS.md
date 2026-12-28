@@ -41,25 +41,37 @@ botão e auditoria. **Até o B2 não existe botão nem caminho no sistema para e
 
 ### 3.1 B1, a trava: impacto e volta (escrito antes do código)
 
-**O que muda.** Toda escrita ligada a um produto passa a travar a linha dele **dentro da própria transação**, em ordem de identificador, e a recusar
-se `deleted_at` estiver preenchido (`src/modules/products/live-product.ts`). Duas forças: **de referência** (`FOR KEY SHARE`, a que o banco já toma ao
-gravar uma linha filha) para quem só grava algo ligado ao produto, que só espera quem usa `FOR UPDATE` (exclusão, compra, estoque); e **de escrita** (`FOR NO KEY UPDATE`) para quem muda a linha do produto. Ordem das
-travas, igual à do checkout: orçamento ou importação → produtos → carrinho. Conferir antes da transação não basta:
-uma aba velha que já passou pela conferência gravaria depois da exclusão. Sem migration, sem permissão nova, sem tela nova.
+**O que muda.** A escrita ligada a um produto recusa o que tiver `deleted_at` preenchido, e confere **na hora de gravar**, dentro da própria
+transação (`src/modules/products/live-product.ts`). Conferir antes da transação não basta: uma aba velha que já passou pela conferência gravaria
+depois da exclusão. Há três jeitos, conforme quem escreve:
 
-**Impacto.** Com nenhum produto excluído (é o caso hoje, porque não há como excluir), o sistema se comporta igual. Esperas novas, de frações de
-segundo: editar produto, opção ou foto espera outra escrita do mesmo produto e a compra em andamento dele; pôr no carrinho espera a compra em
-andamento. O carrinho (mudar quantidade), o anúncio do ML e o pedido de orçamento passaram a gravar dentro de uma transação. Leitura de loja, pedido, lucro e relatório não muda. Pagamento e ciclo do pedido
-não ganham trava nova.
+| Quem escreve | Como confere | O que passa a esperar |
+|---|---|---|
+| Painel e planilha que mudam o produto | `FOR NO KEY UPDATE` na linha do produto, em ordem de identificador | outra escrita do mesmo produto e quem estiver com a linha presa (compra em andamento) |
+| Quem grava algo novo ligado ao produto (item de carrinho, pergunta, avaliação, orçamento, atendimento, anúncio) | `FOR KEY SHARE` **imediatamente antes de gravar**: é a trava que o banco já toma ao inserir a linha filha | só quem usa `FOR UPDATE` (compra, estoque, exclusão) |
+| Item que já está no carrinho (mudar quantidade) | condição `deleted_at IS NULL` na própria gravação, sem trava | nada de novo |
+
+**Regra da tela que o cliente aciona:** a linha do produto não fica presa durante conferências e leituras. Trava compartilhada que chega antes da
+hora passa na frente da compra, que pede a linha inteira e fica esperando. O painel pode travar no começo. A compra e a conversão de orçamento já
+travavam a linha; agora conferem `deleted_at` **no próprio comando da trava** (os dados lidos antes dela podem estar velhos).
+
+Ordem das travas: orçamento ou importação → produtos → carrinho; no carrinho, o item novo é gravado com o carrinho já travado e o produto travado só
+ali, a mesma ordem que o banco já seguia ao inserir o item. Sem migration, sem permissão nova, sem tela nova.
+
+**Impacto.** Com nenhum produto excluído (é o caso hoje, porque não há como excluir), as respostas são as mesmas. O que muda são as esperas da tabela
+acima; o anúncio do ML e o pedido de orçamento passaram a gravar dentro de uma transação. A compra foi comparada com a `main` sob carrinhos
+concorrentes antes da entrega; o que não foi medido (painel e planilha junto com venda real, volume de produção) fica para observar depois de
+instalar. Leitura de loja, pedido pago, lucro e relatório não muda.
 
 **Volta.** Reverter o PR. Não há mudança no banco. Se o B2 já estiver instalado, a volta é do B2 primeiro.
 
 ### 3.2 Pontos que escrevem por produto, um a um
 
-Teste: `tests/db/r227-trava-excluido.test.ts`, um caso por número. Cada caso segura a linha do produto como a exclusão vai segurar, dispara a
-escrita e marca `deleted_at` antes de soltar: a escrita tem de ser recusada e nada pode mudar. **Antes da correção:** falharam 37 dos 38 primeiros
-casos (o 3 já era protegido) e, depois, o 28b; o 35b já passava. **Depois:** 40 de 40. Para quem é cliente, a recusa usa as mensagens de sempre
-("não está mais disponível"), sem falar em exclusão.
+Teste: `tests/db/r227-trava-excluido.test.ts`, um caso por número. Os casos de recusa seguram a linha do produto como a exclusão vai segurar,
+disparam a escrita e marcam `deleted_at` antes de soltar: a escrita tem de ser recusada e nada pode mudar. Os casos 37 a 40 cobrem a linha livre
+durante a conferência do carrinho, a compra e a conversão de orçamento que esperavam a exclusão, e o item que sobrar num carrinho. Evidências em
+`docs/evidence/excluir-produto-b1/`. Para quem é cliente, a recusa usa as mensagens de sempre ("não está mais disponível"), sem falar em exclusão.
+Ligação nova com produto no schema sem decisão falha em `config/__tests__/product-references.test.ts`.
 
 | Nº | Ponto | Antes | Na trava |
 |---|---|---|---|
@@ -91,7 +103,8 @@ casos (o 3 já era protegido) e, depois, o 28b; o 35b já passava. **Depois:** 4
 | 28b | Responder pergunta "em particular" (abre atendimento novo ligado ao produto) | não conferia | recusa |
 | 29 | Avaliação nova (conta e convite) | conferia fora da transação | recusa |
 | 30 | Dúvida sobre produto (atendimento novo) | conferia fora da transação | recusa |
-| 31 | Carrinho: pôr e mudar quantidade | conferia fora da transação | recusa |
+| 31 | Carrinho: pôr item novo | conferia fora da transação | recusa |
+| 37 | Carrinho: mudar quantidade de item que já está | conferia fora da transação | a gravação não muda item de excluído; se a exclusão ainda não terminou, grava e o item fica indisponível |
 | 32 | Carrinho: juntar o de visitante ao entrar | copiava | não copia o item excluído |
 | 33 | Vendas do ML: ligar código a um produto | conferia fora da transação | recusa |
 | 34 | Vendas do ML: aplicar a importação | relia sem travar | trava as peças antes de gravar; se uma foi excluída, pede para conferir a prévia de novo |
@@ -107,7 +120,7 @@ de um produto excluído, e pode ser ligada a outro produto. As demais vendas ent
 
 | Escrita | Por quê |
 |---|---|
-| Pedido (checkout e orçamento convertido) | Já trava as linhas dos produtos e recusa o que não estiver publicado |
+| Pedido (checkout e orçamento convertido) | Já trava as linhas dos produtos; a conferência de excluído vai no mesmo comando (casos 38 e 39) |
 | Baixa, cancelamento, devolução e realocação de estoque de um pedido | Só existem para produto com pedido, e produto com pedido não pode ser excluído; travar aqui arriscaria segurar dinheiro |
 | Responder ou moderar pergunta, avaliação ou atendimento que já existe; rotinas de privacidade | O registro impede a exclusão (análise §1, no B2) |
 | Avisos do Centro de Atenção e estatística de visita | Dados derivados; o B2 fecha os avisos abertos |
@@ -115,6 +128,9 @@ de um produto excluído, e pode ser ligada a outro produto. As demais vendas ent
 
 **Para o B2** (não feito aqui):
 - a exclusão trava a mesma linha com `FOR UPDATE` e confere os bloqueios **depois** da trava; é ela que fecha a corrida com tudo o que está acima;
+- a exclusão apaga os itens de carrinho do produto. Um carrinho ainda pode receber ou manter o item logo depois: ele aparece como indisponível, não
+  muda de quantidade e não vira pedido (caso 40);
+- dar tempo máximo e mensagem clara à espera da trava; dentro da transação da exclusão, só o cliente da transação;
 - precisa tirar o produto das promoções: uma promoção que ficasse com um excluído na lista passaria a recusar a gravação;
 - o endereço (`slug`) e o código de barras também ficam presos no excluído, como o código: criar produto novo com o mesmo nome diria "Slug já existe";
 - o aviso das vendas do ML depende do código de venda ser igual ao SKU, porque as ligações antigas são apagadas.

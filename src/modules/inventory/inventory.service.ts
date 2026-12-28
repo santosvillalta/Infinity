@@ -170,9 +170,12 @@ export async function getSellableStock(productId: string, tx: Tx | Db = db, allo
  * R-135: trava, numa instrução só e em ordem de id, as linhas de produto do pedido E as que serão reservadas (as peças) — a 1ª barreira
  * do R5 (a 2ª é o trigger `stock_reservations_within_available`, que sozinho não vê a reserva ainda não confirmada de outra compra).
  */
-export async function lockProductRows(tx: Tx, ids: Iterable<string>) {
+export async function lockProductRows(tx: Tx, ids: Iterable<string>): Promise<Set<string>> {
   const sorted = [...new Set(ids)].sort();
-  if (sorted.length) await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(sorted.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+  if (!sorted.length) return new Set();
+  // R-227: o mesmo comando diz quais foram excluídos — o que foi lido antes da trava pode ter mudado enquanto ela esperava
+  const rows = await tx.$queryRaw<{ id: string; deleted: boolean }[]>`SELECT id::text AS id, (deleted_at IS NOT NULL) AS deleted FROM products WHERE id IN (${Prisma.join(sorted.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+  return new Set(rows.filter((r) => r.deleted).map((r) => r.id));
 }
 
 /**
