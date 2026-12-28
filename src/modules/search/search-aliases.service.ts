@@ -14,6 +14,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { audit } from "@/modules/audit/audit.service";
 import { normalizeQuery, searchText } from "./normalize";
 import { searchProducts } from "./search.service";
+import { assertProductsAlive } from "@/modules/products/live-product";
 
 export const ALIAS_KINDS = ["synonym", "commercial_name", "technical_name", "english_name", "typo", "model_variant", "abbreviation", "related_term"] as const;
 export type AliasKind = (typeof ALIAS_KINDS)[number];
@@ -91,6 +92,7 @@ export async function addSearchAlias(user: SessionUser, raw: unknown, opts: { so
   let id: string;
   try {
     id = await db.$transaction(async (tx) => {
+      await assertProductsAlive(tx, [target.productId]);
       const row = await tx.searchAlias.create({ data: { term: i.term, termNormalized: normalized, kind: i.kind, ...target, source: opts.source ?? "manual",
         insightId: i.insightId ?? null, reason: i.reason ?? null, createdBy: user.id } });
       await audit({ actorType: "user", actorId: user.id, action: "search.alias.added", entityType: "search_alias", entityId: row.id, before: { exists: false },

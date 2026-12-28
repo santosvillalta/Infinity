@@ -2,8 +2,10 @@
  * R-230 — regra: o que roda DENTRO de uma transação usa só o cliente da própria transação, nunca o `db` global (que ocuparia outra
  * conexão do conjunto). Lê o código de `src` com o compilador do TypeScript e segue as chamadas a partir de cada `$transaction`.
  *
- * Enxerga: chamada direta, função passada adiante, parâmetro `= db`, `x ?? db` e `x ? … : db…` (vale só quando quem chama não passa x).
- * Não enxerga: chamada por interface ou por função recebida em parâmetro — nesses casos a revisão confere à mão.
+ * Enxerga: chamada direta, função passada adiante, função vinda de `await import`, parâmetro `= db`, `x ?? db` e `x ? … : db…` (vale só
+ * quando quem chama não passa x), e o corpo entregue a um ajudante que abre a transação (`locked(async (tx) => …)`).
+ * Não enxerga: chamada por interface, função recebida em parâmetro por outro caminho (opções como `beforeEdit`) nem chamada externa
+ * (`fetch`) com a transação aberta — nesses casos a revisão confere à mão.
  */
 import path from "node:path";
 import ts from "typescript";
@@ -50,6 +52,13 @@ function analyze() {
         && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))) return d.initializer;
     }
     return null;
+  }
+
+  /** O que a chamada resolve pelo tipo: pega a função desestruturada de `await import(…)`. */
+  function declaredBy(call: ts.CallExpression): Fn | null {
+    const d = checker.getResolvedSignature(call)?.declaration;
+    if (!d || !/^src\//.test(rel(d.getSourceFile().fileName)) || /\/generated\//.test(rel(d.getSourceFile().fileName))) return null;
+    return (ts.isFunctionDeclaration(d) || ts.isMethodDeclaration(d) || ts.isArrowFunction(d) || ts.isFunctionExpression(d)) && d.body ? d : null;
   }
 
   /** De qual parâmetro de `fn` vem esta expressão (`x` ou `x.prop`). */
@@ -106,7 +115,7 @@ function analyze() {
     if (ts.isTypeNode(node)) return;
     if (isDb(node)) { if (!comparison(node)) out.push({ path: `db em ${at(node)}`, guard: guardOf(fn, node) }); return; }
     if (ts.isCallExpression(node)) {
-      const callee = functionOf(node.expression);
+      const callee = functionOf(node.expression) ?? declaredBy(node);
       if (callee && callee !== fn && !inside(callee, fn)) out.push(...fromCall(fn, callee, node.arguments, `${node.expression.getText().slice(0, 40)}() ${at(node)}`, stack));
       for (const a of node.arguments) if (ts.isIdentifier(a)) {
         const passed = functionOf(a);
@@ -128,22 +137,40 @@ function analyze() {
 
   const roots: { at: string; owner: string; body: Fn }[] = [];
   const unresolved: string[] = [];
+  /** Se `expr` é um parâmetro de uma função que envolve `from`, os corpos que os chamadores dela entregam; senão null. */
+  function handedTo(from: ts.Node, expr: ts.Expression): ts.Expression[] | null {
+    if (!ts.isIdentifier(expr)) return null;
+    const symbol = symbolOf(expr);
+    for (let p: ts.Node | undefined = from.parent; p; p = p.parent) {
+      if (!ts.isFunctionLike(p)) continue;
+      const index = p.parameters.findIndex((x) => ts.isIdentifier(x.name) && symbolOf(x.name) === symbol);
+      if (index < 0) continue;
+      let callers = calls.filter((c) => functionOf(c.expression) === p);
+      // método de um objeto usado por interface (`store.withRefreshLock(…)`): os chamadores são achados pelo nome
+      if (!callers.length && ts.isMethodDeclaration(p)) { const name = p.name.getText(); callers = calls.filter((c) => ts.isPropertyAccessExpression(c.expression) && c.expression.name.text === name); }
+      return callers.map((c) => c.arguments[index]).filter((a): a is ts.Expression => !!a);
+    }
+    return null;
+  }
+  const addRoots = (where: string, owner: string, passed: ts.Expression[]) => {
+    const bodies = passed.map((a) => functionOf(a));
+    if (!bodies.length || bodies.some((b) => !b)) unresolved.push(where);
+    for (const b of bodies) if (b) roots.push({ at: at(b), owner, body: b });
+  };
   for (const call of calls) {
     if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "$transaction") continue;
     const first = call.arguments[0];
     if (!first || ts.isArrayLiteralExpression(first)) continue;
     const owner = `${rel(call.getSourceFile().fileName)} > ${nameOfOwner(call)}`;
     const body = functionOf(first);
-    if (body) { roots.push({ at: at(call), owner, body }); continue; }
-    // `$transaction(work)` com `work` recebido em parâmetro: os corpos são os que os chamadores passam
-    let outer: ts.Node | undefined = call.parent;
-    while (outer && !ts.isFunctionDeclaration(outer)) outer = outer.parent;
-    const fn = outer as ts.FunctionDeclaration | undefined;
-    const index = fn && ts.isIdentifier(first) ? fn.parameters.findIndex((p) => p.name.getText() === first.text) : -1;
-    const passed = index < 0 ? [] : calls.filter((c) => functionOf(c.expression) === fn).map((c) => c.arguments[index]).filter((a): a is ts.Expression => !!a);
-    const bodies = passed.map((a) => functionOf(a));
-    if (!bodies.length || bodies.some((b) => !b)) unresolved.push(at(call));
-    for (const b of bodies) if (b) roots.push({ at: at(b), owner, body: b });
+    if (!body) { addRoots(at(call), owner, handedTo(call, first) ?? []); continue; }   // `$transaction(work)`
+    roots.push({ at: at(call), owner, body });
+    // ajudante: `db.$transaction(async (tx) => { …; return fn(tx); })` — os corpos são os `fn` que os chamadores entregam
+    const inner = (n: ts.Node) => {
+      if (ts.isCallExpression(n) && !functionOf(n.expression)) { const passed = handedTo(call, n.expression); if (passed) addRoots(at(call), owner, passed); }
+      ts.forEachChild(n, inner);
+    };
+    inner(body);
   }
 
   const findings: { owner: string; at: string; path: string }[] = [];
@@ -161,6 +188,10 @@ describe("R-230: dentro de uma transação, só o cliente da própria transaçã
   it("a leitura achou as transações de src e resolveu todos os corpos", () => {
     expect(result.roots.length).toBeGreaterThan(200);
     expect(result.unresolved).toEqual([]);
+  });
+
+  it("os corpos entregues a um ajudante entram na conta", () => {
+    expect(result.roots.filter((r) => r.owner === "src/modules/guides/guides.service.ts > locked").length).toBeGreaterThan(3);
   });
 
   it("nenhum caminho novo chega ao db global", () => {

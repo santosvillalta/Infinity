@@ -33,6 +33,7 @@ const DAY = 86_400_000;
 /** Interruptor (§12): ligado só quando o dono liga no painel. */
 export { productQuestionsEnabled } from "./flags";
 import { productQuestionsEnabled } from "./flags";
+import { assertProductsAlive, deletedProductIds } from "@/modules/products/live-product";
 
 /** Chave do aviso ao dono: uma por hora (UTC). As perguntas seguintes da hora ficam só na fila do painel. */
 export const ownerQuestionHourKey = (now: Date) => `owner.product_question:${now.toISOString().slice(0, 13)}`;
@@ -81,6 +82,7 @@ export async function askProductQuestion(customerId: string, raw: unknown): Prom
       if (day >= cfg.rate.perDayDb) throw new ValidationError("Você chegou ao limite de perguntas de hoje. Tente amanhã ou use \"Tire sua dúvida sobre este produto\".", "body");
       if (sameProduct >= cfg.rate.pendingPerProductDb) throw new ValidationError("Você já tem perguntas sobre este produto esperando resposta. Aguarde a Infinity responder.", "body");
       if (storePending >= cfg.maxPendingStore) throw new ValidationError("Muitas perguntas aguardando resposta agora. Tente mais tarde ou use \"Tire sua dúvida sobre este produto\".", "body");
+      if ((await deletedProductIds(tx, [product.id])).size) throw new NotFoundError("Produto");   // R-227: excluído enquanto a pergunta era enviada
       const q = await tx.productQuestion.create({ data: { id, productId: product.id, customerId, body, createKey: i.createKey, createdAt: now, updatedAt: now }, select: { number: true } });
       await audit({ actorType: "customer", actorId: customerId, action: "product_question.asked", entityType: "product_question", entityId: id, after: { productId: product.id } }, tx);
       if (ownerKey) await enqueue(tx, ownerKey, "owner_product_question", id, now);
@@ -211,6 +213,7 @@ export async function moveQuestionToPrivate(user: SessionUser, raw: unknown): Pr
   const caseNumber = await db.$transaction(async (tx) => {
     const q = await lock(tx, i.id, i.version, ["pending"]);
     if (!q.customer_id) throw new ValidationError("A conta de quem perguntou foi excluída: não há com quem conversar. Recuse a pergunta.", "id");
+    await assertProductsAlive(tx, [q.product_id]);   // R-227: abre atendimento novo ligado ao produto
     const product = await tx.product.findUniqueOrThrow({ where: { id: q.product_id }, select: { name: true } });
     const now = new Date(); const caseId = randomUUID();
     const c = await tx.supportCase.create({ data: { id: caseId, customerId: q.customer_id, intent: PRODUCT_QUESTION.intent, category: PRODUCT_QUESTION.category,

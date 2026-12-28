@@ -341,4 +341,7 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 27/12: produção `603da42a` → `faf59139` (07h41; 69 migrations, 0 pendentes; 3 guias em rascunho; dump antes feito).
 - 27/12, Arq 56: r266 (#266) não aprovou `aa108e62` por 1 média (texto perdido quando a internet cai); corrigidas M-1 e B-1 a B-4, e as linhas de R-225, R-226, R-228 e R-229 (no ar em `faf59139`).
 - 27/12, Arq 56: dono aprovou as fotos (Arquivados e Guias); #265 na `main` (`e31de5e9`); r266b do #266 acertada (B-5, B-6, N-6) e a `main` trazida.
+- 28/12, Arq 56: #266 na `main` (`e4b91d2d`), falta instalar (no ar segue `faf59139`). R-227 B1, a trava do produto excluído (`live-product.ts`): 40 corridas testadas, sem botão, sem migration; PR em rascunho.
 - 28/12, Arq 56: R-230 — carrinho e criação do pedido passam a conferir tudo pela própria transação; rastro da recusa sem conta sai de dentro dela; regra estática nova. PR em rascunho, sem migration.
+- 28/12, Arq 56: B1 (PR da trava do produto excluído) ajustado depois da revisão e com a main `46c4e12b`; a regra estática do R-230 passou a ver corpos entregues a ajudantes e funções de import dinâmico.
+- 28/12, 18h22: **produção = `46c4e12b`** (#265, #266 e #268 no ar; 69 migrations; volta simples para `faf59139`). Informado pela Coordenação 15.

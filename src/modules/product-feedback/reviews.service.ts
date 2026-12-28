@@ -26,6 +26,7 @@ import { PRODUCT_REVIEWS_SETTING, productReviews as cfg, REVIEW_ANON_NAME, REVIE
 import { guardPublicText } from "./text-guard";
 import { productReviewsEnabled } from "./flags";
 import { reviewSummary } from "./product-feedback.public-repo";
+import { deletedProductIds } from "@/modules/products/live-product";
 
 export { productReviewsEnabled } from "./flags";
 type Tx = Prisma.TransactionClient;
@@ -127,6 +128,7 @@ export async function finishNewReview(customerId: string, productId: string, pro
   const id = randomUUID();
   try {
     const number = await db.$transaction(async (tx) => {
+      if ((await deletedProductIds(tx, [productId])).size) throw new NotFoundError("Produto");   // R-227 (antes de gastar o link de avaliar)
       const r = await tx.productReview.create({ data: { id, productId, customerId, orderId: proof.orderId, deliveredAt: proof.deliveredAt, rating: i.rating, body,
         displayName: reviewDisplayName(me.name, !!i.anonymous), createKey: i.createKey, createdAt: now, updatedAt: now }, select: { number: true } });
       if (opts.claim) await opts.claim(tx, id);

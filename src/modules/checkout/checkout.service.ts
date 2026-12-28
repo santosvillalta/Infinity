@@ -310,7 +310,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       const kp = await kitParts(tx, productIds);
       const semComposicao = cart.items.find((i) => kp.kitsWithoutParts.includes(i.offer.productId));
       if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer.product.name}: composição do kit não confirmada.`]);
-      await lockProductRows(tx, [...productIds, ...kp.partIds]);
+      const excluidos = await lockProductRows(tx, [...productIds, ...kp.partIds]);
       await assertKitPartsUnchanged(tx, productIds, kp);
 
       const items: Prisma.OrderItemCreateManyOrderInput[] = [];
@@ -318,7 +318,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       for (const item of cart.items) {
         const { offer } = item; const p = offer.product;
         const label = `${p.name} (${offer.label})`;
-        if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+        if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
         if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
         if (item.quantity < offer.minQty || (item.quantity - offer.minQty) % offer.qtyStep !== 0) throw new CheckoutBlockedError([`${label}: quantidade inválida para esta opção.`]);
 
@@ -516,14 +516,14 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     const kp = await kitParts(tx, productIds);
     const semComposicao = quote.items.find((i) => kp.kitsWithoutParts.includes(i.offer!.productId));
     if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer!.product.name}: composição do kit não confirmada.`]);
-    await lockProductRows(tx, [...productIds, ...kp.partIds]);
+    const excluidos = await lockProductRows(tx, [...productIds, ...kp.partIds]);
     await assertKitPartsUnchanged(tx, productIds, kp);
 
     const items: Prisma.OrderItemCreateManyOrderInput[] = [];
     let subtotalCents = 0;
     for (const qi of quote.items) {
       const offer = qi.offer!; const p = offer.product; const label = `${p.name} (${offer.label})`;
-      if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+      if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
       // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)

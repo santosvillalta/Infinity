@@ -1,0 +1,179 @@
+R-227 B1 — ANTES da correção (código da main e31de5e9)
+comando: vitest run tests/db/r227-trava-excluido.test.ts (Postgres 16 de teste, só dados inventados)
+
+== 38 primeiros casos ==
+   × R-227 B1: cadastro > 1 editar dados 720ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 2 publicar e tirar do ar 747ms
+     → expected 'a escrita passou' to match /excluíd/i
+   ✓ R-227 B1: cadastro > 3 voltar para a lista não age 853ms
+   × R-227 B1: cadastro > 4 criar opção 704ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 5 editar opção 660ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 6 ordem das opções 709ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 7 peso e medidas do pacote 625ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 8 ligar código 660ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 9 desligar código 717ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 10 composição do kit (kit excluído e peça excluída) 837ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 11 enviar foto 659ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 12 remover foto 636ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 13 foto principal 651ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 14 ordem das fotos 670ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: cadastro > 15 vídeo: enviar, remover, legenda, ordem (já travava) 2185ms
+     → expected 'Descrição do vídeo: Expected object, …' to match /não encontrad/i
+   × R-227 B1: cadastro > 16 criar com o código de um excluído diz de quem é o código 145ms
+     → expected [Function] to throw error matching /excluíd/i but got 'SKU TRV-019 já existe'
+   × R-227 B1: custo, preço e estoque > 17 custo 643ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: custo, preço e estoque > 18 preço 668ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: custo, preço e estoque > 19 faixas de preço 630ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: custo, preço e estoque > 20 entrada e saída de estoque 691ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: custo, preço e estoque > 21 contagem 671ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: custo, preço e estoque > 22 estorno de movimento 690ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 23 promoção: criar, editar e salvar rascunho 658ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 24 sinônimo de busca 746ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 25 item novo em orçamento 975ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 26 mudar item de orçamento 761ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 27 orçamento pedido pelo cliente 686ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28 pergunta pública 626ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 29 avaliação 1743ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 30 dúvida sobre o produto (atendimento) 775ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 31 carrinho: pôr e mudar quantidade 630ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 32 juntar o carrinho de visitante não copia o item excluído 853ms
+     → expected [ …(2) ] to deeply equal [ Array(1) ]
+   × R-227 B1: Mercado Livre e planilha > 33 ligar um código a um produto 819ms
+     → expected 'a escrita passou' to match /excluíd/i
+   × R-227 B1: Mercado Livre e planilha > 34 aplicar: a venda do excluído fica sem ligação; o arquivo não se perde e as outras entram 832ms
+     → expected '' to match /A prévia mudou/
+   × R-227 B1: Mercado Livre e planilha > 34b código igual ao de um excluído, sem ligação guardada, também avisa 256ms
+     → expected '[{"code":"TRV-040","reason":null,"sku…' to match /era de um produto excluído/
+   × R-227 B1: Mercado Livre e planilha > 35 desfazer a planilha pula o excluído, avisa e desfaz o resto 1102ms
+     → expected '' to match /excluíd/i
+   × R-227 B1: Mercado Livre e planilha > 36 anúncio novo não é ligado a produto excluído 624ms
+     → expected 'fb5b6fd1-d7ab-4a91-9841-715c521ecb0f' to be null
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 1 editar dados
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 2 publicar e tirar do ar
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 4 criar opção
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 5 editar opção
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 6 ordem das opções
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 7 peso e medidas do pacote
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 8 ligar código
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 9 desligar código
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 10 composição do kit (kit excluído e peça excluída)
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 11 enviar foto
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 12 remover foto
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 13 foto principal
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 14 ordem das fotos
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 15 vídeo: enviar, remover, legenda, ordem (já travava)
+    AssertionError: expected 'Descrição do vídeo: Expected object, …' to match /não encontrad/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: cadastro > 16 criar com o código de um excluído diz de quem é o código
+    AssertionError: expected [Function] to throw error matching /excluíd/i but got 'SKU TRV-019 já existe'
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 17 custo
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 18 preço
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 19 faixas de preço
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 20 entrada e saída de estoque
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 21 contagem
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: custo, preço e estoque > 22 estorno de movimento
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 23 promoção: criar, editar e salvar rascunho
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 24 sinônimo de busca
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 25 item novo em orçamento
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 26 mudar item de orçamento
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 27 orçamento pedido pelo cliente
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28 pergunta pública
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 29 avaliação
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 30 dúvida sobre o produto (atendimento)
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 31 carrinho: pôr e mudar quantidade
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 32 juntar o carrinho de visitante não copia o item excluído
+    AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: Mercado Livre e planilha > 33 ligar um código a um produto
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: Mercado Livre e planilha > 34 aplicar: a venda do excluído fica sem ligação; o arquivo não se perde e as outras entram
+    AssertionError: expected '' to match /A prévia mudou/
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: Mercado Livre e planilha > 34b código igual ao de um excluído, sem ligação guardada, também avisa
+    AssertionError: expected '[{"code":"TRV-040","reason":null,"sku…' to match /era de um produto excluído/
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: Mercado Livre e planilha > 35 desfazer a planilha pula o excluído, avisa e desfaz o resto
+    AssertionError: expected '' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: Mercado Livre e planilha > 36 anúncio novo não é ligado a produto excluído
+    AssertionError: expected 'fb5b6fd1-d7ab-4a91-9841-715c521ecb0f' to be null
+ Test Files  1 failed (1)
+      Tests  36 failed | 1 passed (37)
+
+== 28b, acrescentado depois e rodado antes da sua guarda ==
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28b responder a pergunta em particular (abre atendimento novo ligado ao produto) 911ms
+     → expected 'a escrita passou' to match /excluíd/i
+ FAIL  tests/db/r227-trava-excluido.test.ts > R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28b responder a pergunta em particular (abre atendimento novo ligado ao produto)
+    AssertionError: expected 'a escrita passou' to match /excluíd/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 39 skipped (40)
+
+35b (prévia de planilha antiga) já passava antes: o 'Aplicar' já recusava o excluído sob a trava.
+
+R-227 B1, ajuste pedido na revisão — ANTES (main 46c4e12b junta, trava do carrinho como estava no PR)
+comando: vitest run tests/db/r227-trava-excluido.test.ts
+caso 37 (carrinho conferindo deixa a linha do produto livre):
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 37 enquanto o carrinho confere, a linha do produto fica livre
+     → expected 'presa' to be 'livre' // Object.is equality
+(a outra falha dessa execução é o caso 38, mostrado abaixo já com a mensagem exigida)
+ Test Files  1 failed (1)
+      Tests  2 failed | 42 passed (44)
+
+casos 38 e 39 (mensagem ao cliente na compra e na conversão de orçamento que esperavam a exclusão):
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 38 compra que esperava a linha do produto recusa o excluído
+     → expected 'Preço indisponível: oferta inexistente' to match /: produto não está mais disponível\./
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 39 conversão de orçamento aceito que esperava a linha recusa o excluído
+     → expected 'Produto não encontrado(a)' to match /: produto não está mais disponível\./
+ Test Files  1 failed (1)
+      Tests  2 failed | 42 skipped (44)
+(o caso 40, item que sobra no carrinho, já passava: fica como prova para o B2)

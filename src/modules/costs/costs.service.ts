@@ -4,6 +4,7 @@ import { db, type Db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { assertProductsAlive } from "@/modules/products/live-product";
 
 /** Leitor do banco: o cliente global ou a transação de quem chama (a venda lê o custo DENTRO da própria transação). */
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
@@ -102,6 +103,7 @@ export async function setProductCost(user: SessionUser, raw: unknown) {
  */
 export async function setProductCostTx(tx: Tx, user: SessionUser, input: { productId: string; unitCostCents: number; validFrom: Date; note?: string; source?: "manual" | "spreadsheet"; importId?: string }) {
   const { productId, unitCostCents, validFrom, note } = input;
+  await assertProductsAlive(tx, [productId]);
   const current = await tx.productCost.findFirst({ where: { productId, validTo: null }, orderBy: { validFrom: "desc" } });
   if (current && current.validFrom > validFrom) throw new ValidationError("Nova vigência não pode ser anterior à vigência atual — o histórico não é reescrito", "validFrom");
   if (current) await tx.productCost.update({ where: { id: current.id }, data: { validTo: validFrom } });

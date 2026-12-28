@@ -42,6 +42,7 @@ const CLEAR_OVERRIDE = { priorityOverride: null, priorityOverrideReason: null, p
 const auditOverrideCleared = (tx: Prisma.TransactionClient, user: SessionUser, caseId: string, was: string) =>
   audit({ actorType: "user", actorId: user.id, action: "support.priority.override_removed", entityType: "support_case", entityId: caseId, before: { override: was }, after: { override: null, cause: "resolved" } }, tx);
 import { InvalidAttachmentError, validateSupportFile, type ValidatedFile } from "./attachment-validate";
+import { deletedProductIds } from "@/modules/products/live-product";
 
 type Tx = Prisma.TransactionClient;
 export type IncomingFile = { bytes: Buffer; name?: string | null; declaredType?: string | null };
@@ -199,6 +200,7 @@ async function createProductQuestion(customerId: string, i: { createKey: string;
     const number = await db.$transaction(async (tx) => {
       const now = new Date();
       ownerKey = notifyOwner ? ownerDoubtHourKey(now) : null;                                    // no máximo 1 aviso por hora (chave única na fila)
+      if ((await deletedProductIds(tx, [product.id])).size) throw new NotFoundError("Produto");   // R-227: os arquivos enviados são limpos pelo catch
       const c = await tx.supportCase.create({ data: { id: caseId, customerId, intent, waitingSince: now, category, subject: productQuestionSubject(product.name),
         origin: "product", productId: product.id, createKey: i.createKey, lastMessageAt: now, lastCustomerMessageAt: now, customerLastReadAt: now, createdAt: now, updatedAt: now }, select: { number: true } });
       const m = await tx.supportMessage.create({ data: { caseId, authorType: "customer", body, clientKey: i.createKey, createdAt: now }, select: { id: true } });

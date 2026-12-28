@@ -24,6 +24,7 @@ import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { fromDecimal, toDecimal } from "@/lib/money";
 import { parseCsv } from "@/lib/csv";
 import { CODE_MAX, declaredSize, identifyCode, sizedCode, type CodeReason, type Size } from "./ml-sales-rules";
+import { assertProductsAlive, deletedProductIds } from "@/modules/products/live-product";
 
 export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
 
@@ -65,19 +66,27 @@ type Client = typeof db | Tx;
 
 /** `resolved` entra; os outros esperam uma escolha humana. `needs-offer`: vínculo sem opção de venda em produto vendido em pacote. */
 export type CodeState = "resolved" | "unknown" | "pending" | "needs-offer";
-type Resolved = { state: CodeState; note?: string; aliasUsed: string | null; productId: string | null; productName?: string; productKind?: "simple" | "bundle"; offerId: string | null; offerLabel?: string; packQty: number };
+type Resolved = { state: CodeState; note?: string; /** R-227: aviso que a tela mostra */ warning?: string; aliasUsed: string | null; productId: string | null; productName?: string; productKind?: "simple" | "bundle"; offerId: string | null; offerLabel?: string; packQty: number };
+
+const DELETED_CODE_WARNING = "Este código era de um produto excluído. Escolha outro produto.";
+/** O identificador sem o tamanho declarado ("SKU · 100 un" → "SKU"), em maiúsculas como o SKU do cadastro. */
+const baseSku = (code: string) => code.split(" · ")[0]!.trim().toUpperCase();
 
 /** Resolve os identificadores SOMENTE por alias resolvido. Nunca cria produto, nunca adivinha, nunca assume o tamanho do pacote. */
 async function resolveCodes(codes: string[], client: Client): Promise<Map<string, Resolved>> {
   const aliases = await client.productAlias.findMany({ where: { alias: { in: codes } }, include: { offer: true,
     product: { select: { id: true, name: true, kind: true, deletedAt: true, offers: { select: { packQty: true } } } } } });
   const byAlias = new Map(aliases.map((a) => [a.alias, a]));
+  // R-227: código sem ligação que é o SKU de um produto excluído (a exclusão tira as ligações)
+  const mortos = new Set((await client.product.findMany({ where: { sku: { in: codes.map(baseSku) }, deletedAt: { not: null } }, select: { sku: true } })).map((p) => p.sku));
+  const excluido = { note: DELETED_CODE_WARNING, warning: DELETED_CODE_WARNING };
   return new Map(codes.map((code): [string, Resolved] => {
     const a = byAlias.get(code);
     const none = { productId: null, offerId: null, packQty: 1 };
-    if (!a) return [code, { ...none, state: "unknown", aliasUsed: null, note: "Nenhum alias cadastrado para este identificador." }];
+    if (!a) return [code, { ...none, state: "unknown", aliasUsed: null, note: "Nenhum alias cadastrado para este identificador.", ...(mortos.has(baseSku(code)) ? excluido : {}) }];
     const p = a.product && !a.product.deletedAt ? a.product : null;
     const known = { productId: p?.id ?? null, productName: p?.name, productKind: p?.kind, aliasUsed: a.alias };
+    if (a.product?.deletedAt) return [code, { ...none, ...known, state: "unknown", ...excluido }];
     if (a.status !== "resolved") return [code, { ...none, ...known, state: "pending", note: `Alias existe, mas está "${a.status}" — precisa de confirmação humana.` }];
     if (!p) return [code, { ...none, ...known, state: "unknown", note: "Alias sem produto válido." }];
     const offer = a.offer && a.offer.productId === p.id ? a.offer : null;
@@ -229,7 +238,7 @@ async function openImport(importId: string) {
   return imp;
 }
 
-export type CodeGroup = { code: string; reason: CodeReason; sku: string; title: string; /** todos os anúncios (título e variação) deste código */ titles: string[]; size: Size; sizeWarning: string | null; state: CodeState; productId: string | null; productName: string | null; offerId: string | null; offerLabel: string | null; packQty: number; orders: number };
+export type CodeGroup = { /** R-227 */ warning: string | null; code: string; reason: CodeReason; sku: string; title: string; /** todos os anúncios (título e variação) deste código */ titles: string[]; size: Size; sizeWarning: string | null; state: CodeState; productId: string | null; productName: string | null; offerId: string | null; offerLabel: string | null; packQty: number; orders: number };
 
 /** A tela da prévia, calculada AGORA (vínculos, custos e vendas já registradas como estão). */
 export async function getSalesPreview(user: SessionUser, importId: string) {
@@ -248,7 +257,7 @@ export async function getSalesPreview(user: SessionUser, importId: string) {
       const n = (v: number) => v.toLocaleString("pt-BR");
       const sizeWarning = a.state === "resolved" && typeof size === "number" && size !== a.packQty ? `O anúncio fala em ${n(size)} e a ligação é de ${n(a.packQty)}: confira.`
         : size === "?" ? "O anúncio fala em mais de um tamanho: escolha a opção certa." : null;
-      const g = groups.get(l.code) ?? { code: l.code, reason: l.reason, sku: l.row.sku, title: l.row.title ?? "", titles: [], size, sizeWarning, state: a.state, productId: a.productId,
+      const g = groups.get(l.code) ?? { warning: a.warning ?? null, code: l.code, reason: l.reason, sku: l.row.sku, title: l.row.title ?? "", titles: [], size, sizeWarning, state: a.state, productId: a.productId,
         productName: a.productName ?? null, offerId: a.offerId, offerLabel: a.offerLabel ?? null, packQty: a.packQty, orders: 0, keys: new Set<string>() };
       const ad = [l.row.title, l.row.variation].filter(Boolean).join(" — ");
       if (ad && !g.titles.includes(ad)) g.titles.push(ad);
@@ -307,6 +316,7 @@ export async function linkSalesCode(user: SessionUser, importId: string, raw: un
     await tx.$queryRaw`SELECT id FROM imports WHERE id = ${importId}::uuid FOR UPDATE`;
     const current = await tx.import.findUniqueOrThrow({ where: { id: importId }, select: { status: true, summary: true } });
     if (current.status !== "validated") throw new ConflictError("Esta importação já foi aplicada.", "status");
+    await assertProductsAlive(tx, [productId]);
     const before = await tx.productAlias.findUnique({ where: { alias: code } });
     const data = { productId, offerId, status: "resolved" as const, candidateProductIds: [] };
     for (const alias of codes) await tx.productAlias.upsert({ where: { alias }, update: data, create: { alias, source: "mercado_livre", ...data } });
@@ -347,6 +357,9 @@ export async function applyMercadoLivreSales(user: SessionUser, importId: string
     const ev = await evaluate(imp.rows.map((r) => r.payload), channel.id, tx);
     const seen = opts.seen ?? summary.fingerprint;
     if (seen && seen !== ev.fingerprint) throw new ConflictError("A prévia mudou desde que você a viu (produto ligado, custo ou venda já registrada). Confira de novo e importe.", "preview");
+    // R-227: produto excluído entre a leitura acima e a gravação → nada é gravado; a prévia nova mostra o código sem ligação
+    if ((await deletedProductIds(tx, ev.orders.filter((o) => o.state === "ready").flatMap((o) => o.lines.map((l) => l.alias!.productId)))).size)
+      throw new ConflictError("A prévia mudou desde que você a viu (um produto foi excluído). Confira de novo e importe.", "preview");
     counts = ev.counts;
     for (const o of ev.orders) {
       if (o.state === "duplicated") { duplicated.push(o.externalOrderId); continue; }

@@ -27,6 +27,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { baseUnitLabels } from "@config/labels";
 import { quantityLimits } from "@config/quantity-limits";
 import { lineLimitProblem } from "@/modules/pricing/line-limits";
+import { deletedProductIds } from "@/modules/products/live-product";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -175,6 +176,7 @@ export async function getCart(token: string, customerId: string | null = null, p
   return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, partner: partnerView, problems: blocking, checkoutReady, minOrderCents, belowMinOrder };
 }
 
+
 /**
  * Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje.
  * R-230: quem está numa transação passa a dela em `client`; TODA leitura daqui usa esse cliente (uma conexão por pedido).
@@ -217,7 +219,13 @@ async function writeLine(token: string, customerId: string | null, rawOfferId: u
     const target = combine(previousQuantity, quantity);
     const offer = await assertAddable(offerId, target, tx);
     if (await tx.cartItem.count({ where: { cartId: cart.id } }) >= checkoutConfig.maxItemsPerCart && !existing) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
-    await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
+    // R-227: a linha do produto NÃO fica presa durante a conferência (a compra esperaria). Item que já está: a condição vai na própria gravação,
+    // sem trava. Item novo: trava só no instante de gravar (a mesma que o banco já toma ao inserir a linha filha) e recusa o excluído.
+    const atualizada = existing && (await tx.cartItem.updateMany({ where: { cartId: cart.id, offerId, product: { deletedAt: null } }, data: { quantity: target } })).count;
+    if (!atualizada) {
+      if ((await deletedProductIds(tx, [offer.productId])).size) throw new ValidationError("Este produto não está disponível na loja.", "product");
+      await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
+    }
     return { previousQuantity, quantity: target };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
@@ -246,7 +254,9 @@ export async function setQuantity(token: string, rawOfferId: unknown, rawQuantit
   // só altera item que JÁ está neste carrinho (oferta de fora não entra por aqui — isso é addItem)
   if (!(await db.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } }, select: { cartId: true } }))) throw new NotFoundError("Item do carrinho");
   await assertAddable(offerId, quantity);
-  await db.cartItem.update({ where: { cartId_offerId: { cartId: cart.id, offerId } }, data: { quantity } });
+  // R-227: a condição na própria gravação, sem trava no produto (excluído depois da conferência não muda)
+  const { count } = await db.cartItem.updateMany({ where: { cartId: cart.id, offerId, product: { deletedAt: null } }, data: { quantity } });
+  if (!count) throw new NotFoundError("Item do carrinho");
 }
 
 export async function removeItem(token: string, rawOfferId: unknown) {
@@ -314,7 +324,9 @@ export async function mergeGuestCart(guestToken: string, customerId: string): Pr
     const mine = await tx.cart.findFirst({ where: { customerId }, orderBy: { updatedAt: "desc" }, include: { items: true } });
     if (!guest || guest.items.length === 0) { if (mine) return mine.sessionToken; if (guest) { await tx.cart.update({ where: { id: guest.id }, data: { customerId } }); } return guestToken; }
     if (!mine) { await tx.cart.update({ where: { id: guest.id }, data: { customerId } }); return guestToken; }
+    const excluidos = await deletedProductIds(tx, guest.items.map((i) => i.productId));   // R-227: item excluído não passa para a conta
     for (const gi of guest.items) {
+      if (excluidos.has(gi.productId)) continue;
       const existing = mine.items.find((i) => i.offerId === gi.offerId);
       if (existing) { if (gi.quantity > existing.quantity) await tx.cartItem.update({ where: { cartId_offerId: { cartId: mine.id, offerId: gi.offerId } }, data: { quantity: gi.quantity } }); }
       else await tx.cartItem.create({ data: { cartId: mine.id, offerId: gi.offerId, productId: gi.productId, quantity: gi.quantity } });
