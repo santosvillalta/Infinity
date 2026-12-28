@@ -3,7 +3,7 @@
  * `updateSetting` (RBAC `settings.write` + auditoria). Campo vazio = pendente: nada é inventado.
  */
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type Db, type Prisma } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting } from "@/modules/settings/settings.service";
@@ -160,8 +160,8 @@ export function policyParagraphs(value: unknown): string[] {
 // ------------------------------------------------------------------ estoque na loja: teto do "mostrar o número"
 export const STOCK_DISPLAY_KEY = "store.stock_display_threshold";
 /** Até quantas unidades (ou pacotes) da oferta a loja mostra o número; acima disso, só "em estoque". Padrão 20. */
-export async function getStockDisplayThreshold(): Promise<number> {
-  const v = await getNumberSetting(STOCK_DISPLAY_KEY, STOCK_DISPLAY_THRESHOLD_DEFAULT);
+export async function getStockDisplayThreshold(client: Db | Prisma.TransactionClient = db): Promise<number> {
+  const v = await getNumberSetting(STOCK_DISPLAY_KEY, STOCK_DISPLAY_THRESHOLD_DEFAULT, client);
   return Number.isInteger(v) && v >= 0 ? v : STOCK_DISPLAY_THRESHOLD_DEFAULT;
 }
 const stockDisplaySchema = z.coerce.number({ message: "Informe um número inteiro." }).int("Informe um número inteiro.").min(0, "Use 0 ou mais (0 = nunca mostrar o número).").max(100_000, "No máximo 100.000.");

@@ -30,7 +30,7 @@ import { env } from "@config/env";
 import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 import { notAnonymized } from "@/lib/anonymized-email";
 import { dispatchDaysFor, dispatchDaysForCart } from "@/modules/shipping/dispatch-days";
-import { auditGuestHoldRefusal, guestHoldMessage, guestShelfHold } from "./guest-hold";
+import { auditGuestHoldRefusal, guestHoldMessage, guestShelfHold, type GuestHoldOver } from "./guest-hold";
 import { lineLimitProblem } from "@/modules/pricing/line-limits";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
@@ -298,6 +298,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
   if (pickupExpress && input.pickupTermsAccepted !== true) throw new ValidationError("Marque \"Entendi como funciona a retirada por aplicativo\" para continuar.", "pickup_terms");
 
   let createdOrderId = "";
+  let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   try {
     const out = await db.$transaction(async (tx) => {
       const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
@@ -429,7 +430,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // R-180: sem conta, os pedidos não pagos seguram juntos só parte da prateleira (os produtos já estão travados; a soma inclui esta reserva)
       if (!customerId) {
         const over = await guestShelfHold(tx, cart.items.map((c) => ({ productId: c.offer.productId, minQty: c.offer.minQty, packQty: c.offer.packQty })), { own: needByProduct });
-        if (over.length) { await auditGuestHoldRefusal(over, "checkout"); throw new CheckoutBlockedError(over.map(guestHoldMessage)); }
+        if (over.length) { recusadas = over; throw new CheckoutBlockedError(over.map(guestHoldMessage)); }
       }
 
       if (pickupExpress) await createPickupHandoff(tx, order.id, now);
@@ -457,6 +458,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
     }
     throw e;
+  } finally {
+    if (recusadas.length) await auditGuestHoldRefusal(recusadas, "checkout");
   }
 }
 

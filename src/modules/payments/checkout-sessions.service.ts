@@ -19,7 +19,7 @@ import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
-import { auditGuestHoldRefusal, guestReacquireExceeded } from "@/modules/checkout/guest-hold";
+import { auditGuestHoldRefusal, guestReacquireExceeded, type GuestHoldOver } from "@/modules/checkout/guest-hold";
 import { assertOrderPayable } from "@/modules/orders/order-tombstone";
 import { env, type Env } from "@config/env";
 import {
@@ -276,6 +276,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     throw new ConflictError("O frete deste pedido ainda não foi definido, então o pagamento online não está disponível. Fale conosco pelo WhatsApp para combinar o frete e concluir a compra.", "shipping");
   const methods: CheckoutProMethod[] = [...checkoutProConfig.methods];
 
+  let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   const claimed = await db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM orders WHERE id = ${order.id}::uuid FOR UPDATE`;
     // LGPD, PR-L2 (A-M2 da revisão do #99): sob a trava do pedido — titular removido nunca recebe sessão de pagamento
@@ -289,7 +290,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
     // R-180: reserva vencida realocada de pedido sem conta passa pelo mesmo teto do checkout (a transação desfaz a realocação)
     const overHold = await guestReacquireExceeded(tx, order.id, stock.reacquired);
-    if (overHold.length) { await auditGuestHoldRefusal(overHold, "payment_start"); throw new StockUnavailableForPaymentError(); }
+    if (overHold.length) { recusadas = overHold; throw new StockUnavailableForPaymentError(); }
     // revisão do PR #9 (achado 1): vigência da preferência = reserva de estoque (decisão do dono), SEM extensão — o link
     // nunca vale além da reserva ATIVA mais curta do pedido (reserva realocada agora vale os 30 min inteiros)
     const held = await tx.stockReservation.findFirst({ where: { orderId: order.id, status: "active" }, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } });
@@ -307,7 +308,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     await audit({ actorType: "customer", action: "checkout_session.create.requested", entityType: "checkout_session", entityId: id,
       after: { orderId: order.id, amountCents: order.totalCents, methods, externalReference: session.externalReference, expectedEnvironment: setup.expected.environment } }, tx);
     return { existing: null, session };
-  });
+  }).finally(async () => { if (recusadas.length) await auditGuestHoldRefusal(recusadas, "payment_start"); });
   if (claimed.existing) {
     if (claimed.existing.state === "unknown") await reconcileCheckoutSession(claimed.existing.id, { trigger: "customer", now }).catch(() => undefined);
     return view(await db.checkoutSession.findUniqueOrThrow({ where: { id: claimed.existing.id } }), true, now, await chargeInProgress(order.id));

@@ -69,6 +69,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 15. **Toda mutação relevante gera `audit_logs`** na mesma transação.
 16. Dinheiro em **centavos inteiros**; datas em UTC; exibição `America/Sao_Paulo`.
 17. **Simples por fora, robusto por dentro** (`docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md`): telas com poucos campos, defaults e linguagem simples; canal/vigência/autor/histórico são determinados pelo sistema, nunca pedidos ao usuário; nada de UUID digitado à mão. As planilhas não são dependência operacional.
+18. **Dentro de `$transaction`, use só o `tx`** (R-230): nada de `db` global, direto ou por função que o usa por padrão; rastro que tem de sobreviver ao rollback é gravado depois da transação. `config/__tests__/transaction-client.test.ts` confere.
 
 ## 6. Como fazer tarefas comuns
 

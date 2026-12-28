@@ -9,7 +9,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 export async function dispatchDaysFor(productIds: readonly string[], client: Prisma.TransactionClient | typeof db = db): Promise<number | null> {
   const ids = [...new Set(productIds)];
   if (!ids.length) return null;
-  const [rows, fallback] = await Promise.all([client.product.findMany({ where: { id: { in: ids } }, select: { leadTimeDays: true } }), getSetting<number>("shipping.default_lead_time_days", 0)]);
+  const [rows, fallback] = await Promise.all([client.product.findMany({ where: { id: { in: ids } }, select: { leadTimeDays: true } }), getSetting<number>("shipping.default_lead_time_days", 0, client)]);
   const d = rows.map((r) => r.leadTimeDays ?? (fallback || null)).filter((x): x is number => typeof x === "number" && x > 0);
   return d.length ? Math.max(...d) : null;
 }
