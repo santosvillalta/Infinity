@@ -250,9 +250,9 @@ export async function setQuantity(token: string, rawOfferId: unknown, rawQuantit
   if (quantity === 0) { await db.cartItem.deleteMany({ where: { cartId: cart.id, offerId } }); return; }
   // só altera item que JÁ está neste carrinho (oferta de fora não entra por aqui — isso é addItem)
   if (!(await db.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } }, select: { cartId: true } }))) throw new NotFoundError("Item do carrinho");
+  await assertAddable(offerId, quantity);   // fora da transação: lê por outra conexão; quem decide o excluído é a trava abaixo
   await db.$transaction(async (tx) => {
     await lockOfferProduct(tx, offerId);
-    await assertAddable(offerId, quantity);
     await tx.cartItem.update({ where: { cartId_offerId: { cartId: cart.id, offerId } }, data: { quantity } });
   });
 }

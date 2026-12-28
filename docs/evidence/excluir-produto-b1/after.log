@@ -1,0 +1,53 @@
+R-227 B1 — DEPOIS da correção, já com a main e4b91d2d
+comando: vitest run tests/db/r227-trava-excluido.test.ts (Postgres 16 de teste, só dados inventados)
+
+ ✓ R-227 B1: cadastro > 1 editar dados 672ms
+ ✓ R-227 B1: cadastro > 2 publicar e tirar do ar 1315ms
+ ✓ R-227 B1: cadastro > 3 voltar para a lista não age 600ms
+ ✓ R-227 B1: cadastro > 4 criar opção 592ms
+ ✓ R-227 B1: cadastro > 5 editar opção 590ms
+ ✓ R-227 B1: cadastro > 6 ordem das opções 615ms
+ ✓ R-227 B1: cadastro > 7 peso e medidas do pacote 610ms
+ ✓ R-227 B1: cadastro > 8 ligar código 608ms
+ ✓ R-227 B1: cadastro > 9 desligar código 583ms
+ ✓ R-227 B1: cadastro > 10 composição do kit (kit excluído e peça excluída) 1374ms
+ ✓ R-227 B1: cadastro > 11 enviar foto 619ms
+ ✓ R-227 B1: cadastro > 12 remover foto 653ms
+ ✓ R-227 B1: cadastro > 13 foto principal 682ms
+ ✓ R-227 B1: cadastro > 14 ordem das fotos 661ms
+ ✓ R-227 B1: cadastro > 15 vídeo: enviar, remover, legenda, ordem (já travava) 2608ms
+ ✓ R-227 B1: cadastro > 16 criar com o código de um excluído diz de quem é o código
+ ✓ R-227 B1: custo, preço e estoque > 17 custo 588ms
+ ✓ R-227 B1: custo, preço e estoque > 18 preço 630ms
+ ✓ R-227 B1: custo, preço e estoque > 19 faixas de preço 664ms
+ ✓ R-227 B1: custo, preço e estoque > 20 entrada e saída de estoque 622ms
+ ✓ R-227 B1: custo, preço e estoque > 21 contagem 633ms
+ ✓ R-227 B1: custo, preço e estoque > 22 estorno de movimento 614ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 23 promoção: criar, editar e salvar rascunho 1899ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 24 sinônimo de busca 635ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 25 item novo em orçamento 767ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 26 mudar item de orçamento 694ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 27 orçamento pedido pelo cliente 620ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28 pergunta pública 663ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 28b responder a pergunta em particular (abre atendimento novo ligado ao produto) 657ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 29 avaliação 1385ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 30 dúvida sobre o produto (atendimento) 620ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 31 carrinho: pôr e mudar quantidade 1429ms
+ ✓ R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 32 juntar o carrinho de visitante não copia o item excluído 690ms
+ ✓ R-227 B1: Mercado Livre e planilha > 33 ligar um código a um produto 667ms
+ ✓ R-227 B1: Mercado Livre e planilha > 34 aplicar: a venda do excluído fica sem ligação; o arquivo não se perde e as outras entram 774ms
+ ✓ R-227 B1: Mercado Livre e planilha > 34b código igual ao de um excluído, sem ligação guardada, também avisa
+ ✓ R-227 B1: Mercado Livre e planilha > 35 desfazer a planilha pula o excluído, avisa e desfaz o resto 876ms
+ ✓ R-227 B1: Mercado Livre e planilha > 35b prévia de planilha feita antes da exclusão não se aplica 822ms
+ ✓ R-227 B1: Mercado Livre e planilha > 36 anúncio novo (simples e com variações) não é ligado a produto excluído 1124ms
+ ✓ R-227 B1: Mercado Livre e planilha > 36b leitura antiga de anúncios: mesma regra 535ms
+ Test Files  1 passed (1)
+      Tests  40 passed (40)
+
+== Suítes completas no PC (Windows), depois da correção e com a main e4b91d2d ==
+typecheck e lint: sem erro
+sem banco (src/ e config/): 236 arquivos, 2546 testes passaram, 102 pulados
+banco: 236 arquivos em 4 partes; 3051 testes passaram, 2 falharam
+  as 2 falhas são do PC e estão em ops.test.ts: um script com fim de linha do Windows e o programa zip ausente; o CI (Linux) cobre
+  os 3 arquivos de backup rodaram com o pg_dump do contêiner de teste (33 testes, todos passaram)
+depois da autorrevisão (carrinho lê o produto fora da transação; um comentário reposicionado): buy-now, cart, r227-arquivados e r227-trava, 74 testes passaram; typecheck e lint sem erro

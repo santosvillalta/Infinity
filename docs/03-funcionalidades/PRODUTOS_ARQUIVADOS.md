@@ -42,8 +42,8 @@ botão e auditoria. **Até o B2 não existe botão nem caminho no sistema para e
 ### 3.1 B1, a trava: impacto e volta (escrito antes do código)
 
 **O que muda.** Toda escrita ligada a um produto passa a travar a linha dele **dentro da própria transação**, em ordem de identificador, e a recusar
-se `deleted_at` estiver preenchido (`src/modules/products/live-product.ts`). Duas forças: **compartilhada** (`FOR SHARE`) para quem só grava algo
-ligado ao produto (várias passam juntas; a exclusão espera) e **de escrita** (`FOR NO KEY UPDATE`) para quem muda a linha do produto. Ordem das
+se `deleted_at` estiver preenchido (`src/modules/products/live-product.ts`). Duas forças: **de referência** (`FOR KEY SHARE`, a que o banco já toma ao
+gravar uma linha filha) para quem só grava algo ligado ao produto, que só espera quem usa `FOR UPDATE` (exclusão, compra, estoque); e **de escrita** (`FOR NO KEY UPDATE`) para quem muda a linha do produto. Ordem das
 travas, igual à do checkout: orçamento ou importação → produtos → carrinho. Conferir antes da transação não basta:
 uma aba velha que já passou pela conferência gravaria depois da exclusão. Sem migration, sem permissão nova, sem tela nova.
 

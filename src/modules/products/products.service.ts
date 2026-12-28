@@ -361,8 +361,8 @@ export async function setOfferPackage(user: Actor, productId: string, offerId: s
     data = { packageWeightGrams: g, packageHeightMm: mm[0]!, packageWidthMm: mm[1]!, packageLengthMm: mm[2]! };
   }
   return db.$transaction(async (tx) => {
-    // r224 B-5: o "antes" do histórico é lido SOB a trava da opção (duas abas gravando: cada histórico guarda o valor que ela de fato trocou)
     await assertProductsAlive(tx, [productId], "write");
+    // r224 B-5: o "antes" do histórico é lido SOB a trava da opção (duas abas gravando: cada histórico guarda o valor que ela de fato trocou)
     await tx.$queryRaw`SELECT id FROM product_offers WHERE id = ${offerId}::uuid FOR UPDATE`;
     const offer = await tx.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true, label: true, packageWeightGrams: true, packageHeightMm: true, packageWidthMm: true, packageLengthMm: true } });
     if (!offer || offer.productId !== productId) throw new NotFoundError("Opção de venda");
