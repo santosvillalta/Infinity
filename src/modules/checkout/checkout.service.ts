@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { hasControlChars } from "@/lib/text";
 import { db, Prisma, type Db } from "@/lib/db";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { discountView, getCart } from "@/modules/cart/cart.service";
 import { belowOrderMinimum, minimumBasis, type MinimumInput } from "@/modules/cart/order-minimum";
@@ -32,6 +32,7 @@ import { notAnonymized } from "@/lib/anonymized-email";
 import { dispatchDaysFor, dispatchDaysForCart } from "@/modules/shipping/dispatch-days";
 import { auditGuestHoldRefusal, guestHoldMessage, guestShelfHold, type GuestHoldOver } from "./guest-hold";
 import { lineLimitProblem } from "@/modules/pricing/line-limits";
+import { orderFromEmptiedCart } from "./repeated-order";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -71,6 +72,8 @@ export const checkoutInputSchema = z.object({
     lines: z.array(z.object({ offerId: z.string().uuid(), quantity: z.number().int().positive().max(100_000), unitPriceCents: z.number().int().min(0).max(1_000_000_000) }).strict()).max(checkoutConfig.maxItemsPerCart),
     /** Só com o link de um parceiro: o desconto mostrado era o DELE? Com valores iguais, só isto denuncia a troca do vencedor (dono, 20/12). */
     partnerDiscount: z.boolean().optional(),
+    /** R-231: o código que a caixa do cupom mostrava (`null` = nenhum). Só decide se um envio repetido é o mesmo. */
+    couponCode: z.string().max(40).nullable().optional(),
   }).strict().optional(),
 });
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
@@ -272,6 +275,12 @@ async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds:
     throw new CheckoutBlockedError(["A composição de um kit mudou enquanto o pedido era feito. Tente de novo."]);
 }
 
+/** R-227: a linha travada inclui as PEÇAS — kit com peça excluída não está mais disponível. Só lê a composição quando há excluído. */
+async function usesDeleted(tx: Prisma.TransactionClient, productId: string, excluidos: ReadonlySet<string>) {
+  if (excluidos.has(productId)) return true;   // o próprio item: nem lê a composição (de um excluído ela não se lê)
+  return excluidos.size > 0 && [...(await physicalNeeds(tx, [{ productId, baseUnits: 1 }])).keys()].some((id) => excluidos.has(id));
+}
+
 /** `partner` (Arq 51): o parceiro do cookie, conferido por quem chama (`currentPartner`); revalidado aqui sob a trava do cupom. */
 export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown, partner: PartnerContext | null = null): Promise<CheckoutResult> {
   const input = checkoutInputSchema.parse(raw);
@@ -281,6 +290,18 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
     if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
   }
 
+  try {
+    return await orderFromCart(cartToken, customerId, input, partner);
+  } catch (e) {
+    // R-231: o envio que chega depois de o primeiro esvaziar o carrinho falha em qualquer passo; sendo o mesmo envio, vai para o pedido
+    // só nas recusas da loja: falha de banco sai como veio, sem pedir outra conexão (a espera já tem fim, R-230b)
+    const made = e instanceof DomainError ? await orderFromEmptiedCart(db, cartToken, customerId, input).catch(() => null) : null;
+    if (made) return made;
+    throw e;
+  }
+}
+
+async function orderFromCart(cartToken: string, customerId: string | null, input: CheckoutInput, partner: PartnerContext | null): Promise<CheckoutResult> {
   const view = await getCart(cartToken, customerId, partner);
   if (view.lines.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
   const issues = view.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
@@ -300,9 +321,17 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
   let createdOrderId = "";
   let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   try {
-    const out = await db.$transaction(async (tx) => {
+    const out = await db.$transaction(async (tx): Promise<CheckoutResult> => {
+      // R-231: um envio do carrinho por vez — a linha fica travada até o fim e os itens são lidos depois. Com sessão, o cadastro é pego
+      // ANTES (trava leve): a anonimização trava o cadastro e depois apaga o carrinho, e a ordem tem de ser a mesma
+      if (customerId) await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customerId}::uuid FOR KEY SHARE`;
+      await tx.$queryRaw`SELECT id FROM carts WHERE session_token = ${cartToken} FOR UPDATE`;
       const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
-      if (!cart || cart.items.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
+      if (!cart || cart.items.length === 0) {
+        const made = await orderFromEmptiedCart(tx, cartToken, customerId, input);
+        if (made) return made;
+        throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
+      }
 
       // trava os produtos envolvidos (ordem determinística) antes de recalcular disponibilidade — R-135: também as PEÇAS dos kits de
       // estoque pelas peças (o que será reservado), senão duas compras leem a mesma última peça como livre
@@ -318,7 +347,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       for (const item of cart.items) {
         const { offer } = item; const p = offer.product;
         const label = `${p.name} (${offer.label})`;
-        if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+        if (p.status !== "active" || p.deletedAt || (await usesDeleted(tx, p.id, excluidos))) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
         if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
         if (item.quantity < offer.minQty || (item.quantity - offer.minQty) % offer.qtyStep !== 0) throw new CheckoutBlockedError([`${label}: quantidade inválida para esta opção.`]);
 
@@ -436,7 +465,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       if (pickupExpress) await createPickupHandoff(tx, order.id, now);
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       // R-87: o carrinho só é ligado à conta COM sessão (senão a dona do e-mail herdaria o carrinho de quem comprou ao entrar)
-      await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, ...(customerId ? { customerId: customer.id } : {}) } });
+      await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, lastOrderId: order.id, ...(customerId ? { customerId: customer.id } : {}) } });
       if (couponCode) await tx.couponRedemption.create({ data: { couponId: (await tx.coupon.findUniqueOrThrow({ where: { code: couponCode } })).id, orderId: order.id, customerId: customer.id } });
 
       await audit({ actorType: customerId ? "customer" : "system", actorId: customerId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
@@ -523,7 +552,7 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     let subtotalCents = 0;
     for (const qi of quote.items) {
       const offer = qi.offer!; const p = offer.product; const label = `${p.name} (${offer.label})`;
-      if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+      if (p.status !== "active" || p.deletedAt || (await usesDeleted(tx, p.id, excluidos))) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
       // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)

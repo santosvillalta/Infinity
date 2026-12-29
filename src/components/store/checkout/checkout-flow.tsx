@@ -232,6 +232,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
     sending.current = true;
     const expected = { totalCents: review.totalCents, shippingCents: review.shipping?.priceCents ?? 0,
       lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })),
+      couponCode: review.coupon?.code ?? null,   // R-231: o cupom que a caixa mostrava (só para reconhecer o envio repetido)
       ...(review.partner ? { partnerDiscount: review.partner.applied } : {}) };   // só com parceiro: qual desconto a tela mostrou
     startSubmit(async () => {
       let r: CheckoutState | undefined;

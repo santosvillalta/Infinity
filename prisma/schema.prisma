@@ -1003,6 +1003,7 @@ model Cart {
   couponCode       String?    @map("coupon_code")
   shippingZip      String?    @map("shipping_zip") @db.Char(8)
   selectedShipping Json?      @map("selected_shipping")
+  lastOrderId      String?    @map("last_order_id") @db.Uuid
   expiresAt        DateTime   @map("expires_at") @db.Timestamptz
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz
