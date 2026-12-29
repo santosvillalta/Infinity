@@ -10,7 +10,7 @@
 ## Achados ao fotografar as telas (corrigidos antes do envio)
 
 - A lista do painel falhava assim que existia um link valendo: a tela do servidor chamava uma função de um arquivo do navegador.
-  Teste novo (`src/modules/shared-cart/__tests__/server-client.test.ts`), que falhou antes (`before-lista-quebrada.log`) e passa depois.
+  Teste novo (`src/app/__tests__/server-client.test.ts`, depois estendido a todas as telas), que falhou antes (`before-lista-quebrada.log`) e passa depois.
 - Na imagem com fotos, o quadro dos produtos passava por cima do título: medidas ajustadas e conferidas com 1, 2 e 5 produtos.
 - Na montagem, o total aparecia como zero enquanto carregava: agora aparece um traço.
 
@@ -27,3 +27,6 @@
 
 Em banco descartável: migrações aplicadas, `docs/rollback/20261229120000_shared_carts.down.sql` executado (as três tabelas, a permissão
 e o registro da migração saíram) e migrações reaplicadas sem erro.
+
+Repetida com links, imagens e um carrinho de cliente já gravados (`volta-com-dados.log`): só os links se perdem; produtos, carrinhos,
+usuários e auditoria ficam, e a estrutura do banco fica idêntica à de um banco montado só com as migrações da `main`.

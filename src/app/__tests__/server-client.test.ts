@@ -1,12 +1,12 @@
 /**
- * R-232 — tela do servidor só pode tirar COMPONENTES de um arquivo "use client". Uma função comum importada de lá quebra a página só
+ * Nasceu no R-232 e vale para todas as telas — tela do servidor só pode tirar COMPONENTES de um arquivo "use client". Uma função comum importada de lá quebra a página só
  * quando é chamada (a lista quebrava com um link valendo), e nem os tipos nem os testes de serviço veem.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { expect, it } from "vitest";
 
-const root = path.resolve(__dirname, "../../..");
+const root = path.resolve(__dirname, "../..");
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = path.join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(p) ? [p] : []; });
 const isClient = (code: string) => /^(\s|\/\*[\s\S]*?\*\/|\/\/.*\n)*["']use client["']/.test(code);
 const resolve = (from: string, spec: string) => {
@@ -14,8 +14,9 @@ const resolve = (from: string, spec: string) => {
   return base ? [`${base}.tsx`, `${base}.ts`].find((p) => existsSync(p)) ?? null : null;
 };
 
-it("páginas do carrinho por link: do navegador vêm só componentes", () => {
-  const paginas = [path.join(root, "app/(admin)/admin/carrinhos"), path.join(root, "app/(storefront)/separado")].flatMap(files);
+it("telas do servidor (painel e loja): do navegador vêm só componentes", () => {
+  const paginas = files(path.join(root, "app"));
+  expect(paginas.length).toBeGreaterThan(100);                              // achou as telas (caminho errado passaria vazio)
   const erros: string[] = [];
   for (const file of paginas) {
     const code = readFileSync(file, "utf8");
