@@ -62,6 +62,7 @@
 | | [`UIUX_L2_TEMA_ESCURO.md`](03-funcionalidades/UIUX_L2_TEMA_ESCURO.md) | lote L2 da auditoria de design: no escuro, controles nativos da loja no tom do tema e texto de apoio do painel legível (≥ 4,5:1): impacto, falhas e rollback | referência |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
+| | [`COPIAR_DADOS_ENVIO.md`](03-funcionalidades/COPIAR_DADOS_ENVIO.md) | quadro "Dados para a etiqueta do Melhor Envio" no pedido (R-237 P1): copiar nome, endereço, itens e pacote no navegador, sem enviar nada; dado pessoal, falhas e rollback | vivo |
 | | [`UIUX_L4_NUMEROS_E_PLURAIS.md`](03-funcionalidades/UIUX_L4_NUMEROS_E_PLURAIS.md) | lote L4 da auditoria de design: plural certo, porcentagem com vírgula e milhar com ponto nas telas (formatador único): impacto, falhas e rollback | referência |
 | | [`UIUX_RECOMENDACOES.md`](03-funcionalidades/UIUX_RECOMENDACOES.md) | recomendações da revisão de interface (lista de produtos, conta, Visão geral, packs, datas): impacto, falhas e rollback | referência |
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |

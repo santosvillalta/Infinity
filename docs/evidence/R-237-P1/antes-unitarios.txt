@@ -1,0 +1,4 @@
+Error: ENOENT: no such file or directory, open '<projeto>/...'
+Error: Failed to load url ../shipment-label-data (resolved id: ../shipment-label-data) in '<projeto>/...' Does the file exist?
+ Test Files  2 failed (2)
+      Tests  no tests
