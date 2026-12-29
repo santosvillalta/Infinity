@@ -61,5 +61,5 @@ Reverter o commit do PR: volta o campo em kg e a seção na aba Venda. Sem migra
 ## 7. Testes
 - Unitários: `src/modules/products/__tests__/weight-input.test.ts` (gramas, decimal recusado, regra de 10×), `src/components/admin/__tests__/peso-um-lugar.test.ts` (estrutura das abas).
 - Banco: `tests/db/r235-peso-um-lugar.test.ts` (gravação em gramas idêntica à de antes, aba antiga recusada sem apagar o peso, decimal recusado, pacote volta para a aba certa, cotação de frete igual).
-- E2E: `tests/e2e/peso-um-lugar.spec.ts` (um lugar só, aviso e confirmação, celular e computador).
+- E2E: `tests/e2e/peso-um-lugar.spec.ts` (5 cenários em computador e celular = 10 testes: um lugar só, aviso de 10×, confirmação presa ao valor mostrado, Testar frete em gramas, decimal recusado).
 - Provas antes/depois: `docs/evidence/R-235/`.

@@ -15,3 +15,6 @@ Dados inventados (banco de teste local, sem dado real).
 | Telas vizinhas | `opcao-padrao`, `painel-correcoes` (renomear, 1440 e 390), `fluxos-criticos` (passo de medidas e "frete: testar CEP") | passam. O teste "rascunho → publicado" completo falha neste PC, rodando com `next dev`, na linha final (marcador `[CONFIGURAR_DESCRICAO]` na página pública); a CI roda o mesmo teste hermético sobre o build e está verde na main |
 
 Fotos (antes e depois, computador e celular, claro e escuro): `coordenacao/portfolio/2026-12-29-peso-um-lugar/{antes,depois}/` (fora do repositório).
+
+## Revisão r273 (MÉDIA 1)
+A confirmação do aviso de 10× passou a valer só para o valor mostrado. `antes-aviso-confirmacao.txt`: o teste novo falha com a trava antiga (aviso continuava aberto depois de mudar o campo). Com a trava nova: 10/10 em `peso-um-lugar.spec.ts` (computador e celular).

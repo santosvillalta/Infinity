@@ -104,19 +104,12 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
         await page.waitForTimeout(1500);
         await expect(page).not.toHaveURL(/msg=/);                                    // barrado pelo navegador: nada foi enviado
         await page.getByLabel("Prazo para despachar (dias úteis)").fill("3");
+        await page.getByRole("button", { name: "Salvar peça" }).click();            // MESMO valor (2000): a confirmação que sobrou não pode valer
+        await expect(page.getByTestId("aviso-peso")).toContainText("para 2 kg");
+        await expect(page).not.toHaveURL(/msg=/);
         await campo.fill("300000");
         await page.getByRole("button", { name: "Salvar peça" }).click();
         await expect(page.getByTestId("aviso-peso")).toContainText("para 300 kg");   // pergunta de novo; não grava 300.000 g sem avisar
-        await expect(page).not.toHaveURL(/msg=/);
-        // e a confirmação sobrada no mesmo valor: confirma 2 kg barrado, corrige o prazo e salva o MESMO 2000 → ainda pergunta
-        await campo.fill("2000");
-        await page.getByLabel("Prazo para despachar (dias úteis)").fill("0");
-        await page.getByRole("button", { name: "Salvar peça" }).click();
-        await page.getByRole("button", { name: /^Sim, salvar 2 kg/ }).click();       // o navegador barra (prazo 0)
-        await page.waitForTimeout(1000);
-        await page.getByLabel("Prazo para despachar (dias úteis)").fill("3");
-        await page.getByRole("button", { name: "Salvar peça" }).click();
-        await expect(page.getByTestId("aviso-peso")).toContainText("para 2 kg");
         await expect(page).not.toHaveURL(/msg=/);
       } finally {
         await abaFrete(page);
