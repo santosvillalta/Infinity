@@ -32,7 +32,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
         <main role="alert" data-testid="erro-global">
           <p className="marca">Infinity LED</p>
           <h1>Estamos com um problema.</h1>
-          <p className="t">A loja não conseguiu carregar agora. Tente de novo em instantes; se for algo importante, volte daqui a pouco.</p>
+          <p className="t">A loja não conseguiu carregar agora. Tente de novo em instantes. Se você acabou de pagar, não pague de novo.</p>
           <div className="acoes">
             <button type="button" className="b p" onClick={() => window.location.reload()}>Tentar de novo</button>
             {/* <a> simples (não o Link do Next): aqui o roteador do app pode nem existir */}

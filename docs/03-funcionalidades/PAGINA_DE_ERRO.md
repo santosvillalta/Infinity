@@ -15,7 +15,7 @@ Antes: erro ao montar uma tela (banco fora, falha no cabeçalho da loja, falha n
 Regras de texto:
 - **Nunca** aparece a mensagem do erro, caminho de arquivo ou pilha (só o `digest` — um código curto do Next que casa com o registro do servidor — e só no painel).
 - **Loja, páginas comuns:** "o seu carrinho continua guardado neste aparelho" (o carrinho é uma linha no banco ligada ao cookie `infinity_cart`; erro de tela não a apaga; vale no mesmo aparelho).
-- **Loja, páginas de compra e pagamento** (`/checkout`, `/pedido/…`): texto próprio e obrigatório "Se você acabou de pagar, não pague de novo: veja seus pedidos ou fale com a gente." — e NÃO diz que o carrinho continua guardado (depois do pagamento não é verdade).
+- **Loja, páginas de compra e pagamento** (`/checkout`, `/pedido/…`, `/minha-conta/pedidos…` (acompanhamento na conta)): texto próprio e obrigatório "Se você acabou de pagar, não pague de novo: veja seus pedidos ou fale com a gente." — e NÃO diz que o carrinho continua guardado (depois do pagamento não é verdade).
 - **Painel:** sem internet (`navigator.onLine` falso) troca a frase por "Parece que a internet caiu…". **Não** promete guardar o que foi digitado (isso só entra na parte B, quando existir o rascunho local; um teste trava a ausência da frase).
 - Fora do desenho aprovado, por segurança: a tela de último recurso **não** diz "Já foi avisado". O aviso automático existe (R-23, `onRequestError`), mas depende do banco e do e-mail, justo o que pode estar fora; não prometemos o que não podemos garantir.
 
@@ -32,7 +32,7 @@ Rotas, permissões, 404 (loja, painel e geral), `/api/health`, dados, migrations
 | Cenário | Resultado |
 |---|---|
 | Banco fora, layout da loja quebra | `src/app/error.tsx` (sem banco) mostra a variante da loja |
-| Banco fora, layout do painel quebra | `src/app/error.tsx` mostra a variante do painel (sem consultar a sessão) |
+| Banco fora, layout do painel quebra | **Limitação conhecida (r278):** quem já entrou no painel e vê o banco cair ainda pode ver a tela padrão do Next (o caminho passa pelo `src/middleware.ts`, que NÃO foi tocado aqui). Registrado como **R-244** (tela do painel sem mensagem amigável quando o banco não responde; sem piora; PR próprio com revisão de segurança). `src/app/error.tsx` cobre o resto (falha do layout sem sessão). |
 | Quebra no próprio layout raiz | `global-error.tsx`, estilo embutido |
 | "Tentar de novo" com o problema ainda ativo | mostra o erro de novo; sem laço automático, sem contador |
 | Clique duplo em "Tentar de novo" | só pede a página de novo; nada é gravado |
@@ -45,3 +45,9 @@ Reverter o PR (apagar os 4 arquivos de erro e as 2 rotas de teste): volta à tel
 
 ## Testes
 `src/components/errors/__tests__/error-pages.test.ts` (leitura de código + renderização real), `src/lib/__tests__/error-screen.test.ts` (regras puras), `tests/e2e/pagina-de-erro.spec.ts` (erro forçado de verdade, celular e computador).
+
+## Acertos da r278 (29/12)
+- A rota de teste `/admin/dev-forcar-erro` declara a permissão mais restrita no mapa de rotas (`users.write`, só o Administrador), checada também na própria página; segue sem item de menu e dá 404 em produção antes de qualquer coisa.
+- `/minha-conta/pedidos` e o pedido da conta usam o MESMO texto da página de compra ("não pague de novo").
+- Tela de último recurso (texto aprovado pelo dono em 29/12, segundo a coordenação): "A loja não conseguiu carregar agora. Tente de novo em instantes. Se você acabou de pagar, não pague de novo."
+- Testes novos travam: trava de produção das duas rotas de teste, `router.refresh()` + `reset()` do "Tentar de novo" (loja e painel), botão do último recurso (recarrega) e a cópia da frase entre `global-error.tsx` e o texto central.

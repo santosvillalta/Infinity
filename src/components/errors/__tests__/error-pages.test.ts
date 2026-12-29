@@ -131,3 +131,36 @@ describe("painel", () => {
     expect(h).toContain("Tentar de novo");
   });
 });
+
+// ------------------------------------------------------------- acertos da r278 (#276)
+describe("r278 BAIXA 2/3 — último recurso: mesma frase do texto central e os dois botões", () => {
+  it("global-error.tsx traz a frase do texto central (o arquivo não importa o app, então a cópia é conferida aqui)", async () => {
+    const { ERROR_TEXT } = await import("@/lib/error-screen");
+    expect(read(FILES.global)).toContain(ERROR_TEXT.global.body);
+    expect(read(FILES.global)).toContain("Se você acabou de pagar, não pague de novo.");
+  });
+  it("\"Tentar de novo\" do último recurso recarrega a página; \"Ir para o início\" é um link simples para /", () => {
+    const s = read(FILES.global);
+    expect(s).toMatch(/<button type="button"[^>]*onClick=\{\(\) => window\.location\.reload\(\)\}>Tentar de novo<\/button>/);
+    expect(s).toMatch(/<a className="b" href="\/">Ir para o início<\/a>/);
+  });
+});
+describe("r278 BAIXA 3 — \"Tentar de novo\" da loja e do painel pede a página de novo ao servidor antes de redesenhar", () => {
+  for (const f of [FILES.storeView, FILES.adminView]) {
+    it(`${f}: router.refresh() e reset() juntos, dentro de startTransition`, () => {
+      expect(read(f)).toMatch(/onClick=\{\(\) => startTransition\(\(\) => \{ router\.refresh\(\); reset\(\); \}\)\}/);
+    });
+  }
+});
+describe("r278 BAIXA 3 — as rotas de teste dão 404 em produção ANTES de qualquer outra coisa", () => {
+  for (const f of ["src/app/(storefront)/dev/forcar-erro/page.tsx", "src/app/(admin)/admin/dev-forcar-erro/page.tsx"]) {
+    it(`${f}: isProductionRuntime() → notFound() vem antes do throw (e antes da sessão, no painel)`, () => {
+      const s = read(f);
+      const guarda = s.search(/if \(isProductionRuntime\(\)\) notFound\(\);/);
+      expect(guarda, "trava de produção ausente").toBeGreaterThan(-1);
+      expect(s).toMatch(/import \{ isProductionRuntime \} from "@\/lib\/runtime-guard";/);
+      expect(guarda).toBeLessThan(s.search(/throw new Error/));
+      if (s.includes("requireCurrentUser()")) expect(guarda).toBeLessThan(s.search(/await requireCurrentUser\(\)/));
+    });
+  }
+});

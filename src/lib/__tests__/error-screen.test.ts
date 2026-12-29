@@ -45,3 +45,13 @@ describe("textos", () => {
     expect(ERROR_TEXT.store.default.body).toMatch(/carrinho continua guardado neste aparelho/);
   });
 });
+
+// ------------------------------------------------------------- acertos da r278 (#276)
+describe("r278 BAIXA 1 — a conta do cliente também é tela de pedido e pagamento", () => {
+  it.each([["/minha-conta/pedidos", true], ["/minha-conta/pedidos/1042", true], ["/minha-conta/pedidosx", false], ["/minha-conta/dados", false], ["/minha-conta", false], ["/minha-conta/suporte", false]])("%s → %s", (p, ok) => expect(isPurchasePath(p)).toBe(ok));
+});
+describe("r278 BAIXA 2 — última tela (texto aprovado pelo dono em 29/12, segundo a coordenação) lembra de não pagar de novo", () => {
+  it("a frase", () => {
+    expect(ERROR_TEXT.global.body).toBe("A loja não conseguiu carregar agora. Tente de novo em instantes. Se você acabou de pagar, não pague de novo.");
+  });
+});

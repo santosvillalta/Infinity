@@ -9,9 +9,9 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-/** Páginas de compra e pagamento: o texto de erro aqui é outro ("não pague de novo") e não fala de carrinho. */
+/** Páginas de compra, pagamento e acompanhamento do pedido (inclui a conta do cliente): o texto de erro aqui é outro ("não pague de novo") e não fala de carrinho. */
 export function isPurchasePath(pathname: string): boolean {
-  return ["/checkout", "/pedido"].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ["/checkout", "/pedido", "/minha-conta/pedidos"].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 /** Seção do painel onde a pessoa estava (a rota mais específica do menu que casa com o endereço) — ou null (visão geral/desconhecida). */
@@ -46,7 +46,7 @@ export const ERROR_TEXT = {
   global: {
     brand: "Infinity LED",
     title: "Estamos com um problema.",
-    body: "A loja não conseguiu carregar agora. Tente de novo em instantes; se for algo importante, volte daqui a pouco.",
+    body: "A loja não conseguiu carregar agora. Tente de novo em instantes. Se você acabou de pagar, não pague de novo.",
     retry: "Tentar de novo",
     home: "Ir para o início",
   },
