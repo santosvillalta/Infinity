@@ -4,6 +4,7 @@ import { runAdminAction, formToObject } from "@/lib/admin-action";
 import { requireStepUp } from "@/modules/auth/step-up";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal } from "@/lib/money";
+import { STALE_WEIGHT_FORM, unitWeightGramsFromGrams } from "@/modules/products/weight-input";
 import * as S from "@/modules/shipping/shipping-admin.service";
 import { setPickupExpressConfig } from "@/modules/pickup-express";
 import type { ShippingOption } from "@/modules/shipping/ports/shipping-provider";
@@ -63,9 +64,14 @@ export async function saveFreeShippingAction(fd: FormData) {
 export type QuoteTestState = { error?: string; options?: (ShippingOption & { priceLabel: string })[]; unavailable?: string | null; zip?: string };
 export async function testQuoteAction(_: QuoteTestState, fd: FormData): Promise<QuoteTestState> {
   let out: Awaited<ReturnType<typeof S.testShippingQuote>> | null = null;
+  // R-235: o peso do pacote é digitado em GRAMAS (mesma leitura e mesmo texto da aba Frete e medidas). Página aberta antes da atualização manda `weightKg` e não
+  // manda `weightG`: recusa — nunca lê "0,25" (kg) como gramas em silêncio.
+  if (!fd.has("weightG")) return { error: STALE_WEIGHT_FORM };
+  const peso = unitWeightGramsFromGrams(fd.get("weightG"));
+  if ("error" in peso) return { error: peso.error };
   const r = await runAdminAction(async (u) => {
     out = await S.testShippingQuote(u, { destinationZip: fd.get("destinationZip"), offerId: fd.get("offerId") || null, quantity: fd.get("quantity") || 1,
-      weightKg: String(fd.get("weightKg") ?? "").replace(",", ".") || null, heightCm: fd.get("heightCm") || null, widthCm: fd.get("widthCm") || null, lengthCm: fd.get("lengthCm") || null,
+      weightKg: peso.grams === null ? null : peso.grams / 1000, heightCm: fd.get("heightCm") || null, widthCm: fd.get("widthCm") || null, lengthCm: fd.get("lengthCm") || null,
       subtotalCents: String(fd.get("subtotal") ?? "").trim() ? fromDecimal(String(fd.get("subtotal"))) : 0 });
   });
   if (r.error || !out) return { error: r.error ?? "Não foi possível testar." };

@@ -1,0 +1,13 @@
+  x  1 tests\e2e\peso-um-lugar.spec.ts:83:9 › computador › a confirmação vale só para o valor do aviso: mudar o campo depois, ou envio barrado pelo navegador, avis
+  x  2 tests\e2e\peso-um-lugar.spec.ts:83:9 › celular › a confirmação vale só para o valor do aviso: mudar o campo depois, ou envio barrado pelo navegador, avisa d
+    Error: Timed out 45000ms waiting for expect(locator).toHaveCount(expected)
+    Expected: 0
+    Received: 1
+    > 94 |         await expect(page.getByTestId("aviso-peso")).toHaveCount(0);
+    e2e-artifacts\arq43\results\peso-um-lugar-computador-a-e6eb2-vegador-avisa-de-novo-r273-\test-failed-1.png
+    Error: Timed out 45000ms waiting for expect(locator).toHaveCount(expected)
+    Expected: 0
+    Received: 1
+    > 94 |         await expect(page.getByTestId("aviso-peso")).toHaveCount(0);
+    e2e-artifacts\arq43\results\peso-um-lugar-celular-a-co-0371e-vegador-avisa-de-novo-r273-\test-failed-1.png
+  2 failed

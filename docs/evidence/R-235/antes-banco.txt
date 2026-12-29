@@ -1,0 +1,11 @@
+   × peso da peça em gramas (aba Frete e medidas) > grava a MESMA linha que o caminho de antes: 250 g pela tela = 250 g pelo serviço 362ms
+   × peso da peça em gramas (aba Frete e medidas) > aba aberta ANTES do deploy (só weightKg): recusa com texto claro e NÃO apaga o peso gravado 146ms
+   × peso da peça em gramas (aba Frete e medidas) > decimal em gramas ('0,250') é recusado, sem gravar 142ms
+   × pacote da opção: grava igual, volta para a aba Frete e medidas, e o frete usa o mesmo peso > setOfferPackageAction grava o pacote e redireciona para ?aba=medidas 121ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r235-peso-um-lugar.test.ts > peso da peça em gramas (aba Frete e medidas) > grava a MESMA linha que o caminho de antes: 250 g pela tela = 250 g pelo serviço
+ FAIL  tests/db/r235-peso-um-lugar.test.ts > peso da peça em gramas (aba Frete e medidas) > aba aberta ANTES do deploy (só weightKg): recusa com texto claro e NÃO apaga o peso gravado
+ FAIL  tests/db/r235-peso-um-lugar.test.ts > peso da peça em gramas (aba Frete e medidas) > decimal em gramas ('0,250') é recusado, sem gravar
+ FAIL  tests/db/r235-peso-um-lugar.test.ts > pacote da opção: grava igual, volta para a aba Frete e medidas, e o frete usa o mesmo peso > setOfferPackageAction grava o pacote e redireciona para ?aba=medidas
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)

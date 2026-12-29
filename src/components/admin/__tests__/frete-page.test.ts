@@ -45,7 +45,7 @@ describe("Frete — nada do que o frete faz mudou", () => {
   });
   it("os mesmos campos enviados (nome de cada <input>)", () => {
     for (const campo of ["originZip", "pickupAddress", "displayName", "freeAbove", "cap", "isActive", "zipFrom", "zipTo", "maxWeightKg", "price", "etaDays", "index"]) expect(page).toContain(`name="${campo}"`);
-    for (const campo of ["destinationZip", "offerId", "quantity", "subtotal", "weightKg", "heightCm", "widthCm", "lengthCm"]) expect(teste).toContain(`name="${campo}"`);
+    for (const campo of ["destinationZip", "offerId", "quantity", "subtotal", "weightG", "heightCm", "widthCm", "lengthCm"]) expect(teste).toContain(`name="${campo}"`);
   });
   it("os painéis de impacto: origem, frete grátis (R-190: seção própria) e tabela (opções e faixas)", () => {
     expect(page).toContain('<ImpactPanel action="shipping.origin" />');
@@ -80,7 +80,7 @@ describe("Frete — um exemplo em cada campo, com texto simples e verdadeiro", (
     expect(page).toMatch(/Frete grátis a partir de \(R\$\)/);
   });
   it("testar frete: exemplos nos campos (CEP, pedido, pacote manual)", () => {
-    for (const ex of ['placeholder="04567-000"', 'placeholder="350,00"', 'placeholder="0,5"', 'placeholder="10"', 'placeholder="15"', 'placeholder="20"']) expect(teste).toContain(ex);
+    for (const ex of ['placeholder="04567-000"', 'placeholder="350,00"', 'placeholder="500"', 'placeholder="10"', 'placeholder="15"', 'placeholder="20"']) expect(teste).toContain(ex);
     expect(teste).not.toContain('placeholder="00000-000"');
   });
 });
@@ -93,7 +93,7 @@ describe("Frete — não atrapalhar os testes de ponta a ponta (eles procuram os
     ...[...src.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/g)].map((m) => m[0]),
   ])];
   const quantos = (trecho: string) => nomes.filter((n) => n.toLowerCase().includes(trecho.toLowerCase())).length;
-  it.each(["CEP de destino", "Produto", "Quantidade", "Peso (kg)", "Altura (cm)", "Largura (cm)", "Comprimento (cm)"])("só UM controle da página tem '%s' no nome", (trecho) => {
+  it.each(["CEP de destino", "Produto", "Quantidade", "Peso (g)", "Altura (cm)", "Largura (cm)", "Comprimento (cm)"])("só UM controle da página tem '%s' no nome", (trecho) => {
     expect(quantos(trecho)).toBe(1);
   });
   it("o botão e o resumo que o teste clica continuam com o mesmo nome", () => {

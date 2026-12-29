@@ -12,7 +12,7 @@ import { setChannelPrice, zeroPriceWarning } from "@/modules/pricing/pricing.ser
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { productStatusLabels } from "@config/labels";
-import { unitWeightGramsFromKg } from "@/modules/products/weight-input";
+import { STALE_WEIGHT_FORM, unitWeightGramsFromGrams } from "@/modules/products/weight-input";
 import { applyEmptyClears } from "@/modules/products/clearable-fields";
 import { uuid } from "@/modules/products/products.schema";
 import { labelPackConflict } from "@/modules/products/offer-label";
@@ -55,11 +55,13 @@ export async function updateProductAction(fd: FormData) {
   // medidas chegam em unidades de gente (kg, cm) e viram g/mm no servidor
   if (tab === "medidas") {
     const g = (k: string, f: number) => { const v = String(fd.get(k) ?? "").replace(",", ".").trim(); return v ? Math.round(Number(v) * f) : null; };
-    // R-216: peso por unidade que arredonda para 0 g é recusado com texto claro (o caminho é o peso do pacote, na aba Venda)
-    const peso = unitWeightGramsFromKg(fd.get("weightKg"));
+    // R-235: o peso da peça é digitado em GRAMAS (campo weightG). Aba aberta antes da atualização manda weightKg e não manda weightG:
+    // recusa, para NÃO apagar o peso já gravado (PESO_UM_LUGAR.md §4).
+    if (!fd.has("weightG")) return back(id, tab, { error: STALE_WEIGHT_FORM }, "", false);
+    const peso = unitWeightGramsFromGrams(fd.get("weightG"));
     if ("error" in peso) return back(id, tab, { error: peso.error }, "", false);
     Object.assign(raw, { weightGrams: peso.grams, heightMm: g("heightCm", 10), widthMm: g("widthCm", 10), lengthMm: g("lengthCm", 10) });
-    for (const k of ["weightKg", "heightCm", "widthCm", "lengthCm"]) delete raw[k];
+    for (const k of ["weightG", "weightKg", "heightCm", "widthCm", "lengthCm"]) delete raw[k];
   }
   const r = await runAdminAction(async (u) => {
     await requireStepUp(u, fd, (await categoryChange(id, raw)) ? "product.category" : "product.edit_live");
@@ -139,7 +141,7 @@ export async function toggleOfferAction(fd: FormData) {
 const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
 const cmTexto = (mm: number | null) => (mm == null ? "" : (mm / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
 
-/** R-216: peso e medidas do PACOTE inteiro de uma opção (aba Venda). Os quatro em branco = volta à regra da unidade × pacote. */
+/** R-216/R-235: peso e medidas do PACOTE inteiro de uma opção (aba Frete e medidas; antes ficava na aba Venda). Os quatro em branco = volta à regra da unidade × pacote. */
 export async function setOfferPackageAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
   const raw = { weightGrams: fd.get("packageWeightGrams"), heightCm: fd.get("packageHeightCm"), widthCm: fd.get("packageWidthCm"), lengthCm: fd.get("packageLengthCm") };
@@ -147,7 +149,7 @@ export async function setOfferPackageAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { const o = await P.setOfferPackage(u, id, offerId, raw);
     // r224 M-1: a confirmação REPETE o que foi gravado (um "1.200" lido errado aparece na hora, não só na linha "Hoje o frete usa")
     salvo = o.packageWeightGrams === null ? "" : `${pesoTexto(o.packageWeightGrams)}, ${cmTexto(o.packageHeightMm)} × ${cmTexto(o.packageWidthMm)} × ${cmTexto(o.packageLengthMm)} cm`; });
-  back(id, "venda", r, salvo ? `Pacote salvo: ${salvo}. As próximas cotações de frete já usam esses valores.` : "Pacote em branco: o frete desta opção volta a usar o peso da unidade × o tamanho do pacote.");
+  back(id, "medidas", r, salvo ? `Pacote salvo: ${salvo}. As próximas cotações de frete já usam esses valores.` : "Pacote em branco: o frete desta opção volta a usar o peso da unidade × o tamanho do pacote.");
 }
 
 /** Setas da coluna Ordem: a opção de cima (à venda, com preço) é a que a página do produto e o Google Shopping mostram primeiro (`moveOffer`). */
