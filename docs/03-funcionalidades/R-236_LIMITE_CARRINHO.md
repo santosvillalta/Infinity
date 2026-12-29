@@ -1,6 +1,6 @@
 # R-236 — limite de alterações seguidas no carrinho (e R-238 parte 1)
 
-Escrito antes do código. Sem migration, sem dependência nova, sem mudança de preço, estoque ou regra de compra.
+Escrito antes do código (a medição da tela foi acrescentada depois). Sem migration, sem dependência nova, sem mudança de preço, estoque ou regra de compra.
 
 ## O que muda
 - **Limite:** adicionar ao carrinho, "Comprar agora" e mudar a quantidade passam a ter um teto de gravações em sequência, por carrinho e
