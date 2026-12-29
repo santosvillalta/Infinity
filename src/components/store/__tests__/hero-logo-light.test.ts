@@ -7,7 +7,7 @@ import { drawLogoFrame, layoutFor, logoPose, mountLogoLight, projectLayer, PTS, 
 
 type Stroke = { color: unknown; width: number; points: [number, number][] };
 /** contexto 2D falso: aceita qualquer chamada e anota cada traço (cor, espessura e pontos) */
-function fakeCtx(strokes: Stroke[]) {
+function fakeCtx(strokes: Stroke[], broken: () => boolean = () => false) {
   const store: Record<string, unknown> = {};
   let path: [number, number][] = [];
   return new Proxy(store, {
@@ -15,28 +15,29 @@ function fakeCtx(strokes: Stroke[]) {
       if (k in o) return o[k];
       if (k === "beginPath") return () => { path = []; };
       if (k === "moveTo" || k === "lineTo") return (x: number, y: number) => { path.push([x, y]); };
-      if (k === "stroke") return () => { strokes.push({ color: o.strokeStyle, width: o.lineWidth as number, points: path.slice() }); };
+      if (k === "stroke") return () => { if (broken()) throw new Error("desenho quebrou"); strokes.push({ color: o.strokeStyle, width: o.lineWidth as number, points: path.slice() }); };
       if (k.startsWith("create")) return () => ({ addColorStop() {} });
       return () => {};
     },
     set(o, k: string, v) { o[k] = v; return true; },
   }) as unknown as CanvasRenderingContext2D;
 }
-function fakeEnv(opts: { reduce?: boolean; dark?: boolean } = {}) {
+function fakeEnv(opts: { reduce?: boolean; dark?: boolean; semTamanho?: boolean; semCanvas?: boolean } = {}) {
   const strokes: Stroke[] = [];
-  const o = { rafs: 0, cancels: 0, disconnects: 0, frame: null as null | ((now: number) => void), hidden: false, now: 0,
+  const o = { rafs: 0, cancels: 0, disconnects: 0, tabOff: 0, broken: false, frame: null as null | ((now: number) => void), hidden: false, now: 0,
     visible: (() => {}) as (v: boolean) => void, sized: () => {}, tabChange: () => {}, pointer: (() => {}) as (p: { x: number; y: number } | null) => void };
   const listeners: Record<string, () => void> = {};
-  const canvas = { width: 0, height: 0, clientWidth: 560, clientHeight: 0, getContext: () => fakeCtx(strokes) } as unknown as HTMLCanvasElement;
+  const canvas = { width: 0, height: 0, clientWidth: 560, clientHeight: 0, getContext: () => (opts.semCanvas ? null : fakeCtx(strokes, () => o.broken)) } as unknown as HTMLCanvasElement;
   const env: LogoEnv = {
     matchMedia: (q) => ({ matches: q.includes("reduced-motion") ? !!opts.reduce : q.includes("color-scheme") ? !!opts.dark : false,
       addEventListener: (_: "change", f: () => void) => { listeners[q] = f; }, removeEventListener: () => {} }),
     requestAnimationFrame: (f) => { o.frame = f; return ++o.rafs; }, cancelAnimationFrame: () => { o.cancels++; },
-    now: () => o.now, dpr: () => 2, isHidden: () => o.hidden, onVisibility: (f) => { o.tabChange = f; return () => {}; },
+    now: () => o.now, dpr: () => 2, isHidden: () => o.hidden, onVisibility: (f) => { o.tabChange = f; return () => { o.tabOff++; }; },
     observeVisible: (_el, f) => { o.visible = f; return { observe() {}, disconnect() { o.disconnects++; } }; },
     observeSize: (_el, f) => { o.sized = f; return { observe() {}, disconnect() { o.disconnects++; } }; },
     onPointer: (_el, f) => { o.pointer = f; return () => { o.disconnects++; }; },
   };
+  if (opts.semTamanho) delete env.observeSize;
   /** anda `seconds` em quadros de 50 ms */
   const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 20); i++) { o.now += 50; o.frame?.(o.now); } };
   return { env, o, canvas, strokes, listeners, run };
@@ -121,6 +122,7 @@ describe("arte do topo da home — três cores se encaixam (R-239)", () => {
     stop();
     expect(o.cancels).toBe(1);
     expect(o.disconnects).toBe(3);                            // tela, tamanho e mouse
+    expect(o.tabOff).toBe(1);                                 // e o ouvinte da aba escondida
   });
 
   it("em repouso não redesenha; quando as cores se abrem, volta a desenhar", () => {
@@ -185,5 +187,37 @@ describe("arte do topo da home — três cores se encaixam (R-239)", () => {
     expect(o.rafs).toBe(0);
     listeners["(prefers-reduced-motion: reduce)"]?.();
     expect(o.rafs).toBe(0);
+  });
+
+  it("erro no 1º quadro: não estoura, avisa uma vez e desliga tudo (R-239b)", () => {
+    const { env, o, canvas } = fakeEnv(); let avisos = 0; o.broken = true;
+    mountLogoLight(canvas, env, () => { avisos++; });
+    expect(() => o.sized()).not.toThrow();
+    expect(avisos).toBe(1);
+    expect(o.cancels).toBe(1);
+    expect(o.disconnects).toBe(3); expect(o.tabOff).toBe(1);
+  });
+
+  it("erro no meio da animação: para de tentar, sem repetir o erro a cada quadro (R-239b)", () => {
+    const { env, o, canvas, strokes, listeners, run } = fakeEnv(); let avisos = 0;
+    const stop = mountLogoLight(canvas, env, () => { avisos++; });
+    o.sized(); run(1);
+    o.broken = true;
+    expect(() => run(1)).not.toThrow();
+    expect(avisos).toBe(1);
+    const rafs = o.rafs, n = strokes.length;
+    o.broken = false;                                         // mesmo que o navegador volte, não religa
+    run(1); o.sized(); o.visible(true); o.tabChange(); listeners["(prefers-color-scheme: dark)"]?.(); stop.setPaused(true); stop.setPaused(false);
+    expect(o.rafs).toBe(rafs); expect(strokes.length).toBe(n); expect(avisos).toBe(1);
+    stop();                                                   // desmontar depois não desliga duas vezes
+    expect(o.disconnects).toBe(3); expect(o.tabOff).toBe(1);
+  });
+
+  it("navegador sem canvas 2D, ou erro sem o aviso de tamanho: também avisa e não agenda quadros (R-239b)", () => {
+    for (const opts of [{ semCanvas: true }, { semTamanho: true }]) {
+      const { env, o, canvas } = fakeEnv(opts); let avisos = 0; o.broken = true;
+      expect(() => mountLogoLight(canvas, env, () => { avisos++; })).not.toThrow();
+      expect(avisos).toBe(1); expect(o.rafs).toBe(0);
+    }
   });
 });

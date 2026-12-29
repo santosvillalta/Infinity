@@ -29,7 +29,8 @@ export function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: (
  * Arte animada do topo da home: as três cores se encaixando no ∞ da Infinity (ver `logo-light.ts`). Decoração pura (canvas
  * `aria-hidden`). Computador/tablet: quadro 440×300 à direita do título. Celular: faixa baixa (440×100), hoje desligada.
  * O motor (`logo-light.ts`) só é baixado no navegador quando ele fica ocioso, depois de hidratar e pintar a página; se o
- * download falhar (rede, versão nova no ar), fica a logo parada, sem erro. O botão de pausa aparece junto com o movimento
+ * download falhar (rede, versão nova no ar) ou o navegador
+ * der erro ao desenhar, fica a logo parada, sem erro. O botão de pausa aparece junto com o movimento
  * (não aparece com "reduzir movimento", porque aí nada se move).
  */
 export function HeroLogoLight({ className = "" }: { className?: string }) {
@@ -41,16 +42,17 @@ export function HeroLogoLight({ className = "" }: { className?: string }) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     const canvas = ref.current; if (!canvas) return;
-    let cancelled = false, cancelIdle: (() => void) | null = null;
+    let cancelled = false, broken = false, cancelIdle: (() => void) | null = null;
+    const fail = () => { broken = true; if (!cancelled) setFailed(true); };   // não baixou ou não desenhou: fica a logo parada
     const phone = window.matchMedia(PHONE_QUERY), still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const want = () => HERO_ART_ON_PHONE || !phone.matches;
+    const want = () => !broken && (HERO_ART_ON_PHONE || !phone.matches);
     const drop = () => { handle.current?.(); handle.current = null; };
     const sync = () => {
       if (want() && !handle.current && !cancelIdle) cancelIdle = whenIdle(() => {
         cancelIdle = null;
         import("./logo-light")
-          .then((m) => { if (!cancelled && !handle.current && want()) { handle.current = m.mountLogoLight(canvas); setPaused(false); setMounted(true); } })
-          .catch(() => { if (!cancelled) setFailed(true); });
+          .then((m) => { if (!cancelled && !handle.current && want()) { handle.current = m.mountLogoLight(canvas, undefined, fail); setPaused(false); setMounted(true); } })
+          .catch(fail);
       });
       if (!want()) { cancelIdle?.(); cancelIdle = null; drop(); setMounted(false); }
     };
