@@ -17,6 +17,6 @@ export const checkoutConfig = {
   maxItemsPerCart: 50,
   /** R-149: tentativas de aplicar cupom (toda tentativa conta; quem compra aplica 1 ou 2 vezes) — por carrinho e por IP confiável. */
   couponAttempts: { perCart: { max: 10, windowMs: 15 * 60_000 }, perIp: { max: 30, windowMs: 15 * 60_000 } },
-  /** R-236: gravações seguidas no carrinho (adicionar, comprar agora, mudar quantidade) — por carrinho e por IP confiável. */
+  /** R-236: gravações seguidas no carrinho — por carrinho e por IP confiável. "Comprar agora" usa os mesmos tetos em contador próprio. */
   cartWrites: { perCart: { max: 30, windowMs: 60_000 }, perIp: { max: 300, windowMs: 60_000 } },
 } as const;

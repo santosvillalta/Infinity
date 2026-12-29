@@ -45,6 +45,7 @@
 | | [`HOME_CELULAR_VITRINE.md`](03-funcionalidades/HOME_CELULAR_VITRINE.md) | página inicial no celular com a vitrine no topo (Arq 42): fichas de categoria, 12 produtos com botão, Retirada depois; só interface, rollback | referência |
 | | [`ANIMACAO_TOPO_HOME.md`](03-funcionalidades/ANIMACAO_TOPO_HOME.md) | animação do topo da home, "três cores se encaixam" (R-239): o que aparece, proteções, testes e rollback | referência |
 | | [`R-236_LIMITE_CARRINHO.md`](03-funcionalidades/R-236_LIMITE_CARRINHO.md) | limite de alterações seguidas no carrinho (R-236) e texto do item que saiu (R-238): o que muda, o que a tela grava, impacto e volta | referência |
+| | [`R-232_CARRINHO_POR_LINK.md`](03-funcionalidades/R-232_CARRINHO_POR_LINK.md) | carrinho montado pela loja e enviado por link (R-232): telas, regras, imagem de prévia, dados, impacto e volta | referência |
 | | [`TRANSPARENCIA_MERCHANT.md`](03-funcionalidades/TRANSPARENCIA_MERCHANT.md) | transparência após a reprovação do Merchant (Arq 41): telefone por extenso/`tel:`, produto sem compatibilidade sem seção "não cadastrada", logo com o nome da loja | referência |
 | | [`FOTO_AMPLIAR_PRODUTO.md`](03-funcionalidades/FOTO_AMPLIAR_PRODUTO.md) | foto do produto ampliada em tela cheia (Arq 41): clique/toque, setas, deslizar, zoom, fecha por X/Esc/fora/Voltar; falhas consideradas e rollback | referência |
 | | [`TEXTO_PROVISORIO_PUBLICACAO.md`](03-funcionalidades/TEXTO_PROVISORIO_PUBLICACAO.md) | texto provisório ([CONFIRMAR_…]) bloqueia a publicação: regra, produto legado, impacto e rollback | referência |

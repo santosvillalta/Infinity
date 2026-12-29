@@ -736,3 +736,9 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 - Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
 - Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.
+
+## R-232 — carrinho enviado por link (Arq 56, 29/12)
+
+- Painel: aba "Carrinho para cliente" (permissão nova, só Administrador). Cliente: `/separado/<código>` e o botão "Colocar no meu carrinho".
+- Imagem de prévia 1200×630 sem preço nem nome, guardada pronta, com três reservas; tetos de 300 KB por imagem e 100 links valendo.
+- Migration aditiva `20261229120000_shared_carts`; job `shared-cart-cards` apaga as imagens de links vencidos ou desligados.

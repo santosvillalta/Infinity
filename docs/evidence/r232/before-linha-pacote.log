@@ -1,0 +1,4 @@
+   × R-232 — linha na página do carrinho por link > 1 pacote não repete o total; 2 ou mais mostram o total físico; unidade solta fica como está
+TypeError: offerText is not a function
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)

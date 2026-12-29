@@ -1,0 +1,9 @@
+   × R-227 B1: promoção, busca, orçamento, perguntas e carrinho > 39 carrinho enviado por link (R-232): não nasce link com produto que está sendo excluído 1135ms
+     → expected 'a escrita passou' to match /excluíd/i
+AssertionError: expected 'a escrita passou' to match /excluíd/i
+- Expected: 
++ Received: 
+"a escrita passou"
+     78|   expect(r.ok ? "a escrita passou" : r.e.message).toMatch(message);
+ Test Files  1 failed (1)
+      Tests  1 failed | 47 skipped (48)

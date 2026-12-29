@@ -50,15 +50,14 @@ describe("R-236 — por carrinho", () => {
     try {
     expect(await mudar(9)).toBe(LIMITE);
     expect(await adicionar()).toBe(LIMITE);
-    expect(await comprarAgora(ctx.off100, 7)).toBe(LIMITE);
     } finally { db.$transaction = real; }
     expect(tx).not.toHaveBeenCalled();
     expect(await quantidade(t)).toBe(antes);
   });
 
-  it("adicionar, comprar agora e mudar a quantidade contam juntos", async () => {
+  it("adicionar e mudar a quantidade contam juntos", async () => {
     await carrinho();
-    for (let i = 0; i < porCarrinho(); i++) expect(await [() => adicionar(), () => comprarAgora(ctx.off100, 1), () => mudar(2)][i % 3]!()).toBeNull();
+    for (let i = 0; i < porCarrinho(); i++) expect(await [() => adicionar(), () => mudar(2)][i % 2]!()).toBeNull();
     expect(await mudar(3)).toBe(LIMITE);
   });
 
@@ -116,6 +115,42 @@ describe("R-236 — por IP confiável", () => {
   it.each([["sem política de IP", null], ["sem IP utilizável no cabeçalho", "ip-indisponivel:x-real-ip"]] as const)("%s: vale só o limite do carrinho", async (_nome, ip) => {
     await gastarIp(() => ip as string);
     await carrinho(); h.ip = ip;
+    expect(await mudar(2)).toBeNull();
+  });
+});
+
+describe("R-236 — \"Comprar agora\" com contador próprio", () => {
+  it("com as alterações do carrinho gastas, o botão ainda compra", async () => {
+    const t = await carrinho(); await gastar();
+    expect(await mudar(4)).toBe(LIMITE);
+    expect(await comprarAgora(ctx.off100, 7)).toBeNull();
+    expect(await quantidade(t)).toBe(7);
+  });
+
+  it("alterações de outras pessoas no mesmo IP não recusam o botão", async () => {
+    const mesmo = novoIp();
+    for (let i = 0; i < porIp(); i++) { if (i % 20 === 0) await carrinho(); h.ip = mesmo; expect(await mudar((i % 2) + 1)).toBeNull(); }
+    const t = await carrinho(); h.ip = mesmo;
+    expect(await mudar(2)).toBe(LIMITE);
+    expect(await comprarAgora(ctx.off100, 3)).toBeNull();
+    expect(await quantidade(t)).toBe(3);
+  });
+
+  it("o botão também tem limite: passou, mesma frase, sem abrir transação; e não gasta o das alterações", async () => {
+    const t = await carrinho();
+    for (let i = 0; i < porCarrinho(); i++) expect(await comprarAgora(ctx.off100, (i % 2) + 1)).toBeNull();
+    const real = db.$transaction; const tx = vi.fn(); db.$transaction = tx as never;
+    try { expect(await comprarAgora(ctx.off100, 7)).toBe(LIMITE); } finally { db.$transaction = real; }
+    expect(tx).not.toHaveBeenCalled();
+    expect(await quantidade(t)).not.toBe(7);
+    await gastar();   // as alterações seguem com o limite inteiro
+  });
+
+  it("trocar de carrinho no mesmo IP não deixa o botão sem limite", async () => {
+    const mesmo = novoIp();
+    for (let i = 0; i < porIp(); i++) { if (i % 20 === 0) await carrinho(); h.ip = mesmo; expect(await comprarAgora(ctx.off100, 1)).toBeNull(); }
+    await carrinho(); h.ip = mesmo;
+    expect(await comprarAgora(ctx.off100, 2)).toBe(LIMITE);
     expect(await mudar(2)).toBeNull();
   });
 });

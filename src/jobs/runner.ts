@@ -18,6 +18,7 @@ import { run as securityAlerts } from "./security-alerts";
 import { run as privacyRetention, PRIVACY_RETENTION_LOCK } from "./privacy-retention";
 import { run as privacyDeletions } from "./privacy-deletions";
 import { purgeOldEvents } from "@/modules/analytics/collect";
+import { purgeSharedCartCards } from "@/modules/shared-cart/card-store";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
@@ -58,6 +59,8 @@ export const JOBS: JobDef[] = [
   { name: "privacy-retention", lockKey: PRIVACY_RETENTION_LOCK, everySeconds: 21_600, run: privacyRetention },
   // PR 3 (avaliações, D-7): convite único por pedido, 7 dias depois da entrega; avaliações desligadas = nada. Lote limitado; nunca duplica (event_key)
   { name: "review-invites", lockKey: 22_040, everySeconds: 3600, run: reviewInvites },
+  // R-232: apaga as imagens prontas de links vencidos ou desligados (os links e a lista ficam)
+  { name: "shared-cart-cards", lockKey: 22_041, everySeconds: 3600, run: () => purgeSharedCartCards() },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

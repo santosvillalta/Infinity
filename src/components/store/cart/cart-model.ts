@@ -27,6 +27,9 @@ export function compactLine(l: Line): string {
   return isPack(l) ? `${quantityText(l)} de ${l.offerLabel} · ${physicalText(l)}` : quantityText(l);
 }
 
+/** Página do carrinho por link (R-232): com 1 pacote o total físico só repetiria o rótulo. */
+export const offerText = (l: Line) => (isPack(l) && l.quantity === 1 ? `${quantityText(l)} de ${l.offerLabel}` : compactLine(l));
+
 /** Contagem do resumo: nº de itens (linhas) — não mistura pacotes com unidades. */
 export const itemsLabel = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
 

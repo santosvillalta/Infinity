@@ -19,6 +19,7 @@ import { createReview, setProductReviewsEnabled } from "@/modules/product-feedba
 import { createSupportCase } from "@/modules/support/support.service";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
+import { createSharedCart } from "@/modules/shared-cart/shared-cart.service";
 import * as Imp from "@/modules/imports/imports.service";
 import * as C from "@/modules/imports/catalog-import.service";
 import { upsertMirrorListing } from "@/modules/marketplace/ml-mirror.service";
@@ -211,6 +212,11 @@ describe("R-227 B1: promoção, busca, orçamento, perguntas e carrinho", () => 
     const r = await excluindo(sai.id, () => Cart.mergeGuestCart(visitante, c));
     expect(r.ok).toBe(true);
     expect((await db.cartItem.findMany({ where: { cart: { customerId: c } } })).map((i) => i.productId)).toEqual([fica.id]);
+  });
+  it("39 carrinho enviado por link (R-232): não nasce link com produto que está sendo excluído", async () => {
+    const p = await produto();
+    await recusa(p.id, () => createSharedCart(admin, { name: "Interno", validityDays: 7, items: [{ offerId: p.o1, quantity: 1 }] }));
+    expect(await db.sharedCartItem.count({ where: { productId: p.id } })).toBe(0);
   });
 });
 
