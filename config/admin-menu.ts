@@ -134,6 +134,8 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/trabalhos", permission: "portfolio.write" },
   { href: "/admin/pacotes", permission: "settings.write" },
   { href: "/admin/usuarios", permission: "users.write" },
+  // rota de TESTE do R-234 (dá 404 em produção): a permissão mais restrita (só o Administrador); não é item de menu
+  { href: "/admin/dev-forcar-erro", permission: "users.write" },
 ];
 
 export function permissionForAdminPath(pathname: string): Permission | null | undefined {

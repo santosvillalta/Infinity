@@ -1,0 +1,8 @@
+ FAIL  src/lib/__tests__/error-screen.test.ts [ src/lib/__tests__/error-screen.test.ts ]
+⎯⎯⎯⎯⎯⎯ Failed Tests 37 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > global: src/app/global-error.tsx
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > root: src/app/error.tsx
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > store: src/app/(storefront)/error.tsx
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > admin: src/app/(admin)/admin/error.tsx
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > storeView: src/components/errors/store-error.tsx
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > os quatro arquivos de erro existem e são componentes de navegador > adminView: src/components/errors/admin-error.tsx

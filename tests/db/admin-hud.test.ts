@@ -95,3 +95,11 @@ describe("Etapa 23A — navegação", () => {
     expect(adminNav.flatMap((g) => g.items).filter((i) => i.href === "/admin")[0].permission).toBeNull();
   });
 });
+
+describe("r278 MÉDIA 1 — a rota de teste de erro do painel tem a permissão mais restrita e não entra no menu", () => {
+  it("/admin/dev-forcar-erro: users.write (só o Administrador) e fora do menu", () => {
+    expect(permissionForAdminPath("/admin/dev-forcar-erro")).toBe("users.write");
+    expect(adminMenu.map((i) => i.href)).not.toContain("/admin/dev-forcar-erro");
+    expect(visibleNav(() => true).flatMap((g) => g.items).map((i) => i.href)).not.toContain("/admin/dev-forcar-erro");
+  });
+});

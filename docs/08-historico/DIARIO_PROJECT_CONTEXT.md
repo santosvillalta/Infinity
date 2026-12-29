@@ -727,6 +727,9 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
 
+## 29/12/2026 — R-234 parte A: telas de erro (Arq 43)
+- Quatro telas de erro em português, sem banco e sem texto técnico: último recurso (`global-error`), falha de layout (`app/error`), loja e painel. Páginas de compra e pagamento dizem "não pague de novo". O painel ainda NÃO promete guardar o digitado (parte B). Rotas de teste `/dev/forcar-erro` e `/admin/dev-forcar-erro` dão 404 em produção.
+- Sem migration, sem dado. Desfazer = reverter o PR.
 - **29/12/2026 — R-237 P1 (Arquiteto 43):** quadro "Dados para a etiqueta do Melhor Envio" no pedido (`docs/03-funcionalidades/COPIAR_DADOS_ENVIO.md`). Só leitura e cópia no navegador; sem migration.
 - **29/12/2026 — R-235 (Arquiteto 43):** peso do frete num lugar só, em gramas, com aviso de mudança de 10× ou mais (`docs/03-funcionalidades/PESO_UM_LUGAR.md`). Sem migration; `offerPackage` e o frete não mudaram.
 ## R-236 e R-238 parte 1 — carrinho (Arq 56, 29/12)

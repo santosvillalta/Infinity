@@ -1,0 +1,174 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <caminho-local>
+
+stdout | src/components/errors/__tests__/error-pages.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/components/errors/__tests__/error-pages.test.ts (43 tests | 1 failed) 836ms
+   ✓ loja: página comum > texto, carrinho guardado, botões e os dois caminhos; nada técnico 449ms
+   × r278 BAIXA 2/3 — último recurso: mesma frase do texto central e os dois botões > global-error.tsx traz a frase do texto central (o arquivo não importa o app, então a cópia é conferida aqui) 31ms
+     → expected '"use client";\r\nimport { useEffect }…' to contain 'Se você acabou de pagar, não pague de…'
+stdout | tests/db/admin-hud.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/admin-hud.test.ts (8 tests | 2 failed) 34ms
+   × Etapa 23A — navegação > toda página do painel tem permissão declarada — esconder do menu não é autorização 15ms
+     → /admin/dev-forcar-erro sem permissão no mapa de rotas: expected undefined to be truthy
+   × r278 MÉDIA 1 — a rota de teste de erro do painel tem a permissão mais restrita e não entra no menu > /admin/dev-forcar-erro: users.write (só o Administrador) e fora do menu 2ms
+     → expected undefined to be 'users.write' // Object.is equality
+stdout | src/lib/__tests__/error-screen.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/lib/__tests__/error-screen.test.ts (30 tests | 3 failed) 44ms
+   × r278 BAIXA 1 — a conta do cliente também é tela de pedido e pagamento > /minha-conta/pedidos → true 17ms
+     → expected false to be true // Object.is equality
+   × r278 BAIXA 1 — a conta do cliente também é tela de pedido e pagamento > /minha-conta/pedidos/1042 → true 2ms
+     → expected false to be true // Object.is equality
+   × r278 BAIXA 2 — última tela (texto PROPOSTO, espera o sim do dono) lembra de não pagar de novo > a frase 6ms
+     → expected 'A loja não conseguiu carregar agora. …' to be 'A loja não conseguiu carregar agora. …' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/error-screen.test.ts > r278 BAIXA 1 — a conta do cliente também é tela de pedido e pagamento > /minha-conta/pedidos → true
+ FAIL  src/lib/__tests__/error-screen.test.ts > r278 BAIXA 1 — a conta do cliente também é tela de pedido e pagamento > /minha-conta/pedidos/1042 → true
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/__tests__/error-screen.test.ts:51:253
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/lib/__tests__/error-screen.test.ts > r278 BAIXA 2 — última tela (texto PROPOSTO, espera o sim do dono) lembra de não pagar de novo > a frase
+AssertionError: expected 'A loja não conseguiu carregar agora. …' to be 'A loja não conseguiu carregar agora. …' // Object.is equality
+
+Expected: "A loja não conseguiu carregar agora. Tente de novo em instantes. Se você acabou de pagar, não pague de novo."
+Received: "A loja não conseguiu carregar agora. Tente de novo em instantes; se for algo importante, volte daqui a pouco."
+
+ ❯ src/lib/__tests__/error-screen.test.ts:55:36
+     53| describe("r278 BAIXA 2 — última tela (texto PROPOSTO, espera o sim do …
+     54|   it("a frase", () => {
+     55|     expect(ERROR_TEXT.global.body).toBe("A loja não conseguiu carregar…
+       |                                    ^
+     56|   });
+     57| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/components/errors/__tests__/error-pages.test.ts > r278 BAIXA 2/3 — último recurso: mesma frase do texto central e os dois botões > global-error.tsx traz a frase do texto central (o arquivo não importa o app, então a cópia é conferida aqui)
+AssertionError: expected '"use client";\r\nimport { useEffect }…' to contain 'Se você acabou de pagar, não pague de…'
+
+- Expected
++ Received
+
+- Se você acabou de pagar, não pague de novo.
++ "use client";
++ import { useEffect } from "react";
++ 
++ /**
++  * R-234 parte A (docs/03-funcionalidades/PAGINA_DE_ERRO.md): último recurso — nem o layout raiz carregou. Por isso traz o próprio <html>/<body>,
++  * estilo EMBUTIDO (sem o CSS do app) claro/escuro, e importa SÓ o React: nada de banco, serviços, configuração nem componentes do app.
++  * Não mostra a mensagem do erro, nem telefone ou e-mail (os de `config/store.ts` são marcadores). "Tentar de novo" recarrega a página.
++  */
++ const CSS = `
++   :root{color-scheme:light dark;--bg:#f5f5f3;--card:#fff;--ink:#0b1220;--muted:#5b6475;--line:#e3e6ec;--btn:#0b1220;--btn-ink:#fff}
++   @media (prefers-color-scheme: dark){:root{--bg:#070d1a;--card:#0f1726;--ink:#f1f3f7;--muted:#a3adc0;--line:#1f2a3f;--btn:#e9ebf0;--btn-ink:#0b1220}}
++   *{box-sizing:border-box}
++   body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
++   main{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 24px;text-align:center}
++   .marca{margin:0;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
++   h1{margin:10px 0 0;font-size:24px;line-height:1.25}
++   p.t{margin:12px 0 0;color:var(--muted);font-size:16px}
++   .acoes{display:grid;gap:10px;margin-top:22px}
++   .b{display:block;width:100%;min-height:48px;padding:12px 16px;border-radius:12px;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
++   .b.p{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
++   .b:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
++ `;
++ 
++ export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
++   // o erro continua indo ao registro do servidor (o Next já faz); aqui só deixa uma linha no console do navegador, sem a mensagem
++   useEffect(() => { console.error("global-error", error.digest ?? ""); }, [error]);
++   return (
++     <html lang="pt-BR">
++       <body>
++         <title>Estamos com um problema | Infinity LED</title>
++         <style dangerouslySetInnerHTML={{ __html: CSS }} />
++         <main role="alert" data-testid="erro-global">
++           <p className="marca">Infinity LED</p>
++           <h1>Estamos com um problema.</h1>
++           <p className="t">A loja não conseguiu carregar agora. Tente de novo em instantes; se for algo importante, volte daqui a pouco.</p>
++           <div className="acoes">
++             <button type="button" className="b p" onClick={() => window.location.reload()}>Tentar de novo</button>
++             {/* <a> simples (não o Link do Next): aqui o roteador do app pode nem existir */}
++             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
++             <a className="b" href="/">Ir para o início</a>
++           </div>
++         </main>
++       </body>
++     </html>
++   );
++ }
++
+
+ ❯ src/components/errors/__tests__/error-pages.test.ts:140:32
+    138|     const { ERROR_TEXT } = await import("@/lib/error-screen");
+    139|     expect(read(FILES.global)).toContain(ERROR_TEXT.global.body);
+    140|     expect(read(FILES.global)).toContain("Se você acabou de pagar, não…
+       |                                ^
+    141|   });
+    142|   it("\"Tentar de novo\" do último recurso recarrega a página; \"Ir pa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/admin-hud.test.ts > Etapa 23A — navegação > toda página do painel tem permissão declarada — esconder do menu não é autorização
+AssertionError: /admin/dev-forcar-erro sem permissão no mapa de rotas: expected undefined to be truthy
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ tests/db/admin-hud.test.ts:82:86
+     80|       // seguranca (B1 — R-02) também: quem ainda não ativou o 2FA obr…
+     81|       if (ISENTAS.includes(rota)) continue;
+     82|       expect(permissionForAdminPath(rota), `${rota} sem permissão no m…
+       |                                                                                      ^
+     83|       expect(permissionForAdminPath(`${rota}/algum-id`), `${rota}/:id …
+     84|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/admin-hud.test.ts > r278 MÉDIA 1 — a rota de teste de erro do painel tem a permissão mais restrita e não entra no menu > /admin/dev-forcar-erro: users.write (só o Administrador) e fora do menu
+AssertionError: expected undefined to be 'users.write' // Object.is equality
+
+- Expected: 
+"users.write"
+
++ Received: 
+undefined
+
+ ❯ tests/db/admin-hud.test.ts:101:62
+     99| describe("r278 MÉDIA 1 — a rota de teste de erro do painel tem a permi…
+    100|   it("/admin/dev-forcar-erro: users.write (só o Administrador) e fora …
+    101|     expect(permissionForAdminPath("/admin/dev-forcar-erro")).toBe("use…
+       |                                                              ^
+    102|     expect(adminMenu.map((i) => i.href)).not.toContain("/admin/dev-for…
+    103|     expect(visibleNav(() => true).flatMap((g) => g.items).map((i) => i…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 75 passed (81)
+   Start at  15:49:49
+   Duration  4.00s (transform 435ms, setup 132ms, collect 534ms, tests 914ms, environment 1ms, prepare 987ms)
+
