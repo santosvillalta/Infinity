@@ -67,6 +67,7 @@ describe("ligado só onde combinado: produto, políticas, parceiros e guias", ()
       && /FormDraftGuard|useDraftGuard/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/")).sort();
     expect(usam).toEqual([
       "src/app/(admin)/admin/politicas/page.tsx",
+      "src/app/(admin)/admin/produtos/[id]/page.tsx",
       "src/components/admin/guides/guide-editor.tsx",
       "src/components/admin/partner-form.tsx",
       "src/components/admin/product-form.tsx",
