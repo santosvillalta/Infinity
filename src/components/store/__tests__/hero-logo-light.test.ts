@@ -1,121 +1,189 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HeroLogoLight, HERO_ART_ON_PHONE } from "../hero-logo/hero-logo-light";
-import { dashFromCenter, drawLogoFrame, layoutFor, mountLogoLight, PATH_LEN, type LogoEnv } from "../hero-logo/logo-light";
+import { BRAND_COLORS, BRAND_PARTS } from "../brand-data";
+import { HeroLogoLight, HERO_ART_ON_PHONE, PauseButton } from "../hero-logo/hero-logo-light";
+import { drawLogoFrame, layoutFor, logoPose, mountLogoLight, projectLayer, PTS, STILL_POSE, type LogoEnv, type LogoPose } from "../hero-logo/logo-light";
 
-/** contexto 2D falso: aceita qualquer chamada e conta os traços desenhados */
-function fakeCtx(counter: { strokes: number }) {
-  const store: Record<string, unknown> = { filter: "none" };
-  const grad = { addColorStop() {} };
+type Stroke = { color: unknown; width: number; points: [number, number][] };
+/** contexto 2D falso: aceita qualquer chamada e anota cada traço (cor, espessura e pontos) */
+function fakeCtx(strokes: Stroke[]) {
+  const store: Record<string, unknown> = {};
+  let path: [number, number][] = [];
   return new Proxy(store, {
     get(o, k: string) {
       if (k in o) return o[k];
-      if (k === "stroke") return () => { counter.strokes++; };
-      if (k.startsWith("create")) return () => grad;
+      if (k === "beginPath") return () => { path = []; };
+      if (k === "moveTo" || k === "lineTo") return (x: number, y: number) => { path.push([x, y]); };
+      if (k === "stroke") return () => { strokes.push({ color: o.strokeStyle, width: o.lineWidth as number, points: path.slice() }); };
+      if (k.startsWith("create")) return () => ({ addColorStop() {} });
       return () => {};
     },
     set(o, k: string, v) { o[k] = v; return true; },
   }) as unknown as CanvasRenderingContext2D;
 }
-function fakeEnv(opts: { reduce: boolean; dark?: boolean }) {
-  const counter = { strokes: 0, rafs: 0, cancels: 0 };
+function fakeEnv(opts: { reduce?: boolean; dark?: boolean } = {}) {
+  const strokes: Stroke[] = [];
+  const o = { rafs: 0, cancels: 0, disconnects: 0, frame: null as null | ((now: number) => void), hidden: false, now: 0,
+    visible: (() => {}) as (v: boolean) => void, sized: () => {}, tabChange: () => {}, pointer: (() => {}) as (p: { x: number; y: number } | null) => void };
   const listeners: Record<string, () => void> = {};
-  const mq = (q: string) => ({
-    matches: q.includes("reduced-motion") ? opts.reduce : q.includes("color-scheme") ? !!opts.dark : false,
-    addEventListener: (_: "change", f: () => void) => { listeners[q] = f; }, removeEventListener: () => {},
-  });
-  const canvas = () => ({ width: 0, height: 0, clientWidth: 560, getContext: () => fakeCtx(counter) }) as unknown as HTMLCanvasElement;
+  const canvas = { width: 0, height: 0, clientWidth: 560, clientHeight: 0, getContext: () => fakeCtx(strokes) } as unknown as HTMLCanvasElement;
   const env: LogoEnv = {
-    matchMedia: mq, requestAnimationFrame: () => ++counter.rafs, cancelAnimationFrame: () => { counter.cancels++; },
-    now: () => 0, dpr: () => 2, isHidden: () => false, onVisibility: () => () => {},
-    createCanvas: (w, h) => Object.assign(canvas(), { width: w, height: h }), makePath: () => ({}) as Path2D,
+    matchMedia: (q) => ({ matches: q.includes("reduced-motion") ? !!opts.reduce : q.includes("color-scheme") ? !!opts.dark : false,
+      addEventListener: (_: "change", f: () => void) => { listeners[q] = f; }, removeEventListener: () => {} }),
+    requestAnimationFrame: (f) => { o.frame = f; return ++o.rafs; }, cancelAnimationFrame: () => { o.cancels++; },
+    now: () => o.now, dpr: () => 2, isHidden: () => o.hidden, onVisibility: (f) => { o.tabChange = f; return () => {}; },
+    observeVisible: (_el, f) => { o.visible = f; return { observe() {}, disconnect() { o.disconnects++; } }; },
+    observeSize: (_el, f) => { o.sized = f; return { observe() {}, disconnect() { o.disconnects++; } }; },
+    onPointer: (_el, f) => { o.pointer = f; return () => { o.disconnects++; }; },
   };
-  return { env, counter, canvas: canvas(), listeners };
+  /** anda `seconds` em quadros de 50 ms */
+  const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 20); i++) { o.now += 50; o.frame?.(o.now); } };
+  return { env, o, canvas, strokes, listeners, run };
 }
-/** ambiente com observadores falsos: dá para simular canvas fora da tela, aba escondida e contar os `disconnect` */
-function fakeEnvWithObservers() {
-  const base = fakeEnv({ reduce: false });
-  const o = { visible: (() => {}) as (v: boolean) => void, sized: () => {}, tabChange: () => {}, hidden: false, disconnects: 0, frame: null as null | ((now: number) => void) };
-  base.env.requestAnimationFrame = (f) => { o.frame = f; return ++base.counter.rafs; };
-  base.env.isHidden = () => o.hidden;
-  base.env.onVisibility = (f) => { o.tabChange = f; return () => {}; };
-  base.env.observeVisible = (_el, f) => { o.visible = f; return { observe() {}, disconnect() { o.disconnects++; } }; };
-  base.env.observeSize = (_el, f) => { o.sized = f; return { observe() {}, disconnect() { o.disconnects++; } }; };
-  return { ...base, o };
-}
+/** as quatro camadas do SVG oficial, ampliadas e centradas como o quadro faz */
+const official = (lay = layoutFor(300)) => BRAND_PARTS.symbol.map((p) => {
+  const [dx, dy] = (p.t ?? "0 0").split(" ").map(Number);
+  return { width: (p.w ?? 12) * lay.scale, points: PTS.map(([x, y]) => [lay.cx + (x + dx) * lay.scale, lay.cy + (y + dy) * lay.scale]) };
+});
+const draw = (pose: LogoPose, theme: "dark" | "light" = "dark", h = 300) => { const s: Stroke[] = []; drawLogoFrame(fakeCtx(s), pose, theme, layoutFor(h)); return s; };
 
-describe("arte do topo da home — logo acendendo (2c v4)", () => {
-  it("é decoração: canvas com aria-hidden, sem texto; quadro do painel antigo; no celular some (Arq 42: foco nos produtos)", () => {
+describe("arte do topo da home — três cores se encaixam (R-239)", () => {
+  it("é decoração: canvas com aria-hidden, sem texto; quadro 440×300; no celular some (Arq 42); sem botão antes de haver movimento", () => {
     const html = renderToStaticMarkup(createElement(HeroLogoLight, { className: "x" }));
-    expect(html).toMatch(/^<canvas aria-hidden="true"/);
+    expect(html).toContain('<canvas aria-hidden="true"');
     expect(html).not.toMatch(/>[^<]+</);
     expect(HERO_ART_ON_PHONE).toBe(false);
     expect(html).toContain("hidden aspect-[440/300] md:block");
+    expect(html).not.toContain("<button");
   });
 
-  it("no celular a logo fica menor e a onda de impacto, menor e mais suave", () => {
-    const panel = layoutFor(300), strip = layoutFor(100);
-    expect(panel).toMatchObject({ w: 440, h: 300 });
-    expect(strip.scale).toBeLessThan(panel.scale);
-    expect(strip.ring).toBeLessThan(panel.ring);
-    expect(strip.ringAlpha).toBeLessThan(panel.ringAlpha);
-    expect(strip.scale * 98).toBeLessThanOrEqual(strip.h);   // a logo cabe na faixa
+  it("o botão diz o que faz", () => {
+    expect(renderToStaticMarkup(createElement(PauseButton, { paused: false, onToggle: () => {} }))).toContain('aria-label="Pausar animação"');
+    expect(renderToStaticMarkup(createElement(PauseButton, { paused: true, onToggle: () => {} }))).toContain('aria-label="Retomar animação"');
   });
 
-  it("monta e anima: desenha o 1º quadro e agenda os próximos; ao desmontar, cancela", () => {
-    const { env, counter, canvas } = fakeEnv({ reduce: false });
+  it("montada, a logo é a oficial: mesmo desenho, mesmas espessuras e mesmas cores, nos dois temas", () => {
+    for (const theme of ["dark", "light"] as const) {
+      const strokes = draw(STILL_POSE, theme);
+      expect(strokes.map((s) => s.color)).toEqual([BRAND_COLORS.r, BRAND_COLORS.g, BRAND_COLORS.b, theme === "dark" ? "#eef0f4" : "#0b1220"]);
+      official().forEach((o, i) => {
+        expect(strokes[i].width).toBeCloseTo(o.width, 6);
+        strokes[i].points.forEach(([x, y], n) => { expect(x).toBeCloseTo(o.points[n][0], 6); expect(y).toBeCloseTo(o.points[n][1], 6); });
+      });
+    }
+  });
+
+  it("o ∞ está sempre inteiro na tela, com folga para o brilho, em qualquer instante", () => {
+    const tilts = [{ yaw: 0, pitch: 0 }, { yaw: 0.28, pitch: 0.2 }, { yaw: -0.28, pitch: -0.2 }, { yaw: 0.28, pitch: -0.2 }, { yaw: -0.28, pitch: 0.2 }];
+    // o mouse pode já estar em cima enquanto as cores chegam. A folga no quadro grande é o alcance do brilho (senão ele acaba em linha reta)
+    for (const h of [300, 100]) for (const tilt of tilts) for (let t = 0; t < 14; t += 0.1) {
+      const lay = layoutFor(h), pose = logoPose(t);
+      for (let i = 0; i < 4; i++) {
+        const { points, depth } = projectLayer(i, pose.open, tilt, lay), half = ((BRAND_PARTS.symbol[i].w ?? 12) * lay.scale * depth) / 2;
+        expect(points).toHaveLength(PTS.length);
+        const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+        const gap = h === 300 ? 14 : 0;
+        expect(Math.min(Math.min(...xs) - half, lay.w - Math.max(...xs) - half, Math.min(...ys) - half, lay.h - Math.max(...ys) - half)).toBeGreaterThanOrEqual(gap);
+      }
+    }
+    expect(draw(logoPose(0))).toHaveLength(4);
+  });
+
+  it("chega separada, encaixa, e depois só se abre um pouco e volta", () => {
+    expect(logoPose(0).open).toBe(1);
+    expect(logoPose(2.8).open).toBeCloseTo(0, 6);
+    expect(logoPose(5).open).toBe(0);
+    let max = 0; for (let t = 3; t < 100; t += 0.05) max = Math.max(max, logoPose(t).open);
+    expect(max).toBeGreaterThan(0.45); expect(max).toBeLessThanOrEqual(0.5);
+    expect(logoPose(3 + 7).open).toBeGreaterThan(0.45);       // meio da abertura
+    expect(logoPose(3 + 8.6).open).toBe(0);                   // já voltou
+    for (let t = 3; t < 40; t += 0.05) if (logoPose(t).shine >= 0) expect(logoPose(t).open).toBeLessThan(0.02);
+  });
+
+  it("o reflexo é pintado só em cima da logo (um traço a mais por faixa)", () => {
+    expect(draw({ open: 0, flash: 0, shine: 0.5 })).toHaveLength(8);
+  });
+
+  it("no celular a logo fica menor", () => {
+    expect(layoutFor(100).scale).toBeLessThan(layoutFor(300).scale);
+    expect(layoutFor(100).scale * 98).toBeLessThanOrEqual(100);
+  });
+
+  it("monta e anima: desenha o 1º quadro, ajusta a resolução e desliga tudo ao desmontar", () => {
+    const { env, o, canvas, strokes } = fakeEnv();
     const stop = mountLogoLight(canvas, env);
-    expect(counter.strokes).toBeGreaterThan(0);
-    expect(counter.rafs).toBe(1);
-    expect(canvas.width).toBe(1120);                 // 560 px de largura na tela × dpr 2
-    expect(canvas.height).toBe(Math.round(((560 * 300) / 440) * 2));   // sem altura do CSS: formato do painel (440×300)
+    o.sized();
+    expect(strokes).toHaveLength(4);
+    expect(o.rafs).toBe(1);
+    expect(canvas.width).toBe(1120);                          // 560 px de largura na tela × dpr 2
+    expect(canvas.height).toBe(Math.round(((560 * 300) / 440) * 2));
     stop();
-    expect(counter.cancels).toBe(1);
+    expect(o.cancels).toBe(1);
+    expect(o.disconnects).toBe(3);                            // tela, tamanho e mouse
   });
 
-  it("revisão do #211: fora da tela ou com a aba escondida o laço PARA (sem rAF) e volta sozinho; ao desmontar, desliga os observadores", () => {
-    const { env, counter, canvas, o } = fakeEnvWithObservers();
+  it("em repouso não redesenha; quando as cores se abrem, volta a desenhar", () => {
+    const { env, o, canvas, strokes, run } = fakeEnv();
+    mountLogoLight(canvas, env); o.sized();
+    run(5);                                                   // encaixou, passou o brilho e o primeiro reflexo
+    const before = strokes.length;
+    run(2);                                                   // parada
+    expect(strokes.length).toBe(before);
+    run(2.5);                                                 // abre
+    expect(strokes.length).toBeGreaterThan(before);
+  });
+
+  it("o mouse inclina de leve e, ao sair, a logo volta para a posição oficial", () => {
+    const { env, o, canvas, strokes, run } = fakeEnv();
+    mountLogoLight(canvas, env); o.sized(); run(6);
+    o.pointer({ x: 1, y: 0 }); run(1);
+    const leaning = strokes.at(-1)!.points[20][0];
+    expect(leaning).not.toBeCloseTo(official()[3].points[20][0], 1);
+    o.pointer(null); run(5);                                  // t = 12: logo em repouso
+    expect(strokes.at(-1)!.points[20][0]).not.toBeCloseTo(leaning, 1);
+    expect(strokes.at(-1)!.points[20][0]).toBeCloseTo(official()[3].points[20][0], 1);
+  });
+
+  it("fora da tela ou com a aba escondida o laço PARA (sem rAF) e volta sozinho", () => {
+    const { env, o, canvas, strokes } = fakeEnv();
     const stop = mountLogoLight(canvas, env);
-    o.sized();                                            // a 1ª medida vem do ResizeObserver (sem desenho em dobro)
-    expect(counter.rafs).toBe(1);
-    o.visible(false);                                     // rolou para fora da tela
-    expect(counter.cancels).toBe(1);
-    const strokes = counter.strokes; o.frame?.(16);       // um quadro que já estava a caminho não agenda outro nem desenha
-    expect(counter.rafs).toBe(1); expect(counter.strokes).toBe(strokes);
-    o.visible(true);                                      // voltou: retoma
-    expect(counter.rafs).toBe(2);
-    o.hidden = true; o.tabChange();                       // aba escondida: para
-    expect(counter.cancels).toBe(2);
-    o.hidden = false; o.tabChange();                      // aba de volta: retoma
-    expect(counter.rafs).toBe(3);
+    o.sized();
+    o.visible(false);
+    expect(o.cancels).toBe(1);
+    const n = strokes.length; o.frame?.(16);                  // quadro que já estava a caminho: não desenha nem agenda
+    expect(o.rafs).toBe(1); expect(strokes.length).toBe(n);
+    o.visible(true);
+    expect(o.rafs).toBe(2);
+    o.hidden = true; o.tabChange();
+    expect(o.cancels).toBe(2);
+    o.hidden = false; o.tabChange();
+    expect(o.rafs).toBe(3);
     stop();
-    expect(o.disconnects).toBe(2);
   });
 
-  it("respeita 'reduzir movimento': desenha a logo acesa parada e não agenda quadros", () => {
-    const { env, counter, canvas, listeners } = fakeEnv({ reduce: true, dark: true });
-    mountLogoLight(canvas, env);
-    expect(counter.strokes).toBeGreaterThan(0);
-    expect(counter.rafs).toBe(0);
-    listeners["(prefers-reduced-motion: reduce)"]?.();   // a preferência continua ligada: segue parada
-    expect(counter.rafs).toBe(0);
+  it("pausa: mostra a logo montada e parada, sem quadros; retomar continua de onde estava", () => {
+    const { env, o, canvas, strokes, run } = fakeEnv();
+    const stop = mountLogoLight(canvas, env); o.sized();
+    run(1);                                                   // no meio do encaixe
+    stop.setPaused(true);
+    expect(o.cancels).toBe(1);
+    official().forEach((layer, i) => expect(strokes.at(i - 4)!.points[20][0]).toBeCloseTo(layer.points[20][0], 6));
+    const n = strokes.length; run(3);
+    expect(strokes.length).toBe(n);
+    stop.setPaused(false);
+    expect(o.rafs).toBeGreaterThan(1);
+    expect(strokes.at(-4)!.points[20][0]).not.toBeCloseTo(official()[0].points[20][0], 1);   // volta ao ponto do encaixe
+    stop();
   });
 
-  it("a luz sai do cruzamento nos dois sentidos e, completa, vira traço contínuo", () => {
-    const L = PATH_LEN;
-    const d = dashFromCenter(0.1, L)!;
-    expect(d.reduce((a, b) => a + b, 0)).toBeCloseTo(L, 6);
-    expect(d[0]).toBeCloseTo(0.1 * L); expect(d[2]).toBeCloseTo(0.2 * L);
-    expect(dashFromCenter(0.25, L)).toBeNull();
-  });
-
-  it("desenha em qualquer instante do ciclo e nos dois temas sem erro", () => {
-    const counter = { strokes: 0 };
-    const { env } = fakeEnv({ reduce: false });
-    const scratch = { path: {} as Path2D, glowA: env.createCanvas(140, 100), glowB: env.createCanvas(140, 100), ring: env.createCanvas(280, 200),
-      dots: env.createCanvas(280, 200), spark: env.createCanvas(64, 64), blur: true } as Parameters<typeof drawLogoFrame>[4];
-    for (const h of [300, 100]) for (const theme of ["dark", "light"] as const) for (let t = 0; t < 10; t += 0.37) drawLogoFrame(fakeCtx(counter), t, false, theme, scratch, layoutFor(h));
-    expect(counter.strokes).toBeGreaterThan(0);
+  it("respeita 'reduzir movimento': logo montada, parada, sem agendar quadros", () => {
+    const { env, o, canvas, strokes, listeners } = fakeEnv({ reduce: true, dark: true });
+    mountLogoLight(canvas, env); o.sized();
+    expect(strokes).toHaveLength(4);
+    expect(strokes[0].points[20][0]).toBeCloseTo(official()[0].points[20][0], 6);
+    expect(o.rafs).toBe(0);
+    listeners["(prefers-reduced-motion: reduce)"]?.();
+    expect(o.rafs).toBe(0);
   });
 });
