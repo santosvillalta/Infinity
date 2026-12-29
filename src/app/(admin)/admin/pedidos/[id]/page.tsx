@@ -26,6 +26,9 @@ import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
+import { ShipmentLabelPanel } from "@/components/admin/shipment-label-panel";
+import { buildLabelData } from "@/modules/orders/shipment-label-data";
+import { orderLabelVolumes } from "@/modules/orders/shipment-label.service";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor, orderHistoryLabel } from "@config/labels";
@@ -77,6 +80,11 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // (revisão do PR #54, MÉDIA-1). A situação do pedido fica só no cartão "Pedido"
   const money = await orderMoneyAttention(user, o.id);
   const pickup = await pickupPanelForOrder(user, o.id);   // retirada expressa: a entrega é só pelo código (a expedição e os botões de envio não valem)
+  // R-237 P1 (COPIAR_DADOS_ENVIO.md): quadro "Dados para a etiqueta do Melhor Envio" — as mesmas travas do formulário de expedição; só leitura (a cópia é no navegador, nada vai ao servidor)
+  const labelData = !pickup && canWrite && !hold && !stockBlocked && canSaveShipment ? buildLabelData({
+    customer: c, address: addr, service: ship?.displayName ?? null, shippingCents: o.shippingCents,
+    items: await orderLabelVolumes(user, o.id).then((vol) => o.items.map((i) => ({ productId: i.productId, name: i.nameSnapshot, offerLabel: i.offerLabelSnapshot, quantity: i.quantity, totalCents: i.totalCents, volume: vol[i.id] ?? null }))),
+  }) : null;
   const generalStep = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
     openExceptions: openExceptions.length, cancelHold: hold, ...money });
   const step = pickup && generalStep && (generalStep.target === "situacao" || generalStep.target === "expedicao") ? { label: "Conferir o código do motorista", target: "retirada" as const } : generalStep;
@@ -214,6 +222,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       {shipment?.trackingError && <Alert kind="warn">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? "Falha na última atualização do rastreio."} O cliente continua vendo o último estado válido.</Alert>}
       {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
       {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3 grid gap-2"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><ImpactPanel action="tracking.refresh" /><button className={`${btnGhost} justify-self-start`}>Atualizar rastreio</button></form>}
+      {labelData && <ShipmentLabelPanel data={labelData} />}
       {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
       {canWrite && stockBlocked && <Alert kind="warn">{STOCK_EXCEPTION_BLOCK}</Alert>}
       {/* revisão do #59 (B6): cada painel só quando o serviço aceita — salvar com o pedido pago, em preparação ou enviado;

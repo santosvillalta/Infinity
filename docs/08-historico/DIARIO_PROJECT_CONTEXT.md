@@ -726,3 +726,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
 - No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
+
+- **29/12/2026 — R-237 P1 (Arquiteto 43):** quadro "Dados para a etiqueta do Melhor Envio" no pedido (`docs/03-funcionalidades/COPIAR_DADOS_ENVIO.md`). Só leitura e cópia no navegador; sem migration.

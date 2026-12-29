@@ -1,0 +1,4 @@
+ FAIL  tests/db/r237-p1-label-packages.test.ts [ tests/db/r237-p1-label-packages.test.ts ]
+Error: Cannot find module '@/modules/orders/shipment-label.service' imported from '<projeto>/...
+ Test Files  1 failed (1)
+      Tests  no tests
