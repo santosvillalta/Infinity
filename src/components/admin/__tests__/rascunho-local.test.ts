@@ -30,6 +30,7 @@ describe("peças do rascunho", () => {
   it("sem internet: aviso do desenho e Salvar desligado", () => {
     const s = read(GUARD);
     expect(s).toMatch(/Sem internet\./); expect(s).toMatch(/Não clique em Salvar agora/);
+    expect(s).toContain("Os textos longos que você digitou estão guardados neste aparelho."); expect(s).not.toMatch(/neste computador/);   // "computador" não serve no celular; só os textos longos ficam guardados
     expect(s).toMatch(/b\.disabled = true/);
     expect(s).toMatch(/e\.preventDefault\(\)/);
   });
@@ -83,9 +84,9 @@ describe("ligado só onde combinado: produto, políticas, parceiros e guias", ()
 describe("textos que dependem do rascunho", () => {
   it("a tela de erro do PAINEL promete as 12 horas só para os textos longos; a loja e a tela de último recurso nunca", () => {
     expect(ERROR_TEXT.admin.body).toMatch(/12 horas/);
-    expect(ERROR_TEXT.admin.body).toMatch(/guardado neste computador/);
+    expect(ERROR_TEXT.admin.body).toMatch(/guardado neste aparelho/);
     expect(ERROR_TEXT.admin.offline).toMatch(/12 horas/);
-    for (const k of ["store", "global"] as const) expect(JSON.stringify(ERROR_TEXT[k])).not.toMatch(/12 horas|guardado neste computador/);
+    for (const k of ["store", "global"] as const) expect(JSON.stringify(ERROR_TEXT[k])).not.toMatch(/12 horas|texto longo/);
   });
   it("o erro genérico das ações do painel não manda \"verificar os logs\" a quem não é técnico", () => {
     const s = read("src/lib/admin-action.ts");

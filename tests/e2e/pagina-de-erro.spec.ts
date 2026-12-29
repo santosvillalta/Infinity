@@ -46,7 +46,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(page.getByRole("link", { name: "Produtos" }).first()).toBeAttached();       // o menu do painel continua
       const texto = await page.locator("body").innerText();
       expect(texto).not.toMatch(SEGREDO);
-      expect(texto).toMatch(/texto longo[^.]*guardado neste computador por 12 horas/);
+      expect(texto).toMatch(/texto longo[^.]*guardado neste aparelho por 12 horas/);
       await semMensagemNoCodigo(page);
       await tela.getByRole("button", { name: "Tentar de novo" }).click();
       await expect(page.getByTestId("erro-painel")).toBeVisible({ timeout: 60_000 });
@@ -58,7 +58,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(page.getByTestId("erro-painel")).toBeVisible({ timeout: 90_000 });
       await context.setOffline(true);
       await expect(page.getByTestId("erro-painel")).toContainText("Parece que a internet caiu", { timeout: 20_000 });
-      expect(await page.locator("body").innerText()).toMatch(/guardado neste computador por 12 horas/);
+      expect(await page.locator("body").innerText()).toMatch(/guardado neste aparelho por 12 horas/);
       await context.setOffline(false);
       await expect(page.getByTestId("erro-painel")).toContainText("Pode ser a internet ou um problema nosso.", { timeout: 20_000 });
     });

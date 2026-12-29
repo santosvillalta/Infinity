@@ -16,7 +16,7 @@ Regras de texto:
 - **Nunca** aparece a mensagem do erro, caminho de arquivo ou pilha (só o `digest` — um código curto do Next que casa com o registro do servidor — e só no painel).
 - **Loja, páginas comuns:** "o seu carrinho continua guardado neste aparelho" (o carrinho é uma linha no banco ligada ao cookie `infinity_cart`; erro de tela não a apaga; vale no mesmo aparelho).
 - **Loja, páginas de compra e pagamento** (`/checkout`, `/pedido/…`, `/minha-conta/pedidos…` (acompanhamento na conta)): texto próprio e obrigatório "Se você acabou de pagar, não pague de novo: veja seus pedidos ou fale com a gente." — e NÃO diz que o carrinho continua guardado (depois do pagamento não é verdade).
-- **Painel:** sem internet (`navigator.onLine` falso) troca a frase por "Parece que a internet caiu…". A frase "o texto longo fica guardado neste computador por 12 horas" entrou na **parte B** (`RASCUNHO_LOCAL.md`), junto com o rascunho que a torna verdadeira (a loja e a tela de último recurso nunca a dizem; um teste trava isso).
+- **Painel:** sem internet (`navigator.onLine` falso) troca a frase por "Parece que a internet caiu…". A frase "o texto longo fica guardado neste aparelho por 12 horas" entrou na **parte B** (`RASCUNHO_LOCAL.md`), junto com o rascunho que a torna verdadeira (a loja e a tela de último recurso nunca a dizem; um teste trava isso).
 - Fora do desenho aprovado, por segurança: a tela de último recurso **não** diz "Já foi avisado". O aviso automático existe (R-23, `onRequestError`), mas depende do banco e do e-mail, justo o que pode estar fora; não prometemos o que não podemos garantir.
 
 ## O que NÃO muda

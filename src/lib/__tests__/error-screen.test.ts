@@ -37,8 +37,8 @@ describe("textos", () => {
     expect(all).not.toMatch(/Já foi avisado|já foi avisado/);
   });
   it("só a tela do PAINEL (que tem o rascunho local, parte B) promete guardar o digitado por 12 horas; loja e último recurso nunca", () => {
-    expect(JSON.stringify(ERROR_TEXT.admin)).toMatch(/guardado neste computador por 12 horas/);
-    expect(JSON.stringify(ERROR_TEXT.store) + JSON.stringify(ERROR_TEXT.global)).not.toMatch(/12 horas|guardado neste computador/);
+    expect(JSON.stringify(ERROR_TEXT.admin)).toMatch(/guardado neste aparelho por 12 horas/);
+    expect(JSON.stringify(ERROR_TEXT.store) + JSON.stringify(ERROR_TEXT.global)).not.toMatch(/12 horas|texto longo/);
   });
   it("não têm termo técnico", () => {
     expect(all).not.toMatch(/Error|Exception|stack|500|digest|undefined|null/i);

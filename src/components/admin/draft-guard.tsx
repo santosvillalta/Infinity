@@ -120,7 +120,7 @@ export function DraftNotices({ guard }: { guard: Guard }) {
   const { recover, enabled, online, restore, discard } = guard;
   return (<div data-draft-notices className="md:col-span-2">
     {!online && (
-      <Feedback kind="warning"><strong>Sem internet.</strong> Não clique em Salvar agora{enabled ? ": o que você digitou está guardado neste computador" : ""}. Quando a internet voltar, este aviso some.</Feedback>
+      <Feedback kind="warning"><strong>Sem internet.</strong> Não clique em Salvar agora.{enabled ? " Os textos longos que você digitou estão guardados neste aparelho." : ""} Quando a internet voltar, este aviso some.</Feedback>
     )}
     {recover && (
       <Feedback kind="warning">

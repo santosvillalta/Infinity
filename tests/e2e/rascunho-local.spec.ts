@@ -110,7 +110,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(salvar).toBeEnabled();
       await context.setOffline(true);
       await expect(page.getByText("Sem internet.")).toBeVisible();
-      await expect(page.getByText(/Não clique em Salvar agora: o que você digitou está guardado neste computador/)).toBeVisible();
+      await expect(page.getByText(/Não clique em Salvar agora\. Os textos longos que você digitou estão guardados neste aparelho\. Quando a internet voltar, este aviso some\./)).toBeVisible();
       await expect(salvar).toBeDisabled();
       await context.setOffline(false);
       await expect(page.getByText("Sem internet.")).toHaveCount(0);

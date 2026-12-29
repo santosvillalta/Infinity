@@ -5,7 +5,7 @@ Desenho aprovado pelo dono em 29/12/2026 (texto guardado no navegador por 12 hor
 ## O que muda para quem usa
 O texto longo digitado no painel fica guardado **neste navegador** a cada pausa de 1 segundo. Se a tela der erro, a internet cair ou a aba fechar, ao voltar aparece uma faixa âmbar:
 **"Recuperamos o que você digitava às 14:32."** (com "A última vez que você tentou salvar foi às 14:10 e não deu certo." quando se sabe que o envio falhou) e dois botões: **Restaurar meu texto** e **Descartar**.
-Nunca restaura sozinho (poderia apagar uma versão mais nova). Sem internet aparece "Sem internet. Não clique em Salvar agora: o que você digitou está guardado neste computador…" e o **Salvar fica desligado** até a rede voltar.
+Nunca restaura sozinho (poderia apagar uma versão mais nova). Sem internet aparece "Sem internet. Não clique em Salvar agora. Os textos longos que você digitou estão guardados neste aparelho. Quando a internet voltar, este aviso some." e o **Salvar fica desligado** até a rede voltar.
 
 Onde vale (só aqui; telas com dado de cliente ficam de fora): **produto** (cadastro e tela de editar; descrição e especificações), **políticas** (uma por política), **parceiros** (textos do visual), **guias** (o guia inteiro).
 
@@ -20,7 +20,7 @@ Onde vale (só aqui; telas com dado de cliente ficam de fora): **produto** (cada
 
 ## Outras mudanças deste PR
 - **Ação do painel sem internet** (melhoria 1 da parte A): `offlineAction` (`src/lib/offline-action.ts`) envolve a ação de produto e de parceiro; quando o envio nem chega ao servidor, em vez de levar a tela para a página de erro, aparece "Não deu para enviar. O que você digitou continua aqui…" e o formulário fica. (Guias já tinham o equivalente, `offline` em `guides/shared.tsx`.)
-- **Tela de erro do painel** passa a dizer: "Se você estava escrevendo um texto longo (produto, políticas, parceiros ou guias), ele fica guardado neste computador por 12 horas e volta a ser oferecido quando a tela abrir." Redação mais estreita que o desenho ("o que você digitou"): só esses quatro lugares guardam, e a frase não pode prometer o que não existe. **Depende do "sim" do dono.**
+- **Tela de erro do painel** passa a dizer: "Se você estava escrevendo um texto longo (produto, políticas, parceiros ou guias), ele fica guardado neste aparelho por 12 horas e volta a ser oferecido quando a tela abrir." Redação mais estreita que o desenho ("o que você digitou"): só esses quatro lugares guardam, e a frase não pode prometer o que não existe. **Depende do "sim" do dono.**
 - **Erro genérico das ações** (`admin-action.ts`): "Erro inesperado. Verifique os logs." → "Algo deu errado do nosso lado. Tente de novo; se repetir, fale com o suporte." (quem usa o painel não é técnico).
 
 ## Como funciona

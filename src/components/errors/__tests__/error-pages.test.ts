@@ -45,7 +45,7 @@ describe("não dependem do que pode estar quebrado", () => {
       const src = existsSync(p) ? read(p) : "ARQUIVO AUSENTE";
       expect(src).not.toBe("ARQUIVO AUSENTE");
       expect(src).not.toMatch(/[Jj]á foi avisado/);
-      if (p !== FILES.admin && p !== FILES.adminView) expect(src).not.toMatch(/12 horas|guardado neste computador/);
+      if (p !== FILES.admin && p !== FILES.adminView) expect(src).not.toMatch(/12 horas|guardado neste aparelho/);
     });
   }
   it("global-error só importa React (nada do app) e traz seu próprio <html>/<body> e estilo claro/escuro", () => {
@@ -109,7 +109,7 @@ describe("painel", () => {
     expect(h).toMatch(/href="\/admin\/produtos"[^>]*>Voltar para Produtos/);
     expect(h).toContain("Código para o suporte: 3f9a2c1d");
     expect(h).not.toMatch(/segredo interno|SELECT/);
-    expect(h).toMatch(/texto longo[^<]*guardado neste computador por 12 horas/);
+    expect(h).toMatch(/texto longo[^<]*guardado neste aparelho por 12 horas/);
   });
   it("sem digest: não mostra a linha do código", async () => {
     pathname = "/admin/pedidos";
@@ -128,7 +128,7 @@ describe("painel", () => {
     const { AdminError } = await import("../admin-error");
     const h = renderToStaticMarkup(React.createElement(AdminError, { error: new Error("x"), reset, offline: true }));
     expect(h).toContain("Parece que a internet caiu");
-    expect(h).toMatch(/guardado neste computador por 12 horas/);
+    expect(h).toMatch(/guardado neste aparelho por 12 horas/);
     expect(h).toContain("Tentar de novo");
   });
 });
