@@ -72,7 +72,10 @@ describe("menu do painel — 11 entradas com abas", () => {
     for (const i of adminMenu) if (i.href in PERMISSAO_ANTES) expect(i.permission, i.href).toBe(PERMISSAO_ANTES[i.href]);
   });
   it("o mapa de rotas (a 2ª barreira, do middleware) não mudou em nada", () => {
-    expect(routePermissions.map((r) => `${r.href}:${r.permission}`).join(" ")).toBe(ROTAS_ANTES);
+    // única entrada nova permitida: a rota de TESTE do R-234 (404 em produção), com a permissão mais restrita; tudo o mais continua idêntico
+    const ROTA_DE_TESTE = "/admin/dev-forcar-erro:users.write";
+    expect(routePermissions.filter((r) => r.href === "/admin/dev-forcar-erro")).toHaveLength(1);
+    expect(routePermissions.map((r) => `${r.href}:${r.permission}`).filter((x) => x !== ROTA_DE_TESTE).join(" ")).toBe(ROTAS_ANTES);
     for (const [href, permissao] of Object.entries(PERMISSAO_ANTES)) if (permissao) { expect(permissionForAdminPath(href), href).toBe(permissao); expect(permissionForAdminPath(`${href}/algum-id`), `${href}/:id`).toBe(permissao); }
   });
   it("sem nenhuma permissão sobra só a visão geral; nunca há entrada vazia", () => {
