@@ -1,0 +1,6 @@
+   × R-236 — "Comprar agora" com contador próprio > com as alterações do carrinho gastas, o botão ainda compra
+   × R-236 — "Comprar agora" com contador próprio > alterações de outras pessoas no mesmo IP não recusam o botão
+   × R-236 — "Comprar agora" com contador próprio > o botão também tem limite: passou, mesma frase, sem abrir transação; e não gasta o das alterações
+   × R-236 — "Comprar agora" com contador próprio > trocar de carrinho no mesmo IP não deixa o botão sem limite
+ Test Files  1 failed (1)
+      Tests  4 failed | 13 passed (17)

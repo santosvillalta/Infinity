@@ -13,3 +13,7 @@
   Teste novo (`src/modules/shared-cart/__tests__/server-client.test.ts`), que falhou antes (`before-lista-quebrada.log`) e passa depois.
 - Na imagem com fotos, o quadro dos produtos passava por cima do título: medidas ajustadas e conferidas com 1, 2 e 5 produtos.
 - Na montagem, o total aparecia como zero enquanto carregava: agora aparece um traço.
+
+## "Comprar agora" com contador próprio (ajuste do R-236)
+
+- Antes: `before-comprar-agora.log` (os quatro testes novos falham). Depois: `after-comprar-agora.log`.

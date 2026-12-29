@@ -3,8 +3,11 @@
 Escrito antes do código (a medição da tela foi acrescentada depois). Sem migration, sem dependência nova, sem mudança de preço, estoque ou regra de compra.
 
 ## O que muda
-- **Limite:** adicionar ao carrinho, "Comprar agora" e mudar a quantidade passam a ter um teto de gravações em sequência, por carrinho e
+- **Limite:** adicionar ao carrinho e mudar a quantidade passam a ter um teto de gravações em sequência, por carrinho e
   por IP confiável. Sem IP confiável, vale só o do carrinho. Os valores ficam em `config/checkout.ts`.
+- **"Comprar agora" conta à parte** (somado depois da revisão, no PR do R-232): tem os mesmos tetos, em contador próprio. Cliques no + e
+  alterações de outra pessoa no mesmo IP não recusam o botão. Ele continua com teto, inclusive por IP, porque também grava: só o uso
+  repetido do próprio botão o recusa, com a mesma frase.
 - **Onde é conferido:** na server action (`carrinho/actions.ts`), antes de qualquer transação. Nada é gravado numa recusa.
 - **Texto da recusa** (aprovado pelo dono): "Muitas alterações seguidas no carrinho. Aguarde um instante e tente de novo."
 - **R-238 parte 1** (texto aprovado pelo dono): mudar a quantidade de um item que já saiu do carrinho passa a dizer "Este produto não está
