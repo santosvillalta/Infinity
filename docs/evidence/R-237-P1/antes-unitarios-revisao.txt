@@ -1,0 +1,8 @@
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > nome do destinatário = quem recebe, não quem comprou
+AssertionError: expected 'Compradora Teste' to be 'Recebedor Diferente' // Object.is equality
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > com pessoas diferentes: aviso próprio, e CPF/CNPJ, telefone e e-mail ficam marcados como do COMPRADOR
+AssertionError: expected [] to include 'other-recipient'
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > sem recebedor informado a loja grava o nome do comprador: nenhum aviso e nenhuma marca
+AssertionError: expected undefined to be false // Object.is equality
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > mesmo nome só com maiúscula, acento ou espaço diferente ("MARIA EXEMPLO"): NÃO é outra pessoa

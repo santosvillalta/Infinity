@@ -11,3 +11,6 @@ Dados inventados (cliente fictício do banco de teste local).
 | Telas, computador e celular: avisos, copiar tudo, campo a campo (telefone e CEP só dígitos), nenhuma chamada de rede no clique, nada na URL, área de transferência negada → caixa de texto, pedido entregue sem quadro | `tests/e2e/copiar-dados-envio.spec.ts` | 6 de 6 |
 
 Fotos de "antes" são a mesma seção Expedição com o quadro escondido (a mudança só ACRESCENTA o quadro). Fotos: `coordenacao/portfolio/2026-12-29-copiar-dados-envio/{antes,depois}/` (fora do repositório).
+
+## Revisão r275
+`antes-unitarios-revisao.txt`: 13 testes novos falhavam com o código antigo (nome do comprador no lugar do recebedor, sem quantidade, +55, retirada). Agora: unitários 50/50, banco 11/11 (pedido real com recebedor diferente e quantidade 3), E2E 6/6 com números lidos do mapa da fixture. Fotos: `coordenacao/portfolio/2026-12-29-copiar-dados-envio/depois-v2/`.

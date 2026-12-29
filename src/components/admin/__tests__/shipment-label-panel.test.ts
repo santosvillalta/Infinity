@@ -49,7 +49,7 @@ describe("a página do pedido mostra o quadro só quando deve", () => {
     expect(page).toContain("<ShipmentLabelPanel");
     const exp = page.slice(page.indexOf('<Section title="Expedição"'));
     expect(exp.indexOf("{labelData && <ShipmentLabelPanel")).toBeGreaterThan(0);
-    expect(cond).toMatch(/!pickup && canWrite && !hold && !stockBlocked && canSaveShipment/);
+    expect(cond).toMatch(/!pickup && !isStorePickupOrder\(o\.shippingSelected\) && canWrite && !hold && !stockBlocked && canSaveShipment/);   // retirada expressa E retirar na loja: sem quadro (r275, BAIXA 1)
   });
   it("não é retirada (a Expedição inteira já some na retirada)", () => {
     expect(page).toMatch(/pickup \? null : <Section title="Expedição"/);

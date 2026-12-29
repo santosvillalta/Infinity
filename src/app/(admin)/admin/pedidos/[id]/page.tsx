@@ -27,7 +27,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { ShipmentLabelPanel } from "@/components/admin/shipment-label-panel";
-import { buildLabelData } from "@/modules/orders/shipment-label-data";
+import { buildLabelData, isStorePickupOrder } from "@/modules/orders/shipment-label-data";
 import { orderLabelVolumes } from "@/modules/orders/shipment-label.service";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
@@ -81,7 +81,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const money = await orderMoneyAttention(user, o.id);
   const pickup = await pickupPanelForOrder(user, o.id);   // retirada expressa: a entrega é só pelo código (a expedição e os botões de envio não valem)
   // R-237 P1 (COPIAR_DADOS_ENVIO.md): quadro "Dados para a etiqueta do Melhor Envio" — as mesmas travas do formulário de expedição; só leitura (a cópia é no navegador, nada vai ao servidor)
-  const labelData = !pickup && canWrite && !hold && !stockBlocked && canSaveShipment ? buildLabelData({
+  const labelData = !pickup && !isStorePickupOrder(o.shippingSelected) && canWrite && !hold && !stockBlocked && canSaveShipment ? buildLabelData({
     customer: c, address: addr, service: ship?.displayName ?? null, shippingCents: o.shippingCents,
     items: await orderLabelVolumes(user, o.id).then((vol) => o.items.map((i) => ({ productId: i.productId, name: i.nameSnapshot, offerLabel: i.offerLabelSnapshot, quantity: i.quantity, totalCents: i.totalCents, volume: vol[i.id] ?? null }))),
   }) : null;

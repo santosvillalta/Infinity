@@ -7,10 +7,10 @@ Escrito ANTES do código (a tela mexe com dado pessoal). Não há API, compra de
 
 ## 1. O que é
 Na seção **Expedição** do pedido, um quadro "Dados para a etiqueta do Melhor Envio" com os dados que o dono digita lá à mão: destinatário (nome, CPF/CNPJ, telefone, e-mail),
-endereço, itens e valores, pacote (peso e medidas **do cadastro de hoje**, um volume por pacote, mais o peso total) e o serviço escolhido/frete cobrado.
+endereço, itens e valores, pacote (peso e medidas **do cadastro de hoje**, um volume por item, com a QUANTIDADE de pacotes iguais e o peso de CADA pacote; o peso total é a soma de peso × quantidade) e o serviço escolhido/frete cobrado.
 Botões: "Copiar tudo", "Copiar" de cada campo e "Abrir o Melhor Envio" (`https://melhorenvio.com.br`, outra aba, `rel="noopener noreferrer"`, nada na URL).
 
-**Aparece só** quando o pedido está pago, em preparação ou enviado, não é retirada na loja, a pessoa tem `orders.status` e não há cancelamento em andamento
+**Aparece só** quando o pedido está pago, em preparação ou enviado, não é retirada (nem a expressa, nem "Retirar na loja", que o pedido grava como `provider: pickup`), a pessoa tem `orders.status` e não há cancelamento em andamento
 nem exceção de estoque (as mesmas travas do formulário de expedição). Avisos em âmbar: sem CPF/CNPJ, telefone vazio ou curto, item sem peso e medidas.
 
 ## 2. Dado pessoal — regra desta tela
@@ -27,7 +27,7 @@ nem exceção de estoque (as mesmas travas do formulário de expedição). Aviso
 `customerSnapshot` (nome, e-mail, telefone, CPF/CNPJ), `shippingAddress` (destinatário, CEP, rua, número, complemento, bairro, cidade, UF), `shippingSelected`/`shippingCents`,
 `o.items` (nome, opção, quantidade, total). **Peso e medidas** não ficam gravados no pedido: a tela lê a opção ATUAL de cada item (`OrderItem.offerId`) e usa a MESMA função
 do frete (`offerPackage`) — um volume por pacote do item (`one_volume_per_item`). Por isso o quadro se chama "Pacote — cadastro de hoje" e avisa que pode diferir do que foi cotado.
-Leitura nova no servidor: `orderLabelPackages` (só leitura, exige `orders.read`, só as opções dos itens do próprio pedido).
+Leitura nova no servidor: `orderLabelVolumes` (só leitura, exige `orders.read`, só as opções dos itens do próprio pedido).
 CPF/CNPJ, telefone e CEP vão só com dígitos. O quadro não diz que o dono pode usar "declaração de conteúdo": "o Melhor Envio define se pede nota fiscal ou outro documento; confirme com o seu contador".
 
 ## 4. Impacto
@@ -54,3 +54,11 @@ Reverter o commit: some o quadro. Sem dado, migration ou configuração a desfaz
 ## 7. Testes
 `src/modules/orders/__tests__/shipment-label-data.test.ts` (regras puras), `src/components/admin/__tests__/shipment-label-panel.test.ts` (varredura: nada de rede/armazenamento; visibilidade),
 `tests/db/r237-p1-label-packages.test.ts` (leitura de pacotes e permissão), `tests/e2e/copiar-dados-envio.spec.ts` (computador e celular). Provas e fotos: `docs/evidence/R-237-P1/`.
+
+## Correções da revisão r275 (29/12/2026)
+- **Quem recebe vem primeiro.** O nome do quadro é o de `shippingAddress.recipient`; sem recebedor (a loja grava o nome do comprador nesse caso), o do comprador. Se forem pessoas diferentes (comparação sem maiúscula, acento, espaço ou pontuação), aparece o aviso abaixo e CPF/CNPJ, telefone e e-mail ficam marcados "do comprador" (a loja não pede os de quem recebe) — sem o "✓ conferidos". Pedir esses dados do recebedor na compra seria dado pessoal novo: decisão do dono, fora deste PR.
+- **Frase proposta (precisa do "sim" do dono):** "Quem recebe não é quem comprou. O nome abaixo é de quem recebe, mas o CPF/CNPJ, o telefone e o e-mail são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta."
+- **Quantidade:** cada volume mostra e copia "quantidade de pacotes iguais"; o peso é "de cada pacote"; o total = soma (teste: a soma bate com o total e com o peso do frete).
+- **Retirar na loja** (`shippingSelected.provider === "pickup"`): sem quadro.
+- **Telefone com +55:** o 55 sai só quando sobra telefone válido (10 ou 11 números; DDD 55 de 11 dígitos fica); fora de 10/11 avisa.
+- **Testes de tela:** os números dos pedidos vêm do mapa da fixture (`prepare-stage25 --json`), não de números fixos.
