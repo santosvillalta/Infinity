@@ -58,7 +58,7 @@ describe.each([12, MAX])("R-245 — link com %i itens fora da ordem da compra", 
     soltar();
     const [c, k] = await terminados;
     expect(c.status).toBe("fulfilled");
-    expect(k).toMatchObject({ status: "fulfilled", value: { added: n, skipped: 0 } });
+    expect(k).toMatchObject({ status: "fulfilled", value: { added: n, unavailable: 0, full: 0 } });
   }, 120_000);
 
   it("compras de verdade enquanto duas pessoas clicam sem parar: todas as compras terminam", async () => {

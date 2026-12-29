@@ -141,7 +141,7 @@ describe("R-232 — colocar no meu carrinho", () => {
     await Cart.addItem(t, null, ctx.off100, 5);              // já tinha MAIS que o link
     await Cart.addItem(t, null, outro.offerId, 1);           // já tinha MENOS que o link
     const esperado = { [off500]: 1, [ctx.off100]: 5, [outro.offerId]: 2 };
-    expect(await S.addSharedCartToCart(code, t, null)).toMatchObject({ skipped: 0 });
+    expect(await S.addSharedCartToCart(code, t, null)).toMatchObject({ unavailable: 0, full: 0 });
     expect(await linhas(t)).toEqual(esperado);
     await S.addSharedCartToCart(code, t, null);
     expect(await linhas(t)).toEqual(esperado);
@@ -169,7 +169,7 @@ describe("R-232 — colocar no meu carrinho", () => {
     await recordMovement(admin, { productId: outro.productId, type: "out", quantity: saldo - 3, note: "teste" });   // sobram 3, o link pede 5
     try {
       const t = Cart.newCartToken();
-      expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 1, skipped: 1 });
+      expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 1, unavailable: 1, full: 0 });
       expect(await linhas(t)).toEqual({ [ctx.off100]: 1 });
     } finally { await recordMovement(admin, { productId: outro.productId, type: "in_", quantity: saldo - 3, note: "teste" }); }
   });
@@ -180,7 +180,7 @@ describe("R-232 — colocar no meu carrinho", () => {
     const t = Cart.newCartToken(); await Cart.addItem(t, null, off500, 1);
     (checkoutConfig as { maxItemsPerCart: number }).maxItemsPerCart = 2;
     try {
-      expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 1, skipped: 1 });
+      expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 1, unavailable: 0, full: 1 });
       expect(Object.keys(await linhas(t))).toHaveLength(2);
     } finally { (checkoutConfig as { maxItemsPerCart: number }).maxItemsPerCart = antes; }
   });
@@ -189,7 +189,7 @@ describe("R-232 — colocar no meu carrinho", () => {
     const { code } = await criar([{ offerId: outro.offerId, quantity: 1 }]);
     await db.productOffer.update({ where: { id: outro.offerId }, data: { isActive: false } });
     const t = Cart.newCartToken();
-    expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 0, skipped: 1 });
+    expect(await S.addSharedCartToCart(code, t, null)).toEqual({ added: 0, unavailable: 1, full: 0 });
     expect(await linhas(t)).toEqual({});
   });
 });

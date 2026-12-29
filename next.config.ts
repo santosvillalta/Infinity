@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
       { source: "/api/:path*", headers: security(false) },
       { source: "/admin/:path*", headers: security(true) },                  // casa também "/admin" (zero segmentos)
       // painel: nunca cacheado por proxy/CDN compartilhado (Etapa 23C.1)
+      // R-232: a página do link fora do índice também pelo cabeçalho (a imagem já manda o dela)
+      { source: "/separado/:codigo", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       { source: "/admin", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       // área do cliente e páginas com dados pessoais (24B.2): nunca em cache compartilhado nem reaproveitadas após sair

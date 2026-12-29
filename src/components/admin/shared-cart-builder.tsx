@@ -4,6 +4,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button, Card, Feedback, Input, Select } from "@/components/admin/ui";
 import { createSharedCartAction, previewSharedCartAction } from "@/app/(admin)/admin/carrinhos/actions";
 import { sharedCartConfig } from "@config/shared-cart";
+import { notCopiedText } from "@/components/store/shared-cart/left-out-model";
 import { formatBRL } from "@/lib/money";
 
 export type OfferOption = { offerId: string; productName: string; sku: string; offerLabel: string; packQty: number; minQty: number; qtyStep: number };
@@ -18,6 +19,7 @@ export function SharedCartBuilder({ offers, initialName, initialItems }: { offer
   const [name, setName] = useState(initialName);
   const [days, setDays] = useState<number>(sharedCartConfig.defaultValidityDays);
   const [items, setItems] = useState<Item[]>(initialItems.filter((i) => byId.has(i.offerId)));
+  const [notCopied] = useState(() => initialItems.filter((i) => !byId.has(i.offerId)).length);   // "Duplicar" avisa o que ficou para trás
   const [query, setQuery] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function SharedCartBuilder({ offers, initialName, initialItems }: { offer
   const unitsOf = (o: OfferOption) => (o.packQty > 1 ? `pacote ${o.offerLabel}` : o.offerLabel);
 
   return (<div className="grid max-w-2xl gap-4 pb-4">
+    {notCopied > 0 && <Feedback kind="warning">{notCopiedText(notCopied)}</Feedback>}
     <label className="grid gap-1 text-sm font-medium">Nome para você reconhecer
       <Input value={name} maxLength={sharedCartConfig.nameMaxLength} onChange={(e) => setName(e.target.value)} />
       <span className="text-xs font-normal text-ad-muted">O cliente não vê. Não escreva dados pessoais.</span></label>

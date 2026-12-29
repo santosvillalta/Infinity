@@ -15,15 +15,18 @@ export async function addSharedCartAction(_prev: SharedCartState, fd: FormData):
   const code = String(fd.get("code") ?? "");
   const token = await ensureCartToken();
   const ip = await trustedRequestIp();
+  const fora = new URLSearchParams();
   try {
     assertCartWrite(token, ip);                                     // R-236: conta uma alteração
-    const { added } = await addSharedCartToCart(code, token, null);
-    if (!added) return { error: NONE_AVAILABLE };
+    const { added, unavailable, full } = await addSharedCartToCart(code, token, null);
+    if (!added && !full) return { error: NONE_AVAILABLE };
+    if (unavailable) fora.set("indisponiveis", String(unavailable));   // o carrinho diz quantos ficaram de fora
+    if (full) fora.set("sem-lugar", String(full));
   } catch (e) {
     if (e instanceof DomainError) { revalidatePath(`/separado/${encodeURIComponent(code)}`); return { error: e.message }; }
     console.error(e);
     return { error: "Não foi possível atualizar o carrinho." };
   }
   revalidatePath("/", "layout");
-  redirect("/carrinho");
+  redirect(fora.size ? `/carrinho?${fora}` : "/carrinho");
 }
