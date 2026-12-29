@@ -716,3 +716,7 @@ Pendente naquele momento (fechado depois — ver 11w): demais itens da especific
 - 27/12, Arq 56 (R-227 B1): nova regra de arquitetura — escrita ligada a produto trava a linha dele na transação (`src/modules/products/live-product.ts`; `FOR KEY SHARE` para quem só referencia, por isso a exclusão tem de usar `FOR UPDATE`, `FOR NO KEY UPDATE` para quem muda o produto; ordem orçamento/importação → produtos → carrinho).
 - 28/12, Arq 56 (R-227 B1, ajuste da revisão): a trava de produto excluído passa a valer **na hora de gravar** — a tela do cliente não segura a linha do produto durante conferências; item que já está no carrinho usa a condição na própria gravação; a compra lê o excluído no mesmo comando que trava. Ligação nova com produto no schema precisa de decisão (`config/__tests__/product-references.test.ts`).
 - 28/12: produção passou a `46c4e12b` (#265 aba Arquivados, #266 tela Guias, #268 conferências do carrinho e da compra na própria transação); sem migration.
+
+## R-230b — espera máxima por conexão (Arq 56, 28/12)
+
+PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 s; `/api/health` responde em até 3 s; o estorno repete só a gravação da resposta do provedor. Detalhe e provas em [`../evidence/r230b/README.md`](../evidence/r230b/README.md).
