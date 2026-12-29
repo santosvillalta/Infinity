@@ -5,7 +5,8 @@
  * basta: uma tela velha que já passou pela conferência gravaria depois da exclusão. A exclusão TEM de travar a mesma linha com `FOR UPDATE`
  * antes de marcar `deleted_at`: aí ou a escrita termina antes dela, ou espera e enxerga o produto excluído.
  *
- * Ordem das travas, a mesma do checkout e do orçamento convertido: (orçamento ou importação) → produtos, por id → carrinho e linhas filhas.
+ * Ordem das travas, a mesma do checkout e do orçamento convertido: (carrinho, orçamento ou importação) → produtos, por id → linhas filhas.
+ * Quem escreve linhas de VÁRIOS produtos toma todos de uma vez, nesta ordem (não um de cada vez, na ordem em que vieram).
  */
 import { db, Prisma } from "@/lib/db";
 import { ConflictError } from "@/lib/errors";

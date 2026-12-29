@@ -13,6 +13,7 @@ import { CartLineControls } from "@/components/store/cart/cart-line-controls";
 import { StickyTotalBar } from "@/components/store/cart/sticky-total-bar";
 import { isPack, itemsLabel, physicalText, unitPriceText } from "@/components/store/cart/cart-model";
 import { MAINTENANCE_PATH } from "@config/maintenance";
+import { leftOutTexts } from "@/components/store/shared-cart/left-out-model";
 import { SafeImg } from "@/components/store/safe-img";
 import { BulkBuyNotice } from "@/components/store/bulk-buy-notice";
 import { storeContact } from "@/modules/settings/store-contact";
@@ -30,7 +31,8 @@ const DOT: Record<CartLine["availabilityLabel"], string> = { "Disponível": "bg-
  * Carrinho (24B.1). Tudo vem de `getCart` (recalculado no servidor a cada leitura): preço, subtotal, cupom,
  * disponibilidade e problemas por item. Nenhum valor é calculado aqui além de texto de apresentação.
  */
-export default async function CartPage() {
+export default async function CartPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const leftOut = leftOutTexts(await searchParams);   // R-232: o que o link não conseguiu pôr no carrinho
   const token = await readCartToken();
   // R-146: o cupom é conferido para o cliente NA SESSÃO (o mesmo que o pedido vai usar)
   // Arq 51: o parceiro do link (cookie conferido) — o desconto dele sai do MESMO motor de cupom
@@ -49,6 +51,10 @@ export default async function CartPage() {
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Carrinho</h1>
       <p className="text-sm text-st-muted">{itemsLabel(cart.lines.length)}</p>
     </header>
+
+    {leftOut.length > 0 && <div role="status" className="mb-4 grid gap-1 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+      {leftOut.map((t) => <p key={t}>{t}</p>)}
+    </div>}
 
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
       <section aria-label="Itens do carrinho" className="min-w-0">

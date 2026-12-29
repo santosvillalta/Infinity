@@ -11,7 +11,7 @@ import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
 import { currentCustomer } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
-import { assertCartWrite } from "@/modules/cart/write-limit";
+import { assertBuyNow, assertCartWrite } from "@/modules/cart/write-limit";
 
 export type CartActionState = { error?: string; ok?: boolean };
 
@@ -42,7 +42,7 @@ export async function buyNowAction(_prev: CartActionState, fd: FormData): Promis
   const token = await ensureCartToken();
   const done: { previousQuantity: number; quantity: number }[] = [];
   const ip = await trustedRequestIp();
-  const r = await run(async () => { assertCartWrite(token, ip); done.push(await Cart.setItemForBuyNow(token, null, fd.get("offerId"), Number(fd.get("quantity")))); });
+  const r = await run(async () => { assertBuyNow(token, ip); done.push(await Cart.setItemForBuyNow(token, null, fd.get("offerId"), Number(fd.get("quantity")))); });
   if (!r.ok || !done[0]) return r;
   // funil: conta só o AUMENTO da linha (o clique repetido não vira outro "adicionou"); o analítico nunca impede a compra
   const { previousQuantity, quantity } = done[0];

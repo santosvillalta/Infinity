@@ -38,6 +38,7 @@ const DECIDIDO: Record<string, "trava" | "pedido" | "derivado"> = {
   "ProductReview.productId": "trava",
   "ProductReviewInviteUse.productId": "trava",          // nasce na mesma transação da avaliação
   "SlugRedirect.productId": "trava",                    // nasce na edição do produto
+  "SharedCartItem.productId": "trava",                  // carrinho enviado por link (R-232)
 };
 
 /** `Modelo.campo` de tudo o que aponta para produto: chave de uma relação com `Product` ou coluna com nome de produto. */

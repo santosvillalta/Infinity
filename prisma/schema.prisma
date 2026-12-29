@@ -596,6 +596,7 @@ model Product {
   movements         InventoryMovement[]
   reservations      StockReservation[]
   cartItems         CartItem[]
+  sharedCartItems   SharedCartItem[]
   orderItems        OrderItem[]
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
@@ -739,6 +740,7 @@ model ProductOffer {
   channelPrices     ChannelPrice[]
   priceHistory      PriceHistory[]
   cartItems         CartItem[]
+  sharedCartItems   SharedCartItem[]
   orderItems        OrderItem[]
   quoteItems        QuoteItem[]
   listings          MarketplaceListing[]
@@ -2782,4 +2784,51 @@ model MarketplaceSyncState {
   channel           SalesChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@map("marketplace_sync_state")
+}
+
+/// R-232: carrinho montado pela loja e enviado por link (docs/03-funcionalidades/R-232_CARRINHO_POR_LINK.md). Sem dado de cliente.
+model SharedCart {
+  id          String           @id @default(uuid()) @db.Uuid
+  /// 128 bits aleatórios; é o que vai no endereço `/separado/<código>`
+  code        String           @unique
+  /// nome interno: nunca sai do painel
+  name        String
+  createdById String           @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt   DateTime         @map("expires_at") @db.Timestamptz
+  disabledAt  DateTime?        @map("disabled_at") @db.Timestamptz
+  items       SharedCartItem[]
+  card        SharedCartCard?
+
+  @@index([createdAt])
+  @@map("shared_carts")
+}
+
+/// A imagem PRONTA do link (o que o dono vê na prévia é o que o WhatsApp recebe). Apagada quando o link vence ou é desligado; no máximo
+/// 300 KB cada (CHECK na migration).
+model SharedCartCard {
+  sharedCartId String     @id @map("shared_cart_id") @db.Uuid
+  data         Bytes
+  /// muda a cada imagem nova: vai no endereço
+  version      String
+  /// fotos | nomes | loja (reserva fixa)
+  kind         String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  sharedCart   SharedCart @relation(fields: [sharedCartId], references: [id], onDelete: Cascade)
+
+  @@map("shared_cart_cards")
+}
+
+model SharedCartItem {
+  sharedCartId String       @map("shared_cart_id") @db.Uuid
+  productId    String       @map("product_id") @db.Uuid
+  offerId      String       @map("offer_id") @db.Uuid
+  quantity     Int
+  position     Int
+  sharedCart   SharedCart   @relation(fields: [sharedCartId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  offer        ProductOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@id([sharedCartId, offerId])
+  @@map("shared_cart_items")
 }
