@@ -41,3 +41,4 @@ Cada teste abaixo falhou no código anterior e passa depois.
 - Lista completa, teto por linha, limite por IP e aviso do que ficou de fora: `tests/db/r232-acertos.test.ts`.
 - Imagem sem busca fora e com prazo: `tests/db/r232-imagem-e-rotas.test.ts`.
 - A lista de tarefas automáticas de `tests/db/ops.test.ts` inclui `shared-cart-cards`.
+- Depois de juntar a main (`24368afb`): erro provocado em `/separado` (banco descartável sem a tabela) mostra a tela de erro da loja, sem o código na tela, nos links ou no registro do servidor.
