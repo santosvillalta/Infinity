@@ -349,3 +349,8 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 ## R-230b — espera máxima por conexão (Arq 56, 28/12)
 
 PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 s; `/api/health` responde em até 3 s; o estorno repete só a gravação da resposta do provedor. Detalhe e provas em [`../evidence/r230b/README.md`](../evidence/r230b/README.md).
+
+## R-236 e R-238 parte 1 — carrinho (Arq 56, 29/12)
+
+- Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
+- Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.
