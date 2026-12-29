@@ -234,21 +234,37 @@ async function writeLocked(tx: Tx, cartId: string, offerId: string, atual: numbe
 }
 
 /**
- * R-232: as linhas de um carrinho enviado por link, numa transação só e com a trava do carrinho. Fica a MAIOR quantidade entre a que
- * já está e a do link (como em `mergeGuestCart`): clicar de novo não dobra e quem já tinha mais não perde. O que a loja não vende hoje
- * fica de fora (`skipped`); as recusas saem antes de qualquer gravação da linha.
+ * R-232: as linhas de um carrinho enviado por link. Fica a MAIOR quantidade entre a que já está e a do link (como em `mergeGuestCart`):
+ * clicar de novo não dobra e quem já tinha mais não perde. O que a loja não vende hoje fica de fora (`skipped`).
+ * Duas fases (R-245): primeiro a conferência de cada linha, só leitura e fora da transação — o que se grava é sempre a quantidade do link,
+ * então ela não depende do carrinho; depois a gravação curta, com o carrinho travado e os produtos tomados de uma vez, por `id`, a mesma
+ * ordem da compra (`live-product.ts`), qualquer que seja a ordem em que o link foi montado.
  */
 export async function addLinesKeepingLargest(token: string, customerId: string | null, lines: { offerId: string; quantity: number }[]) {
-  const linhas = lines.map((l) => ({ offerId: offerIdSchema.parse(l.offerId), quantity: quantitySchema.parse(l.quantity) }));
+  const linhas: { offerId: string; quantity: number; productId: string | null }[] = [];
+  for (const l of lines) {
+    const offerId = offerIdSchema.parse(l.offerId), quantity = quantitySchema.parse(l.quantity);
+    try { linhas.push({ offerId, quantity, productId: (await assertAddable(offerId, quantity)).productId }); }
+    catch (e) { if (!(e instanceof DomainError)) throw e; linhas.push({ offerId, quantity, productId: null }); }
+  }
   return db.$transaction(async (tx) => {
     const cart = await findOrCreate(token, customerId, tx);
     await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
-    let added = 0, skipped = 0;
-    for (const { offerId, quantity } of linhas) {
-      const atual = (await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } }))?.quantity ?? null;
-      if (atual !== null && atual >= quantity) { added++; continue; }   // já está no carrinho com isso ou mais: nada a gravar
-      try { await writeLocked(tx, cart.id, offerId, atual, quantity); added++; }
-      catch (e) { if (!(e instanceof DomainError)) throw e; skipped++; }
+    const atuais = new Map((await tx.cartItem.findMany({ where: { cartId: cart.id }, select: { offerId: true, quantity: true } })).map((i) => [i.offerId, i.quantity]));
+    let added = 0, skipped = 0, noCarrinho = atuais.size;
+    const gravar: { offerId: string; quantity: number; productId: string }[] = [];
+    for (const { offerId, quantity, productId } of linhas) {
+      const atual = atuais.get(offerId);
+      if (atual !== undefined && atual >= quantity) added++;                     // já está no carrinho com isso ou mais: nada a gravar
+      else if (!productId || (atual === undefined && noCarrinho >= checkoutConfig.maxItemsPerCart)) skipped++;
+      else { if (atual === undefined) noCarrinho++; gravar.push({ offerId, quantity, productId }); }
+    }
+    // R-227: quem foi excluído depois da conferência fica de fora
+    const excluidos = await deletedProductIds(tx, gravar.map((l) => l.productId));
+    for (const { offerId, quantity, productId } of gravar.sort((a, b) => a.productId.localeCompare(b.productId))) {
+      if (excluidos.has(productId)) { skipped++; continue; }
+      await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity }, create: { cartId: cart.id, offerId, productId, quantity } });
+      added++;
     }
     return { added, skipped };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });

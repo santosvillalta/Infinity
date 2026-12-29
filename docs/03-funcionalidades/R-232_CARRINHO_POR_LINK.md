@@ -14,8 +14,9 @@ Fora desta versão: desconto, editar um link já enviado, envio automático de m
 - Abrir o link (GET, robô, prévia) **não grava nada**. Só o botão, por server action.
 - Preço, estoque e regras são sempre os da loja na hora. O link guarda só oferta e quantidade. Não reserva estoque.
 - Ao montar, valem o mínimo, o passo, o pacote, o estoque e o teto de linhas da loja.
-- "Colocar no meu carrinho": uma transação, com a trava do carrinho e todas as leituras pelo cliente da transação. Fica a **maior**
-  quantidade entre a do carrinho e a do link: clicar duas vezes ou reenviar não dobra. O que já estava no carrinho fica.
+- "Colocar no meu carrinho": primeiro a conferência de cada item (só leitura), depois uma gravação curta, numa transação com a trava do
+  carrinho; os produtos são tomados de uma vez, na mesma ordem da compra (R-245). Fica a **maior** quantidade entre a do carrinho e a do
+  link: clicar duas vezes ou reenviar não dobra. O que já estava no carrinho fica.
 - Item indisponível (excluído, desativado, sem preço, sem estoque para a quantidade, ou sem lugar no carrinho): fica de fora com aviso;
   o resto entra. A quantidade nunca muda sozinha.
 - Link vencido, desligado ou inexistente: a mesma resposta.
