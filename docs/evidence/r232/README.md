@@ -22,3 +22,8 @@
 
 - Com 1 pacote, o total de unidades não é mais repetido (`before-linha-pacote.log` / `after-linha-pacote.log`).
 - Item indisponível: só a foto e o nome ficam apagados; o aviso tem cor cheia.
+
+## Volta da migration
+
+Em banco descartável: migrações aplicadas, `docs/rollback/20261229120000_shared_carts.down.sql` executado (as três tabelas, a permissão
+e o registro da migração saíram) e migrações reaplicadas sem erro.
