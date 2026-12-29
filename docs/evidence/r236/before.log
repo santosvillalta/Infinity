@@ -1,0 +1,27 @@
+# comportamento atual (só os valores do limite já na configuração, sem uso)
+   × R-236 — por carrinho > dentro do limite grava; a gravação seguinte é recusada com o texto aprovado, sem abrir transação nem mudar nada 1964ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por carrinho > adicionar, comprar agora e mudar a quantidade contam juntos 1847ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por carrinho > passado o minuto, volta a gravar 1891ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por carrinho > outro carrinho não é afetado; remover e ler continuam livres 1630ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por carrinho > rajada ao mesmo tempo no mesmo carrinho: passam só as do limite 2712ms
+     → expected [] to have a length of 10 but got +0
+   × R-236 — por carrinho > cookie fora do formato que a loja emite divide um só limite (trocar o valor não zera) 2191ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por IP confiável > mesmo IP em muitos carrinhos: recusa ao passar do limite, e a recusa não gasta o limite do carrinho 15221ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   × R-236 — por IP confiável > IPv6: endereços da mesma /64 contam juntos 15123ms
+     → expected null to be 'Muitas alterações seguidas no carrinh…' // Object.is equality
+   ✓ R-236 — por IP confiável > sem política de IP: vale só o limite do carrinho 14297ms
+   ✓ R-236 — por IP confiável > sem IP utilizável no cabeçalho: vale só o limite do carrinho 14785ms
+   × R-238 parte 1 — produto que saiu do carrinho > removido em outra aba: a tela explica o que fazer 67ms
+     → expected 'Item do carrinho não encontrado(a)' to be 'Este produto não está mais no seu car…' // Object.is equality
+   × R-238 parte 1 — produto que saiu do carrinho > removido no meio da conferência: o mesmo texto 765ms
+     → expected 'Item do carrinho não encontrado(a)' to be 'Este produto não está mais no seu car…' // Object.is equality
+   × R-238 parte 1 — produto que saiu do carrinho > produto EXCLUÍDO no meio da conferência: segue no carrinho, então o texto é o de indisponível 728ms
+     → expected 'Item do carrinho não encontrado(a)' to be 'Este produto não está disponível na l…' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  11 failed | 2 passed (13)

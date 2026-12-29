@@ -728,3 +728,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
 
 - **29/12/2026 — R-235 (Arquiteto 43):** peso do frete num lugar só, em gramas, com aviso de mudança de 10× ou mais (`docs/03-funcionalidades/PESO_UM_LUGAR.md`). Sem migration; `offerPackage` e o frete não mudaram.
+## R-236 e R-238 parte 1 — carrinho (Arq 56, 29/12)
+
+- Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
+- Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.

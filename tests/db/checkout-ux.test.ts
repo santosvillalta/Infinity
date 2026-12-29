@@ -64,10 +64,10 @@ describe("24B.1 — carrinho: pacote × unidades", () => {
     await expect(Cart.addItem(t, null, pcbOffer, 4)).rejects.toThrow(/3 unidades/);   // oferta unitária conta unidades
   });
 
-  it("alterar quantidade só vale para item que está NESTE carrinho (oferta de fora ou carrinho alheio → não encontrado)", async () => {
+  it("alterar quantidade só vale para item que está NESTE carrinho (oferta de fora ou carrinho alheio → recusa)", async () => {
     const mine = T(); const other = T();
     await Cart.addItem(mine, null, off100, 1); await Cart.addItem(other, null, pcbOffer, 1);
-    await expect(Cart.setQuantity(mine, pcbOffer, 2)).rejects.toThrow(/não encontrad/i);   // não "adiciona" por baixo
+    await expect(Cart.setQuantity(mine, pcbOffer, 2)).rejects.toThrow(Cart.CART_ITEM_GONE);   // não "adiciona" por baixo
     expect((await Cart.getCart(mine)).lines.map((l) => l.offerId)).toEqual([off100]);
     await Cart.removeItem(mine, pcbOffer);                                                   // remover algo de outro carrinho: nada acontece
     expect((await Cart.getCart(other)).lines).toHaveLength(1);

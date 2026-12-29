@@ -244,6 +244,9 @@ export async function setItemForBuyNow(token: string, customerId: string | null,
   return writeLine(token, customerId, rawOfferId, rawQuantity, (_current, chosen) => chosen);
 }
 
+/** R-238 (texto aprovado pelo dono): o item já não está no carrinho desta tela. */
+export const CART_ITEM_GONE = "Este produto não está mais no seu carrinho. Atualize a página para ver os itens atuais.";
+
 /** Define a quantidade exata (0 remove). */
 export async function setQuantity(token: string, rawOfferId: unknown, rawQuantity: unknown) {
   const offerId = offerIdSchema.parse(rawOfferId);
@@ -252,11 +255,13 @@ export async function setQuantity(token: string, rawOfferId: unknown, rawQuantit
   if (!cart) throw new NotFoundError("Carrinho");
   if (quantity === 0) { await db.cartItem.deleteMany({ where: { cartId: cart.id, offerId } }); return; }
   // só altera item que JÁ está neste carrinho (oferta de fora não entra por aqui — isso é addItem)
-  if (!(await db.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } }, select: { cartId: true } }))) throw new NotFoundError("Item do carrinho");
+  const noCarrinho = () => db.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } }, select: { cartId: true } });
+  if (!(await noCarrinho())) throw new ValidationError(CART_ITEM_GONE, "cart");
   await assertAddable(offerId, quantity);
   // R-227: a condição na própria gravação, sem trava no produto (excluído depois da conferência não muda)
   const { count } = await db.cartItem.updateMany({ where: { cartId: cart.id, offerId, product: { deletedAt: null } }, data: { quantity } });
-  if (!count) throw new NotFoundError("Item do carrinho");
+  // R-238: ou o item saiu do carrinho durante a conferência, ou o produto foi excluído no meio (aí a linha continua lá)
+  if (!count) throw (await noCarrinho()) ? new ValidationError("Este produto não está disponível na loja.", "product") : new ValidationError(CART_ITEM_GONE, "cart");
 }
 
 export async function removeItem(token: string, rawOfferId: unknown) {
@@ -275,7 +280,7 @@ const couponCartLimiter = createRateLimiter(checkoutConfig.couponAttempts.perCar
 const couponIpLimiter = createRateLimiter(checkoutConfig.couponAttempts.perIp);
 export const COUPON_TOO_MANY = "Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.";
 
-const CART_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;   // `newCartToken` = randomUUID
+export const CART_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;   // `newCartToken` = randomUUID
 
 /**
  * Chave do limite por IP. IPv6: a faixa /64 — uma casa costuma ter a /64 inteira, e trocar de endereço não pode zerar o limite
