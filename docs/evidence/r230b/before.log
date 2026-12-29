@@ -1,0 +1,77 @@
+# código original (sem nenhuma mudança)
+   × R-230b — a espera termina > consulta com o conjunto cheio desiste em cerca de 8 s e depois volta a funcionar 15086ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — a espera termina > transações abandonadas na fila não levam conexão embora 15058ms
+     → expected [ 'sem resposta', …(19) ] to deeply equal [ 'erro', 'erro', 'erro', …(17) ]
+   × R-230b — a espera termina > /api/health responde 503 em até 3 s, sem detalhe interno 30100ms
+     → expected 'sem resposta' to be 'respondeu' // Object.is equality
+   × R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: ok): nunca 'failed'; a conciliação acha e abre 60471ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: exec_timeout): nunca 'failed'; a conciliação acha e abre 60576ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — entre a resposta do provedor e a gravação > cobrança direta: a tentativa continua viva, nunca 'failed', e a conciliação liga a cobrança 60339ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno: conjunto cheio por 10 s depois da resposta: o resultado do provedor é gravado, com um POST só 10601ms
+   × R-230b — entre a resposta do provedor e a gravação > estorno (provedor: ok), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 60520ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — entre a resposta do provedor e a gravação > estorno (provedor: http_401), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 60413ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — entre a resposta do provedor e a gravação > aviso do provedor: erro na primeira entrega; no reenvio, um efeito só 60547ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — tarefas e renovação do Mercado Livre > renovação: sem conexão, o Mercado Livre nem é chamado 15033ms
+     → expected 'sem resposta' to be 'erro' // Object.is equality
+   × R-230b — tarefas e renovação do Mercado Livre > tarefa longa: termina com erro em vez de ficar presa, e a rodada seguinte funciona 15008ms
+     → expected 'sem resposta' to be 'respondeu' // Object.is equality
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — a espera termina > consulta com o conjunto cheio desiste em cerca de 8 s e depois volta a funcionar
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:74:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — a espera termina > transações abandonadas na fila não levam conexão embora
+AssertionError: expected [ 'sem resposta', …(19) ] to deeply equal [ 'erro', 'erro', 'erro', …(17) ]
+ ❯ tests/db/r230b-espera-conexao.test.ts:84:42
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — a espera termina > /api/health responde 503 em até 3 s, sem detalhe interno
+AssertionError: expected 'sem resposta' to be 'respondeu' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:98:21
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: ok): nunca 'failed'; a conciliação acha e abre
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: exec_timeout): nunca 'failed'; a conciliação acha e abre
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:124:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > cobrança direta: a tentativa continua viva, nunca 'failed', e a conciliação liga a cobrança
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:142:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > estorno (provedor: ok), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > estorno (provedor: http_401), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:183:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > aviso do provedor: erro na primeira entrega; no reenvio, um efeito só
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:209:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — tarefas e renovação do Mercado Livre > renovação: sem conexão, o Mercado Livre nem é chamado
+AssertionError: expected 'sem resposta' to be 'erro' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:226:19
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — tarefas e renovação do Mercado Livre > tarefa longa: termina com erro em vez de ficar presa, e a rodada seguinte funciona
+AssertionError: expected 'sem resposta' to be 'respondeu' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:240:19
+ Test Files  1 failed (1)
+      Tests  11 failed | 1 passed (12)
+
+# só a espera de 8 s e o prazo do /api/health, sem o reenvio da gravação do estorno
+   ✓ R-230b — a espera termina > consulta com o conjunto cheio desiste em cerca de 8 s e depois volta a funcionar 8141ms
+   ✓ R-230b — a espera termina > transações abandonadas na fila não levam conexão embora 8087ms
+   ✓ R-230b — a espera termina > /api/health responde 503 em até 3 s, sem detalhe interno 5071ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: ok): nunca 'failed'; a conciliação acha e abre 8537ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: exec_timeout): nunca 'failed'; a conciliação acha e abre 8421ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > cobrança direta: a tentativa continua viva, nunca 'failed', e a conciliação liga a cobrança 8396ms
+   × R-230b — entre a resposta do provedor e a gravação > estorno: conjunto cheio por 10 s depois da resposta: o resultado do provedor é gravado, com um POST só 8482ms
+     → expected 'erro' to be 'respondeu' // Object.is equality
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno (provedor: ok), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 8660ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno (provedor: http_401), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 8524ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > aviso do provedor: erro na primeira entrega; no reenvio, um efeito só 16598ms
+   ✓ R-230b — tarefas e renovação do Mercado Livre > renovação: sem conexão, o Mercado Livre nem é chamado 8061ms
+   ✓ R-230b — tarefas e renovação do Mercado Livre > tarefa longa: termina com erro em vez de ficar presa, e a rodada seguinte funciona 8059ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r230b-espera-conexao.test.ts > R-230b — entre a resposta do provedor e a gravação > estorno: conjunto cheio por 10 s depois da resposta: o resultado do provedor é gravado, com um POST só
+AssertionError: expected 'erro' to be 'respondeu' // Object.is equality
+ ❯ tests/db/r230b-espera-conexao.test.ts:170:19
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)

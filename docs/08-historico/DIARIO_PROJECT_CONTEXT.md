@@ -717,6 +717,10 @@ Pendente naquele momento (fechado depois — ver 11w): demais itens da especific
 - 28/12, Arq 56 (R-227 B1, ajuste da revisão): a trava de produto excluído passa a valer **na hora de gravar** — a tela do cliente não segura a linha do produto durante conferências; item que já está no carrinho usa a condição na própria gravação; a compra lê o excluído no mesmo comando que trava. Ligação nova com produto no schema precisa de decisão (`config/__tests__/product-references.test.ts`).
 - 28/12: produção passou a `46c4e12b` (#265 aba Arquivados, #266 tela Guias, #268 conferências do carrinho e da compra na própria transação); sem migration.
 
+## R-230b — espera máxima por conexão (Arq 56, 28/12)
+
+PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 s; `/api/health` responde em até 3 s; o estorno repete só a gravação da resposta do provedor. Detalhe e provas em [`../evidence/r230b/README.md`](../evidence/r230b/README.md).
+
 ## R-231 — um envio do carrinho vira um pedido (Arq 56, 29/12)
 
 - A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.

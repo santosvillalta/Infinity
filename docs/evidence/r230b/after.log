@@ -1,0 +1,15 @@
+ ✓ tests/db/r230b-espera-conexao.test.ts (12 tests) 166841ms
+   ✓ R-230b — a espera termina > consulta com o conjunto cheio desiste em cerca de 8 s e depois volta a funcionar 8237ms
+   ✓ R-230b — a espera termina > transações abandonadas na fila não levam conexão embora 8165ms
+   ✓ R-230b — a espera termina > /api/health responde 503 em até 3 s, sem detalhe interno 5087ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: ok): nunca 'failed'; a conciliação acha e abre 8671ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > sessão do Checkout Pro (provedor: exec_timeout): nunca 'failed'; a conciliação acha e abre 8722ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > cobrança direta: a tentativa continua viva, nunca 'failed', e a conciliação liga a cobrança 8654ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno: conjunto cheio por 10 s depois da resposta: o resultado do provedor é gravado, com um POST só 10857ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno (provedor: ok), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 36287ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > estorno (provedor: http_401), conjunto cheio o tempo todo: sem resultado gravado, reservado, um POST só 36077ms
+   ✓ R-230b — entre a resposta do provedor e a gravação > aviso do provedor: erro na primeira entrega; no reenvio, um efeito só 17090ms
+   ✓ R-230b — tarefas e renovação do Mercado Livre > renovação: sem conexão, o Mercado Livre nem é chamado 8055ms
+   ✓ R-230b — tarefas e renovação do Mercado Livre > tarefa longa: termina com erro em vez de ficar presa, e a rodada seguinte funciona 8078ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
