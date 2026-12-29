@@ -17,7 +17,7 @@ export type LabelGroup = { id: string; title: string; fields: LabelField[] };
 export type LabelWarning = { id: "no-document" | "bad-phone" | "no-weight" | "other-recipient"; text: string; productId?: string };
 export type LabelData = { groups: LabelGroup[]; warnings: LabelWarning[]; text: string; totalWeightGrams: number | null; recipientIsOtherPerson: boolean };
 
-/** FRASE PROPOSTA (r277; precisa do "sim" do dono): aparece só quando o NOME de quem recebe difere do de quem comprou (a loja não sabe se são pessoas diferentes). */
+/** Frase aprovada pelo dono em 29/12 (r277): aparece só quando o NOME de quem recebe difere do de quem comprou (a loja não sabe se são pessoas diferentes). */
 export const BUYER_NOTE = "do comprador";
 export const OTHER_RECIPIENT_TEXT = "O nome de quem recebe está diferente do nome de quem comprou. O CPF/CNPJ, o telefone e o e-mail que aparecerem abaixo são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta.";
 

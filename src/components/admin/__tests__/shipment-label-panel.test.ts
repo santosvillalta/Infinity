@@ -63,7 +63,4 @@ describe("o teste de tela dá a permissão da área de transferência ao endere�
     expect(spec).toMatch(/grantPermissions\(\["clipboard-read", "clipboard-write"\], \{ origin: new URL\(baseURL!\)\.origin \}\)/);
     expect(spec).toMatch(/async \(\{ page, context, baseURL \}\)/);
   });
-  it("o primeiro clique em \"Copiar tudo\" é repetido até o aviso aparecer (clique antes de a página hidratar não pode derrubar a verificação)", () => {
-    expect(spec).toMatch(/await expect\(async \(\) => \{\s*await quadro\.getByRole\("button", \{ name: "Copiar tudo" \}\)\.click\(\);[\s\S]{0,200}\}\)\.toPass\(/);
-  });
 });

@@ -46,11 +46,8 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
 
       const chamadas: string[] = [];
       page.on("request", (r) => { if (r.method() !== "GET" || /clipboard|etiqueta|copi/i.test(r.url())) chamadas.push(`${r.method()} ${r.url()}`); });
-      // no build de produção da verificação o primeiro clique pode chegar ANTES de a página "acordar" (hidratar) e não fazer nada: repete o clique até aparecer o aviso
-      await expect(async () => {
-        await quadro.getByRole("button", { name: "Copiar tudo" }).click();
-        await expect(quadro.getByText(/Copiado! Serve para ter tudo à mão/)).toBeVisible({ timeout: 4000 });
-      }).toPass({ timeout: 30_000 });
+      await quadro.getByRole("button", { name: "Copiar tudo" }).click();
+      await expect(quadro.getByText(/Copiado! Serve para ter tudo à mão/)).toBeVisible();
       const tudo = await page.evaluate(() => navigator.clipboard.readText());
       expect(tudo).toContain("DESTINATÁRIO");
       expect(tudo).toContain("CEP: ");
