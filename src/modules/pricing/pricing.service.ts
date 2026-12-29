@@ -161,29 +161,39 @@ export type PublicOfferPrice = NonNullable<Awaited<ReturnType<typeof publicOffer
  */
 export async function publicOfferPriceMany(offerIds: string[], channelCode: "site" = "site", at = new Date()): Promise<Map<string, PublicOfferPrice | null>> {
   const ids = [...new Set(offerIds)];
-  const out = new Map<string, PublicOfferPrice | null>(ids.map((id) => [id, null]));
-  if (ids.length === 0) return out;
+  const priceOf = await offerPricer(ids, channelCode, at);
+  return new Map(ids.map((id) => [id, priceOf(id)]));
+}
+
+/**
+ * Carrega de uma vez o que o preço das ofertas pedidas precisa e devolve a conta (`pickUnitPrice`) para QUALQUER quantidade delas — sem
+ * quantidade, a menor compra válida. Não confere mínimo nem passo: quem chama confere (`checkAddableMany`, do carrinho por link).
+ */
+export async function offerPricer(offerIds: string[], channelCode: "site" = "site", at = new Date()): Promise<(offerId: string, quantity?: number) => PublicOfferPrice | null> {
+  const ids = [...new Set(offerIds)];
+  const none = () => null;
+  if (ids.length === 0) return none;
   const [offers, channel] = await Promise.all([
     db.productOffer.findMany({ where: { id: { in: ids } }, select: { id: true, isActive: true, minQty: true, product: { select: { id: true, deletedAt: true, categoryId: true } } } }),
     db.salesChannel.findUnique({ where: { code: channelCode as ChannelCode } }),
   ]);
   const priced = offers.filter((o) => !o.product.deletedAt && o.isActive);
-  if (!channel || priced.length === 0) return out;
+  if (!channel || priced.length === 0) return none;
   const productIds = [...new Set(priced.map((o) => o.product.id))];
   const [cps, promos] = await Promise.all([
     db.channelPrice.findMany({ where: { channelId: channel.id, offerId: { in: priced.map((o) => o.id) }, isActive: true }, include: { tiers: { orderBy: { minQty: "desc" } } } }),
     activePromotions(db, productIds, at),                                    // a mesma consulta de `resolveUnitPrice`
   ]);
   const cpOf = new Map(cps.map((cp) => [cp.offerId, cp]));
-  for (const o of priced) {
-    const cp = cpOf.get(o.id); if (!cp) continue;
+  const offerOf = new Map(priced.map((o) => [o.id, o]));
+  return (offerId, quantity) => {
+    const o = offerOf.get(offerId), cp = o && cpOf.get(o.id); if (!o || !cp) return null;
     const valid = promos.filter((p) => promotionApplies(p, o.product));       // a mesma regra de `resolveUnitPrice` (R-157)
     let r: ReturnType<typeof pickUnitPrice>;
-    try { r = pickUnitPrice(cp, valid, o.minQty, at); }                     // a menor compra válida, como em `publicOfferPrice`
-    catch (e) { if (e instanceof ZeroPriceError) continue; throw e; }       // preço zerado = sem preço (a mesma resposta de `publicOfferPrice`)
-    out.set(o.id, { unitPriceCents: r.unitPriceCents, regularPriceCents: cp.regularPriceCents, source: r.source, onSale: r.unitPriceCents < cp.regularPriceCents });
-  }
-  return out;
+    try { r = pickUnitPrice(cp, valid, quantity ?? o.minQty, at); }         // sem quantidade: a menor compra válida, como em `publicOfferPrice`
+    catch (e) { if (e instanceof ZeroPriceError) return null; throw e; }    // preço zerado = sem preço (a mesma resposta de `publicOfferPrice`)
+    return { unitPriceCents: r.unitPriceCents, regularPriceCents: cp.regularPriceCents, source: r.source, onSale: r.unitPriceCents < cp.regularPriceCents };
+  };
 }
 
 // ------------------------------------------------------------------ escrita (painel)

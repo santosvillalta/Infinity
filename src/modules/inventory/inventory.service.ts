@@ -166,6 +166,14 @@ export async function getSellableStock(productId: string, tx: Tx | Db = db, allo
   return { ...stock, ceiling: sellCeiling(stock, p?.allowBackorder ?? false, (id) => parts.get(id) ?? false) };
 }
 
+/** `getSellableStock` de VÁRIOS produtos, só o teto (mesma conta: `getStockMany` + `sellCeiling`). Produto inexistente fica fora do mapa. */
+export async function getSellCeilingMany(productIds: string[], tx: Tx | Db = db): Promise<Map<string, number | null>> {
+  const stocks = [...(await getStockMany(productIds, tx)).values()];
+  const ids = [...new Set(stocks.flatMap((s) => [s.productId, ...(s.components ?? []).map((c) => c.productId)]))];
+  const flags = new Map(ids.length ? (await tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, allowBackorder: true } })).map((p) => [p.id, p.allowBackorder]) : []);
+  return new Map(stocks.map((s) => [s.productId, sellCeiling(s, flags.get(s.productId) ?? false, (part) => flags.get(part) ?? false)]));
+}
+
 /**
  * R-135: trava, numa instrução só e em ordem de id, as linhas de produto do pedido E as que serão reservadas (as peças) — a 1ª barreira
  * do R5 (a 2ª é o trigger `stock_reservations_within_available`, que sozinho não vê a reserva ainda não confirmada de outra compra).

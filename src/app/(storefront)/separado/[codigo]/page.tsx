@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 import { ImageOff } from "lucide-react";
-import { openPublicLink } from "@/modules/shared-cart/public-access";
+import { openSharedPage } from "@/modules/shared-cart/public-access";
 import { CARD_HEIGHT, CARD_TYPE, CARD_WIDTH } from "@/modules/shared-cart/share-card";
 import { storedCardVersion } from "@/modules/shared-cart/card-store";
 import { AddSharedCartButton } from "@/components/store/shared-cart/add-button";
@@ -15,7 +15,7 @@ import { formatBRL } from "@/lib/money";
 /** R-232 (docs/03-funcionalidades/R-232_CARRINHO_POR_LINK.md): o carrinho que a loja montou. Abrir NÃO grava nada. */
 export const dynamic = "force-dynamic";
 
-const load = cache(async (codigo: string) => openPublicLink(codigo, await trustedRequestIp(), "view"));
+const load = cache(async (codigo: string) => openSharedPage(codigo, await trustedRequestIp()));
 
 export async function generateMetadata({ params }: { params: Promise<{ codigo: string }> }): Promise<Metadata> {
   const { codigo } = await params;

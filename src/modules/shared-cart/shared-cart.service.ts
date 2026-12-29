@@ -8,17 +8,18 @@ import { db } from "@/lib/db";
 import { DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { audit } from "@/modules/audit/audit.service";
-import { addLinesKeepingLargest, assertAddable } from "@/modules/cart/cart.service";
+import { addLinesKeepingLargest, checkAddableMany } from "@/modules/cart/cart.service";
 import { assertProductsAlive } from "@/modules/products/live-product";
-import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
 import { baseUnitLabels } from "@config/labels";
 import { checkoutConfig } from "@config/checkout";
 import { sharedCartConfig } from "@config/shared-cart";
+import { quantityLimits } from "@config/quantity-limits";
 import { physicalUnits } from "@/components/store/product/purchase-model";
-import { ensureCard, purgeSharedCartCards } from "./card-store";
+import { ensureCard, purgeSharedCartCards, storedCard } from "./card-store";
 
 export const LINK_GONE = "Este link não está mais disponível";
 export const UNAVAILABLE_NOW = "Indisponível no momento";
+const TOO_MUCH = `A quantidade máxima por linha é ${quantityLimits.maxPerLine.toLocaleString("pt-BR")}.`;
 export const TOO_MANY_LINKS = `Você já tem ${sharedCartConfig.maxActiveLinks} links valendo. Desligue um que não usa para criar outro.`;
 
 /** 128 bits em base64url (22 caracteres). Fora do formato nem consulta o banco. */
@@ -28,7 +29,7 @@ const newCode = () => randomBytes(16).toString("base64url");
 const createSchema = z.object({
   name: z.string().trim().min(1, "Dê um nome para você reconhecer este carrinho.").max(sharedCartConfig.nameMaxLength),
   validityDays: z.coerce.number().refine((d) => (sharedCartConfig.validityDays as readonly number[]).includes(d), "Escolha a validade do link."),
-  items: z.array(z.object({ offerId: z.string().uuid(), quantity: z.coerce.number().int().positive() }))
+  items: z.array(z.object({ offerId: z.string().uuid(), quantity: z.coerce.number().int().positive().max(quantityLimits.maxPerLine, TOO_MUCH) }))
     .min(1, "Adicione pelo menos um produto.").max(checkoutConfig.maxItemsPerCart, "Há produtos demais neste carrinho.")
     .refine((l) => new Set(l.map((i) => i.offerId)).size === l.length, "Há um produto repetido."),
 });
@@ -57,32 +58,28 @@ export type SharedCartLine = {
 };
 
 /**
- * Cada item pela mesma conferência do carrinho (`assertAddable`). A recusa por quantidade (estoque, mínimo, passo) mostra a frase da
- * loja; o resto, "Indisponível no momento". Item indisponível fica fora do total.
+ * Cada item pela mesma conferência do carrinho (`checkAddableMany`, as regras de `assertAddable`). A recusa por quantidade (estoque,
+ * mínimo, passo) mostra a frase da loja; o resto, "Indisponível no momento". Item indisponível fica fora do total.
+ * Vários carrinhos numa leitura só (a lista do painel): o número de consultas não cresce com os itens nem com os links.
  */
-async function describeItems(items: StoredItem[]) {
-  const lines: SharedCartLine[] = [];
-  for (const i of items) {
-    let unitPriceCents: number | null = null, unavailable: string | null = null;
-    try {
-      await assertAddable(i.offerId, i.quantity);
-      unitPriceCents = (await resolveUnitPrice({ offerId: i.offerId, channelCode: "site", quantity: i.quantity })).unitPriceCents;
-    } catch (e) {
-      if (!(e instanceof DomainError)) throw e;
-      unavailable = e.field === "quantity" ? e.message : UNAVAILABLE_NOW;
-    }
-    lines.push({
-      offerId: i.offerId, productName: i.product.name, offerLabel: i.offer.label, packQty: i.offer.packQty,
-      baseUnit: baseUnitLabels[i.product.baseUnit] ?? baseUnitLabels.un, quantity: i.quantity,
-      imageUrl: i.product.images[0]?.url ?? null, unitPriceCents, lineTotalCents: unitPriceCents === null ? 0 : unitPriceCents * i.quantity, unavailable,
+async function describeGroups(groups: StoredItem[][]) {
+  const checks = await checkAddableMany(groups.flat());
+  let next = 0;
+  return groups.map((items) => {
+    const lines: SharedCartLine[] = items.map((i) => {
+      const c = checks[next++]!;
+      const unitPriceCents = c.ok ? c.unitPriceCents : null;
+      return {
+        offerId: i.offerId, productName: i.product.name, offerLabel: i.offer.label, packQty: i.offer.packQty,
+        baseUnit: baseUnitLabels[i.product.baseUnit] ?? baseUnitLabels.un, quantity: i.quantity,
+        imageUrl: i.product.images[0]?.url ?? null, unitPriceCents, lineTotalCents: unitPriceCents === null ? 0 : unitPriceCents * i.quantity,
+        unavailable: c.ok ? null : c.error.field === "quantity" ? c.error.message : UNAVAILABLE_NOW,
+      };
     });
-  }
-  return {
-    items: lines,
-    totalCents: lines.reduce((s, l) => s + l.lineTotalCents, 0),
-    unavailableCount: lines.filter((l) => l.unavailable).length,
-  };
+    return { items: lines, totalCents: lines.reduce((t, l) => t + l.lineTotalCents, 0), unavailableCount: lines.filter((l) => l.unavailable).length };
+  });
 }
+const describeItems = async (items: StoredItem[]) => (await describeGroups([items]))[0]!;
 
 /** O que a imagem mostra de cada item: nome, quantidade por extenso e foto. Sem preço. */
 export const cardItems = (lines: SharedCartLine[]) => lines.map((l) => ({ name: l.productName, amount: physicalUnits(l.quantity, l.packQty, l.baseUnit), imageUrl: l.imageUrl }));
@@ -90,11 +87,12 @@ export const cardItems = (lines: SharedCartLine[]) => lines.map((l) => ({ name: 
 export async function createSharedCart(user: SessionUser, raw: unknown) {
   requirePermission(user, "shared_carts.write");
   const input = createSchema.parse(raw);
-  const items: { offerId: string; productId: string; quantity: number; position: number }[] = [];
-  for (const [position, i] of input.items.entries()) {
-    const offer = await assertAddable(i.offerId, i.quantity);   // só entra o que a loja venderia hoje (mínimo, passo, pacote, estoque)
-    items.push({ offerId: i.offerId, productId: offer.productId, quantity: i.quantity, position });
-  }
+  const checks = await checkAddableMany(input.items);        // só entra o que a loja venderia hoje (mínimo, passo, pacote, estoque)
+  const items = input.items.map((i, position) => {
+    const c = checks[position]!;
+    if (!c.ok) throw c.error;
+    return { offerId: i.offerId, productId: c.productId, quantity: i.quantity, position };
+  });
   await purgeSharedCartCards();
   const created = await db.$transaction(async (tx) => {
     // um de cada vez: dois pedidos juntos não passam do teto
@@ -120,13 +118,16 @@ export async function createSharedCart(user: SessionUser, raw: unknown) {
 export async function listSharedCarts(user: SessionUser) {
   requirePermission(user, "shared_carts.write");
   await purgeSharedCartCards();
-  const rows = await db.sharedCart.findMany({ orderBy: { createdAt: "desc" }, take: sharedCartConfig.listSize, include: itemsInclude });
-  const out = [];
-  for (const c of rows) {
-    const { totalCents, unavailableCount } = await describeItems(c.items);
-    out.push({ id: c.id, code: c.code, name: c.name, expiresAt: c.expiresAt, status: statusOf(c), itemCount: c.items.length, totalCents, unavailableCount });
-  }
-  return out;
+  const now = new Date();
+  const newest = { orderBy: { createdAt: "desc" as const }, include: itemsInclude };
+  const [active, gone] = await Promise.all([
+    db.sharedCart.findMany({ ...newest, where: { disabledAt: null, expiresAt: { gt: now } } }),   // no máximo `maxActiveLinks`
+    db.sharedCart.findMany({ ...newest, where: { OR: [{ disabledAt: { not: null } }, { expiresAt: { lte: now } }] }, take: sharedCartConfig.listSize }),
+  ]);
+  const rows = [...active, ...gone];
+  const described = await describeGroups(rows.map((c) => c.items));
+  return rows.map((c, n) => ({ id: c.id, code: c.code, name: c.name, expiresAt: c.expiresAt, status: statusOf(c, now), itemCount: c.items.length,
+    totalCents: described[n]!.totalCents, unavailableCount: described[n]!.unavailableCount }));
 }
 
 /** Um link no painel (tela do link pronto). */
@@ -198,6 +199,23 @@ async function findActive(code: string) {
   const c = await db.sharedCart.findUnique({ where: { code }, include: itemsInclude });
   return c && statusOf(c) === "active" ? c : null;
 }
+
+/** O endereço da imagem só precisa saber se o link vale: não lê itens, preço nem estoque. */
+export async function activeSharedCartId(code: string) {
+  if (!CODE.test(code)) return null;
+  const c = await db.sharedCart.findUnique({ where: { code }, select: { id: true, disabledAt: true, expiresAt: true } });
+  return c && statusOf(c) === "active" ? c.id : null;
+}
+
+/** A imagem pronta do link: o registro guardado; sem ele, monta com os itens de hoje. */
+export async function sharedCartImage(id: string) {
+  const stored = await storedCard(id);
+  if (stored) return stored;
+  const c = await db.sharedCart.findUniqueOrThrow({ where: { id }, include: itemsInclude });
+  return ensureCard(id, cardItems((await describeItems(c.items)).items));
+}
+
+export const sharedCartCodeExists = async (code: string) => CODE.test(code) && (await db.sharedCart.count({ where: { code } })) > 0;
 
 /** O que o cliente vê. Sem nome interno, sem quem criou. Não grava nada. */
 export async function viewSharedCart(code: string) {

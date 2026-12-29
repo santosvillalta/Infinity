@@ -14,13 +14,13 @@ import { db, Prisma, type Db } from "@/lib/db";
 import { DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
-import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
+import { resolveUnitPrice, offerPricer, PriceUnavailableError } from "@/modules/pricing/pricing.service";
 import { resolveOrderDiscount, validateCoupon, type OutweighedCoupon, type ShippingFact } from "@/modules/coupons/coupons.service";
 import type { PartnerContext } from "@/modules/partners/partners.service";
 import type { PartnerLook } from "@/modules/partners/partner-look";
 import { belowOrderMinimum } from "./order-minimum";
 import type { PartnerPositions } from "@/modules/partners/partner-display";
-import { getSellableStock } from "@/modules/inventory/inventory.service";
+import { getSellableStock, getSellCeilingMany } from "@/modules/inventory/inventory.service";
 import { maxOrderableQuantity, publicStockView, showStockNumber, SHORTAGE_NO_NUMBER } from "@/modules/catalog/offer-availability";
 import { getStockDisplayThreshold } from "@/modules/store-settings/store-settings.service";
 import { getSetting } from "@/modules/settings/settings.service";
@@ -183,24 +183,67 @@ export async function getCart(token: string, customerId: string | null = null, p
  */
 export async function assertAddable(offerId: string, quantity: number, client: Tx | Db = db) {
   const offer = await client.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, id: true } } } });
+  assertOfferRules(offer, quantity);
+  let priced;
+  try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }, client); }
+  catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError(ON_REQUEST, "price"); throw e; }
+  assertLineLimit(offer, quantity, priced.unitPriceCents);
+  // R-188: o mesmo teto do checkout (kit pelas peças → a regra da peça); `null` = encomenda, sem teto
+  const { ceiling } = await getSellableStock(offer.product.id, client);
+  if (overCeiling(offer, quantity, ceiling)) throw ceilingRefusal(offer, ceiling!, await getStockDisplayThreshold(client));
+  return offer;
+}
+
+const ON_REQUEST = "Este item está sob consulta. Fale conosco para um orçamento.";
+type OfferRules = { isActive: boolean; minQty: number; qtyStep: number; packQty: number; product: { id: string; status: string; deletedAt: Date | null } };
+
+// as recusas de `assertAddable`, na ordem, usadas por ele (um item) e por `checkAddableMany` (vários): uma regra só
+function assertOfferRules<T extends OfferRules>(offer: T | null | undefined, quantity: number): asserts offer is T {
   if (!offer) throw new NotFoundError("Opção de compra");
   if (offer.product.deletedAt || offer.product.status !== "active") throw new ValidationError("Este produto não está disponível na loja.", "product");
   if (!offer.isActive) throw new ValidationError("Esta opção de embalagem não está disponível.", "offer");
   if (quantity < offer.minQty) throw new ValidationError(`A quantidade mínima é ${offer.minQty}.`, "quantity");
   if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError(`A quantidade deve variar de ${offer.qtyStep} em ${offer.qtyStep}.`, "quantity");
-  let priced;
-  try { priced = await resolveUnitPrice({ offerId, channelCode: "site", quantity }, client); }
-  catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
-  const overLimit = lineLimitProblem({ unitPriceCents: priced.unitPriceCents, quantity, packQty: offer.packQty });
+}
+function assertLineLimit(offer: OfferRules, quantity: number, unitPriceCents: number) {
+  const overLimit = lineLimitProblem({ unitPriceCents, quantity, packQty: offer.packQty });
   if (overLimit) throw new ValidationError(overLimit, "quantity");
-  // R-188: o mesmo teto do checkout (kit pelas peças → a regra da peça); `null` = encomenda, sem teto
-  const { ceiling } = await getSellableStock(offer.product.id, client);
-  if (ceiling !== null) {
-    const max = Math.floor(ceiling / offer.packQty);
-    // acima do teto de exibição a recusa NÃO traz o número (o valor cadastrado pode ser fictício); até o teto continua com ele
-    if (quantity > max) throw new ValidationError(max >= offer.minQty ? (showStockNumber(ceiling, await getStockDisplayThreshold(client)) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
-  }
-  return offer;
+}
+const overCeiling = (offer: OfferRules, quantity: number, ceiling: number | null) => ceiling !== null && quantity > Math.floor(ceiling / offer.packQty);
+function ceilingRefusal(offer: OfferRules, ceiling: number, threshold: number) {
+  const max = Math.floor(ceiling / offer.packQty);
+  // acima do teto de exibição a recusa NÃO traz o número (o valor cadastrado pode ser fictício); até o teto continua com ele
+  return new ValidationError(max >= offer.minQty ? (showStockNumber(ceiling, threshold) ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : SHORTAGE_NO_NUMBER) : "Esta quantidade não está disponível no momento.", "quantity");
+}
+
+export type Addable = { ok: true; productId: string; unitPriceCents: number } | { ok: false; error: DomainError };
+
+/**
+ * `assertAddable` de VÁRIAS linhas (carrinho por link) com um número fixo de consultas. Mesmas regras, na mesma ordem, e o mesmo preço e
+ * teto (`offerPricer`, `getSellCeilingMany`); a resposta vem na ordem das linhas. `tests/db/r232-lote.test.ts` compara item a item.
+ * Só leitura; o checkout e o pedido continuam um item por vez.
+ */
+export async function checkAddableMany(lines: { offerId: string; quantity: number }[]): Promise<Addable[]> {
+  if (lines.length === 0) return [];
+  const offerIds = [...new Set(lines.map((l) => l.offerId))];
+  const offers = await db.productOffer.findMany({ where: { id: { in: offerIds } }, include: { product: { select: { status: true, deletedAt: true, id: true } } } });
+  const offerOf = new Map(offers.map((o) => [o.id, o]));
+  const [priceOf, ceilings, threshold] = await Promise.all([offerPricer(offerIds), getSellCeilingMany([...new Set(offers.map((o) => o.productId))]), getStockDisplayThreshold()]);
+  return lines.map(({ offerId, quantity }): Addable => {
+    try {
+      const offer = offerOf.get(offerId);
+      assertOfferRules(offer, quantity);
+      const price = priceOf(offerId, quantity);
+      if (!price) throw new ValidationError(ON_REQUEST, "price");
+      assertLineLimit(offer, quantity, price.unitPriceCents);
+      const ceiling = ceilings.get(offer.product.id) ?? null;
+      if (overCeiling(offer, quantity, ceiling)) throw ceilingRefusal(offer, ceiling!, threshold);
+      return { ok: true, productId: offer.product.id, unitPriceCents: price.unitPriceCents };
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
+      return { ok: false, error: e };
+    }
+  });
 }
 
 /**
@@ -241,12 +284,9 @@ async function writeLocked(tx: Tx, cartId: string, offerId: string, atual: numbe
  * ordem da compra (`live-product.ts`), qualquer que seja a ordem em que o link foi montado.
  */
 export async function addLinesKeepingLargest(token: string, customerId: string | null, lines: { offerId: string; quantity: number }[]) {
-  const linhas: { offerId: string; quantity: number; productId: string | null }[] = [];
-  for (const l of lines) {
-    const offerId = offerIdSchema.parse(l.offerId), quantity = quantitySchema.parse(l.quantity);
-    try { linhas.push({ offerId, quantity, productId: (await assertAddable(offerId, quantity)).productId }); }
-    catch (e) { if (!(e instanceof DomainError)) throw e; linhas.push({ offerId, quantity, productId: null }); }
-  }
+  const pedidas = lines.map((l) => ({ offerId: offerIdSchema.parse(l.offerId), quantity: quantitySchema.parse(l.quantity) }));
+  const conferidas = await checkAddableMany(pedidas);
+  const linhas = pedidas.map((l, n) => { const c = conferidas[n]!; return { ...l, productId: c.ok ? c.productId : null }; });
   return db.$transaction(async (tx) => {
     const cart = await findOrCreate(token, customerId, tx);
     await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
@@ -261,11 +301,16 @@ export async function addLinesKeepingLargest(token: string, customerId: string |
     }
     // R-227: quem foi excluído depois da conferência fica de fora
     const excluidos = await deletedProductIds(tx, gravar.map((l) => l.productId));
+    const novas: Prisma.CartItemCreateManyInput[] = [];
     for (const { offerId, quantity, productId } of gravar.sort((a, b) => a.productId.localeCompare(b.productId))) {
       if (excluidos.has(productId)) { skipped++; continue; }
-      await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity }, create: { cartId: cart.id, offerId, productId, quantity } });
+      const nova = { cartId: cart.id, offerId, productId, quantity };
+      // quem já estava pode ter sido removido agora (remover não trava o carrinho): por isso `upsert`
+      if (atuais.has(offerId)) await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity }, create: nova });
+      else novas.push(nova);
       added++;
     }
+    if (novas.length) await tx.cartItem.createMany({ data: novas });
     return { added, skipped };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
 }
