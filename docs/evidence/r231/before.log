@@ -1,0 +1,62 @@
+# código atual (só o campo do cupom aceito no esquema, sem comportamento)
+   × R-231 — um envio, um pedido > duas abas (chaves diferentes) ao mesmo tempo: um pedido, uma reserva, as duas vão para ele 965ms
+     → expected 2 to be 1 // Object.is equality
+   × R-231 — um envio, um pedido > quatro envios sem chave ao mesmo tempo: um pedido 1162ms
+     → expected 4 to be 1 // Object.is equality
+   ✓ R-231 — um envio, um pedido > mesma chave ao mesmo tempo: um pedido (como antes) 831ms
+   × R-231 — um envio, um pedido > o segundo envio chega depois do primeiro: vai para o mesmo pedido 685ms
+     → Seu carrinho está vazio.
+   × R-231 — um envio, um pedido > com conta: as duas abas vão para o mesmo pedido, sem permissão de visitante 583ms
+     → expected 2 to be 1 // Object.is equality
+   ✓ R-231 — um envio, um pedido > o primeiro falha no meio: nada fica gravado por ele e o segundo cria o pedido 631ms
+   × R-231 — um envio, um pedido > "Comprar agora" e duas abas: um pedido 962ms
+     → expected 2 to be 1 // Object.is equality
+   × R-231 — um envio, um pedido > estoque para um só pedido: o segundo envio vai para o pedido, não recebe "sem estoque" 762ms
+     → expected [ Array(1) ] to deeply equal []
+   × R-231 — um envio, um pedido > cupom conta um uso só 728ms
+     → expected [ Array(1) ] to deeply equal []
+   × R-231 — um envio, um pedido > link de parceiro: um pedido marcado, um uso do cupom do parceiro 718ms
+     → expected 2 to be 1 // Object.is equality
+   ✓ R-231 — um envio, um pedido > comprar os mesmos itens de novo depois continua criando pedido novo 976ms
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: número do endereço 491ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: CEP 556ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: complemento 575ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quem recebe 493ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: serviço de frete com o mesmo preço 524ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: cupom 502ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: total 494ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quantidade 518ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: e-mail 537ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: telefone 642ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: observação 596ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: sem os valores revisados 544ms
+     → Seu carrinho está vazio.
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido cancelado 485ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido estornado 618ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva vencida 483ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva solta 483ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de 31 minutos atrás 491ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > cupom digitado depois 538ms
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido já pago dentro do prazo: devolve 486ms
+     → Seu carrinho está vazio.
+   × R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de conta: sem sessão ou com a sessão de outra pessoa não devolve 514ms
+     → Seu carrinho está vazio.
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de visitante: com sessão aberta depois não devolve 559ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outro carrinho nunca recebe o pedido 492ms
+   × R-231 — o carrinho fica travado durante a compra > item adicionado durante a compra continua no carrinho e não entra no pedido 1688ms
+     → expected [] to deeply equal [ Array(1) ]
+   × R-231 — o carrinho fica travado durante a compra > compra com conta enquanto o cadastro é excluído: sem travar uma na outra, sem pedido 1135ms
+     → expected '\nInvalid `prisma.cart.update()` invo…' to match /Seu carrinho está vazio/
+ Test Files  1 failed (1)
+      Tests  24 failed | 11 passed (35)

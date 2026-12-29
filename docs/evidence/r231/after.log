@@ -1,0 +1,38 @@
+ ✓ tests/db/r231-pedido-repetido.test.ts (35 tests) 31623ms
+   ✓ R-231 — um envio, um pedido > duas abas (chaves diferentes) ao mesmo tempo: um pedido, uma reserva, as duas vão para ele 1070ms
+   ✓ R-231 — um envio, um pedido > quatro envios sem chave ao mesmo tempo: um pedido 970ms
+   ✓ R-231 — um envio, um pedido > mesma chave ao mesmo tempo: um pedido (como antes) 837ms
+   ✓ R-231 — um envio, um pedido > o segundo envio chega depois do primeiro: vai para o mesmo pedido 772ms
+   ✓ R-231 — um envio, um pedido > com conta: as duas abas vão para o mesmo pedido, sem permissão de visitante 664ms
+   ✓ R-231 — um envio, um pedido > o primeiro falha no meio: nada fica gravado por ele e o segundo cria o pedido 1022ms
+   ✓ R-231 — um envio, um pedido > "Comprar agora" e duas abas: um pedido 771ms
+   ✓ R-231 — um envio, um pedido > estoque para um só pedido: o segundo envio vai para o pedido, não recebe "sem estoque" 704ms
+   ✓ R-231 — um envio, um pedido > cupom conta um uso só 779ms
+   ✓ R-231 — um envio, um pedido > link de parceiro: um pedido marcado, um uso do cupom do parceiro 679ms
+   ✓ R-231 — um envio, um pedido > comprar os mesmos itens de novo depois continua criando pedido novo 1353ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: número do endereço 806ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: CEP 788ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: complemento 727ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quem recebe 735ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: serviço de frete com o mesmo preço 738ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: cupom 753ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: total 756ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quantidade 729ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: e-mail 760ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: telefone 731ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: observação 712ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: sem os valores revisados 689ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido cancelado 687ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido estornado 669ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva vencida 658ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva solta 520ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de 31 minutos atrás 502ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > cupom digitado depois 498ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido já pago dentro do prazo: devolve 624ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de conta: sem sessão ou com a sessão de outra pessoa não devolve 540ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de visitante: com sessão aberta depois não devolve 566ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outro carrinho nunca recebe o pedido 564ms
+   ✓ R-231 — o carrinho fica travado durante a compra > item adicionado durante a compra continua no carrinho e não entra no pedido 1784ms
+   ✓ R-231 — o carrinho fica travado durante a compra > compra com conta enquanto o cadastro é excluído: sem travar uma na outra, sem pedido 975ms
+ Test Files  1 passed (1)
+      Tests  35 passed (35)
