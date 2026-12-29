@@ -9,7 +9,7 @@ import { staffLogin } from "./helpers/staff-login";
 const LONGO = "Módulo LED P3.9 para uso externo, com proteção contra chuva, cabo de dados e parafusos de fixação. Texto de teste do rascunho local.";
 const CHAVE = "infinity:rascunho:v1:";
 
-const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p)), CHAVE);
+const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p) && !k.endsWith("__saiu")), CHAVE);
 
 async function abrirProduto(page: Page) {
   await page.goto("/admin/produtos?q=PIX-P39-OUT");
@@ -128,7 +128,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
       await page.route("**/admin/produtos/novo**", (r) => (r.request().method() === "POST" ? r.abort("connectionreset") : r.continue()));
       await page.getByRole("button", { name: /^Criar produto/ }).click();
-      await expect(page.getByText(/Não deu para enviar\. O que você digitou continua aqui/)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/Não recebemos a confirmação\. Veja em outra aba se o produto já aparece na lista antes de tentar de novo/)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId("erro-painel")).toHaveCount(0);                                  // não caiu na página de erro
       await expect(descricao(page)).toHaveValue(LONGO);
       await page.unroute("**/admin/produtos/novo**");

@@ -61,6 +61,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const failure = useMemo(() => (state.error ? { error: state.error } : null), [state]);
   const guard = useDraftGuard({
     name: "guia", result: failure,
+    baseId: () => String(version),                       // r284 M3: a versão do guia em que o texto nasceu; se mudou, a faixa avisa antes de restaurar
     read: () => ({ payload }),
     apply: (f) => {
       try {

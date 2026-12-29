@@ -30,7 +30,7 @@ function Group({ title, hint, children, open = false }: { title: string; hint: s
  * antes — só a apresentação mudou; o servidor revalida tudo.
  */
 export function ProductForm({ action, values = {}, categories, brands, mode }: { action: (s: ActionState, fd: FormData) => Promise<ActionState>; values?: Values; categories: Opt[]; brands: Opt[]; mode: "create" | "edit" }) {
-  const [state, act, pending] = useActionState<ActionState, FormData>(offlineAction(action), {});
+  const [state, act, pending] = useActionState<ActionState, FormData>(offlineAction(action, "produto"), {});
   const keep = useKeepForm(!!state.error);
   const v = (k: string) => (values[k] == null ? "" : String(values[k]));
   const chk = (k: string) => Boolean(values[k]);

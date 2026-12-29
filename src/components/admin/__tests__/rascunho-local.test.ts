@@ -42,9 +42,11 @@ describe("o painel dá a pessoa certa e limpa ao sair", () => {
     expect(s).toMatch(/<DraftScope userId=\{user\.id\}>/);
     expect(s).toMatch(/<DraftLifecycle \/>/);
   });
-  it("sem sessão (tela de entrada) varre todos os rascunhos", () => {
+  it("r284 M1: a tela de entrada (sessão vencida) NÃO apaga rascunho; só quem entra apaga o que não é dele", () => {
     const s = read(LAYOUT);
-    expect(s).toMatch(/<DraftSweepWhenSignedOut \/>/);
+    expect(s).not.toMatch(/DraftSweepWhenSignedOut/);
+    expect(read("src/components/admin/draft-guard.tsx")).not.toMatch(/DraftSweepWhenSignedOut/);
+    expect(read("src/components/admin/draft-guard.tsx")).toMatch(/clearDraftsOfOthers\(storage\(\), userId\)/);
   });
   it("os dois formulários de \"Sair\" são marcados para a limpeza", () => {
     for (const f of ["src/components/admin/account-actions.tsx", "src/components/admin/account-actions-compact.tsx"]) {
@@ -99,8 +101,9 @@ describe("ação do painel sem internet não vira tela de erro", () => {
   it("existe um envoltório único (`offlineAction`) e produto e parceiro o usam", () => {
     const o = read("src/lib/offline-action.ts");
     expect(o).toMatch(/unstable_rethrow/);
-    expect(o).toMatch(/O que você digitou continua aqui/);
-    expect(read("src/components/admin/product-form.tsx")).toMatch(/useActionState<ActionState, FormData>\(offlineAction\(action\), \{\}\)/);
-    expect(read("src/components/admin/partner-form.tsx")).toMatch(/useActionState\(offlineAction\(action\), \{\}\)/);
+    expect(o).toMatch(/Não recebemos a confirmação\. Veja em outra aba se o \$\{item\} já aparece na lista antes de tentar de novo\. O que você digitou continua aqui\./);   // r284 B3: não afirma que nada foi enviado
+    expect(o).not.toMatch(/Não deu para enviar/);
+    expect(read("src/components/admin/product-form.tsx")).toMatch(/useActionState<ActionState, FormData>\(offlineAction\(action, "produto"\), \{\}\)/);
+    expect(read("src/components/admin/partner-form.tsx")).toMatch(/useActionState\(offlineAction\(action, "parceiro"\), \{\}\)/);
   });
 });

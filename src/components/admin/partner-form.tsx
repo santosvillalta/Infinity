@@ -26,7 +26,7 @@ const FIELDS = ["name", "slug", "percent", "cookieDays", "startsAt", "endsAt", "
 export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl, logo = null }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string; logo?: PartnerLogo | null;
 }) {
-  const [state, formAction, pending] = useActionState(offlineAction(action), {});
+  const [state, formAction, pending] = useActionState(offlineAction(action, "parceiro"), {});
   const keep = useKeepForm(true);
   const [v, setV] = useState<PartnerFormValues>(initial);
   const set = (k: keyof PartnerFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));

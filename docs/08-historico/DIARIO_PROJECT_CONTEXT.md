@@ -739,3 +739,4 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 ## 29/12/2026 — R-234 parte B (rascunho local do painel)
 Texto longo do painel guardado 12 h no navegador (produto cadastro/editar, políticas, parceiros, guias), oferecido ao voltar, apagado ao salvar/sair/vencer; envio que cai no cadastro de produto mostra mensagem em vez da tela de erro. Detalhes em `docs/03-funcionalidades/RASCUNHO_LOCAL.md`.
+- **29/12/2026 — acertos da r284 no #278 (Arq 43):** salvar com sucesso apaga o rascunho em todas as telas; aviso se o registro mudou antes de restaurar (inclui guia); texto digitado com a faixa aberta não se perde; texto de e-mail do parceiro guardado (sem dado de pessoa); frases só prometem o que é verdade; Sair em uma aba para as outras; sessão vencida não apaga o texto (M1). Frases aprovadas pelo dono em 29/12, segundo a coordenação. Sem migration.

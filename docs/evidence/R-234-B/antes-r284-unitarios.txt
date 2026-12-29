@@ -1,0 +1,343 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <caminho-local>
+
+stdout | src/lib/__tests__/draft-store.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/lib/__tests__/draft-store.test.ts (90 tests | 25 failed) 51ms
+   × ao voltar: oferece, nunca restaura sozinho > devolve o rascunho para a tela OFERECER; o controlador não aplica nada 9ms
+     → s is not defined
+   × r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > settleSubmitted(ok) apaga só os rascunhos DESTA pessoa enviados há pouco; os de outra pessoa e os não enviados ficam 1ms
+     → settleSubmitted is not a function
+   × r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > envio antigo (mais de 5 minutos) não é apagado por uma mensagem de sucesso de outra ação 1ms
+     → settleSubmitted is not a function
+   × r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > settleSubmitted(fail) mantém o texto e marca 'não deu certo'; a oferta depois diz isso 0ms
+     → settleSubmitted is not a function
+   × r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > sem pessoa válida ou sem armazenamento: nada acontece 0ms
+     → settleSubmitted is not a function
+   × r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > texto mostrado pela tela mudou (outra pessoa salvou) → stale 2ms
+     → expected undefined to be true // Object.is equality
+   × r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > a tela mostra o mesmo texto de quando o rascunho nasceu → não é stale 1ms
+     → expected undefined to be false // Object.is equality
+   × r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > guia (modo controlado): a versão do guia decide, mesmo que o conteúdo mostrado seja outro 1ms
+     → expected undefined to be true // Object.is equality
+   × r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > rascunho antigo, sem impressão da versão, nunca é marcado como stale (não inventa aviso) 1ms
+     → expected undefined to be false // Object.is equality
+   × r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > a impressão não guarda texto legível 0ms
+     → fingerprint is not a function
+   × r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo > digitar com a faixa aberta guarda em `typed` e o texto antigo continua o mesmo 1ms
+     → expected undefined to be true // Object.is equality
+   × r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo > Descartar o antigo promove o que foi digitado depois a rascunho; sem digitação, apaga tudo 1ms
+     → expected undefined to be 'novo' // Object.is equality
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > name text_email com id que contém 'email' é guardado; outro campo com 'email' no id continua barrado 2ms
+     → expected false to be true // Object.is equality
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > escreva para joao@exemplo.com.br → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > CPF 123.456.789-09 → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > 12345678909 → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > CNPJ 12.345.678/0001-95 → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > ligue (11) 91234-5678 → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > +55 11 91234-5678 → dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Módulo P3.9, 640 x 640 mm, 12 V → sem dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Atendemos de segunda a sexta, das 8 às 18 horas. → sem dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Pedido 1042 enviado → sem dado de pessoa 0ms
+     → hasPersonData is not a function
+   × r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > texto da loja com dado de pessoa NÃO é guardado e o controlador diz qual campo ficou de fora 1ms
+     → expected undefined to be true // Object.is equality
+   × r284 B3 — só se promete 'guardado' quando ficou guardado > save devolve verdadeiro só quando gravou: nada mudou, armazenamento cheio e sem pessoa devolvem falso 1ms
+     → expected undefined to be false // Object.is equality
+   × r284 B4 — Sair em uma aba impede as outras de gravar de novo > announceSignOut apaga tudo, deixa a marca para as outras abas e esta aba para de gravar 0ms
+     → announceSignOut is not a function
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 25 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > ao voltar: oferece, nunca restaura sozinho > devolve o rascunho para a tela OFERECER; o controlador não aplica nada
+ReferenceError: s is not defined
+ ❯ src/lib/__tests__/draft-store.test.ts:156:48
+    154| describe("ao voltar: oferece, nunca restaura sozinho", () => {
+    155|   it("devolve o rascunho para a tela OFERECER; o controlador não aplic…
+    156|     const w = createDraftController({ storage: s, userId: "u-1", scope…
+       |                                                ^
+    157|     createDraftController({ storage: s, userId: "u-1", scope: "/s", no…
+    158|     const c = createDraftController({ storage: s, userId: "u-1", scope…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > settleSubmitted(ok) apaga só os rascunhos DESTA pessoa enviados há pouco; os de outra pessoa e os não enviados ficam
+TypeError: settleSubmitted is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:249:12
+    247|     const b = mk(st, "/admin/politicas#politica-b"); b.start({ text: "…
+    248|     const o = createDraftController({ storage: st, userId: "u2", scope…
+    249|     expect(settleSubmitted(st, "u1", "ok", T0 + 1000)).toBe(1);
+       |            ^
+    250|     expect(Object.keys(st.dump()).sort()).toEqual([`${DRAFT_PREFIX}u1:…
+    251|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > envio antigo (mais de 5 minutos) não é apagado por uma mensagem de sucesso de outra ação
+TypeError: settleSubmitted is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:254:12
+    252|   it("envio antigo (mais de 5 minutos) não é apagado por uma mensagem …
+    253|     const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" },…
+    254|     expect(settleSubmitted(st, "u1", "ok", T0 + 6 * 60_000)).toBe(0);
+       |            ^
+    255|     expect(Object.keys(st.dump())).toHaveLength(1);
+    256|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > settleSubmitted(fail) mantém o texto e marca 'não deu certo'; a oferta depois diz isso
+TypeError: settleSubmitted is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:259:12
+    257|   it("settleSubmitted(fail) mantém o texto e marca 'não deu certo'; a …
+    258|     const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" },…
+    259|     expect(settleSubmitted(st, "u1", "fail", T0 + 2000)).toBe(1);
+       |            ^
+    260|     const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 3000);
+    261|     expect(e?.fields.t).toBe(LONGO); expect(e?.failedAt).toBe(T0 + 200…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica) > sem pessoa válida ou sem armazenamento: nada acontece
+TypeError: settleSubmitted is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:265:12
+    263|   });
+    264|   it("sem pessoa válida ou sem armazenamento: nada acontece", () => {
+    265|     expect(settleSubmitted(null, "u1", "ok", T0)).toBe(0); expect(sett…
+       |            ^
+    266|   });
+    267| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > texto mostrado pela tela mudou (outra pessoa salvou) → stale
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:273:107
+    271|   it("texto mostrado pela tela mudou (outra pessoa salvou) → stale", (…
+    272|     const st = memory(); const a = novo(st); a.start({ d: "versão 1" }…
+    273|     const b = novo(st); expect(b.start({ d: "versão 2, corrigida por o…
+       |                                                                                                           ^
+    274|   });
+    275|   it("a tela mostra o mesmo texto de quando o rascunho nasceu → não é …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > a tela mostra o mesmo texto de quando o rascunho nasceu → não é stale
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:277:66
+    275|   it("a tela mostra o mesmo texto de quando o rascunho nasceu → não é …
+    276|     const st = memory(); const a = novo(st); a.start({ d: "versão 1" }…
+    277|     expect(novo(st).start({ d: "versão 1" }, "").recover?.stale).toBe(…
+       |                                                                  ^
+    278|   });
+    279|   it("guia (modo controlado): a versão do guia decide, mesmo que o con…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > guia (modo controlado): a versão do guia decide, mesmo que o conteúdo mostrado seja outro
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:282:97
+    280|     const st = memory(); let v = "7";
+    281|     const a = novo(st, () => v); a.start({ payload: "{}" }, ""); a.sav…
+    282|     v = "8"; expect(novo(st, () => v).start({ payload: "{ \"novo\": 1 …
+       |                                                                                                 ^
+    283|     v = "7"; expect(novo(st, () => v).start({ payload: "{ \"novo\": 1 …
+    284|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > rascunho antigo, sem impressão da versão, nunca é marcado como stale (não inventa aviso)
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:287:59
+    285|   it("rascunho antigo, sem impressão da versão, nunca é marcado como s…
+    286|     const st = memory(); st.setItem(`${DRAFT_PREFIX}u1:/admin/produtos…
+    287|     expect(novo(st).start({ d: "x" }, "").recover?.stale).toBe(false);
+       |                                                           ^
+    288|   });
+    289|   it("a impressão não guarda texto legível", () => { expect(fingerprin…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar > a impressão não guarda texto legível
+TypeError: fingerprint is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:289:61
+    287|     expect(novo(st).start({ d: "x" }, "").recover?.stale).toBe(false);
+    288|   });
+    289|   it("a impressão não guarda texto legível", () => { expect(fingerprin…
+       |                                                             ^
+    290| });
+    291| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo > digitar com a faixa aberta guarda em `typed` e o texto antigo continua o mesmo
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:297:69
+    295|     const st = memory(); const a = novo(st); a.start({ t: "servidor" }…
+    296|     const b = novo(st); expect(b.start({ t: "servidor" }, "").recover?…
+    297|     expect(b.save({ t: "texto novo digitado com a faixa aberta" })).to…
+       |                                                                     ^
+    298|     const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)!;
+    299|     expect(e.fields.t).toBe(LONGO); expect(e.typed?.t).toBe("texto nov…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo > Descartar o antigo promove o que foi digitado depois a rascunho; sem digitação, apaga tudo
+AssertionError: expected undefined to be 'novo' // Object.is equality
+
+- Expected: 
+"novo"
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:304:67
+    302|     const st = memory(); const a = novo(st); a.start({ t: "servidor" }…
+    303|     const b = novo(st); b.start({ t: "servidor" }, ""); b.save({ t: "n…
+    304|     expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)?.fields.t).toBe…
+       |                                                                   ^
+    305|     const c = novo(st); c.start({ t: "servidor" }, ""); c.discard();
+    306|     expect(Object.keys(st.dump())).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > name text_email com id que contém 'email' é guardado; outro campo com 'email' no id continua barrado
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/__tests__/draft-store.test.ts:313:85
+    311|   const el = (o: Partial<{ tagName: string; type: string; name: string…
+    312|   it("name text_email com id que contém 'email' é guardado; outro camp…
+    313|     expect(isDraftableField(el({ name: "text_email", id: "parceiro-tex…
+       |                                                                                     ^
+    314|     expect(isDraftableField(el({ name: "notas", id: "parceiro-email" }…
+    315|     expect(isDraftableField(el({ name: "text_email2", id: "x" }))).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > escreva para joao@exemplo.com.br → dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > CPF 123.456.789-09 → dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > 12345678909 → dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > CNPJ 12.345.678/0001-95 → dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > ligue (11) 91234-5678 → dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > +55 11 91234-5678 → dado de pessoa
+TypeError: hasPersonData is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:318:196
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Módulo P3.9, 640 x 640 mm, 12 V → sem dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Atendemos de segunda a sexta, das 8 às 18 horas. → sem dado de pessoa
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > Pedido 1042 enviado → sem dado de pessoa
+TypeError: hasPersonData is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:319:164
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa > texto da loja com dado de pessoa NÃO é guardado e o controlador diz qual campo ficou de fora
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:322:82
+    320|   it("texto da loja com dado de pessoa NÃO é guardado e o controlador …
+    321|     const st = memory(); const c = createDraftController({ storage: st…
+    322|     expect(c.save({ text_email: "fale com ana@exemplo.com", text_topo:…
+       |                                                                                  ^
+    323|     expect(c.skipped).toEqual(["text_email"]);
+    324|     expect(Object.keys(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)!.fi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B3 — só se promete 'guardado' quando ficou guardado > save devolve verdadeiro só quando gravou: nada mudou, armazenamento cheio e sem pessoa devolvem falso
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ src/lib/__tests__/draft-store.test.ts:334:32
+    332|   it("save devolve verdadeiro só quando gravou: nada mudou, armazename…
+    333|     const st = memory(); const c = createDraftController({ storage: st…
+    334|     expect(c.save({ t: "a" })).toBe(false);
+       |                                ^
+    335|     expect(c.save({ t: LONGO })).toBe(true);
+    336|     const cheio: DraftStorage = { ...st, setItem: () => { throw new Er…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+
+ FAIL  src/lib/__tests__/draft-store.test.ts > r284 B4 — Sair em uma aba impede as outras de gravar de novo > announceSignOut apaga tudo, deixa a marca para as outras abas e esta aba para de gravar
+TypeError: announceSignOut is not a function
+ ❯ src/lib/__tests__/draft-store.test.ts:345:5
+    343|   it("announceSignOut apaga tudo, deixa a marca para as outras abas e …
+    344|     const st = memory(); const c = createDraftController({ storage: st…
+    345|     announceSignOut(st);
+       |     ^
+    346|     expect(draftsRevoked()).toBe(true);
+    347|     expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);            …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+
+ Test Files  1 failed (1)
+      Tests  25 failed | 65 passed (90)
+   Start at  19:07:28
+   Duration  889ms (transform 170ms, setup 41ms, collect 215ms, tests 51ms, environment 0ms, prepare 183ms)
+

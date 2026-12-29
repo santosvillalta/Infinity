@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   DRAFT_PREFIX, DRAFT_TTL_MS, clearAllDrafts, createDraftController, draftKey, draftTimeLabel, filterDraftFields, isDraftableField, isSensitiveName, purgeExpired, readDraft,
+  SIGNOUT_KEY, _resetRevokedForTests, announceSignOut, clearDraftsOfOthers, draftsRevoked, fingerprint, hasPersonData, settleSubmitted,
   type DraftStorage,
 } from "../draft-store";
 
@@ -153,10 +154,10 @@ describe("uma pessoa nunca vê o rascunho de outra no mesmo computador", () => {
 describe("ao voltar: oferece, nunca restaura sozinho", () => {
   it("devolve o rascunho para a tela OFERECER; o controlador não aplica nada", () => {
     const s = memory();
-    createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 }).save({ a: LONGO });
+    const w = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 }); w.start({ a: "versão antiga do servidor" }, ""); w.save({ a: LONGO });
     const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 + HORA });
     const { recover } = c.start({ a: "versão antiga do servidor" }, "");
-    expect(recover).toEqual({ savedAt: T0, failedAt: null, fields: { a: LONGO } });
+    expect(recover).toEqual({ savedAt: T0, failedAt: null, stale: false, fields: { a: LONGO } });
     expect(s.length).toBe(1);                      // continua guardado até a pessoa decidir
   });
   it("se o servidor já tem o mesmo texto, não há o que recuperar e a entrada some", () => {
@@ -234,5 +235,145 @@ describe("hora mostrada na faixa", () => {
     expect(draftTimeLabel(new Date(2026, 11, 29, 14, 32).getTime(), agora)).toBe("14:32");
     expect(draftTimeLabel(new Date(2026, 11, 29, 9, 5).getTime(), agora)).toBe("09:05");
     expect(draftTimeLabel(new Date(2026, 11, 28, 23, 50).getTime(), agora)).toBe("ontem às 23:50");
+  });
+});
+
+/** r284 (revisão do #278): promessas que o texto da tela faz e o código tem de cumprir. */
+describe("r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica)", () => {
+  const mk = (st: ReturnType<typeof memory>, escopo: string, now = () => T0) => createDraftController({ storage: st, userId: "u1", scope: escopo, now });
+  it("settleSubmitted(ok) apaga só os rascunhos DESTA pessoa enviados há pouco; os de outra pessoa e os não enviados ficam", () => {
+    const st = memory();
+    const a = mk(st, "/admin/politicas#politica-a"); a.start({ text: "velho" }, ""); a.submit({ text: LONGO });
+    const b = mk(st, "/admin/politicas#politica-b"); b.start({ text: "velho" }, ""); b.save({ text: LONGO });
+    const o = createDraftController({ storage: st, userId: "u2", scope: "/admin/politicas#politica-a", now: () => T0 }); o.start({ text: "velho" }, ""); o.submit({ text: LONGO });
+    expect(settleSubmitted(st, "u1", "ok", T0 + 1000)).toBe(1);
+    expect(Object.keys(st.dump()).sort()).toEqual([`${DRAFT_PREFIX}u1:/admin/politicas#politica-b`, `${DRAFT_PREFIX}u2:/admin/politicas#politica-a`].sort());
+  });
+  it("envio antigo (mais de 5 minutos) não é apagado por uma mensagem de sucesso de outra ação", () => {
+    const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" }, ""); a.submit({ t: LONGO });
+    expect(settleSubmitted(st, "u1", "ok", T0 + 6 * 60_000)).toBe(0);
+    expect(Object.keys(st.dump())).toHaveLength(1);
+  });
+  it("settleSubmitted(fail) mantém o texto e marca 'não deu certo'; a oferta depois diz isso", () => {
+    const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" }, ""); a.submit({ t: LONGO });
+    expect(settleSubmitted(st, "u1", "fail", T0 + 2000)).toBe(1);
+    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 3000);
+    expect(e?.fields.t).toBe(LONGO); expect(e?.failedAt).toBe(T0 + 2000); expect(e?.submittedAt).toBeUndefined();
+    expect(settleSubmitted(st, "u1", "ok", T0 + 4000)).toBe(0);            // já não conta como enviado: uma mensagem de sucesso de OUTRA ação não o apaga
+  });
+  it("sem pessoa válida ou sem armazenamento: nada acontece", () => {
+    expect(settleSubmitted(null, "u1", "ok", T0)).toBe(0); expect(settleSubmitted(memory(), "u:1", "ok", T0)).toBe(0); expect(settleSubmitted(memory(), null, "ok", T0)).toBe(0);
+  });
+});
+
+describe("r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar", () => {
+  const novo = (st: ReturnType<typeof memory>, baseId?: () => string | undefined) => createDraftController({ storage: st, userId: "u1", scope: "/admin/produtos/p1#produto", now: () => T0, baseId });
+  it("texto mostrado pela tela mudou (outra pessoa salvou) → stale", () => {
+    const st = memory(); const a = novo(st); a.start({ d: "versão 1" }, ""); a.save({ d: LONGO });
+    const b = novo(st); expect(b.start({ d: "versão 2, corrigida por outra pessoa" }, "").recover?.stale).toBe(true);
+  });
+  it("a tela mostra o mesmo texto de quando o rascunho nasceu → não é stale", () => {
+    const st = memory(); const a = novo(st); a.start({ d: "versão 1" }, ""); a.save({ d: LONGO });
+    expect(novo(st).start({ d: "versão 1" }, "").recover?.stale).toBe(false);
+  });
+  it("guia (modo controlado): a versão do guia decide, mesmo que o conteúdo mostrado seja outro", () => {
+    const st = memory(); let v = "7";
+    const a = novo(st, () => v); a.start({ payload: "{}" }, ""); a.save({ payload: LONGO });
+    v = "8"; expect(novo(st, () => v).start({ payload: "{ \"novo\": 1 }" }, "").recover?.stale).toBe(true);
+    v = "7"; expect(novo(st, () => v).start({ payload: "{ \"novo\": 1 }" }, "").recover?.stale).toBe(false);
+  });
+  it("rascunho antigo, sem impressão da versão, nunca é marcado como stale (não inventa aviso)", () => {
+    const st = memory(); st.setItem(`${DRAFT_PREFIX}u1:/admin/produtos/p1#produto`, JSON.stringify({ v: 1, savedAt: T0, fields: { d: LONGO } }));
+    expect(novo(st).start({ d: "x" }, "").recover?.stale).toBe(false);
+  });
+  it("a impressão não guarda texto legível", () => { expect(fingerprint(["d"], { d: "segredo da loja" })).not.toMatch(/segredo/); });
+});
+
+describe("r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo", () => {
+  const novo = (st: ReturnType<typeof memory>) => createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 });
+  it("digitar com a faixa aberta guarda em `typed` e o texto antigo continua o mesmo", () => {
+    const st = memory(); const a = novo(st); a.start({ t: "servidor" }, ""); a.save({ t: LONGO });
+    const b = novo(st); expect(b.start({ t: "servidor" }, "").recover?.fields.t).toBe(LONGO);
+    expect(b.save({ t: "texto novo digitado com a faixa aberta" })).toBe(true);
+    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)!;
+    expect(e.fields.t).toBe(LONGO); expect(e.typed?.t).toBe("texto novo digitado com a faixa aberta");
+  });
+  it("Descartar o antigo promove o que foi digitado depois a rascunho; sem digitação, apaga tudo", () => {
+    const st = memory(); const a = novo(st); a.start({ t: "servidor" }, ""); a.save({ t: LONGO });
+    const b = novo(st); b.start({ t: "servidor" }, ""); b.save({ t: "novo" }); b.discard();
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)?.fields.t).toBe("novo");
+    const c = novo(st); c.start({ t: "servidor" }, ""); c.discard();
+    expect(Object.keys(st.dump())).toHaveLength(0);
+  });
+});
+
+describe("r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa", () => {
+  const el = (o: Partial<{ tagName: string; type: string; name: string; id: string; draft: boolean }>) => ({ tagName: "TEXTAREA", type: "textarea", name: "", id: "", ...o });
+  it("name text_email com id que contém 'email' é guardado; outro campo com 'email' no id continua barrado", () => {
+    expect(isDraftableField(el({ name: "text_email", id: "parceiro-text-email" }))).toBe(true);
+    expect(isDraftableField(el({ name: "notas", id: "parceiro-email" }))).toBe(false);
+    expect(isDraftableField(el({ name: "text_email2", id: "x" }))).toBe(false);          // nome exato, nada parecido
+    expect(isDraftableField(el({ name: "email", id: "text_email" }))).toBe(false);
+  });
+  it.each(["escreva para joao@exemplo.com.br", "CPF 123.456.789-09", "12345678909", "CNPJ 12.345.678/0001-95", "ligue (11) 91234-5678", "+55 11 91234-5678"])("%s → dado de pessoa", (t) => expect(hasPersonData(t)).toBe(true));
+  it.each(["Módulo P3.9, 640 x 640 mm, 12 V", "Atendemos de segunda a sexta, das 8 às 18 horas.", "Pedido 1042 enviado"])("%s → sem dado de pessoa", (t) => expect(hasPersonData(t)).toBe(false));
+  it("texto da loja com dado de pessoa NÃO é guardado e o controlador diz qual campo ficou de fora", () => {
+    const st = memory(); const c = createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 }); c.start({ text_email: "", text_topo: "" }, "");
+    expect(c.save({ text_email: "fale com ana@exemplo.com", text_topo: LONGO })).toBe(true);
+    expect(c.skipped).toEqual(["text_email"]);
+    expect(Object.keys(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)!.fields)).toEqual(["text_topo"]);
+  });
+  it("outros campos NÃO passam pela busca de dado de pessoa (descrição com e-mail da loja continua guardada)", () => {
+    expect(filterDraftFields({ descriptionHtml: "Dúvidas: vendas@exemplo.com.br" })).toEqual({ descriptionHtml: "Dúvidas: vendas@exemplo.com.br" });
+  });
+});
+
+describe("r284 B3 — só se promete 'guardado' quando ficou guardado", () => {
+  it("save devolve verdadeiro só quando gravou: nada mudou, armazenamento cheio e sem pessoa devolvem falso", () => {
+    const st = memory(); const c = createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 }); c.start({ t: "a" }, "");
+    expect(c.save({ t: "a" })).toBe(false);
+    expect(c.save({ t: LONGO })).toBe(true);
+    const cheio: DraftStorage = { ...st, setItem: () => { throw new Error("QuotaExceededError"); } };
+    const d = createDraftController({ storage: cheio, userId: "u1", scope: "/y#f", now: () => T0 }); d.start({ t: "a" }, ""); expect(d.save({ t: LONGO })).toBe(false);
+    const e = createDraftController({ storage: st, userId: null, scope: "/z#f", now: () => T0 }); e.start({ t: "a" }, ""); expect(e.save({ t: LONGO })).toBe(false);
+  });
+});
+
+describe("r284 B4 — Sair em uma aba impede as outras de gravar de novo", () => {
+  afterEach(_resetRevokedForTests);
+  it("announceSignOut apaga tudo, deixa a marca para as outras abas e esta aba para de gravar", () => {
+    const st = memory(); const c = createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 }); c.start({ t: "a" }, ""); c.save({ t: LONGO });
+    announceSignOut(st);
+    expect(draftsRevoked()).toBe(true);
+    expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);                       // só a marca; nenhum texto
+    expect(c.save({ t: LONGO + "mais" })).toBe(false);                            // depois de sair, digitar não grava
+    expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);
+    clearAllDrafts(st); purgeExpired(st, T0); expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);   // a marca não é tratada como rascunho
+  });
+});
+
+describe("r284 M1 — sessão vencida não apaga o texto da pessoa; quem entra apaga o que não é dele", () => {
+  const com = (st: ReturnType<typeof memory>, u: string, esc: string) => { const c = createDraftController({ storage: st, userId: u, scope: esc, now: () => T0 }); c.start({ t: "v" }, ""); c.save({ t: LONGO }); };
+  it("a mesma pessoa entrando de novo (sessão vencida) mantém e é oferecido o texto", () => {
+    const st = memory(); com(st, "u1", "/admin/politicas#a");
+    expect(clearDraftsOfOthers(st, "u1")).toBe(0);
+    const c = createDraftController({ storage: st, userId: "u1", scope: "/admin/politicas#a", now: () => T0 + HORA });
+    expect(c.start({ t: "v" }, "").recover?.fields.t).toBe(LONGO);
+  });
+  it("outra pessoa entrando apaga os rascunhos que não são dela e não vê nada; os dela ficam", () => {
+    const st = memory(); com(st, "u1", "/admin/politicas#a"); com(st, "u2", "/admin/politicas#b");
+    expect(clearDraftsOfOthers(st, "u2")).toBe(1);
+    expect(Object.keys(st.dump())).toEqual([`${DRAFT_PREFIX}u2:/admin/politicas#b`]);
+    expect(createDraftController({ storage: st, userId: "u2", scope: "/admin/politicas#a", now: () => T0 }).start({ t: "v" }, "").recover).toBeNull();
+  });
+  it("prefixo parecido não vale: o id u1 não protege u10; sem pessoa ou sem armazenamento nada acontece", () => {
+    const st = memory(); com(st, "u10", "/x#f");
+    expect(clearDraftsOfOthers(st, "u1")).toBe(1);
+    expect(clearDraftsOfOthers(null, "u1")).toBe(0); expect(clearDraftsOfOthers(st, null)).toBe(0); expect(clearDraftsOfOthers(st, "a:b")).toBe(0);
+  });
+  it("não mexe na marca de Sair nem em chaves de outros assuntos", () => {
+    const st = memory(); st.setItem("outra-coisa", "fica"); announceSignOut(st); com(st, "u3", "/x#f");
+    clearDraftsOfOthers(st, "u9");
+    expect(Object.keys(st.dump()).sort()).toEqual([SIGNOUT_KEY, "outra-coisa"].sort());
   });
 });
