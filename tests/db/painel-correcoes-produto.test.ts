@@ -44,7 +44,7 @@ describe("1 — Garantia e Prazo vazios voltam ao padrão (só esses dois campos
   it("envio de outra aba (sem o campo) não limpa a garantia", async () => {
     const p = await draft("GAR-2");
     await db.product.update({ where: { id: p.id }, data: { warrantyText: "Garantia especial" } });
-    await run(P.updateProductAction(form({ $id: p.id, $tab: "medidas", $checks: "", name: "Rascunho GAR-2", weightKg: "0,2", heightCm: "1", widthCm: "1", lengthCm: "1" })));
+    await run(P.updateProductAction(form({ $id: p.id, $tab: "medidas", $checks: "", name: "Rascunho GAR-2", weightG: "200", heightCm: "1", widthCm: "1", lengthCm: "1" })));
     expect((await db.product.findUniqueOrThrow({ where: { id: p.id } })).warrantyText).toBe("Garantia especial");
   });
 });

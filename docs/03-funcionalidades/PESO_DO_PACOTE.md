@@ -1,5 +1,7 @@
 # Peso e medidas do pacote por opção de venda (R-216, 10/11/2026)
 
+> **Atualização R-235 (29/12/2026):** o peso (da peça e do pacote) agora é editado **só na aba Frete e medidas**, em gramas; a aba Venda apenas mostra. Onde este texto diz "aba Venda" para editar o pacote, leia "aba Frete e medidas" — veja [`PESO_UM_LUGAR.md`](PESO_UM_LUGAR.md). A regra do frete (`offerPackage`) não mudou.
+
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
 Pedido do dono (10/11/2026): "o peso por unidade é tão baixo que não faz sentido eu cadastrar esse peso, deve ser bem menos de um grama".
