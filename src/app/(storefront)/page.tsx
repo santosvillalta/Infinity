@@ -98,7 +98,7 @@ export default async function HomePage() {
               className="inline-flex min-h-9 items-center rounded-full border border-st-line bg-st-bg px-3 text-st-ink transition-colors hover:border-st-ink">{q}</Link>)}
           </div>
         </div>
-        {/* O ∞ da marca acendendo (decoração), no quadro do antigo painel de LED. No celular, faixa baixa e discreta
+        {/* O ∞ da marca se encaixando em três cores (decoração), no quadro do antigo painel de LED. No celular, faixa baixa e discreta
             (HERO_ART_ON_PHONE em hero-logo-light.tsx) para as categorias quase não descerem. Arq 42: no celular a vitrine é o foco da página
             inicial, então a arte não aparece (HERO_ART_ON_PHONE = false: some e nada é baixado). */}
         <HeroLogoLight className="mx-auto -mt-4 max-w-lg sm:mt-0 lg:max-w-none" />
